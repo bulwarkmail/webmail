@@ -34,7 +34,6 @@ export interface CalendarMonthViewProps extends CalendarGridProps {
   onCreateRange?: (start: Date, end: Date) => void;
   /** Open a day in the day view (its date number, or its "N more" link). */
   onOpenDay?: (date: Date) => void;
-  firstDayOfWeek?: number;
   /**
    * The event created last: it gets its week's top row, so a full day can't
    * hide it behind "+n more" (pim-p3-3).

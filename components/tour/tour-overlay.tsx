@@ -159,12 +159,6 @@ export function TourOverlay() {
     // Keep old targetRect and tooltipPos so the cutout/tooltip animate to the new position
     // instead of disappearing and reappearing
 
-    // Clear any pending timer from a previous step
-    if (pendingTimerRef.current) {
-      clearTimeout(pendingTimerRef.current);
-      pendingTimerRef.current = null;
-    }
-
     // Run beforeAction if defined (e.g. click an email to open the viewer)
     if (step.beforeAction) {
       step.beforeAction();
@@ -184,10 +178,6 @@ export function TourOverlay() {
           if (cancelled) return;
           updatePositionRef.current();
           setVisible(true);
-          // Second position update after tooltip renders with final dimensions
-          requestAnimationFrame(() => {
-            if (!cancelled) updatePositionRef.current();
-          });
         }, 200);
         return true;
       }
@@ -336,37 +326,6 @@ export function TourOverlay() {
           height="100%"
         />
       </svg>
-
-      {/* Click-through cutout zone for interactive steps */}
-      {isInteractive && cutout && (
-        <div
-          data-tour-layer=""
-          className="fixed z-[9998]"
-          style={{
-            top: cutout.y,
-            left: cutout.x,
-            width: cutout.w,
-            height: cutout.h,
-            pointerEvents: "none",
-            transition: transitionStyle,
-          }}
-        />
-      )}
-
-      {/* Non-interactive overlay click blocker around cutout */}
-      {!isInteractive && cutout && (
-        <div
-          data-tour-layer=""
-          className="fixed z-[9998]"
-          style={{
-            top: cutout.y,
-            left: cutout.x,
-            width: cutout.w,
-            height: cutout.h,
-            pointerEvents: "none",
-          }}
-        />
-      )}
 
       {/* Tooltip */}
       <div

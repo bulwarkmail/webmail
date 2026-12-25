@@ -14,14 +14,12 @@ name: "CI: Kubernetes manifests"
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - deploy/kubernetes/**
       - .github/workflows/kubernetes.yml
   push:
     branches: [main]
-    paths:
-      - deploy/kubernetes/**
-      - .github/workflows/kubernetes.yml
+    paths: *paths
   schedule:
     - cron: "41 3 * * 1"
   workflow_dispatch:

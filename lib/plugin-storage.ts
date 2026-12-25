@@ -153,9 +153,6 @@ export const pluginStorage = {
   async savePreview(id: string, dataUri: string): Promise<void> {
     await putItem(STORE_PREVIEWS, id, dataUri);
   },
-  async getPreview(id: string): Promise<string | null> {
-    return getItem<string>(STORE_PREVIEWS, id);
-  },
   async deletePreview(id: string): Promise<void> {
     await deleteItem(STORE_PREVIEWS, id);
   },

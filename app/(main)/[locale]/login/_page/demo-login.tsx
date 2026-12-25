@@ -41,7 +41,7 @@ export function DemoLoginPage({ page, actions }: LoginParts) {
             <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-destructive leading-snug">
-                {t(`error.${error}`) || t("error.generic")}
+                {t(`error.${error}`)}
               </p>
             </div>
           </div>
@@ -71,37 +71,5 @@ export function DemoLoginPage({ page, actions }: LoginParts) {
         </p>
       </div>
     </LoginFrame>
-  );
-}
-
-/** The demo button under the form. */
-export function DemoButton({ page, actions }: LoginParts) {
-  const { demoLoading, demoMode, isAddAccountMode, isLoading, t } = page;
-  const { handleDemoLogin } = actions;
-  return demoMode && !isAddAccountMode && (
-    <div className="mt-4 pt-4 border-t border-border/40">
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full"
-        onClick={handleDemoLogin}
-        disabled={demoLoading || isLoading}
-      >
-        {demoLoading ? (
-          <div className="flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            {t("demo_launching")}
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Play className="w-4 h-4" />
-            {t("try_demo")}
-          </div>
-        )}
-      </Button>
-      <p className="text-center text-xs text-muted-foreground mt-2">
-        {t("demo_description")}
-      </p>
-    </div>
   );
 }

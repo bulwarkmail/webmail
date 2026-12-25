@@ -24,7 +24,6 @@ import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
-import { RECURRENCE_OVERRIDE_IMMUTABLE_KEYS } from '@/lib/recurrence-overrides';
 
 /**
  * A synthetic id whose event can never exist: expansion 0 of document
@@ -169,7 +168,12 @@ export function buildOccurrencePatch(updates: Partial<CalendarEvent>): Partial<C
 }
 
 const NOT_IN_OVERRIDE_ENTRIES = new Set<string>([
-  ...RECURRENCE_OVERRIDE_IMMUTABLE_KEYS,
+  'id',
+  'uid',
+  '@type',
+  'recurrenceRules',
+  'recurrenceOverrides',
+  'excludedRecurrenceRules',
   ...OCCURRENCE_REJECTED_KEYS,
   'recurrenceId',
   'recurrenceIdTimeZone',

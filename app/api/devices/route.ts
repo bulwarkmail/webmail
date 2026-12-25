@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     const created = await registerDevice(creds.accountName, creds.serverUrl, info);
     return NextResponse.json({ ...created, wipe: null }, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof Error && error.name === new TooManyDevicesError().name) {
+    if (error instanceof TooManyDevicesError) {
       return NextResponse.json({ error: 'too_many_devices' }, { status: 429, headers: NO_STORE });
     }
     if (isStoreUnavailable(error)) {

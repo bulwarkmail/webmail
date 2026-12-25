@@ -172,11 +172,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           // a genuine empty first load shows the skeleton.
           const background = state.emails.length > 0;
           if (!emailUnchanged) {
-            if (selectedMailboxId) {
-              await fetchEmails(client, selectedMailboxId, { background });
-            } else {
-              await fetchEmails(client, undefined, { background });
-            }
+            await fetchEmails(client, selectedMailboxId, { background });
           }
 
           fetchTagCounts(client);

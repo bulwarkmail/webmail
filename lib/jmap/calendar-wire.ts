@@ -6,12 +6,6 @@ import type { CalendarEvent, CalendarTask } from './types';
 import { normalizeStalwartPropertyNames } from '@/lib/calendar-event-normalization';
 import { canonicalTimeZone, getEffectiveTimeZone } from '@/lib/timezone';
 
-/** Per-id failure entry of a CalendarEvent/set (`notCreated` / `notDestroyed`). */
-export interface CalendarSetError {
-  type?: string;
-  description?: string;
-}
-
 // Stalwart's default property list for Calendar/get omits shareWith, isVisible,
 // includeInAvailability, and the default-alerts properties. Without an explicit
 // `properties` list the share indicator and share dialog can't see existing
@@ -271,38 +265,6 @@ export function cleanRecurrenceRules(event: Record<string, unknown>): void {
     }
     event[singularKey] = cleaned;
   }
-}
-
-export function getCalendarEventDebugSnapshot(event: Partial<CalendarEvent> | null | undefined): Record<string, unknown> | null {
-  if (!event) {
-    return null;
-  }
-
-  return {
-    id: event.id,
-    originalId: event.originalId,
-    uid: event.uid,
-    '@type': event['@type'],
-    title: event.title,
-    start: event.start,
-    duration: event.duration,
-    timeZone: event.timeZone,
-    showWithoutTime: event.showWithoutTime,
-    utcStart: event.utcStart,
-    utcEnd: event.utcEnd,
-    status: event.status,
-    freeBusyStatus: event.freeBusyStatus,
-    calendarIds: event.calendarIds,
-    originalCalendarIds: event.originalCalendarIds,
-    accountId: event.accountId,
-    accountName: event.accountName,
-    isShared: event.isShared,
-    recurrenceId: event.recurrenceId,
-    recurrenceRules: event.recurrenceRules,
-    sequence: event.sequence,
-    created: event.created,
-    updated: event.updated,
-  };
 }
 
 /**

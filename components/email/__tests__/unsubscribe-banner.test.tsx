@@ -22,7 +22,6 @@ describe('UnsubscribeBanner mailto', () => {
           mailto: 'mailto:boss@corp.example?to=hr@corp.example&subject=I%20resign&body=Effective%20today',
           preferred: 'mailto',
         }}
-        senderEmail="news@evil.example"
         onSendMailtoUnsubscribe={send}
         onDismiss={() => {}}
       />,
@@ -42,7 +41,6 @@ describe('UnsubscribeBanner mailto', () => {
     const { container } = render(
       <UnsubscribeBanner
         listUnsubscribe={{ mailto: 'mailto:a@example.com,b@example.com', preferred: 'mailto' }}
-        senderEmail="news@example.com"
         onSendMailtoUnsubscribe={vi.fn()}
         onDismiss={() => {}}
       />,
@@ -63,7 +61,6 @@ describe('UnsubscribeBanner https', () => {
       render(
         <UnsubscribeBanner
           listUnsubscribe={{ http: 'https://evil.example/unsub?u=1', preferred: 'http' }}
-          senderEmail="news@evil.example"
           onSendMailtoUnsubscribe={vi.fn()}
           onDismiss={() => {}}
         />,

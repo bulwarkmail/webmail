@@ -13,8 +13,9 @@ import type { AppSurface } from '@/lib/deep-links';
  *
  * Hosts without rewrite rules (GitHub Pages) answer such a URL with 404.html.
  * The not-found page parks the requested path in sessionStorage and jumps to
- * the surface root; `takePendingLitePath` hands it over once so the surface
- * still opens the linked item and restores the URL.
+ * the surface root; `peekPendingLitePath` hands it over, so the surface still
+ * opens the linked item and restores the URL, and `clearPendingLitePath`
+ * removes it.
  */
 
 const SURFACES: readonly AppSurface[] = ['mail', 'calendar', 'tasks', 'contacts', 'files', 'settings'];
@@ -106,14 +107,4 @@ export function clearPendingLitePath(): void {
   } catch {
     // ignore
   }
-}
-
-/**
- * Consumes a parked deep link if it belongs to `surface` (peek + clear in one
- * step, for callers that run outside a React render).
- */
-export function takePendingLitePath(surface: AppSurface, prefix = ''): string | null {
-  const pending = peekPendingLitePath(surface, prefix);
-  if (pending) clearPendingLitePath();
-  return pending;
 }

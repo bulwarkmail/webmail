@@ -16,6 +16,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AccountPushSwitches, usePushAccounts } from './multi-account-push';
 import { isDesktopApp } from '@/lib/desktop/bridge';
+import { isAppleMobile } from '@/lib/download-guard';
 import { wordingFor } from '@/lib/desktop/wording';
 import { productName } from '@/lib/product-name';
 import { useConfig } from '@/hooks/use-config';
@@ -53,12 +54,6 @@ type DevicesState =
   | { kind: 'loading' }
   | { kind: 'loaded'; devices: PushDevice[] }
   | { kind: 'error' };
-
-/** iPhone or iPad, where Safari only pushes for a site on the home screen. iPadOS says it's a Mac with touch. */
-function isAppleMobile(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
 
 export function NotificationSettings() {
   const t = useTranslations('settings.notifications');
@@ -192,7 +187,8 @@ export function NotificationSettings() {
   // In the static Lite build push is off by design (no service worker, see
   // components/service-worker-registration.tsx), not a browser limitation.
   const statusDescription = pushStatus.kind === 'unsupported'
-    // Two sentences, and the home-screen hint only where it applies (settings-p2-4).
+    // Two sentences, and the home-screen hint only on an iPhone or iPad, where
+    // Safari pushes for a site on the home screen alone (settings-p2-4).
     ? (IS_LITE ? t('push.status_lite') : isDemoMode ? t('push.status_demo') : isAppleMobile() ? `${tP2('push_unsupported')} ${t('push.ios_hint')}` : tP2('push_unsupported'))
     : noRelay && !pushEnabled
       ? tThirdParty('push_needs_relay')
@@ -224,10 +220,7 @@ export function NotificationSettings() {
   // path just refreshes the existing subscription's expiry, so a registration
   // holding stale shared-mailbox access survives the round trip (#841).
   const handleEnablePush = async (forceRecreate = false) => {
-    if (!client) {
-      setPushStatus({ kind: 'error', message: 'Sign in first' });
-      return;
-    }
+    if (!client) return;
     setPushStatus({ kind: 'busy' });
     try {
       await enableWebPush({

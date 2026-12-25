@@ -49,7 +49,6 @@ interface ContactDetailProps {
   /** Take an entry out of Related Contacts; offered for one that names no card. */
   onRemoveRelated?: (key: string) => void;
   isMobile?: boolean;
-  className?: string;
   /** In an address book shared read-only: no Edit, Move or Delete. */
   readOnly?: boolean;
 }
@@ -94,7 +93,7 @@ function getCompletedYears(dateInput: AnniversaryDate): number | null {
 }
 
 
-export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, className, readOnly = false }: ContactDetailProps) {
+export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, readOnly = false }: ContactDetailProps) {
   // Related contacts are stored by uid and shown by name (#1578).
   const loadedContacts = useContactStore((s) => s.contacts);
   // Until the list is in, a uid no loaded card has may still be a contact.
@@ -126,7 +125,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
 
   if (!contact) {
     return (
-      <div className={cn("relative flex flex-col items-center justify-center h-full text-muted-foreground", className)}>
+      <div className={"relative flex flex-col items-center justify-center h-full text-muted-foreground"}>
         {/* The window's controls lie over this end, and its empty top is something to drag by. */}
         <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
         <Users className="w-12 h-12 mb-4 opacity-20" stroke={1.5} />
@@ -169,7 +168,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
   const hasPersonal = anniversaries.length > 0 || personalInfo.length > 0 || hasGender || preferredLanguages.length > 0;
 
   return (
-    <div className={cn("flex flex-col h-full overflow-y-auto", className)}>
+    <div className={"flex flex-col h-full overflow-y-auto"}>
       <div data-window-top-row="" className={cn("border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-6")}>
         <div className={cn("flex gap-4", isMobile ? "flex-col" : "flex-wrap items-start justify-between")}>
           <div className={cn("flex items-center gap-4 min-w-0 flex-1", !isMobile && "basis-60")}>
@@ -592,9 +591,9 @@ function formatContexts(contexts: Record<string, boolean> | undefined, label: (k
   return Object.keys(contexts).filter(k => contexts[k]).map(label).join(", ");
 }
 
-export function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className={cn("py-6", className)}>
+    <section className={"py-6"}>
       <h3 className="text-xs font-semibold text-muted-foreground mb-3">{title}</h3>
       {children}
     </section>
@@ -623,11 +622,11 @@ function RowActions({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CopyButton({ value, label, successMsg, failMsg, className }: { value: string; label: string; successMsg: string; failMsg: string; className?: string }) {
+function CopyButton({ value, label, successMsg, failMsg }: { value: string; label: string; successMsg: string; failMsg: string }) {
   return (
     <button
       onClick={() => void copyWithToast(value, { copied: successMsg, failed: failMsg })}
-      className={cn("p-1.5 rounded hover:bg-muted transition-colors touch-manipulation", className)}
+      className={"p-1.5 rounded hover:bg-muted transition-colors touch-manipulation"}
       title={label}
       aria-label={label}
     >

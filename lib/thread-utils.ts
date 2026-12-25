@@ -62,10 +62,6 @@ export function groupEmailsByThread(
   disableThreading = false,
   threadEmailCounts?: Map<string, number>,
 ): ThreadGroup[] {
-  if (!emails || emails.length === 0) {
-    return [];
-  }
-
   // Group by the account-scoped thread key (or message key when threading is
   // disabled): bare ids collide across accounts in aggregate views.
   const threadMap = new Map<string, Email[]>();
@@ -206,7 +202,6 @@ export function participantName(person: { name?: string | null; email: string })
 
 /**
  * Extracts unique participant names from a list of emails.
- * Includes both senders and recipients, limited to avoid UI overflow.
  */
 export function getThreadParticipants(emails: Email[], maxNames: number = 4): string[] {
   const seen = new Set<string>();
@@ -255,16 +250,6 @@ export function getEmailTagIds(keywords: Record<string, boolean> | undefined): s
     }
   }
   return [...tags];
-}
-
-/**
- * Gets the first tag id set on a message, if any.
- * Reads both the current $label: prefix and the legacy $color: prefix.
- * @deprecated Use getEmailTagIds for multi-tag support.
- */
-export function getEmailTagId(keywords: Record<string, boolean> | undefined): string | null {
-  const tags = getEmailTagIds(keywords);
-  return tags.length > 0 ? tags[0] : null;
 }
 
 /**

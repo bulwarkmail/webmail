@@ -1,6 +1,7 @@
 import { createHash, createHmac, hkdfSync } from 'node:crypto';
 import { getStore, isSharedMode, isStoreUnavailableError } from '@/lib/shared-store';
 import { getSessionSecret } from '@/lib/auth/session-secret';
+import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
 
 /**
@@ -341,7 +342,7 @@ export interface StoredCredentialPass {
 function recordAnswer(authHeader: string, status: number): void {
   // This process's copy is updated before the first await; the shared write follows.
   void recordStoredCredentialStatus(authHeader, status).catch((error) => {
-    logger.warn('Stored credential status not recorded', { error: error instanceof Error ? error.message : 'Unknown error' });
+    logger.warn('Stored credential status not recorded', { error: errorMessage(error) });
   });
 }
 

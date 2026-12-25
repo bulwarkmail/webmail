@@ -1,7 +1,6 @@
 "use client";
 
 import { EventDateTime } from "./event-date-time";
-import type { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Users, Clock, MapPin, Video, Repeat, Bell, AlignLeft, Lock } from "@/components/icons";
@@ -9,20 +8,14 @@ import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocat
 import { ParticipantStatusBadge } from "./rsvp-buttons";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatEventAlertsLabel } from "./alert-list-editor";
-import { buildRecurrenceSummary } from "./recurrence-editor";
 import { getParticipantList } from "@/lib/calendar-participants";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { EventAttachmentsRow } from "./event-attachments";
 import { eventPrivacyLabel } from "./event-privacy-icon";
-import { EventCategories } from "./event-detail-popover";
+import { EventCategories, getRecurrenceLabel } from "./event-detail-popover";
 import type { EventForm } from "@/components/calendar/event-modal";
 import { useSettingsStore } from "@/stores/settings-store";
-
-function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
-  if (!event.recurrenceRules?.length) return null;
-  return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
-}
 
 export function EventSummaryContent({ form, event }: { form: EventForm; event: CalendarEvent }) {
   const { calendars } = form.props;

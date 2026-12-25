@@ -206,7 +206,6 @@ export function parseParams(paramStr: string): Record<string, string> {
     const eq = part.indexOf("=");
     if (eq > 0) {
       const name = part.substring(0, eq).toUpperCase();
-      // Strip surrounding quotes then RFC 6868 caret-decode.
       // Strip surrounding DQUOTE if present (RFC 6350 §3.3). Pre-decode there
       // are no literal LFs in a parameter value (those arrive as "^n" via
       // RFC 6868), so we don't need the dotAll flag.

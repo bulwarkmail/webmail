@@ -1,5 +1,4 @@
 import { configManager } from '@/lib/admin/config-manager';
-import { isConfigReadOnly } from '@/lib/admin/paths';
 
 /**
  * The three lifecycle states for the running container.
@@ -30,10 +29,5 @@ export function detectSetupState(): SetupState {
   // the wizard to set up. Read through the config manager so an admin
   // override of demoMode wins over DEMO_MODE, as everywhere else.
   if (configManager.get<boolean>('demoMode', false) === true) return 'env-managed';
-  // Read-only config dir + no setupComplete flag means the volume was
-  // mounted :ro before the wizard ran. Fall through to bootstrap so the
-  // failure (write attempt during wizard) surfaces with a clear error
-  // rather than silently 404'ing /setup.
-  if (isConfigReadOnly()) return 'bootstrap';
   return 'bootstrap';
 }

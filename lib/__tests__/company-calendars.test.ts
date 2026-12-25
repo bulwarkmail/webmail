@@ -14,7 +14,7 @@ vi.mock('@/lib/browser-navigation', async (original) => ({
 vi.mock('@/lib/auth/active-account-slot', () => ({ getActiveAccountSlotHeaders: () => ({ 'X-JMAP-Cookie-Slot': '1' }) }));
 
 import {
-  companyCalendarId, createCompanyCalendar, isCompanyCalendarId, loadFeedEvents, resetCompanyCalendarMemory, toCompanyEvents,
+  clearCompanyCalendarCache, companyCalendarId, createCompanyCalendar, isCompanyCalendarId, loadFeedEvents, toCompanyEvents,
 } from '../company-calendars';
 import { purgeSignedOutData, runBeforeSignOut } from '../sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
@@ -37,7 +37,7 @@ const HOUR = 3600_000;
 const T0 = Date.parse('2026-11-02T08:00:00Z');
 
 beforeEach(() => {
-  resetCompanyCalendarMemory();
+  clearCompanyCalendarCache();
   apiFetch.mockReset();
   apiFetch.mockImplementation(async () => new Response(ICS));
   lite.value = false;

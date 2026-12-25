@@ -9,13 +9,9 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { MailboxNode } from "@/lib/mailbox-tree";
-import {
-} from "@/lib/keyword-nesting";
 import { IconButton } from "@/components/ui/icon-button";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
-import {
-} from "@/lib/notification-mutes";
 
 /** Whether the folder `id` is this node or below it. */
 export const subtreeHas = (node: MailboxNode, id: string): boolean =>

@@ -1,7 +1,6 @@
 /**
  * RFC 8620 §5.3 patches: keys are JSON pointers without the leading slash, a
- * null value removes the property. Written so the common outbox can use the
- * same rules for its per-record merge.
+ * null value removes the property.
  */
 
 export type JsonObject = Record<string, unknown>;

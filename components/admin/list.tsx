@@ -7,13 +7,12 @@ import { AdminLink } from './admin-link';
 
 interface AdminListProps {
   children: ReactNode;
-  className?: string;
 }
 
 /** Rows of things the admin manages: plugins, themes, requests. */
-export function AdminList({ children, className }: AdminListProps) {
+export function AdminList({ children }: AdminListProps) {
   return (
-    <div className={cn('divide-y divide-border rounded-lg border border-border', className)}>
+    <div className="divide-y divide-border rounded-lg border border-border">
       {children}
     </div>
   );
@@ -33,11 +32,10 @@ interface AdminListRowProps {
   control?: ReactNode;
   /** The control is wider than a switch: on a phone it gets its own line under the text. */
   wideControl?: boolean;
-  className?: string;
   'data-testid'?: string;
 }
 
-export function AdminListRow({ href, icon, title, titleExtra, description, meta, control, wideControl, className, ...rest }: AdminListRowProps) {
+export function AdminListRow({ href, icon, title, titleExtra, description, meta, control, wideControl, ...rest }: AdminListRowProps) {
   return (
     <div
       data-testid={rest['data-testid']}
@@ -45,7 +43,6 @@ export function AdminListRow({ href, icon, title, titleExtra, description, meta,
         'relative flex items-center gap-3 px-4 py-3 transition-colors',
         href && 'hover:bg-muted/40',
         wideControl && 'max-sm:flex-wrap',
-        className,
       )}
     >
       {icon && (

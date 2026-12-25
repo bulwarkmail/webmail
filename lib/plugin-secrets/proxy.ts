@@ -89,7 +89,7 @@ export interface ResolvedCredential {
  */
 export async function resolveCredential(user: VaultUser, pluginId: string, credentialId: string): Promise<ResolvedCredential | null> {
   const plugin = await getPlugin(pluginId);
-  const spec = (plugin as { credentials?: Record<string, CredentialSpec> } | null)?.credentials?.[credentialId];
+  const spec = plugin?.credentials?.[credentialId];
   // A credential the admin set up never depends on the user's own vault: a
   // user can only store credentials a plugin declares for users, so there
   // is nothing of theirs to find under this id.

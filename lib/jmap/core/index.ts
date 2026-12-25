@@ -29,7 +29,7 @@ export {
   type ErrorPolicy, type GetResult, type QueryResult, type SetResult, type ChangesResult,
 } from './calls';
 export { call, invoke, sendBatch, type BatchResponse, type Call, type Method, type SetMethod, type ResultOf } from './batch';
-export { getObjects, queryObjects, setObjects, changesOf } from './methods';
+export { getObjects, setObjects, changesOf } from './methods';
 export {
   jmapError, jmapSetError, isJmapSetError, jmapErrorType, jmapErrorProperties, jmapErrorFailedIds,
   RateLimitError, AccountUnavailableError, CredentialsRefusedError, RequestTimeoutError,

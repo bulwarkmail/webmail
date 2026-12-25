@@ -37,7 +37,7 @@ import { getWopiActions } from '@/lib/wopi/discovery';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { fetchJmapSession } from '@/lib/stalwart/jmap-api';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
-import { clearServerDeviceSubjects, wopiDeviceInfo } from '@/lib/admin/server-device-policy';
+import { wopiDeviceInfo } from '@/lib/admin/server-device-policy';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 
 process.env.ADMIN_STATE_DIR = mkdtempSync(path.join(tmpdir(), 'bw-wopi-dev-'));
@@ -62,7 +62,7 @@ async function fileInfo(): Promise<Record<string, unknown>> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clearServerDeviceSubjects();
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.serverDeviceSubjects')];
   (getStalwartCredentials as Mock).mockResolvedValue({
     serverUrl: 'https://mail.example.com', authHeader: 'Basic dXNlcjpwYXNz', username: 'user@example.com', trusted: true, slot: 0,
   });

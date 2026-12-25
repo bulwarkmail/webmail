@@ -10,7 +10,6 @@ import type { EmailStore } from "@/stores/email/types";
 interface DragDropState {
   isDragging: boolean;
   draggedEmails: Email[];
-  dragCount: number;
   sourceMailboxId: string | null;
   /**
    * Dragged conversation rows: what each row action takes of them
@@ -32,7 +31,6 @@ interface DragDropContextValue extends DragDropState {
 const initialState: DragDropState = {
   isDragging: false,
   draggedEmails: [],
-  dragCount: 0,
   sourceMailboxId: null,
   rowFor: null,
   from: null,
@@ -58,7 +56,6 @@ function DragDropHolder({ children }: { children: ReactNode }) {
     setState({
       isDragging: true,
       draggedEmails: emails,
-      dragCount: emails.length,
       sourceMailboxId,
       rowFor: rowFor ?? null,
       from: from ?? null,

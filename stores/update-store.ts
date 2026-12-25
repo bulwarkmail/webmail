@@ -7,8 +7,6 @@ const POLL_INTERVAL_MS = 15 * 60 * 1000;
 
 interface UpdateState {
   status: UpdateStatus | null;
-  loading: boolean;
-  lastFetchedAt: number | null;
 
   fetchStatus: () => Promise<void>;
   startPolling: () => void;
@@ -20,31 +18,22 @@ let inFlight: Promise<void> | null = null;
 
 interface ApiResponse {
   status: UpdateStatus | null;
-  lastCheckedAt: string | null;
-  lastSuccessAt: string | null;
 }
 
 export const useUpdateStore = create<UpdateState>()((set, get) => ({
   status: null,
-  loading: false,
-  lastFetchedAt: null,
 
   fetchStatus: async () => {
     if (inFlight) return inFlight;
-    set({ loading: true });
     inFlight = (async () => {
       try {
         const res = await apiFetch('/api/system/update-status');
         if (!res.ok) return;
         const body = (await res.json()) as ApiResponse;
-        set({
-          status: body.status,
-          lastFetchedAt: Date.now(),
-        });
+        set({ status: body.status });
       } catch {
         // Silent - the notice just won't appear, no need to disrupt the UI.
       } finally {
-        set({ loading: false });
         inFlight = null;
       }
     })();

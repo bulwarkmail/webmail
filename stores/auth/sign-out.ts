@@ -264,7 +264,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         // one being signed out was added after an OAuth redirect or a reload
         // of the add-account page) was simply never restored here: reload,
         // and the usual restore picks it up.
-        if (!nextAccount.hasError && !nextAccount.awaitingSignIn) {
+        if (!nextAccount.hasError) {
           accountStore.setActiveAccount(nextAccount.id);
           set({ activeAccountId: nextAccount.id, serverUrl: nextAccount.serverUrl, username: nextAccount.username });
           await clearSlotCredentials(slot, wasOAuth);
@@ -273,9 +273,6 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         }
 
         // Its restore failed - sign out fully instead.
-        // A full logout leaves no account behind: drop every remaining one
-        // and clear its slot too. Left in place, its remembered session
-        // would sign the next visitor of this browser straight back in.
         debug.error(`Cannot restore next account ${nextAccount.id}, performing full logout`);
         droppedAccounts.push(...dropRemainingAccounts());
       }
@@ -336,6 +333,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
     },
 
     logoutAll: async (options) => {
+      // `options` can be a click event when the action is wired straight to onClick.
       const userInitiated = options?.endProviderSession !== false;
       const isSessionLimit = options?.sessionLimit === true;
       if (userInitiated && !(await passSignOutGates('all'))) return;
@@ -359,9 +357,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
       const accountStore = useAccountStore.getState();
       const allAccounts = [...accountStore.accounts];
-      // `options` can be a click event when the action is wired straight to onClick.
-      const endProviderSession = options?.endProviderSession !== false;
-      const endSessionSlot = get().isDemoMode || !endProviderSession ? null : pickEndSessionSlot(allAccounts, get().activeAccountId);
+      const endSessionSlot = get().isDemoMode || !userInitiated ? null : pickEndSessionSlot(allAccounts, get().activeAccountId);
 
       // Starts by marking every slot closing, so nothing renews a session
       // while the clients are torn down.

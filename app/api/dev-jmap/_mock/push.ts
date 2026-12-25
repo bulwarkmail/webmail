@@ -1,6 +1,5 @@
+import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
 import { nextState, type MethodArgs, type MethodHandler, type MethodResult } from './protocol';
-
-const DEFAULT_PUSH_RELAY_ORIGIN = 'https://notifications.relay.bulwarkmail.org';
 
 interface MockPushSubscription {
   id: string;
@@ -8,7 +7,6 @@ interface MockPushSubscription {
   expires: string | null;
   types: string[] | null;
   expectedVerificationCode: string;
-  verified: boolean;
 }
 
 const pushSubscriptions: MockPushSubscription[] = [];
@@ -45,10 +43,7 @@ async function handlePushSubscriptionSet(args: MethodArgs, callId: string): Prom
     for (const [creationId, data] of Object.entries(create)) {
       try {
         const url = new URL(String(data.url ?? ''));
-        const allowedOrigin = new URL(
-          process.env.NEXT_PUBLIC_PUSH_RELAY_URL || DEFAULT_PUSH_RELAY_ORIGIN,
-        ).origin;
-        if (url.origin !== allowedOrigin || !url.pathname.startsWith('/api/push/jmap/')) {
+        if (url.origin !== new URL(DEFAULT_RELAY_BASE_URL).origin || !url.pathname.startsWith('/api/push/jmap/')) {
           throw new Error('The dev mock only sends verification to the configured push relay');
         }
 
@@ -60,7 +55,6 @@ async function handlePushSubscriptionSet(args: MethodArgs, callId: string): Prom
           expires: typeof data.expires === 'string' ? data.expires : null,
           types: Array.isArray(data.types) ? data.types as string[] : null,
           expectedVerificationCode: verificationCode,
-          verified: false,
         };
 
         const verificationResponse = await fetch(url, {
@@ -106,7 +100,6 @@ async function handlePushSubscriptionSet(args: MethodArgs, callId: string): Prom
         notUpdated[id] = { type: 'invalidProperties', description: 'Invalid verification code' };
         continue;
       }
-      if (typeof patch.verificationCode === 'string') subscription.verified = true;
       if (typeof patch.expires === 'string') subscription.expires = patch.expires;
       if (Array.isArray(patch.types)) subscription.types = patch.types as string[];
       updated[id] = null;

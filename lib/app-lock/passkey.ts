@@ -7,7 +7,7 @@
  * after creating it. The PIN stays either way.
  */
 
-import { randomBytes } from './crypto';
+import { buffer, randomBytes } from './crypto';
 
 export class PasskeyNoPrfError extends Error {
   constructor() {
@@ -19,10 +19,6 @@ export class PasskeyNoPrfError extends Error {
 interface PrfResults {
   enabled?: boolean;
   results?: { first?: ArrayBuffer };
-}
-
-function buffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 export function passkeysPossible(): boolean {

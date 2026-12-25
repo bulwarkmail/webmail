@@ -9,10 +9,6 @@ const addressBooks: Array<Record<string, unknown> & { id: string; name: string }
   { id: 'ab-2', name: 'Work', isDefault: false },
 ];
 
-// Profile photos served straight from randomuser.me's CDN; the API at
-// https://randomuser.me/api/ also returns these portrait URLs, but for a
-// fixed mock dataset we link them directly to keep things offline-friendly.
-// See https://randomuser.me/documentation#howto
 const PORTRAIT = (gender: 'men' | 'women', n: number) => `https://randomuser.me/api/portraits/${gender}/${n}.jpg`;
 
 const contacts = [

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"time"
 
@@ -56,6 +57,13 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// WriteJSON prints v the way every --json answer looks.
+func WriteJSON(w io.Writer, v any) {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.Encode(v)
+}
 
 // Line is one line the agent sends.
 type Line struct {

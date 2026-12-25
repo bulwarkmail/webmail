@@ -224,7 +224,6 @@ function TotpSection() {
 
   const confirmSetup = async () => {
     if (!setupTotp || !setupUrl) return;
-    if (!password) { setSetupError(t('totp.password_required')); return; }
     if (!otpCode.trim()) { setSetupError(t('totp.code_required')); return; }
     if (setupTotp.validate({ token: otpCode.trim(), window: 1 }) === null) {
       setSetupError(t('totp.code_invalid'));
@@ -241,8 +240,6 @@ function TotpSection() {
   };
 
   const handleDisable = async () => {
-    if (!password) { setSetupError(t('totp.password_required')); return; }
-    if (!otpCode.trim()) { setSetupError(t('totp.code_required')); return; }
     try {
       await disableTotp(password, otpCode);
       setDisableOpen(false);

@@ -121,7 +121,7 @@ export function sanitizeSortLevels(value: unknown): SortLevel[] {
 }
 
 /** The JMAP keyword a boolean level sorts on, or null for value criteria. */
-export function levelKeyword(level: SortLevel): string | null {
+function levelKeyword(level: SortLevel): string | null {
   switch (level.criterion) {
     case 'unread': return '$seen';
     case 'starred': return '$flagged';

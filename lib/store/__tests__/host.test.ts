@@ -146,7 +146,7 @@ describe('re-encrypting an account', () => {
     await running.openAccount(params('/a1.db'));
     await expect(running.rekey('a', '/a2.db', NEXT)).rejects.toThrow('The disk is full');
     expect(storage.copy.aborted).toBe(true);
-    await expect(running.call('status', { account: 'a' })).resolves.toMatchObject({ open: true });
+    await expect(running.call('answer', { account: 'a', calls: [] })).resolves.toBeNull();
   });
 
   it('closing the account for a lock stops the copy first: a database under a copy can\'t close', async () => {

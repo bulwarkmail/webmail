@@ -31,7 +31,6 @@ function resetStore() {
     mailboxRoles: [],
     activeTabId: null,
     tabCounts: {},
-    isCountsLoading: false,
   });
 }
 

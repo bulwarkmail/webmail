@@ -3,7 +3,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { bimiResolver, normalizeBimiDomain, type BimiAnswer, type BimiIndicator } from '@/lib/bimi/lookup';
 import type { BimiInfo } from '@/lib/bimi/types';
-import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess } from '@/lib/sender-icon-access';
+import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess, TRANSPARENT_PNG } from '@/lib/sender-icon-access';
 
 /**
  * BIMI sender logos. GET ?domain=<From domain> answers the logo as a PNG, or
@@ -28,11 +28,6 @@ import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess } from '@/lib/send
  * app (lib/sender-icon-access.ts), so answers may be kept by the client but
  * never by a cache shared by users.
  */
-
-const TRANSPARENT_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=',
-  'base64',
-);
 
 const IMAGE_HEADERS = {
   'Content-Type': 'image/png',

@@ -24,7 +24,7 @@ function eventWith(description: string) {
 function renderPopover(description: string) {
   render(
     <EventDetailPopover event={eventWith(description)} calendar={calendar} anchorRect={new DOMRect(100, 100, 50, 20)}
-      onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
+      onEdit={vi.fn()} onDelete={vi.fn()} onMore={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
   );
   return screen.getByText((_, el) => el?.tagName === 'P' && !!el.textContent?.startsWith('Agenda'));
 }

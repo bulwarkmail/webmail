@@ -117,11 +117,3 @@ export async function stopInstantErrors(): Promise<void> {
   // A new leader starts from nothing and sends the day's counts once.
   s.sent.clear();
 }
-
-/** For tests. */
-export function resetInstantErrorsForTests(): void {
-  const s = state();
-  if (s.timer) clearInterval(s.timer);
-  const g = globalThis as typeof globalThis & { [KEY]?: InstantState };
-  delete g[KEY];
-}

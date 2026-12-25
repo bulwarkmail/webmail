@@ -23,6 +23,7 @@ import {
   MAX_THEME_SKIN_BYTES,
 } from './plugin-types';
 import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
+import { compareVersions } from './version-compare';
 import { readThemeLayout } from './theme-layout';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
@@ -212,16 +213,7 @@ const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 /** What an extension version looks like, for callers that take one from a request. */
 export const EXTENSION_VERSION_RE = /^(?=.{1,64}$)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
-/** Compare dotted versions numerically; pre-release tags are ignored. */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = b.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d < 0 ? -1 : 1;
-  }
-  return 0;
-}
+export { compareVersions };
 
 function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, SettingFieldSchema> | undefined {
   if (raw === undefined) return undefined;

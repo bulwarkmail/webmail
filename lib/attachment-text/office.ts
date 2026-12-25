@@ -165,11 +165,11 @@ async function mainPart(zip: Unpacker, fallback: string): Promise<string> {
 }
 
 /** Elements of `local` name under `root`, in document order, leaving out mc:Fallback copies. */
-function without(root: Element, local: string, skip: ReadonlySet<string> = FALLBACK): Element[] {
+function without(root: Element, local: string): Element[] {
   const out: Element[] = [];
   const walk = (el: Element) => {
     for (const c of Array.from(el.children)) {
-      if (skip.has(c.localName)) continue;
+      if (FALLBACK.has(c.localName)) continue;
       if (c.localName === local) out.push(c);
       else walk(c);
     }

@@ -105,7 +105,6 @@ const nextConfig: NextConfig = {
   // Directory-style pages (out/en/mail/index.html) are what static hosts and
   // the shipped SPA-fallback rules expect; next/image has no optimizer here.
   ...(isLite ? { trailingSlash: true, images: { unoptimized: true } } : {}),
-  allowedDevOrigins: ["192.168.1.51"],
   agentRules: false,
   basePath: basePath || undefined,
   // esbuild ships native binaries + a README the bundler can't parse; load

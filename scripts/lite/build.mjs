@@ -21,9 +21,9 @@
 // --skip-prepare (tree already pruned), --dry-run (print the plan only).
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { makeBuildId, normalizeBasePath, parseLiteTarget, resolveRepoRoot, STALWART_ZIP_NAME } from "./lib.mjs";
+import { makeBuildId, normalizeBasePath, parseLiteTarget, readBuildVersion, resolveRepoRoot, STALWART_ZIP_NAME } from "./lib.mjs";
 import { runPrepare } from "./prepare.mjs";
 import { runPostbuild } from "./postbuild.mjs";
 import { verifyExport } from "./verify.mjs";
@@ -40,13 +40,7 @@ if (target === "stalwart" && normalizeBasePath(process.env.NEXT_PUBLIC_BASE_PATH
   process.exit(1);
 }
 
-let version = "0.0.0";
-try {
-  version = readFileSync(join(repoRoot, "VERSION"), "utf8").trim();
-} catch {
-  // no VERSION file
-}
-const commit = (process.env.GIT_COMMIT ?? "").trim().slice(0, 7) || "local";
+const { version, commit } = readBuildVersion(repoRoot, process.env);
 
 const env = {
   ...process.env,

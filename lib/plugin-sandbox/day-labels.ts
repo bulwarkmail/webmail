@@ -2,6 +2,8 @@
 // a holiday name under the day header, a dot in the small month calendar.
 // Data only; the host draws them.
 
+import { listenerSet } from './listener-set';
+
 export interface DayLabel {
   /** YYYY-MM-DD */
   date: string;
@@ -44,20 +46,15 @@ export function checkDayLabels(value: unknown): DayLabel[] {
 }
 
 const byPlugin = new Map<string, RegisteredDayLabel[]>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let snapshot: Map<string, RegisteredDayLabel[]> | null = null;
 
 function changed(): void {
   snapshot = null;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeDayLabels(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeDayLabels = listeners.subscribe;
 
 export function setDayLabels(pluginId: string, pluginName: string, labels: DayLabel[]): void {
   if (labels.length === 0) byPlugin.delete(pluginId);

@@ -201,7 +201,7 @@ describe('file-store hierarchy (issue #379)', () => {
     useFileStore.getState().initClient(client);
     await useFileStore.getState().navigate('stuff', 'Stuff');
 
-    await useFileStore.getState().uploadFile(new File(['hi'], 'Notes.md', { type: 'text/markdown' }));
+    await useFileStore.getState().uploadFiles([new File(['hi'], 'Notes.md', { type: 'text/markdown' })]);
 
     const uploaded = client._nodes().find(n => n.name === 'Notes.md');
     expect(uploaded!.parentId).toBe('stuff');
@@ -216,7 +216,7 @@ describe('file-store hierarchy (issue #379)', () => {
     await useFileStore.getState().navigate(null);
 
     // Drag f.txt onto the B folder visible in the current (root) view.
-    await useFileStore.getState().moveToFolder(['f.txt'], 'B');
+    await useFileStore.getState().moveToFolderId(['f.txt'], 'b');
 
     const moved = client._nodes().find(n => n.id === 'f')!;
     expect(moved.parentId).toBe('b');
@@ -686,7 +686,7 @@ describe('file-store "Shared with me"', () => {
     expect(await refusal(store.uploadFiles([new File(['x'], 'a.txt')]))).toBe('forbidden');
     expect(await refusal(store.uploadFolder([new File(['x'], 'a.txt')]))).toBe('forbidden');
     expect(await refusal(store.duplicateResource('notes.txt'))).toBe('forbidden');
-    useFileStore.setState({ clipboard: { login: useFileStore.getState().currentAccountId, mode: 'copy', ids: ['owner:plan'], names: ['plan.pdf'], serverNames: ['plan.pdf'], sourceParentId: null, sourcePath: '/', files: [] } });
+    useFileStore.setState({ clipboard: { login: useFileStore.getState().currentAccountId, mode: 'copy', ids: ['owner:plan'], names: ['plan.pdf'], files: [] } });
     expect(await refusal(useFileStore.getState().pasteResources())).toBe('forbidden');
     expect(client._nodes()).toEqual([]);
   });
@@ -1007,11 +1007,6 @@ describe('file-store folder tree and moves', () => {
       await useFileStore.getState().navigate('trips', 'Trips');
       expect(useFileStore.getState().currentPath).toBe('/Photos/Trips');
       expect(trail()).toEqual(['', 'Photos', 'Trips']);
-
-      // Alt+Up goes to the real parent.
-      await useFileStore.getState().navigateUp();
-      expect(useFileStore.getState().currentParentId).toBe('photos');
-      expect(useFileStore.getState().currentPath).toBe('/Photos');
     });
 
     it('leaves the Trash out of the trail of a folder opened from it', async () => {
@@ -1782,7 +1777,6 @@ describe('uploading into a folder', () => {
       getCapabilities: () => ({}),
       getFilesAccountId: () => 'acct',
       async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
-      async listFileNodes(parentId: string | null) { return nodes.filter(n => (n.parentId ?? null) === parentId).map(n => ({ ...n })); },
       async createFileNode(name: string, blobId: string, type: string, size: number, parentId: string | null) {
         const node: FileNode = { id: `n${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
         nodes.push(node);
@@ -1924,7 +1918,6 @@ describe('plugin hooks', () => {
         const client = await openDocs();
         fileHooks.onBeforeFileUpload.register('test', () => false);
 
-        await useFileStore.getState().uploadFile(new File(['x'], 'x.txt'));
         const result = await useFileStore.getState().uploadFiles([new File(['y'], 'y.txt')]);
 
         expect(result).toEqual({ uploaded: 0, failed: [], canceled: false });
@@ -2127,8 +2120,6 @@ describe('plugin hooks', () => {
         fileHooks.onFileMove.register('test', after);
 
         expect(await useFileStore.getState().moveToFolderId(['a.txt'], 'target')).toBe(false);
-        expect(await useFileStore.getState().moveToFolder(['a.txt'], 'Target')).toBe(false);
-        expect(await useFileStore.getState().moveToParent(['a.txt'])).toBe(false);
         useFileStore.getState().cutResources(['b.txt']);
         await useFileStore.getState().navigate('target', 'Target');
         expect(await useFileStore.getState().pasteResources()).toBe(false);
@@ -2145,7 +2136,7 @@ describe('plugin hooks', () => {
         const after = vi.fn();
         fileHooks.onFileMove.register('test', after);
 
-        await expect(useFileStore.getState().moveToParent(['a.txt', 'b.txt'])).rejects.toThrow('denied');
+        await expect(useFileStore.getState().moveToFolderId(['a.txt', 'b.txt'], null)).rejects.toThrow('denied');
         await flush();
 
         expect(after).toHaveBeenCalledOnce();
@@ -2226,7 +2217,7 @@ describe('plugin hooks', () => {
       await openDocs();
       await useFileStore.getState().refresh();
       await useFileStore.getState().navigate('target', 'Target');
-      await useFileStore.getState().navigateUp();
+      await useFileStore.getState().navigate('docs', 'Docs');
       await useFileStore.getState().navigateByPath('/');
       await flush();
 
@@ -2255,12 +2246,11 @@ describe('plugin hooks', () => {
       fileHooks.onFileSelectionChange.register('test', selection);
       const store = useFileStore.getState();
 
-      store.selectResource('a.txt');
-      store.selectResource('a.txt'); // same: no change
+      store.setSelection(new Set(['a.txt']));
       store.toggleSelect('b.txt');
       store.setSelection(new Set(['a.txt', 'b.txt'])); // same: no change
       store.clearSelection();
-      store.selectAll();
+      store.setSelection(new Set(['a.txt', 'b.txt', 'Target']));
       await flush();
 
       const calls = selection.mock.calls.map(c => c[0].files.map((f: { id: string }) => f.id).sort());

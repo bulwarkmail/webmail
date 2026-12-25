@@ -1,8 +1,7 @@
 import { logger } from '@/lib/logger';
-import { isSharedMode } from '@/lib/shared-store';
+import { isStoreUnavailableError, isSharedMode } from '@/lib/shared-store';
 import { declarationOf, isOrdinarySetting, seal, secretFields, type SettingDeclaration } from '@/lib/plugin-secrets/sealed';
 import { assertWritable, isConfigReadOnly } from './paths';
-import { isStoreUnavailable } from './admin-store';
 import { pluginConfigDocs } from './extension-store';
 import { getPlugin } from './plugin-registry';
 
@@ -127,7 +126,7 @@ export async function getPluginConfig(pluginId: string): Promise<Record<string, 
   try {
     data = (await pluginConfigDocs().get(fileOf(pluginId)))?.data ?? null;
   } catch (error) {
-    if (isStoreUnavailable(error)) {
+    if (isStoreUnavailableError(error)) {
       const last = lastGood().get(pluginId);
       if (last !== undefined) return settingsOf(JSON.parse(last));
       throw error;
@@ -250,7 +249,7 @@ export async function deletePluginConfig(pluginId: string): Promise<void> {
     await pluginConfigDocs().delete(fileOf(pluginId));
   } catch (error) {
     // None stored is fine; a store outage is not.
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
   lastGood().delete(pluginId);
 }

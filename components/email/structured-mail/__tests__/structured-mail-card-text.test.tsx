@@ -1,6 +1,6 @@
 // A booking card shows no text that names a domain other than the verified sender's, in any field
 // and in any spelling that reads the same on screen. The cards here are read from markup as the
-// reader reads it (readStructuredMail), not from edited fixtures:
+// reader reads it (readStructuredMailDetailed), not from edited fixtures:
 //
 // 1. The airline, train or bus company of a booking is the card's `provider` and also each leg's
 //    `carrier` (lib/structured-mail/normalize.ts); the leg row prints the carrier.
@@ -22,7 +22,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 
-import { loadAirportZones, readStructuredMail, resolveCards, type StructuredCard } from '@/lib/structured-mail';
+import { loadAirportZones, readStructuredMailDetailed, resolveCards, type StructuredCard } from '@/lib/structured-mail';
 import { useSettingsStore } from '@/stores/settings-store';
 import { brandText, loadTopLevelDomains, namesOtherDomain } from '../card-parts';
 import { StructuredMailCards } from '../structured-mail-cards';
@@ -35,7 +35,7 @@ const PDF = cp(0x202c);
 const page = (...items: unknown[]) => `<html><head>${items.map((item) => `<script type="application/ld+json">${JSON.stringify(item)}</script>`).join('')}</head><body><p>Hello</p></body></html>`;
 
 async function cardsOf(...items: unknown[]): Promise<StructuredCard[]> {
-  return resolveCards(readStructuredMail(page(...items), { mailDate: new Date('2026-11-01T09:00:00Z') }), await loadAirportZones());
+  return resolveCards(readStructuredMailDetailed(page(...items), { mailDate: new Date('2026-11-01T09:00:00Z') }).cards, await loadAirportZones());
 }
 const show = (cards: StructuredCard[]) => render(<StructuredMailCards cards={cards} email={{ id: 'm1', from: [{ email: 'orders@shop.example' }] }} allowRemoteImages={false} />);
 const shownText = () => screen.getByTestId('structured-mail-cards').textContent ?? '';

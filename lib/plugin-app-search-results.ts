@@ -8,7 +8,7 @@
 // own hook, permission, surface and the field naming what it opens (Files:
 // `file`); only this core is shared.
 
-import { checkSearchResults, MAX_RESULTS_PER_PLUGIN } from './plugin-search-results';
+import { checkSearchResults, MAX_RESULTS_PER_PLUGIN, text } from './plugin-search-results';
 
 /** ms a plugin may take before a results block holds its place for the entries to come (mail's and the apps'). */
 export const PENDING_GRACE_MS = 300;
@@ -27,6 +27,27 @@ export interface ProvidedAppSearchResult {
   location?: string;
 }
 
+interface ResultGroup<R> {
+  id: string;
+  heading: string;
+  results: R[];
+}
+
+/** One group per plugin and source, in the order the entries came. */
+export function groupPluginResults<R extends ProvidedAppSearchResult>(results: R[], pluginName: (id: string) => string): ResultGroup<R>[] {
+  const groups = new Map<string, ResultGroup<R>>();
+  for (const r of results) {
+    const id = `${r.pluginId}\u0000${r.source ?? ""}`;
+    let group = groups.get(id);
+    if (!group) {
+      group = { id, heading: r.source ?? pluginName(r.pluginId), results: [] };
+      groups.set(id, group);
+    }
+    group.results.push(r);
+  }
+  return [...groups.values()];
+}
+
 /**
  * An app's search hook as the core asks it: how many plugins answer, asking
  * each of them on its own with `[]` and a context (the app's bus's
@@ -40,12 +61,6 @@ export interface AppSearchHook<R extends ProvidedAppSearchResult = ProvidedAppSe
 }
 
 const MAX_LOCATION = 200;
-
-function line(value: unknown, max: number): string {
-  if (typeof value !== 'string') return '';
-  const flat = value.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-}
 
 /**
  * One plugin's answer, checked as a mail search's (key, title, snippet with
@@ -70,7 +85,7 @@ export function checkAppSearchResults<E extends object = object>(
     seen.add(checked.key);
     const entry = raw as Record<string, unknown>;
     const { key, title, snippet, source } = checked;
-    const location = line(entry.location, MAX_LOCATION);
+    const location = text(entry.location, MAX_LOCATION);
     out.push({
       pluginId, key, title, snippet,
       ...(source ? { source } : {}),

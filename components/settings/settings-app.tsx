@@ -37,7 +37,7 @@ import { CalendarManagementSettings } from '@/components/settings/calendar-manag
 import { AddressBookManagementSettings } from '@/components/settings/address-book-management-settings';
 import { FilterSettings } from '@/components/settings/filter-settings';
 import { AboutDataSettings, AboutSettings, TroubleshootingSettings } from '@/components/settings/about-data-settings';
-import { DesktopAppSettings } from '@/components/settings/desktop-app-settings';
+import { DesktopOsSettings } from '@/components/settings/desktop-os-settings';
 import { PrivacySettings } from '@/components/settings/privacy-settings';
 import { OfflineSettings } from '@/components/offline/offline-settings';
 import { IS_LITE } from '@/lib/lite';
@@ -63,7 +63,7 @@ import { displayDescription, displayName } from '@/lib/plugin-sandbox/plugin-dis
 import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
-import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
+import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { useDeepLinkUrl } from '@/hooks/use-deep-link-url';
 import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
 import { useAuthStore } from '@/stores/auth-store';
@@ -142,9 +142,6 @@ interface TabDef {
   /** Listed only while it is open: a plugin's page, reached from Add-ons or a search result. */
   hidden?: boolean;
 }
-
-// Shared with the boot skeleton, which draws the same nav before any script runs.
-const tabIcons = SETTINGS_TAB_ICONS;
 
 const tabGroupOrder: TabGroup[] = ['top', 'mail', 'apps', 'bottom'];
 
@@ -232,7 +229,7 @@ function targetFromDeepLink(segments: string[] | null | undefined): SettingsTarg
   const raw = parseSettingsPath(segments ?? []);
   if (!raw) return null;
   const { tab, section } = migrateTarget(raw, parseSettingsSection(segments ?? []));
-  if (tab in tabIcons || tab.startsWith('plugin:') || tab.startsWith(PLUGIN_PAGE_PREFIX)) {
+  if (tab in SETTINGS_TAB_ICONS || tab.startsWith('plugin:') || tab.startsWith(PLUGIN_PAGE_PREFIX)) {
     return { tab: tab as SettingsTabId, section };
   }
   return null;
@@ -290,7 +287,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const isEmbedded = useIsEmbedded();
   // Mountain View's desktop chrome: its top bar in place of the left rail.
   const mvShell = useMountainViewShell(isEmbedded);
-  const { quota, isPushConnected } = useEmailStore();
+  const { quota } = useEmailStore();
   const { stalwartFeaturesEnabled, appName: configAppName } = useConfig();
   const appName = productName(configAppName);
   const { isFeatureEnabled } = usePolicyStore();
@@ -350,7 +347,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // through the handoff the redirect parked (#733).
   useEffect(() => {
     if (linkSegments) return;
-    const target = targetFromDeepLink(consumePendingDeepLink('settings'));
+    const target = targetFromDeepLink(consumePendingDeepLinkEntry('settings')?.segments);
     if (target) goTo(target);
   }, [linkSegments, goTo]);
   // Pro shell only: this surface stays mounted for the whole session, so links
@@ -388,7 +385,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // tab list and a "Managing: <name>" header. null = the user's own account.
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const managedAccount = useManagedAccountStore((s) => s.managedAccount);
-  const clearManagedAccount = useManagedAccountStore((s) => s.clear);
+  const setManagedAccount = useManagedAccountStore((s) => s.setManagedAccount);
 
   // Build a per-tab haystack for fulltext search and a list of sub-results
   // (individual settings) per tab: the rows each page draws (see
@@ -553,7 +550,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
 
   // Leaving the settings panel drops any shared-account scope so it never
   // leaks into the next visit or another session.
-  useEffect(() => () => clearManagedAccount(), [clearManagedAccount]);
+  useEffect(() => () => setManagedAccount(null), [setManagedAccount]);
 
 
   // Sync the mobile submenu view with browser history so the system back
@@ -746,34 +743,34 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
 
   const tabs: TabDef[] = [
     // You and the app
-    { id: 'account', label: t('tabs.account'), icon: tabIcons.account, group: 'top' },
-    ...(stalwartFeaturesEnabled ? [{ id: 'security' as Tab, label: tRoot(settingsTabLabelKey('security')), icon: tabIcons.security, group: 'top' as TabGroup }] : []),
-    { id: 'privacy', label: tRoot(settingsTabLabelKey('privacy')), icon: tabIcons.privacy, group: 'top' },
-    ...(supportsSharing ? [{ id: 'sharing' as Tab, label: tDelegates('tab'), icon: tabIcons.sharing, group: 'top' as TabGroup }] : []),
-    { id: 'notifications', label: t('tabs.notifications'), icon: tabIcons.notifications, group: 'top' },
-    { id: 'general', label: t('tabs.general'), icon: tabIcons.general, group: 'top' },
+    { id: 'account', label: t('tabs.account'), icon: SETTINGS_TAB_ICONS.account, group: 'top' },
+    ...(stalwartFeaturesEnabled ? [{ id: 'security' as Tab, label: tRoot(settingsTabLabelKey('security')), icon: SETTINGS_TAB_ICONS.security, group: 'top' as TabGroup }] : []),
+    { id: 'privacy', label: tRoot(settingsTabLabelKey('privacy')), icon: SETTINGS_TAB_ICONS.privacy, group: 'top' },
+    ...(supportsSharing ? [{ id: 'sharing' as Tab, label: tDelegates('tab'), icon: SETTINGS_TAB_ICONS.sharing, group: 'top' as TabGroup }] : []),
+    { id: 'notifications', label: t('tabs.notifications'), icon: SETTINGS_TAB_ICONS.notifications, group: 'top' },
+    { id: 'general', label: t('tabs.general'), icon: SETTINGS_TAB_ICONS.general, group: 'top' },
     // The desktop app's own page: tray, start at sign-in, windows, shortcuts, mail links.
-    ...(inDesktopApp ? [{ id: 'desktop' as Tab, label: tRoot(settingsTabLabelKey('desktop')), icon: tabIcons.desktop, group: 'top' as TabGroup }] : []),
+    ...(inDesktopApp ? [{ id: 'desktop' as Tab, label: tRoot(settingsTabLabelKey('desktop')), icon: SETTINGS_TAB_ICONS.desktop, group: 'top' as TabGroup }] : []),
     // Keeping mail on this device; the static Lite build has no offline mode.
-    ...(!IS_LITE ? [{ id: 'offline' as Tab, label: tRoot(settingsTabLabelKey('offline')), icon: tabIcons.offline, group: 'top' as TabGroup }] : []),
-    { id: 'appearance', label: t('tabs.appearance'), icon: tabIcons.appearance, group: 'top' },
-    { id: 'accessibility', label: t('tabs.accessibility'), icon: tabIcons.accessibility, group: 'top' },
+    ...(!IS_LITE ? [{ id: 'offline' as Tab, label: tRoot(settingsTabLabelKey('offline')), icon: SETTINGS_TAB_ICONS.offline, group: 'top' as TabGroup }] : []),
+    { id: 'appearance', label: t('tabs.appearance'), icon: SETTINGS_TAB_ICONS.appearance, group: 'top' },
+    { id: 'accessibility', label: t('tabs.accessibility'), icon: SETTINGS_TAB_ICONS.accessibility, group: 'top' },
 
     // Mail
-    { id: 'message_list', label: t('tabs.message_list'), icon: tabIcons.message_list, group: 'mail' },
-    { id: 'reading', label: t('tabs.reading'), icon: tabIcons.reading, group: 'mail' },
-    { id: 'composing', label: t('tabs.composing'), icon: tabIcons.composing, group: 'mail' },
-    { id: 'organize', label: isFeatureEnabled('customKeywordsEnabled') ? t('tabs.organize') : t('tabs.folders'), icon: tabIcons.organize, group: 'mail' },
-    ...(supportsSieve ? [{ id: 'filters' as Tab, label: t('tabs.filters'), icon: tabIcons.filters, group: 'mail' as TabGroup }] : []),
-    ...(supportsVacation ? [{ id: 'vacation' as Tab, label: t('tabs.vacation'), icon: tabIcons.vacation, group: 'mail' as TabGroup }] : []),
-    ...(recoveryAvailable ? [{ id: RECOVERY_SETTINGS_TAB as Tab, label: tRecover('tab'), icon: tabIcons.recovery, group: 'mail' as TabGroup }] : []),
+    { id: 'message_list', label: t('tabs.message_list'), icon: SETTINGS_TAB_ICONS.message_list, group: 'mail' },
+    { id: 'reading', label: t('tabs.reading'), icon: SETTINGS_TAB_ICONS.reading, group: 'mail' },
+    { id: 'composing', label: t('tabs.composing'), icon: SETTINGS_TAB_ICONS.composing, group: 'mail' },
+    { id: 'organize', label: isFeatureEnabled('customKeywordsEnabled') ? t('tabs.organize') : t('tabs.folders'), icon: SETTINGS_TAB_ICONS.organize, group: 'mail' },
+    ...(supportsSieve ? [{ id: 'filters' as Tab, label: t('tabs.filters'), icon: SETTINGS_TAB_ICONS.filters, group: 'mail' as TabGroup }] : []),
+    ...(supportsVacation ? [{ id: 'vacation' as Tab, label: t('tabs.vacation'), icon: SETTINGS_TAB_ICONS.vacation, group: 'mail' as TabGroup }] : []),
+    ...(recoveryAvailable ? [{ id: RECOVERY_SETTINGS_TAB as Tab, label: tRecover('tab'), icon: SETTINGS_TAB_ICONS.recovery, group: 'mail' as TabGroup }] : []),
 
     // Apps
-    ...(supportsCalendar && isFeatureEnabled('calendarEnabled') ? [{ id: 'calendar' as Tab, label: t('tabs.calendar'), icon: tabIcons.calendar, group: 'apps' as TabGroup }] : []),
-    ...(isFeatureEnabled('contactsEnabled') ? [{ id: 'contacts' as Tab, label: t('tabs.contacts'), icon: tabIcons.contacts, group: 'apps' as TabGroup }] : []),
-    ...(supportsFiles && isFeatureEnabled('filesEnabled') ? [{ id: 'files' as Tab, label: t('tabs.files'), icon: tabIcons.files, group: 'apps' as TabGroup }] : []),
-    ...(filesSyncAvailable && supportsFiles && isFeatureEnabled('filesEnabled') ? [{ id: 'files_sync' as Tab, label: tRoot(settingsTabLabelKey('files_sync')), icon: tabIcons.files_sync, group: 'apps' as TabGroup }] : []),
-    ...(isFeatureEnabled('sidebarAppsEnabled') || isFeatureEnabled('pluginsEnabled') ? [{ id: 'addons' as Tab, label: t('tabs.addons'), icon: tabIcons.addons, group: 'apps' as TabGroup }] : []),
+    ...(supportsCalendar && isFeatureEnabled('calendarEnabled') ? [{ id: 'calendar' as Tab, label: t('tabs.calendar'), icon: SETTINGS_TAB_ICONS.calendar, group: 'apps' as TabGroup }] : []),
+    ...(isFeatureEnabled('contactsEnabled') ? [{ id: 'contacts' as Tab, label: t('tabs.contacts'), icon: SETTINGS_TAB_ICONS.contacts, group: 'apps' as TabGroup }] : []),
+    ...(supportsFiles && isFeatureEnabled('filesEnabled') ? [{ id: 'files' as Tab, label: t('tabs.files'), icon: SETTINGS_TAB_ICONS.files, group: 'apps' as TabGroup }] : []),
+    ...(filesSyncAvailable && supportsFiles && isFeatureEnabled('filesEnabled') ? [{ id: 'files_sync' as Tab, label: tRoot(settingsTabLabelKey('files_sync')), icon: SETTINGS_TAB_ICONS.files_sync, group: 'apps' as TabGroup }] : []),
+    ...(isFeatureEnabled('sidebarAppsEnabled') || isFeatureEnabled('pluginsEnabled') ? [{ id: 'addons' as Tab, label: t('tabs.addons'), icon: SETTINGS_TAB_ICONS.addons, group: 'apps' as TabGroup }] : []),
     // Plugin-contributed pages nest under Add-ons: a page of its own for each
     // plugin that offers one, and an entry for each plugin that offers only a
     // `settings-section` slot (e.g. S/MIME key & certificate manager). A plugin
@@ -806,10 +803,10 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       })),
 
     // After a rule at the end, with no heading.
-    { id: 'backup', label: tRoot(settingsTabLabelKey('backup')), icon: tabIcons.backup, group: 'bottom' },
+    { id: 'backup', label: tRoot(settingsTabLabelKey('backup')), icon: SETTINGS_TAB_ICONS.backup, group: 'bottom' },
     // Listed only with advanced settings on (ADVANCED_ONLY_TABS); search and links open it anyway.
-    { id: 'troubleshooting', label: tRoot(settingsTabLabelKey('troubleshooting')), icon: tabIcons.troubleshooting, group: 'bottom' },
-    { id: 'about', label: tRoot(settingsTabLabelKey('about', inDesktopApp)), icon: tabIcons.about, group: 'bottom' },
+    { id: 'troubleshooting', label: tRoot(settingsTabLabelKey('troubleshooting')), icon: SETTINGS_TAB_ICONS.troubleshooting, group: 'bottom' },
+    { id: 'about', label: tRoot(settingsTabLabelKey('about', inDesktopApp)), icon: SETTINGS_TAB_ICONS.about, group: 'bottom' },
   ];
 
   // In scoped (shared-account) mode, restrict to the account-relevant tabs the
@@ -972,7 +969,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         <button
           type="button"
           onClick={() => {
-            clearManagedAccount();
+            setManagedAccount(null);
             handleTabSelect('account');
           }}
           className="flex items-center gap-2 w-full mb-4 px-3 py-2 rounded-md border border-border bg-muted/40 hover:bg-muted text-start transition-colors"
@@ -1014,7 +1011,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       {effectiveActiveTab === 'privacy' && <PrivacySettings />}
       {effectiveActiveTab === 'offline' && <OfflineSettings />}
       {effectiveActiveTab === 'backup' && <AboutDataSettings />}
-      {effectiveActiveTab === 'desktop' && <DesktopAppSettings />}
+      {effectiveActiveTab === 'desktop' && <DesktopOsSettings />}
       {effectiveActiveTab === 'troubleshooting' && <TroubleshootingSettings />}
       {effectiveActiveTab === 'about' && <AboutSettings />}
       {/* A plugin's page: its switch, its settings and its own settings section. */}
@@ -1040,8 +1037,36 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     </AdvancedSettingsProvider>
   );
 
+  const searchField = (
+    <ToolbarSearch
+      ref={searchFieldRef}
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      onClear={() => setSearchQuery('')}
+      clearLabel={t('search_clear')}
+      placeholder={t('search_placeholder')}
+      aria-label={t('search_placeholder')}
+      aria-keyshortcuts="/ Control+F"
+      autoComplete="off"
+    />
+  );
+
   // Mobile layout
   if (!isDesktop) {
+    const phoneFooter = (
+      <>
+        {!isEmbedded && (
+          <NavigationRail
+            orientation="horizontal"
+            onManageApps={handleManageApps}
+            onInlineApp={handleInlineApp}
+            onCloseInlineApp={closeInlineApp}
+            activeAppId={inlineApp?.id ?? null}
+          />
+        )}
+        <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
+      </>
+    );
     if (mobileShowContent) {
       return (
         <div className={cn("flex flex-col bg-background pt-[var(--app-top-inset)]", isEmbedded ? "h-full" : "h-dvh")}>
@@ -1059,16 +1084,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
             {renderTabContent()}
           </AppMain>
 
-          {!isEmbedded && (
-            <NavigationRail
-              orientation="horizontal"
-              onManageApps={handleManageApps}
-              onInlineApp={handleInlineApp}
-              onCloseInlineApp={closeInlineApp}
-              activeAppId={inlineApp?.id ?? null}
-            />
-          )}
-          <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
+          {phoneFooter}
         </div>
       );
     }
@@ -1097,17 +1113,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           data-tour="settings-tabs"
         >
           <div className="px-4 pt-3 pb-1">
-            <ToolbarSearch
-              ref={searchFieldRef}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery('')}
-              clearLabel={t('search_clear')}
-              placeholder={t('search_placeholder')}
-              aria-label={t('search_placeholder')}
-              aria-keyshortcuts="/ Control+F"
-              autoComplete="off"
-            />
+            {searchField}
           </div>
           <div className="py-2">
             {filteredGroupedTabs.length === 0 && (
@@ -1176,16 +1182,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           </div>
         </AppMain>
 
-        {!isEmbedded && (
-          <NavigationRail
-            orientation="horizontal"
-            onManageApps={handleManageApps}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-          />
-        )}
-        <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
+        {phoneFooter}
       </div>
     );
   }
@@ -1220,7 +1217,6 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           <NavigationRail
             collapsed
             quota={quota}
-            isPushConnected={isPushConnected}
             onLogout={logout}
             onManageApps={handleManageApps}
             onInlineApp={handleInlineApp}
@@ -1265,17 +1261,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
 
         <nav aria-label={t('title')} className="flex-1 overflow-y-auto py-2" data-tour="settings-tabs" data-page-list="">
           <div className="px-3 pt-1 pb-1">
-            <ToolbarSearch
-              ref={searchFieldRef}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery('')}
-              clearLabel={t('search_clear')}
-              placeholder={t('search_placeholder')}
-              aria-label={t('search_placeholder')}
-              aria-keyshortcuts="/ Control+F"
-              autoComplete="off"
-            />
+            {searchField}
           </div>
           <div className="px-3 space-y-0.5">
             {filteredGroupedTabs.length === 0 && (

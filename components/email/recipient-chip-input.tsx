@@ -454,13 +454,8 @@ export function RecipientChipInput({
         ? defaultSuggestionIndex(inputText, autocompleteResults)
         : -1;
 
-  const handleChipRemove = (index: number, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleChipRemove = (index: number) => {
     onChipsChange(chips.filter((_, i) => i !== index));
-  };
-
-  const handleContextMenu = (e: React.MouseEvent, index: number, recipient: Recipient) => {
-    openContextMenu(e, { index, recipient });
   };
 
   const handleEditEmail = () => {
@@ -563,9 +558,6 @@ export function RecipientChipInput({
     }
   };
 
-  const handleContainerDrop = (e: React.DragEvent) => {
-    performDrop(e, dropIndex ?? chips.length);
-  };
   const colorStyles: Record<'success' | 'destructive' | 'warning', string> = {
     success: "bg-success/15 text-secondary-foreground hover:bg-success/30 !border-success",
     destructive: "bg-destructive/15 text-secondary-foreground hover:bg-destructive/30 !border-destructive",
@@ -591,7 +583,7 @@ export function RecipientChipInput({
         onClick={() => inputRef.current?.focus()}
         onDragOver={handleContainerDragOver}
         onDragLeave={handleContainerDragLeave}
-        onDrop={handleContainerDrop}
+        onDrop={(e) => performDrop(e, dropIndex ?? chips.length)}
       >
         {/* The chips are a list with one Tab stop: arrows move between them,
             Delete removes one, Enter opens its menu. `contents` keeps them
@@ -644,7 +636,7 @@ export function RecipientChipInput({
                 // Selected: by Backspace in the field, arrows or Tab.
                 !isEditing && "focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
               )}
-              onContextMenu={isEditing ? undefined : (e) => handleContextMenu(e, i, chip)}
+              onContextMenu={isEditing ? undefined : (e) => openContextMenu(e, { index: i, recipient: chip })}
               // A click opens the chip's menu too (address, Edit, Move to,
               // Remove), as Gmail and Outlook do; it did nothing visible.
               onClick={isEditing ? undefined : (e) => {
@@ -730,7 +722,7 @@ export function RecipientChipInput({
                   if (isEditing) {
                     handleSaveEdit(editValue);
                   } else {
-                    handleChipRemove(i, e);
+                    handleChipRemove(i);
                   }
                 }}
                 tabIndex={-1}
@@ -854,7 +846,7 @@ export function RecipientChipInput({
             <ContextMenuSeparator />
             <ContextMenuItem icon={X} label={t('recipient_remove')} onClick={() => {
               if (contextMenu.data) {
-                handleChipRemove(contextMenu.data.index, { stopPropagation: () => {} } as React.MouseEvent);
+                handleChipRemove(contextMenu.data.index);
               }
               closeContextMenu();
               setRovingChip(null);

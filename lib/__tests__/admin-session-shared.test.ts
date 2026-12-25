@@ -33,7 +33,7 @@ import {
   updateLastLogin,
   verifyAdminPassword,
 } from '@/lib/admin/password';
-import { clearAdminSessionCookie, requireAdminAuth, setAdminSessionCookie, verifyAdminSession } from '@/lib/admin/session';
+import { clearAdminSessionCookie, requireAdminAuth, setAdminSessionCookie, decodeSession } from '@/lib/admin/session';
 import { adminConfigDocs, adminStateDocs } from '@/lib/admin/admin-store';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
@@ -105,7 +105,7 @@ describe('admin sessions with a shared store', () => {
     const token = await signIn();
     expect(await statusFor(token)).toBe(200);
 
-    const { sid, exp } = verifyAdminSession(token)!;
+    const { sid, exp } = decodeSession(token, false)!;
     await otherReplicaUpdatesState((state) => ({ ...state, revokedSessions: { ...state.revokedSessions, [sid]: exp } }));
 
     expect(await statusFor(token)).toBe(401);
@@ -116,7 +116,7 @@ describe('admin sessions with a shared store', () => {
     const token = await signIn();
     jar.set(COOKIE, token);
     await clearAdminSessionCookie();
-    expect(Object.keys((await storedState()).revokedSessions ?? {})).toEqual([verifyAdminSession(token)!.sid]);
+    expect(Object.keys((await storedState()).revokedSessions ?? {})).toEqual([decodeSession(token, false)!.sid]);
 
     resetAdminCacheForTests(); // a fresh process
     expect(await statusFor(token)).toBe(401);

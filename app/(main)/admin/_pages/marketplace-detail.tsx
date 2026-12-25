@@ -120,14 +120,6 @@ interface PreviewData {
   directoryUrl: string;
 }
 
-const RISKY_PERMISSIONS = new Set([
-  'mail:write',
-  'mail:delete',
-  'storage:write',
-  'network',
-  'admin',
-]);
-
 /** Whether this Bulwark can run a version, given what the directory says it needs. */
 function fits(v: { minAppVersion: string | null; maxAppVersion: string | null }): boolean {
   if (!isVersionSatisfied(CURRENT_APP_VERSION, v.minAppVersion)) return false;
@@ -205,7 +197,6 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     else url.searchParams.delete('version');
     window.history.replaceState(null, '', url.toString());
     setSelected(version);
-    setMessage(null);
     // What a pick changes is at the top: the notices and the install button.
     // From a row of the versions table it would all happen out of sight.
     pageRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
@@ -215,7 +206,6 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     if (!data) return;
     const isUpdate = data.installed;
     setBusy(`install:${version}`);
-    setMessage(null);
     // A first install from here was shown the bundle's own permission list and
     // frame origins, so that much is not asked about again. An update still
     // asks what it adds.
@@ -255,7 +245,6 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     });
     if (!ok) return;
     setBusy(`rollback:${version}`);
-    setMessage(null);
     try {
       const result = await rollbackVersion({ kind: data.extension.type, id: data.extension.slug, name: data.extension.name, version }, confirm, tExtension);
       if (result.ok) {
@@ -295,7 +284,6 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     if (!ok) return;
 
     setUninstalling(true);
-    setMessage(null);
     try {
       const endpoint = data.extension.type === 'theme'
         ? '/api/admin/themes'
@@ -773,7 +761,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               <ul className="space-y-1.5">
                 {manifestPerms.map(perm => {
                   const text = permissionText.get(perm);
-                  const risky = text?.highRisk || RISKY_PERMISSIONS.has(perm) || HIGH_RISK_PERMISSIONS.has(perm);
+                  const risky = text?.highRisk || HIGH_RISK_PERMISSIONS.has(perm);
                   return (
                     <li
                       key={perm}

@@ -4,7 +4,7 @@ import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useIdentityStore } from '@/stores/identity-store';
-import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, buildSignatureBlock } from '../signature-block';
+import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER, buildSignatureBlock } from '../signature-markers';
 
 // ─── Heavy component mocks (mirrors composer-draft-attachments.test.tsx) ─────
 

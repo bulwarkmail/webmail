@@ -12,6 +12,14 @@ function isEnabled(category?: DebugCategory): boolean {
   return state.debugCategories?.[category] !== false;
 }
 
+function write(method: 'log' | 'warn', categoryOrMsg: DebugCategory | unknown, args: unknown[]): void {
+  if (typeof categoryOrMsg === 'string' && isCategoryKey(categoryOrMsg)) {
+    if (isEnabled(categoryOrMsg)) console[method](`[DEBUG:${categoryOrMsg}]`, ...args);
+  } else if (isEnabled()) {
+    console[method]('[DEBUG]', categoryOrMsg, ...args);
+  }
+}
+
 /**
  * Debug logger that respects the debugMode setting and category filters.
  * Use this instead of console.log for conditional debug output.
@@ -25,31 +33,9 @@ function isEnabled(category?: DebugCategory): boolean {
  *   debug.log('Uncategorized message');               // Logs whenever debugMode is on
  */
 export const debug = {
-  /**
-   * Log a debug message (only when debugMode is enabled and category is active)
-   */
-  log: (categoryOrMsg: DebugCategory | unknown, ...args: unknown[]) => {
-    if (typeof categoryOrMsg === 'string' && isCategoryKey(categoryOrMsg)) {
-      if (isEnabled(categoryOrMsg)) {
-        console.log(`[DEBUG:${categoryOrMsg}]`, ...args);
-      }
-    } else if (isEnabled()) {
-      console.log('[DEBUG]', categoryOrMsg, ...args);
-    }
-  },
+  log: (categoryOrMsg: DebugCategory | unknown, ...args: unknown[]) => write('log', categoryOrMsg, args),
 
-  /**
-   * Log a warning message (only when debugMode is enabled and category is active)
-   */
-  warn: (categoryOrMsg: DebugCategory | unknown, ...args: unknown[]) => {
-    if (typeof categoryOrMsg === 'string' && isCategoryKey(categoryOrMsg)) {
-      if (isEnabled(categoryOrMsg)) {
-        console.warn(`[DEBUG:${categoryOrMsg}]`, ...args);
-      }
-    } else if (isEnabled()) {
-      console.warn('[DEBUG]', categoryOrMsg, ...args);
-    }
-  },
+  warn: (categoryOrMsg: DebugCategory | unknown, ...args: unknown[]) => write('warn', categoryOrMsg, args),
 
   /**
    * Log an error message (always logs, regardless of debugMode)
@@ -58,45 +44,30 @@ export const debug = {
     console.error('[ERROR]', ...args);
   },
 
-  /**
-   * Start a collapsed console group (only when debugMode is enabled and category is active)
-   */
   group: (label: string, category?: DebugCategory) => {
     if (isEnabled(category)) {
       console.group(`[DEBUG${category ? ':' + category : ''}] ${label}`);
     }
   },
 
-  /**
-   * End a console group (only when debugMode is enabled)
-   */
   groupEnd: () => {
     if (isEnabled()) {
       console.groupEnd();
     }
   },
 
-  /**
-   * Start a performance timer (only when debugMode is enabled and category is active)
-   */
   time: (label: string, category?: DebugCategory) => {
     if (isEnabled(category)) {
       console.time(`[DEBUG${category ? ':' + category : ''}] ${label}`);
     }
   },
 
-  /**
-   * End a performance timer (only when debugMode is enabled)
-   */
   timeEnd: (label: string, category?: DebugCategory) => {
     if (isEnabled(category)) {
       console.timeEnd(`[DEBUG${category ? ':' + category : ''}] ${label}`);
     }
   },
 
-  /**
-   * Log a table (only when debugMode is enabled and category is active)
-   */
   table: (data: unknown, category?: DebugCategory) => {
     if (isEnabled(category)) {
       console.table(data);

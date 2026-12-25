@@ -474,9 +474,9 @@ export interface SettingsState extends AccessibilitySettings {
   // account-bounded unified view is defined by spanning the account's own folders
   // plus every shared folder it can access.
   includeGroupInUnified: boolean;
-  // When true, the unified mailbox merges across every logged-in account
-  // (cross-account). When false (default for new installs) it stays within the
-  // active account boundary (own + shared folders). Gated by the admin
+  // When true (the default), the unified mailbox merges across every logged-in
+  // account (cross-account). When false it stays within the active account
+  // boundary (own + shared folders). Gated by the admin
   // `unifiedCrossAccountEnabled` feature.
   unifiedCrossAccount: boolean;
 
@@ -668,7 +668,6 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Folder icons
   setFolderIcon: (mailboxId: string, icon: string) => void;
-  removeFolderIcon: (mailboxId: string) => void;
 
   // Shared-calendar color overrides
   setSharedCalendarColor: (key: string, color: string) => void;
@@ -685,7 +684,6 @@ export interface SettingsState extends AccessibilitySettings {
   renameKeyword: (oldId: string, newKeyword: KeywordDefinition) => void;
   removeKeyword: (id: string) => void;
   reorderKeywords: (keywords: KeywordDefinition[]) => void;
-  getKeywordById: (id: string) => KeywordDefinition | undefined;
 
   // Sidebar Apps
   addSidebarApp: (app: SidebarApp) => void;

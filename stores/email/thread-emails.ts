@@ -2,7 +2,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { resolveThreadRoute } from "@/lib/thread-routing";
 import { threadIdFromKey, threadKeyFor } from "@/lib/thread-utils";
-import { isAggregateListView, loginClient, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isAggregateListView, loginClient, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import type { StoreGet } from "@/stores/email/types";
 
 /**
@@ -21,7 +21,7 @@ export async function loadThreadEmails(get: StoreGet, client: IJMAPClient, threa
   const route = resolveThreadRoute({
     isUnifiedView: aggregate,
     ref: threadEmail,
-    mailboxes: resolveActionMailboxes(get),
+    mailboxes: mailboxesInView(get()),
     selectedMailbox: get().selectedMailbox,
   });
   // The thread's own login, never another one's: thread ids repeat.

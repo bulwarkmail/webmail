@@ -45,7 +45,6 @@ const SENDS: Array<[string, (c: JMAPClient) => Promise<unknown>]> = [
   ['sendRawEmail', (c) => c.sendRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', 'mb-sent', 'mb-drafts', undefined, ['ann@example.test'])],
   ['submitRawEmail', (c) => c.submitRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', undefined, ['ann@example.test'])],
   ['sendReadReceipt', (c) => c.sendReadReceipt({ to: 'ann@example.test', fromEmail: 'me@example.test', identityId: 'q1', originalMessageId: 'm1@example.test', originalSubject: 'Hello' })],
-  ['sendImipReply', (c) => c.sendImipReply({ organizerEmail: 'ann@example.test', attendeeEmail: 'me@example.test', uid: 'uid-1', status: 'ACCEPTED', identityId: 'q1' })],
   ['submitEmail', (c) => c.submitEmail('e1', 'q1')],
 ];
 

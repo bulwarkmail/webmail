@@ -51,12 +51,8 @@ export const MAX_EXPANDED_CHUNKS = 64;
 // what later chunks return past the limit is dropped.
 export const LIMITED_CHUNKS_PER_REQUEST = 4;
 
-export function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-}
-
 export function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError';
+  return (error as { name?: unknown } | null)?.name === 'AbortError';
 }
 
 /** The range of an expanded CalendarEvent/query, and its filter for other bounds. */
@@ -84,7 +80,6 @@ export function rangeOf(filter: CalendarEventFilter): QueryRange {
     let before: string | undefined;
     const rest = filter.conditions.filter((condition) => {
       const keys = Object.keys(condition);
-      if (keys.length !== 1) return true;
       if (keys[0] === 'after' && typeof condition.after === 'string') {
         after = condition.after;
         return false;

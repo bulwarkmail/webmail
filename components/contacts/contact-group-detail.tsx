@@ -27,7 +27,6 @@ interface ContactGroupDetailProps {
   /** Print the group and its members. */
   onPrint?: () => void;
   isMobile?: boolean;
-  className?: string;
 }
 
 export function ContactGroupDetail({
@@ -41,7 +40,6 @@ export function ContactGroupDetail({
   onComposeGroup,
   onPrint,
   isMobile,
-  className,
 }: ContactGroupDetailProps) {
   const t = useTranslations("contacts");
   const tCommon = useTranslations("common");
@@ -52,7 +50,7 @@ export function ContactGroupDetail({
   const hasEmailMembers = addressMembers.length > 0 || members.some((m) => getContactPrimaryEmail(m).trim());
 
   return (
-    <div className={cn("flex flex-col h-full overflow-y-auto", className)}>
+    <div className={"flex flex-col h-full overflow-y-auto"}>
       <div data-window-top-row="" className={cn("border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-6")}>
         <div className={cn("flex gap-4", isMobile ? "flex-col" : "items-start justify-between")}>
           <div className="flex items-center gap-4">

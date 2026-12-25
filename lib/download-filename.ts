@@ -51,7 +51,7 @@ export type FilenameToken = (typeof ATTACHMENT_TOKENS)[number] | (typeof BUNDLE_
 // filename would be.
 const FILENAME_MAX_LEN = 200;
 
-function sanitizePart(input: string, maxLen = 80): string {
+function sanitizePart(input: string, maxLen = FILENAME_MAX_LEN): string {
   const cleaned = replaceUnsafeChars(input)
     .replace(/_+/g, "_")
     .replace(/\s+/g, " ")
@@ -167,18 +167,17 @@ function renderRaw(template: string, vars: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => {
     const value = vars[key];
     if (value === undefined) return "";
-    return sanitizePart(value, FILENAME_MAX_LEN);
+    return sanitizePart(value);
   });
 }
 
 export function emailExportFilename(
   email: Email,
-  options: EmailFilenameOptions | string = {},
+  opts: EmailFilenameOptions = {},
 ): string {
-  const opts = typeof options === "string" ? { template: options } : options;
   const template = opts.template ?? DEFAULT_EMAIL_TEMPLATE;
   const rendered = renderRaw(template, emailVars(email));
-  const cleaned = sanitizePart(rendered, FILENAME_MAX_LEN);
+  const cleaned = sanitizePart(rendered);
   const transformed = applyTransforms(cleaned, opts);
   const stem = transformed.slice(0, FILENAME_MAX_LEN) || "email";
   return `${stem}.eml`;
@@ -187,9 +186,8 @@ export function emailExportFilename(
 export function attachmentDownloadFilename(
   email: Email | null | undefined,
   attachment: AttachmentLike,
-  options: EmailFilenameOptions | string = {},
+  opts: EmailFilenameOptions = {},
 ): string {
-  const opts = typeof options === "string" ? { template: options } : options;
   const template = opts.template ?? DEFAULT_ATTACHMENT_TEMPLATE;
   if (!email) {
     const filename = (attachment.name || "attachment").trim();
@@ -202,14 +200,14 @@ export function attachmentDownloadFilename(
     if (value === undefined) return "";
     // Preserve dots in {filename} so the original extension survives the
     // sanitiser (it strips trailing dots otherwise).
-    return key === "filename" ? replaceUnsafeChars(value) : sanitizePart(value, FILENAME_MAX_LEN);
+    return key === "filename" ? replaceUnsafeChars(value) : sanitizePart(value);
   });
   const templateMentionsExt = /\{(ext|filename)\}/.test(template);
   if (templateMentionsExt) {
     const cleaned = sanitizeFilename(rendered) || "attachment";
     return applyTransforms(cleaned, opts) || cleaned;
   }
-  const cleaned = sanitizePart(rendered, FILENAME_MAX_LEN) || "attachment";
+  const cleaned = sanitizePart(rendered) || "attachment";
   const transformedStem = applyTransforms(cleaned, opts) || cleaned;
   const ext = vars.ext;
   if (!ext) return transformedStem;
@@ -253,7 +251,7 @@ export function uniqueFilename(used: Set<string>, stem: string, ext: string, tag
 // subject is empty or sanitises away to nothing.
 export function attachmentsBundleFilename(email: Email | null | undefined): string {
   const subject = email?.subject?.trim();
-  const stem = subject ? sanitizePart(subject, FILENAME_MAX_LEN) : "";
+  const stem = subject ? sanitizePart(subject) : "";
   return stem ? `attachments_${stem}.zip` : "attachments.zip";
 }
 
@@ -264,13 +262,12 @@ export function bundleVars(count: number, iso?: string): Record<string, string> 
 
 export function bundleExportFilename(
   count: number,
-  options: EmailFilenameOptions | string = {},
+  opts: EmailFilenameOptions = {},
   iso?: string,
 ): string {
-  const opts = typeof options === "string" ? { template: options } : options;
   const template = opts.template ?? DEFAULT_BUNDLE_TEMPLATE;
   const rendered = renderRaw(template, bundleVars(count, iso));
-  const cleaned = sanitizePart(rendered, FILENAME_MAX_LEN);
+  const cleaned = sanitizePart(rendered);
   const transformed = applyTransforms(cleaned, opts);
   const stem = transformed.slice(0, FILENAME_MAX_LEN) || "emails";
   return `${stem}.zip`;

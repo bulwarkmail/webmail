@@ -103,7 +103,7 @@ async function open(readOnly = false) {
     useContactStore.setState({ contacts: [copy(server)], addressBooks: [
       { id: 'book', name: 'Synthetic book', myRights: { mayRead: true, mayWrite: !readOnly, mayShare: false, mayDelete: false } },
       { id: 'other-book', name: 'Other book' },
-    ], selectedContactId: null, selectedContactIds: new Set(), activeTab: 'all', searchQuery: '', supportsSync: true, contactsLoaded: true, isLoading: false, error: null });
+    ], selectedContactId: null, selectedContactIds: new Set(), searchQuery: '', supportsSync: true, contactsLoaded: true, isLoading: false, error: null });
   });
   render(<ContactsApp />);
   click(await screen.findByText('Alice Original'));

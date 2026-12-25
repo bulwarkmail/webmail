@@ -5,11 +5,11 @@
  * calendar-sidebar-header.tsx, tasks-sidebar-filters.tsx,
  * calendar-sidebar-panel.tsx, calendar-toolbar.tsx, task-list-view.tsx).
  */
-import type { ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Circle as CircleIcon, Menu, MoreVertical, Plus, ListCheck, ClockExclamation } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { Bar, Block, repeat, textWidth } from "./kit";
+import { AppShellSkeleton, MV_CARD_ROW, type RailLabels } from "./shell";
+import { PhoneActionsSkeleton, PhoneIcon, ToolbarIcon } from "./toolbar-skeleton";
 
 export interface TasksSkeletonText {
   /** sidebar.tasks: the app's name, in the sidebar and the toolbar. */
@@ -40,22 +40,6 @@ export function tasksSkeletonText(t: (key: string) => string, tSidebar: (key: st
 
 function Word({ text, w }: { text?: string; w: string }) {
   return text ? <span className="truncate">{text}</span> : <Bar className="h-2.5" w={w} />;
-}
-
-function ToolbarIcon({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <span className={cn("flex items-center justify-center h-8 w-8 shrink-0 rounded-md text-muted-foreground [&_svg]:size-4", className)}>
-      {children}
-    </span>
-  );
-}
-
-function PhoneIcon({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <span className={cn("flex items-center justify-center h-11 w-11 shrink-0 rounded-md [&_svg]:size-5", className)}>
-      {children}
-    </span>
-  );
 }
 
 /** The inline sidebar of a desktop: header, filters and one section of task lists. */
@@ -128,14 +112,7 @@ function ToolbarSkeleton({ text }: { text?: TasksSkeletonText }) {
           <span className="flex flex-1 items-center justify-center h-5 min-w-0 text-sm font-semibold">
             <Word text={text?.title} w="4rem" />
           </span>
-          <div className="flex items-center gap-1 flex-shrink-0 ms-auto">
-            <PhoneIcon>
-              <MoreVertical />
-            </PhoneIcon>
-            <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">
-              <Circle className="w-8 h-8" />
-            </span>
-          </div>
+          <PhoneActionsSkeleton className="flex" />
         </div>
       </div>
     </>
@@ -189,9 +166,9 @@ export function TasksListSkeleton({ label, text }: { label?: string; text?: Task
 }
 
 /** The Tasks page's own content: everything in the row next to the rail. */
-export function TasksSkeletonBody({ embedded = false, text }: { embedded?: boolean; text?: TasksSkeletonText }) {
+export function TasksSkeletonBody({ text }: { text?: TasksSkeletonText }) {
   return (
-    <div aria-hidden="true" className="flex flex-col flex-1 min-w-0 min-h-0" data-embedded={embedded ? "" : undefined}>
+    <div aria-hidden="true" className="flex flex-col flex-1 min-w-0 min-h-0">
       <div className="flex flex-1 min-w-0 min-h-0">
         <SidebarSkeleton text={text} />
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
@@ -217,7 +194,7 @@ export function TasksSkeleton({ label, labels, text }: TasksSkeletonProps) {
       labels={labels}
       active="tasks"
       mvMenu={false}
-      rowClassName="desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background"
+      rowClassName={MV_CARD_ROW}
     >
       <TasksSkeletonBody text={text} />
     </AppShellSkeleton>

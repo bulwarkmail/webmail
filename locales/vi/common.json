@@ -1370,7 +1370,6 @@
     "file_in_reply_elsewhere": "Đã chuyển thư gốc vào {folder}. Thư trả lời vẫn ở mục Đã gửi vì được gửi từ tài khoản khác.",
     "validation": {
       "recipient_required": "Thêm người nhận để gửi",
-      "body_required": "Viết nội dung thư hoặc đính kèm tệp",
       "invalid_recipients": "Chưa gửi — hãy kiểm tra các địa chỉ này: {addresses}",
       "attachments_uploading": "Tệp đính kèm vẫn đang tải lên — thư sẽ được gửi ngay khi tải xong",
       "attachment_upload_failed": "Chưa gửi — tải lên một tệp đính kèm thất bại. Hãy xóa tệp đó rồi thử lại."
@@ -4681,7 +4680,6 @@
     "badge": {
       "sent_via": "Qua",
       "sub_address_tag": "Gửi bằng địa chỉ phụ: {tag}",
-      "identity_name": "Đã gửi bằng danh tính: {name}",
       "identity_short": "Qua {name}",
       "subaddress_tag": "+{tag}"
     }

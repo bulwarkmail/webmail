@@ -190,7 +190,7 @@ describe('Pro page gate', () => {
       const compose = { id: 'c1', kind: 'compose' as const, labelKey: '', closeable: true, paneId: 'main' as const, composeData: { sessionId: 1, mode: 'compose' as const, title: 'x', initialData: { subject: 'Typed', mode: 'compose' } as never } };
       useProTabStore.setState({
         tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }, compose],
-        activeTabId: 'c1', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, splitSide: 'right', loadedTabIds: ['home-mail', 'c1'],
+        activeTabId: 'c1', activeSplitTabId: null, focusedPaneId: 'main', splitSide: 'right', loadedTabIds: ['home-mail', 'c1'],
       });
     });
 
@@ -261,7 +261,7 @@ describe('Pro page gate', () => {
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, other, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
+      splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -282,7 +282,7 @@ describe('Pro page gate', () => {
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     useProTabStore.setState({
       tabs: [main], activeTabId: main.id, activeSplitTabId: null, focusedPaneId: 'main',
-      splitOrientation: null, splitSide: 'right', loadedTabIds: ['home-mail'],
+      splitSide: 'right', loadedTabIds: ['home-mail'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -302,7 +302,7 @@ describe('Pro page gate', () => {
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: [main.id, split.id],
+      splitSide: 'right', loadedTabIds: [main.id, split.id],
     });
     const { emails } = useEmailStore.getState();
     const source = { emailId: 'm1', clientAccountId: 'login-b', accountId: 'primary' };
@@ -342,7 +342,7 @@ describe('Pro page gate', () => {
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: [main.id, split.id],
+      splitSide: 'right', loadedTabIds: [main.id, split.id],
     });
     const { emails } = useEmailStore.getState();
     const ids = Array.from({ length: 12 }, (_, i) => `m${i}`);
@@ -374,7 +374,7 @@ describe('Pro page gate', () => {
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, other, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
+      splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});

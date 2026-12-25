@@ -13,7 +13,7 @@ import { findArchiveMailbox } from '@/stores/email/archive';
 import { cn } from '@/lib/cn';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
 import { HoverActionOrder } from './hover-action-order';
-import { MessageListOrderSettings } from './message-list-order-settings';
+import { MessageListOrderSettings, refetchCurrentList } from './message-list-order-settings';
 import { OrgLockedNote } from './org-locked-note';
 import { PrivacyLinkRow } from './privacy-settings';
 import { AlertTriangle, Check, Loader2, Archive } from '@/components/icons';
@@ -153,11 +153,6 @@ export function MessageListSettings() {
     }
   };
 
-  const segment = (active: boolean) => cn(
-    'px-3 py-1.5 text-xs rounded-md transition-colors duration-150',
-    active ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted hover:bg-accent text-foreground'
-  );
-
   return (
     <div className="space-y-8">
       <SettingsSection id="display" title={tPage('title')} description={tPage('description')}>
@@ -210,9 +205,7 @@ export function MessageListSettings() {
             value={mvInboxType}
             onChange={(value) => {
               updateSetting('mvInboxType', value as MvInboxType);
-              const client = useAuthStore.getState().client;
-              const store = useEmailStore.getState();
-              if (client && store.selectedMailbox) void store.fetchEmails(client, store.selectedMailbox, { background: true });
+              refetchCurrentList();
             }}
             options={[
               { value: 'default', label: t('inbox_type.default') },
@@ -228,9 +221,7 @@ export function MessageListSettings() {
             value={String(unreadSectionSize(mvUnreadSectionSize))}
             onChange={(value) => {
               updateSetting('mvUnreadSectionSize', Number(value));
-              const client = useAuthStore.getState().client;
-              const store = useEmailStore.getState();
-              if (client && store.selectedMailbox) void store.fetchEmails(client, store.selectedMailbox, { background: true });
+              refetchCurrentList();
             }}
             options={UNREAD_SECTION_SIZES.map((size) => ({ value: String(size), label: t(`unread_section_size.${size}`) }))}
           />
@@ -286,7 +277,7 @@ export function MessageListSettings() {
         <PrivacyLinkRow topic="senders" />
       </SettingsSection>
 
-      {(isFeatureEnabled('hoverActionsConfigEnabled') || touchDevice) && !actionRowsHidden && (
+      {!actionRowsHidden && (
       <SettingsSection id="actions" title={tPage('sections.actions')}>
         {isFeatureEnabled('hoverActionsConfigEnabled') && !isSettingHidden('hoverActions') && (
         <div data-search-label={t('hover_actions.label')} className="py-3 border-b border-border last:border-0 space-y-3">
@@ -347,7 +338,10 @@ export function MessageListSettings() {
                   type="button"
                   aria-pressed={hoverActionsCorner === corner}
                   onClick={() => updateSetting('hoverActionsCorner', corner)}
-                  className={cn(segment(hoverActionsCorner === corner), 'px-2 text-center')}
+                  className={cn(
+                    'px-2 py-1.5 text-xs text-center rounded-md transition-colors duration-150',
+                    hoverActionsCorner === corner ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted hover:bg-accent text-foreground',
+                  )}
                 >
                   {t(`hover_actions.corner_${corner}`)}
                 </button>

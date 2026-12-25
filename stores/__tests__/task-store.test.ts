@@ -41,7 +41,6 @@ describe('task-store', () => {
   beforeEach(() => {
     useTaskStore.setState({
       tasks: [],
-      selectedTaskId: null,
       filter: 'all',
       showCompleted: false,
       isLoading: false,
@@ -256,25 +255,23 @@ describe('task-store', () => {
     });
 
     it('reloads the list when a move to a shared calendar gives the task a new id (#1204)', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't5' })], selectedTaskId: 't5' });
+      useTaskStore.setState({ tasks: [makeTask({ id: 't5' })] });
       (mockClient.updateCalendarTask as ReturnType<typeof vi.fn>).mockResolvedValue('acct-2:new');
       (mockClient.getCalendarTasks as ReturnType<typeof vi.fn>).mockResolvedValue([makeTask({ id: 'acct-2:new' })]);
 
       await useTaskStore.getState().updateTask(mockClient as IJMAPClient, 't5', { calendarIds: { 'acct-2:cal-s': true } });
 
       expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['acct-2:new']);
-      expect(useTaskStore.getState().selectedTaskId).toBe('acct-2:new');
     });
 
-    it('deletes a task and resets selectedTaskId if selected', async () => {
+    it('deletes a task', async () => {
       const task = makeTask({ id: 't4' });
-      useTaskStore.setState({ tasks: [task], selectedTaskId: 't4' });
+      useTaskStore.setState({ tasks: [task] });
 
       await useTaskStore.getState().deleteTask(mockClient as IJMAPClient, 't4');
 
       expect(mockClient.deleteCalendarTask).toHaveBeenCalledWith('t4');
       expect(useTaskStore.getState().tasks).toHaveLength(0);
-      expect(useTaskStore.getState().selectedTaskId).toBeNull();
     });
   });
 });
@@ -304,7 +301,7 @@ describe('plugin hooks', () => {
 
   beforeEach(() => {
     clearAllHooks();
-    useTaskStore.setState({ tasks: [], selectedTaskId: null, filter: 'all', showCompleted: false, isLoading: false, error: null });
+    useTaskStore.setState({ tasks: [], filter: 'all', showCompleted: false, isLoading: false, error: null });
     client = {
       getCalendarTasks: vi.fn().mockResolvedValue([makeTask()]),
       createCalendarTask: vi.fn(async (t: Partial<CalendarTask>) => makeTask({ ...t, id: 'created' })),
@@ -521,7 +518,6 @@ describe('recurring and shared tasks', () => {
     beforeEach(() => {
       useTaskStore.setState({
         tasks: [],
-        selectedTaskId: null,
         filter: 'all',
         showCompleted: false,
         isLoading: false,

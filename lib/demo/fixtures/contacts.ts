@@ -248,6 +248,3 @@ export function createDemoPersonalContacts(): ContactCard[] {
     ...copies,
   ];
 }
-
-/** The persona as a contact card, for the hover card on her own @mention. */
-export const SELF_CONTACT_EMAIL = NORA.email;

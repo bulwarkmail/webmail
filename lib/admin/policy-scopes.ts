@@ -78,8 +78,8 @@ export interface ResolvedPolicy {
 
 export const MAX_SCOPES = 200;
 const SCOPE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const DOMAIN_PATTERN_RE = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-const GROUP_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+export const DOMAIN_PATTERN_RE = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+export const GROUP_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 /**
  * Gates the server checks itself, for requests it can't tie to a scope
  * (plugin bundles, plugin secrets and approvals, the account list backup).
@@ -96,7 +96,7 @@ export const GLOBAL_ONLY_FEATURES: ReadonlySet<string> = new Set([
 ]);
 const FEATURE_KEYS = new Set(Object.keys(DEFAULT_FEATURE_GATES).filter((key) => !GLOBAL_ONLY_FEATURES.has(key)));
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -235,7 +235,9 @@ function organisationLeaves(value: DeepPartial<OrganisationPolicy>): Record<stri
   return out;
 }
 
-function organisationDefaultLeaf(path: string): unknown {
+export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function organisationDefaultLeaf(path: string): unknown {
   const [section, key] = path.split('.');
   return (DEFAULT_ORGANISATION_POLICY as unknown as Record<string, Record<string, unknown>>)[section]?.[key];
 }
@@ -248,7 +250,6 @@ export function resolvePolicy(policy: SettingsPolicy, subject: PolicySubject | n
   const scopes = sanitizeScopes(policy.scopes);
   const organisation = sanitizeOrganisationPolicy(policy.organisation);
   const sources: Record<string, PolicySource> = {};
-  const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
   recordSources(sources, 'features', { ...(policy.features ?? {}) }, 'global',
     (key, value) => (DEFAULT_FEATURE_GATES as unknown as Record<string, unknown>)[key] === value);

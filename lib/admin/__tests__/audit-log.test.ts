@@ -104,7 +104,7 @@ describe('audit log on one instance', () => {
     const all = await readAuditLog();
     expect(all.total).toBe(5);
     expect(all.entries.map((e) => e.action)).toEqual(['admin.login', 'admin.login_failed', 'config.update', 'admin.login_failed', 'config.update']);
-    const changes = await readAuditLog(1, 50, 'config.update');
+    const changes = await readAuditLog(1, 50, { action: 'config.update' });
     expect(changes.entries.map((e) => (e.detail as { n: number }).n)).toEqual([3, 1]);
     const second = await readAuditLog(2, 2);
     expect(second.entries.map((e) => e.action)).toEqual(['config.update', 'admin.login_failed']);

@@ -82,13 +82,11 @@ export function hostOnlyPluginKey(pluginId: string, accountId: string, name: str
   return `${PLUGIN_PREFIX}${pluginId}:!${name}:${accountTag(accountId)}`;
 }
 
-/** Delete what every plugin stored for this account. */
 /**
  * Records the plugin system keeps for an account outside api.storage, in
  * memory or under keys of their own (the sender pictures plugins resolved,
  * the notices plugins drew in the reader). Each module registers how to
- * forget them; 
-ull is every account.
+ * forget them; null is every account.
  */
 const forgetters = new Set<(accountId: string | null) => void>();
 
@@ -103,6 +101,7 @@ function runForgetters(accountId: string | null): void {
   }
 }
 
+/** Delete what every plugin stored for this account. */
 export function clearPluginStorageForAccount(accountId: string): void {
   runForgetters(accountId);
   const tag = accountTag(accountId);

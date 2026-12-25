@@ -1370,7 +1370,6 @@
     "file_in_reply_elsewhere": "Algne kiri teisaldati kausta {folder}. Vastus jääb kausta Saadetud, sest see saadeti teiselt kontolt.",
     "validation": {
       "recipient_required": "Saatmiseks lisa saaja",
-      "body_required": "Kirjuta sõnum või lisa fail",
       "invalid_recipients": "Ei saadetud - kontrolli neid aadresse: {addresses}",
       "attachments_uploading": "Manuseid laaditakse veel üles — saadetakse kohe, kui need valmis on",
       "attachment_upload_failed": "Ei saadetud — manuse üleslaadimine ebaõnnestus. Eemalda see ja proovi uuesti."
@@ -4676,7 +4675,6 @@
     "badge": {
       "sent_via": "kaudu",
       "sub_address_tag": "Saadetud alamaadressiga: {tag}",
-      "identity_name": "Saadetud identiteediga: {name}",
       "identity_short": "{name} kaudu",
       "subaddress_tag": "+{tag}"
     }

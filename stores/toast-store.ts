@@ -32,11 +32,7 @@ function replacedBy(next: Omit<Toast, "id">, shown: Toast): boolean {
 
 /** Whether the app is laid out for a phone now (Tailwind's `sm` breakpoint). */
 function onPhone(): boolean {
-  try {
-    return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(width < 40rem)").matches;
-  } catch {
-    return false;
-  }
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(width < 40rem)").matches;
 }
 
 /**
@@ -65,10 +61,7 @@ export const useToastStore = create<ToastStore>((set, get) => ({
   waiting: [],
 
   addToast: (toast) => {
-    // FTM fix (2026-08-22): crypto.randomUUID() only exists in SECURE contexts
-    // (https/localhost). On a plain-http LAN origin it is undefined, so EVERY
-    // toast crashed -- and took the caller's post-success path down with it
-    // (calendar save: the success toast threw before the dialog-close ran).
+    // Not crypto.randomUUID: it is missing on plain-http origins.
     const id = generateUUID();
     const newToast: Toast = {
       ...toast,

@@ -2,6 +2,8 @@
 // in the navigation rail and its own route, /apps/<pluginId>/<pageId>, where
 // the plugin's `app-page` slot fills the content area.
 
+import { listenerSet } from './listener-set';
+
 export interface PluginPage {
   id: string;
   title: string;
@@ -58,20 +60,15 @@ const byPlugin = new Map<string, RegisteredPage[]>();
 // Plugins whose entries are the pages remembered from the last page load
 // (remembered-pages.ts), drawn until the plugin itself declares its pages.
 const rememberedOnly = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let snapshot: RegisteredPage[] | null = null;
 
 function changed(): void {
   snapshot = null;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribePages(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribePages = listeners.subscribe;
 
 export function setPluginPages(pluginId: string, pluginName: string, pages: PluginPage[]): void {
   // A plugin drawn from remembered pages keeps its place in the list: the

@@ -13,11 +13,12 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import { preloadIcons } from '@/components/icons/named';
-import { badgeText } from './actions';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
+import { listenerSet } from './listener-set';
 import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { normalHash } from './bundle-integrity';
 
 export interface SidebarSectionRow {
   id: string;
@@ -147,29 +148,19 @@ function preloadSectionIcons(section: PluginSidebarSection): void {
   preloadIcons([...section.rows.map((r) => r.icon), ...section.actions.map((a) => a.icon)]);
 }
 
-/** A row's count as drawn. */
-export function rowBadgeText(count: number): string {
-  return badgeText(count);
-}
-
 // ─── Store ────────────────────────────────────────────────────
 
 const sections = new Map<string, DrawnSidebarSection>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let snapshot: readonly DrawnSidebarSection[] | null = null;
 const EMPTY: readonly DrawnSidebarSection[] = Object.freeze([]);
 
 function changed(): void {
   snapshot = null;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeSidebarSections(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeSidebarSections = listeners.subscribe;
 
 /** Every plugin's data section, stable until something changes. */
 export function sidebarSections(): readonly DrawnSidebarSection[] {
@@ -179,12 +170,7 @@ export function sidebarSections(): readonly DrawnSidebarSection[] {
   return snapshot;
 }
 
-export function sidebarSectionOf(pluginId: string): DrawnSidebarSection | undefined {
-  return sections.get(pluginId);
-}
-
 type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {
   const hash = normalHash(plugin.bundleHash);
   return hash ? { hash } : { version: plugin.version };

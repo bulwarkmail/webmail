@@ -210,8 +210,3 @@ export async function signatureProblem(code: string, signatures: BundleSignature
     return err instanceof PluginSigningKeysUnavailableError ? err.message : 'its signature could not be checked';
   }
 }
-
-/** Whether `code` is what the server signed for `expected`. Never throws. */
-export async function verifySignature(code: string, signatures: BundleSignature[], expected: ExpectedPlugin): Promise<boolean> {
-  return (await signatureProblem(code, signatures, expected)) === null;
-}

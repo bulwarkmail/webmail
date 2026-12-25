@@ -8,15 +8,14 @@
 import { useSyncExternalStore } from 'react';
 import { getDesktopBridge } from './bridge';
 import { getDesktopPolicy, onDesktopPolicyChange } from './policy';
-import type { PolicySnapshot } from './policy-schema';
 import type { DesktopRecentFile } from './types';
 
 /** The shell's limit for one file, the same as for a file from "Open with" (HANDOFF_MAX_BYTES). */
 export const RECENT_FILE_MAX_BYTES = 100 * 1024 * 1024;
 
 /** The shell has the list and the RecentFilesInAttach policy doesn't hide it. */
-export function recentFilesOffered(policy: PolicySnapshot = getDesktopPolicy()): boolean {
-  return !!getDesktopBridge()?.recentFiles && policy.RecentFilesInAttach?.value !== false;
+export function recentFilesOffered(): boolean {
+  return !!getDesktopBridge()?.recentFiles && getDesktopPolicy().RecentFilesInAttach?.value !== false;
 }
 
 /** recentFilesOffered, live. False in the server's render, so the first render in the page matches it. */

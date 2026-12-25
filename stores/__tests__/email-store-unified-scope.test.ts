@@ -35,10 +35,12 @@ import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { usePolicyStore } from '../policy-store';
-import { UNIFIED_INBOX, type Mailbox } from '@/lib/jmap/types';
+import { UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+
+const { inbox: UNIFIED_INBOX } = UNIFIED_MAILBOX_IDS;
 
 const inbox = (name: string): Mailbox =>
   ({ id: `${name}-inbox`, name: 'Inbox', role: 'inbox', unreadEmails: 0, totalEmails: 1, parentId: null }) as unknown as Mailbox;

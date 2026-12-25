@@ -39,11 +39,7 @@ export async function GET(request: NextRequest) {
   if (status && (await agentWillInstall(status))) status = null;
 
   return NextResponse.json(
-    {
-      status,
-      lastCheckedAt: state.lastCheckedAt,
-      lastSuccessAt: state.lastSuccessAt,
-    },
+    { status },
     {
       headers: {
         'Cache-Control': 'no-store',

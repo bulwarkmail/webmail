@@ -1,4 +1,5 @@
 import { JMAPClient } from '@/lib/jmap/client';
+import { RateLimitError } from '@/lib/jmap/core/errors';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -12,7 +13,7 @@ import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { wipeWorkWaiting } from '@/lib/devices/wipe-state';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { isRateLimitError, TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
 import { keepsUntickedSignIn, slotCookieGone, clearSlotCredentials, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
@@ -164,7 +165,7 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
     }
   } catch (err) {
     debug.error(`Failed to restore account ${account.id}:`, err);
-    if (isRateLimitError(err)) {
+    if (err instanceof RateLimitError) {
       accountStore.updateAccount(account.id, {
         isConnected: false,
         hasError: true,

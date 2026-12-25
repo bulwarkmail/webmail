@@ -30,6 +30,7 @@
 
 import { MethodError, type MethodHandler } from '../area';
 import type { SqlValue, StorageAdapter } from '../storage';
+import { escapeRegExp } from '../../escape-regexp';
 import { bodyText, INDEX_BODY_CHARS } from './records';
 import { escapeHtml } from '../../html-escape';
 
@@ -156,7 +157,8 @@ function probesFor(term: Term): Probe[] {
   return probes;
 }
 
-function quote(term: string): string {
+/** An FTS5 string: everything in it is text. */
+export function quote(term: string): string {
   return `"${term.replace(/"/g, '""')}"`;
 }
 
@@ -318,10 +320,6 @@ function foldWithMap(text: string): { folded: string; map: number[] } {
   }
   map.push(text.length);
   return { folded, map };
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 }
 
 /** What a probe finds, as a pattern over folded text, so a mark lands where the index matched. */

@@ -91,7 +91,6 @@ function withoutItems(clipboard: ClipboardState, moved: ReadonlySet<string>): Cl
     ...clipboard,
     ids,
     names: left(clipboard.names),
-    serverNames: left(clipboard.serverNames),
     ...(clipboard.sourceParentIds ? { sourceParentIds: left(clipboard.sourceParentIds) } : {}),
     files: clipboard.files.filter(f => !moved.has(f.id)),
   };
@@ -114,15 +113,12 @@ interface ClipboardState {
   mode: 'cut' | 'copy';
   ids: string[];
   names: string[];
-  serverNames: string[];
-  sourceParentId: string | null;
   /**
    * Cut: the folder each node was in, which an undo of the paste moves it
-   * back to. Not always `sourceParentId`: a "Files from" page lists nodes of
-   * folders the user can't open, and its own id names no folder.
+   * back to. Not always the page it was cut on: a "Files from" page lists
+   * nodes of folders the user can't open, and its own id names no folder.
    */
   sourceParentIds?: (string | null)[];
-  sourcePath: string;
   /** The cut or copied items as plugins see them, taken when they were picked. */
   files: FileResourceView[];
 }
@@ -133,7 +129,6 @@ export interface UndoAction {
   client: IJMAPClient;
   type: 'rename' | 'move';
   entries: { id: string; from: Partial<Pick<FileNode, 'name' | 'parentId'>>; to: Partial<Pick<FileNode, 'name' | 'parentId'>> }[];
-  sourceParentId: string | null;
   /** A delete into the trash: the trash folder its items went into, removed on undo. */
   trashBatchId?: string;
   /** The paths of the folders it renamed or moved, whose stars go back with them. */
@@ -188,10 +183,8 @@ interface FileState {
   migrateLegacyFlatNodes: () => Promise<boolean>;
   navigate: (parentId: string | null, name?: string) => Promise<void>;
   navigateByPath: (path: string) => Promise<void>;
-  navigateUp: () => Promise<void>;
   refresh: () => Promise<void>;
   createDirectory: (name: string) => Promise<void>;
-  uploadFile: (file: File) => Promise<void>;
   uploadFiles: (files: File[], options?: UploadOptions) => Promise<UploadReport>;
   uploadFolder: (files: File[], options?: UploadOptions) => Promise<UploadReport>;
   cancelUpload: () => void;
@@ -223,8 +216,6 @@ interface FileState {
    */
   createFile: (name: string, template?: Blob) => Promise<string | null>;
   duplicateResource: (name: string) => Promise<void>;
-  moveToFolder: (names: string[], targetFolder: string) => Promise<boolean>;
-  moveToParent: (names: string[]) => Promise<boolean>;
   /** Move listed items into any folder by id (null = the root), e.g. a tree or breadcrumb drop. */
   moveToFolderId: (names: string[], targetId: string | null) => Promise<boolean>;
   /** Move any node by id into a folder (null = the root), e.g. a folder of the tree. */
@@ -233,12 +224,9 @@ interface FileState {
   copyResources: (names: string[]) => void;
   /** False when a plugin stopped it, or when the items were picked in another login. */
   pasteResources: () => Promise<boolean>;
-  selectResource: (name: string | null) => void;
   toggleSelect: (name: string) => void;
-  selectAll: () => void;
   clearSelection: () => void;
   setSelection: (names: Set<string>) => void;
-  listPath: (path: string) => Promise<FileResource[]>;
   listByParentId: (parentId: string | null) => Promise<FileResource[]>;
   toggleFavorite: (path: string) => void;
   addRecentFile: (name: string, id: string) => void;
@@ -1061,7 +1049,7 @@ async function moveItems(
   } finally {
     followPaths(login, paths);
     if (entries.length > 0) {
-      useFileStore.setState({ lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths } });
+      useFileStore.setState({ lastAction: { login, client, type: 'move', entries, paths } });
       await refresh();
     }
   }
@@ -1124,8 +1112,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   recentFiles: [],
 
   initClient: (client: IJMAPClient, accountId?: string | null) => {
-    const { client: attached, currentAccountId } = get();
-    const before = attached as (IJMAPClient & { isOfflineOnly?: () => boolean }) | null;
+    const { client: before, currentAccountId } = get();
     const login = accountId === undefined ? currentAccountId : accountId;
     const sameDrive = before !== null && login === currentAccountId && (login !== null || before === client);
     if (sameDrive) {
@@ -1143,7 +1130,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     // A start from the local copy: the real client just took over, and what's
     // listed is what the device had, or the error of asking it.
     const offlineBefore = before !== client && before?.isOfflineOnly?.();
-    const offlineNow = (client as IJMAPClient & { isOfflineOnly?: () => boolean }).isOfflineOnly?.();
+    const offlineNow = client.isOfflineOnly?.();
     if (offlineBefore && !offlineNow && get().supportsFiles) void get().refresh();
   },
 
@@ -1223,9 +1210,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     let newPath = buildPathFromStack(newStack);
     set({ pathStack: newStack, currentPath: newPath });
 
-    try { localStorage.setItem('files-last-parent-id', parentId || ''); } catch { /* ignore */ }
-    try { localStorage.setItem('files-path-stack', JSON.stringify(newStack)); } catch { /* ignore */ }
-
     try {
       // Fetch the whole tree once and select the current parent's direct
       // children locally. Hierarchy is derived from parentId links, exactly as
@@ -1274,7 +1258,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         if (fresh && !sameStack(fresh, get().pathStack)) {
           newPath = buildPathFromStack(fresh);
           set({ pathStack: fresh, currentPath: newPath });
-          try { localStorage.setItem('files-path-stack', JSON.stringify(fresh)); } catch { /* ignore */ }
         }
       }
 
@@ -1353,13 +1336,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
   },
 
-  navigateUp: async () => {
-    const { pathStack, navigate } = get();
-    if (pathStack.length <= 1) return;
-    const parent = pathStack[pathStack.length - 2];
-    await navigate(parent.id, parent.name);
-  },
-
   refresh: async () => {
     const { currentParentId, navigate, pathStack } = get();
     const currentEntry = pathStack[pathStack.length - 1];
@@ -1374,23 +1350,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     const created = await client.createFileDirectory(name, currentParentId);
     void fileHooks.onDirectoryCreate.emit(fileToView(created, currentPath));
     await refresh();
-  },
-
-  uploadFile: async (file: File) => {
-    const { client, currentParentId, currentPath } = get();
-    if (!client) return;
-    assertCanAddTo(currentParentId);
-    if (!(await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: currentPath }))) return;
-
-    const progress = showUpload();
-    try {
-      const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: 1, totalFiles: 1 },
-        progress.signal, progress.show);
-      if (progress.signal.aborted) return;
-      await fileUploadedBlob(client, file, file.name, upload, currentParentId, undefined, currentPath);
-    } finally {
-      progress.end();
-    }
   },
 
   uploadFiles: async (allFiles: File[], options?: UploadOptions) => {
@@ -1536,7 +1495,6 @@ export const useFileStore = create<FileState>((set, get) => ({
   deleteResources: async (names: string[]) => {
     const { client, currentAccountId: login, resources, currentPath, refresh } = get();
     if (!client) return false;
-    const here = watchDrive();
 
     const idsToDelete: string[] = [];
     const files: FileResourceView[] = [];
@@ -1556,7 +1514,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     const deleted = destroyedViews(files, result);
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
     const deletedIdSet = new Set(idsToDelete);
-    if (here()) set({ selectedResources: new Set() });
     updateRecentFiles(login, (list) => list.filter(r => !deletedIdSet.has(r.id)));
     await refresh();
     return true;
@@ -1584,7 +1541,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         client,
         type: 'rename',
         entries: [{ id: resource.id, from: { name: resource.serverName ?? oldName }, to: { name: newName } }],
-        sourceParentId: null,
         paths,
       },
     });
@@ -1706,45 +1662,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     await refresh();
   },
 
-  moveToFolder: async (names: string[], targetFolder: string) => {
-    const before = get();
-    const { client, resources, currentPath } = before;
-    if (!client) return false;
-    const here = watchDrive();
-
-    const targetResource = resources.find(r => r.name === targetFolder && r.isDirectory);
-    if (!targetResource) return false;
-
-    const toMove = names
-      .map(name => resources.find(r => r.name === name))
-      .filter((r): r is FileResource => !!r && r.id !== targetResource.id);
-    const toPath = joinPath(currentPath, targetFolder);
-    if (!(await approveMove(toMove, currentPath, toPath))) return false;
-
-    await moveItems(before, client, here, toMove, targetResource.id, toPath);
-    return true;
-  },
-
-  moveToParent: async (names: string[]) => {
-    const before = get();
-    const { client, resources, pathStack, currentPath } = before;
-    if (!client || pathStack.length <= 1) return false;
-    const here = watchDrive();
-
-    // Move into the grandparent of the current folder's contents, i.e. the
-    // entry one level up in the breadcrumb stack.
-    const newParentId = pathStack[pathStack.length - 2].id;
-
-    const toMove = names
-      .map(name => resources.find(r => r.name === name))
-      .filter((r): r is FileResource => !!r);
-    const toPath = buildPathFromStack(pathStack.slice(0, -1));
-    if (!(await approveMove(toMove, currentPath, toPath))) return false;
-
-    await moveItems(before, client, here, toMove, newParentId, toPath);
-    return true;
-  },
-
   moveToFolderId: async (names: string[], targetId: string | null) => {
     const before = get();
     const { client, resources, currentParentId, currentPath, allFolders } = before;
@@ -1791,13 +1708,13 @@ export const useFileStore = create<FileState>((set, get) => ({
     const path = pathChangeOf(allFolders, id, { parentId: targetId });
     const paths = path ? [path] : [];
     followPaths(login, paths);
-    set({ lastAction: { login, client, type: 'move', entries: [{ id, from: { parentId: from }, to: { parentId: targetId } }], sourceParentId: null, paths } });
+    set({ lastAction: { login, client, type: 'move', entries: [{ id, from: { parentId: from }, to: { parentId: targetId } }], paths } });
     await refresh();
     return true;
   },
 
   cutResources: (names: string[]) => {
-    const { currentAccountId, currentPath, currentParentId, resources } = get();
+    const { currentAccountId, currentPath, resources } = get();
     const picked = names
       .map(n => resources.find(r => r.name === n))
       .filter((r): r is FileResource => !!r);
@@ -1807,17 +1724,14 @@ export const useFileStore = create<FileState>((set, get) => ({
         mode: 'cut',
         ids: picked.map(r => r.id),
         names: picked.map(r => r.name),
-        serverNames: picked.map(r => r.serverName),
-        sourceParentId: currentParentId,
         sourceParentIds: picked.map(r => r.parentId ?? null),
-        sourcePath: currentPath,
         files: picked.map(r => resourceToView(r, currentPath)),
       },
     });
   },
 
   copyResources: (names: string[]) => {
-    const { currentAccountId, currentPath, currentParentId, resources } = get();
+    const { currentAccountId, currentPath, resources } = get();
     // A symlink has nothing to copy (see copyFileNode), so it stays behind.
     const picked = names
       .map(n => resources.find(r => r.name === n))
@@ -1834,9 +1748,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         mode: 'copy',
         ids: picked.map(r => r.id),
         names: picked.map(r => r.name),
-        serverNames: picked.map(r => r.serverName),
-        sourceParentId: currentParentId,
-        sourcePath: currentPath,
         files: picked.map(r => resourceToView(r, currentPath)),
       },
     });
@@ -1847,7 +1758,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!client || !clipboard || clipboard.login !== login) return false;
     assertCanAddTo(currentParentId);
 
-    const viewOf = (id: string) => clipboard.files?.find(f => f.id === id);
+    const viewOf = (id: string) => clipboard.files.find(f => f.id === id);
     if (clipboard.mode === 'cut') {
       const files = clipboard.ids.map(viewOf).filter((f): f is FileResourceView => !!f);
       if (!(await fileHooks.onBeforeFileMove.intercept({ files, toPath: currentPath }))) return false;
@@ -1868,7 +1779,7 @@ export const useFileStore = create<FileState>((set, get) => ({
           await client.updateFileNode(id, { parentId: currentParentId }).catch((error: unknown) => {
             throw aboutItem(error, displayName);
           });
-          const from = clipboard.sourceParentIds ? clipboard.sourceParentIds[i] : clipboard.sourceParentId;
+          const from = clipboard.sourceParentIds?.[i] ?? null;
           entries.push({ id, from: { parentId: from }, to: { parentId: currentParentId } });
           const path = pathChangeOf(allFolders, id, { parentId: currentParentId });
           if (path) paths.push(path);
@@ -1892,17 +1803,13 @@ export const useFileStore = create<FileState>((set, get) => ({
         set({
           // Something else may have been cut or copied meanwhile.
           ...(get().clipboard === clipboard ? { clipboard: withoutItems(clipboard, new Set(entries.map(e => e.id))) } : {}),
-          lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths },
+          lastAction: { login, client, type: 'move', entries, paths },
         });
       }
       // By now the folder may hold some of them, also when a later one failed.
       if (done.length > 0 || entries.length > 0) await refresh();
     }
     return true;
-  },
-
-  selectResource: (name: string | null) => {
-    set({ selectedResources: name ? new Set([name]) : new Set() });
   },
 
   toggleSelect: (name: string) => {
@@ -1916,31 +1823,12 @@ export const useFileStore = create<FileState>((set, get) => ({
     set({ selectedResources: next });
   },
 
-  selectAll: () => {
-    const { resources } = get();
-    set({ selectedResources: new Set(resources.map(r => r.name)) });
-  },
-
   clearSelection: () => {
     set({ selectedResources: new Set() });
   },
 
   setSelection: (names: Set<string>) => {
     set({ selectedResources: new Set(names) });
-  },
-
-  listPath: async (path: string) => {
-    const { client } = get();
-    if (!client) return [];
-
-    try {
-      const allNodes = await client.listAllFileNodes();
-      const parentId = resolvePathToId(allNodes, path);
-      if (parentId === undefined) return [];
-      return sortResources(childrenOf(allNodes, parentId).map(nodeToResource));
-    } catch {
-      return [];
-    }
   },
 
   listByParentId: async (parentId: string | null) => {
@@ -2026,7 +1914,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     followPaths(login, paths);
     set({
       lastAction: node
-        ? { login, client, type: 'rename', entries: [{ id, from: { name: node.name }, to: { name: newName } }], sourceParentId: null, paths }
+        ? { login, client, type: 'rename', entries: [{ id, from: { name: node.name }, to: { name: newName } }], paths }
         : get().lastAction,
     });
     // A renamed ancestor changes the path on screen; rebuild it from the ids.
@@ -2090,7 +1978,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         client,
         type: 'move',
         entries: trashed.map(r => ({ id: r.id, from: { parentId: r.parentId ?? null }, to: { parentId: batch.id } })),
-        sourceParentId: currentParentId,
         trashBatchId: batch.id,
       },
     });
@@ -2125,7 +2012,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         client,
         type: 'move',
         entries: [{ id, from: { parentId: node.parentId ?? null }, to: { parentId: batch.id } }],
-        sourceParentId: node.parentId ?? null,
         trashBatchId: batch.id,
       },
     });
@@ -2135,7 +2021,6 @@ export const useFileStore = create<FileState>((set, get) => ({
   restoreResources: async (names: string[]) => {
     const { client, resources, refresh } = get();
     if (!client) return 0;
-    const here = watchDrive();
     const items = names
       .map(name => resources.find(r => r.name === name && r.trash))
       .filter((r): r is FileResource => !!r);
@@ -2179,7 +2064,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
     for (const [toPath, files] of byTarget) void fileHooks.onFileMove.emit({ files, toPath });
     await removeEmptyTrashBatches(client, items.filter(r => restored.has(r.id)));
-    if (here()) set({ selectedResources: new Set() });
     await refresh();
     return restored.size;
   },
@@ -2187,7 +2071,6 @@ export const useFileStore = create<FileState>((set, get) => ({
   purgeResources: async (names: string[]) => {
     const { client, resources, refresh } = get();
     if (!client) return 0;
-    const here = watchDrive();
     const items = names
       .map(name => resources.find(r => r.name === name && r.trash))
       .filter((r): r is FileResource => !!r);
@@ -2196,7 +2079,6 @@ export const useFileStore = create<FileState>((set, get) => ({
     const result = await client.destroyFileNodes(items.map(r => r.id));
     const destroyed = new Set(result.destroyed);
     await removeEmptyTrashBatches(client, items.filter(r => destroyed.has(r.id)));
-    if (here()) set({ selectedResources: new Set() });
     await refresh();
     return items.filter(r => destroyed.has(r.id)).length;
   },
@@ -2204,11 +2086,9 @@ export const useFileStore = create<FileState>((set, get) => ({
   emptyTrash: async () => {
     const { client, refresh } = get();
     if (!client) return;
-    const here = watchDrive();
     const trash = findTrashFolder(await client.listAllFileNodes());
     // The folder goes with everything in it; the next delete makes a new one.
     if (trash) await client.destroyFileNodes([trash.id]);
-    if (here()) set({ selectedResources: new Set() });
     await refresh();
   },
 
@@ -2308,9 +2188,8 @@ export const useFileStore = create<FileState>((set, get) => ({
 useFileStore.subscribe((state, prev) => {
   if (state.selectedResources === prev.selectedResources) return;
   if (fileHooks.onFileSelectionChange.size === 0) return;
-  const next = state.selectedResources ?? new Set<string>();
-  if (sameNameSet(next, prev.selectedResources ?? new Set<string>())) return;
-  const files = state.resources.filter(r => next.has(r.name)).map(r => resourceToView(r, state.currentPath));
+  if (sameNameSet(state.selectedResources, prev.selectedResources)) return;
+  const files = state.resources.filter(r => state.selectedResources.has(r.name)).map(r => resourceToView(r, state.currentPath));
   void fileHooks.onFileSelectionChange.emit({ files });
 });
 

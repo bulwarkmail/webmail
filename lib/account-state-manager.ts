@@ -78,7 +78,6 @@ export function snapshotAccount(accountId: string): void {
       draftThreads: new Map(emailState.draftThreads),
       scheduledTotal: emailState.scheduledTotal,
       scheduledTotalByAccount: { ...emailState.scheduledTotalByAccount },
-      scheduledEmailIds: new Set(emailState.scheduledEmailIds),
       scheduledSubmissionByEmailId: new Map(emailState.scheduledSubmissionByEmailId),
       lastScheduledSubmissionIds: new Set(emailState.lastScheduledSubmissionIds),
     } : {},

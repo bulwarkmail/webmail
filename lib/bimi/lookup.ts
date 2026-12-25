@@ -287,12 +287,8 @@ async function defaultFetchBytes(url: string, maxBytes: number, allowHttp: boole
   return null;
 }
 
-async function defaultResolveTxt(name: string): Promise<string[][]> {
-  return resolveTxt(name);
-}
-
 const defaultDeps: BimiResolverDeps = {
-  resolveTxt: defaultResolveTxt,
+  resolveTxt,
   fetchBytes: defaultFetchBytes,
   roots: bimiRoots,
   now: () => Date.now(),
@@ -618,7 +614,7 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
     return (await answer(rawDomain, undefined, false, undefined, reach)).indicator;
   }
 
-  return { answer, resolve, clear: () => { cache.clear(); sessionlessCache.clear(); exactAsked.clear(); crlCache.clear(); } };
+  return { answer, resolve };
 }
 
 let shared: ReturnType<typeof createBimiResolver> | null = null;

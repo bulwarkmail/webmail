@@ -2,11 +2,13 @@
 // keyword state. A plugin whose answer changed for another reason (a task
 // was created elsewhere) asks for a refresh with api.ui.refreshRowBadges().
 
+import { listenerSet } from './listener-set';
+
 let generation = 0;
 let lastRefresh = 0;
 /** The refresh that runs once the interval is over, for calls that came too soon. */
 let trailing: ReturnType<typeof setTimeout> | null = null;
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 
 /** How often a refresh may happen. */
 export const ROW_BADGE_REFRESH_INTERVAL_MS = 1000;
@@ -15,16 +17,11 @@ export function rowBadgeGeneration(): number {
   return generation;
 }
 
-export function subscribeRowBadges(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeRowBadges = listeners.subscribe;
 
 function bump(): void {
   generation += 1;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
 /**

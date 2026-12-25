@@ -128,7 +128,6 @@ interface SidebarProps {
   showCrossAll?: boolean;
   /** Unread total across all cross-view folders (badge for unread/all). */
   crossUnreadCount?: number;
-  className?: string;
   /**
    * Multi-account (Pro) mode props. When `multiAccountMode` is true, the
    * sidebar renders a per-connected-account group instead of a single
@@ -223,7 +222,6 @@ function SidebarImpl({
   onOpenStarred,
   showCrossAll = false,
   crossUnreadCount = 0,
-  className,
   multiAccountMode = false,
   accountMailboxes,
   viewingAccountId = null,
@@ -248,8 +246,7 @@ function SidebarImpl({
     mailboxContextMenu, openMailboxContextMenu, closeMailboxContextMenu, mailboxMenuRef, menuOpenRef, navRef,
     armRailHover, moveInRail,
   } = useSidebarRail({ mailboxes, mvShell, onDrawerChange });
-  const { primaryIdentity: _primaryIdentity, activeAccountId, client } = useAuthStore(useShallow((state) => ({
-    primaryIdentity: state.primaryIdentity,
+  const { activeAccountId, client } = useAuthStore(useShallow((state) => ({
     activeAccountId: state.activeAccountId,
     client: state.client,
   })));
@@ -614,10 +611,10 @@ function SidebarImpl({
   const openFolderSettings = () => { router.push(buildSettingsPath('organize', 'folders')); };
   const openKeywordSettings = () => { router.push(buildSettingsPath('organize', 'tags')); };
 
-  const handleMailboxContextMenu = (e: React.MouseEvent, node: MailboxNode) => {
+  const handleMailboxContextMenu = (e: React.MouseEvent, node: MailboxNode, favorite?: boolean) => {
     const mailbox = mailboxes.find(mb => mb.id === node.id);
     if (!mailbox) return;
-    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0 });
+    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite });
   };
 
   const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef) => {
@@ -744,11 +741,6 @@ function SidebarImpl({
       updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, mailboxId, ''));
     },
   } : undefined;
-  const handleFavoriteContextMenu = (e: React.MouseEvent, node: MailboxNode) => {
-    const mailbox = mailboxes.find(mb => mb.id === node.id);
-    if (!mailbox) return;
-    openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite: true });
-  };
   /** The folder's own label for its shortcut: its name, and the account for a shared one. */
   function folderLabel(node: MailboxNode) {
     const name = localizeMailboxName(node.role, node.name, (k) => t(`mailboxes.${k}`));
@@ -875,8 +867,7 @@ function SidebarImpl({
         // column's 48px at the edge, it would leave the pointer that opened it
         // outside, which closes it again.
         isFolderDrawer && "transition-none shadow-xl z-50",
-        isFolderDrawer && (isEmbedded ? "absolute inset-y-0 start-0" : "fixed start-0 bottom-0 top-[var(--drawer-top)] h-auto"),
-        className
+        isFolderDrawer && (isEmbedded ? "absolute inset-y-0 start-0" : "fixed start-0 bottom-0 top-[var(--drawer-top)] h-auto")
       )}
     >
       {/* Header - hidden in the Pro shell, which owns its own chrome and
@@ -1003,7 +994,7 @@ function SidebarImpl({
                 onSelect={useMultiAccount ? (mailboxId) => onAccountMailboxSelect?.(null, mailboxId) : onMailboxSelect}
                 isCollapsed={isCollapsed}
                 colorful={colorfulSidebarIcons}
-                onContextMenu={handleFavoriteContextMenu}
+                onContextMenu={(e, node) => handleMailboxContextMenu(e, node, true)}
               />
             ))}
           </div>

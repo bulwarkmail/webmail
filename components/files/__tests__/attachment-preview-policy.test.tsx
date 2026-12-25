@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
 import { EmlPreview } from '../eml-preview';
-import { htmlAttachmentDocument } from '../file-preview-modal';
+import { FilePreviewModal } from '../file-preview-modal';
 import { framePolicyStyle } from '@/lib/device-frame';
 
 // The previews of a message attached as .eml and of an HTML attachment are
@@ -25,6 +25,19 @@ function emlFrame(props: { downloadsOff?: boolean; printOff?: boolean }): string
   return container.querySelector('iframe')?.getAttribute('srcdoc') ?? '';
 }
 
+async function htmlFrame(): Promise<string> {
+  const { container } = render(
+    <FilePreviewModal
+      name="page.html"
+      onClose={() => {}}
+      onDownload={() => {}}
+      getFileContent={async () => ({ blob: new Blob(['<p>x</p><img src="cid:a">'], { type: 'text/html' }), contentType: 'text/html' })}
+      policyAccount={null}
+    />,
+  );
+  return waitFor(() => container.ownerDocument.querySelector('iframe[title="page.html"]')!.getAttribute('srcdoc')!);
+}
+
 describe('the attachment previews under a device policy', () => {
   it('put the policy style into an attached message\'s frame, ahead of the mail', () => {
     const doc = emlFrame({ downloadsOff: true });
@@ -33,9 +46,11 @@ describe('the attachment previews under a device policy', () => {
     expect(emlFrame({ printOff: true })).toContain(NO_PRINT);
   });
 
-  it('add nothing where the policy is off', () => {
+  it('add nothing where the policy is off', async () => {
     expect(emlFrame({})).not.toContain('bulwark-policy');
-    expect(htmlAttachmentDocument('<img src="cid:a">', true)).not.toContain('bulwark-policy');
+    const doc = await htmlFrame();
+    expect(doc).toContain('<p>x</p>');
+    expect(doc).not.toContain('bulwark-policy');
   });
 });
 
@@ -44,25 +59,13 @@ describe('the HTML attachment as the preview modal shows it', () => {
     const { usePolicyStore } = await import('@/stores/policy-store');
     const { DEFAULT_POLICY } = await import('@/lib/admin/types');
     const { DEFAULT_ORGANISATION_POLICY } = await import('@/lib/admin/organisation-policy');
-    const { FilePreviewModal } = await import('../file-preview-modal');
     const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noDownloads: true } } };
     const initial = usePolicyStore.getState();
     usePolicyStore.setState({ policy, rawPolicy: policy, subject: null, loaded: true });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     try {
-      const { container, findByTitle } = render(
-        <FilePreviewModal
-          name="page.html"
-          onClose={() => {}}
-          onDownload={() => {}}
-          getFileContent={async () => ({ blob: new Blob(['<p>x</p><img src="cid:a">'], { type: 'text/html' }), contentType: 'text/html' })}
-          policyAccount={null}
-        />,
-      );
-      await findByTitle('page.html');
-      const doc = container.ownerDocument.querySelector('iframe[title="page.html"]')?.getAttribute('srcdoc') ?? '';
-      expect(doc).toContain(NO_DOWNLOADS);
+      expect(await htmlFrame()).toContain(NO_DOWNLOADS);
     } finally {
       usePolicyStore.setState(initial, true);
       vi.restoreAllMocks();

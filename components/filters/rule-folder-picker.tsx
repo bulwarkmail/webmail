@@ -19,7 +19,6 @@ interface RuleFolderPickerProps {
   missingLabel?: string;
   onPick: (mailboxId: string) => void;
   invalid?: boolean;
-  describedBy?: string;
   className?: string;
 }
 
@@ -29,7 +28,7 @@ interface RuleFolderPickerProps {
  * first, nesting, and the filter once the list is long. Not a native select
  * with spaces for nesting.
  */
-export function RuleFolderPicker({ mailboxes, value, missingLabel, onPick, invalid, describedBy, className }: RuleFolderPickerProps) {
+export function RuleFolderPicker({ mailboxes, value, missingLabel, onPick, invalid, className }: RuleFolderPickerProps) {
   const t = useTranslations("settings.filters");
   const tSidebar = useTranslations("sidebar");
   const menu = useContextMenu<null>();
@@ -61,7 +60,6 @@ export function RuleFolderPicker({ mailboxes, value, missingLabel, onPick, inval
         aria-expanded={menu.contextMenu.isOpen}
         aria-label={t("move_to_folder")}
         aria-invalid={invalid}
-        aria-describedby={describedBy}
         data-rule-error={invalid}
         data-testid="rule-folder-picker"
         data-value={value}

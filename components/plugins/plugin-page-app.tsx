@@ -49,7 +49,7 @@ export function PluginPageApp({ linkSegments = [] }: PluginPageAppProps) {
   const [initialCheckDone, setInitialCheckDone] = useState(
     () => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client,
   );
-  const { quota, isPushConnected } = useEmailStore();
+  const { quota } = useEmailStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const isMobile = useIsMobile();
   const isEmbedded = useIsEmbedded();
@@ -156,7 +156,6 @@ export function PluginPageApp({ linkSegments = [] }: PluginPageAppProps) {
             <NavigationRail
               collapsed
               quota={quota}
-              isPushConnected={isPushConnected}
               onLogout={logout}
               onManageApps={handleManageApps}
               onInlineApp={handleInlineApp}

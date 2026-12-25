@@ -28,8 +28,6 @@ import { BOOT_HINTS_KEY, LAYOUT_CACHE_KEY, THEME_CACHE_KEY } from './keys';
 import { SIDEBAR_SHAPE_ROWS } from './hints';
 import { storedWidth } from './stored-width';
 
-export { BOOT_HINTS_KEY, THEME_CACHE_KEY };
-
 export interface BootLayoutConfig {
   locales: string[];
   basePath: string;
@@ -141,13 +139,11 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   };
 
   var surface = '';
-  var via = '';
   var first = seg[0] || '';
   if (first === 'connector') {
     // Draw the destination: rebuild the segments its path would have from
     // the link's parameters (lib/connector/registry.ts).
     var target = seg[1] || '';
-    via = 'connector';
     surface = c.connector[target] || '';
     if (target === 'calendar') seg = ['calendar', query('view') || 'month'];
     else if (target === 'settings') seg = ['settings', query('tab') || ''];
@@ -156,15 +152,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
     else seg = [surface];
     first = seg[0];
   } else if (first === 'protocol') {
-    via = seg[1] || '';
-    surface = c.protocol[via] || '';
-    if (!surface) via = '';
+    surface = c.protocol[seg[1] || ''] || '';
     seg = [surface];
   } else if (first === '' || first === 'mail') surface = 'mail';
   else if (first === 'admin') surface = seg[1] === 'login' ? 'admin-login' : 'admin';
   else if (['calendar', 'tasks', 'contacts', 'files', 'apps', 'settings', 'pro', 'login', 'setup'].indexOf(first) !== -1) surface = first;
   mark('surface', surface);
-  mark('via', via);
 
   // --- Settings the layout depends on ----------------------------------
   var s = stateOf('settings-storage');

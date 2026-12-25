@@ -222,7 +222,7 @@ it.each(['method', 'record', 'transport'] as const)('%s refusal retains the conf
   expect(row().textContent).toContain('Requested name');
 });
 it('permissions/system controls: mayRename=false disables, system roles omit rename', async () => {
-  act(() => useEmailStore.getState().setMailboxes(initialBoxes().map(m => m.id === 'same-id' ? { ...m, myRights: { ...m.myRights, mayRename: false } } : m)));
+  act(() => useEmailStore.setState({ mailboxes: initialBoxes().map(m => m.id === 'same-id' ? { ...m, myRights: { ...m.myRights, mayRename: false } } : m) }));
   await renderMail();
   fireEvent.contextMenu(row(), { clientX: 20, clientY: 20 });
   expect(await screen.findByTestId('mailbox-rename')).toBeDisabled();
@@ -255,8 +255,8 @@ it.each([
   const b = actualGetClientForAccount(bId)!;
   const aBoxes = [box('inbox', 'Inbox', { role: 'inbox' }), box('same-id', 'A projects', { accountId: a.getAccountId() })];
   const bBoxes = [box('inbox', 'Inbox', { role: 'inbox' }), box('same-id', 'B projects', { accountId: b.getAccountId() })];
-  useEmailStore.getState().setMailboxes(bBoxes); useEmailStore.getState().selectMailbox('same-id'); snapshotAccount(bId);
-  useEmailStore.getState().setMailboxes(aBoxes); useEmailStore.getState().selectMailbox('same-id');
+  useEmailStore.setState({ mailboxes: bBoxes }); useEmailStore.getState().selectMailbox('same-id'); snapshotAccount(bId);
+  useEmailStore.setState({ mailboxes: aBoxes }); useEmailStore.getState().selectMailbox('same-id');
   const aUpdate = vi.spyOn(a, 'updateMailbox').mockImplementation(() => service.promise);
   const bUpdate = vi.spyOn(b, 'updateMailbox');
   useSettingsStore.setState({ hideAccountSwitcher: false, interfaceLayout: 'default', enableUnifiedMailbox: false } as never);
@@ -270,9 +270,9 @@ it.each([
   if (returnBefore) {
     await act(async () => { await useAuthStore.getState().switchAccount(aId); });
     // A has returned and refreshed while the original request is still pending.
-    act(() => useEmailStore.getState().setMailboxes(aBoxes.map(m => m.id === 'same-id' ? { ...m, name: 'A refreshed' } : m)));
+    act(() => useEmailStore.setState({ mailboxes: aBoxes.map(m => m.id === 'same-id' ? { ...m, name: 'A refreshed' } : m) }));
   }
-  act(() => useEmailStore.getState().setError('Current account error'));
+  act(() => useEmailStore.setState({ error: 'Current account error' }));
   const expectedName = returnBefore ? 'A refreshed' : 'B projects';
   await act(async () => { if (reject) service.reject(new Error('Old rename refused')); else service.resolve(); });
   expect(row().textContent).toContain(expectedName);

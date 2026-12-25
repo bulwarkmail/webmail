@@ -22,15 +22,15 @@ export function needsAirportZones(cards: StructuredCard[]): boolean {
   return cards.some((card) => card.kind === 'flight');
 }
 
-interface Named { zone: string; source: 'airport' | 'country' }
+interface Named { zone: string }
 
 function namedZone(place: Place | undefined, kind: StructuredCard['kind'], zoneOf: ZoneOf | undefined, floating: boolean): Named | undefined {
   if (kind === 'flight') {
     const zone = zoneOf?.(place?.code);
-    return zone ? { zone, source: 'airport' } : undefined;
+    return zone ? { zone } : undefined;
   }
   const zone = countryZone(place?.address?.country, { floating });
-  return zone ? { zone, source: 'country' } : undefined;
+  return zone ? { zone } : undefined;
 }
 
 /**
@@ -120,7 +120,7 @@ function resolveCard(card: StructuredCard, zoneOf: ZoneOf | undefined): Structur
       // An end without its own offset (a date-only end turned into the end of
       // that day) belongs to the start's zone when the venue names none.
       const endNamed = card.end && card.end.offsetMinutes === undefined && !named(card.end) && start.zone
-        ? { zone: start.zone, source: 'country' as const }
+        ? { zone: start.zone }
         : card.end ? named(card.end) : undefined;
       const end = card.end ? resolveMoment(card.end, endNamed) : undefined;
       if (end === 'drop') return null;

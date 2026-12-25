@@ -222,8 +222,6 @@ interface TopBlock {
   kind: 'require' | 'if' | 'vacation' | 'other';
   raw: string;          // from start-of-leading-text to end of statement
   statement: string;    // the statement itself (no leading comments/whitespace)
-  startIdx: number;
-  endIdx: number;
 }
 
 function scanTopLevel(content: string): TopBlock[] {
@@ -236,8 +234,6 @@ function scanTopLevel(content: string): TopBlock[] {
       kind,
       raw: content.slice(segmentStart, stmtEnd),
       statement: content.slice(stmtStart, stmtEnd),
-      startIdx: segmentStart,
-      endIdx: stmtEnd,
     });
     segmentStart = stmtEnd;
   };
@@ -808,10 +804,6 @@ function extractNextcloudRegions(content: string): {
   return { cleaned, rules, requires };
 }
 
-function stripBulwarkExternalHeader(content: string): string {
-  return content.replace(EXTERNAL_RULES_HEADER_RE, '');
-}
-
 function parseExternalRules(
   content: string,
   idPrefix: string,
@@ -820,11 +812,9 @@ function parseExternalRules(
   const rules: FilterRule[] = [];
   const externalRequires: string[] = [];
   let index = 0;
-  let sawAnyStatement = false;
 
   for (const block of blocks) {
     if (block.kind === 'require') {
-      sawAnyStatement = true;
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
@@ -832,7 +822,6 @@ function parseExternalRules(
     }
 
     if (block.kind === 'if') {
-      sawAnyStatement = true;
       const rule = parseIfBlockToRule(block, idPrefix, index);
       rules.push(rule ?? makeOpaqueRule(block, idPrefix, index));
       index++;
@@ -840,12 +829,11 @@ function parseExternalRules(
     }
 
     // vacation/other: treat as opaque preserved block
-    sawAnyStatement = true;
     rules.push(makeOpaqueRule(block, idPrefix, index));
     index++;
   }
 
-  return { rules, externalRequires, hasContent: sawAnyStatement };
+  return { rules, externalRequires, hasContent: blocks.length > 0 };
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
@@ -884,9 +872,7 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   // Bulwark save may have emitted its "External rules" header here; strip
   // it so it does not get re-attached to the first external rule's rawBlock
   // and written out twice on the next save.
-  const afterMetadata = stripBulwarkExternalHeader(
-    content.slice(endIdx + METADATA_END.length),
-  );
+  const afterMetadata = content.slice(endIdx + METADATA_END.length).replace(EXTERNAL_RULES_HEADER_RE, '');
   return { metadata, afterMetadata };
 }
 
@@ -961,10 +947,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // is treated as 'bulwark' everywhere downstream.
   const bulwarkRules: FilterRule[] = metadata.rules;
 
-  let externalRequires = [
-    ...external.externalRequires,
-    ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
-  ];
+  let externalRequires = [...new Set([...external.externalRequires, ...nextcloud.requires])];
 
   const filteredExternal = external.rules.filter(r => !isBulwarkBlock(r.rawBlock || '', metadata, bulwarkRules));
 
@@ -1032,10 +1015,7 @@ export function parseScript(content: string): ParseResult {
   };
 
   const allRules = [...nextcloud.rules, ...external.rules];
-  const allRequires = [
-    ...external.externalRequires,
-    ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
-  ];
+  const allRequires = [...new Set([...external.externalRequires, ...nextcloud.requires])];
 
   if (allRules.length === 0 && (!external.hasContent || server.serverRules || plugin.sections.length > 0)) {
     // Entirely empty or whitespace/comments only - treat as empty, editable.
@@ -1046,9 +1026,7 @@ export function parseScript(content: string): ParseResult {
     return { rules: [], isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 
-  // If at least one block parsed into a structured rule, expose them as external.
-  const anyParsed = external.rules.some(r => r.origin === 'external');
-  if (anyParsed || allRules.length > 0) {
+  if (allRules.length > 0) {
     return { rules: allRules, isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 

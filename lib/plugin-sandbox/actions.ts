@@ -8,10 +8,12 @@ import { isAllowedPluginCombo } from './shortcuts';
 import { MAIL_ACCOUNT_KINDS, type MailAccountKind } from './account-kind';
 import { ACTIONS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
+import { normalHash } from './bundle-integrity';
 import { noteUserAction } from './user-actions';
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 import { displayName } from './plugin-display';
+import { listenerSet } from './listener-set';
 
 export interface PluginAction {
   id: string;
@@ -125,6 +127,8 @@ export const MAX_ACTIONS_PER_SURFACE = 8;
 const ID_RE = /^[a-z0-9][a-z0-9-_.]{0,39}$/i;
 /** A host icon name, the one rule for plugin actions, list filters and row badges. */
 export const PLUGIN_ICON_RE = /^[A-Za-z0-9-]{1,40}$/;
+/** A JMAP keyword as plugins may name one (RFC 5788 charset, conservative). */
+export const PLUGIN_KEYWORD_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}$/i;
 const ROLE_RE = /^[a-z]{1,20}$/;
 const MIME_RE = /^[a-z0-9.+-]+\/[a-z0-9.+*-]*$/i;
 // A JMAP keyword as plugins may set one (host-api.ts), or its start and `*`.
@@ -213,21 +217,11 @@ export function checkActions(value: unknown): PluginAction[] {
       out[field] = pattern;
     }
     if (a.danger !== undefined) out.danger = a.danger === true;
-    if (a.static !== undefined) {
-      if (typeof a.static !== 'boolean') throw new Error(`actions[${i}].static must be true or false`);
-      out.static = a.static;
-    }
-    if (a.primary !== undefined) {
-      if (typeof a.primary !== 'boolean') throw new Error(`actions[${i}].primary must be true or false`);
-      out.primary = a.primary;
-    }
-    if (a.checked !== undefined) {
-      if (typeof a.checked !== 'boolean') throw new Error(`actions[${i}].checked must be true or false`);
-      out.checked = a.checked;
-    }
-    if (a.pressed !== undefined) {
-      if (typeof a.pressed !== 'boolean') throw new Error(`actions[${i}].pressed must be true or false`);
-      out.pressed = a.pressed;
+    for (const field of ['static', 'primary', 'checked', 'pressed'] as const) {
+      const flag = a[field];
+      if (flag === undefined) continue;
+      if (typeof flag !== 'boolean') throw new Error(`actions[${i}].${field} must be true or false`);
+      out[field] = flag;
     }
     if (a.disabled !== undefined) {
       if (typeof a.disabled !== 'boolean') throw new Error(`actions[${i}].disabled must be true or false`);
@@ -257,7 +251,7 @@ export function checkActions(value: unknown): PluginAction[] {
 
 // pluginId → surface → actions
 const registry = new Map<string, Map<string, RegisteredAction[]>>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 const snapshots = new Map<string, RegisteredAction[]>();
 
 // What a plugin set for one composer's copy of an action (setActionState):
@@ -356,15 +350,10 @@ export function actionsForComposer(surface: string, composerId: string | null | 
 function changed(): void {
   snapshots.clear();
   composerSnapshots.clear();
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeActions(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeActions = listeners.subscribe;
 
 export function setPluginActions(pluginId: string, pluginName: string, surface: string, actions: PluginAction[]): void {
   let surfaces = registry.get(pluginId);
@@ -519,11 +508,6 @@ export function settleRememberedActions(pluginId: string): void {
     changed();
   }
   releaseWaiters(pluginId, true);
-}
-
-/** A bundle hash as the server gives it (maybe quoted, any case), as verifyBundle returns it. */
-function normalHash(hash: string | null | undefined): string {
-  return (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 }
 
 /**

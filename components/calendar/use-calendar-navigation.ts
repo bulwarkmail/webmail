@@ -149,16 +149,9 @@ export function useCalendarNavigation(
     showViewMode("month");
   }, [showViewMode, setMobileReturnToMonth]);
 
-  // The mini calendar's arrows page only the mini calendar, as in Outlook,
-  // Google and Apple Calendar: look at next month, then pick a day there,
-  // without losing the week on screen (pim-p3-4). Picking a day moves the view.
-  const handleMiniMonthChange = useCallback((date: Date) => {
-    setMiniMonth(date);
-  }, [setMiniMonth]);
-
   return {
     navigatePrev, navigateNext, goToToday, handleTouchStart, handleTouchEnd, handleSelectDate,
-    handleOpenDay, handleMiniCalendarSelect, navigateBackToMonth, handleMiniMonthChange,
+    handleOpenDay, handleMiniCalendarSelect, navigateBackToMonth,
   };
 }
 

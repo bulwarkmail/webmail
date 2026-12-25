@@ -46,7 +46,6 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
       tasks={taskStore.tasks}
       calendars={displayCalendars}
       filter={taskStore.filter}
-      selectedTaskId={taskStore.selectedTaskId}
       {...taskMenuActions(page)}
       onQuickCreate={(title, due) => {
         // Into the first task-only list, else the default calendar,
@@ -158,7 +157,6 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
           onOpenDay={handleOpenDay}
           onCreateAllDay={canCreateEvents ? handleGridCreateAllDay : undefined}
           onCreateRange={canCreateEvents ? handleGridCreateDays : undefined}
-          firstDayOfWeek={firstDayOfWeek}
           recentEventId={justSaved?.id ?? null}
           highlightEventId={justSaved?.marked ? justSaved.id : null}
         />

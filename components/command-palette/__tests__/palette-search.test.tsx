@@ -15,15 +15,13 @@ const searchState: {
   outcome: SearchOutcome;
   parsed: ReturnType<typeof parseSearchQuery>;
   isSearching: boolean;
-  isEmpty: boolean;
 } = {
   outcome: emptyOutcome(),
   parsed: parseSearchQuery(''),
   isSearching: false,
-  isEmpty: true,
 };
 vi.mock('@/hooks/use-global-search', () => ({
-  useGlobalSearch: () => ({ ...searchState, rerun: vi.fn(), loadMoreMail: vi.fn(), mailLimit: 25 }),
+  useGlobalSearch: () => ({ ...searchState, loadMoreMail: vi.fn() }),
 }));
 
 vi.mock('@/stores/account-store', () => {
@@ -70,7 +68,6 @@ describe('searching in the palette', () => {
     searchState.outcome = emptyOutcome();
     searchState.parsed = parseSearchQuery('');
     searchState.isSearching = false;
-    searchState.isEmpty = true;
   });
 
   it('shows recent searches for an empty query and re-fills the input from one', () => {
@@ -83,7 +80,6 @@ describe('searching in the palette', () => {
   it('groups hits by kind and opens a clicked row', () => {
     useGlobalSearchStore.setState({ query: 'zeb' });
     searchState.parsed = parseSearchQuery('zeb');
-    searchState.isEmpty = false;
     const outcome = emptyOutcome();
     outcome.hits.mail = [mailHit('m1', 'Zebra subject')];
     outcome.hits.contacts = [contactHit('c1', 'Zebra Person')];
@@ -107,7 +103,6 @@ describe('searching in the palette', () => {
   it('shows a per-account error row', () => {
     useGlobalSearchStore.setState({ query: 'zeb' });
     searchState.parsed = parseSearchQuery('zeb');
-    searchState.isEmpty = false;
     const outcome = emptyOutcome();
     outcome.status.mail.status = 'done';
     outcome.status.mail.errors = [{ localAccountId: 'login-b', accountLabel: 'Home', message: 'timeout' }];
@@ -119,7 +114,6 @@ describe('searching in the palette', () => {
   it('Enter in the input opens a search tab with the query', () => {
     useGlobalSearchStore.setState({ query: 'zebra report', scope: 'mail' });
     searchState.parsed = parseSearchQuery('zebra report');
-    searchState.isEmpty = false;
     render(<GlobalSearchPalette />);
     const input = screen.getByRole('combobox', { name: 'title' });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -133,7 +127,6 @@ describe('searching in the palette', () => {
   it('ArrowDown highlights the results while the focus stays in the field', () => {
     useGlobalSearchStore.setState({ query: 'zeb' });
     searchState.parsed = parseSearchQuery('zeb');
-    searchState.isEmpty = false;
     const outcome = emptyOutcome();
     outcome.hits.mail = [mailHit('m1', 'Zebra subject'), mailHit('m2', 'Second')];
     outcome.status.mail.status = 'done';

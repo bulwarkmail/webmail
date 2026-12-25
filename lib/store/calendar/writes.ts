@@ -54,8 +54,6 @@ export interface CalendarConflict {
   createdAt: number;
 }
 
-export const isStandIn = isStandInId;
-
 /** An event's pending writes, in the order they go out. */
 export function pendingChain(db: StorageAdapter, jmap: string, id: string): PendingRow[] {
   return db.all<PendingRow>('SELECT * FROM calendar_pending WHERE jmap = ? AND record_id = ? ORDER BY seq', [jmap, id]);
@@ -67,7 +65,7 @@ export function pendingBySeq(db: StorageAdapter, seq: number): PendingRow | unde
 
 /** What a stand-in id became, once its create reached the server. */
 export function resolveId(db: StorageAdapter, jmap: string, id: string): string {
-  if (!isStandIn(id)) return id;
+  if (!isStandInId(id)) return id;
   return db.get<{ server_id: string }>('SELECT server_id FROM calendar_id_map WHERE jmap = ? AND local_id = ?', [jmap, id])?.server_id ?? id;
 }
 

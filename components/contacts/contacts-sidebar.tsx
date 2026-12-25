@@ -18,7 +18,7 @@ import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { getContactDisplayName, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
-import { contactKeywordNames } from "@/lib/contacts/keywords";
+import { contactKeywordNames, countContactKeywords } from "@/lib/contacts/keywords";
 import { membersOfGroup } from "@/lib/contacts/merge";
 import { AccountScopeLabel } from "@/components/layout/account-scope-label";
 
@@ -49,7 +49,6 @@ interface ContactsSidebarProps {
   onDeleteKeyword?: (keyword: string) => void;
   /** Entries in the company directory; the Directory entry shows only when set. */
   directoryCount?: number;
-  className?: string;
   /**
    * Pro shell: render one collapsible section per connected local account
    * (active first), each with "My Address Books" / "Shared from X"
@@ -105,7 +104,6 @@ export function ContactsSidebar({
   onRenameKeyword,
   onDeleteKeyword,
   directoryCount,
-  className,
   multiAccountMode,
 }: ContactsSidebarProps) {
   const shownName = useCollectionNames();
@@ -238,15 +236,7 @@ export function ContactsSidebar({
   }, [individuals]);
 
   // Auto-collect keywords from all contacts
-  const allKeywords = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const contact of individuals) {
-      for (const kw of contactKeywordNames(contact.keywords)) {
-        counts[kw] = (counts[kw] || 0) + 1;
-      }
-    }
-    return Object.entries(counts).sort(([a], [b]) => a.localeCompare(b));
-  }, [individuals]);
+  const allKeywords = useMemo(() => countContactKeywords(individuals), [individuals]);
 
   // Count of contacts without any keywords
   const uncategorizedCount = useMemo(() => {
@@ -261,7 +251,7 @@ export function ContactsSidebar({
   }, [groups, individuals]);
 
   return (
-    <div className={cn("flex flex-col h-full bg-secondary", className)}>
+    <div className={"flex flex-col h-full bg-secondary"}>
       {/* Header */}
       {/* Same h-14 box as the mail sidebar's account switcher, so the apps line up. */}
       <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">

@@ -281,11 +281,10 @@ describe('account-security-store', () => {
       }
       expect(mockedJmap).not.toHaveBeenCalled();
       expect(useAccountSecurityStore.getState().error).toBeNull();
-      expect(useAccountSecurityStore.getState().isLoadingPrincipal).toBe(false);
       expect(errorLogs).toBe(0);
     });
 
-    it('combines primary name with enabled aliases and exposes quota/roles', async () => {
+    it('combines primary name with enabled aliases', async () => {
       mockedJmap.mockResolvedValueOnce([
         ['x:AccountSettings/get', { list: [{ id: 'singleton', description: 'Display User' }] }, 's'],
         ['x:Account/get', {
@@ -297,8 +296,6 @@ describe('account-security-store', () => {
               a2: { name: 'alias2@example.com', enabled: false },
               a3: { name: 'alias3@example.com', enabled: true },
             },
-            quotas: { maxDiskQuota: 5_000_000 },
-            roles: { '@type': 'User' },
           }],
         }, '0'],
       ]);
@@ -308,8 +305,6 @@ describe('account-security-store', () => {
       const state = useAccountSecurityStore.getState();
       expect(state.displayName).toBe('Display User');
       expect(state.emails).toEqual(['user@example.com', 'alias1@example.com', 'alias3@example.com']);
-      expect(state.quota).toBe(5_000_000);
-      expect(state.roles).toEqual(['User']);
     });
 
     it('reads the name from AccountSettings when x:Account/get is forbidden for this user', async () => {
@@ -324,7 +319,6 @@ describe('account-security-store', () => {
       expect(state.displayName).toBe('Plain User');
       expect(state.emails).toEqual([]);
       expect(state.error).toBeNull();
-      expect(state.isLoadingPrincipal).toBe(false);
       expect(mockedJmap.mock.calls[0][0][0]).toEqual(
         ['x:AccountSettings/get', { accountId: 'acc-primary', ids: ['singleton'] }, 's'],
       );
@@ -335,7 +329,6 @@ describe('account-security-store', () => {
 
       await useAccountSecurityStore.getState().fetchPrincipal();
 
-      expect(useAccountSecurityStore.getState().isLoadingPrincipal).toBe(false);
       expect(useAccountSecurityStore.getState().error).toBeNull();
     });
 
@@ -357,7 +350,6 @@ describe('account-security-store', () => {
         consoleError.mockRestore();
       }
 
-      expect(useAccountSecurityStore.getState().isLoadingPrincipal).toBe(false);
       expect(useAccountSecurityStore.getState().error).toBeNull();
       expect(errorLogs).toBe(0);
     });
@@ -678,8 +670,6 @@ describe('account-security-store', () => {
         encryptionConfig: { type: 'Disabled', publicKeyId: null, encryptOnAppend: false, allowSpamTraining: false },
         displayName: 'user',
         emails: ['a@b'],
-        quota: 10,
-        roles: ['User'],
         error: 'x',
       });
 
@@ -693,8 +683,6 @@ describe('account-security-store', () => {
       expect(state.encryptionConfig.type).toBe('Disabled');
       expect(state.displayName).toBe('');
       expect(state.emails).toEqual([]);
-      expect(state.quota).toBe(0);
-      expect(state.roles).toEqual([]);
       expect(state.error).toBeNull();
     });
   });

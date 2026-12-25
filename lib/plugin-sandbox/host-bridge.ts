@@ -38,7 +38,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
-import type { DateLocale } from '@/stores/settings-state';
 import { thrownText } from '../error-message';
 import { sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
 import type {
@@ -181,14 +180,12 @@ function encodeCallbacks(
  * privileged `settings:read` permissions or duplicating formatting logic.
  */
 export function snapshotRegionalSettings(localeOverride?: string): RegionalSnapshot {
-  const appLocale = localeOverride ?? (typeof getEffectiveLocale === 'function' ? getEffectiveLocale() : 'en');
-  const settings = typeof useSettingsStore?.getState === 'function' ? useSettingsStore.getState() : ({} as Record<string, unknown>);
-  const dateLocale = resolveDateLocale(settings?.dateLocale as DateLocale | undefined, appLocale) ?? appLocale;
-  const hour12 = settings?.timeFormat === '12h';
-  const timeZone = typeof getEffectiveTimeZone === 'function'
-    ? getEffectiveTimeZone()
-    : (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : 'UTC');
-  const rawFirstDay = settings?.firstDayOfWeek;
+  const appLocale = localeOverride ?? getEffectiveLocale();
+  const settings = useSettingsStore.getState();
+  const dateLocale = resolveDateLocale(settings.dateLocale, appLocale) ?? appLocale;
+  const hour12 = settings.timeFormat === '12h';
+  const timeZone = getEffectiveTimeZone();
+  const rawFirstDay = settings.firstDayOfWeek;
   const firstDayOfWeek: 0 | 1 | 6 = (rawFirstDay === 0 || rawFirstDay === 6 || rawFirstDay === 1)
     ? rawFirstDay
     : 1;
@@ -210,23 +207,17 @@ export interface BackgroundOptions {
   /** The server's signatures for a frame on the plugin origin (protocol.ts). */
   codeSignatures?: BundleSignature[];
   locale: string;
-  /** Resolved presentation/regional preferences (time format, date locale, time zone). */
-  regional?: RegionalSnapshot;
   /** Resolved execution tier (from `resolvePluginTier`). */
   tier: PluginTier;
-  /** Where the hidden iframe should attach. Defaults to document.body. */
-  hostContainer?: HTMLElement;
 }
 
-export interface SlotOptions {
+export interface SlotOptions extends SlotCallbacks {
   plugin: InstalledPlugin;
   slot: SlotName;
   code: string;
   /** The server's signatures for a frame on the plugin origin (protocol.ts). */
   codeSignatures?: BundleSignature[];
   locale: string;
-  /** Resolved presentation/regional preferences (time format, date locale, time zone). */
-  regional?: RegionalSnapshot;
   /** Resolved execution tier (from `resolvePluginTier`). */
   tier: PluginTier;
   extraProps: Record<string, unknown>;
@@ -236,12 +227,6 @@ export interface SlotOptions {
   parked?: boolean;
   /** Container element the visible slot iframe is mounted into. */
   hostContainer: HTMLElement;
-  /** Called whenever the sandbox reports a new content size (width only for inline slots). */
-  onResize: (height: number, width?: number) => void;
-  /** Called whenever the sandbox requests to open/update/close a floating dropdown. */
-  onFloatingDropdown?: (msg: FloatingHostMsg) => void;
-  /** The plugin's slot component threw while rendering; the frame shows nothing. */
-  onSlotError?: (error: string) => void;
 }
 
 export interface InitDoneInfo {
@@ -320,20 +305,17 @@ function pushHostFeaturesToFrames(features: HostFeaturesView): void {
 function ensureThemeWatcher(): void {
   if (themeWatcher || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
   let scheduled = false;
-  themeWatcher = new MutationObserver(() => {
+  const pushOnNextFrame = () => {
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(() => { scheduled = false; pushThemeToFrames(); });
-  });
+  };
+  themeWatcher = new MutationObserver(pushOnNextFrame);
   themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', ...MIRRORED_ROOT_ATTRIBUTES] });
   themeWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
   // Breakpoint-dependent tokens (the touch row height) change with the
   // page width, which no mutation reports.
-  window.addEventListener('resize', () => {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; pushThemeToFrames(); });
-  });
+  window.addEventListener('resize', pushOnNextFrame);
 }
 
 // ─── Sandbox instance ────────────────────────────────────────
@@ -935,12 +917,12 @@ export class SandboxInstance {
     this.send({ type: 'theme-change', theme });
   }
 
-  /** Push what api.host.features says now; before init it goes into the init payload. */
   /** The flags of api.host.features that depend on this plugin. */
   ownHostFeatures(): Partial<HostFeaturesView> {
     return { ...assistantFeatures(this.plugin), ...keystoreFeature(this.plugin), ...frameFeatureFlags(this.plugin) };
   }
 
+  /** Push what api.host.features says now; before init it goes into the init payload. */
   setHostFeatures(features: HostFeaturesView): void {
     if (this.destroyed) return;
     if (this.pendingInit) {
@@ -996,11 +978,6 @@ export class SandboxInstance {
     const propsJson = this.encodeSharedJson(encoded);
     const msg: PropsUpdateMsg = propsJson === null ? { type: 'props-update', props: encoded } : { type: 'props-update', props: {}, propsJson };
     this.send(remount === undefined ? msg : { ...msg, remount });
-  }
-
-  /** True while the frame waits in the host's lot of kept frames. */
-  get isParked(): boolean {
-    return this.parked;
   }
 
   /**
@@ -1082,8 +1059,11 @@ export class SandboxInstance {
 
 /** What a slot frame tells the page that shows it (createSlotInstance, SandboxInstance.reuse). */
 export interface SlotCallbacks {
+  /** Called whenever the sandbox reports a new content size (width only for inline slots). */
   onResize: (height: number, width?: number) => void;
+  /** Called whenever the sandbox requests to open/update/close a floating dropdown. */
   onFloatingDropdown?: (msg: FloatingHostMsg) => void;
+  /** The plugin's slot component threw while rendering; the frame shows nothing. */
   onSlotError?: (error: string) => void;
 }
 
@@ -1146,13 +1126,13 @@ export function createBackgroundInstance(opts: BackgroundOptions): SandboxInstan
     code: opts.code,
     ...(opts.codeSignatures ? { codeSignatures: opts.codeSignatures } : {}),
     locale: opts.locale,
-    regional: opts.regional ?? snapshotRegionalSettings(opts.locale),
+    regional: snapshotRegionalSettings(opts.locale),
     hostFeatures: snapshotHostFeatures(opts.plugin),
   };
   return new SandboxInstance(
     opts.plugin,
     payload,
-    opts.hostContainer ?? document.body,
+    document.body,
     null,
   );
 }
@@ -1178,7 +1158,7 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     ...(opts.fill ? { fill: true } : {}),
     ...(opts.parked ? { parked: true } : {}),
     locale: opts.locale,
-    regional: opts.regional ?? snapshotRegionalSettings(opts.locale),
+    regional: snapshotRegionalSettings(opts.locale),
     theme: snapshotHostTheme(),
     hostFeatures: snapshotHostFeatures(opts.plugin),
     noDownloads: getStrictestDevices().noDownloads,

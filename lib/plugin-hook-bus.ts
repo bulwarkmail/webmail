@@ -85,12 +85,6 @@ export interface HookDialogGate {
 
 let dialogGate: HookDialogGate | null = null;
 
-/**
- * A handler that asks the user something (a PGP passphrase inside
- * onRenderEmailBody) is not hung. The loader passes the dialog queue in here
- * so the timer stops while that plugin has a dialog open and starts over with
- * the full budget once the user has answered (#1302).
- */
 /** Holds plugins' confirms during interceptOutcomeTogether (host-dialog.ts gatherConfirms; the loader sets it). */
 export type ConfirmGatherer = (pluginIds: readonly string[], onHeld: () => void) => { waiting(): number; flush(): void; cancel(): void; end(): void };
 let confirmGatherer: ConfirmGatherer | null = null;
@@ -98,6 +92,12 @@ export function setConfirmGatherer(gatherer: ConfirmGatherer | null): void {
   confirmGatherer = gatherer;
 }
 
+/**
+ * A handler that asks the user something (a PGP passphrase inside
+ * onRenderEmailBody) is not hung. The loader passes the dialog queue in here
+ * so the timer stops while that plugin has a dialog open and starts over with
+ * the full budget once the user has answered (#1302).
+ */
 export function setHookDialogGate(gate: HookDialogGate | null): void {
   dialogGate = gate;
 }

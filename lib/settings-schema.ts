@@ -59,7 +59,7 @@ export type SettingKind =
   /** A list of short words: trimmed, unique, no line breaks; lowercase when `lowercase` is set. */
   | { type: 'words'; max: number; maxLength: number; lowercase?: boolean }
   /** A list of ids from `options`, unique. */
-  | { type: 'list'; options: SettingOption[]; min?: number };
+  | { type: 'list'; options: SettingOption[] };
 
 export interface SettingSchemaEntry {
   key: string;
@@ -553,7 +553,7 @@ export function isAllowedSettingValue(entry: SettingSchemaEntry, value: unknown)
         && value.every((word) => typeof word === 'string' && word.length >= 1 && word.length <= kind.maxLength
           && word === word.trim() && !CONTROL_CHARS.test(word) && (!kind.lowercase || word === word.toLowerCase()));
     case 'list':
-      return Array.isArray(value) && value.length >= (kind.min ?? 0) && isUniqueList(value)
+      return Array.isArray(value) && isUniqueList(value)
         && value.every((item) => kind.options.some((option) => option.value === item));
   }
 }

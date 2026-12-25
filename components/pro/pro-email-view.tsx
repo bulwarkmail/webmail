@@ -974,6 +974,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       : identities;
     const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], localAccountId);
 
+    // Drafts saved before #1189 stored an empty subject as the composer's
+    // "(No Subject)" placeholder; reopen those with an empty field.
     const draftSubject = email.subject && email.subject !== t('email_composer.no_subject') ? email.subject : '';
     const addresses = (list: Email['to']) => (list ?? []).map((a) => a.email).filter(Boolean);
     openComposeTab({
@@ -983,9 +985,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         to: email.to?.map((a) => a.email).filter(Boolean).join(', ') || '',
         cc: email.cc?.map((a) => a.email).filter(Boolean).join(', ') || '',
         bcc: email.bcc?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        // Drafts saved before #1189 stored an empty subject as the composer's
-        // "(No Subject)" placeholder; reopen those with an empty field.
-        subject: email.subject && email.subject !== t('email_composer.no_subject') ? email.subject : '',
+        subject: draftSubject,
         body,
         // Re-open in the format the draft was written in, as the classic
         // view does: without it the composer's setting decided.

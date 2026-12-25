@@ -1,9 +1,6 @@
 // Area k of the assistant's host APIs: its permissions and its flags in
 // api.host.features (see README.md). Pure: no imports from the app.
 
-/** Permissions this area adds to ALL_PERMISSIONS: none, its calls need admin:config. */
-export const PERMISSIONS = [] as const;
-
 /** Flags this area adds to api.host.features. */
 export interface AreaHostFeaturesK {
   /**

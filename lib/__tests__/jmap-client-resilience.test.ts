@@ -848,7 +848,6 @@ describe('JMAPClient resilience', () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(sse.filter((s) => !s.aborted)).toHaveLength(JMAPClient.MAX_SSE_STREAMS);
-      expect(JMAPClient.activeSSEStreamCount()).toBe(JMAPClient.MAX_SSE_STREAMS);
       // Setup order decides who gets a slot - the caller puts the active login first.
       expect(clients[0].hasSSEStream()).toBe(true);
       expect(clients[1].hasSSEStream()).toBe(true);
@@ -856,7 +855,7 @@ describe('JMAPClient resilience', () => {
 
       for (const c of clients) c.closePushNotifications();
       await vi.advanceTimersByTimeAsync(0);
-      expect(JMAPClient.activeSSEStreamCount()).toBe(0);
+      expect(sse.every((s) => s.aborted)).toBe(true);
     });
 
     it('slow-polls the logins that did not get a stream so their counters still refresh', async () => {
@@ -912,7 +911,6 @@ describe('JMAPClient resilience', () => {
       for (const c of [clients[2], clients[1], clients[0]]) c.setupPushNotifications();
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(JMAPClient.activeSSEStreamCount()).toBe(JMAPClient.MAX_SSE_STREAMS);
       expect(clients[2].hasSSEStream()).toBe(true);
       expect(clients[1].hasSSEStream()).toBe(true);
       expect(clients[0].hasSSEStream()).toBe(false);

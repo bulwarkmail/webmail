@@ -183,9 +183,7 @@ export async function GET(
             if (content !== null) {
               sourcePreview = {
                 name,
-                content: content.length > MAX_PREVIEW_SOURCE_LEN
-                  ? content.slice(0, MAX_PREVIEW_SOURCE_LEN)
-                  : content,
+                content: content.slice(0, MAX_PREVIEW_SOURCE_LEN),
                 truncated: content.length > MAX_PREVIEW_SOURCE_LEN,
               };
             }

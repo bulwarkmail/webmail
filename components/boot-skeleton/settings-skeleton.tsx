@@ -3,14 +3,7 @@ import { SETTINGS_NAV_GROUPS, SETTINGS_TAB_ICONS } from "@/components/settings/s
 import type { SettingsSearchTab } from "@/lib/settings-search";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
-
-export interface SettingsSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
+import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 
 /**
  * Rows the nav may leave out, hidden when the last session's nav didn't have
@@ -274,7 +267,6 @@ export function SettingsSkeletonBody({ embedded = false }: { embedded?: boolean 
   return (
     <div
       className={cn("flex-1 min-w-0 min-h-0 flex", embedded ? "h-full" : "flex-col desk:flex-row")}
-      data-embedded={embedded ? "" : undefined}
     >
       <div className={cn("flex-1 min-w-0 min-h-0", embedded ? "flex" : "hidden desk:flex")}>
         <SettingsNav embedded={embedded} />
@@ -300,7 +292,7 @@ export function SettingsSkeletonBody({ embedded = false }: { embedded?: boolean 
 }
 
 /** Skeleton of the settings page. */
-export function SettingsSkeleton({ label, labels }: SettingsSkeletonProps) {
+export function SettingsSkeleton({ label, labels }: PageSkeletonProps) {
   return (
     <AppShellSkeleton
       surface="settings"
@@ -308,7 +300,7 @@ export function SettingsSkeleton({ label, labels }: SettingsSkeletonProps) {
       labels={labels}
       active="settings"
       // Mountain View: the page sits on a card inset from the canvas.
-      rowClassName="desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background"
+      rowClassName={MV_CARD_ROW}
     >
       <SettingsSkeletonBody />
     </AppShellSkeleton>

@@ -149,7 +149,7 @@ func Main(env Env, args []string) int {
 	}
 	res.Notes = r.o.notes
 	if opts.JSON {
-		writeJSON(env.Stdout, map[string]any{"ok": true, "data": res})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": true, "data": res})
 		return 0
 	}
 	fmt.Fprintln(env.Stdout)
@@ -185,7 +185,7 @@ func usage(env Env, asJSON bool, err error) int {
 		return 0
 	}
 	if asJSON {
-		writeJSON(env.Stdout, map[string]any{"ok": false, "error": map[string]string{"code": "invalid-value", "message": err.Error()}, "data": nil})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": false, "error": map[string]string{"code": "invalid-value", "message": err.Error()}, "data": nil})
 	} else {
 		fmt.Fprintf(env.Stderr, "bulwark: %v\n", err)
 	}
@@ -208,7 +208,7 @@ func report(env Env, asJSON bool, data any, err error) int {
 		if how != "" {
 			e["how"] = how
 		}
-		writeJSON(env.Stdout, map[string]any{"ok": false, "error": e, "data": data})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": false, "error": e, "data": data})
 		return 1
 	}
 	if se != nil && se.Step == "preflight" {
@@ -223,12 +223,6 @@ func report(env Env, asJSON bool, data any, err error) int {
 		fmt.Fprintf(env.Stderr, "      %s\n", how)
 	}
 	return 1
-}
-
-func writeJSON(w io.Writer, v any) {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.Encode(v)
 }
 
 func (r *run) setupRecordPath() string { return filepath.Join(r.p.EtcDir(), "setup.json") }
@@ -933,9 +927,6 @@ func (r *run) installPackages(ctx context.Context) error {
 				return fail("start Docker", err, "Docker is installed but does not start; `journalctl -u docker` says why.")
 			}
 		} else {
-			if err := os.MkdirAll("/etc/apt/keyrings", 0o755); err != nil {
-				return fail("add the Docker apt repository", err, rerun)
-			}
 			if err := addRepo("Docker", "https://download.docker.com/linux/"+r.osi.ID+"/gpg", dockerKeyring, dockerList, DockerSource(r.osi, runtime.GOARCH)); err != nil {
 				return err
 			}
@@ -946,9 +937,6 @@ func (r *run) installPackages(ctx context.Context) error {
 		return err
 	}
 	if !r.sys.Has("caddy") {
-		if err := os.MkdirAll("/etc/apt/keyrings", 0o755); err != nil {
-			return fail("add the Caddy apt repository", err, rerun)
-		}
 		if err := addRepo("Caddy", "https://dl.cloudsmith.io/public/caddy/stable/gpg.key", caddyKeyring, caddyList, CaddySource()); err != nil {
 			return err
 		}
@@ -1002,9 +990,6 @@ func (r *run) daemonJSON(ctx context.Context) error {
 	if !changed {
 		r.o.ok("Docker keeps containers running while it restarts (live-restore)")
 		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fail("configure Docker", err, rerun)
 	}
 	if _, err := WriteIfChanged(path, merged, 0o644); err != nil {
 		return fail("configure Docker", err, rerun)

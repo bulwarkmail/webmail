@@ -68,7 +68,6 @@ export function useMailHistory({
   const navRestoreStateRef = useRef({
     client,
     emails,
-    mailboxes,
     selectedMailbox,
     keepsRow,
     // The open message: a row that is only marked is none.
@@ -78,7 +77,6 @@ export function useMailHistory({
   });
   navRestoreStateRef.current.client = client;
   navRestoreStateRef.current.emails = activeEmails;
-  navRestoreStateRef.current.mailboxes = mailboxes;
   navRestoreStateRef.current.selectedMailbox = selectedMailbox;
   navRestoreStateRef.current.keepsRow = keepsRow;
   navRestoreStateRef.current.selectedEmailId = selectedEmail && !cursorOnly ? selectedEmail.id : null;

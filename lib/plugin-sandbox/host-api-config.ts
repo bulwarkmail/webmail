@@ -7,17 +7,8 @@ import type { ApiMethods } from './api-method';
 import { apiFetch } from '../browser-navigation';
 import { pushConfig, readPublicConfig, watchPluginConfig } from './config-events';
 
-/**
- * The plugin's admin settings without its secrets (any user may read them),
- * also when this browser holds an admin session: the route hands an admin
- * every field, and a plugin read the Safe Browsing key that way. Secrets go only to the server
- * proxy (api.proxy), never into a plugin frame.
- */
-function publicConfig(pluginId: string): Promise<Record<string, unknown>> {
-  return readPublicConfig(pluginId);
-}
 async function adminGet(pluginId: string, key: string): Promise<unknown> {
-  const all = await publicConfig(pluginId);
+  const all = await readPublicConfig(pluginId);
   return all[key] ?? null;
 }
 async function adminSet(pluginId: string, key: string, value: unknown): Promise<void> {
@@ -59,7 +50,7 @@ async function adminDelete(pluginId: string, key: string): Promise<void> {
 
 export const CONFIG_METHODS: ApiMethods = {
   'admin.getConfig': { permission: 'admin:config', run: (plugin, args) => adminGet(plugin.id, args[0] as string) },
-  'admin.getAllConfig': { permission: 'admin:config', run: (plugin) => publicConfig(plugin.id) },
+  'admin.getAllConfig': { permission: 'admin:config', run: (plugin) => readPublicConfig(plugin.id) },
   'admin.setConfig': {
     permission: 'admin:config',
     run: async (plugin, args) => {
@@ -79,7 +70,7 @@ export const CONFIG_METHODS: ApiMethods = {
   },
   // The admin's non-secret settings for the calling plugin (a server
   // address, a switch). Secrets stay on the server.
-  'plugin.getConfig': { permission: null, run: (plugin) => publicConfig(plugin.id) },
+  'plugin.getConfig': { permission: null, run: (plugin) => readPublicConfig(plugin.id) },
   // A frame listens for the admin's changes of those settings
   // (api.config.onChange); the host then looks for changes when the
   // policy refreshes (config-events.ts).

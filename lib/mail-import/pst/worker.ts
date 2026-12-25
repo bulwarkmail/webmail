@@ -68,12 +68,6 @@ scope.onmessage = (event: MessageEvent) => {
           scope.postMessage({ type: "item", item, fraction });
         }
       }
-      return;
-    }
-    if (data.type === "close") {
-      items = null;
-      pst?.close();
-      pst = null;
     }
   } catch (error) {
     scope.postMessage({ type: "error", code: errorCode(error), message: errorMessage(error) });

@@ -40,9 +40,9 @@ describe('layout hooks', () => {
     const collapse = listen(uiHooks.onSidebarCollapse);
     const device = listen(uiHooks.onDeviceTypeChange);
 
-    useUIStore.getState().showEmailViewer();
+    useUIStore.getState().setActiveView('viewer');
     useUIStore.getState().toggleSidebar();
-    useUIStore.getState().setSidebarCollapsed(true);
+    useUIStore.setState({ sidebarCollapsed: true });
     useUIStore.getState().setDeviceType(false, false, true);
     useUIStore.getState().setDeviceType(false, false, true);
     // A compact desktop is "tablet" to plugins.
@@ -96,7 +96,7 @@ describe('drag and drop hooks', () => {
     const dropped = listen(dragDropHooks.onEmailDrop);
     const target = { id: 'archive', myRights: { mayAddItems: true } } as unknown as Mailbox;
     const { result } = renderHook(
-      () => ({ ctx: useDragDropContext(), drop: useMailboxDrop({ mailbox: target, onSuccess: () => {} }) }),
+      () => ({ ctx: useDragDropContext(), drop: useMailboxDrop({ mailbox: target, onSuccess: () => {}, onError: () => {} }) }),
       { wrapper },
     );
 
@@ -114,7 +114,7 @@ describe('drag and drop hooks', () => {
     const onSuccess = vi.fn();
     const target = { id: 'archive', myRights: { mayAddItems: true } } as unknown as Mailbox;
     const { result } = renderHook(
-      () => ({ ctx: useDragDropContext(), drop: useMailboxDrop({ mailbox: target, onSuccess }) }),
+      () => ({ ctx: useDragDropContext(), drop: useMailboxDrop({ mailbox: target, onSuccess, onError: () => {} }) }),
       { wrapper },
     );
 

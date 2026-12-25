@@ -66,12 +66,6 @@ export class FileSteps {
     );
     return ((result.list || []) as FileNode[]).map(fromWireFileNode);
   }
-  async listFileNodes(parentId: string | null): Promise<FileNode[]> {
-    // The whole account is listed (see listAllFileNodes) and the children
-    // filtered client-side.
-    const all = await this.listAllFileNodes();
-    return all.filter(n => (n.parentId ?? null) === parentId);
-  }
   /**
    * Fetch every FileNode in the account, files AND folders, to build the folder
    * hierarchy client-side from parentId links.

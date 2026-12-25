@@ -26,12 +26,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   const { groups, selectedGroup, selectedGroupMembers } = data;
   const { confirmDeleteContacts, confirmDeleteGroup, handleCancel, handleCreateNew } = contactActions;
   handleCancelRef.current = handleCancel;
-
-  const _handleSelectGroup = (id: string) => {
-    setSelectedGroupId(id);
-    setActiveCategory({ groupId: id });
-    setView("group-detail");
-  };
+  const jmapClient = supportsSync && client ? client : null;
 
   const handleCreateGroup = () => {
     setSelectedGroupId(null);
@@ -118,7 +113,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
     if (!(await confirmDeleteGroup(groupId))) return;
 
     try {
-      await deleteGroup(supportsSync && client ? client : null, groupId);
+      await deleteGroup(jmapClient, groupId);
       toast.success(t("toast.deleted"));
       if (selectedGroupId === groupId) {
         setSelectedGroupId(null);
@@ -129,14 +124,14 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
       console.error('Failed to delete group:', error);
       toast.error(t("toast.error_delete"));
     }
-  }, [confirmDeleteGroup, deleteGroup, supportsSync, client, selectedGroupId, t, setActiveCategory, setSelectedGroupId, setView]);
+  }, [confirmDeleteGroup, deleteGroup, jmapClient, selectedGroupId, t, setActiveCategory, setSelectedGroupId, setView]);
 
   const handleDeleteGroup = async () => {
     if (!selectedGroup) return;
     if (!(await confirmDeleteGroup(selectedGroup.id))) return;
 
     try {
-      await deleteGroup(supportsSync && client ? client : null, selectedGroup.id);
+      await deleteGroup(jmapClient, selectedGroup.id);
       toast.success(t("toast.deleted"));
       setSelectedGroupId(null);
       setActiveCategory("all");
@@ -148,7 +143,6 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   };
 
   const handleSaveGroup = useCallback(async (name: string, memberIds: string[]) => {
-    const jmapClient = supportsSync && client ? client : null;
     // A group holds listed cards of one login only; the form shows why it refuses.
     const sayWhy = (error: unknown): never => {
       if (error instanceof Error && error.name === 'MixedGroupAccountsError') throw new Error(tRouting("group_members_one_account"));
@@ -174,13 +168,13 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
       clearSelection();
       setView("list");
     }
-  }, [view, selectedGroup, selectedGroupMembers, supportsSync, client, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, clearSelection, t, tRouting, multiAccountEnabled, setView]);
+  }, [view, selectedGroup, selectedGroupMembers, jmapClient, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, clearSelection, t, tRouting, multiAccountEnabled, setView]);
 
   const handleRemoveGroupMember = async (memberId: string) => {
     if (!selectedGroup) return;
     try {
       await removeMembersFromGroup(
-        supportsSync && client ? client : null,
+        jmapClient,
         selectedGroup.id,
         [memberId]
       );
@@ -198,7 +192,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
 
     try {
       if (!(await bulkDeleteContacts(
-        supportsSync && client ? client : null,
+        jmapClient,
         Array.from(selectedContactIds)
       ))) return;
       toast.success(t("bulk.deleted", { count: selectedContactIds.size }));
@@ -251,7 +245,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   const handleBulkAddToGroupConfirm = async (groupId: string) => {
     try {
       await bulkAddToGroup(
-        supportsSync && client ? client : null,
+        jmapClient,
         groupId,
         Array.from(selectedContactIds)
       );
@@ -264,7 +258,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   };
 
   // Until the session is restored: the page skeleton the server drew.
-  return { _handleSelectGroup, handleCreateGroup, handleCreateGroupFromSelection, handleEditGroup, handleEditGroupFromSidebar, openComposeInApp, handleComposeGroupFromSidebar, handleComposeDirectory, handleAddDirectoryEntryToContacts, handleComposeContact, handleDeleteGroupFromSidebar, handleDeleteGroup, handleSaveGroup, handleRemoveGroupMember, handleBulkDelete, handleBulkAddToGroup, handleBulkCompose, handleBulkExport, handleBulkAddToGroupConfirm };
+  return { handleCreateGroup, handleCreateGroupFromSelection, handleEditGroup, handleEditGroupFromSidebar, openComposeInApp, handleComposeGroupFromSidebar, handleComposeDirectory, handleAddDirectoryEntryToContacts, handleComposeContact, handleDeleteGroupFromSidebar, handleDeleteGroup, handleSaveGroup, handleRemoveGroupMember, handleBulkDelete, handleBulkAddToGroup, handleBulkCompose, handleBulkExport, handleBulkAddToGroupConfirm };
 }
 
 export type ContactsGroupActions = ReturnType<typeof useContactsGroupActions>;

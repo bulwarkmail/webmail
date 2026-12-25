@@ -70,7 +70,6 @@ export interface PasswordGrantOptions {
   totp?: string;
   /** The desktop's OAuth callback URL, for the webmail-client attempt. */
   webmailRedirectUri?: string;
-  now?: Date;
 }
 
 function configuredClient(serverId: string | null): { clientId: string; clientSecret: string; isDefault: boolean } {
@@ -96,7 +95,7 @@ function oauthGrant(
     accessToken: result.tokens.access_token,
     ...(result.tokens.refresh_token ? { refreshToken: result.tokens.refresh_token } : {}),
     expiresIn: result.tokens.expires_in ?? 3600,
-    issuedAt: (opts.now ?? new Date()).getTime(),
+    issuedAt: Date.now(),
     tokenEndpoint: result.tokenEndpoint,
     clientId,
     confidential,
@@ -126,7 +125,7 @@ function pairedDescription(now: Date): string {
 }
 
 export async function mintGrantWithPassword(opts: PasswordGrantOptions): Promise<PasswordGrantResult> {
-  const now = opts.now ?? new Date();
+  const now = new Date();
   const configured = configuredClient(opts.serverId);
   // The secret belongs to the admin's server; a user-chosen one never sees it.
   if (!opts.trusted) configured.clientSecret = '';

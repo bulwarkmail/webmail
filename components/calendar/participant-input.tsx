@@ -54,7 +54,6 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   // The list is rendered into <body> at a fixed position. Inside the event
   // form's scroll container it was clipped: overflow-y also clips sideways,
   // which cut off the avatars that sit left of the field.
@@ -196,7 +195,6 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
 
         {showSuggestions && listPos && createPortal(
           <ul
-            ref={listRef}
             id="participant-suggestions"
             role="listbox"
             style={{ top: listPos.top, left: listPos.left, width: listPos.width }}

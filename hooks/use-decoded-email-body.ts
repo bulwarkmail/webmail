@@ -91,10 +91,8 @@ export function useDecodedEmailBody(
     // Check if the email already has a usable HTML body with real content
     // Outlook often forwards TNEF emails with an HTML body that's just Word
     // boilerplate (CSS + &nbsp;) - treat these as effectively empty.
-    const htmlValue = outerHtml;
-    let hasRealHtmlBody = !!htmlValue;
-    if (hasRealHtmlBody && htmlValue && isHtmlBodyEffectivelyEmpty(htmlValue)) {
-      hasRealHtmlBody = false;
+    const hasRealHtmlBody = !!outerHtml && !isHtmlBodyEffectivelyEmpty(outerHtml);
+    if (outerHtml && !hasRealHtmlBody) {
       debug.log('email', 'TNEF: Email HTML body is effectively empty (only boilerplate/whitespace), treating as no body');
     }
     if (hasRealHtmlBody) {

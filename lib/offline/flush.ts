@@ -449,8 +449,3 @@ export async function retryOutboxEntry(account: string, id: number): Promise<voi
   const entry = outbox.find((e) => e.id === id);
   if (entry && (entry.status === 'failed' || entry.status === 'uncertain')) await updateOutboxEntry(entry, { status: 'waiting' });
 }
-
-/** "Delete" in the outbox. */
-export async function deleteOutboxEntry(account: string, id: number): Promise<void> {
-  await removeOutboxEntry({ account, id });
-}

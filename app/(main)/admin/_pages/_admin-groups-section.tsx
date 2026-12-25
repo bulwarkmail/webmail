@@ -6,6 +6,7 @@ import { Plus, Trash2 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
+import type { Translate } from '@/lib/admin/extension-grants';
 import { cn } from '@/lib/cn';
 
 interface Props {
@@ -26,9 +27,6 @@ interface OwnGroups {
 }
 
 const SHOWN_GROUPS = 20;
-
-/** `t` of the admin.groups namespace. */
-type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 function ownGroupsLine(own: OwnGroups, t: Translate): string {
   if (!own.signedIn) {

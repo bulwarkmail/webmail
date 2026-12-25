@@ -5,12 +5,9 @@ import {
   consumePendingCalendarView,
   getSafeCalendarViewMode,
   isCalendarViewMode,
-  readCalendarView,
   registerCalendarCleanupHooks,
-  restoreCalendarViewSetAside,
-  setCalendarViewAside,
 } from '@/stores/calendar/persisted-cleanup';
-export { isCalendarViewMode, readCalendarView, setCalendarViewAside, restoreCalendarViewSetAside };
+export { isCalendarViewMode };
 import { persist } from 'zustand/middleware';
 import { mergeOnWriteStorage } from '@/lib/merge-on-write-storage';
 import { displayNow } from '@/lib/timezone';

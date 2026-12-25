@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "Originalul a fost mutat în {folder}. Răspunsul rămâne în Trimise, deoarece a plecat din alt cont.",
     "validation": {
       "recipient_required": "Adăugați un destinatar căruia să îi trimiteți mesajul",
-      "body_required": "Scrieți un mesaj sau atașați un fișier",
       "invalid_recipients": "Nu s-a trimis - verifică aceste adrese: {addresses}",
       "attachments_uploading": "Atașamentele încă se încarcă — se va trimite imediat ce se termină",
       "attachment_upload_failed": "Netrimis - încărcarea unui atașament a eșuat. Eliminați-l și încercați din nou."
@@ -4679,7 +4678,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Trimis folosind subadresa: {tag}",
-      "identity_name": "Trimis folosind identitatea: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

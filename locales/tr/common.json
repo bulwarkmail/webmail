@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "Orijinal {folder} klasörüne taşındı. Yanıtınız başka bir hesaptan gittiği için Gönderilenler'de kalıyor.",
     "validation": {
       "recipient_required": "Göndermek için bir alıcı ekleyin",
-      "body_required": "Bir ileti yazın veya dosya ekleyin",
       "invalid_recipients": "Gönderilmedi - şu adresleri kontrol edin: {addresses}",
       "attachments_uploading": "Ekler hâlâ yükleniyor — yükleme bitince gönderilecek",
       "attachment_upload_failed": "Gönderilmedi - bir ek yüklenemedi. Eki kaldırıp tekrar deneyin."
@@ -4680,7 +4679,6 @@
     "badge": {
       "sent_via": "üzerinden",
       "sub_address_tag": "Alt adres kullanılarak gönderildi: {tag}",
-      "identity_name": "Kimlik kullanılarak gönderildi: {name}",
       "identity_short": "{name} üzerinden",
       "subaddress_tag": "+{tag}"
     }

@@ -214,11 +214,7 @@ async function deletePluginDatabases(): Promise<void> {
  * older shell has none of them and a browser no bridge.
  */
 async function clearShellFiles(): Promise<void> {
-  const bridge = getDesktopBridge() as unknown as {
-    os?: { clearSurfaces?: () => void };
-    clipboard?: { clearFiles?: () => void | Promise<void> };
-    httpCache?: { clear?: () => Promise<void> };
-  } | null;
+  const bridge = getDesktopBridge();
   bridge?.os?.clearSurfaces?.();
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([

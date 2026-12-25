@@ -11,7 +11,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { moveSourceMailboxId } from "@/stores/email/moves";
-import { isClientOnScreen, loginClient, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch } from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
@@ -168,7 +168,7 @@ async function archiveBatch(get: StoreGet, set: StoreSet, batch: SourceBatch<Ema
     const folders = async (refresh: boolean): Promise<Mailbox[]> => {
       if (!batch.accountId) {
         if (refresh) await refreshMailboxesForViewingAccount(get, set, passedClient);
-        return resolveActionMailboxes(get);
+        return mailboxesInView(get());
       }
       return (await client.getMailboxes(batch.accountId)).map((m) => (m.originalId && m.accountId ? {
         ...m, id: m.originalId,

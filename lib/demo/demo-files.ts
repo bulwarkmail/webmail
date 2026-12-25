@@ -9,10 +9,6 @@ export class DemoFiles extends DemoDomain {
 
   async probeFileNodeSupport(): Promise<boolean> { return true; }
 
-  async listFileNodes(parentId: string | null): Promise<FileNode[]> {
-    return this.data.fileNodes.filter(n => n.parentId === parentId);
-  }
-
   async listAllFileNodes(): Promise<FileNode[]> {
     return [...this.data.fileNodes];
   }

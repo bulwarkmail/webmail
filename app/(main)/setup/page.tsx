@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
+import { SETUP_STEPS } from '@/lib/setup/steps';
 import { takeSetupTokenFromUrl } from '@/lib/setup/url-token';
 import { SetupSkeleton } from '@/components/boot-skeleton/setup-skeleton';
 import { type State, type StatusResponse, type WizardConfig, EMPTY_CONFIG, mergePartial, detectInsecureContext } from '@/lib/setup/wizard-config';
-import { STEPS, friendlyError, humanError, code, CenteredCard, ErrorBanner, Footer, Notice, PrimaryButton } from './_wizard-ui';
+import { friendlyError, humanError, code, CenteredCard, ErrorBanner, Footer, Notice, PrimaryButton } from './_wizard-ui';
 import { Header, ProgressBar, CompletedScreen, InsecureContextScreen, AlreadyConfiguredScreen } from './_screens';
 import { WelcomeStep } from './_steps/welcome-step';
 import { StepContent } from './_steps/step-content';
@@ -226,7 +227,7 @@ export default function SetupWizardPage() {
                 setError(null);
                 try {
                   await saveStep(step, values);
-                  setStepIndex((i) => Math.min(i + 1, STEPS.length - 1));
+                  setStepIndex((i) => Math.min(i + 1, SETUP_STEPS.length - 1));
                 } catch (e) {
                   const msg = humanError(e, t);
                   setError(msg);

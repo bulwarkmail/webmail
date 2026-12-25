@@ -15,19 +15,13 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from "@/components/boot-skeleton/mail-skeleton";
-import {
-} from "@/lib/keyword-nesting";
 import { useShortenedText } from "@/hooks/use-shortened-text";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { IconButton } from "@/components/ui/icon-button";
 import { useSettingsStore } from "@/stores/settings-store";
-import {
-} from "@/lib/notification-mutes";
 import { resolveFolderCounts, type FolderCountMode } from "@/lib/folder-counts";
 
-const ROW_PX_BASE = FOLDER_ROW_PX_BASE;
-const CHEVRON_SLOT = FOLDER_CHEVRON_SLOT;
 const INDENT_STEP = 12;
 /**
  * The folded column with its names shown (default layout): the pointer rests
@@ -45,11 +39,7 @@ export const getIconForMailbox = (role?: string, hasChildren?: boolean, isExpand
   const roleIcon = mailboxRoleIcon(role);
   if (roleIcon) return roleIcon;
 
-  if (hasChildren) {
-    return isExpanded ? FolderOpen : Folder;
-  }
-
-  return Folder;
+  return hasChildren && isExpanded ? FolderOpen : Folder;
 };
 
 // Role tints from the theme's tokens (R11), so a theme recolours them and
@@ -275,7 +265,7 @@ export function SidebarRow({
   const t = useTranslations('sidebar');
   const tShell = useTranslations('shell');
   const tP3 = useTranslations('mail_p3_list');
-  const leftPad = isCollapsed ? 0 : Math.max(2, ROW_PX_BASE - 4) + depth * INDENT_STEP;
+  const leftPad = isCollapsed ? 0 : Math.max(2, FOLDER_ROW_PX_BASE - 4) + depth * INDENT_STEP;
   const mutedId = useId();
   // The unread count is part of the folder's name ("Inbox, 3 unread"), also
   // with the sidebar collapsed, where no count is drawn. Hidden counts are
@@ -394,7 +384,7 @@ export function SidebarRow({
               className={cn("flex items-center justify-center rounded hover:bg-muted active:bg-accent transition-colors", TOUCH_HIT_AREA)}
               // 24px to hit (WCAG 2.5.8) in the 20px slot: the negative
               // margin gives the extra 2px on each side back.
-              style={{ width: 24, height: 24, margin: (CHEVRON_SLOT - 24) / 2 }}
+              style={{ width: 24, height: 24, margin: (FOLDER_CHEVRON_SLOT - 24) / 2 }}
               title={isExpanded ? t('collapse_tooltip') : t('expand_tooltip')}
             >
               {isExpanded ? (
@@ -404,7 +394,7 @@ export function SidebarRow({
               )}
             </button>
           ) : (
-            <div style={{ width: CHEVRON_SLOT }} aria-hidden />
+            <div style={{ width: FOLDER_CHEVRON_SLOT }} aria-hidden />
           )}
         </div>
       )}

@@ -34,7 +34,7 @@ beforeEach(() => {
   usePolicyStore.setState({ loaded: true });
   useProTabStore.setState({
     tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'mail', activeSplitTabId: null,
-    focusedPaneId: 'main', splitOrientation: null, splitSide: 'right', loadedTabIds: ['mail'], tabHistory: ['mail'], closedTabs: [],
+    focusedPaneId: 'main', splitSide: 'right', loadedTabIds: ['mail'], tabHistory: ['mail'], closedTabs: [],
   });
 });
 afterEach(cleanup);

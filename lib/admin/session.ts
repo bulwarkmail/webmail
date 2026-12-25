@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { openEnvelope, sealEnvelope, sessionKey } from '@/lib/auth/envelope';
 import { isSameOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
-import { isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError } from '@/lib/shared-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
 import type { AdminSessionPayload, AdminSignInRoute, AuditActor } from './types';
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
@@ -116,14 +116,8 @@ export async function currentAdminActor(): Promise<AuditActor | undefined> {
   }
 }
 
-/**
- * Verify and decode an admin session token. Returns null if invalid or expired.
- */
-export function verifyAdminSession(token: string): AdminSessionPayload | null {
-  return decodeSession(token, false);
-}
-
-function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
+/** Verify and decode an admin session token. Returns null if invalid or expired. */
+export function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
   try {
     let payload: AdminSessionPayload;
     try {
@@ -150,7 +144,7 @@ function decodeSession(token: string, includeDelegates: boolean): AdminSessionPa
 }
 
 /**
- * verifyAdminSession, and not signed out since it was issued: by a logout
+ * decodeSession, and not signed out since it was issued: by a logout
  * of this token, or by a new admin password (which moves the generation on).
  * With a shared store both are checked against the store on every call, so
  * a sign-out on one replica counts on all of them at once; an unreachable
@@ -244,7 +238,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
     }
   } catch (error) {
     // Sign-outs can't be checked: no admin request goes through.
-    if (isStoreUnavailable(error)) {
+    if (isStoreUnavailableError(error)) {
       return {
         error: NextResponse.json(
           { error: 'The admin dashboard is temporarily unavailable' },
@@ -380,7 +374,7 @@ async function endAdminSession(applies: (payload: AdminSessionPayload) => boolea
     if (!(await verifySignedInAdminSession(token, true))) return false;
   } catch (error) {
     // Can't tell whether it was signed out before: sign it out (again) below.
-    if (!isStoreUnavailable(error)) throw error;
+    if (!isStoreUnavailableError(error)) throw error;
   }
   try {
     await revokeAdminSession(payload.sid, payload.exp);
@@ -391,7 +385,7 @@ async function endAdminSession(applies: (payload: AdminSessionPayload) => boolea
     // Local mode keeps it in memory regardless; only a restart forgets it.
     // With a shared store nothing kept it: once the store is back a copy of
     // the cookie would work again until it expires, so the caller is told.
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
   return true;
 }

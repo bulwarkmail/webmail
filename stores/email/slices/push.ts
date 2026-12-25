@@ -121,8 +121,7 @@ async function followSieveChange(client: IJMAPClient): Promise<void> {
  * client's getAllMailboxes returns own + delegated folders, and the
  * unified-section counts project from that list. (#281)
  */
-async function followStateChange(client: IJMAPClient, change: StateChange, set: StoreSet, get: StoreGet): Promise<void> {
-  set({ lastPushUpdate: Date.now() });
+async function followStateChange(client: IJMAPClient, change: StateChange, get: StoreGet): Promise<void> {
   const accountId = client.getAccountId();
   const accountChanges = change.changed[accountId];
 
@@ -176,7 +175,7 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (syncRuns === 1) void emailHooks.onSyncStateChange.emit({ state: 'syncing' });
       let syncError: string | null = null;
       try {
-        await followStateChange(client, change, set, get);
+        await followStateChange(client, change, get);
       } catch (error) {
         console.error('Failed to handle state change:', error);
         syncError = error instanceof Error ? error.message : "Failed to handle push notification";
@@ -192,8 +191,6 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     handleNewEmailNotification: (email) => {
-      // Set the new email notification state
-      // This can be consumed by a toast component
       set({ newEmailNotification: email });
     },
 

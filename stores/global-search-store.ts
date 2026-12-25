@@ -37,7 +37,7 @@ export const useGlobalSearchStore = create<GlobalSearchState>()(
       closePalette: () => set({ isOpen: false }),
       togglePalette: () => (get().isOpen ? get().closePalette() : get().openPalette()),
       setQuery: (query) => set({ query }),
-      setScope: (scope) => set({ scope: SCOPES.includes(scope) ? scope : 'all' }),
+      setScope: (scope) => set({ scope }),
       setAccountId: (accountId) => set({ accountId }),
     }),
     {

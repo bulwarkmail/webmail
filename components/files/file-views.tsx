@@ -119,8 +119,6 @@ function SortHeader({ label, column, sortKey, sortDir, onSort, className }: {
   );
 }
 
-const LIST_COLUMNS = FILE_LIST_COLUMNS;
-
 export function FileListView({
   resources, selected, focusedName, tabStopName, dropTarget, cutNames, starredPaths, pathOf, touch, iconOptions, getImageUrl, handlers,
   sortKey, sortDir, onSort, allSelected, someSelected, onToggleAll, itemNote, dateLabel,
@@ -140,7 +138,7 @@ export function FileListView({
     <div role="grid" aria-label={t("file_list")} aria-multiselectable className="text-sm">
       <div
         role="row"
-        className={cn(LIST_COLUMNS, "sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 h-9 text-xs font-medium text-muted-foreground")}
+        className={cn(FILE_LIST_COLUMNS, "sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 h-9 text-xs font-medium text-muted-foreground")}
       >
         <div role="columnheader" className="flex items-center">
           <SelectBox
@@ -211,7 +209,7 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
       onContextMenu={(e) => handlers.onContextMenu(e, resource)}
       {...touchProps}
       className={cn(
-        LIST_COLUMNS,
+        FILE_LIST_COLUMNS,
         "group px-4 border-b border-border/60 cursor-default select-none transition-colors outline-none",
         touch ? "min-h-[52px] py-1.5" : "h-10",
         isSelected ? "bg-selection" : isDropTarget ? "bg-primary/10 ring-1 ring-inset ring-primary/50" : "hover:bg-muted/60",

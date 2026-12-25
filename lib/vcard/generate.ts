@@ -286,7 +286,7 @@ function memberLines(contact: ContactCard): string[] {
       // Keys are URIs already for groups made here (members are keyed by
       // uid, a urn:uuid:) and for groups from CardDAV clients (Stalwart
       // keeps MEMBER values verbatim); only a bare key gets the prefix.
-      const uri = /^[a-z][a-z0-9+.-]*:/i.test(memberId) ? memberId : `urn:uuid:${memberId}`;
+      const uri = hasUriScheme(memberId) ? memberId : `urn:uuid:${memberId}`;
       lines.push(`MEMBER:${uri}`);
     }
   }

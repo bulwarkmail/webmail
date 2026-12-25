@@ -6,7 +6,6 @@ import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
-import { emailHooks } from "@/lib/plugin-hooks";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
 
@@ -279,11 +278,6 @@ export type Recipient = {
     icon?: IconName; // optional icon for display purposes. May be populated by plugins via the onRecipientChipsChange hook.
     enriched?: boolean; // optional flag to indicate if the recipient has been enriched by plugins via the onRecipientChipsChange hook.
   };
-};
-
-/** Enriches recipient chips with colors and icons. */
-export async function enrichChipsWithColorsAndIcons(chips: Recipient[]): Promise<Recipient[]> {
-  return await emailHooks.onRecipientChipsChange.transform(chips);
 };
 
 /**

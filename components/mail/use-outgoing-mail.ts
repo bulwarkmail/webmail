@@ -421,7 +421,6 @@ export function useOutgoingMail({
       const viewable = sentId && undoClient === client;
       const ownerAccountId = pending.submissionAccountId && pending.submissionAccountId !== client.getAccountId() ? pending.submissionAccountId : undefined;
       stopCountdown = runUndoSendCountdown(undoToastId, {
-        sendAt: Date.parse(pending.sendAt),
         undoEndsAt: shownAt + undoDurationMs,
         maxSeconds: sendDelaySeconds,
         sendingIn: (seconds) => t('email_viewer.sending_in', { seconds }),

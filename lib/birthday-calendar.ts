@@ -84,17 +84,13 @@ function parseBirthdayDate(date: string | PartialDate | Timestamp): { month: num
       }
       return null;
     }
-    try {
-      const parsed = parseISO(date);
-      if (!isNaN(parsed.getTime())) {
-        return {
-          month: parsed.getMonth() + 1,
-          day: parsed.getDate(),
-          year: parsed.getFullYear(),
-        };
-      }
-    } catch {
-      return null;
+    const parsed = parseISO(date);
+    if (!isNaN(parsed.getTime())) {
+      return {
+        month: parsed.getMonth() + 1,
+        day: parsed.getDate(),
+        year: parsed.getFullYear(),
+      };
     }
     return null;
   }
@@ -153,11 +149,6 @@ export function generateBirthdayEvents(
     : contacts;
 
   const years = eachYearOfInterval({ start, end });
-  // Also include the end date's year if not already covered
-  const endYear = end.getFullYear();
-  if (!years.some(y => y.getFullYear() === endYear)) {
-    years.push(new Date(endYear, 0, 1));
-  }
 
   for (const contact of eligibleContacts) {
     if (!contact.anniversaries) continue;

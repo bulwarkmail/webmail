@@ -185,9 +185,6 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     if (emailHooks.onBeforeCompose.size > 0) {
       prefill = await runBeforeCompose(composeOptionsFor('compose', {
         to: pending.to, cc: pending.cc, subject: pending.subject, body: pending.body,
-        ownEmails: identities.map((i) => i.email).filter((e): e is string => Boolean(e)),
-        replyPrefix: t('email_composer.prefix.reply'),
-        forwardPrefix: t('email_composer.prefix.forward'),
       }));
       // A plugin said no: nothing opens, here or there.
       if (!prefill) return true;
@@ -204,7 +201,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       ...(pending.initialFiles?.length ? { initialFiles: pending.initialFiles } : {}),
     });
     return true;
-  }, [identities, t]);
+  }, []);
 
   const openMailtoHere = useCallback((pending: DraftRequest) => withComposeGate('compose', {
     to: pending.to, cc: pending.cc, subject: pending.subject, body: pending.body,

@@ -310,18 +310,16 @@ async function doHttpFetch(plugin: InstalledPlugin, rawUrl: string, init?: Plugi
     mode: 'cors',
   });
   // Sandboxed plugin can't hold a Response object across the boundary, so
-  // we read the body once and return it as text + arrayBuffer (base64).
+  // we read the body once and return it as text and bytes.
   const headers: Record<string, string> = {};
   res.headers.forEach((val, key) => { headers[key.toLowerCase()] = val; });
   const buf = await readCapped(res, MAX_PLUGIN_FETCH_BYTES);
-  let text: string | null = null;
-  try { text = new TextDecoder('utf-8', { fatal: false }).decode(buf); } catch { text = null; }
   return {
     ok: res.ok,
     status: res.status,
     statusText: res.statusText,
     headers,
-    bodyText: text,
+    bodyText: new TextDecoder().decode(buf),
     bodyBytes: new Uint8Array(buf),
   };
 }

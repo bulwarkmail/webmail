@@ -50,10 +50,6 @@ export function weekdayOf(day: GridDay): number {
   return new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay();
 }
 
-export function sameDay(a: GridDay, b: GridDay): boolean {
-  return a.year === b.year && a.month === b.month && a.day === b.day;
-}
-
 /** The instant the clock in `timeZone` reads `minutes` past midnight of `day`; 1440 is the next midnight. */
 export function instantAt(day: GridDay, minutes: number, timeZone: string): Date {
   const d = minutes >= DAY_MINUTES ? addDays(day, 1) : day;

@@ -19,6 +19,19 @@ export function resolveRepoRoot(metaUrl) {
   }
 }
 
+/** The VERSION file and the short commit a build names itself by. */
+export function readBuildVersion(root, env) {
+  let version = "0.0.0";
+  try {
+    version = readFileSync(join(root, "VERSION"), "utf8").trim();
+  } catch {
+    // no VERSION file
+  }
+  return { version, commit: (env.GIT_COMMIT ?? "").trim().slice(0, 7) || "local" };
+}
+
+const escapeHtml = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 /** True when the module was started directly (`node scripts/lite/x.mjs`). */
 export function isMainModule(metaUrl) {
   try {
@@ -256,7 +269,6 @@ export function readConnectorTargets(root = resolveRepoRoot(import.meta.url)) {
   return connectorTargetsFromSource(readFileSync(join(root, "lib", "connector", "registry.ts"), "utf8"));
 }
 
-/** policy.json: only the gates Lite must pin; the app merges the rest over its defaults. */
 /**
  * What `/api/connector/capabilities` answers on a server build, as a file.
  *
@@ -285,6 +297,7 @@ export function buildConnectorCapabilities({ appName, basePath = "" }) {
   );
 }
 
+/** policy.json: only the gates Lite must pin; the app merges the rest over its defaults. */
 export function buildLitePolicy() {
   return {
     _comment: "Optional admin policy for Bulwark Lite (same shape as the admin dashboard's policy). Plugins and users' own sidebar apps stay off in Lite. defaultSidebarApps are shown; an inline one opens in a tab unless it is on this origin, where it shares the webmail's storage and sign-in, so pin only pages you trust as much as the webmail.",
@@ -418,7 +431,6 @@ export function buildNotFoundShim({ basePath = "", locales, surfaces = LITE_SURF
   };
   const built = {};
   for (const locale of locales) if (messages[locale]) built[locale] = messages[locale];
-  const escapeHtml = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1182,9 +1194,6 @@ export function parseLiteTarget(argv = [], env = {}) {
  */
 export const STALWART_ZIP_NAME = "bulwark-lite-stalwart.zip";
 
-/** The mount prefix the docs and the one-line install use. */
-export const STALWART_DEFAULT_PREFIX = "/webmail";
-
 /**
  * First path segments Stalwart routes itself before it ever looks at an
  * Application (crates/http/src/request.rs), plus the WebUI's own
@@ -1202,17 +1211,6 @@ export const STALWART_RESERVED_SEGMENTS = [
 export function isReservedStalwartSegment(segment) {
   const s = String(segment ?? "");
   return STALWART_RESERVED_SEGMENTS.includes(s) || s.toLowerCase() === "autodiscover";
-}
-
-/** Problems with an admin-chosen `urlPrefix` (empty list = fine). */
-export function stalwartPrefixProblems(prefix) {
-  const raw = String(prefix ?? "");
-  const trimmed = raw.replace(/^\/+/, "").replace(/\/+$/, "");
-  if (!trimmed) return ["the prefix is empty (Stalwart needs one path segment, e.g. /webmail)"];
-  if (trimmed.includes("/")) return [`${raw} has more than one segment; Stalwart matches the first segment only`];
-  if (!/^[A-Za-z0-9._~-]+$/.test(trimmed)) return [`${raw} contains characters outside [A-Za-z0-9._~-]`];
-  if (isReservedStalwartSegment(trimmed)) return [`/${trimmed} is routed by Stalwart itself and would never reach the Application`];
-  return [];
 }
 
 /** Stalwart's extension -> content type map (application.rs). No charset. */
@@ -1552,7 +1550,6 @@ export function buildStalwartBootScript() {
  */
 export function buildStalwartEntry({ locales, shells, defaultLocale = "en", buildId, appName = "Bulwark Webmail" }) {
   const fallback = locales.includes(defaultLocale) ? defaultLocale : locales[0];
-  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const script = `
 (function () {
   var BUILD_ID = ${inlineJson(buildId)};
@@ -1686,7 +1683,7 @@ ${STALWART_BASE_HREF_LITERAL} />
 ${STALWART_OAUTH_META_LITERAL} />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
-<title>${esc(appName)}</title>
+<title>${escapeHtml(appName)}</title>
 <style>
   html, body { margin: 0; min-height: 100vh; background: #fff; color: #111; font-family: system-ui, sans-serif; }
   html.dark, html.dark body { background: #0a0a0a; color: #ededed; }
@@ -2200,7 +2197,6 @@ export function emulateStalwartRequest({ pathname, entries, prefixes, oauthClien
  * is never pointed at the mount. Returns the offending row ids.
  */
 export function flightTextRowsWithNeedles(text) {
-  const needles = ['"/_next/', '"/manifest.webmanifest"', '"/branding/'];
   const hits = [];
   const buffer = Buffer.from(text, "utf8");
   const pattern = /(?:^|\n)([0-9a-f]+):T([0-9a-f]+),/g;
@@ -2208,7 +2204,7 @@ export function flightTextRowsWithNeedles(text) {
   while ((match = pattern.exec(text))) {
     const start = Buffer.byteLength(text.slice(0, match.index + match[0].length), "utf8");
     const body = buffer.subarray(start, start + parseInt(match[2], 16)).toString("utf8");
-    if (needles.some((needle) => body.includes(needle))) hits.push(match[1]);
+    if (SHELL_URL_NEEDLES.some((needle) => body.includes(needle))) hits.push(match[1]);
   }
   return hits;
 }

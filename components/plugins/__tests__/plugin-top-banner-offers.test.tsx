@@ -45,7 +45,6 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', async () => {
     createSlotInstance: (opts: { hostContainer: HTMLElement }) => mocks.createSlotInstance(opts),
     snapshotRegionalSettings: (locale: string) => ({ locale, dateLocale: locale, hour12: false, timeZone: 'UTC', firstDayOfWeek: 1 }),
     forEachInstance: () => {},
-    SandboxInstance: class {},
   };
 });
 

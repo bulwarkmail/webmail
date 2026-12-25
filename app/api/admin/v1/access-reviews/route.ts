@@ -9,7 +9,6 @@ import { ACCESS_FILE, delegatedPermissions, enabled, readAccess, type Delegation
 import { rolePermissions, roleName } from '@/lib/admin/permissions';
 import { assertWritable } from '@/lib/admin/paths';
 import { adminActor, getClientIP, requireAdminAuth } from '@/lib/admin/session';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 
 const headers = { 'Cache-Control': 'no-store' };
 const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
@@ -62,6 +61,6 @@ export async function POST(request: Request) {
     }, getClientIP(request), reviewer);
     return NextResponse.json({ saved: true, review }, { headers });
   } catch (error) {
-    return configWriteErrorResponse(error) ?? storeUnavailableResponse(error) ?? failure('Could not save access review', 500);
+    return configWriteErrorResponse(error) ?? failure('Could not save access review', 500);
   }
 }

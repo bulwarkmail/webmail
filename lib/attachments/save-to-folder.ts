@@ -37,15 +37,11 @@ export function canPickFolder(): boolean {
 /**
  * Asks where to save. Call it straight from the click, before any await: the
  * browser only shows the picker for a user action. Rejects with an AbortError
- * when the user closes the picker (see isPickerCancelled).
+ * when the user closes the picker (isDownloadCancelled in ./download-progress tells).
  */
 export function pickFolder(): Promise<FolderHandle> {
   const picker = (window as unknown as { showDirectoryPicker: DirectoryPicker }).showDirectoryPicker;
   return picker.call(window, { mode: 'readwrite', id: 'bulwark-attachments', startIn: 'downloads' });
-}
-
-export function isPickerCancelled(error: unknown): boolean {
-  return (error as { name?: unknown } | null)?.name === 'AbortError';
 }
 
 /** The name's nth alternative: " (n)" before the extension, so duplicates stay recognisable. */

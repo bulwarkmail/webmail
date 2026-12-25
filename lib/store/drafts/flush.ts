@@ -18,7 +18,7 @@
  */
 
 import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
-import { EMAIL_BODY_PROPERTIES, EMAIL_LIST_PROPERTIES, MAIL_USING, type EmailObject } from '../mail/records';
+import { EMAIL_BODY_PROPERTIES, EMAIL_LIST_PROPERTIES, leafParts, MAIL_USING, type EmailObject } from '../mail/records';
 import { CLOCK_SKEW_MARGIN_MS, readRecent } from '../outbox/dedupe';
 import { isLocalBlobId } from '../outbox/items';
 import type { RecordState } from '../outbox/patches';
@@ -40,7 +40,6 @@ export interface DraftFlushStore {
     localId: string;
     seq: number;
     jmap: string;
-    messageId: string;
     serverId: string;
     email: EmailObject | null;
     server: Record<string, EmailObject | null>;
@@ -158,10 +157,6 @@ async function readCreated(io: DraftFlushIo, jmap: string, id: string): Promise<
   }
 }
 
-function leaves(part: CreatePart): CreatePart[] {
-  return part.subParts ? part.subParts.flatMap(leaves) : [part];
-}
-
 /**
  * The part ids a create names that have died: every new version of a message
  * gets new ones, and the old ones go with the old version. The same files are in
@@ -176,7 +171,7 @@ async function livingParts(io: DraftFlushIo, row: PendingDraft, named: CreatePar
     .flatMap((email) => [
       ...(email.attachments ?? []),
       // Inline parts Stalwart 1.0 doesn't list under attachments. The text itself isn't a file.
-      ...[...(email.textBody ?? []), ...(email.htmlBody ?? []), ...(email.bodyStructure ? leaves(email.bodyStructure) : [])].filter((part) => !part.type?.startsWith('text/')),
+      ...[...(email.textBody ?? []), ...(email.htmlBody ?? []), ...(email.bodyStructure ? leafParts(email.bodyStructure) : [])].filter((part) => !part.type?.startsWith('text/')),
     ])
     .filter((part) => part.blobId);
   const free = [...new Map(found.map((part) => [part.blobId, part])).values()];
@@ -265,7 +260,7 @@ async function flushRow(io: DraftFlushIo, row: PendingDraft, copies: Copies): Pr
   }
   const email = await readCreated(io, row.jmap, serverId);
   const ghostCopies = row.ghosts.flatMap((ghost) => versionCopies(copies, ghost)).filter((copy) => copy.id !== serverId);
-  const { conflicts } = await io.store.created({ localId: row.localId, seq: row.seq, jmap: row.jmap, messageId: row.messageId, serverId, email, server, ghostCopies });
+  const { conflicts } = await io.store.created({ localId: row.localId, seq: row.seq, jmap: row.jmap, serverId, email, server, ghostCopies });
   for (const subject of conflicts) io.onConflict(subject);
   io.onSent();
   return 'next';

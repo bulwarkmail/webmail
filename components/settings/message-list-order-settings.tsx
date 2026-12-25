@@ -41,7 +41,7 @@ const DIRECTION_LABELS: Record<SortCriterion, [string, string]> = {
  * Re-fetches the current folder so a changed order shows up without leaving
  * settings and coming back (the Pro interface keeps the mail tab mounted).
  */
-function refetchCurrentList() {
+export function refetchCurrentList() {
   const client = useAuthStore.getState().client;
   const store = useEmailStore.getState();
   if (client && store.selectedMailbox) {

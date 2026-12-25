@@ -49,11 +49,10 @@ interface AllHoursToggleProps {
   configured: DisplayHours;
   timeFormat: "12h" | "24h";
   onToggle: () => void;
-  className?: string;
 }
 
 /** Switches a time grid between the configured hours and the whole day. */
-export function AllHoursToggle({ showAllHours, configured, timeFormat, onToggle, className }: AllHoursToggleProps) {
+export function AllHoursToggle({ showAllHours, configured, timeFormat, onToggle }: AllHoursToggleProps) {
   const t = useTranslations("calendar.events");
   const label = showAllHours
     ? t("show_display_hours", {
@@ -70,10 +69,7 @@ export function AllHoursToggle({ showAllHours, configured, timeFormat, onToggle,
       aria-label={label}
       title={label}
       onClick={onToggle}
-      className={cn(
-        "flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-        className,
-      )}
+      className="flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
     >
       <Icon className="h-3.5 w-3.5" />
     </button>

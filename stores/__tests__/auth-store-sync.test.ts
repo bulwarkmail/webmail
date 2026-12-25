@@ -15,9 +15,6 @@ describe('auth-store syncIdentities', () => {
   beforeEach(() => {
     useIdentityStore.setState({
       identities: [],
-      selectedIdentityId: null,
-      isLoading: false,
-      error: null,
       subAddress: { recentTags: [], tagSuggestions: {} },
     });
     useAuthStore.setState({

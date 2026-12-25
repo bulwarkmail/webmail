@@ -8,8 +8,8 @@ import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-s
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 import { onForgetPluginAccount } from '@/lib/plugin-sandbox/storage-scope';
-import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
-import { runPluginAction } from '@/lib/plugin-sandbox/actions';
+import { sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
+import { badgeText, runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
 import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
 import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
@@ -118,7 +118,6 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
   const { pluginId } = section;
   const [collapsed, toggle] = useCollapsed(pluginId);
   const name = usePluginSectionName(pluginId, section.title);
-  const colorful = false;
   return (
     <div data-plugin-sidebar-section={pluginId} data-plugin-sidebar-rows="">
       <SidebarSectionHeader
@@ -157,7 +156,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   icon={dot
                     ? <CalendarDot calendarId={row.calendarId} color={row.color} />
                     : row.icon
-                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
+                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, false)} />
                     : null}
                   label={row.label}
                   title={row.title}
@@ -168,7 +167,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   trailing={(row.detail || row.badge) ? (
                     <span className="ms-2 flex-shrink-0 flex items-baseline gap-1.5 min-w-0 max-w-[45%]">
                       {row.detail && <bdi className="truncate text-xs text-muted-foreground">{row.detail}</bdi>}
-                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{rowBadgeText(row.badge)}</span>}
+                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{badgeText(row.badge)}</span>}
                     </span>
                   ) : undefined}
                 />
@@ -228,10 +227,10 @@ function CalendarDot({ calendarId, color }: { calendarId?: string; color?: numbe
     if (calendarId !== undefined && failed) retryCalendars();
   }, [calendarId, failed]);
   useEffect(() => {
-    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), sanitizeColor(fromCalendar));
+    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), fromCalendar);
   }, [account, calendarId, fromCalendar]);
   const hex = calendarId !== undefined
-    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color))
+    ? fromCalendar ?? rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color)
     : paletteColor(color);
   return (
     <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">

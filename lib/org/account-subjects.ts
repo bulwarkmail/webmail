@@ -25,10 +25,8 @@ export const useAccountSubjects = create<AccountSubjectsState>()(() => ({ subjec
 
 const pending = new Map<string, unknown>();
 
-type SubjectSource = Parameters<typeof policySubjectForClient>[0];
-
 /** Starts working out an account's subject, once per client. */
-function resolveSubject(accountId: string, client: NonNullable<SubjectSource>): void {
+function resolveSubject(accountId: string, client: NonNullable<Parameters<typeof policySubjectForClient>[0]>): void {
   if (pending.get(accountId) === client) return;
   pending.set(accountId, client);
   const settle = (subject: PolicySubject | null) => {
@@ -52,7 +50,7 @@ export function accountSubjectPending(accountId: string | null | undefined): boo
   const client = auth.getClientForAccount?.(accountId);
   if (!client) return false;
   if (useAccountSubjects.getState().settled[accountId]) return false;
-  resolveSubject(accountId, client as unknown as NonNullable<SubjectSource>);
+  resolveSubject(accountId, client);
   return !useAccountSubjects.getState().settled[accountId];
 }
 
@@ -69,7 +67,7 @@ export function subjectForAccount(accountId: string | null | undefined): PolicyS
   const client = auth.getClientForAccount?.(accountId);
   if (!client) return policySubject;
   const known = useAccountSubjects.getState().subjects[accountId];
-  resolveSubject(accountId, client as unknown as NonNullable<SubjectSource>);
+  resolveSubject(accountId, client);
   if (known) return known;
   const email = policyAddressOfClient(client);
   return email ? { email, groups: [] } : policySubject;

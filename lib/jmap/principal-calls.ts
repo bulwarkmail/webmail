@@ -2,7 +2,7 @@
  * Principals in the Bulwark layer: the directory listing, lookups by
  * address, account owners, and free/busy availability.
  */
-import type { BusyPeriod, Principal, PrincipalAvailability, PrincipalListing } from "./types";
+import type { Principal, PrincipalAvailability, PrincipalListing } from "./types";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
 import { PrincipalsRequestError } from "./principals-error";
 import type { ClientHost } from "./client-host";
@@ -29,12 +29,11 @@ export class PrincipalSteps {
    * that (500).
    *
    * Stalwart 1.0 refuses Principal/query with `forbidden` unless the
-   * administrator allows directory queries, which is off by default; 0.16
-   * does the same for a role without the query permission. The chained get
-   * then fails with `invalidResultReference`, so only the query's own error
-   * says why. The listing is then `restricted` to what Principal/get without
-   * ids still returns: on 1.0 the principals the user knows, on 0.16
-   * everyone, unless the role may not read principals either.
+   * administrator allows directory queries, which is off by default. The
+   * chained get then fails with `invalidResultReference`, so only the query's
+   * own error says why. The listing is then `restricted` to what
+   * Principal/get without ids still returns: the principals the user knows,
+   * unless the role may not read principals either.
    */
   async listPrincipals(
     targetAccountId?: string,
@@ -122,21 +121,17 @@ export class PrincipalSteps {
   }
   // ── Principal/getAvailability (free/busy) ──────────────────────
 
-  /** Whether the server can answer free/busy queries for its principals. */
-  supportsAvailability(): boolean {
-    return this.c.api.supportsPrincipals() && this.c.api.hasCapability(principals.PRINCIPALS_AVAILABILITY_CAPABILITY);
-  }
   /**
    * Whether this user may ask for other people's free/busy. The session
    * advertises free/busy either way, so the answer comes from the user's own
    * principal: Stalwart 1.0 sets `capabilities[calendars].mayGetAvailability`
    * to false while the administrator has directory queries off, and answers
-   * every getAvailability with `forbidden` then. 0.16 leaves that object
-   * empty, which means go ahead. A `forbidden` answer here (a role without
-   * the principal permissions) means no as well; other failures throw.
+   * every getAvailability with `forbidden` then. A server that doesn't name
+   * it means go ahead. A `forbidden` answer here (a role without the
+   * principal permissions) means no as well; other failures throw.
    */
   async mayGetAvailability(): Promise<boolean> {
-    if (!this.supportsAvailability()) return false;
+    if (!this.c.api.supportsAvailability()) return false;
     const principalsCapability = this.c.api.getAccountCapability("urn:ietf:params:jmap:principals") as
       { currentUserPrincipalId?: string | null } | undefined;
     const ownId = principalsCapability?.currentUserPrincipalId || this.c.accountId;
@@ -192,26 +187,16 @@ export class PrincipalSteps {
     }
   }
   /**
-   * The busy periods of a principal between `utcStart` and `utcEnd`
-   * (Principal/getAvailability). Event details are never requested: this
-   * only tells whether an attendee is free, not what they are doing.
-   * A refusal throws with the JMAP error type: `forbidden` when the server
-   * won't answer free/busy for this user, `rateLimit` on Stalwart 1.0 after
-   * 100 calls a minute.
-   */
-  async getPrincipalAvailability(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]> {
-    if (!this.supportsAvailability()) return [];
-    return principals.getAvailability(this.c.transport, this.c.accountId, principalId, utcStart, utcEnd);
-  }
-  /**
    * The busy periods of several principals over one window, batched into as
    * few requests as maxCallsInRequest allows: Principal/getAvailability takes
    * a single id. Each principal gets its periods, or the error type its call
-   * was refused with. Batching saves round trips only: Stalwart 1.0 counts
-   * every call against its limit of 100 a minute. A failed request throws.
+   * was refused with: `forbidden` when the server won't answer free/busy for
+   * this user, `rateLimit` past Stalwart 1.0's limit of 100 a minute, which
+   * counts every call, batched or not. A failed request throws. Event details
+   * are never requested: this only tells whether someone is free.
    */
   async getPrincipalsAvailability(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>> {
-    if (!this.supportsAvailability()) return {};
+    if (!this.c.api.supportsAvailability()) return {};
     return principals.getAvailabilities(this.c.transport, this.c.accountId, principalIds, utcStart, utcEnd);
   }
   /**

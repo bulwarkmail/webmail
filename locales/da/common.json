@@ -1368,7 +1368,6 @@
     "file_in_reply_elsewhere": "Originalen er flyttet til {folder}. Dit svar bliver i Sendt, da det blev sendt fra en anden konto.",
     "validation": {
       "recipient_required": "Tilføj en modtager for at sende",
-      "body_required": "Skriv en besked eller vedhæft en fil",
       "invalid_recipients": "Ikke sendt - kontroller disse adresser: {addresses}",
       "attachments_uploading": "Vedhæftninger uploades stadig — sendes, når de er færdige",
       "attachment_upload_failed": "Ikke sendt - en vedhæftet fil kunne ikke uploades. Fjern den, og prøv igen."
@@ -4676,7 +4675,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Sendt med underadresse: {tag}",
-      "identity_name": "Sendt med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

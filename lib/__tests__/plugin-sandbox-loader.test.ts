@@ -31,7 +31,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
     timeZone: 'UTC',
     firstDayOfWeek: 1,
   })),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({
   registerShortcuts: (...args: unknown[]) => mocks.registerShortcuts(...args),

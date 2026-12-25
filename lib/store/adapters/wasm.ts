@@ -1,8 +1,7 @@
 /**
  * SQLite3MultipleCiphers on OPFS, for the owner tab's worker.
  *
- * Rules that come from bugs reproduced in 2.6.1, see
- * local-data/desktop-offline-facts-parts/sqlite-wasm.md section 5:
+ * Rules that come from bugs reproduced in 2.6.1:
  * - PRAGMA key is the very first thing on a connection. Reading first deletes
  *   a hot journal (#292).
  * - The page size must be 8192. On 4096, rollback doesn't work (#293).
@@ -31,10 +30,8 @@ interface Pool {
   getFileCount(): number;
   addCapacity(n: number): Promise<number>;
   unlink(name: string): boolean;
-  wipeFiles(): Promise<void>;
   pauseVfs(): void;
   unpauseVfs(): Promise<void>;
-  isPaused(): boolean;
 }
 
 export class StoreKeyError extends Error {

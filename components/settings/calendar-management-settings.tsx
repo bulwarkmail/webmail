@@ -45,7 +45,7 @@ import { TermInfo } from '@/components/ui/term';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useConfig } from '@/hooks/use-config';
 
-function CalendarColorPicker({
+export function CalendarColorPicker({
   value,
   onChange,
   allowCustom,
@@ -202,8 +202,6 @@ export function CalendarEditForm({
     </div>
   );
 }
-
-export { CalendarColorPicker, CALENDAR_COLORS };
 
 type DefaultAlertsUpdate = Pick<Calendar, 'defaultAlertsWithTime' | 'defaultAlertsWithoutTime'>;
 

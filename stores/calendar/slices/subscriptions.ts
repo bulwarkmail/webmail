@@ -50,6 +50,14 @@ async function claimSubscription(client: IJMAPClient, sub: ICalSubscription, set
   return true;
 }
 
+/** The calendars of the subscriptions `client`'s login owns, or may own (see claimSubscription). */
+function ownedCalendarIds(client: IJMAPClient, subscriptions: ICalSubscription[]): string[] {
+  const owner = subscriptionOwner(client);
+  return subscriptions
+    .filter((s) => (s.owner ? s.owner === owner : (!s.accountId || s.accountId === client.getAccountId())))
+    .map((s) => s.calendarId);
+}
+
 async function readSubscription(client: IJMAPClient, sub: ICalSubscription) {
   const response = await apiFetch('/api/fetch-ical', {
     method: 'POST',
@@ -242,11 +250,7 @@ export function createSubscriptionsSlice(
         }
 
         void calendarHooks.onICalSubscriptionChange.emit({ subscriptionId: subscription.id, change: 'added' });
-        const ownerKey = subscriptionOwner(client);
-        const ownedIds = get().icalSubscriptions
-          .filter((s) => (s.owner ? s.owner === ownerKey : (!s.accountId || s.accountId === client.getAccountId())))
-          .map((s) => s.calendarId);
-        void publishFeedMirrorIds(client, client.getAccountId(), ownedIds);
+        void publishFeedMirrorIds(client, client.getAccountId(), ownedCalendarIds(client, get().icalSubscriptions));
         return subscription;
       } catch (error) {
         debug.error('Failed to add iCal subscription:', error);
@@ -341,11 +345,7 @@ export function createSubscriptionsSlice(
         events: state.events.filter(e => !Object.keys(e.calendarIds ?? {}).some(id => listedIds.has(id))),
       }));
       void calendarHooks.onICalSubscriptionChange.emit({ subscriptionId, change: 'removed' });
-      const ownerKey = subscriptionOwner(client);
-      const ownedIds = get().icalSubscriptions
-        .filter((s) => (s.owner ? s.owner === ownerKey : (!s.accountId || s.accountId === client.getAccountId())))
-        .map((s) => s.calendarId);
-      void publishFeedMirrorIds(client, client.getAccountId(), ownedIds, [sub.calendarId]);
+      void publishFeedMirrorIds(client, client.getAccountId(), ownedCalendarIds(client, get().icalSubscriptions), [sub.calendarId]);
     },
 
     applySyncedState: (subscriptions, deletedSubscriptionIds, opts) => {
@@ -421,9 +421,7 @@ export function createSubscriptionsSlice(
         const currentAccountId = client.getAccountId();
         const owner = subscriptionOwner(client);
         const now = Date.now();
-        const ownedIds = icalSubscriptions
-          .filter((s) => (s.owner ? s.owner === owner : (!s.accountId || s.accountId === currentAccountId)))
-          .map((s) => s.calendarId);
+        const ownedIds = ownedCalendarIds(client, icalSubscriptions);
         if (ownedIds.length > 0) {
           void publishFeedMirrorIds(client, currentAccountId, ownedIds);
         }

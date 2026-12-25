@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "Originale spostato in {folder}. La risposta resta in Inviati, perché è partita da un altro account.",
     "validation": {
       "recipient_required": "Aggiungi un destinatario per inviare",
-      "body_required": "Scrivi un messaggio o allega un file",
       "invalid_recipients": "Non inviato - controlla questi indirizzi: {addresses}",
       "attachments_uploading": "Gli allegati sono ancora in fase di caricamento: verrà inviato al termine",
       "attachment_upload_failed": "Non inviato: caricamento di un allegato non riuscito. Rimuovilo e riprova."
@@ -4681,7 +4680,6 @@
     "badge": {
       "sent_via": "tramite",
       "sub_address_tag": "Inviato usando sotto-indirizzo: {tag}",
-      "identity_name": "Inviato usando identità: {name}",
       "identity_short": "tramite {name}",
       "subaddress_tag": "+{tag}"
     }

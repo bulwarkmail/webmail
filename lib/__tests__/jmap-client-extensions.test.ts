@@ -446,7 +446,7 @@ describe('JMAP client extensions', () => {
     it('needs both the principals and the availability capability', async () => {
       await setup();
       expect(client.supportsAvailability()).toBe(false);
-      expect(await client.getPrincipalAvailability('p1', new Date(), new Date())).toEqual([]);
+      expect(await client.getPrincipalsAvailability(['p1'], new Date(), new Date())).toEqual({});
     });
 
     it('queries Principal/getAvailability without event details', async () => {
@@ -469,16 +469,16 @@ describe('JMAP client extensions', () => {
         ] }, '0']],
       }));
 
-      const periods = await client.getPrincipalAvailability('p1', new Date('2026-09-01T09:00:00.000Z'), new Date('2026-09-01T17:00:00.000Z'));
+      const answers = await client.getPrincipalsAvailability(['p1'], new Date('2026-09-01T09:00:00.000Z'), new Date('2026-09-01T17:00:00.000Z'));
 
       expect(requests[0].using).toEqual(expect.arrayContaining(['urn:ietf:params:jmap:principals', 'urn:ietf:params:jmap:principals:availability']));
       expect(requests[0].methodCalls[0]).toEqual(['Principal/getAvailability', {
         accountId: 'acct-1', id: 'p1', utcStart: '2026-09-01T09:00:00Z', utcEnd: '2026-09-01T17:00:00Z', showDetails: false,
       }, '0']);
-      expect(periods).toEqual([
+      expect(answers).toEqual({ p1: { periods: [
         { utcStart: '2026-09-01T10:00:00Z', utcEnd: '2026-09-01T11:00:00Z', busyStatus: 'tentative' },
         { utcStart: '2026-09-01T12:00:00Z', utcEnd: '2026-09-01T13:00:00Z', busyStatus: null },
-      ]);
+      ] } });
     });
 
     async function setupAvailability() {
@@ -516,7 +516,7 @@ describe('JMAP client extensions', () => {
       expect(requests[0].methodCalls[0]).toEqual(['Principal/get', { accountId: 'acct-1', ids: ['p-me'], properties: ['id', 'capabilities'] }, '0']);
     });
 
-    it('goes ahead on Stalwart 0.16, whose principal capabilities are empty objects', async () => {
+    it('goes ahead when the principal capabilities are empty objects', async () => {
       await setupAvailability();
       answer(() => ({
         methodResponses: [['Principal/get', { accountId: 'acct-1', state: 'n', list: [{
@@ -545,24 +545,6 @@ describe('JMAP client extensions', () => {
         methodResponses: [['error', { type: 'serverUnavailable', description: 'This server is temporarily unavailable.' }, '0']],
       }));
       await expect(client.mayGetAvailability()).rejects.toMatchObject({ jmapType: 'serverUnavailable' });
-    });
-
-    it('throws getAvailability refusals with their JMAP type', async () => {
-      await setupAvailability();
-      const window = [new Date('2026-09-01T09:00:00Z'), new Date('2026-09-01T17:00:00Z')] as const;
-
-      answer(() => ({
-        methodResponses: [['error', { type: 'forbidden', description: 'The administrator has disabled directory queries.' }, '0']],
-      }));
-      await expect(client.getPrincipalAvailability('p1', ...window)).rejects.toMatchObject({
-        jmapType: 'forbidden',
-        message: 'The administrator has disabled directory queries.',
-      });
-
-      answer(() => ({
-        methodResponses: [['error', { type: 'rateLimit', description: 'Too many availability requests, please try again later' }, '0']],
-      }));
-      await expect(client.getPrincipalAvailability('p1', ...window)).rejects.toMatchObject({ jmapType: 'rateLimit' });
     });
 
     it('batches several principals per request up to maxCallsInRequest and keeps each answer apart', async () => {

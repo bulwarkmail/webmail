@@ -14,6 +14,7 @@ import { inputClass } from '@/components/admin/config-items';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import type { Translate } from '@/components/admin/admin-status';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { apiFetch } from '@/lib/browser-navigation';
 import { cn } from '@/lib/cn';
@@ -38,9 +39,6 @@ const STALE_AFTER_MS = 3 * 60_000;
 function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
-
-/** The words of admin.updater, for the helpers outside the components. */
-type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 
@@ -311,13 +309,13 @@ function LogDialog({ run, onClose }: { run: UpdaterRun | null; onClose: () => vo
 }
 
 /** The update the agent offers, for the header: "Update now" while one waits and nothing runs. */
-export function UpdateNowButton({ updater, onConfirm }: { updater: Updater; onConfirm: (version: string) => void }) {
+export function UpdateNowButton({ updater, onConfirm }: { updater: Updater; onConfirm: () => void }) {
   const t = useTranslations('admin.updater');
   const available = updater.status?.available;
   if (!available || available.held) return null;
   const waiting = updater.pendingRequest?.action === 'update';
   return (
-    <Button type="button" size="sm" className="gap-2" disabled={updater.busy || !!updater.pendingRequest} onClick={() => onConfirm(available.version)}>
+    <Button type="button" size="sm" className="gap-2" disabled={updater.busy || !!updater.pendingRequest} onClick={onConfirm}>
       {waiting || updater.status?.state === 'updating' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpCircle className="h-4 w-4" />}
       {t('update_now')}
     </Button>

@@ -18,11 +18,7 @@ const FRAME_ORIGIN_RE =
 export function isValidFrameOrigin(origin: unknown): origin is string {
   if (typeof origin !== 'string') return false;
   if (origin.length > 200) return false;
-  if (!FRAME_ORIGIN_RE.test(origin)) return false;
-  // Reject control characters / whitespace as a final safeguard against
-  // anything that would let an attacker break out of the directive.
-  if (/[\s'"`;,()]/.test(origin)) return false;
-  return true;
+  return FRAME_ORIGIN_RE.test(origin);
 }
 
 /**
@@ -60,12 +56,10 @@ export const sanitizeHttpOrigins = sanitizeFrameOrigins;
 export function isValidApiPostPath(path: unknown): path is string {
   if (typeof path !== 'string') return false;
   if (path.length === 0 || path.length > 200) return false;
-  if (!path.startsWith('/api/')) return false;
   // A route, not the whole API: `/api/` or `/api//x` would name every
   // endpoint at once, and the consent screen could not say which.
   if (!/^\/api\/[A-Za-z0-9._-]+/.test(path)) return false;
   if (path.includes('..')) return false;
-  if (/[\s'"`;,()?#]/.test(path)) return false;
   if (!/^[/A-Za-z0-9._-]+$/.test(path)) return false;
   return true;
 }

@@ -10,13 +10,11 @@ import { inputClass } from '@/components/admin/config-items';
 import { OrgPage, scopeMatchSummary } from '@/components/admin/org/org-page';
 import { PolicyFileSection } from '@/components/admin/org/policy-file-section';
 import { EVERYONE, useOrgPolicyDraft, type OrgPolicyDraft } from '@/components/admin/org/use-org-policy-draft';
-import { resolvePolicy, type PolicyScope } from '@/lib/admin/policy-scopes';
+import { DOMAIN_PATTERN_RE, GROUP_RE, resolvePolicy, type PolicyScope } from '@/lib/admin/policy-scopes';
 import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
-const DOMAIN_RE = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-const GROUP_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
 function splitList(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((v) => v.trim().toLowerCase()).filter(Boolean))];
@@ -110,7 +108,7 @@ function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scop
           label={t('domains')}
           value={scope.match.domains ?? []}
           placeholder="example.com, *.example.com"
-          valid={(d) => DOMAIN_RE.test(d)}
+          valid={(d) => DOMAIN_PATTERN_RE.test(d)}
           onCommit={(domains) => draft.updateScope(scope.id, (s) => { s.match = { ...s.match, domains }; })}
         />
         <ListField

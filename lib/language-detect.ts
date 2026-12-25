@@ -40,11 +40,6 @@ const LATIN_STOPWORDS: Record<string, readonly string[]> = {
   tr: ['bir', 'için', 'değil', 'bu', 'çok', 'daha', 'ama', 'gibi', 've', 'ile'],
 };
 
-/** The languages detectLanguage can name. */
-export const DETECTABLE_LANGUAGES: readonly string[] = [
-  ...new Set([...SCRIPT_RANGES.map(([, lang]) => lang), 'uk', ...Object.keys(LATIN_STOPWORDS)]),
-];
-
 /**
  * The language `text` is most likely written in (a two-letter code), or null
  * when nothing in the first 1000 characters points to one.

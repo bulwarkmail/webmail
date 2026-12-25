@@ -5,12 +5,6 @@ export {
 } from './state';
 export { recordLogin, getLoginCounts } from './login-tracker';
 export {
-  validateEndpointUrl, resolveEndpointAllowed, isPrivateAddress,
+  validateEndpointUrl, resolveEndpointAllowed,
 } from './endpoint-guard';
-export type { EndpointCheck } from './endpoint-guard';
-export type {
-  TelemetryPayload, TelemetryPayloadV2, AnyTelemetryPayload, TelemetryError, TelemetryStateFile, ConsentState,
-  ErrorsConsent, TelemetryErrorBatch,
-  Platform, OsFamily, CountBucket, TelemetryFeatures,
-} from './types';
 export { DEFAULT_ENDPOINT } from './types';

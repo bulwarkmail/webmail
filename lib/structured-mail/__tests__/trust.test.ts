@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { authenticationResultsOnReceipt, parseAuthenticationResults } from '@/lib/email-headers';
 import type { Email, EmailBodyPart } from '@/lib/jmap/types';
 import { hasForwardPrefix } from '@/lib/subject-prefix';
-import { readStructuredMail } from '..';
+import { readStructuredMailDetailed } from '..';
 import { getStructuredMailTrust, isPersonalMailboxDomain } from '../trust';
 
 const HTML = `<html><head><script type="application/ld+json">${JSON.stringify({
@@ -48,7 +48,7 @@ function mail(o: {
 function cardsFor(email: Email) {
   if (!getStructuredMailTrust(email).trusted) return [];
   const html = email.bodyValues!['2'].value;
-  return readStructuredMail(html, { mailDate: new Date(email.receivedAt) });
+  return readStructuredMailDetailed(html, { mailDate: new Date(email.receivedAt) }).cards;
 }
 
 const reason = (email: Email) => {

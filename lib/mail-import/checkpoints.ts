@@ -11,7 +11,6 @@ export interface ImportCheckpoint {
   key: string;
   /** The Bulwark account that ran the import. */
   scope: string;
-  fileName: string;
   /** Items done for good (imported or skipped) from the start of the file, without a gap. */
   done: number;
   /** Items done after the first gap (a message that failed and is tried again). */

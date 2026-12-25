@@ -6,7 +6,7 @@
  * Doubtful fixtures must give no card at all.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { loadAirportZones, needsAirportZones, readStructuredMail, resolveCards, type StructuredCard } from '..';
+import { loadAirportZones, needsAirportZones, readStructuredMailDetailed, resolveCards, type StructuredCard } from '..';
 import expected from './fixtures/expected-cards.json';
 import real from './fixtures/real-mails.json';
 import { syntheticMails, type MailFixture } from './fixtures/synthetic-mails';
@@ -15,7 +15,7 @@ const fixtures: MailFixture[] = [...(real as MailFixture[]), ...syntheticMails];
 const expectedById = expected as Record<string, StructuredCard[]>;
 
 async function cardsOf(fixture: MailFixture): Promise<StructuredCard[]> {
-  const cards = readStructuredMail(fixture.html, { mailDate: new Date(fixture.mailDate) });
+  const cards = readStructuredMailDetailed(fixture.html, { mailDate: new Date(fixture.mailDate) }).cards;
   return needsAirportZones(cards) ? resolveCards(cards, await loadAirportZones()) : resolveCards(cards);
 }
 

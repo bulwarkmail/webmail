@@ -19,7 +19,7 @@ beforeEach(() => {
   said.mockClear();
   useProTabStore.setState({
     tabs: [tab('mail', 'mail'), tab('a'), tab('b'), tab('beside', 'email', 'split')], activeTabId: 'mail', activeSplitTabId: 'beside', focusedPaneId: 'main',
-    splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['mail', 'beside'], tabHistory: ['mail'], closedTabs: [],
+    splitSide: 'right', loadedTabIds: ['mail', 'beside'], tabHistory: ['mail'], closedTabs: [],
   });
 });
 afterEach(() => {

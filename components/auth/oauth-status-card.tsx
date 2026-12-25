@@ -4,18 +4,12 @@
  * Branded full-screen status card for OAuth callback pages.
  */
 
-import { Button } from "@/components/ui/button";
 import { useConfig } from "@/hooks/use-config";
 import { withBasePath } from "@/lib/browser-navigation";
 import { cn } from "@/lib/cn";
 import { useThemeStore } from "@/stores/theme-store";
 import type { AppIcon } from "@/components/icons";
 import { Loader2 } from "@/components/icons";
-
-export interface OAuthStatusAction {
-  label: string;
-  onClick: () => void;
-}
 
 export interface OAuthStatusCardProps {
   /** Icon badge shown below the logo (defaults to a spinner) */
@@ -24,9 +18,6 @@ export interface OAuthStatusCardProps {
   iconClassName?: string;
   title: string;
   message?: string;
-  action?: OAuthStatusAction;
-  /** Extra content rendered below the message (e.g. detail lines) */
-  children?: React.ReactNode;
 }
 
 export function OAuthStatusCard({
@@ -34,8 +25,6 @@ export function OAuthStatusCard({
   iconClassName,
   title,
   message,
-  action,
-  children,
 }: OAuthStatusCardProps) {
   const {
     appName,
@@ -94,16 +83,6 @@ export function OAuthStatusCard({
               <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
                 {message}
               </p>
-            )}
-            {children}
-            {action && (
-              <Button
-                variant="outline"
-                className="mt-6"
-                onClick={action.onClick}
-              >
-                {action.label}
-              </Button>
             )}
           </div>
         </div>

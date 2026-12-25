@@ -1114,7 +1114,7 @@ export function markConversationSeen(key: string, threadIds: readonly string[]):
   if (map !== before) setSeen(loginId, map);
 }
 
-const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
+const rowInfoCache = new WeakMap<TeamState, { byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
 
 /**
  * For a list row: how many notes its conversation has (timeline entries
@@ -1123,7 +1123,7 @@ const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThrea
 export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, key?: string): { count: number; unseen: boolean } {
   const seenMap = useTeamMailboxStore.getState().seen[t.ref.loginId];
   let cached = rowInfoCache.get(t);
-  if (!cached || cached.seen !== seenMap) {
+  if (!cached) {
     const byThread = new Map<string, { count: number; newestOther: number }>();
     const byKey = new Map<string, number>();
     const own = t.author?.email ?? '';
@@ -1138,7 +1138,7 @@ export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, 
         byKey.set(n.key, (byKey.get(n.key) ?? 0) + 1);
       }
     }
-    cached = { seen: seenMap, byThread, byKey };
+    cached = { byThread, byKey };
     rowInfoCache.set(t, cached);
   }
   const row = threadId ? cached.byThread.get(threadId) : undefined;

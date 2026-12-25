@@ -42,7 +42,7 @@ import { parseAlertOffset, withOwnAlertIds } from '../calendar-alerts';
 import { plainDescriptionFields } from '../calendar-description';
 import { patchPath } from '../jmap/patch-object';
 import { isValidEmail } from '../validation';
-import { getEffectiveTimeZone } from '../timezone';
+import { getEffectiveTimeZone, isValidTimeZone } from '../timezone';
 import { generateUUID } from '../uuid';
 import {
   isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
@@ -105,11 +105,7 @@ function wallMs(when: WhenParts): number {
 
 function readTimeZone(value: unknown, method: string): string {
   const zone = readString(value, method, 'timeZone', 64, { min: 1 });
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-  } catch {
-    throw new Error(`${method}: timeZone "${zone}" is not a known time zone`);
-  }
+  if (!isValidTimeZone(zone)) throw new Error(`${method}: timeZone "${zone}" is not a known time zone`);
   return zone;
 }
 

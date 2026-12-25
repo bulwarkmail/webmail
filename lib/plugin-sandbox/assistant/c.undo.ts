@@ -69,8 +69,3 @@ export async function withUndoToken<T, R>(
 export function undoAccount(client: IJMAPClient): string {
   return client.getAccountId?.() || useAuthStore.getState().activeAccountId || '';
 }
-
-/** For tests. */
-export function clearUndoTokens(): void {
-  tokens.clear();
-}

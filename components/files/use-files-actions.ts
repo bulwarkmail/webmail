@@ -6,7 +6,8 @@ import { useFileStore, deletesToTrash, type FileResource, type UndoAction } from
 import { isTrashLocation } from "@/lib/files-trash";
 import { failedItem } from "@/lib/file-errors";
 import { departing, namesOfNode } from "@/lib/file-list-motion";
-import { type FolderHandle, pickFolder, isPickerCancelled } from "@/lib/attachments/save-to-folder";
+import { type FolderHandle, pickFolder } from "@/lib/attachments/save-to-folder";
+import { isDownloadCancelled } from "@/lib/attachments/download-progress";
 import { fileExtension } from "@/hooks/use-wopi-status";
 import { apiFetch } from "@/lib/browser-navigation";
 import { useEditAttachment } from "@/hooks/use-edit-attachment";
@@ -184,7 +185,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       // First, before any await: the browser asks only from the click.
       target = await pickFolder();
     } catch (err) {
-      if (!isPickerCancelled(err)) toast.error(t("download_error"), failureReason(err));
+      if (!isDownloadCancelled(err)) toast.error(t("download_error"), failureReason(err));
       return;
     }
     const controller = new AbortController();
@@ -339,7 +340,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
   }, [openInDesktopApp, filesLocalAccount, getFileContent, setInfoFile]);
 
   // What the app itself does with a file kept here (pim-p2-7).
-  return { ownClipboard: isOwnClipboard ? clipboard : null, pasteBlocked, undoButton, currentParentIdForDelete, handleDeleteNames, handleDelete, handleBatchDelete, handleRestore, trashCount, handleEmptyTrash, handleRename, findResourceId, handleDownload, handleBatchDownload, handleDownloadZip, handleDownloadToFolder, handleCreateFile, handleDuplicate, handleMoveTo, handleMoveNode, handlePaste, handlePreviewImage, handlePreviewFile, handleShowFileInfo, filesLocalAccount, canOpenNameInApp, openInDesktopApp, canOpenInApp, handleOpenInApp };
+  return { ownClipboard: isOwnClipboard ? clipboard : null, pasteBlocked, undoButton, handleDelete, handleBatchDelete, handleRestore, handleEmptyTrash, handleRename, handleDownload, handleBatchDownload, handleDownloadZip, handleDownloadToFolder, handleCreateFile, handleDuplicate, handleMoveTo, handleMoveNode, handlePaste, handlePreviewImage, handlePreviewFile, handleShowFileInfo, canOpenInApp, handleOpenInApp };
 }
 
 export type FilesActions = ReturnType<typeof useFilesActions>;

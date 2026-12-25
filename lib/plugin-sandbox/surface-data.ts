@@ -73,38 +73,6 @@ export function surfaceLink(value: unknown): string | undefined {
 }
 
 /**
- * One ask per message at a time, for the surfaces the reader asks plugins
- * about (notices, detail rows). An ask that comes while one for the same
- * message runs (the body and headers arrived, a plugin started) is held and
- * made once the running one is done, with the message as it is then: the
- * view the plugins answer last is the newest one. `start` makes the ask and
- * returns what it waits for; an empty list ends it at once.
- */
-export function messageAsks(): { ask(key: string, start: () => readonly Promise<unknown>[]): void; clear(): void } {
-  const running = new Set<string>();
-  const held = new Map<string, () => readonly Promise<unknown>[]>();
-  function ask(key: string, start: () => readonly Promise<unknown>[]): void {
-    if (running.has(key)) {
-      held.set(key, start);
-      return;
-    }
-    running.add(key);
-    const waits = start();
-    const done = () => {
-      running.delete(key);
-      const next = held.get(key);
-      if (next) {
-        held.delete(key);
-        ask(key, next);
-      }
-    };
-    if (waits.length === 0) done();
-    else void Promise.allSettled(waits).then(done);
-  }
-  return { ask, clear: () => { running.clear(); held.clear(); } };
-}
-
-/**
  * Whether what a plugin gave a data surface should go because the plugin
  * stopped. A plugin gives its rows and badges in activate(), before the host
  * lists it as running, so "not running" alone is not enough: what goes is

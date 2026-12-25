@@ -12,7 +12,7 @@ import { localKeyName } from '@/lib/shortcut-keys';
 
 import { MENU_BAR_STORAGE_KEY } from './boot';
 
-export { MENU_BAR_ATTRIBUTE, MENU_BAR_STORAGE_KEY } from './boot';
+export { MENU_BAR_ATTRIBUTE } from './boot';
 
 /** A shell that lets the page draw the bar and keep it shown. Never on macOS: it has the system's. */
 export function menuBarAvailable(): boolean {

@@ -24,7 +24,7 @@ import { ConfigNote, inputClass } from '@/components/admin/config-items';
 import { DirectorySigningNotice, type DirectorySigning } from './directory-signing-notice';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useConfirmDialog, type ConfirmOptions } from '@/hooks/use-confirm-dialog';
 import { ChangelogBadges, ChangelogEntries, anyFlag, type ChangelogEntry, type ChangelogFlags } from '@/components/admin/changelog';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import {
@@ -73,9 +73,6 @@ interface UpdatesResult {
   deprecated: Array<{ slug: string; message: string | null; replacement: string | null }>;
   suspended: string[];
   advisories: Array<{ id: string; extension: string; severity: string; summary: string; fixedIn: string | null; installedVersion?: string }>;
-  unknown: string[];
-  directoryUrl: string;
-  channel: 'stable' | 'beta';
   error: string | null;
 }
 
@@ -84,7 +81,7 @@ type Sort = 'created' | 'downloads' | 'updated' | 'name';
 type View = 'browse' | 'installed';
 
 const SORTS: readonly Sort[] = ['created', 'downloads', 'updated', 'name'];
-
+const PER_PAGE = 12;
 
 export const detailHref = (slug: string, version?: string | null) =>
   `${adminPath('marketplace', slug)}${version ? `?version=${encodeURIComponent(version)}` : ''}`;
@@ -106,34 +103,13 @@ const pillClass = (active: boolean) => cn(
   active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
 );
 
-/**
- * Installs one version of an extension. A version the publisher withdrew,
- * or one older than the installed version, comes back as 409; the admin is
- * asked (in the page's ConfirmDialog), and the install is repeated with
- * `force` if they insist. A version that asks for more than the admin saw
- * (more permissions, hosts, POST paths, frame origins, credential servers or
- * the privileged tier than the installed version, or on a first install than
- * the directory's listing) comes back the same way, and is repeated with
- * what the admin was then shown. `shown`: what the calling page already
- * showed for a first install, sent as accepted from the start. "Update all"
- * goes through here too, so it asks about each. Returns the error text to
- * show, or null.
- */
-export interface InstallQuestion {
-  title: string;
-  message: string;
-  confirmText: string;
-  /** Left out: the dialog's own Cancel. */
-  cancelText?: string;
-}
-
 /** The question for a 409 that lists what a version adds (lib/admin/extension-grants.ts). */
 export function grantsQuestion(
   name: string,
   added: Grants,
   compared: 'listing' | 'installed' | 'rollback',
   tExtension: Translate,
-): Omit<InstallQuestion, 'cancelText'> {
+): ConfirmOptions {
   const permissions = added.permissions.join(', ');
   const reach = describeReach(added, compared === 'listing', tExtension);
   if (added.skin && !anyGrants({ ...added, skin: false })) {
@@ -177,7 +153,7 @@ export function withdrawnNote(version: string, withdrawn: { reason: string | nul
  */
 export async function rollbackVersion(
   body: { kind: 'plugin' | 'theme'; id: string; name: string; version: string },
-  confirm: (question: InstallQuestion) => boolean | Promise<boolean>,
+  confirm: (question: ConfirmOptions) => boolean | Promise<boolean>,
   tExtension: Translate,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let accepted: Grants | undefined;
@@ -214,9 +190,21 @@ export function reportedGrants(data: { grantsAdded?: unknown; permissionsAdded?:
   return null;
 }
 
+/**
+ * Installs one version of an extension. A version the publisher withdrew,
+ * or one older than the installed version, comes back as 409; the admin is
+ * asked (in the page's ConfirmDialog), and the install is repeated with
+ * `force` if they insist. A version that asks for more than the admin saw
+ * (more permissions, hosts, POST paths, frame origins, credential servers or
+ * the privileged tier than the installed version, or on a first install than
+ * the directory's listing) comes back the same way, and is repeated with
+ * what the admin was then shown. `shown`: what the calling page already
+ * showed for a first install, sent as accepted from the start. "Update all"
+ * goes through here too, so it asks about each.
+ */
 export async function installVersion(
   body: { slug: string; version: string; type: 'plugin' | 'theme' },
-  confirm: (question: InstallQuestion) => boolean | Promise<boolean>,
+  confirm: (question: ConfirmOptions) => boolean | Promise<boolean>,
   tExtension: Translate,
   opts: { shown?: { permissions: readonly string[]; frameOrigins?: readonly string[] } } = {},
 ): Promise<{ ok: true; warnings: string[]; signature: string | null; updated: boolean } | { ok: false; error: string }> {
@@ -292,7 +280,6 @@ export function MarketplacePage() {
   const [view, setView] = useState<View>('browse');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [perPage] = useState(12);
   const [directoryUrl, setDirectoryUrl] = useState<string | null>(null);
   const [channel, setChannel] = useState<'stable' | 'beta'>('stable');
   const [signing, setSigning] = useState<DirectorySigning | null>(null);
@@ -317,9 +304,9 @@ export function MarketplacePage() {
 
   // Only the list of the search, filter, sort and page on screen is shown,
   // whichever request started last.
-  const beginFetch = useLatestRequest(JSON.stringify([query, typeFilter, page, perPage, sort]));
+  const beginFetch = useLatestRequest(JSON.stringify([query, typeFilter, page, sort]));
   const fetchExtensions = useCallback(async () => {
-    const current = beginFetch(JSON.stringify([query, typeFilter, page, perPage, sort]));
+    const current = beginFetch(JSON.stringify([query, typeFilter, page, sort]));
     // Asked from a screen that is gone (an action's follow-up): nothing to show.
     if (!current()) return;
     setLoading(true);
@@ -329,7 +316,7 @@ export function MarketplacePage() {
       if (query) params.set('q', query);
       if (typeFilter !== 'all') params.set('type', typeFilter);
       params.set('page', String(page));
-      params.set('perPage', String(perPage));
+      params.set('perPage', String(PER_PAGE));
       params.set('sort', sort);
       params.set('order', sort === 'name' ? 'asc' : 'desc');
 
@@ -356,7 +343,7 @@ export function MarketplacePage() {
     } finally {
       if (current()) setLoading(false);
     }
-  }, [query, typeFilter, page, perPage, sort, beginFetch]);
+  }, [query, typeFilter, page, sort, beginFetch]);
 
   const fetchUpdates = useCallback(async () => {
     setUpdatesLoading(true);
@@ -389,7 +376,6 @@ export function MarketplacePage() {
   /** `turnOn`: the admin already said whether to turn plugins on for users; otherwise they're asked after installing. */
   async function install(ext: { slug: string; name: string; type: 'plugin' | 'theme' }, version: string, isUpdate: boolean, turnOn?: boolean) {
     markInstalling(ext.slug, true);
-    setMessage(null);
     const result = await installVersion({ slug: ext.slug, version, type: ext.type }, confirm, tExtension);
     markInstalling(ext.slug, false);
     if (!result.ok) {
@@ -429,7 +415,7 @@ export function MarketplacePage() {
       : { type: 'success', text: t('updates_installed', { count: updates.updates.length }) });
   }
 
-  const totalPages = Math.ceil(total / perPage);
+  const totalPages = Math.ceil(total / PER_PAGE);
   const installedCount = updates?.installed.length ?? 0;
   const noticeCount = updates
     ? updates.updates.length + updates.yanked.length + updates.advisories.length + updates.deprecated.length + updates.suspended.length

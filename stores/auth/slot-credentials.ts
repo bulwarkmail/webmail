@@ -384,7 +384,7 @@ export function signedInAtForSlot(slot: number | undefined): number {
  * takes the reason back.
  */
 export async function noteSessionAnswer(res: Response, slot: number | undefined): Promise<Response> {
-  if (typeof res.clone !== 'function' || (!res.ok && res.status !== 401)) return res;
+  if (!res.ok && res.status !== 401) return res;
   try {
     const data = await res.clone().json() as { error?: unknown; maxHours?: unknown; signedInAt?: unknown; signed_in_at?: unknown };
     if (res.ok) {
@@ -526,7 +526,7 @@ export function clearSlotCredentials(slot: number, includeToken: boolean, endSes
   closingSlots.add(slot);
   return clearClosingSlots(new Set([slot]), async () => {
     if (IS_LITE) {
-      await revokeLiteSlot(slot, getCachedConfig()?.oauthRevokeOnSignOut !== false);
+      await revokeLiteSlot(slot, liteRevokesTokens());
       return null;
     }
     const [, token] = await Promise.all([
@@ -546,7 +546,7 @@ export function clearAllCredentials(endSessionSlot: number | null): Promise<stri
   for (const slot of slots) closingSlots.add(slot);
   return clearClosingSlots(slots, async () => {
     if (IS_LITE) {
-      await revokeAllLiteSessions(getCachedConfig()?.oauthRevokeOnSignOut !== false);
+      await revokeAllLiteSessions(liteRevokesTokens());
       return null;
     }
     const endSession = endSessionSlot === null ? '' : `&end_session_slot=${endSessionSlot}`;

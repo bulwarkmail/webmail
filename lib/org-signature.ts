@@ -24,7 +24,6 @@
 import type { Identity } from '@/lib/jmap/types';
 import type { SettingRestriction } from '@/lib/admin/types';
 import { SIGNATURE_FIELDS, type OrganisationPolicy, type SignatureField } from '@/lib/admin/organisation-policy';
-import { escapeHtml } from '@/lib/html-escape';
 
 export const SIGNATURE_PLACEHOLDERS = [
   'name',
@@ -325,10 +324,6 @@ function fillNodes(root: Element, values: PlaceholderValues, re: RegExp): void {
  */
 export function fillHtmlTemplate(template: string, values: PlaceholderValues, keys: readonly string[] = SIGNATURE_PLACEHOLDERS): string {
   const re = keys === SIGNATURE_PLACEHOLDERS ? PLACEHOLDER_RE : placeholderPattern(keys);
-  if (typeof DOMParser === 'undefined') {
-    // Server render: no DOM. Nothing calls this there for real; escape at least.
-    return template.replace(re, (_, key: string) => escapeHtml(valueOf(values, key))).trim();
-  }
   const doc = new DOMParser().parseFromString(`<!doctype html><html><body>${template}</body></html>`, 'text/html');
   dropEmptyLines(doc.body, values, true, re);
   fillNodes(doc.body, values, re);

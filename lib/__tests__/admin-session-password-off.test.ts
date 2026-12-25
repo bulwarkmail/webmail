@@ -114,8 +114,8 @@ describe('changing the admin password from a session a mail account opened', () 
 
     const after = jar.get(COOKIE)!;
     expect(after).not.toBe(before);
-    const { verifyAdminSession } = await import('@/lib/admin/session');
-    expect(verifyAdminSession(after)).toMatchObject({ slot: 1, name: 'alice@example.com', via: 'account_list' });
+    const { decodeSession } = await import('@/lib/admin/session');
+    expect(decodeSession(after, false)).toMatchObject({ slot: 1, name: 'alice@example.com', via: 'account_list' });
     expect(await opens(after)).toBe(true);
   });
 });

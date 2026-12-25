@@ -4,14 +4,11 @@
  * object as the server holds it, so a change made meanwhile elsewhere (another
  * device, another plugin call) is not overwritten.
  */
+import { pointerToken, pointerTokenValue } from './patch-pointer';
 
 /** The JSON Pointer path of nested members, each segment escaped (RFC 6901). */
 export function patchPath(...segments: string[]): string {
-  return segments.map((s) => s.replace(/~/g, '~0').replace(/\//g, '~1')).join('/');
-}
-
-function unescapeSegment(segment: string): string {
-  return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+  return segments.map(pointerToken).join('/');
 }
 
 /** A shallow copy that keeps every own key, `__proto__` included, as data. */
@@ -36,7 +33,7 @@ export function applyPatchObject<T extends object>(target: T, patch: object): T 
       put(result, key, value);
       continue;
     }
-    result = setIn(result, key.split('/').map(unescapeSegment), value);
+    result = setIn(result, key.split('/').map(pointerTokenValue), value);
   }
   return result as T;
 }
@@ -63,7 +60,7 @@ export function patchedProperties<T extends object>(target: T, patch: object): P
   const after = applyPatchObject(target, patch) as Record<string, unknown>;
   const changed: Record<string, unknown> = {};
   for (const key of Object.keys(patch)) {
-    const property = unescapeSegment(key.split('/')[0]);
+    const property = pointerTokenValue(key.split('/')[0]);
     put(changed, property, Object.hasOwn(after, property) ? after[property] : null);
   }
   return changed as Partial<T>;

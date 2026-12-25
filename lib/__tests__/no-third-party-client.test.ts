@@ -48,7 +48,7 @@ describe('push relays', () => {
 
   it('never get a request to the built-in relay in the mode', async () => {
     const client = { destroyPushSubscription: vi.fn(async () => {}) } as unknown as IJMAPClient;
-    const device: PushDevice = { id: 'p1', deviceClientId: 'abc', expires: null, types: null, isThisDevice: false, relayStatus: 'unknown' };
+    const device: PushDevice = { id: 'p1', deviceClientId: 'abc', expires: null, isThisDevice: false, relayStatus: 'unknown' };
 
     setNoThirdPartyTraffic(true);
     await revokePushDevice({ client, device, relayBaseUrl: DEFAULT_RELAY_BASE_URL });
@@ -212,7 +212,6 @@ describe('before the config is known (#903 review)', () => {
     expect(mode.noThirdPartyTraffic()).toBe(true);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(false);
     expect(hosts.senderFaviconsAllowed()).toBe(false);
-    expect(hosts.mapsLinksAllowed()).toBe(false);
     expect(hosts.pluginAllowed({ permissions: ['http:fetch'] })).toBe(false);
     mode.setNoThirdPartyTraffic(false);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(true);

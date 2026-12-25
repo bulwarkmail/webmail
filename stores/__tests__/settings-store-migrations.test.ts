@@ -24,11 +24,9 @@ describe('reduce motion setting (#1215)', () => {
   it('marks the page so the stylesheet can stop every animation, and unmarks it again', () => {
     settings().updateSetting('reduceMotion', 'on');
     expect(document.documentElement.dataset.motion).toBe('reduce');
-    expect(document.documentElement.dataset.animations).toBe('off');
 
     settings().updateSetting('reduceMotion', 'system');
     expect(document.documentElement.dataset.motion).toBeUndefined();
-    expect(document.documentElement.dataset.animations).toBeUndefined();
 
     settings().updateSetting('reduceMotion', 'off');
     expect(document.documentElement.dataset.motion).toBe('full');

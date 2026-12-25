@@ -2,7 +2,7 @@ import { rememberSharedDefault, writableCollection } from '@/stores/collection-d
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { persist } from 'zustand/middleware';
-import type { ContactCard, AddressBook, AddressBookRights, ContactName, ContactMedia } from '@/lib/jmap/types';
+import type { ContactCard, AddressBook, AddressBookRights, ContactMedia } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { loadScopedPrincipalDirectory } from '@/lib/directory-scope';
 import { generateUUID } from '@/lib/uuid';
@@ -48,12 +48,8 @@ function draftContactView(contact: Partial<ContactCard>) {
 }
 
 function notifyBirthdayCalendarIfEnabled() {
-  try {
-    if (useSettingsStore.getState().showBirthdayCalendar) {
-      void calendarHooks.onCalendarChange.emit({ calendarId: BIRTHDAY_CALENDAR_ID, change: 'updated' });
-    }
-  } catch {
-    // Ignore when stores not initialized in unit tests
+  if (useSettingsStore.getState().showBirthdayCalendar) {
+    void calendarHooks.onCalendarChange.emit({ calendarId: BIRTHDAY_CALENDAR_ID, change: 'updated' });
   }
 }
 
@@ -179,6 +175,11 @@ export function getContactPrimaryEmail(contact: ContactCard): string {
   return Object.values(contact.emails)[0]?.address || '';
 }
 
+export function getContactPrimaryPhone(contact: ContactCard): string {
+  if (!contact.phones) return '';
+  return Object.values(contact.phones)[0]?.number || '';
+}
+
 /**
  * The address a group member key names, when it is a mailto: URI rather than
  * a card's uid. Groups from CardDAV clients and migrated distribution lists
@@ -252,12 +253,6 @@ export function getContactPhotoRef(contact: ContactCard): ContactPhotoRef | unde
 
 export function hasContactPhoto(contact: ContactCard): boolean {
   return !!findContactPhotoEntry(contact);
-}
-
-/** The photo URI, for callers that cannot download a blob photo. */
-export function getContactPhotoUri(contact: ContactCard): string | undefined {
-  const ref = getContactPhotoRef(contact);
-  return ref && 'uri' in ref ? ref.uri : undefined;
 }
 
 const photoIndexes = new WeakMap<ContactCard[], Map<string, ContactPhotoRef>>();
@@ -379,13 +374,11 @@ interface ContactStore {
 
   selectedContactIds: Set<string>;
   lastSelectedContactId: string | null;
-  activeTab: 'all' | 'groups';
 
   // Directory (RFC 9670 principals) — other users/groups on the server, used to
   // augment recipient autocomplete and for the browsable company directory.
   // Runtime only, not persisted.
   directoryPrincipals: DirectoryEntry[];
-  directoryLoaded: boolean;
   directoryStatus: DirectoryStatus;
   /** The last listing may lack colleagues (the account's own domains could not be read): opening the directory asks again. */
   directoryIncomplete?: boolean;
@@ -418,7 +411,6 @@ interface ContactStore {
   setSelectedContact: (id: string | null) => void;
   setSearchQuery: (query: string) => void;
   setSupportsSync: (supports: boolean) => void;
-  setActiveTab: (tab: 'all' | 'groups') => void;
   clearContacts: () => void;
 
   /**
@@ -427,8 +419,6 @@ interface ContactStore {
    */
   getAutocomplete: (query: string, options?: { sendingAccountId?: string }) => Array<{ name: string; email: string; group?: { id: string; memberCount: number } }>;
 
-  getGroups: () => ContactCard[];
-  getIndividuals: () => ContactCard[];
   getGroupMembers: (groupId: string) => ContactCard[];
   /**
    * Whom mail to the group reaches: its card members with an address, then
@@ -675,9 +665,7 @@ export const useContactStore = create<ContactStore>()(
       sharedRecentRecipients: {},
       selectedContactIds: new Set<string>(),
       lastSelectedContactId: null,
-      activeTab: 'all' as const,
       directoryPrincipals: [],
-      directoryLoaded: false,
       directoryStatus: 'idle' as DirectoryStatus,
 
       // Every fetch below captures the store epoch before awaiting the server
@@ -739,7 +727,6 @@ export const useContactStore = create<ContactStore>()(
             // Colleagues may be missing: keep a list that had them, and ask again on the next look.
             set((s) => ({
               directoryPrincipals: s.directoryPrincipals.length > 0 ? s.directoryPrincipals : principalsToDirectory(principals),
-              directoryLoaded: true,
               directoryStatus: 'error',
               directoryIncomplete: true,
             }));
@@ -749,7 +736,6 @@ export const useContactStore = create<ContactStore>()(
           // holds the principals the user knows, for autocomplete and browsing.
           set({
             directoryPrincipals: principalsToDirectory(principals),
-            directoryLoaded: true,
             directoryStatus: status === 'restricted' ? 'forbidden' : 'ready',
             directoryIncomplete: false,
           });
@@ -791,58 +777,46 @@ export const useContactStore = create<ContactStore>()(
         const epoch = currentStoreEpoch();
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
-        try {
-          const results = await Promise.all(
-            accounts.map(async ({ client, localAccountId }) => {
-              try {
-                const list = await client.getAllContacts({ batch: true });
-                return prefixContactsWithLocalAccount(list, localAccountId);
-              } catch (error) {
-                debug.error(`Failed to fetch contacts for account ${localAccountId}:`, error);
-                // Keep what this login's cards were: it just couldn't answer.
-                const held = get().contacts.filter((contact) => contact.localAccountId === localAccountId);
-                const partial = partialAccounts<ContactCard>(error);
-                if (!partial) return held;
-                const fresh = prefixContactsWithLocalAccount(partial.items, localAccountId);
-                return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), held);
-              }
-            }),
-          );
-          if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
-          set({ contacts: results.flat(), isLoading: false, contactsLoaded: true });
-        } catch (error) {
-          if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
-          console.error('Failed to fetch all-account contacts:', error);
-          set({ error: 'Failed to fetch contacts', isLoading: false, contactsLoaded: true });
-        }
+        const results = await Promise.all(
+          accounts.map(async ({ client, localAccountId }) => {
+            try {
+              const list = await client.getAllContacts({ batch: true });
+              return prefixContactsWithLocalAccount(list, localAccountId);
+            } catch (error) {
+              debug.error(`Failed to fetch contacts for account ${localAccountId}:`, error);
+              // Keep what this login's cards were: it just couldn't answer.
+              const held = get().contacts.filter((contact) => contact.localAccountId === localAccountId);
+              const partial = partialAccounts<ContactCard>(error);
+              if (!partial) return held;
+              const fresh = prefixContactsWithLocalAccount(partial.items, localAccountId);
+              return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), held);
+            }
+          }),
+        );
+        if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
+        set({ contacts: results.flat(), isLoading: false, contactsLoaded: true });
       },
 
       fetchAllAccountsAddressBooks: async (accounts) => {
         const epoch = currentStoreEpoch();
         const seq = ++addressBooksLoadSeq;
-        try {
-          const results = await Promise.all(
-            accounts.map(async ({ client, localAccountId }) => {
-              try {
-                const list = await client.getAllAddressBooks();
-                return prefixAddressBooksWithLocalAccount(list, localAccountId);
-              } catch (error) {
-                debug.error(`Failed to fetch address books for account ${localAccountId}:`, error);
-                const held = get().addressBooks.filter((book) => book.localAccountId === localAccountId);
-                const partial = partialAccounts<AddressBook>(error);
-                if (!partial) return held;
-                const fresh = prefixAddressBooksWithLocalAccount(partial.items, localAccountId);
-                return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), held);
-              }
-            }),
-          );
-          if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
-          set({ addressBooks: results.flat() });
-        } catch (error) {
-          if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
-          console.error('Failed to fetch all-account address books:', error);
-          set({ error: 'Failed to fetch address books' });
-        }
+        const results = await Promise.all(
+          accounts.map(async ({ client, localAccountId }) => {
+            try {
+              const list = await client.getAllAddressBooks();
+              return prefixAddressBooksWithLocalAccount(list, localAccountId);
+            } catch (error) {
+              debug.error(`Failed to fetch address books for account ${localAccountId}:`, error);
+              const held = get().addressBooks.filter((book) => book.localAccountId === localAccountId);
+              const partial = partialAccounts<AddressBook>(error);
+              if (!partial) return held;
+              const fresh = prefixAddressBooksWithLocalAccount(partial.items, localAccountId);
+              return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), held);
+            }
+          }),
+        );
+        if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
+        set({ addressBooks: results.flat() });
       },
 
       createContact: async (client, contact, options) => {
@@ -999,7 +973,6 @@ export const useContactStore = create<ContactStore>()(
       setSelectedContact: (id) => set({ selectedContactId: id }),
       setSearchQuery: (query) => set({ searchQuery: query }),
       setSupportsSync: (supports) => set({ supportsSync: supports }),
-      setActiveTab: (tab) => set({ activeTab: tab }),
 
       clearContacts: () => {
         sharedRecentRecipientsRead.clear();
@@ -1011,9 +984,7 @@ export const useContactStore = create<ContactStore>()(
           searchQuery: '',
           error: null,
           selectedContactIds: new Set<string>(),
-          activeTab: 'all',
           directoryPrincipals: [],
-          directoryLoaded: false,
           directoryStatus: 'idle',
           directoryIncomplete: false,
           sharedRecentRecipients: {},
@@ -1129,14 +1100,6 @@ export const useContactStore = create<ContactStore>()(
         // Array.prototype.sort is stable, so each rank keeps the order above.
         const ranked = [...results].sort((a, b) => (ranks.get(a) ?? 1) - (ranks.get(b) ?? 1));
         return normalizeSuggestions(ranked).slice(0, MAX_SUGGESTIONS);
-      },
-
-      getGroups: () => {
-        return get().contacts.filter(c => c.kind === 'group');
-      },
-
-      getIndividuals: () => {
-        return get().contacts.filter(c => c.kind !== 'group');
       },
 
       getGroupMembers: (groupId) => {
@@ -2105,7 +2068,6 @@ export function forgetLoginContacts(localAccountId: string): void {
   });
 }
 
-export type { ContactName };
 
 registerAccountStore('contact', {
   snapshot: () => {
@@ -2119,7 +2081,6 @@ registerAccountStore('contact', {
       addressBooks: [...s.addressBooks],
       supportsSync: s.supportsSync,
       directoryPrincipals: [...s.directoryPrincipals],
-      directoryLoaded: s.directoryLoaded,
       directoryStatus: s.directoryStatus,
     };
   },

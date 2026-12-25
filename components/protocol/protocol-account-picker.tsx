@@ -114,12 +114,6 @@ export function ProtocolAccountPicker({
             {accounts.map((account) => {
               const isActive = account.id === activeAccountId;
               const text = accountRowText(account, accounts);
-              let host = account.serverUrl;
-              try {
-                host = new URL(account.serverUrl).hostname;
-              } catch {
-                // Keep the configured value when it is not an absolute URL.
-              }
 
               return (
                 <button
@@ -157,7 +151,7 @@ export function ProtocolAccountPicker({
                       )}
                     </div>
                     {text.subtitle && <p className="truncate text-xs text-muted-foreground">{text.subtitle}</p>}
-                    <p className="truncate text-3xs text-muted-foreground">{host}</p>
+                    <p className="truncate text-3xs text-muted-foreground">{getHost(account.serverUrl)}</p>
                   </div>
                 </button>
               );

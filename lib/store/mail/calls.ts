@@ -42,13 +42,6 @@ function getBlob(ctx: StoreContext, params: { jmap: string; blobId: string }): {
   return keptBlob(ctx, params.jmap, params.blobId);
 }
 
-/** How much of the disk this account's file takes. */
-function usage(ctx: StoreContext): { bytes: number } {
-  const pages = Number(ctx.db.get<{ page_count: number }>('PRAGMA page_count')?.page_count ?? 0);
-  const size = Number(ctx.db.get<{ page_size: number }>('PRAGMA page_size')?.page_size ?? 0);
-  return { bytes: pages * size };
-}
-
 export const MAIL_CALLS: Readonly<Record<string, AreaCall>> = {
   'mail.recordOpened': recordOpened,
   'mail.recordBlob': recordBlob,
@@ -61,7 +54,6 @@ export const MAIL_CALLS: Readonly<Record<string, AreaCall>> = {
   'mail.rawStatus': (ctx, params: { jmap: string; mailboxId?: string }) => rawStatus(ctx, params.jmap, params.mailboxId),
   /** How much room an export of them takes. */
   'mail.rawSize': (ctx, params: { jmap: string; mailboxId?: string }) => rawSize(ctx, params.jmap, params.mailboxId),
-  'mail.usage': usage,
   /** The session kept with the account, for a start from the local copy. */
   'mail.session': (ctx) => ctx.session,
   /** Whether a start may show the store: it has a folder list from the server. */

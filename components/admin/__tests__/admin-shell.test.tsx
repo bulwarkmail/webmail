@@ -93,7 +93,6 @@ describe('AdminShell', () => {
     } as never);
     useEmailStore.setState({
       quota: null,
-      isPushConnected: false,
       fetchQuota: vi.fn(async () => {}),
       fetchMailboxes: vi.fn(async () => {}),
     } as never);
@@ -216,7 +215,6 @@ describe('AdminShell', () => {
     } as never);
     useEmailStore.setState({
       quota: null,
-      isPushConnected: true,
       fetchQuota,
       fetchMailboxes,
     } as never);
@@ -233,7 +231,6 @@ describe('AdminShell', () => {
         collapsed: true,
         adminActive: true,
         quota,
-        isPushConnected: true,
       });
       expect(last?.onLogout).toBeTypeOf('function');
       expect(last?.onCompose).toBeTypeOf('function');

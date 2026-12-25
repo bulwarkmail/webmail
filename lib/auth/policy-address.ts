@@ -93,7 +93,3 @@ export async function policyAddress(login: StoredLogin, request?: Request): Prom
 export async function maxSessionHoursOf(login: StoredLogin, request?: Request): Promise<number> {
   return maxSessionHoursFor(await someDomainLimitsSessions() ? await policyAddress(login, request) : loginName(login));
 }
-
-export function resetPolicyAddressesForTests(): void {
-  cache().clear();
-}

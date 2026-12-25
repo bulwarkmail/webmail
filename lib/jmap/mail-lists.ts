@@ -13,7 +13,7 @@ import * as mail from "./core/mail";
 import { type JmapMethodResponse } from "./core/protocol";
 import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, requireResult, resultOf } from "./core/calls";
 import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type KeywordSortPolarity, type SortLevel } from "@/lib/message-list-order";
-import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults } from "@/lib/email-headers";
+import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
@@ -504,8 +504,6 @@ export class MailListSteps {
     email.authenticationResultsOnReceipt = false;
     return email;
   }
-  // ---- Offline mode (#523, lib/offline/sync.ts) ----
-
   // The 256000-byte body cap keeps list/thread fetches fast for the common
   // case, but truncation lands mid-tag on large HTML bodies (e.g. a data:image
   // src cut in half), which drops the whole element and can render blank. Only
@@ -551,8 +549,6 @@ export class MailListSteps {
     }
   }
   async #parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
-    const { parseSpamScore, parseSpamLLM, parseSpamAI, spamHeaderOnReceipt } = await import('@/lib/email-headers');
-
     let headersRecord: Record<string, string | string[]>;
     let orderedHeaders: JMAPEmailHeader[] | undefined;
     if (Array.isArray(email.headers)) {

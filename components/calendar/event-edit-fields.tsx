@@ -29,7 +29,8 @@ import { TimeZonePicker } from "@/components/settings/time-zone-picker";
 import { formStart, formEnd } from "@/lib/calendar-event-form-values";
 import { parseDurationSeconds } from "@/lib/calendar-duration";
 import { generateDates } from "@/lib/recurrence-expansion";
-import { displayToZoneWall, timeZoneCity } from "@/lib/event-time-zone";
+import { displayToZoneWall } from "@/lib/event-time-zone";
+import { timeZoneCity } from "@/lib/time-zone-choices";
 import { ResourceFinder } from "./resource-finder";
 import { ParticipantInput } from "./participant-input";
 import { SchedulingTimeline } from "./scheduling-assistant";
@@ -75,128 +76,126 @@ function EventTimeFields({ form }: { form: EventForm }) {
   const timeFieldClass = "rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden";
   const timeWidth = timeFormat === "12h" ? "w-24" : "w-[4.5rem]";
   return (
-    <>
-      <FormRow icon={Clock}>
-        {allDay ? (
+    <FormRow icon={Clock}>
+      {allDay ? (
+        <div className="flex items-center gap-2">
+          <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+          <span aria-hidden="true" className="text-muted-foreground">–</span>
+          <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
+        </div>
+      ) : endDateShown ? (
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
-            <span aria-hidden="true" className="text-muted-foreground">–</span>
+            <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
+            <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, "w-24")} />
+          </div>
+          <div className="flex items-center gap-2">
             <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
+            <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
+            <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, "w-24")} />
           </div>
-        ) : endDateShown ? (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
-              <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
-              <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, "w-24")} />
-            </div>
-            <div className="flex items-center gap-2">
-              <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
-              <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
-              <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, "w-24")} />
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <EventDateField hideLabel className="min-w-[8.5rem] flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
-            <div className="flex items-center gap-2">
-              <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
-              <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, timeWidth)} />
-              <span aria-hidden="true" className="text-muted-foreground">–</span>
-              <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
-              <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, timeWidth)} />
-            </div>
-          </div>
-        )}
-
-        {/* All day, the zone the times are on (pim-2) and the repeat rule:
-            one line of small controls under the times. A floating event
-            has no zone. */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <label className="flex min-h-8 cursor-pointer items-center gap-1.5 hover:text-foreground">
-            <input
-              type="checkbox"
-              id="allDay"
-              checked={allDay}
-              onChange={(e) => handleAllDayChange(e.target.checked)}
-              className="rounded border-input"
-            />
-            {t("events.all_day")}
-          </label>
-          {fieldZone && !showZonePicker && (
-            <button
-              type="button"
-              onClick={() => setShowZonePicker(true)}
-              aria-label={tEvent("time_zone_line", { zone: timeZoneCity(fieldZone) })}
-              data-testid="event-time-zone"
-              className={cn("flex min-h-8 items-center gap-1 rounded-sm hover:text-foreground", fieldZone !== userTimeZone && "text-foreground")}
-            >
-              <Globe className="h-4 w-4" aria-hidden="true" />
-              {timeZoneCity(fieldZone)}
-            </button>
-          )}
-          <span className="flex min-h-8 min-w-0 items-center gap-1">
-            <Repeat className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <label htmlFor={labelFor("recurrence")} className="sr-only">{t("recurrence.title")}</label>
-            <RecurrenceSelect
-              id={labelFor("recurrence")}
-              field={form.repeat}
-              className={cn(
-                "min-w-0 max-w-[16rem] cursor-pointer truncate appearance-none rounded-sm bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-background [&>option]:text-foreground",
-                recurrence !== "none" && "text-foreground",
-              )}
-            />
-            {recurrence === "custom" && !showRecurrenceEditor && (
-              <IconButton label={t("recurrence.edit_custom")} onClick={() => setShowRecurrenceEditor(true)} className="text-muted-foreground">
-                <Pencil />
-              </IconButton>
-            )}
-          </span>
         </div>
-        {fieldZone && fieldZone !== userTimeZone && formYourTimes && !showZonePicker && (
-          <p className="text-xs text-muted-foreground">{tEvent("your_time", { times: formYourTimes })}</p>
-        )}
-        {fieldZone && showZonePicker && (
-          // Settings' picker (pim-p2-5): cities with offsets, common zones first, searchable.
-          <TimeZonePicker
-            value={fieldZone}
-            onChange={setTimeZone}
-            withAuto={false}
-            label={tEvent("time_zone")}
-            className="mt-2 w-full"
-            fullWidthMenu
-            defaultOpen
-          />
-        )}
-        {showRecurrenceEditor && (
-          <RecurrenceEditor
-            rule={customRule}
-            eventStart={(() => {
-              const d = new Date(`${startDate}T${allDay ? "00:00" : (startTime || "00:00")}:00`);
-              return isNaN(d.getTime()) ? displayNow() : d;
-            })()}
-            onSave={handleRecurrenceEditorSave}
-            onCancel={handleRecurrenceEditorCancel}
-          />
-        )}
-        {conflictWarnings.length > 0 && (
-          <div className="mt-2 space-y-1" data-testid="event-conflict-warnings">
-            {conflictWarnings.map(w => (
-              <p
-                key={w.key}
-                className={cn(
-                  "text-sm",
-                  w.severity === "error" ? "text-destructive" : w.severity === "info" ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400",
-                )}
-                title={w.message}
-              >
-                {w.message}
-              </p>
-            ))}
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <EventDateField hideLabel className="min-w-[8.5rem] flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+          <div className="flex items-center gap-2">
+            <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
+            <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, timeWidth)} />
+            <span aria-hidden="true" className="text-muted-foreground">–</span>
+            <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
+            <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, timeWidth)} />
           </div>
+        </div>
+      )}
+
+      {/* All day, the zone the times are on (pim-2) and the repeat rule:
+          one line of small controls under the times. A floating event
+          has no zone. */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <label className="flex min-h-8 cursor-pointer items-center gap-1.5 hover:text-foreground">
+          <input
+            type="checkbox"
+            id="allDay"
+            checked={allDay}
+            onChange={(e) => handleAllDayChange(e.target.checked)}
+            className="rounded border-input"
+          />
+          {t("events.all_day")}
+        </label>
+        {fieldZone && !showZonePicker && (
+          <button
+            type="button"
+            onClick={() => setShowZonePicker(true)}
+            aria-label={tEvent("time_zone_line", { zone: timeZoneCity(fieldZone) })}
+            data-testid="event-time-zone"
+            className={cn("flex min-h-8 items-center gap-1 rounded-sm hover:text-foreground", fieldZone !== userTimeZone && "text-foreground")}
+          >
+            <Globe className="h-4 w-4" aria-hidden="true" />
+            {timeZoneCity(fieldZone)}
+          </button>
         )}
-      </FormRow>
-    </>
+        <span className="flex min-h-8 min-w-0 items-center gap-1">
+          <Repeat className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <label htmlFor={labelFor("recurrence")} className="sr-only">{t("recurrence.title")}</label>
+          <RecurrenceSelect
+            id={labelFor("recurrence")}
+            field={form.repeat}
+            className={cn(
+              "min-w-0 max-w-[16rem] cursor-pointer truncate appearance-none rounded-sm bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>option]:bg-background [&>option]:text-foreground",
+              recurrence !== "none" && "text-foreground",
+            )}
+          />
+          {recurrence === "custom" && !showRecurrenceEditor && (
+            <IconButton label={t("recurrence.edit_custom")} onClick={() => setShowRecurrenceEditor(true)} className="text-muted-foreground">
+              <Pencil />
+            </IconButton>
+          )}
+        </span>
+      </div>
+      {fieldZone && fieldZone !== userTimeZone && formYourTimes && !showZonePicker && (
+        <p className="text-xs text-muted-foreground">{tEvent("your_time", { times: formYourTimes })}</p>
+      )}
+      {fieldZone && showZonePicker && (
+        // Settings' picker (pim-p2-5): cities with offsets, common zones first, searchable.
+        <TimeZonePicker
+          value={fieldZone}
+          onChange={setTimeZone}
+          withAuto={false}
+          label={tEvent("time_zone")}
+          className="mt-2 w-full"
+          fullWidthMenu
+          defaultOpen
+        />
+      )}
+      {showRecurrenceEditor && (
+        <RecurrenceEditor
+          rule={customRule}
+          eventStart={(() => {
+            const d = new Date(`${startDate}T${allDay ? "00:00" : (startTime || "00:00")}:00`);
+            return isNaN(d.getTime()) ? displayNow() : d;
+          })()}
+          onSave={handleRecurrenceEditorSave}
+          onCancel={handleRecurrenceEditorCancel}
+        />
+      )}
+      {conflictWarnings.length > 0 && (
+        <div className="mt-2 space-y-1" data-testid="event-conflict-warnings">
+          {conflictWarnings.map(w => (
+            <p
+              key={w.key}
+              className={cn(
+                "text-sm",
+                w.severity === "error" ? "text-destructive" : w.severity === "info" ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400",
+              )}
+              title={w.message}
+            >
+              {w.message}
+            </p>
+          ))}
+        </div>
+      )}
+    </FormRow>
   );
 }
 
@@ -242,61 +241,59 @@ function EventGuestFields({ form }: { form: EventForm }) {
   const { statusCounts, handleAddAttendee, handleRemoveAttendee, handleToggleOptional } = form.attendees;
   const { availability, participantStatus, timelineOffered, openTimeline } = form.schedule;
   return (
-    <>
-      <FormRow icon={Users}>
-        <label htmlFor={labelFor("participants")} className="sr-only">{t("participants.title")}</label>
-        {/* The organizer decides who is invited; an attendee's save
-            keeps the list as it came. */}
-        <ParticipantInput
-          id={labelFor("participants")}
-          ref={participantInputRef}
-          participants={attendees}
-          onAdd={handleAddAttendee}
-          onRemove={handleRemoveAttendee}
-          onToggleOptional={handleToggleOptional}
-          disabled={!userIsOrganizer}
-          statusOf={participantStatus}
-        />
-        {attendees.length > 0 && meetingHasEnded(form) && (
-          <p role="status" className="mt-1.5 text-xs text-muted-foreground">{t("participants.past_event")}</p>
-        )}
-        {userIsOrganizer && <ResourceFinder attendees={attendees} onAdd={handleAddAttendee}
-          start={availabilityWindow.start} end={availabilityWindow.end} />}
-        {availability.kind === "unavailable" && (
-          // Stalwart 1.0 with directory queries off (its default), or a role
-          // without the permission: the gap is explained, not left blank.
-          <p className="mt-1.5 text-xs text-muted-foreground" role="status" data-testid="participant-availability-unavailable">
-            {t("participants.availability.unavailable_on_server")}
-          </p>
-        )}
-        {availability.kind === "ok" && availability.notLookedUp && (
-          <p className="mt-1 text-xs text-muted-foreground" data-testid="participant-availability-directory-off">
-            {tFind("directory_off")}
-          </p>
-        )}
-        {/* Stalwart refuses to save more participants - the organizer
-            entry a save adds counts too. */}
-        {maxParticipants != null && attendees.length > 0 && attendees.length + 1 > maxParticipants && (
-          <p role="status" className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
-            <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
-            {t("participants.limit_warning", { max: maxParticipants })}
-          </p>
-        )}
-        {isEdit && statusCounts && (existingParticipants.length > 0) && (
-          <p className="text-xs text-muted-foreground mt-1.5">
-            {t("participants.status_summary", {
-              accepted: statusCounts.accepted,
-              pending: statusCounts.tentative + statusCounts['needs-action'],
-            })}
-          </p>
-        )}
-        {timelineOffered && (
-          <button type="button" onClick={openTimeline} className={cn(linkClass, "mt-1 min-h-8")} data-testid="find-a-time-link">
-            {t("form.find_a_time")}
-          </button>
-        )}
-      </FormRow>
-    </>
+    <FormRow icon={Users}>
+      <label htmlFor={labelFor("participants")} className="sr-only">{t("participants.title")}</label>
+      {/* The organizer decides who is invited; an attendee's save
+          keeps the list as it came. */}
+      <ParticipantInput
+        id={labelFor("participants")}
+        ref={participantInputRef}
+        participants={attendees}
+        onAdd={handleAddAttendee}
+        onRemove={handleRemoveAttendee}
+        onToggleOptional={handleToggleOptional}
+        disabled={!userIsOrganizer}
+        statusOf={participantStatus}
+      />
+      {attendees.length > 0 && meetingHasEnded(form) && (
+        <p role="status" className="mt-1.5 text-xs text-muted-foreground">{t("participants.past_event")}</p>
+      )}
+      {userIsOrganizer && <ResourceFinder attendees={attendees} onAdd={handleAddAttendee}
+        start={availabilityWindow.start} end={availabilityWindow.end} />}
+      {availability.kind === "unavailable" && (
+        // Stalwart 1.0 with directory queries off (its default), or a role
+        // without the permission: the gap is explained, not left blank.
+        <p className="mt-1.5 text-xs text-muted-foreground" role="status" data-testid="participant-availability-unavailable">
+          {t("participants.availability.unavailable_on_server")}
+        </p>
+      )}
+      {availability.kind === "ok" && availability.notLookedUp && (
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="participant-availability-directory-off">
+          {tFind("directory_off")}
+        </p>
+      )}
+      {/* Stalwart refuses to save more participants - the organizer
+          entry a save adds counts too. */}
+      {maxParticipants != null && attendees.length > 0 && attendees.length + 1 > maxParticipants && (
+        <p role="status" className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
+          {t("participants.limit_warning", { max: maxParticipants })}
+        </p>
+      )}
+      {isEdit && statusCounts && (existingParticipants.length > 0) && (
+        <p className="text-xs text-muted-foreground mt-1.5">
+          {t("participants.status_summary", {
+            accepted: statusCounts.accepted,
+            pending: statusCounts.tentative + statusCounts['needs-action'],
+          })}
+        </p>
+      )}
+      {timelineOffered && (
+        <button type="button" onClick={openTimeline} className={cn(linkClass, "mt-1 min-h-8")} data-testid="find-a-time-link">
+          {t("form.find_a_time")}
+        </button>
+      )}
+    </FormRow>
   );
 }
 
@@ -375,37 +372,35 @@ function EventReminderFields({ form }: { form: EventForm }) {
     setRefreshDefaults, defaultAlerts, customizeAlerts,
   } = form.alerts;
   return (
-    <>
-      <FormRow icon={Bell}>
-        <span className="sr-only">{t("alerts.title")}</span>
-        {useDefaultAlerts ? (
-          <div className="flex min-h-10 items-start justify-between gap-3 pt-2">
-            <div className="min-w-0">
-              <AlertSummary alerts={defaultAlerts} />
-              <p className="mt-0.5 text-xs text-muted-foreground">{t("alerts.calendar_defaults")}</p>
-            </div>
-            <button type="button" onClick={customizeAlerts} className={cn(linkClass, "shrink-0")}>
-              {t("alerts.customize")}
-            </button>
+    <FormRow icon={Bell}>
+      <span className="sr-only">{t("alerts.title")}</span>
+      {useDefaultAlerts ? (
+        <div className="flex min-h-10 items-start justify-between gap-3 pt-2">
+          <div className="min-w-0">
+            <AlertSummary alerts={defaultAlerts} />
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("alerts.calendar_defaults")}</p>
           </div>
-        ) : (
-          <AlertListEditor
-            rows={alertRows}
-            onChange={setAlertRows}
-            keptCount={Object.keys(preservedAlerts).length}
-            extraAction={
-              <button
-                type="button"
-                onClick={() => { setUseDefaultAlerts(true); setRefreshDefaults(true); }}
-                className={linkClass}
-              >
-                {t("alerts.use_defaults")}
-              </button>
-            }
-          />
-        )}
-      </FormRow>
-    </>
+          <button type="button" onClick={customizeAlerts} className={cn(linkClass, "shrink-0")}>
+            {t("alerts.customize")}
+          </button>
+        </div>
+      ) : (
+        <AlertListEditor
+          rows={alertRows}
+          onChange={setAlertRows}
+          keptCount={Object.keys(preservedAlerts).length}
+          extraAction={
+            <button
+              type="button"
+              onClick={() => { setUseDefaultAlerts(true); setRefreshDefaults(true); }}
+              className={linkClass}
+            >
+              {t("alerts.use_defaults")}
+            </button>
+          }
+        />
+      )}
+    </FormRow>
   );
 }
 

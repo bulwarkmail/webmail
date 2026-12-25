@@ -300,7 +300,7 @@ func ReadFingerprint(r io.Reader) (Fingerprint, error) {
 		}
 		name := strings.TrimPrefix(strings.TrimPrefix(h.Name, "./"), "/")
 		name = strings.TrimSuffix(name, "/")
-		if name == "" || name == "." {
+		if name == "" {
 			name = "."
 		}
 		fp[name] = hex.EncodeToString(sum.Sum(nil))
@@ -317,11 +317,7 @@ func fileFingerprint(path string) (Fingerprint, error) {
 	if err != nil {
 		return nil, err
 	}
-	fp, err := ReadFingerprint(gz)
-	if err != nil {
-		return nil, err
-	}
-	return fp, nil
+	return ReadFingerprint(gz)
 }
 
 // diff lists the paths added, removed or changed between a and b, sorted.

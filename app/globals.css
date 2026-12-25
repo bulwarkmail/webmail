@@ -731,43 +731,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   right: 1.25rem;
 }
 
-/* Safe area insets for notched devices (iPhone X+, etc.) */
-.safe-area-inset-top {
-  padding-top: env(safe-area-inset-top);
-}
-
-.safe-area-inset-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.safe-area-inset-left {
-  padding-left: env(safe-area-inset-left);
-}
-
-.safe-area-inset-right {
-  padding-right: env(safe-area-inset-right);
-}
-
-/* Minimum touch targets (44x44px recommended by Apple HIG) */
-.touch-target {
-  min-height: 44px;
-  min-width: 44px;
-}
-
-/* Prevent text selection on mobile for UI elements */
-.no-select {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-/* Smooth transitions for view switching */
-.view-transition {
-  transition:
-    transform 0.3s ease-in-out,
-    opacity 0.3s ease-in-out;
-}
-
 /* Hide scrollbar on mobile while keeping functionality */
 @media (max-width: 767px) {
   .mobile-scroll-hidden::-webkit-scrollbar {
@@ -787,19 +750,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
 .scroll-hidden {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-/* Mobile backdrop blur support */
-@supports (backdrop-filter: blur(8px)) {
-  .mobile-backdrop {
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-}
-
-/* Prevent overscroll bounce on iOS */
-.no-overscroll {
-  overscroll-behavior: none;
 }
 
 /* iOS Safari zooms the viewport whenever a focused field computes below 16px,
@@ -847,48 +797,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   animation: shake 0.4s ease-in-out;
 }
 
-/* Fade in animation (for popovers) */
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.2s ease-out;
-}
-
-/* Slide in from right animation (for mobile views) */
-@keyframes slide-in-from-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.animate-slide-in-from-right {
-  animation: slide-in-from-right 0.3s ease-out;
-}
-
-/* Slide in from left animation (for sidebar) */
-@keyframes slide-in-from-left {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.animate-slide-in-from-left {
-  animation: slide-in-from-left 0.3s ease-out;
-}
-
 /* Reduced motion: respect the OS preference unless the user turned Reduce
    motion off in Settings > Accessibility. */
 @media (prefers-reduced-motion: reduce) {
@@ -918,14 +826,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   transition-property: all, visibility, top, right, bottom, left !important;
   transition-duration: 0.01ms, 0s, 0s, 0s, 0s, 0s !important;
   scroll-behavior: auto !important;
-}
-
-/* Disable backdrop-filter on mobile for performance */
-@media (max-width: 767px) {
-  .mobile-backdrop {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
 }
 
 /* RTL: mirror directional icons (chevrons/arrows) so prev/next, back/forward,

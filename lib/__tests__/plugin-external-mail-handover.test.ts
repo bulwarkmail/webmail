@@ -35,7 +35,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   },
   snapshotRegionalSettings: vi.fn((locale: string) => ({ locale, dateLocale: locale, hour12: false, timeZone: 'UTC', firstDayOfWeek: 1 })),
   forEachInstance: vi.fn(),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 

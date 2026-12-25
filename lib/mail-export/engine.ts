@@ -4,7 +4,7 @@ import { mboxEntry } from "./mbox-writer";
 import { ZipWriter, type ZipEntryStream } from "./zip-writer";
 import type { ExportFile, ExportSink } from "./sinks";
 import { isNetworkFailure } from "@/lib/jmap/core/interceptor";
-import { errorMessage } from "@/lib/error-message";
+import { errorMessage, isAbort } from "@/lib/error-message";
 
 /**
  * Exports folders as mbox (mboxrd) or as a ZIP of .eml files, streamed into a
@@ -107,10 +107,6 @@ const RETRY_DELAYS_MS = [500, 2000, 5000];
 
 function leftoverOf(aborted: { leftover?: string } | void | undefined): string | undefined {
   return aborted ? aborted.leftover : undefined;
-}
-
-function isAbort(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === "AbortError";
 }
 
 function cancelled(): DOMException {

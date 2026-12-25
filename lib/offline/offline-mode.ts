@@ -135,7 +135,7 @@ let notifier: ((notice: OfflineNotice) => void) | null = null;
 const earlyNotices: OfflineNotice[] = [];
 const MOST_EARLY_NOTICES = 10;
 
-function notify(notice: OfflineNotice): void {
+export function notify(notice: OfflineNotice): void {
   if (notifier) notifier(notice);
   else if (earlyNotices.length < MOST_EARLY_NOTICES) earlyNotices.push(notice);
 }
@@ -144,10 +144,6 @@ function notify(notice: OfflineNotice): void {
 export function setOfflineNotifier(fn: ((notice: OfflineNotice) => void) | null): void {
   notifier = fn;
   if (fn) for (const notice of earlyNotices.splice(0)) fn(notice);
-}
-
-export function offlineNotify(notice: OfflineNotice): void {
-  notify(notice);
 }
 
 // ---- Who may use it ----
@@ -166,11 +162,7 @@ export function scopeForAccount(account: string): EffectiveScope {
 export function accountForClient(client: OfflineClientRef): string | null {
   const auth = useAuthStore.getState();
   if (client === (auth.client as unknown) && auth.activeAccountId) return auth.activeAccountId;
-  try {
-    for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
-  } catch {
-    // A stand-in auth store in tests.
-  }
+  for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
   const server = client.getServerUrl().replace(/\/+$/, '');
   const user = client.getUsername();
   const entry = useAccountStore.getState().accounts.find((a) => a.serverUrl.replace(/\/+$/, '') === server && a.username === user);
@@ -736,7 +728,7 @@ export async function refreshUsage(): Promise<void> {
         const result = settled[index];
         if (result.status === 'fulfilled' && result.value) usage[account] = result.value;
       });
-      return { usage, usageBytes: accounts.reduce((sum, account) => sum + (usage[account]?.bytes ?? 0), 0) };
+      return { usage };
     });
   } catch {
     /* deleted meanwhile */
@@ -1180,7 +1172,7 @@ export async function wipeEverything(): Promise<void> {
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usageBytes: 0, syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -1514,7 +1506,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usageBytes: 0, usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));

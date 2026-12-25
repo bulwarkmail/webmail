@@ -18,7 +18,6 @@ interface ManagedAccountStore {
 
   /** Enter scoped mode for `account`, or pass `null` to return to own account. */
   setManagedAccount: (account: SharedAccount | null) => void;
-  clear: () => void;
 }
 
 export const useManagedAccountStore = create<ManagedAccountStore>()((set) => ({
@@ -27,6 +26,4 @@ export const useManagedAccountStore = create<ManagedAccountStore>()((set) => ({
 
   setManagedAccount: (account) =>
     set({ managedAccountId: account?.id ?? null, managedAccount: account }),
-
-  clear: () => set({ managedAccountId: null, managedAccount: null }),
 }));

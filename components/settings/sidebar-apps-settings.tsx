@@ -4,13 +4,14 @@ import { MoveButtons } from "@/components/ui/move-buttons";
 import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Plus, Pencil, Trash2, ExternalLink, PanelRight, GripVertical, Lock } from "@/components/icons";
+import { Plus, Pencil, Trash2, ExternalLink, PanelRight, GripVertical } from "@/components/icons";
 import { iconForName } from "@/components/icons/named";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { SettingsSection, SettingItem, ToggleSwitch } from "./settings-section";
 import { IconPicker } from "@/components/layout/icon-picker";
+import { ManagedAppRows } from "@/components/layout/sidebar-apps-modal";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import type { SidebarApp } from "@/stores/settings-state";
@@ -66,9 +67,6 @@ function AppForm({
         newErrors.url = t("url_invalid");
       }
     }
-    if (!formData.icon) {
-      newErrors.icon = t("icon_required");
-    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -120,7 +118,6 @@ function AppForm({
           <span className="text-sm text-muted-foreground">{formData.icon}</span>
         </div>
         <IconPicker value={formData.icon} onChange={(icon) => setFormData({ ...formData, icon })} />
-        {errors.icon && <p className="text-xs text-destructive mt-1">{errors.icon}</p>}
       </div>
 
       <div>
@@ -183,34 +180,13 @@ function AppForm({
  */
 function ManagedAppsSection() {
   const t = useTranslations("settings.sidebar_apps");
-  const tApps = useTranslations("sidebar_apps");
   const managedApps = useManagedSidebarApps();
 
   if (managedApps.length === 0) return null;
 
   return (
     <SettingsSection id="managed-apps" title={t("managed_title")} description={t("managed_description")}>
-      <div className="divide-y divide-border">
-        {managedApps.map((app) => {
-          const AppIcon = iconForName(app.icon);
-          return (
-            <div key={app.id} className="flex items-center gap-3 py-2 min-h-14">
-              {AppIcon ? <AppIcon className="w-5 h-5 shrink-0 text-muted-foreground" /> : null}
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium truncate">{app.name}</div>
-                <div dir="ltr" className="text-xs text-muted-foreground truncate rtl:text-right">{app.url}</div>
-              </div>
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                {app.openMode === "inline" ? tApps("open_inline") : tApps("open_new_tab")}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-                <Lock className="w-3.5 h-3.5" />
-                {tApps("managed_badge")}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <ManagedAppRows apps={managedApps} />
     </SettingsSection>
   );
 }

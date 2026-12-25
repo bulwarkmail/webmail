@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadAirportZones, mergeCandidates, readStructuredMail, resolveCards, type EventBooking, type TransportBooking } from '..';
+import { loadAirportZones, mergeCandidates, readStructuredMailDetailed, resolveCards, type EventBooking, type TransportBooking } from '..';
 import { isPkpassAttachment, passToCards, readPassJson, readPkpass } from '../pkpass';
 import {
   AIR_SEMANTICS,
@@ -54,14 +54,14 @@ describe('passToCards', () => {
       arrival: { place: { code: 'BER', name: 'Berlin Brandenburg' }, at: { date: '2026-12-03', time: '09:05:00', offsetMinutes: 60, utc: '2026-12-03T08:05:00Z' } },
       seats: [{ passenger: 'Jana Beispiel', seat: '14C' }],
     }]);
-    const [markup] = readStructuredMail(MARKUP, CTX);
+    const [markup] = readStructuredMailDetailed(MARKUP, CTX).cards;
     expect(markup.key).toBe('flight|ref:pk7q2z');
     expect(card.key).toBe(markup.key);
   });
 
   it('merges with the markup booking into one card with one leg', async () => {
     const pass = await cardsFrom(boardingPass());
-    const markup = readStructuredMail(MARKUP, CTX);
+    const markup = readStructuredMailDetailed(MARKUP, CTX).cards;
     const merged = mergeCandidates([...markup, ...pass].map((card) => ({ card, problems: [] }))) as TransportBooking[];
     expect(merged).toHaveLength(1);
     expect(merged[0].legs).toHaveLength(1);
@@ -71,13 +71,13 @@ describe('passToCards', () => {
 
   it('merges with markup that pads the flight number with zeros (LX0072 and flightNumber 72)', async () => {
     const pass = await cardsFrom(boardingPass({ ...AIR_SEMANTICS, flightNumber: 72, flightCode: 'LX72' }));
-    const markup = readStructuredMail(MARKUP.replace('"flightNumber":"LX1072"', '"flightNumber":"LX0072"'), CTX);
+    const markup = readStructuredMailDetailed(MARKUP.replace('"flightNumber":"LX1072"', '"flightNumber":"LX0072"'), CTX).cards;
     const merged = mergeCandidates([...markup, ...pass].map((card) => ({ card, problems: [] }))) as TransportBooking[];
     expect(merged).toHaveLength(1);
     expect(merged[0].legs).toHaveLength(1);
     const { confirmationNumber: _ref, ...noRef } = AIR_SEMANTICS;
     const [unreferenced] = await cardsFrom(boardingPass({ ...noRef, flightNumber: 72, flightCode: 'LX72' }));
-    const [markupLeg] = readStructuredMail(MARKUP.replace('"reservationNumber":"PK7Q2Z",', '').replace('"flightNumber":"LX1072"', '"flightNumber":"LX0072"'), CTX);
+    const [markupLeg] = readStructuredMailDetailed(MARKUP.replace('"reservationNumber":"PK7Q2Z",', '').replace('"flightNumber":"LX1072"', '"flightNumber":"LX0072"'), CTX).cards;
     expect(unreferenced.key).toBe(markupLeg.key);
   });
 
@@ -85,7 +85,7 @@ describe('passToCards', () => {
     const { confirmationNumber: _ref, ...semantics } = AIR_SEMANTICS;
     const [card] = await cardsFrom(boardingPass(semantics));
     expect(card.key).toBe('flight|leg:lx|1072|2026-12-03|zrh');
-    const [markup] = readStructuredMail(MARKUP.replace('"reservationNumber":"PK7Q2Z",', ''), CTX);
+    const [markup] = readStructuredMailDetailed(MARKUP.replace('"reservationNumber":"PK7Q2Z",', ''), CTX).cards;
     expect(card.key).toBe(markup.key);
   });
 

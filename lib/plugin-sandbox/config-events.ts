@@ -34,7 +34,12 @@ async function askPublicConfig(pluginId: string): Promise<Record<string, unknown
   return res.ok ? res.json() : null;
 }
 
-/** The plugin's settings any user may read (as plugin.getConfig). */
+/**
+ * The plugin's admin settings without its secrets (any user may read them),
+ * also when this browser holds an admin session: the route hands an admin
+ * every field, and a plugin read the Safe Browsing key that way. Secrets go only to the server
+ * proxy (api.proxy), never into a plugin frame.
+ */
 export async function readPublicConfig(pluginId: string): Promise<Record<string, unknown>> {
   return await askPublicConfig(pluginId) ?? {};
 }

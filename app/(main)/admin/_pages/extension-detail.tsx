@@ -35,9 +35,6 @@ import { rollbackVersion, withdrawnNote } from './marketplace';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import type { Translate } from '@/lib/admin/extension-grants';
 
-/** A setting of the plugin's `configSchema`: the same fields as its user settings (lib/plugin-setting-fields.ts). */
-export type ConfigField = PluginField;
-
 /** A plugin or theme as /api/admin/plugins and /api/admin/themes list it. */
 export interface ExtensionEntry {
   id: string;
@@ -67,7 +64,7 @@ export interface ExtensionEntry {
   previousWithdrawn?: Record<string, { reason: string | null } | 'unknown'>;
   /** Loaded from the dev plugins directory rather than installed. */
   dev?: boolean;
-  configSchema?: Record<string, ConfigField>;
+  configSchema?: Record<string, PluginField>;
   /** The plugin's own translations, for the labels of its settings. */
   locales?: Record<string, Record<string, string>>;
   /** Plugins: the accounts it lets users connect (manifest credentials). */
@@ -258,7 +255,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     }
     setShowErrors(false);
     setSaving(true);
-    setMessage(null);
     try {
       let firstError: string | null = null;
       let failed = false;
@@ -315,7 +311,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
   async function patch(body: Record<string, unknown>, what: string): Promise<boolean> {
     setBusy(what);
-    setMessage(null);
     try {
       const res = await apiFetch(listEndpoint, {
         method: 'PATCH',
@@ -364,7 +359,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     });
     if (!ok) return;
     setBusy(`rollback:${version}`);
-    setMessage(null);
     try {
       const result = await rollbackVersion({ kind, id, name: entry.name, version }, confirm, t);
       if (result.ok) {
@@ -391,7 +385,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     });
     if (!ok) return;
     setBusy('remove');
-    setMessage(null);
     try {
       const res = await apiFetch(listEndpoint, {
         method: 'DELETE',
@@ -488,7 +481,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
               <ToggleSwitch
                 checked={shownEnabled}
                 disabled={busy === 'availability' || shownForced}
-                onChange={(v) => { setMessage(null); setAvailabilityDraft((prev) => ({ ...prev, enabled: v })); }}
+                onChange={(v) => setAvailabilityDraft((prev) => ({ ...prev, enabled: v }))}
                 ariaLabel={t('switch_label', { name: entry.name })}
               />
             </label>
@@ -516,7 +509,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
                 disabled={busy === 'availability'}
                 options={PLUGIN_USER_MODES.map((value) => ({ value, label: userModeText(value, t).label }))}
                 onChange={(value) => {
-                  setMessage(null);
                   setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: value === 'always', defaultOff: value === 'default-off' }));
                 }}
               />
@@ -529,7 +521,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
               <ToggleSwitch
                 checked={shownForced}
                 disabled={busy === 'availability'}
-                onChange={(v) => { setMessage(null); setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: v })); }}
+                onChange={(v) => setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: v }))}
               />
             </SettingItem>
           )}

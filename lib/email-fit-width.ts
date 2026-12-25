@@ -42,8 +42,6 @@ export interface FitOptions {
   enabled?: boolean;
   /** Iframes at least this wide are left at 1:1. */
   viewportMax?: number;
-  /** Lower bound on the scale factor. */
-  minScale?: number;
   /**
    * The reading width is "About 80 characters": the body is held to that
    * column (mailFrameCss), and a layout wider than it is let out.
@@ -54,12 +52,12 @@ export interface FitOptions {
 /**
  * The factor a body of `contentWidth` must be scaled by to fit `viewportWidth`,
  * or 1 when it should be left alone (already fits, not a narrow viewport, or
- * would have to shrink past `minScale`).
+ * would have to shrink past FIT_MIN_SCALE).
  */
 export function computeFitScale(
   contentWidth: number,
   viewportWidth: number,
-  { viewportMax = FIT_VIEWPORT_MAX, minScale = FIT_MIN_SCALE }: FitOptions = {},
+  { viewportMax = FIT_VIEWPORT_MAX }: FitOptions = {},
 ): number {
   if (!(contentWidth > 0) || !(viewportWidth > 0)) return 1;
   if (viewportWidth > viewportMax) return 1;
@@ -67,7 +65,7 @@ export function computeFitScale(
   // hair over clientWidth on content that visually fits.
   if (contentWidth <= viewportWidth + 1) return 1;
   const scale = viewportWidth / contentWidth;
-  return scale < minScale ? 1 : scale;
+  return scale < FIT_MIN_SCALE ? 1 : scale;
 }
 
 /** Undo a fit, leaving the body laid out at the iframe's own width. */

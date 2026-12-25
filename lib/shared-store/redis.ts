@@ -165,8 +165,6 @@ export interface RedisStoreOptions {
   url: string;
   /** Prefix for every key, so several deployments can share one server. Default `bulwark:`. */
   keyPrefix?: string;
-  /** Per-command timeout (ms). Default 2000. */
-  commandTimeoutMs?: number;
 }
 
 export function createRedisStore(options: RedisStoreOptions): SharedStore {
@@ -176,7 +174,7 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
     // once and can fail closed, instead of piling up behind a queue.
     enableOfflineQueue: false,
     maxRetriesPerRequest: 1,
-    commandTimeout: options.commandTimeoutMs ?? 2000,
+    commandTimeout: 2000,
     connectTimeout: 5000,
     retryStrategy: (times) => Math.min(times * 250, 2000),
     lazyConnect: false,

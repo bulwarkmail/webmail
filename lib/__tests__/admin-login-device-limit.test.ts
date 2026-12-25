@@ -96,9 +96,9 @@ describe('admin login device cookie', () => {
   });
 
   it('does not take an admin session token as a device cookie', async () => {
-    const { createAdminSession, createAdminDeviceToken, verifyAdminDeviceToken, verifyAdminSession } = await import('@/lib/admin/session');
+    const { createAdminSession, createAdminDeviceToken, verifyAdminDeviceToken, decodeSession } = await import('@/lib/admin/session');
     expect(verifyAdminDeviceToken(createAdminSession())).toBeNull();
-    expect(verifyAdminSession(createAdminDeviceToken())).toBeNull();
+    expect(decodeSession(createAdminDeviceToken(), false)).toBeNull();
     expect(verifyAdminDeviceToken(createAdminDeviceToken())).toEqual(expect.any(String));
 
     await spendSharedBudget();

@@ -38,35 +38,20 @@ export function useInlineMassDeleteQuestions(): void {
   }, []);
 }
 
-/**
- * The question's text, for a root in `confirm-delete`. `deletedOn` is where the items were
- * deleted (MassDeleteOrigin); the question is about the other side. The drive is "Files drive"
- * on both sides, never the address it's registered with.
- */
-export function useMassDeleteText(root: FilesRoot, massDelete: NonNullable<FilesSyncRootStatus["massDelete"]>): string {
-  const t = useTranslations("files_sync");
-  return massDeleteText(t, root, massDelete);
-}
-
 interface AnswerButtonsProps {
   rootId: string;
   count: number;
-  /** After an answer went out. */
-  onAnswered?: () => void;
 }
 
 /** "Delete them" and "Bring them back", straight to the engine. */
-export function MassDeleteAnswers({ rootId, count, onAnswered }: AnswerButtonsProps) {
+export function MassDeleteAnswers({ rootId, count }: AnswerButtonsProps) {
   const t = useTranslations("files_sync");
   const controller = useFilesSyncStore((s) => s.controller);
   const [busy, setBusy] = useState(false);
   const answer = (allow: boolean) => {
     if (!controller) return;
     setBusy(true);
-    void controller.confirmMassDelete(rootId, allow).catch(() => {}).finally(() => {
-      setBusy(false);
-      onAnswered?.();
-    });
+    void controller.confirmMassDelete(rootId, allow).catch(() => {}).finally(() => setBusy(false));
   };
   return (
     <>
@@ -82,8 +67,9 @@ export function MassDeleteAnswers({ rootId, count, onAnswered }: AnswerButtonsPr
 
 /** The question inside a folder's row on the settings page. */
 export function MassDeleteQuestion({ root, status }: { root: FilesRoot; status: FilesSyncRootStatus }) {
+  const t = useTranslations("files_sync");
   const massDelete = status.massDelete ?? { count: 0, deletedOn: "this-computer" as const };
-  const text = useMassDeleteText(root, massDelete);
+  const text = massDeleteText(t, root, massDelete);
   return (
     <div role="group" aria-label={text} className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 space-y-3" data-files-sync-question={root.id}>
       <p className="flex items-start gap-2 text-sm text-foreground">
@@ -100,7 +86,7 @@ export function MassDeleteQuestion({ root, status }: { root: FilesRoot; status: 
 function PromptDialog({ root, status, onLater }: { root: FilesRoot; status: FilesSyncRootStatus; onLater: () => void }) {
   const t = useTranslations("files_sync");
   const massDelete = status.massDelete!;
-  const text = useMassDeleteText(root, massDelete);
+  const text = massDeleteText(t, root, massDelete);
   return (
     <Dialog
       isOpen

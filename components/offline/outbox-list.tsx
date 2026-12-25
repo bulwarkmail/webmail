@@ -6,10 +6,10 @@ import { usePathname, useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { useSettingsStore } from '@/stores/settings-store';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { deleteOutboxEntry, retryOutboxEntry } from '@/lib/offline/flush';
+import { retryOutboxEntry } from '@/lib/offline/flush';
 // Offline mode loads with its first use here, not with the banner.
 const offlineMode = () => import('@/lib/offline/offline-mode');
-import { dismissConflict, retryLocalDraft, type ConflictEntry, type LocalDraftRow } from '@/lib/offline/queue';
+import { dismissConflict, removeOutboxEntry, retryLocalDraft, type ConflictEntry, type LocalDraftRow } from '@/lib/offline/queue';
 import { isOfflineNow, useOfflineStore, type AreaConflict, type OutboxRow } from '@/lib/offline/state';
 import { useAccountStore } from '@/stores/account-store';
 
@@ -23,7 +23,7 @@ import { useAccountStore } from '@/stores/account-store';
  * and drafts that are only on this device: on their way up, or refused by the
  * server, in which case they can still be opened and tried again.
  */
-export function OutboxList({ heading = true, onOpenDraft }: { heading?: boolean; onOpenDraft?: () => void }) {
+export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
   const t = useTranslations('offline.outbox');
   const tErrors = useTranslations('offline.errors');
   const tConflicts = useTranslations('offlineConflicts');
@@ -98,8 +98,7 @@ export function OutboxList({ heading = true, onOpenDraft }: { heading?: boolean;
   };
 
   return (
-    <div className={heading ? 'pt-2' : undefined} data-testid="offline-outbox">
-      {heading && <h4 className="text-sm font-medium text-foreground">{t('title')}</h4>}
+    <div data-testid="offline-outbox">
       <p className="mt-1 text-xs text-muted-foreground">{t('description')}</p>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="offline-outbox-empty">{t('empty')}</p>
@@ -196,7 +195,7 @@ export function OutboxList({ heading = true, onOpenDraft }: { heading?: boolean;
         onConfirm={() => {
           const row = deleting;
           setDeleting(null);
-          if (row) void deleteOutboxEntry(row.account, row.id).then(() => offlineMode()).then((m) => m.refreshQueueState());
+          if (row) void removeOutboxEntry(row).then(() => offlineMode()).then((m) => m.refreshQueueState());
         }}
         title={t('delete_confirm_title')}
         message={t('delete_confirm_message')}

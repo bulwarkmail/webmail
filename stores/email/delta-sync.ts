@@ -8,7 +8,7 @@ import { emailSummary } from "@/lib/plugin-projection";
 import { threadKeyFor } from "@/lib/thread-utils";
 import { folderListFilter, withDraftChanges } from "@/stores/email/folder-list";
 import { captureEmailListQuery } from "@/stores/email/list-requests";
-import { resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -43,7 +43,7 @@ function deltaTarget(get: StoreGet, s: EmailStore, client: IJMAPClient): { sync:
   ) {
     return null;
   }
-  const mailboxes = resolveActionMailboxes(get);
+  const mailboxes = mailboxesInView(get());
   const mailbox = mailboxes.find((mb) => mb.id === sync.mailboxId);
   if (folderListFilter(get, mailbox, s)) return null;
   const effectiveClient = resolveActionClient(get, client);

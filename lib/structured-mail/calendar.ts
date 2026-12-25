@@ -567,17 +567,6 @@ export function bookingEventSlots(card: StructuredCard, options: BookingEventOpt
   return slotsOf(card, options);
 }
 
-/**
- * The events to add for a booking: one per live leg, or one for the stay,
- * car, event or table. Cancelled legs give none. No calendarIds (the caller
- * picks the calendar), no participants, never scheduling messages.
- */
-export function bookingToEvents(booking: Booking, options: BookingEventOptions): Partial<CalendarEvent>[] {
-  return slotsOf(booking, options)
-    .filter((slot) => !slot.cancelled && slot.event)
-    .map((slot) => slot.event as Partial<CalendarEvent>);
-}
-
 // ---------------------------------------------------------------------------
 // comparing with what the calendar holds
 

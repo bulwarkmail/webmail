@@ -72,23 +72,24 @@ export function namespaceFor(key: string): string {
   return `${BULWARK_NAMESPACE}.${key}`;
 }
 
+function mailboxMetadataSupport(accountCapabilities: Record<string, unknown> | undefined) {
+  const cap = accountCapabilities?.[METADATA_CAPABILITY] as
+    | { dataTypes?: Record<string, { supportsVendorNamespaces?: boolean; supportsPrivate?: boolean }> }
+    | undefined;
+  return cap?.dataTypes?.Mailbox;
+}
+
 /**
  * Whether the account's capabilities offer vendor-namespaced metadata on
  * mailboxes. Says nothing about whether the server really implements it.
  */
 export function advertisesMailboxMetadata(accountCapabilities: Record<string, unknown> | undefined): boolean {
-  const cap = accountCapabilities?.[METADATA_CAPABILITY] as
-    | { dataTypes?: Record<string, { supportsVendorNamespaces?: boolean; supportsPrivate?: boolean }> }
-    | undefined;
-  return cap?.dataTypes?.Mailbox?.supportsVendorNamespaces === true;
+  return mailboxMetadataSupport(accountCapabilities)?.supportsVendorNamespaces === true;
 }
 
 /** Whether the account also offers the user's own (private) metadata on mailboxes. */
 export function advertisesPrivateMailboxMetadata(accountCapabilities: Record<string, unknown> | undefined): boolean {
-  const cap = accountCapabilities?.[METADATA_CAPABILITY] as
-    | { dataTypes?: Record<string, { supportsVendorNamespaces?: boolean; supportsPrivate?: boolean }> }
-    | undefined;
-  const mailbox = cap?.dataTypes?.Mailbox;
+  const mailbox = mailboxMetadataSupport(accountCapabilities);
   return mailbox?.supportsVendorNamespaces === true && mailbox.supportsPrivate === true;
 }
 

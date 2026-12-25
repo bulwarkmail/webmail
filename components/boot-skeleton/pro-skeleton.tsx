@@ -1,7 +1,6 @@
 import { SkeletonBody } from "./bodies";
 import { LoginSkeleton } from "./login-skeleton";
 import { ProFrameSkeleton, type ProSkeletonProps } from "./pro-frame-skeleton";
-export { ProFrameSkeleton, type ProSkeletonProps };
 
 /**
  * Skeleton of the Pro page, for its gate and the server HTML of /pro. A
@@ -17,7 +16,7 @@ export function ProSkeleton({ label }: ProSkeletonProps) {
       <ProFrameSkeleton
         label={label}
         className="boot-out:hidden"
-        renderBody={(surface) => <SkeletonBody surface={surface} embedded />}
+        renderBody={(surface) => <SkeletonBody surface={surface} />}
       />
     </>
   );

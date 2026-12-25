@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "Originalen er flyttet til {folder}. Svaret ditt blir liggende i Sendt, siden det ble sendt fra en annen konto.",
     "validation": {
       "recipient_required": "Legg til minst én mottaker før du sender",
-      "body_required": "Skriv en melding eller legg ved en fil",
       "invalid_recipients": "Ikke sendt - sjekk disse adressene: {addresses}",
       "attachments_uploading": "Vedlegg lastes fortsatt opp – meldingen sendes så snart opplastingen er ferdig",
       "attachment_upload_failed": "Ikke sendt – et vedlegg kunne ikke lastes opp. Fjern det og prøv igjen."
@@ -4676,7 +4675,6 @@
     "badge": {
       "sent_via": "sendt via",
       "sub_address_tag": "Sendt med underadresse: {tag}",
-      "identity_name": "Sendt med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

@@ -88,11 +88,6 @@ function conversationFullDate(date: Date | string, timeFormat: '12h' | '24h'): s
 }
 
 /**
- * The date on a conversation message's sender line: Mountain View keeps
- * Gmail's "Oct 21, 2026, 13:40 (14 days ago)", the phone the list's date, the
- * default layout the short date. Every style has the full date on hover.
- */
-/**
  * How a conversation opens around the open message (mail-p2-4): its unread
  * messages unfolded, as Gmail does, and the newest one too, also when it is
  * your own reply. The open message folds when a newer one is shown and it had

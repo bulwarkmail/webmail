@@ -12,18 +12,15 @@
 //   choice for a new message when it opens).
 // When one stops holding, every session drops what it had at once.
 
-import { CheckSession, proofreadingDebug, type CheckRequest, type CheckStatus } from './check-session';
+import { CheckSession, proofreadingDebug, type CheckRequest } from './check-session';
 import type { Annotation, CheckKind } from './annotations';
 import type { Segment } from './segments';
 import type { CheckerAccess } from './gate';
 import type { Protection } from './protection';
 import type { CheckerSpec } from '@/lib/plugin-sandbox/checkers';
+import { generateUUID } from '@/lib/uuid';
 
 export const OPEN_GRACE_MS = 1000;
-
-function newToken(): string {
-  return `chk-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
-}
 
 export interface PlacedIssue {
   key: string;
@@ -59,8 +56,6 @@ export interface ProofreaderStatus {
   /** A checker failed or asked to wait; its label and message. */
   trouble: { label: string; status: 'unavailable' | 'paused'; message?: string } | null;
   count: number;
-  /** Labels of the checkers that are on, for the notice. */
-  activeLabels: string[];
   /**
    * The checkers that are on, by plugin, with the plugin's name from its
    * manifest (the one shown at install), not a label the plugin can change:
@@ -72,7 +67,6 @@ export interface ProofreaderStatus {
 }
 
 export interface ProofreaderDeps {
-  composerId: string;
   checkers: () => CheckerSpec[];
   readSegments: () => Segment[];
   language: () => string;
@@ -141,7 +135,7 @@ export class ComposerProofreader {
       // The checker gets a name for this composer of its own, never the
       // composer's id: with that id a plugin could reach the composer through
       // the other api.composer calls, past proofreading's rules.
-      const holder = { spec, session: null as unknown as CheckSession, token: newToken() };
+      const holder = { spec, session: null as unknown as CheckSession, token: `chk-${generateUUID()}` };
       holder.session = new CheckSession({
         composerId: holder.token,
         spec: () => holder.spec,
@@ -266,7 +260,6 @@ export class ComposerProofreader {
     let userOn = false;
     let checking = false;
     let trouble: ProofreaderStatus['trouble'] = null;
-    const activeLabels: string[] = [];
     const activePlugins: { pluginId: string; label: string }[] = [];
     const availablePlugins: { pluginId: string; label: string }[] = [];
     for (const { spec, session } of this.sessions.values()) {
@@ -280,7 +273,6 @@ export class ComposerProofreader {
       const isOn = access.on && (access.forced || this.deps.composerOn());
       if (!isOn) continue;
       on = true;
-      activeLabels.push(spec.label);
       if (!activePlugins.some((x) => x.pluginId === spec.pluginId)) activePlugins.push({ pluginId: spec.pluginId, label: spec.pluginName });
       if (protection.protected) continue;
       if (session.status === 'checking') checking = true;
@@ -293,7 +285,7 @@ export class ComposerProofreader {
       paused: on && protection.protected ? protection : null,
       checking, trouble,
       count: on && !protection.protected ? this.issues().length : 0,
-      activeLabels, activePlugins, availablePlugins,
+      activePlugins, availablePlugins,
     };
   }
 
@@ -326,10 +318,5 @@ export class ComposerProofreader {
   /** Test helper: the session of a checker. */
   sessionOf(spec: Pick<CheckerSpec, 'pluginId' | 'id'>): CheckSession | undefined {
     return this.sessions.get(checkerKeyOf(spec))?.session;
-  }
-
-  /** Every session's status, for tests and the status control. */
-  statuses(): Record<string, CheckStatus> {
-    return Object.fromEntries([...this.sessions].map(([k, v]) => [k, v.session.status]));
   }
 }

@@ -99,7 +99,7 @@ export function AppearanceSettings() {
             ]}
           />
         </SettingItem>
-        {isFeatureEnabled('themesEnabled') && <ThemesSettings embedded />}
+        {isFeatureEnabled('themesEnabled') && <ThemesSettings />}
       </SettingsSection>
 
       <SettingsSection id="text" title={t('sections.text')}>

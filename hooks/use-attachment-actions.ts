@@ -13,7 +13,8 @@ import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
 import { inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
 import { openPreviewInNewWindow } from "@/lib/standalone-display";
 import { downloadAllowed, saveBlobAs } from "@/lib/download-guard";
-import { createUniqueNamer, isPickerCancelled, pickFolder, saveFilesToFolder, type FolderHandle } from "@/lib/attachments/save-to-folder";
+import { isDownloadCancelled } from "@/lib/attachments/download-progress";
+import { createUniqueNamer, pickFolder, saveFilesToFolder, type FolderHandle } from "@/lib/attachments/save-to-folder";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -24,6 +25,17 @@ import type { InAppBlob } from "@/components/email/in-app-blob-preview";
 function attachmentCopyName(attachment: EffectiveAttachment): string {
   if (attachment.renamed && attachment.name) return renamedAttachmentFilename(attachment.name);
   return getAttachmentDisplayName(attachment.name, attachment.type);
+}
+
+/** What plugins hear about an attachment. */
+function attachmentInfo(attachment: EffectiveAttachment, email: Email | null | undefined): AttachmentInfo {
+  return {
+    name: attachment.name || '',
+    type: attachment.type,
+    size: attachment.size,
+    blobId: attachment.blobId,
+    emailId: email?.id,
+  };
 }
 
 interface AttachmentActionsInput {
@@ -70,6 +82,11 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
   const shownKey = email ? emailKeyFor(email) : '';
   const [downloadingFor, setDownloadingFor] = useState<ReadonlySet<string>>(() => new Set());
   const isDownloadingAll = downloadingFor.has(shownKey);
+  const release = useCallback((key: string) => setDownloadingFor((now) => {
+    const next = new Set(now);
+    next.delete(key);
+    return next;
+  }), []);
 
   const resolveAttachmentName = useCallback(
     (attachment: EffectiveAttachment) => {
@@ -94,13 +111,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
 
     const downloadName = resolveAttachmentName(attachment);
 
-    const info: AttachmentInfo = {
-      name: attachment.name || '',
-      type: attachment.type,
-      size: attachment.size,
-      blobId: attachment.blobId,
-      emailId: email?.id,
-    };
+    const info = attachmentInfo(attachment, email);
 
     if (attachment.blobId && onDownloadAttachment) {
       const downloaded = await onDownloadAttachment(attachment.blobId, downloadName, attachment.type);
@@ -164,13 +175,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
   const handleEffectiveAttachmentDownload = useCallback((attachment: EffectiveAttachment) => {
     if (!downloadAllowed('attachment', email)) return;
     const downloadName = resolveAttachmentName(attachment);
-    const info: AttachmentInfo = {
-      name: attachment.name || '',
-      type: attachment.type,
-      size: attachment.size,
-      blobId: attachment.blobId,
-      emailId: email?.id,
-    };
+    const info = attachmentInfo(attachment, email);
     emailHooks.onAttachmentDownload.emit(info);
     if (attachment.blobId && onDownloadAttachment) {
       void onDownloadAttachment(attachment.blobId, downloadName, attachment.type, true);
@@ -252,13 +257,9 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       console.error('Failed to download attachments:', error);
       toast.error(tFiles('download_error'));
     } finally {
-      setDownloadingFor((now) => {
-        const next = new Set(now);
-        next.delete(key);
-        return next;
-      });
+      release(key);
     }
-  }, [isDownloadingAll, attachments, readAttachmentContent, email, shownKey, t, tFiles]);
+  }, [isDownloadingAll, attachments, readAttachmentContent, email, shownKey, release, t, tFiles]);
 
   // Save every attachment into a folder the user picks. These writes don't
   // pass saveBlobAs, so the device policy is asked here: before the picker,
@@ -270,7 +271,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     try {
       folder = await pickFolder();
     } catch (error) {
-      if (!isPickerCancelled(error)) void handleDownloadAllAttachments();
+      if (!isDownloadCancelled(error)) void handleDownloadAllAttachments();
       return;
     }
     const key = shownKey;
@@ -293,13 +294,9 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
         toast.error(tWindows('save_failed', { folder: result.folder }));
       }
     } finally {
-      setDownloadingFor((now) => {
-        const next = new Set(now);
-        next.delete(key);
-        return next;
-      });
+      release(key);
     }
-  }, [isDownloadingAll, attachments, readAttachmentContent, handleDownloadAllAttachments, email, shownKey, tWindows]);
+  }, [isDownloadingAll, attachments, readAttachmentContent, handleDownloadAllAttachments, email, shownKey, release, tWindows]);
 
   return {
     resolveName: resolveAttachmentName,

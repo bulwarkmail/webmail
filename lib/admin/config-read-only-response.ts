@@ -31,6 +31,3 @@ export function configWriteErrorResponse(error: unknown): NextResponse | null {
   }
   return null;
 }
-
-/** The same as configWriteErrorResponse; the name the admin routes use. */
-export const configReadOnlyResponse = configWriteErrorResponse;

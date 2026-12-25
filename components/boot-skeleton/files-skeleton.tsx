@@ -13,26 +13,10 @@ import {
 import { FILE_DATE_CELL, FILE_LIST_COLUMNS, FILE_SIZE_CELL } from "@/components/files/file-list-layout";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth, SELECT_BOX } from "./kit";
-import { MV_CARD_ROW } from "./contacts-skeleton";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 import { PhoneActionsSkeleton, SearchFieldSkeleton, ToolIcon } from "./toolbar-skeleton";
 
-export interface FilesSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
-
 const SIDEBAR_ROW = { paddingBlock: "var(--density-sidebar-py, 4px)", paddingInlineStart: "12px" } as const;
-/** A row's or tile's ⋮ button (IconButton icon-sm). */
-function MoreButton({ className }: { className?: string }) {
-  return (
-    <span className={cn("grid place-items-center w-8 h-8 shrink-0 text-muted-foreground", className)}>
-      <MoreVertical className="w-4 h-4" />
-    </span>
-  );
-}
 
 /**
  * The list view (FileListView): the column header and h-10 rows on the
@@ -78,7 +62,7 @@ function FileListSkeleton({ className }: { className?: string }) {
             <Bar className="h-3 ms-auto" w="2.5rem" />
           </div>
           <div className="flex items-center justify-end gap-0.5 w-[4.75rem]">
-            <MoreButton />
+            <ToolIcon icon={MoreVertical} />
           </div>
         </div>
       ))}
@@ -101,7 +85,7 @@ function FileGridSkeleton({ className }: { className?: string }) {
               <span className="flex-1 min-w-0">
                 <Bar className="h-3.5" w={textWidth(i, 40, 40)} />
               </span>
-              <MoreButton className="opacity-0" />
+              <ToolIcon icon={MoreVertical} className="opacity-0" />
             </div>
           ))}
         </div>
@@ -125,7 +109,7 @@ function FileGridSkeleton({ className }: { className?: string }) {
                     <Bar className="h-3" w="60%" />
                   </div>
                 </div>
-                <MoreButton className="opacity-0 max-md:pointer-coarse:opacity-100" />
+                <ToolIcon icon={MoreVertical} className="opacity-0 max-md:pointer-coarse:opacity-100" />
               </div>
             </div>
           ))}
@@ -308,7 +292,7 @@ function AccountPickerSkeleton() {
  */
 export function FilesSkeletonBody({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0", embedded && "h-full")} data-embedded={embedded ? "" : undefined}>
+    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0", embedded && "h-full")}>
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
         {embedded ? null : (
           <div className="hidden lg:block border-e border-border flex-shrink-0 w-[var(--boot-files-sidebar-w,256px)]">
@@ -338,7 +322,7 @@ export function FilesSkeletonBody({ embedded = false }: { embedded?: boolean }) 
 }
 
 /** Skeleton of the files page. */
-export function FilesSkeleton({ label, labels }: FilesSkeletonProps) {
+export function FilesSkeleton({ label, labels }: PageSkeletonProps) {
   return (
     <AppShellSkeleton
       surface="files"

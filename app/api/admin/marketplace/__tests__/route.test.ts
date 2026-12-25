@@ -137,8 +137,7 @@ describe('POST /api/admin/marketplace', () => {
     directory(bytes, { yanked: { at: '2026-10-01T00:00:00.000Z', reason: 'breaks replies' } });
     const forced = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin', force: true });
     expect(forced.status).toBe(200);
-    expect((await forced.json()).yanked).toMatchObject({ reason: 'breaks replies' });
-    expect(registry.has('pretty-dates')).toBe(true);
+    expect(registry.get('pretty-dates')).toMatchObject({ yanked: { reason: 'breaks replies' } });
   });
 
   it('says that an older version was withdrawn too, after the admin agreed to an older one', async () => {

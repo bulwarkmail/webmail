@@ -15,7 +15,6 @@ interface UnsubscribeBannerProps {
     mailto?: string;
     preferred?: 'http' | 'mailto';
   };
-  senderEmail: string;
   // Sends the unsubscribe message through the app's own account. This is a
   // webmail client - handing a mailto: URL to the OS mail handler goes
   // nowhere for most users.
@@ -27,7 +26,6 @@ interface UnsubscribeBannerProps {
 
 export function UnsubscribeBanner({
   listUnsubscribe,
-  senderEmail: _senderEmail,
   onSendMailtoUnsubscribe,
   onDismiss,
   phone,
@@ -89,13 +87,7 @@ export function UnsubscribeBanner({
         // once the server accepted it. The previous hidden-link click handed
         // the mailto: to the OS mail handler and claimed success even though
         // nothing was ever sent.
-        if (!mailtoFields) {
-          setError(true);
-          setProcessing(false);
-          setShowConfirm(false);
-          return;
-        }
-        await onSendMailtoUnsubscribe(mailtoFields);
+        await onSendMailtoUnsubscribe(mailtoFields!);
 
         setSuccess(true);
         setProcessing(false);

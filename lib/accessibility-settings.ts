@@ -226,7 +226,7 @@ export function withinToastMinimum(key: string, value: unknown, min: number | un
 export type AccessibilityDomState = Pick<AccessibilitySettings,
   'contrast' | 'reduceTransparency' | 'underlineLinks' | 'appFont' | 'lineSpacing' | 'letterSpacing' | 'wordSpacing'
   | 'paragraphSpacing' | 'readingWidth' | 'reduceMotion' | 'focusRing' | 'focusAlwaysVisible' | 'largeTargets'
-  | 'largeCursor' | 'nativeScrollbars' | 'simpleMode' | 'unreadCountStyle' | 'colorBlindPalette' | 'showColorNames'
+  | 'largeCursor' | 'nativeScrollbars' | 'simpleMode' | 'colorBlindPalette'
 > & {
   fontSize: FontSize;
   /** The settings the user chose (the settings store's), to tell a chosen focus outline from the default. */
@@ -257,8 +257,6 @@ export function applyAccessibilityTo(root: HTMLElement, s: Partial<Accessibility
   set('contrast', s.contrast === 'more' || s.contrast === 'normal' ? s.contrast : null);
   set('transparency', s.reduceTransparency === 'on' ? 'reduce' : s.reduceTransparency === 'off' ? 'full' : null);
   set('motion', s.reduceMotion === 'on' ? 'reduce' : s.reduceMotion === 'off' ? 'full' : null);
-  // The older attribute other code and plugins may still look for.
-  set('animations', s.reduceMotion === 'on' ? 'off' : null);
   set('underline-links', s.underlineLinks ? 'on' : null);
   set('app-font', s.appFont && s.appFont !== 'default' ? s.appFont : null);
   set('line-spacing', s.lineSpacing && s.lineSpacing !== 'normal' ? s.lineSpacing : null);
@@ -275,9 +273,7 @@ export function applyAccessibilityTo(root: HTMLElement, s: Partial<Accessibility
   set('large-cursor', s.largeCursor ? 'on' : null);
   set('native-scrollbars', s.nativeScrollbars ? 'on' : null);
   set('simple-mode', s.simpleMode ? 'on' : null);
-  set('unread-counts', s.unreadCountStyle && s.unreadCountStyle !== 'count' ? s.unreadCountStyle : null);
   set('cvd-palette', s.colorBlindPalette ? 'on' : null);
-  set('color-names', s.showColorNames ? 'on' : null);
 }
 
 /**

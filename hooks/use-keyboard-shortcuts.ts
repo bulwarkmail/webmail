@@ -155,6 +155,13 @@ function handlerOf({ action, digit }: MailKey, h: KeyboardShortcutHandlers, open
   }
 }
 
+/**
+ * Where the arrow keys and Ctrl/Cmd+A act: only while the focus is in the
+ * message list, so elsewhere they still scroll the reading pane, move a
+ * resize handle or select the page's text (#1993).
+ */
+const LIST_SELECTOR = "#message-list, [data-message-list]";
+
 export interface UseKeyboardShortcutsOptions {
   enabled?: boolean;
   /**
@@ -168,12 +175,6 @@ export interface UseKeyboardShortcutsOptions {
    * Enter, Escape and Ctrl+A keep working.
    */
   singleKeyShortcuts?: boolean;
-  /**
-   * Where the arrow keys and Ctrl/Cmd+A act: only while the focus is in the
-   * message list, so elsewhere they still scroll the reading pane, move a
-   * resize handle or select the page's text.
-   */
-  listSelector?: string;
   emails: Email[];
   selectedEmailId?: string;
   selectionCount?: number;
@@ -184,7 +185,6 @@ export function useKeyboardShortcuts({
   enabled = true,
   mountainViewKeys = false,
   singleKeyShortcuts = true,
-  listSelector = "#message-list, [data-message-list]",
   emails,
   selectedEmailId,
   selectionCount = 0,
@@ -221,7 +221,7 @@ export function useKeyboardShortcuts({
         }
         return;
       }
-      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !isEventInside(event, listSelector)) return;
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !isEventInside(event, LIST_SELECTOR)) return;
 
       const h = handlersRef.current;
       const key = shortcutKey(event);
@@ -274,7 +274,7 @@ export function useKeyboardShortcuts({
       const { action } = found;
       // Ctrl/Cmd + A selects all from the message list only. With nothing to select here (a
       // Pro message tab), or from the reading pane, it stays the browser's select-all (#1993).
-      if (action === "select-all" && !isEventInside(event, listSelector)) return;
+      if (action === "select-all" && !isEventInside(event, LIST_SELECTOR)) return;
       // Enter and Space on a focused link or button (the skip link) are the control's.
       if ((key === "enter" || key === " ") && isActivatableEventTarget(event)) return;
 
@@ -299,7 +299,7 @@ export function useKeyboardShortcuts({
       if (thunderbird && event.repeat && (action === "delete" || action === "delete-forever")) return;
       run(action, fn);
     },
-    [selectedEmailId, selectionCount, keySet, goToKeys, mountainViewKeys, singleKeyShortcuts, listSelector]
+    [selectedEmailId, selectionCount, keySet, goToKeys, mountainViewKeys, singleKeyShortcuts]
   );
 
   // A pending sequence must not outlive the hook.
@@ -320,33 +320,4 @@ export function useKeyboardShortcuts({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [enabled, handleKeyDown]);
-
-  // Helper to get next/previous email
-  const getAdjacentEmailIndex = useCallback(
-    (direction: "next" | "previous"): number => {
-      if (emails.length === 0) return -1;
-
-      if (!selectedEmailId) {
-        // If no email selected, select first (for next) or last (for previous)
-        return direction === "next" ? 0 : emails.length - 1;
-      }
-
-      const currentIndex = emails.findIndex((e) => e.id === selectedEmailId);
-      if (currentIndex === -1) return direction === "next" ? 0 : emails.length - 1;
-
-      if (direction === "next") {
-        return currentIndex < emails.length - 1 ? currentIndex + 1 : currentIndex;
-      } else {
-        return currentIndex > 0 ? currentIndex - 1 : currentIndex;
-      }
-    },
-    [emails, selectedEmailId]
-  );
-
-  return { getAdjacentEmailIndex };
 }
-
-// The help modal's rows live per app in lib/keyboard-shortcuts; Mail's are
-// re-exported here under their old names.
-export type { ShortcutEntry } from "@/lib/keyboard-shortcuts";
-export { MAIL_SHORTCUTS as KEYBOARD_SHORTCUTS } from "@/lib/keyboard-shortcuts";

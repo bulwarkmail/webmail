@@ -60,13 +60,8 @@ export function projectUnifiedCounts(
   };
 }
 
-// Keep the unified-section badges in lockstep with the live per-account mailbox
-// lists. Whenever `mailboxes`, `accountMailboxes`, or the unified scope change -
-// i.e. after any optimistic delete/move/markRead patch or a push-driven mailbox
-// refresh - re-project the badges from that single source of truth. The guard
-// short-circuits on every unrelated state change (emails, loading flags, …) by
-// reference equality, and our own counter writes don't re-enter the projection
-// because they leave the three watched lists untouched (no loop). (#281)
+// Our own counter writes leave the three compared lists untouched, so the
+// projection doesn't run again for them (no loop). (#281)
 export function followUnifiedCounts(store: StoreApi<EmailStore>): void {
   store.subscribe((state, prev) => {
     if (

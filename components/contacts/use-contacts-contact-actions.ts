@@ -47,11 +47,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     setCreatePrefill(undefined);
     // When a specific address book is being viewed, create the new contact in
     // that book instead of falling back to the account's default book.
-    if (typeof activeCategory === "object" && "addressBookId" in activeCategory) {
-      setDefaultBookIdForCreate(activeCategory.addressBookId);
-    } else {
-      setDefaultBookIdForCreate(undefined);
-    }
+    setDefaultBookIdForCreate(openBookId);
     setView("create");
   };
 

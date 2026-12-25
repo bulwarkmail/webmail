@@ -17,11 +17,7 @@ import { shortcutContextFor } from './app-context';
 import { noteUserAction } from './user-actions';
 
 interface Binding {
-  pluginId: string;
-  shortcutId: string;
   keys: string;          // "Ctrl+Shift+L"
-  label: string;
-  category?: string;
   invoke: () => Promise<void>;
 }
 
@@ -150,11 +146,7 @@ export function registerShortcuts(
     }
     taken.add(comboId(combo));
     bindings.set(key, {
-      pluginId: instance.pluginId,
-      shortcutId: sc.id,
       keys: sc.keys,
-      label: sc.label,
-      category: sc.category,
       invoke: async () => {
         noteUserAction(instance.pluginId);
         try {

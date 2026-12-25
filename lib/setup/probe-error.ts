@@ -32,7 +32,7 @@ function causeCode(error: unknown): string {
 /** Loopback addresses: inside a container these point at Bulwark itself. */
 export function isLoopbackHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host);
+  return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127(\.\d+){3}$/.test(host);
 }
 
 export function classifyProbeError(error: unknown, hostname: string): ProbeFailure {

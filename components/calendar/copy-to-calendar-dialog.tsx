@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type RefObject } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
@@ -20,20 +20,16 @@ import type { Calendar } from "@/lib/jmap/types";
  * calendar a new event would go to is preselected.
  */
 export function CopyToCalendarDialog({
-  isOpen,
   calendars,
   onClose,
   onCopy,
   anchorRect,
-  anchorRef,
 }: {
-  isOpen: boolean;
   /** The calendars the user can add events to. */
   calendars: Calendar[];
   onClose: () => void;
   onCopy: (calendar: Calendar) => void;
   anchorRect?: PopoverAnchorRect | null;
-  anchorRef?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations("ux_p2_pim_cal");
   const tCal = useTranslations("calendar");
@@ -53,11 +49,10 @@ export function CopyToCalendarDialog({
     onCopy(target);
   };
 
-  if (isOpen && anchorRect && !isMobile) {
+  if (anchorRect && !isMobile) {
     return (
       <AnchoredPopover
         anchorRect={anchorRect}
-        anchorRef={anchorRef}
         onClose={onClose}
         label={t("copy_to_calendar_title")}
         width={276}
@@ -115,7 +110,7 @@ export function CopyToCalendarDialog({
 
   return (
     <Dialog
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
       size="sm"
       title={t("copy_to_calendar_title")}

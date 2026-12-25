@@ -322,7 +322,6 @@ export function MvTopBar({
               return true;
             }}
             disabled={search.disabled}
-            placeholder={t("search_placeholder")}
           />
           <button
             type="button"

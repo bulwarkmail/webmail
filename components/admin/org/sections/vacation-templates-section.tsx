@@ -5,25 +5,18 @@ import { useLocale, useTranslations } from 'next-intl';
 import { AlertTriangle, ChevronDown, ChevronRight, Plus, RotateCcw, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
-import type { VacationTemplate } from '@/lib/admin/organisation-policy';
+import { MAX_LIBRARY, type VacationTemplate } from '@/lib/admin/organisation-policy';
 import { sanitizeEmailHtml } from '@/lib/email-sanitization';
 import { cn } from '@/lib/cn';
 import { generateUUID } from '@/lib/uuid';
 import { fillVacationTemplate, formatAbsenceDate, VACATION_PLACEHOLDERS } from '@/lib/vacation-templates';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
-import { noteClass } from '@/components/admin/config-items';
+import { blockInputClass, labelClass, noteClass } from '@/components/admin/config-items';
 
-/** Same cap as the sanitiser (organisation-policy.ts). */
-const MAX_LIBRARY = 200;
 /** What Stalwart takes for an out-of-office reply (bytes); a longer one can't be saved by users. */
 export const STALWART_LIMITS = { subject: 511, body: 2047 };
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/out-of-office';
-
-const inputClass =
-  'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
-  'placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring';
-const labelClass = 'mb-1 block text-xs font-medium text-foreground';
 
 /** Catalog keys (admin.org.vacation_templates) of what each placeholder puts in. */
 const PLACEHOLDER_HELP = {
@@ -101,16 +94,16 @@ function VacationTemplateEditor({ template, onChange, onRemove }: {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${id}-name`} className={labelClass}>{t('name')}</label>
-              <input id={`${id}-name`} data-testid="org-vacation-template-name" className={inputClass} value={template.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
+              <input id={`${id}-name`} data-testid="org-vacation-template-name" className={blockInputClass} value={template.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
             </div>
             <div>
               <label htmlFor={`${id}-category`} className={labelClass}>{t('category')}</label>
-              <input id={`${id}-category`} className={inputClass} value={template.category} maxLength={100} placeholder={t('category_placeholder')} onChange={(e) => set({ category: e.target.value })} />
+              <input id={`${id}-category`} className={blockInputClass} value={template.category} maxLength={100} placeholder={t('category_placeholder')} onChange={(e) => set({ category: e.target.value })} />
             </div>
           </div>
           <div>
             <label htmlFor={`${id}-subject`} className={labelClass}>{t('subject')}</label>
-            <input id={`${id}-subject`} data-testid="org-vacation-template-subject" className={inputClass} value={template.subject} maxLength={511} placeholder={t('subject_placeholder', PLACEHOLDER_TOKENS)} onChange={(e) => set({ subject: e.target.value })} />
+            <input id={`${id}-subject`} data-testid="org-vacation-template-subject" className={blockInputClass} value={template.subject} maxLength={511} placeholder={t('subject_placeholder', PLACEHOLDER_TOKENS)} onChange={(e) => set({ subject: e.target.value })} />
             {tooLong.subject && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{t('subject_too_long', { bytes: STALWART_LIMITS.subject })}</p>}
           </div>
           <div>
@@ -119,7 +112,7 @@ function VacationTemplateEditor({ template, onChange, onRemove }: {
               id={`${id}-text`}
               data-testid="org-vacation-template-text"
               rows={7}
-              className={inputClass}
+              className={blockInputClass}
               value={template.text}
               placeholder={t('text_placeholder', PLACEHOLDER_TOKENS)}
               onChange={(e) => set({ text: e.target.value })}
@@ -132,7 +125,7 @@ function VacationTemplateEditor({ template, onChange, onRemove }: {
           {html && (
             <div>
               <label htmlFor={`${id}-html`} className={labelClass}>HTML</label>
-              <textarea id={`${id}-html`} rows={6} className={cn(inputClass, 'font-mono text-xs')} value={template.html} onChange={(e) => set({ html: e.target.value })} />
+              <textarea id={`${id}-html`} rows={6} className={cn(blockInputClass, 'font-mono text-xs')} value={template.html} onChange={(e) => set({ html: e.target.value })} />
               <p className="mt-1 text-xs text-muted-foreground">{t('html_hint', { example: 'href="mailto:{deputy}"' })}</p>
             </div>
           )}

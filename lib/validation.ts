@@ -23,15 +23,10 @@ export function isValidEmail(email: string): boolean {
   if (!emailRegex.test(email)) return false;
 
   // Additional checks
-  const [localPart, domain] = email.split('@');
+  const [localPart] = email.split('@');
 
   // Local part max 64 chars
   if (localPart.length > 64) return false;
-
-  // Domain validation
-  if (domain.length > 255) return false;
-  if (domain.startsWith('.') || domain.endsWith('.')) return false;
-  if (domain.includes('..')) return false;
 
   return true;
 }

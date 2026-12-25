@@ -85,7 +85,6 @@ export function VersionPage() {
 
   async function checkNow(): Promise<void> {
     setChecking(true);
-    setMessage(null);
     try {
       // The host's updater asks the version server too, for what it installs.
       if (agent) void updater.send('check');

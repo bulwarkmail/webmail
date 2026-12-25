@@ -85,15 +85,12 @@ interface UIState {
   resetEmailListWidth: () => void;
   resetEmailListHeight: () => void;
   persistColumnWidths: () => void;
-  setSidebarCollapsed: (collapsed: boolean) => void;
   /** Folds or unfolds the folder sidebar in the layout drawn now (compact or full). */
   toggleSidebarCollapsed: () => void;
   beginComposing: () => void;
   endComposing: () => void;
 
   // Navigation helpers
-  showEmailList: () => void;
-  showEmailViewer: () => void;
   goBack: () => void;
 }
 
@@ -184,7 +181,6 @@ export const useUIStore = create<UIState>((set, get) => ({
     } catch { /* localStorage may be unavailable */ }
   },
 
-  setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   toggleSidebarCollapsed: () => set((state) => (state.isCompact
     ? { compactSidebarExpanded: !state.compactSidebarExpanded }
     : { sidebarCollapsed: !state.sidebarCollapsed })),
@@ -192,20 +188,6 @@ export const useUIStore = create<UIState>((set, get) => ({
   endComposing: () => set((state) => ({ composingCount: Math.max(0, state.composingCount - 1) })),
 
   // Navigation helpers for mobile
-  showEmailList: () => {
-    const { isMobile } = get();
-    if (isMobile) {
-      set({ activeView: "list", sidebarOpen: false });
-    }
-  },
-
-  showEmailViewer: () => {
-    const { isMobile } = get();
-    if (isMobile) {
-      set({ activeView: "viewer" });
-    }
-  },
-
   goBack: () => {
     const { activeView, isMobile } = get();
     if (!isMobile) return;

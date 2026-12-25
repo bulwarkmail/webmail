@@ -6,6 +6,8 @@
 // `plugin.grantedPermissions` so future enables don't re-prompt.
 
 import type { Permission } from '../plugin-types';
+import { generateUUID } from '../uuid';
+import { listenerSet } from './listener-set';
 
 export interface ConsentRequest {
   id: string;
@@ -21,17 +23,7 @@ export interface ConsentRequest {
 }
 
 const queue: ConsentRequest[] = [];
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
+const listeners = listenerSet();
 
 export function requestConsent(
   pluginId: string,
@@ -41,8 +33,8 @@ export function requestConsent(
   opts: { updatedTo?: string } = {},
 ): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
-    queue.push({ id: uid(), pluginId, pluginName, permissions, ...targets, ...(opts.updatedTo ? { updatedTo: opts.updatedTo } : {}), resolve });
-    notify();
+    queue.push({ id: generateUUID(), pluginId, pluginName, permissions, ...targets, ...(opts.updatedTo ? { updatedTo: opts.updatedTo } : {}), resolve });
+    listeners.notify();
   });
 }
 
@@ -54,10 +46,7 @@ export function resolveHead(granted: boolean): void {
   const entry = queue.shift();
   if (!entry) return;
   try { entry.resolve(granted); } catch { /* ignore */ }
-  notify();
+  listeners.notify();
 }
 
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribe = listeners.subscribe;

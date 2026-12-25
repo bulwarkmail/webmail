@@ -47,7 +47,7 @@ beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-policy-if-match-'));
   vi.stubEnv('ADMIN_CONFIG_DIR', dir);
   await writeFile(path.join(dir, 'policy.json'), JSON.stringify({ features: { calendarEnabled: true }, forceEnabledPlugins: ['demo'] }));
-  await configManager.reload();
+  await configManager.load();
 });
 
 afterEach(async () => {
@@ -125,7 +125,7 @@ describe('policy save with If-Match', () => {
 
   it('accepts the default version behind a compressing proxy (#1557)', async () => {
     await rm(path.join(dir, 'policy.json'));
-    await configManager.reload();
+    await configManager.load();
     const page = await load();
     expect(page.etag).toBe('"default"');
     expect((await save({ ...page.policy }, '"default-zstd"')).status).toBe(200);

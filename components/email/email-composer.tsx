@@ -22,7 +22,6 @@ import {
   Paperclip,
   Save,
   Check,
-  AlertCircle,
   CalendarClock,
   Users,
   SlidersHorizontal,
@@ -146,7 +145,7 @@ import { useTemplateSources } from "@/hooks/use-template-sources";
 import { personalTemplatesFor } from "@/lib/templates/personal-templates";
 import { notifyIdentitySelected } from "@/stores/identity-store";
 import { usePluginSignature } from "@/hooks/use-plugin-signature";
-import { useOrgSignature, useOrgSignatureIdentity } from "@/hooks/use-org-signature";
+import { useOrgSignature } from "@/hooks/use-org-signature";
 import { remoteContentBlockedByOrg, remoteContentHeldBack } from "@/hooks/use-third-party-mode";
 import { OrgDisclaimerPreview } from "@/components/email/org-disclaimer-preview";
 // Registers the organisation signature check and the disclaimer on the send path.
@@ -189,7 +188,6 @@ import {
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
-  enrichChipsWithColorsAndIcons,
   plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
@@ -793,7 +791,7 @@ export function EmailComposer({
     ? identities.find((i) => i.id === initialData.selectedIdentityId) || primaryIdentity
     : primaryIdentity;
   // The organisation signature applies here as below (hooks/use-org-signature.ts).
-  const initialOrgSignature = useOrgSignatureIdentity(
+  const { identity: initialOrgSignature } = useOrgSignature(
     hasSignature(initialCurrentIdentityForSig)
       ? initialCurrentIdentityForSig
       : primaryIdentity,
@@ -1081,7 +1079,7 @@ export function EmailComposer({
   // expires (see refreshStaleInlineUploads).
   const inlineImagesRef = useRef<InlineImage[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [validationErrors, setValidationErrors] = useState<{ to?: boolean; body?: boolean }>({});
+  const [validationErrors, setValidationErrors] = useState<{ to?: boolean }>({});
   const [shakeField, setShakeField] = useState<string | null>(null);
   const attachmentsRef = useRef<ComposerAttachment[]>(attachments);
   const [selectedIdentityId, setSelectedIdentityId] = useState<string | null>(initialData?.selectedIdentityId ?? null);
@@ -1707,7 +1705,7 @@ export function EmailComposer({
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
 
-        const newChips = await enrichChipsWithColorsAndIcons(recipients);
+        const newChips = await emailHooks.onRecipientChipsChange.transform(recipients);
         const fullyEnriched = newChips.map((chip) => ({
           ...chip,
           extra: { ...chip.extra, enriched: true },
@@ -3176,9 +3174,7 @@ export function EmailComposer({
 
   const getSendTooltip = (): string | undefined => {
     if (isWaitingForUploads) return t('validation.attachments_uploading');
-    if (canSend) return undefined;
-    if (toAddresses.length === 0) return t('validation.recipient_required');
-    return undefined;
+    return canSend ? undefined : t('validation.recipient_required');
   };
 
   /**
@@ -3323,8 +3319,6 @@ export function EmailComposer({
 
     const checkMissingAttachment = attachmentReminderEnabled
       && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
-    // Both warnings look at the words the user wrote, without the signature
-    // or quoted messages, which can contain keywords unrelated to this send.
     const bodyText = placeholderWarningEnabled || checkMissingAttachment ? authoredText() : '';
 
     // Unfilled placeholders: template fields left as {{name}}, fill-ins like
@@ -3780,7 +3774,7 @@ export function EmailComposer({
     const bccAddresses = expandRecipients([...withInput(bcc, bccInput), ...(currentIdentity?.bcc ?? [])]);
 
     if (!canSend) {
-      const errors: { to?: boolean; body?: boolean } = {};
+      const errors: { to?: boolean } = {};
       if (toAddresses.length === 0) errors.to = true;
       setValidationErrors(errors);
 
@@ -5141,18 +5135,10 @@ export function EmailComposer({
             id={`${fieldIdBase}-body`}
             ref={bodyRef}
             value={body}
-            onChange={(e) => {
-              setBody(e.target.value);
-              if (validationErrors.body) setValidationErrors(prev => ({ ...prev, body: false }));
-            }}
+            onChange={(e) => setBody(e.target.value)}
             placeholder={t('body_placeholder')}
-            className={cn(
-              "w-full min-h-[300px] px-4 py-3 text-sm text-foreground bg-transparent resize-y focus:outline-none font-mono",
-              validationErrors.body && "ring-2 ring-red-500 dark:ring-red-400 rounded"
-            )}
+            className="w-full min-h-[300px] px-4 py-3 text-sm text-foreground bg-transparent resize-y focus:outline-none font-mono"
             style={{ height: 'calc(100vh - 350px)' }}
-            aria-invalid={validationErrors.body || undefined}
-            aria-describedby={validationErrors.body ? `${fieldIdBase}-body-error` : undefined}
             onContextMenu={onBodyContextMenu}
             onMouseDown={selectionMenu.onMouseDown}
             spellCheck={proofreading.browserSpellcheck}
@@ -5173,14 +5159,10 @@ export function EmailComposer({
                 if (!signatureSwapRef.current && !pluginWriteRunning() && sendAttemptRef.current) {
                   sendAttemptRef.current.userEdits += 1;
                 }
-                if (validationErrors.body) setValidationErrors(prev => ({ ...prev, body: false }));
               }}
               onImageUpload={handleImageUpload}
               placeholder={t('body_placeholder')}
-              hasError={validationErrors.body}
               ariaLabel={t('body_label')}
-              ariaInvalid={validationErrors.body}
-              ariaDescribedBy={`${fieldIdBase}-body-error`}
               defaultTextStyle={composeStyle}
               toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : showFormatting ? 'top' : 'hidden'}
               selectionToolbar={!mvWindow}
@@ -5196,12 +5178,6 @@ export function EmailComposer({
               extraActions={formatToolbarActions}
             />
           </div>
-        )}
-        {validationErrors.body && (
-          <p id={`${fieldIdBase}-body-error`} className="flex items-center gap-1 px-4 py-1 text-xs text-red-600 dark:text-red-400">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden />
-            {t('validation.body_required')}
-          </p>
         )}
 
         {/* Hide the visual signature preview when the signature has already been

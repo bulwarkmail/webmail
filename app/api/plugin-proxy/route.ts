@@ -11,6 +11,8 @@ import { ProxyError, adminEnteredOrigin, proxyRequest, type CaptureSpec } from '
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 
 const FIELD_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
@@ -111,6 +113,7 @@ export async function POST(request: NextRequest) {
       if (retryAfter) headers['retry-after'] = String(retryAfter);
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status, headers });
     }
+    logger.error('Plugin proxy error', { error: loggableError(error) });
     return NextResponse.json({ error: 'Internal server error', code: 'internal' }, { status: 500 });
   }
 }

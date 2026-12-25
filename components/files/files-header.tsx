@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useTranslations } from "next-intl";
 import {
   Menu, MoreVertical, ChevronRight, ChevronDown, Search, ArrowUpDown, LayoutGrid, LayoutList,
-  PanelRight, Eye, EyeOff, Clipboard, MoreHorizontal, FolderOpen, Folder, RefreshCw, TrashX, Info, Plus, Upload, SortAscending, SortDescending,
+  PanelRight, Eye, EyeOff, Clipboard, MoreHorizontal, FolderOpen, Folder, RefreshCw, TrashX, Info, Plus, Upload,
 } from "@/components/icons";
 import { Button, TOUCH_HIT_AREA } from "@/components/ui/button";
 import { ToolbarButton, ToolbarSearch, TOOLBAR_ACTIVE } from "@/components/ui/toolbar";
@@ -75,7 +75,7 @@ interface FilesHeaderProps {
   /** No side pane (tablet, phone): the selection's bar at the foot of the list says it. */
   selectionBar?: boolean;
   /** In the trash: the Empty trash button. */
-  emptyTrash?: { onEmpty: () => void; disabled: boolean };
+  emptyTrash?: () => void;
   /** The plugin side panel's button, after the details button (desktop and tablet). */
   panelToggle?: ReactNode;
 }
@@ -406,8 +406,7 @@ export function FilesHeader({
               variant="outline"
               size="xs"
               className="gap-1.5 shrink-0 text-destructive hover:text-destructive"
-              onClick={emptyTrash.onEmpty}
-              disabled={emptyTrash.disabled}
+              onClick={emptyTrash}
               title={t("empty_trash")}
             >
               <TrashX className="w-4 h-4" />
@@ -498,7 +497,8 @@ export function FilesHeader({
 
       <ContextMenu ref={sortMenu.menuRef} isOpen={sortMenu.contextMenu.isOpen} position={sortMenu.contextMenu.position} onClose={sortMenu.closeContextMenu}>
         {([["name", t("name")], ["modified", t("modified")], ["size", t("size")]] as const).map(([key, label]) => (
-          <SortItem
+          <ContextMenuCheckItem
+            kind="radio"
             key={key}
             label={label}
             checked={sortKey === key}
@@ -506,14 +506,14 @@ export function FilesHeader({
           />
         ))}
         <ContextMenuSeparator />
-        <SortItem
-          icon={SortAscending}
+        <ContextMenuCheckItem
+          kind="radio"
           label={t("settings_ascending")}
           checked={sortDir === "asc"}
           onClick={() => { onSortChange(sortKey, "asc"); sortMenu.closeContextMenu(); }}
         />
-        <SortItem
-          icon={SortDescending}
+        <ContextMenuCheckItem
+          kind="radio"
           label={t("settings_descending")}
           checked={sortDir === "desc"}
           onClick={() => { onSortChange(sortKey, "desc"); sortMenu.closeContextMenu(); }}
@@ -535,15 +535,6 @@ function DetailsToggle({ showDetails, onToggle, label }: { showDetails: boolean;
       <Info />
     </ToolbarButton>
   );
-}
-
-function SortItem({ label, checked, onClick }: {
-  label: string;
-  checked: boolean;
-  onClick: () => void;
-  icon?: React.ComponentType<{ className?: string }>;
-}) {
-  return <ContextMenuCheckItem kind="radio" label={label} checked={checked} onClick={onClick} />;
 }
 
 /** "Show in Explorer" for the folder on screen, when the drive or a synced folder has it (files-p3-9). */

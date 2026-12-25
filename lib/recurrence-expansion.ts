@@ -444,11 +444,7 @@ export function generateDates(
 
     if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
 
-    current = advancePeriod(current, rule.frequency, interval, rule.firstDayOfWeek || 'mo');
-    if (current <= eventStart && iterations === 1) {
-      // Safety: ensure we don't go backward
-      current = advancePeriod(eventStart, rule.frequency, interval, rule.firstDayOfWeek || 'mo');
-    }
+    current = advancePeriod(current, rule.frequency, interval);
   }
 
   // Spec rule 1: the initial start date-time is ALWAYS the first occurrence
@@ -497,11 +493,6 @@ function generateCandidatesForPeriod(
         eventStart.getHours(), eventStart.getMinutes(), eventStart.getSeconds(), eventStart.getMilliseconds(),
       )];
       break;
-    case 'hourly':
-    case 'minutely':
-    case 'secondly':
-      candidates = [new Date(periodStart)];
-      break;
     default:
       candidates = [new Date(periodStart)];
   }
@@ -538,7 +529,7 @@ function expandYearly(
   if (rule.byWeekNo?.length) {
     // Expand by ISO week numbers
     for (const wn of rule.byWeekNo) {
-      const weekDates = datesInISOWeek(year, wn, rule.firstDayOfWeek || 'mo');
+      const weekDates = datesInISOWeek(year, wn);
       dates.push(...weekDates.map(d => { d.setHours(h, m, s, 0); return d; }));
     }
   } else if (rule.byYearDay?.length) {
@@ -569,12 +560,6 @@ function expandYearly(
         if (d) { d.setHours(h, m, s, 0); dates.push(d); }
       }
     }
-  } else {
-    // Simple yearly: same date each year
-    for (const mo of months) {
-      const d = new Date(year, mo, eventStart.getDate(), h, m, s, 0);
-      if (d.getMonth() === mo) dates.push(d);
-    }
   }
 
   return dates;
@@ -603,10 +588,6 @@ function expandMonthly(
       const d = resolveMonthDay(year, month, md);
       if (d) { d.setHours(h, m, s, 0); dates.push(d); }
     }
-  } else {
-    // Implicit byMonthDay already added, but as fallback:
-    const d = new Date(year, month, eventStart.getDate(), h, m, s, 0);
-    if (d.getMonth() === month) dates.push(d);
   }
 
   return dates;
@@ -722,7 +703,6 @@ function advancePeriod(
   date: Date,
   frequency: CalendarRecurrenceRule['frequency'],
   interval: number,
-  _firstDayOfWeek: string,
 ): Date {
   switch (frequency) {
     case 'daily': return addDays(date, interval);
@@ -949,7 +929,7 @@ function getISOWeeksInYear(year: number): number {
   return getISOWeekNumber(dec28);
 }
 
-function datesInISOWeek(year: number, weekNo: number, _firstDayOfWeek: string): Date[] {
+function datesInISOWeek(year: number, weekNo: number): Date[] {
   const weeksInYear = getISOWeeksInYear(year);
   const actual = weekNo > 0 ? weekNo : weeksInYear + 1 + weekNo;
   if (actual < 1 || actual > weeksInYear) return [];

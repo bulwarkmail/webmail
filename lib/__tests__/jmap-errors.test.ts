@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { isJmapSetError, jmapError, jmapErrorProperties, jmapErrorType, jmapSetError, RequestTimeoutError, jmapErrorFailedIds } from '../jmap/core/errors';
 import { JMAPClient, clientHostOf } from '../jmap/client';
-import { sendMethodErrors, ScheduleTooLateError, parseHoldLimit } from '../jmap/email-submission';
+import { sendMethodErrors } from '../jmap/email-submission';
+import { ScheduleTooLateError, parseHoldLimit } from '../jmap/submission-limits';
 import { SubmissionSteps } from '../jmap/submission';
 
 // How the client reads the server's refusals and keeps what they say.

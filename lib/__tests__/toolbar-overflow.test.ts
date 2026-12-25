@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { itemsToHide, type MeasuredToolbarItem } from '../toolbar-overflow';
+import { planToHide, type MeasuredToolbarItem } from '../toolbar-overflow';
 
 // The viewer toolbar hides its least important items until it fits. It used
-// to hide one item, re-read the layout, and repeat; itemsToHide decides the
+// to hide one item, re-read the layout, and repeat; planToHide decides the
 // same from one measurement. The reference below is that loop, run against a
 // flex-row model (a group is its visible items plus a gap between each two).
 
@@ -26,10 +26,10 @@ function hideOneByOne(items: Item[], fixed: Record<string, number>, gaps: Record
 
 function decideAtOnce(items: Item[], fixed: Record<string, number>, gaps: Record<string, number>, available: number): number[] {
   const width = Object.keys(fixed).reduce((sum, g) => sum + fixed[g] + groupWidth(items, new Set(), g, gaps[g]), 0);
-  return itemsToHide(items, width - available, gaps);
+  return planToHide(items, width - available, gaps).hide;
 }
 
-describe('itemsToHide', () => {
+describe('planToHide', () => {
   const gaps: Record<string, number> = { left: 4, right: 8 };
   const fixed: Record<string, number> = { left: 0, right: 0 };
   const items: Item[] = [
@@ -42,12 +42,12 @@ describe('itemsToHide', () => {
   ];
 
   it('hides nothing when the toolbar fits', () => {
-    expect(itemsToHide(items, 0, gaps)).toEqual([]);
-    expect(itemsToHide(items, -40, gaps)).toEqual([]);
+    expect(planToHide(items, 0, gaps).hide).toEqual([]);
+    expect(planToHide(items, -40, gaps).hide).toEqual([]);
   });
 
   it('skips items CSS already hides', () => {
-    expect(itemsToHide(items, 50, gaps)).toEqual([0, 2]);
+    expect(planToHide(items, 50, gaps).hide).toEqual([0, 2]);
   });
 
   it('agrees with hiding one item at a time and re-measuring', () => {

@@ -44,7 +44,11 @@ function pathFilters(): Record<string, string[]> {
       inPaths = false;
       continue;
     }
-    if (/^ {4}paths:\s*$/.test(line)) {
+    if (/^ {4}paths: \*paths\s*$/.test(line)) {
+      filters[trigger] = filters.push;
+      continue;
+    }
+    if (/^ {4}paths: &paths\s*$/.test(line)) {
       inPaths = true;
       filters[trigger] = [];
       continue;

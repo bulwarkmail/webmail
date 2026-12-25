@@ -133,12 +133,6 @@ interface Running {
 
 const running = new Map<string, Map<string, Running>>();
 
-export interface EventStreamInit {
-  headers?: Record<string, string>;
-  /** Set by the runtime: ties the events to this subscription. */
-  streamId?: string;
-}
-
 function checkInit(raw: unknown): { headers: Record<string, string>; streamId: string } {
   if (raw === null || typeof raw !== 'object') throw new Error('init must be an object');
   const init = raw as Record<string, unknown>;

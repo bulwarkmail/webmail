@@ -292,9 +292,9 @@ func (a *Agent) queryChannel() string {
 	return settings.ChannelStable
 }
 
-func (a *Agent) installed(channel string) versionsrv.Installed {
+func (a *Agent) installed() versionsrv.Installed {
 	st := a.State.Get()
-	in := versionsrv.Installed{Channel: channel, Skipped: map[string]bool{}}
+	in := versionsrv.Installed{Skipped: map[string]bool{}}
 	if st.Current != nil {
 		in.Version = st.Current.Version
 	}
@@ -395,7 +395,7 @@ func (a *Agent) Plan(ctx context.Context) {
 	s := a.Settings()
 	now := a.now()
 	channel := a.queryChannel()
-	in := a.installed(channel)
+	in := a.installed()
 	st := a.State.Get()
 	if st.Current == nil {
 		// Nothing installed yet (fresh setup): install the newest release,
@@ -608,7 +608,7 @@ func (a *Agent) UpdateNowPick(version string, force bool) func(ctx context.Conte
 			return nil, err
 		}
 		channel := resp.Channel
-		in := a.installed(channel)
+		in := a.installed()
 		var p *versionsrv.Pick
 		if version != "" {
 			p, err = versionsrv.Find(resp, in, version, force)
@@ -633,7 +633,7 @@ func (a *Agent) available(st state.State, s settings.Settings, now time.Time) *c
 	if resp == nil {
 		return nil
 	}
-	in := a.installed(resp.Channel)
+	in := a.installed()
 	p := versionsrv.Now(resp, in)
 	if p == nil {
 		// Show a held version so the console can say why nothing installs.

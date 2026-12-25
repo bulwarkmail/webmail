@@ -46,9 +46,7 @@ const defaultState = {
   error: null,
   supportsSync: false,
   selectedContactIds: new Set<string>(),
-  activeTab: 'all' as const,
   directoryPrincipals: [],
-  directoryLoaded: false,
   directoryStatus: 'idle' as const,
 };
 
@@ -108,7 +106,6 @@ describe('contact-store', () => {
         searchQuery: 'test',
         error: 'some error',
         selectedContactIds: new Set(['c1', 'c2']),
-        activeTab: 'groups',
       });
 
       useContactStore.getState().clearContacts();
@@ -119,7 +116,6 @@ describe('contact-store', () => {
       expect(state.searchQuery).toBe('');
       expect(state.error).toBeNull();
       expect(state.selectedContactIds.size).toBe(0);
-      expect(state.activeTab).toBe('all');
     });
   });
 
@@ -401,7 +397,6 @@ describe('contact-store', () => {
       const state = useContactStore.getState();
       // Browsing says the directory is closed, but shows who the user knows.
       expect(state.directoryStatus).toBe('forbidden');
-      expect(state.directoryLoaded).toBe(true);
       expect(state.directoryPrincipals).toEqual([{ id: 'grp', name: 'Sales', email: 'sales@example.com', description: 'Sales', type: 'group' }]);
       expect(errors).not.toHaveBeenCalled();
       errors.mockRestore();

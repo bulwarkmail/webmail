@@ -129,7 +129,7 @@ export function readCsv(text: string): CsvTable {
   return { headers: headers.map((h) => h.trim()), rows };
 }
 
-/** A .csv by name or type, or text that isn't a vCard and has a delimited header line. */
+/** A .csv by name or type. */
 export function isCsvFile(file: { name: string; type?: string }): boolean {
   const name = file.name.toLowerCase();
   const type = (file.type ?? '').toLowerCase();

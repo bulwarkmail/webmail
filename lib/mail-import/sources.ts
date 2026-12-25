@@ -258,11 +258,10 @@ async function* mboxFromChunks(
   onIndex(index);
 }
 
-async function* fileChunks(file: Blob, onProgress?: (fraction: number) => void): AsyncGenerator<Uint8Array> {
+async function* fileChunks(file: Blob): AsyncGenerator<Uint8Array> {
   for (let at = 0; at < file.size; at += READ_CHUNK) {
     const end = Math.min(file.size, at + READ_CHUNK);
     yield new Uint8Array(await file.slice(at, end).arrayBuffer());
-    onProgress?.(end / Math.max(1, file.size));
   }
 }
 

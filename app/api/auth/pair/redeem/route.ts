@@ -24,8 +24,6 @@ import { disposeUnusedGrant } from '@/lib/auth/pair-grant';
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export async function POST(request: NextRequest) {
-  // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
-  // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {

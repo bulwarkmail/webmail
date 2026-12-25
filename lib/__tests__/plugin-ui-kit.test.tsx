@@ -240,7 +240,7 @@ describe('plugin UI kit components', () => {
     const { makePluginRequire, loadRenderer } = await import('../plugin-sandbox/runtime');
     const req = makePluginRequire(null, await loadRenderer());
     expect(req('@plugin-host/ui')).toBe(kit.pluginUiKit);
-    expect(kit.KIT_EXPORTS).toEqual(expect.arrayContaining(['Button', 'Input', 'Select', 'Combobox', 'Checkbox', 'Field', 'Tabs', 'List', 'ListRow', 'Badge', 'EmptyState', 'PageHeader', 'Spinner', 'DialogButtons', 'InfoBar', 'Chip']));
+    expect(Object.keys(kit.pluginUiKit).sort()).toEqual(expect.arrayContaining(['Button', 'Input', 'Select', 'Combobox', 'Checkbox', 'Field', 'Tabs', 'List', 'ListRow', 'Badge', 'EmptyState', 'PageHeader', 'Spinner', 'DialogButtons', 'InfoBar', 'Chip']));
     expect(() => req('left-pad')).toThrow(/not available/);
   });
 
@@ -251,8 +251,8 @@ describe('plugin UI kit components', () => {
     const req = makePluginRequire(null);
     const ui = req('@plugin-host/ui') as Record<string, unknown>;
 
-    expect([...KIT_NAMES].sort()).toEqual(kit.KIT_EXPORTS);
-    expect(Object.keys(ui).sort()).toEqual(kit.KIT_EXPORTS);
+    expect([...KIT_NAMES].sort()).toEqual(Object.keys(kit.pluginUiKit).sort());
+    expect(Object.keys(ui).sort()).toEqual(Object.keys(kit.pluginUiKit).sort());
     expect(ui.KIT_VERSION).toBe(kit.KIT_VERSION);
     expect(() => (ui.Button as () => void)()).toThrow(/only works in a slot frame/);
     const { createPortal } = req('react-dom') as { createPortal: () => void };

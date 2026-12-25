@@ -260,7 +260,7 @@ describe('filter-store', () => {
       expect(useFilterStore.getState().rules).toEqual([]);
     });
 
-    it('populates availableAccounts and defaults to the primary account', async () => {
+    it('defaults to the primary account', async () => {
       const mockClient = {
         getSieveAccountId: () => 'primary',
         getSieveAccounts: () => [
@@ -271,7 +271,6 @@ describe('filter-store', () => {
         getSieveScripts: async () => [],
       };
       await useFilterStore.getState().fetchFilters(mockClient as unknown as IJMAPClient);
-      expect(useFilterStore.getState().availableAccounts).toHaveLength(2);
       expect(useFilterStore.getState().selectedAccountId).toBe('primary');
     });
   });

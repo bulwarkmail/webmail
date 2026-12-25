@@ -12,20 +12,14 @@
 // allowed, never appears through it.
 
 import { slotSpec } from '../plugin-slot-catalog';
-import { SLOT_NARROWING_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { useAccountStore } from '@/stores/account-store';
+import { listenerSet } from './listener-set';
 
 export const MAX_OFFERED_SLOTS = 60;
 
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 const parsed = new Map<string, { raw: string; slots: ReadonlySet<string> }>();
-
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
 
 let accountWatched = false;
 /** Another account's choice applies once it is the signed-in one. */
@@ -33,28 +27,18 @@ function watchAccount(): void {
   if (accountWatched || typeof useAccountStore.subscribe !== 'function') return;
   accountWatched = true;
   useAccountStore.subscribe((state, prev) => {
-    if (state.activeAccountId !== prev.activeAccountId) notify();
+    if (state.activeAccountId !== prev.activeAccountId) listeners.notify();
   });
-}
-
-/** Per-browser records of before; taken out once read. */
-const legacyCleared = new Set<string>();
-
-function readNarrowing(pluginId: string): string | null {
-  const legacy = legacyCleared.has(pluginId) ? undefined : SLOT_NARROWING_PREFIX + pluginId;
-  legacyCleared.add(pluginId);
-  return readAccountRecord(pluginId, 'slot-narrowing', legacy);
 }
 
 export function subscribeSlotNarrowing(listener: () => void): () => void {
   watchAccount();
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return listeners.subscribe(listener);
 }
 
 /** The slots the plugin narrowed its offers to, or null when it offers all it declared. */
 export function offeredSlotsOf(pluginId: string): ReadonlySet<string> | null {
-  const raw = readNarrowing(pluginId);
+  const raw = readAccountRecord(pluginId, 'slot-narrowing');
   if (!raw) return null;
   const cached = parsed.get(pluginId);
   if (cached?.raw === raw) return cached.slots;
@@ -93,5 +77,5 @@ export function setOfferedSlots(pluginId: string, value: unknown): void {
   if (same) return;
   writeAccountRecord(pluginId, 'slot-narrowing', next === null ? null : JSON.stringify(next));
   parsed.delete(pluginId);
-  notify();
+  listeners.notify();
 }

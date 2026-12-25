@@ -37,7 +37,6 @@ export interface RenderCache {
    * with {@link RecentlyFailedError} for the minute after that.
    */
   render(key: string, make: () => Promise<Blob>): Promise<Blob>;
-  readonly size: number;
 }
 
 const KEY = Symbol.for('bulwark.admin.renderCaches');
@@ -120,9 +119,6 @@ export function renderCache(name: string): RenderCache {
       });
       running.set(id, work);
       return work;
-    },
-    get size() {
-      return entries().size;
     },
   };
 }

@@ -18,6 +18,7 @@ import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 import { allPages, checkPages, dropRememberedPages, isRememberedOnly, showRememberedPages, type PluginPage } from './pages';
 import { displayName } from './plugin-display';
+import { normalHash } from './bundle-integrity';
 
 const PAGES_KEY_PREFIX = 'plugin-pages:';
 /** The plugins in the order the rail listed them last (they come in as they start). */
@@ -31,8 +32,6 @@ const ORDER_KEY = 'plugin-pages-order';
 export const REMEMBERED_PAGES_GRACE_MS = 15_000;
 
 type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 
 /** Which bundle a record is for: its hash, or its version for an older record without one. */
 function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {

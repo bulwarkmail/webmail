@@ -1366,7 +1366,6 @@
     "file_in_reply_elsewhere": "原邮件已移到 {folder}。回复是从其他账户发出的，因此保留在已发送中。",
     "validation": {
       "recipient_required": "请添加收件人",
-      "body_required": "请输入邮件内容或添加附件",
       "invalid_recipients": "未发送 - 请检查这些地址：{addresses}",
       "attachments_uploading": "附件仍在上传中，上传完成后将自动发送",
       "attachment_upload_failed": "未发送 - 附件上传失败。请移除该附件后重试。"
@@ -4678,7 +4677,6 @@
     "badge": {
       "sent_via": "通过",
       "sub_address_tag": "使用子地址发送：{tag}",
-      "identity_name": "使用身份发送：{name}",
       "identity_short": "通过 {name}",
       "subaddress_tag": "+{tag}"
     }

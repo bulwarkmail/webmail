@@ -153,31 +153,6 @@ func addrList(a []netip.Addr, empty string) string {
 	return strings.Join(s, ", ")
 }
 
-// PublicAddrs are the machine's global unicast addresses that aren't
-// private, loopback or link-local; behind NAT there are none.
-func PublicAddrs(addrs []net.Addr) []netip.Addr {
-	var out []netip.Addr
-	for _, a := range addrs {
-		var ip net.IP
-		switch v := a.(type) {
-		case *net.IPNet:
-			ip = v.IP
-		case *net.IPAddr:
-			ip = v.IP
-		}
-		na, ok := netip.AddrFromSlice(ip)
-		if !ok {
-			continue
-		}
-		na = na.Unmap()
-		if !na.IsGlobalUnicast() || na.IsPrivate() || isCGNAT(na) {
-			continue
-		}
-		out = append(out, na)
-	}
-	return out
-}
-
 // AllAddrs are every global unicast address on the machine, private ones
 // included (a hostname may point at a private address on a LAN).
 func AllAddrs(addrs []net.Addr) []netip.Addr {
@@ -191,10 +166,6 @@ func AllAddrs(addrs []net.Addr) []netip.Addr {
 	}
 	return out
 }
-
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
-
-func isCGNAT(a netip.Addr) bool { return cgnat.Contains(a) }
 
 // PublicDNS keeps the addresses a hostname lookup gave that can point at
 // this machine from elsewhere. /etc/hosts often maps the machine's own

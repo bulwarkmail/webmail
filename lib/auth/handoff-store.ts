@@ -1,6 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import type { RedeemBundle } from '@/lib/auth/pair-bundle';
-import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
@@ -49,7 +48,9 @@ const CLEANUP_MS = 60 * 1000;
 const CODE_VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
 const CODE_RE = /^[0-9a-f]{64}$/;
 
-export const isHandoffCodeChallenge = isMobileCodeChallenge;
+export function boundedString(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= max;
+}
 
 export function isHandoffCodeVerifier(value: unknown): value is string {
   return typeof value === 'string' && CODE_VERIFIER_RE.test(value);

@@ -5,7 +5,7 @@
 import { sendBatch, call } from "./core/batch";
 import { batched } from "./core/request-limits";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
-import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
+import { ARCHIVED_ITEM_USING, buildRestoreCalls, hasArchivedEmail, listArchivedEmailsPaged, readRestoreResults, type ArchiveIo, type ArchiveListResult, type ArchiveQueryPage, type RestoreResult } from "@/lib/recovery/archived-items";
 import type { ClientHost } from "./client-host";
 import type { JmapResponse } from "./core/protocol";
 import { answerAt } from "./core/calls";
@@ -16,9 +16,6 @@ export class ArchivedItemSteps {
 
   // ── Recover deleted items (Stalwart Enterprise, lib/recovery/archived-items.ts) ──
 
-  advertisesArchivedItems(accountId?: string): boolean {
-    return this.c.api.hasAccountCapability(STALWART_CAPABILITY, accountId || this.c.accountId);
-  }
   /** Accounts whose server refused the `accountId` filter (every user without Impersonate). */
   private archiveFilterRefused = new Set<string>();
   /**
@@ -87,11 +84,7 @@ export class ArchivedItemSteps {
   }
   async restoreArchivedItems(ids: string[], accountId?: string): Promise<RestoreResult[]> {
     const id = accountId || this.c.accountId;
-    const calls = buildRestoreCalls(ids, id, this.c.api.getMaxObjectsInSet())
-      .map(([method, args, callId]) => {
-        if (method !== 'x:ArchivedItem/set') throw new Error('Unexpected restore method');
-        return call(method, args, callId);
-      });
+    const calls = buildRestoreCalls(ids, id, this.c.api.getMaxObjectsInSet());
     const results: RestoreResult[] = [];
     for (const group of batched(calls, this.c.api.getMaxCallsInRequest())) {
       try {

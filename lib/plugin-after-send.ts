@@ -15,7 +15,7 @@
 // act on what the user chose there.
 
 import type { IJMAPClient } from './jmap/client-interface';
-import { holdSend, resetHeldSends } from './outgoing/held-registry';
+import { holdSend } from './outgoing/held-registry';
 import type { SendEmailResult } from './jmap/types';
 import { undoDelaySeconds } from './outgoing/undo-delay';
 import { emailHooks } from './plugin-hooks';
@@ -70,9 +70,4 @@ export function announceSent(result: SendEmailResult, message: SentMessage, clie
   }
   const announce = (submissionId: string, scheduledFor?: string) => emit({ ...payload, submissionId, scheduledFor: scheduledFor ?? null });
   if (!holdSend(client, result, { announce })) emit(payload);
-}
-
-/** Drop every held send (tests). */
-export function resetAnnouncedSends(): void {
-  resetHeldSends();
 }

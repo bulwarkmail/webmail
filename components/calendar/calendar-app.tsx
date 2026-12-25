@@ -41,7 +41,7 @@ export function CalendarApp(props: CalendarAppProps = {}) {
   const page = useCalendarPage(props);
   const { bookingOpen, setBookingOpen, meetingPollsEnabled, bookingPagesEnabled, pollsOpen,
     setPollsOpen, pollSlot, isMobile, isEmbedded, mvShell, inlineApp, handleManageApps,
-    handleInlineApp, closeInlineApp, client, isAuthenticated, logout, quota, isPushConnected } = page.shell;
+    handleInlineApp, closeInlineApp, client, isAuthenticated, logout, quota } = page.shell;
   const { supportsCalendar, calendarEnabled, calendars } = page.data;
   const { activeLocalAccountId, printing } = page.identity;
   const { pendingWebcalAccountChoice } = page.editors;
@@ -77,7 +77,6 @@ export function CalendarApp(props: CalendarAppProps = {}) {
             <NavigationRail
               collapsed
               quota={quota}
-              isPushConnected={isPushConnected}
               onLogout={logout}
               onManageApps={handleManageApps}
               onInlineApp={handleInlineApp}
@@ -125,13 +124,13 @@ function PageSkeleton({ page }: { page: CalendarPage }) {
   const tasksText = tasksSurface ? tasksSkeletonText(t, tSidebar) : undefined;
   return tasksSurface ? (isEmbedded ? (
     <SkeletonRegion surface="tasks" label={skeletonLabels.label} className="flex flex-col h-full">
-      <TasksSkeletonBody embedded text={tasksText} />
+      <TasksSkeletonBody text={tasksText} />
     </SkeletonRegion>
   ) : (
     <TasksSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} text={tasksText} />
   )) : isEmbedded ? (
     <SkeletonRegion surface="calendar" label={skeletonLabels.label} className="flex flex-col h-full">
-      <CalendarSkeletonBody embedded text={skeletonText} />
+      <CalendarSkeletonBody text={skeletonText} />
     </SkeletonRegion>
   ) : (
     <CalendarSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} text={skeletonText} />
@@ -139,7 +138,7 @@ function PageSkeleton({ page }: { page: CalendarPage }) {
 }
 
 function PagePrint({ page }: { page: CalendarPage }) {
-  const { selectedDate, timeFormat, selectedCalendarIds, taskStore } = page.data;
+  const { selectedDate, timeFormat, taskStore } = page.data;
   const { normalizedViewMode } = page.mode;
   const { printTarget, currentUserEmails } = page.identity;
   const { searchQuery, detailEvent, detailPinned } = page.editors;
@@ -166,7 +165,6 @@ function PagePrint({ page }: { page: CalendarPage }) {
       gridTasks={calendarTasks}
       tasks={taskStore.tasks}
       taskFilter={taskStore.filter}
-      selectedCalendarIds={selectedCalendarIds}
       timeFormat={timeFormat}
       timeZone={getEffectiveTimeZone()}
       currentUserEmails={currentUserEmails}

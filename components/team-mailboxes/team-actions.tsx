@@ -207,11 +207,6 @@ export function TeamAssignDialogHost() {
   return <AssignDialog isOpen onClose={close} onSave={onSave} assigned={assigneesOf(email.keywords)} team={context.ref} client={context.client as IJMAPClient} />;
 }
 
-/** For tests. */
-export function resetAssignRequest(): void {
-  useAssignRequest.setState({ request: null });
-}
-
 export type { TeamRef };
 
 /**

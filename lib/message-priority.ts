@@ -27,7 +27,7 @@ export function messagePriorityHeaders(priority: MessagePriority | undefined): R
   return {};
 }
 
-function headerValue(headers: Record<string, string | string[]>, name: string): string | undefined {
+export function headerValue(headers: Record<string, string | string[]>, name: string): string | undefined {
   const lower = name.toLowerCase();
   for (const [key, value] of Object.entries(headers)) {
     if (key.toLowerCase() !== lower) continue;

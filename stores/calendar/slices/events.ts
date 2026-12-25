@@ -81,45 +81,6 @@ function prepareNewEvent(event: Partial<CalendarEvent>, calendars: Calendar[]) {
   return { cleanEvent, localAccountId, targetAccountId };
 }
 
-function logCreatedEvent(created: CalendarEvent, mappedCreated: CalendarEvent, state: CalendarStore) {
-  const selectedCalendarIds = state.selectedCalendarIds;
-  const createdCalendarIds = Object.keys(mappedCreated.calendarIds || {});
-  const isVisible = createdCalendarIds.some((calendarId) => selectedCalendarIds.includes(calendarId));
-  const currentDateRange = state.dateRange;
-  const inCurrentDateRange = currentDateRange
-    ? mappedCreated.start >= currentDateRange.start && mappedCreated.start <= currentDateRange.end
-    : null;
-
-  debug.log('calendar', 'Calendar createEvent response', {
-    created: getStoreEventDebugSnapshot(created),
-    mappedCreated: getStoreEventDebugSnapshot(mappedCreated),
-    isVisible,
-    currentDateRange,
-    inCurrentDateRange,
-  });
-
-  if (!isVisible) {
-    debug.warn('calendar', 'Created event is hidden by current calendar filters', {
-      selectedCalendarIds,
-      createdCalendarIds,
-    });
-  }
-
-  if (inCurrentDateRange === false) {
-    debug.warn('calendar', 'Created event is outside the currently loaded date range', {
-      currentDateRange,
-      createdStart: mappedCreated.start,
-    });
-  }
-
-  if (mappedCreated.showWithoutTime && mappedCreated.timeZone !== null) {
-    debug.warn('calendar', 'Created all-day event came back with a non-null timeZone', {
-      timeZone: mappedCreated.timeZone,
-      event: getStoreEventDebugSnapshot(mappedCreated),
-    });
-  }
-}
-
 function projectEventUpdate(e: CalendarEvent, localUpdates: Partial<CalendarEvent>): CalendarEvent {
   const merged = { ...e, ...localUpdates };
   // When start changes, shift utcStart/utcEnd by the same delta so the
@@ -252,7 +213,10 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         const loginCalendars = localAccountId ? get().calendars.filter((c) => c.localAccountId === localAccountId) : get().calendars;
         const mappedCreated = mapServerEventToStoreEvent(created, loginCalendars, targetAccountId);
 
-        logCreatedEvent(created, mappedCreated, get());
+        debug.log('calendar', 'Calendar createEvent response', {
+          created: getStoreEventDebugSnapshot(created),
+          mappedCreated: getStoreEventDebugSnapshot(mappedCreated),
+        });
 
         set((state) => ({ events: [...state.events, mappedCreated] }));
         // A series shows as its occurrences, which only the range load

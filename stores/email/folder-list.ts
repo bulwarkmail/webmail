@@ -19,7 +19,7 @@ import { mailAccountKind } from "@/lib/plugin-sandbox/account-kind";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { usesPagedList } from "@/lib/accessibility-settings";
 import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection, clampUnreadSectionPosition } from "@/lib/unread-first";
-import { resolveActionClient, resolveActionMailboxes, viewedClient } from "@/stores/email/routing";
+import { mailboxesInView, resolveActionClient, viewedClient } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -174,7 +174,7 @@ export function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, cha
   const s = get();
   if (s.isUnifiedView || s.isScheduledView || s.selectedKeyword || s.searchQuery || !isFilterEmpty(s.searchFilters)) return;
   const sortKeywords = orderKeywords(s.listOrder);
-  const mailbox = listFilters().length > 0 ? resolveActionMailboxes(get).find((mb) => mb.id === s.selectedMailbox) : undefined;
+  const mailbox = listFilters().length > 0 ? mailboxesInView(get()).find((mb) => mb.id === s.selectedMailbox) : undefined;
   const filtered = mailbox ? activeListFilterKeywords(pluginFilterFolder(get, mailbox)) : null;
   if (![...changed].some((keyword) => sortKeywords.includes(keyword) || !!filtered?.has(keyword.toLowerCase()))) return;
   void s.refreshCurrentMailbox(client);

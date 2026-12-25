@@ -48,7 +48,7 @@ interface Takeover {
 
 const open = new Map<string, Takeover>();
 
-const rawId = (identityId: string) => stripCrossAccountIdentityPrefix(identityId).rawId ?? identityId;
+const rawId = (identityId: string) => stripCrossAccountIdentityPrefix(identityId).rawId;
 
 /** Called by the composer right before it hands the send to the plugins; pass the token to endComposeTakeover. */
 export function beginComposeTakeover(identityId: string, options: TakeoverSendOptions = {}): string {

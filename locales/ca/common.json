@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "Original mogut a {folder}. La resposta es queda a Enviats, perquè ha sortit d'un altre compte.",
     "validation": {
       "recipient_required": "Afegiu un destinatari per enviar",
-      "body_required": "Escriviu un missatge o adjunteu un fitxer",
       "invalid_recipients": "No s'ha enviat - comprova aquestes adreces: {addresses}",
       "attachments_uploading": "Els fitxers adjunts encara s'estan pujant — s'enviarà en acabar",
       "attachment_upload_failed": "No s'ha enviat — no s'ha pogut pujar un fitxer adjunt. Elimineu-lo i torneu-ho a provar."
@@ -4679,7 +4678,6 @@
     "badge": {
       "sent_via": "via",
       "sub_address_tag": "Enviat mitjançant la subadreça: {tag}",
-      "identity_name": "Enviat mitjançant la identitat: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
     }

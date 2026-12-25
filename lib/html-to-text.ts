@@ -1,4 +1,5 @@
 import { parseHtmlSafely } from '@/lib/email-text';
+import { trimEndOf } from '@/lib/trim-end';
 
 // Block-level tags whose boundaries become line breaks in the plain-text
 // rendering. Without this, the DOM's textContent would run every block
@@ -78,12 +79,6 @@ export interface HtmlToPlainTextOptions {
   includeLinkTargets?: boolean;
 }
 
-function withoutTrailingBlanks(line: string): string {
-  let end = line.length;
-  while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--;
-  return line.slice(0, end);
-}
-
 function normalizeLineBreaks(value: string): string {
   return value
     .replace(/\r\n?/g, '\n')
@@ -91,7 +86,7 @@ function normalizeLineBreaks(value: string): string {
     // Trims trailing spaces, but keeps the one that makes "-- " the RFC 3676
     // signature delimiter, so the text part still marks the signature.
     .split('\n')
-    .map((line) => (/^--[ \t]*$/.test(line) ? '-- ' : withoutTrailingBlanks(line)))
+    .map((line) => (/^--[ \t]*$/.test(line) ? '-- ' : trimEndOf(line, ' \t')))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

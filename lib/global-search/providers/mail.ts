@@ -1,12 +1,13 @@
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
 import { displayText } from '@/lib/bidi';
-import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
+import { indexAccounts } from '@/lib/global-search/accounts';
 import type { MailHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
 import { andFilters, buildJMAPFilter, endOfSearchDay, startOfSearchDay } from '@/lib/jmap/search-utils';
 import { knownTagIds } from '@/lib/known-tag-ids';
 import { getEmailTagIds } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { findMailboxByRole, jmapMailboxIdOf, resolveSourceFolderName, withFolderlessExclusion, type UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { accountFolders, listRowSource } from '@/stores/email/routing';
 import { buildUnifiedAccountClients } from '@/stores/email/account-clients';
@@ -101,7 +102,7 @@ export const mailProvider: SearchProvider = {
 
   local: (parsed, accounts, limit) => {
     const byId = indexAccounts(accounts);
-    const active = getActiveLocalAccountId();
+    const active = useAuthStore.getState().activeAccountId;
     const state = useEmailStore.getState();
     const { emails, mailboxes } = state;
     const role = parsed.mailboxRole;
@@ -134,7 +135,7 @@ export const mailProvider: SearchProvider = {
     return hits;
   },
 
-  remote: async (parsed, account, { limit, position = 0, signal }) => {
+  remote: async (parsed, account, { limit, signal }) => {
     const includeGroup = useSettingsStore.getState().includeGroupInUnified ?? true;
     const entries = await buildUnifiedAccountClients({ includeGroup, scopeToClientAccountId: account.localAccountId });
     const hits: MailHit[] = [];
@@ -149,7 +150,7 @@ export const mailProvider: SearchProvider = {
         filter,
         entry.isShared ? entry.jmapAccountId : undefined,
         limit,
-        position,
+        0,
         { palette: true },
       );
       if (result.hasMore) hasMore = true;

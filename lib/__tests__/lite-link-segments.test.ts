@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  clearPendingLitePath,
   liteSegmentsFromPath,
   liteSurfaceRootFor,
   parseLitePath,
+  peekPendingLitePath,
   stashPendingLitePath,
-  takePendingLitePath,
 } from '@/lib/lite-link-segments';
 import { LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import { hrefToString, mountedHref, stripMountedPathname } from '@/lib/lite-mounted-href';
@@ -71,20 +72,21 @@ describe('pending path hand-off', () => {
     sessionStorage.clear();
   });
 
-  it('parks a link and hands it to the owning surface exactly once', () => {
+  it('parks a link and hands it to the owning surface until it is cleared', () => {
     expect(stashPendingLitePath('/en/mail/thread/t1?x=1')).toBe(true);
     expect(sessionStorage.getItem(LITE_PENDING_PATH_KEY)).toBe('/en/mail/thread/t1?x=1');
     // Another surface leaves it alone.
-    expect(takePendingLitePath('calendar')).toBeNull();
+    expect(peekPendingLitePath('calendar')).toBeNull();
     expect(sessionStorage.getItem(LITE_PENDING_PATH_KEY)).toBe('/en/mail/thread/t1?x=1');
-    expect(takePendingLitePath('mail')).toBe('/en/mail/thread/t1?x=1');
-    expect(takePendingLitePath('mail')).toBeNull();
+    expect(peekPendingLitePath('mail')).toBe('/en/mail/thread/t1?x=1');
+    clearPendingLitePath();
+    expect(peekPendingLitePath('mail')).toBeNull();
   });
 
   it('respects the mount prefix when matching the surface', () => {
     stashPendingLitePath('/webmail/en/contacts/card/c1');
-    expect(takePendingLitePath('contacts')).toBeNull(); // without prefix: "webmail" is not a locale
-    expect(takePendingLitePath('contacts', '/webmail')).toBe('/webmail/en/contacts/card/c1');
+    expect(peekPendingLitePath('contacts')).toBeNull(); // without prefix: "webmail" is not a locale
+    expect(peekPendingLitePath('contacts', '/webmail')).toBe('/webmail/en/contacts/card/c1');
   });
 });
 

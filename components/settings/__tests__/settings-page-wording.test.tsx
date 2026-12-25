@@ -42,7 +42,7 @@ describe('theme gallery', () => {
   });
 
   it('puts no "Default" badge on the theme that is called Default', () => {
-    render(<ThemesSettings embedded />);
+    render(<ThemesSettings />);
     const card = document.querySelector('[data-search-label="default_name"]') as HTMLElement;
     expect(card).toBeTruthy();
     expect(within(card).queryByText('default_badge')).toBeNull();

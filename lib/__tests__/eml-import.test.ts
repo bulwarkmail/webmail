@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readMessageDate } from '@/lib/eml-import';
+import { dateFromHeaderBlock } from '@/lib/eml-import';
 import { emlSource, zipSource, type ImportItem } from '@/lib/mail-import/sources';
 import { ZipWriter } from '@/lib/mail-export/zip-writer';
 
@@ -40,16 +40,16 @@ describe('Date header as receivedAt (#891)', () => {
     expect(item).toMatchObject({ kind: 'message', receivedAt: '2019-03-05T08:30:00Z' });
   });
 
-  it('leaves receivedAt unset when there is no usable Date header', async () => {
+  it('leaves receivedAt unset when there is no usable Date header', () => {
     const bodyOnly = ['Subject: x', '', 'Date: Tue, 5 Mar 2019 09:30:00 +0100'].join(CRLF);
-    await expect(readMessageDate(new Blob([bodyOnly]))).resolves.toBeUndefined();
+    expect(dateFromHeaderBlock(bodyOnly)).toBeUndefined();
     const garbage = ['Date: not a date', '', 'body'].join(CRLF);
-    await expect(readMessageDate(new Blob([garbage]))).resolves.toBeUndefined();
+    expect(dateFromHeaderBlock(garbage)).toBeUndefined();
   });
 
-  it('ignores a Date header far in the future', async () => {
+  it('ignores a Date header far in the future', () => {
     const now = Date.parse('2026-01-01T00:00:00Z');
     const future = ['Date: Fri, 1 Jan 2027 00:00:00 +0000', '', 'body'].join(CRLF);
-    await expect(readMessageDate(new Blob([future]), now)).resolves.toBeUndefined();
+    expect(dateFromHeaderBlock(future, now)).toBeUndefined();
   });
 });

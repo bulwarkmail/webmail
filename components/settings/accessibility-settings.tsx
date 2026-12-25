@@ -6,8 +6,9 @@ import { useSettingsStore } from '@/stores/settings-store';
 import type { SettingsState } from '@/stores/settings-state';
 import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, RadioGroup, Select, ToggleSwitch } from './settings-section';
+import { goToSettings, SettingsLinkRow } from './privacy-settings';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, Keyboard } from '@/components/icons';
+import { Keyboard } from '@/components/icons';
 import { useAuthStore } from '@/stores/auth-store';
 import { openKeyboardShortcuts } from '@/lib/app-commands';
 import { voicesForLocale } from '@/lib/read-aloud';
@@ -40,11 +41,6 @@ type SettingKey = Parameters<ReturnType<typeof useSettingsStore.getState>['updat
 // Do not disturb lives on Notifications now (settings-p3-6): this page's Reset leaves it.
 const RESET_KEYS: SettingKey[] = [...ACCESSIBILITY_KEYS.filter((key) => key !== 'doNotDisturb'), 'fontSize', 'plainTextFont', 'sendConfirmation'];
 
-/** Opens another settings page (and section) the way deep links do. */
-function goToSettings(tab: string, section?: string) {
-  window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: section ? { tab, section } : tab }));
-}
-
 type BooleanSetting = { [K in SettingKey]: SettingsState[K] extends boolean ? K : never }[SettingKey];
 type ChoiceSetting = { [K in SettingKey]: SettingsState[K] extends string ? K : never }[SettingKey];
 
@@ -71,18 +67,6 @@ function RadioRow({ label, description, setting, options }: RowText & { setting:
   return (
     <SettingItem label={label} description={description}>
       <RadioGroup value={value} onChange={(next) => updateSetting(setting, next as never)} options={options} />
-    </SettingItem>
-  );
-}
-
-/** A row that leads to the page where a related setting lives. */
-function LinkRow({ label, description, button, onClick }: RowText & { button: string; onClick: () => void }) {
-  return (
-    <SettingItem label={label} description={description}>
-      <Button variant="outline" size="sm" onClick={onClick}>
-        {button}
-        <ChevronRight className="w-4 h-4 ms-1" />
-      </Button>
     </SettingItem>
   );
 }
@@ -133,17 +117,11 @@ export function AccessibilitySettings() {
     setResetDone(true);
   };
 
-  const systemToggle = (key: 'reduceMotion' | 'reduceTransparency' | 'pauseAnimatedImages' | 'largeTargets') => (
-    <RadioGroup
-      value={settings[key]}
-      onChange={(value) => set(key, value)}
-      options={[
-        { value: 'system', label: t('system') },
-        { value: 'on', label: t('on') },
-        { value: 'off', label: t('off') },
-      ]}
-    />
-  );
+  const systemOnOff = [
+    { value: 'system', label: t('system') },
+    { value: 'on', label: t('on') },
+    { value: 'off', label: t('off') },
+  ];
 
   // Voices for the interface language, plus the one already chosen even if
   // this browser doesn't have it (another device may).
@@ -292,7 +270,7 @@ export function AccessibilitySettings() {
           ]}
         />
         <ToggleRow label={t('reading_mask.label')} description={t('reading_mask.description')} setting="readingMask" />
-        <LinkRow label={tLinks('text.label')} description={tLinks('text.description')} button={tRoot('settings.tabs.appearance')} onClick={() => goToSettings('appearance', 'text')} />
+        <SettingsLinkRow label={tLinks('text.label')} description={tLinks('text.description')} button={tRoot('settings.tabs.appearance')} onClick={() => goToSettings('appearance', 'text')} />
       </SettingsSection>
 
       <SettingsSection id="contrast" title={t('sections.contrast')}>
@@ -306,23 +284,17 @@ export function AccessibilitySettings() {
             { value: 'normal', label: t('contrast.normal') },
           ]}
         />
-        <SettingItem label={t('transparency.label')} description={t('transparency.description')}>
-          {systemToggle('reduceTransparency')}
-        </SettingItem>
+        <RadioRow label={t('transparency.label')} description={t('transparency.description')} setting="reduceTransparency" options={systemOnOff} />
         <ToggleRow label={t('underline_links.label')} description={t('underline_links.description')} setting="underlineLinks" />
         <ToggleRow label={t('color_names.label')} description={t('color_names.description')} setting="showColorNames" />
         <ToggleRow label={t('cvd_palette.label')} description={t('cvd_palette.description')} setting="colorBlindPalette" />
-        <LinkRow label={t('theme_link.label')} description={t('theme_link.description')} button={t('theme_link.button')} onClick={() => goToSettings('appearance', 'theme')} />
-        <LinkRow label={tLinks('light_mode.label')} description={tLinks('light_mode.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'display')} />
+        <SettingsLinkRow label={t('theme_link.label')} description={t('theme_link.description')} button={t('theme_link.button')} onClick={() => goToSettings('appearance', 'theme')} />
+        <SettingsLinkRow label={tLinks('light_mode.label')} description={tLinks('light_mode.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'display')} />
       </SettingsSection>
 
       <SettingsSection id="motion" title={t('sections.motion')}>
-        <SettingItem label={t('reduce_motion.label')} description={t('reduce_motion.description')}>
-          {systemToggle('reduceMotion')}
-        </SettingItem>
-        <SettingItem label={t('pause_images.label')} description={t('pause_images.description')}>
-          {systemToggle('pauseAnimatedImages')}
-        </SettingItem>
+        <RadioRow label={t('reduce_motion.label')} description={t('reduce_motion.description')} setting="reduceMotion" options={systemOnOff} />
+        <RadioRow label={t('pause_images.label')} description={t('pause_images.description')} setting="pauseAnimatedImages" options={systemOnOff} />
       </SettingsSection>
 
       <SettingsSection id="keyboard" title={t('sections.keyboard')}>
@@ -353,16 +325,14 @@ export function AccessibilitySettings() {
       </SettingsSection>
 
       <SettingsSection id="pointer" title={t('sections.pointer')}>
-        <SettingItem label={t('large_targets.label')} description={t('large_targets.description')}>
-          {systemToggle('largeTargets')}
-        </SettingItem>
+        <RadioRow label={t('large_targets.label')} description={t('large_targets.description')} setting="largeTargets" options={systemOnOff} />
         <ToggleRow label={t('large_cursor.label')} description={t('large_cursor.description')} setting="largeCursor" />
         <ToggleRow label={t('open_on_hover.label')} description={t('open_on_hover.description')} setting="openOnHover" />
         <ToggleRow label={t('row_action_button.label')} description={t('row_action_button.description')} setting="showRowActionButton" />
         <ToggleRow label={t('native_scrollbars.label')} description={wordingFor({ app: tWords('scrollbars_app'), browser: t('native_scrollbars.description') })} setting="nativeScrollbars" />
-        <LinkRow label={t('row_actions_link.label')} description={t('row_actions_link.description')} button={t('row_actions_link.button')} onClick={() => goToSettings('message_list', 'actions')} />
+        <SettingsLinkRow label={t('row_actions_link.label')} description={t('row_actions_link.description')} button={t('row_actions_link.button')} onClick={() => goToSettings('message_list', 'actions')} />
         {calendarShown && (
-          <LinkRow label={tLinks('calendar.label')} description={tLinks('calendar.description')} button={tRoot('settings.tabs.calendar')} onClick={() => goToSettings('calendar')} />
+          <SettingsLinkRow label={tLinks('calendar.label')} description={tLinks('calendar.description')} button={tRoot('settings.tabs.calendar')} onClick={() => goToSettings('calendar')} />
         )}
       </SettingsSection>
 
@@ -449,8 +419,8 @@ export function AccessibilitySettings() {
           />
         </SettingItem>
         )}
-        <LinkRow label={tLinks('list.label')} description={tLinks('list.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'display')} />
-        <LinkRow label={tLinks('reading.label')} description={tLinks('reading.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'opening')} />
+        <SettingsLinkRow label={tLinks('list.label')} description={tLinks('list.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'display')} />
+        <SettingsLinkRow label={tLinks('reading.label')} description={tLinks('reading.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'opening')} />
       </SettingsSection>
 
       <SettingsSection id="timing" title={t('sections.timing')}>
@@ -470,8 +440,8 @@ export function AccessibilitySettings() {
         {!isSettingHidden('confirmArchive') && (
           <ToggleRow label={t('confirm_archive.label')} description={t('confirm_archive.description')} setting="confirmArchive" locked={isSettingLocked('confirmArchive')} />
         )}
-        <LinkRow label={t('send_warnings_link.label')} description={tLinks('send_warnings_description')} button={t('send_warnings_link.button')} onClick={() => goToSettings('composing', 'sending')} />
-        <LinkRow label={tLinks('bulk_delete.label')} description={tLinks('bulk_delete.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'delete')} />
+        <SettingsLinkRow label={t('send_warnings_link.label')} description={tLinks('send_warnings_description')} button={t('send_warnings_link.button')} onClick={() => goToSettings('composing', 'sending')} />
+        <SettingsLinkRow label={tLinks('bulk_delete.label')} description={tLinks('bulk_delete.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'delete')} />
       </SettingsSection>
 
       <SettingsSection id="alerts" title={t('sections.alerts')}>
@@ -487,8 +457,8 @@ export function AccessibilitySettings() {
           ]}
         />
         {/* The switch is on Notifications, next to quiet hours (settings-p3-6). */}
-        <LinkRow label={tWords('dnd_title')} description={wordingFor({ app: tWords('dnd_link_app'), browser: tWords('dnd_link_browser') })} button={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'pause')} />
-        <LinkRow label={tLinks('sounds.label')} description={wordingFor({ app: tWords('sounds_link_app'), browser: tLinks('sounds.description') })} button={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'sound')} />
+        <SettingsLinkRow label={tWords('dnd_title')} description={wordingFor({ app: tWords('dnd_link_app'), browser: tWords('dnd_link_browser') })} button={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'pause')} />
+        <SettingsLinkRow label={tLinks('sounds.label')} description={wordingFor({ app: tWords('sounds_link_app'), browser: tLinks('sounds.description') })} button={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'sound')} />
       </SettingsSection>
 
       <SettingsSection id="screen-readers" title={t('sections.screen_readers')}>

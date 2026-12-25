@@ -71,11 +71,6 @@ export class ZipWriter {
 
   constructor(private readonly sink: ZipSink, private readonly options: ZipWriterOptions = {}) {}
 
-  /** Bytes written so far. */
-  get bytesWritten(): number {
-    return this.offset;
-  }
-
   private async emit(bytes: Uint8Array): Promise<void> {
     if (bytes.length === 0) return;
     this.offset += bytes.length;

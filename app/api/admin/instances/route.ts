@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth } from '@/lib/admin/session';
-import { getStore, replicaId } from '@/lib/shared-store';
+import { getStore } from '@/lib/shared-store';
 
 /** Instances that checked in this recently count as running. */
 const RECENT_MS = 60_000;
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const { mode, location } = store.status();
   const headers = { 'Cache-Control': 'no-store' };
   if (mode === 'local') {
-    return NextResponse.json({ mode, location, instances: 1, replica: null }, { headers });
+    return NextResponse.json({ mode, location, instances: 1 }, { headers });
   }
   try {
     const replicas = await store.replicas.recent(RECENT_MS);
@@ -27,12 +27,8 @@ export async function GET(request: NextRequest) {
       mode,
       location,
       instances: replicas.length,
-      replica: replicaId(),
-      replicas: replicas
-        .map((r) => ({ id: r.id, version: r.version, startedAt: r.startedAt, lastSeenAt: r.lastSeenAt }))
-        .sort((a, b) => a.id.localeCompare(b.id)),
     }, { headers });
   } catch {
-    return NextResponse.json({ mode, location, instances: null, replica: replicaId(), error: 'unavailable' }, { headers });
+    return NextResponse.json({ mode, location, instances: null, error: 'unavailable' }, { headers });
   }
 }

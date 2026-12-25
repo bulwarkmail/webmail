@@ -157,7 +157,7 @@ describe('the first start of this version', () => {
 
   it('does nothing with a read-only config, and leaves the marker unwritten', async () => {
     installedWithoutSignatures();
-    await (await modules()).signing.getPublicKeyBase64();
+    await (await modules()).signing.getPublicKeyDocument();
     vi.stubEnv('ADMIN_CONFIG_READONLY', 'true');
     const { backfill } = await modules();
 
@@ -581,23 +581,22 @@ describe('the pass at start with a shared store', () => {
     expect(await store.kv.get('plugin-signature-backfill')).not.toBeNull();
   });
 
-  // The pause before the second try holds no process open, and a shutdown ends it.
-  it('waits for the second try on a timer that keeps no process alive, and drops it at shutdown', async () => {
+  // The pause before the second try holds no process open.
+  it('waits for the second try on a timer that keeps no process alive', async () => {
     await store.leases.acquire('extension-registry-plugins', 'other-replica', 60_000);
     const { backfill } = await shortWait();
     const unref = vi.fn();
     const realSetTimeout = globalThis.setTimeout;
     vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
       const timer = realSetTimeout(fn, ms);
-      if (ms === 60_000) { const realUnref = timer.unref.bind(timer); unref.mockImplementation(realUnref); timer.unref = unref as never; }
+      if (ms === 300) { const realUnref = timer.unref.bind(timer); unref.mockImplementation(realUnref); timer.unref = unref as never; }
       return timer;
     }) as typeof setTimeout);
-    const pass = backfill.signInstalledBundles();
+    const pass = backfill.signInstalledBundles({ retryAfterMs: 300 });
     await vi.waitFor(() => expect(unref).toHaveBeenCalled());
     vi.mocked(globalThis.setTimeout).mockRestore();
-    backfill.cancelSigningRetry();
-    expect(await pass).toBeNull();
-    expect(await store.kv.get('plugin-signature-backfill')).toBeNull();
+    await store.leases.release('extension-registry-plugins', 'other-replica');
+    await pass;
   });
 
   it('says the registry was busy, not that the store is down, when it stays held', async () => {

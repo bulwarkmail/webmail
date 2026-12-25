@@ -5,7 +5,7 @@ import type { ImportDedupe } from "./dedupe";
 import { isNetworkFailure } from "@/lib/jmap/core/interceptor";
 import { holdLock } from "./locks";
 import { emlSource, importedKeywords, maildirSource, mboxSource, zipSource, type ImportFormat, type ImportItem, type ItemSource, type MaildirFile, type SkipReason, type SourceOptions } from "./sources";
-import { errorMessage } from "@/lib/error-message";
+import { errorMessage, isAbort } from "@/lib/error-message";
 
 /**
  * One engine for every mail import (EML, ZIP, mbox, PST): it reads messages
@@ -109,10 +109,6 @@ export class ImportCancelled extends Error {
     super("Import cancelled");
     this.name = "AbortError";
   }
-}
-
-function isAbort(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === "AbortError";
 }
 
 /** The client knows it can't reach the server right now. That passes: it says nothing about the message. */
@@ -392,7 +388,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
       if (savedAs[i] === state) return Promise.resolve();
       savedAs[i] = state;
       return writeCheckpoint({
-        key: keys[i], scope: options.scope, fileName: options.files[i].file.name,
+        key: keys[i], scope: options.scope,
         done: m.value, ahead: m.beyond, imported: importedPerFile[i], updatedAt: now(),
       });
     }));

@@ -34,12 +34,7 @@ import { cssUrl, MAX_BLUR, MAX_DIM, usableBackgroundUrl } from '@/lib/login-back
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { checkThemeFonts, themeFontRows, themeFontsFromRows, type ThemeFontRow } from '@/lib/theme-fonts';
 import { ThemeFontsEditor } from '@/components/admin/theme-fonts-editor';
-
-interface ConfigEntry {
-  value?: unknown;
-  source: 'admin' | 'env' | 'default';
-  hasValue?: boolean;
-}
+import type { ConfigEntry } from './use-config-editor';
 
 // The fields' names and descriptions are catalog keys in admin.branding.
 const IMAGE_FIELDS = [
@@ -196,7 +191,6 @@ export function BrandingPage() {
 
   function handleFontsChange(rows: ThemeFontRow[]) {
     setFontDraft(sameConfigValue(themeFontsFromRows(rows), themeFontsFromRows(savedFontRows)) && rows.length === savedFontRows.length ? null : rows);
-    setMessage(null);
   }
 
   // Drop selection if the host disappeared from the config (e.g. concurrent edit).
@@ -230,7 +224,6 @@ export function BrandingPage() {
       ? entryValue(selectedEntry(), key)
       : config[key]?.value;
     setEdits(prev => withEdit(prev, key, value, saved));
-    setMessage(null);
   }
 
   function currentValue(key: string): string {
@@ -312,7 +305,6 @@ export function BrandingPage() {
       }
     }
     setSaving(true);
-    setMessage(null);
 
     const payload = selectedHost
       ? { domainBranding: buildUpdatedDomainBranding(edits) }
@@ -350,7 +342,6 @@ export function BrandingPage() {
       return;
     }
     setUploading(slot);
-    setMessage(null);
 
     const formData = new FormData();
     formData.append('file', file);
@@ -384,8 +375,6 @@ export function BrandingPage() {
   }
 
   async function handleDeleteUpload(slot: string) {
-    setMessage(null);
-
     const body: { slot: string; host?: string } = { slot };
     if (selectedHost) body.host = selectedHost;
 
@@ -521,7 +510,6 @@ export function BrandingPage() {
       setSelectedHost(host);
       setEdits({});
       setFontDraft(null);
-      setMessage(null);
     }, 'branding');
   }
 

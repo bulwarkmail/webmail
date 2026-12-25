@@ -558,14 +558,6 @@ export function restrictThemeSelectors(css: string): { css: string; warnings: st
   return { css: filtered, warnings };
 }
 
-/**
- * Validate that theme CSS only targets :root and .dark selectors.
- * Returns a warning for every rule restrictThemeSelectors() would drop.
- */
-export function validateThemeSelectors(css: string): string[] {
-  return restrictThemeSelectors(css).warnings;
-}
-
 interface ThemeCache {
   v: 1;
   css?: string;
@@ -719,36 +711,4 @@ export function sanitizeSkinCSS(css: string): { css: string; warnings: string[] 
     return { css: '', warnings: [...warnings, `Skin: removed the stylesheet: ${UNREADABLE}`] };
   }
   return { css: cleaned, warnings };
-}
-
-/**
- * Check if a theme CSS string is valid and safe.
- */
-export function validateThemeCSSSafety(css: string): { valid: boolean; errors: string[] } {
-  const errors: string[] = [];
-
-  if (!css.trim()) {
-    errors.push('Theme CSS is empty');
-    return { valid: false, errors };
-  }
-
-  // Check the sheet as the browser reads it, so escapes hide nothing.
-  const read = readStylesheet(css);
-  if (!read) {
-    errors.push('Theme CSS could not be read cleanly (an unterminated comment, string, url or block, or a broken escape)');
-    return { valid: false, errors };
-  }
-  for (const pattern of DISALLOWED_CSS_PATTERNS) {
-    if (pattern.test(read.text)) {
-      errors.push(`Contains disallowed pattern: ${pattern.source}`);
-    }
-  }
-  errors.push(...restrictThemeSelectors(read.text).warnings);
-
-  // Check the CSS actually sets some variables
-  if (!css.includes('--color-')) {
-    errors.push('Theme CSS should set at least one --color-* variable');
-  }
-
-  return { valid: errors.length === 0, errors };
 }

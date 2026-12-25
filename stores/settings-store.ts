@@ -241,11 +241,6 @@ export const useSettingsStore = create<SettingsState>()(
         get().updateSetting('folderIcons', { ...get().folderIcons, [mailboxId]: icon });
       },
 
-      removeFolderIcon: (mailboxId: string) => {
-        const { [mailboxId]: _, ...rest } = get().folderIcons;
-        get().updateSetting('folderIcons', rest);
-      },
-
       // Shared-calendar color override methods
       setSharedCalendarColor: (key: string, color: string) => {
         get().updateSetting('sharedCalendarColors', { ...get().sharedCalendarColors, [key]: color });
@@ -311,10 +306,6 @@ export const useSettingsStore = create<SettingsState>()(
 
       reorderKeywords: (keywords: KeywordDefinition[]) => {
         set((state) => ({ emailKeywords: keywords, ...emailKeywordsChosenPatch(state) }));
-      },
-
-      getKeywordById: (id: string) => {
-        return get().emailKeywords.find(k => k.id === id);
       },
 
       // Sidebar Apps methods

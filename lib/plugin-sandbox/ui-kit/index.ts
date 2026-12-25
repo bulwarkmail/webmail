@@ -1,7 +1,6 @@
 // `@plugin-host/ui`: the module plugins require for the app's controls.
 // See components.tsx. Adding an export is a plugin API change: list it in
-// KIT_EXPORTS below (the plugins repo's docs and fake API read that list)
-// and in names.ts.
+// names.ts (the plugins repo's docs and fake API read that list).
 
 import * as components from './components';
 import * as parts from './parts';
@@ -35,5 +34,3 @@ export const pluginUiKit = Object.freeze({
   useSlotProps,
   KIT_VERSION,
 });
-
-export const KIT_EXPORTS = Object.freeze(Object.keys(pluginUiKit).sort());

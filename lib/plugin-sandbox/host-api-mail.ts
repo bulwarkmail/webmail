@@ -183,11 +183,6 @@ export async function doEmailSearch(options: unknown): Promise<EmailSummary[]> {
 
 // ─── Bytes ────────────────────────────────────────────────────
 
-/** Every attachment part of a message, nested ones included. */
-function attachmentParts(email: Email): NonNullable<Email['attachments']> {
-  return email.attachments ?? [];
-}
-
 function tooBig(method: string): Error {
   return new Error(`${method}: it is larger than ${MAX_PLUGIN_FETCH_BYTES} bytes`);
 }
@@ -213,7 +208,7 @@ export async function doEmailGetAttachment(emailIdArg: unknown, blobIdArg: unkno
   const accountId = accountArg === undefined ? undefined : await sourceAccount(client, emailId, method, accountArg);
   const email = accountId === null ? null : await loadEmail(client, emailId, accountId, accountArg !== undefined);
   if (!email) throw new Error(`${method}: no message with id "${emailId}"`);
-  const part = attachmentParts(email).find((a) => a.blobId === blobId);
+  const part = email.attachments?.find((a) => a.blobId === blobId);
   if (!part) throw new Error(`${method}: that blob is not an attachment of this message`);
   if (part.size > MAX_PLUGIN_FETCH_BYTES) throw tooBig(method);
   const data = await client.fetchBlobArrayBuffer(blobId, part.name || undefined, part.type || undefined, ...(accountId ? [accountId] : []));

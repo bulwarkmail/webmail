@@ -264,7 +264,7 @@ export type DeepPartial<T> = {
 };
 
 const MAX_TEXT = 64 * 1024;
-const MAX_LIBRARY = 200;
+export const MAX_LIBRARY = 200;
 export const MAX_DOMAINS = 500;
 const MAX_OFFLINE_DAYS = 3650;
 const MAX_OFFLINE_MB = 1024 * 1024;

@@ -4,7 +4,7 @@ import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  getPublicKeyBase64,
+  getPublicKeyDocument,
   invalidatePluginSigningCache,
   signBytes,
   signPrivilegedFrameBundle,
@@ -70,7 +70,7 @@ describe('plugin signing key storage', () => {
     vi.stubEnv('ADMIN_CONFIG_DIR', configDir);
 
     const expected = createPublicKey(pem).export({ type: 'spki', format: 'der' }) as Buffer;
-    await expect(getPublicKeyBase64()).resolves.toBe(expected.subarray(-32).toString('base64'));
+    expect((await getPublicKeyDocument()).publicKey).toBe(expected.subarray(-32).toString('base64'));
   });
 
   it('reports a missing external key without falling back to generation', async () => {

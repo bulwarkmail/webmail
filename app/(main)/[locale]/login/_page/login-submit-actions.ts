@@ -10,7 +10,8 @@ import { getDesktopBridge, forgetDesktopServer } from "@/lib/desktop/bridge";
 import { warmMailView } from "@/hooks/use-prefetch-mail-view";
 import { hasRedirectAfterLogin, takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
 import { endSignInHold } from "@/lib/sign-in-hold";
-import { LITE_OAUTH_AVAILABLE, liteDiscoverOAuth } from "@/lib/auth/lite-oauth";
+import { liteDiscoverOAuth } from "@/lib/auth/lite-oauth";
+import { IS_LITE_STALWART } from "@/lib/lite";
 import type { LoginSuggestionActions } from "./login-suggestion-actions";
 import type { LoginProviderActions } from "./login-provider-actions";
 import type { LoginPage } from "./use-login-page";
@@ -116,7 +117,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     // provider has no password Stalwart could check. Asked again here (cached)
     // because Enter can beat the debounced lookup; a name without a domain is
     // always Stalwart's own.
-    if (LITE_OAUTH_AVAILABLE && formData.username.includes("@")) {
+    if (IS_LITE_STALWART && formData.username.includes("@")) {
       const discovery = await liteDiscoverOAuth(effectiveServerUrl, formData.username);
       if (discovery?.external) {
         await startLiteOAuth(effectiveServerUrl);

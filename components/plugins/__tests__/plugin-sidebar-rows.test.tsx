@@ -141,12 +141,12 @@ describe('sidebar section rows', () => {
     await expect(dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: 'no' }])).rejects.toThrow(/rows must be a list/);
     const many = { rows: Array.from({ length: 80 }, (_, i) => ({ id: `r${i}`, label: 'x'.repeat(300) })), actions: [{ id: 'r1', label: 'clash', icon: 'x' }] };
     await dispatchApiCall(p, 'ui.setSidebarSection', [many]);
-    const kept = sections.sidebarSectionOf('x')!;
+    const kept = sections.sidebarSections().find((s) => s.pluginId === 'x')!;
     expect(kept.rows).toHaveLength(sections.MAX_SIDEBAR_ROWS);
     expect(kept.rows[0].label.length).toBeLessThanOrEqual(80);
     expect(kept.actions).toHaveLength(0);
     registry.deregister('x');
-    expect(sections.sidebarSectionOf('x')).toBeUndefined();
+    expect(sections.sidebarSections().find((s) => s.pluginId === 'x')).toBeUndefined();
   });
 });
 
@@ -159,7 +159,7 @@ describe('sidebar rows given in activate()', () => {
       activate(p);
       sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
       registry.deregister('agenda5');
-      expect(sections.sidebarSectionOf('agenda5')).toBeUndefined();
+      expect(sections.sidebarSections().find((s) => s.pluginId === 'agenda5')).toBeUndefined();
     } finally {
       setKnownPlugins([]);
     }
@@ -173,10 +173,10 @@ describe('sidebar rows given in activate()', () => {
       // activate() runs before the host lists the plugin as running.
       sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
       activate(plugin('other'));
-      expect(sections.sidebarSectionOf('agenda4')).toBeTruthy();
+      expect(sections.sidebarSections().find((s) => s.pluginId === 'agenda4')).toBeTruthy();
       activate(p);
       registry.deregister('agenda4');
-      expect(sections.sidebarSectionOf('agenda4')).toBeUndefined();
+      expect(sections.sidebarSections().find((s) => s.pluginId === 'agenda4')).toBeUndefined();
     } finally {
       setKnownPlugins([]);
     }

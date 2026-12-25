@@ -66,9 +66,7 @@ export async function GET(
       .png()
       .toBuffer();
 
-    const ab = new ArrayBuffer(resized.byteLength);
-    new Uint8Array(ab).set(resized);
-    return new Blob([ab], { type: 'image/png' });
+    return new Blob([new Uint8Array(resized)], { type: 'image/png' });
   });
 
   try {

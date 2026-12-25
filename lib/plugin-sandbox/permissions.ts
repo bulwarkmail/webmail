@@ -56,10 +56,6 @@ export function userGrantsKey(plugin: InstalledPlugin): string {
 // so registering one is as much an API call as `email.get` and is gated the
 // same way. A hook missing from the catalogue is refused.
 
-export function hookPermission(hookName: string): Permission | null {
-  return hookSpec(hookName)?.permission ?? null;
-}
-
 export function mayRegisterHook(plugin: InstalledPlugin, hookName: string): boolean {
   const spec = hookSpec(hookName);
   if (!spec) return false;

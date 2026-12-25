@@ -117,8 +117,9 @@ export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string |
   return (
     <ContextMenuSubMenu icon={ArrowUpDown} label={t("title")} disabled={locked || (scopeFixed && pickNeedsScope)} testId="mail-sort">
       {SORT_CHOICES.filter((choice) => keywordSort || !("keyword" in choice)).map((choice) => (
-        <SortItem
+        <ContextMenuCheckItem
           key={choice.key}
+          kind="radio"
           label={t(choice.key)}
           checked={current === choice.key}
           testId={`mail-sort-${choice.key}`}
@@ -131,7 +132,7 @@ export function MailSortSubMenu({ folderRole, onPicked }: { folderRole: string |
       {current === null && (
         <>
           <ContextMenuSeparator />
-          <SortItem label={t("custom")} checked onClick={onPicked} />
+          <ContextMenuCheckItem kind="radio" label={t("custom")} checked onClick={onPicked} />
         </>
       )}
     </ContextMenuSubMenu>
@@ -201,11 +202,6 @@ export function MailViewItems({ onPicked }: { onPicked: () => void }) {
   );
 }
 
-/** A checkable entry of the Sort menu, as in Files'. */
-function SortItem({ label, checked, onClick, testId }: { label: string; checked: boolean; onClick: () => void; testId?: string }) {
-  return <ContextMenuCheckItem kind="radio" label={label} checked={checked} onClick={onClick} testId={testId} />;
-}
-
 /**
  * The list header's ⋮: Refresh, Sort, Group by date and what the Mountain View list ⋮
  * offers for the folder (MAIL-29). On the phone the folder entries sit in
@@ -219,7 +215,6 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   onMarkAllFoldersRead,
   onEmptyFolder,
   disabled,
-  className,
   pluginActions,
   viewItems,
   icon: Icon = MoreVertical,
@@ -241,7 +236,6 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   /** Only where emptying is the usual thing to do: Spam and Trash. */
   onEmptyFolder?: () => void;
   disabled?: boolean;
-  className?: string;
 }) {
   const t = useTranslations("email_list");
   const menu = useContextMenu<null>();
@@ -254,7 +248,6 @@ export const MailFolderMenu = memo(function MailFolderMenu({
         aria-expanded={menu.contextMenu.isOpen}
         disabled={disabled}
         active={menu.contextMenu.isOpen}
-        className={className}
         data-testid="mail-folder-menu"
         data-list-header-options=""
         onMouseDown={(e) => { if (menu.contextMenu.isOpen) e.stopPropagation(); }}

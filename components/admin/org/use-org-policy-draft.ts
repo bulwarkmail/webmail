@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { create } from 'zustand';
-import type { FeatureGates, SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
+import type { SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import {
   DEFAULT_ORGANISATION_POLICY,
@@ -102,8 +102,7 @@ export function useOrgPolicyDraft(dirtyId: string) {
       change(draft);
       return draft;
     });
-    setMessage(null);
-  }, [setMessage]);
+  }, []);
 
   const updateScope = useCallback((id: string, change: (scope: PolicyScope) => void) => {
     update((draft) => {
@@ -174,25 +173,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
     });
   }
 
-  function feature(key: keyof FeatureGates): OrgValue<boolean> {
-    const everyone = policy?.features[key] ?? DEFAULT_POLICY.features[key];
-    if (!scope) return { value: everyone, own: true, everyone };
-    const override = scope.policy.features?.[key];
-    return override === undefined ? { value: everyone, own: false, everyone } : { value: override, own: true, everyone };
-  }
-
-  function setFeature(key: keyof FeatureGates, value: boolean | undefined) {
-    if (!scope) {
-      update((draft) => { draft.features[key] = value ?? DEFAULT_POLICY.features[key]; });
-      return;
-    }
-    updateScope(scope.id, (s) => {
-      const features = (s.policy.features ??= {});
-      if (value === undefined) delete features[key];
-      else features[key] = value;
-    });
-  }
-
   async function save() {
     if (!policy || !saved) return;
     // The draft still has the last date that could be read, not what the field shows.
@@ -203,7 +183,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
       return;
     }
     setSaving(true);
-    setMessage(null);
     try {
       const res = await apiFetch('/api/admin/policy', {
         method: 'PUT',
@@ -230,7 +209,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
 
   function discard() {
     if (saved) setPolicy(clone(saved));
-    setMessage(null);
   }
 
   return {
@@ -249,8 +227,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
     clearOrgValue,
     restriction,
     setRestriction,
-    feature,
-    setFeature,
     dirty,
     saving,
     save,

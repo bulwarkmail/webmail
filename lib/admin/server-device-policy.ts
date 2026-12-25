@@ -13,7 +13,7 @@
 
 import { createHash } from 'node:crypto';
 import { configManager } from './config-manager';
-import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
+import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from './organisation-policy';
 import { resolvePolicy, type PolicySubject } from './policy-scopes';
 import type { SettingsPolicy } from './types';
 import { reportedAddress } from '@/lib/auth/account-address';
@@ -85,9 +85,6 @@ export function strictestOfAllScopes(policy: SettingsPolicy): ServerDevicePolicy
   return out;
 }
 
-/** For a gate that can't even read the policy. */
-export { ALL_DEVICE_LIMITS };
-
 /**
  * The device policy that applies to this login. When its session can't be
  * read (a server error, an expired token in an old office editor link),
@@ -122,9 +119,4 @@ export function wopiDeviceInfo(devices: ServerDevicePolicy, username: string, no
   }
   if (devices.watermark) out.WatermarkText = `${username} · ${now.toISOString().slice(0, 10)}`;
   return out;
-}
-
-/** For tests. */
-export function clearServerDeviceSubjects(): void {
-  cache().clear();
 }

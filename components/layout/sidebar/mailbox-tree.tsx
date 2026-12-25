@@ -10,8 +10,6 @@ import { MailboxNode } from "@/lib/mailbox-tree";
 import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
 import { siblingLabels } from "@/lib/plugin-mailbox-labels";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import {
-} from "@/lib/keyword-nesting";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";

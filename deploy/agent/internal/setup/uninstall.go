@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
@@ -26,7 +27,6 @@ type UninstallResult struct {
 // UninstallPlan is what uninstall removes and keeps.
 type UninstallPlan struct {
 	Install *layout.Install
-	Record  SetupRecord
 	Purge   bool
 }
 
@@ -100,7 +100,7 @@ func UninstallMain(env Env, args []string) int {
 	}
 	res.Notes = o.notes
 	if opts.JSON {
-		writeJSON(env.Stdout, map[string]any{"ok": true, "data": res})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": true, "data": res})
 	}
 	return 0
 }
@@ -117,7 +117,6 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 		return nil, fail("read install.json", err, "Fix /etc/bulwark/install.json and run uninstall again.")
 	}
 	rec, _ := LoadSetupRecord(filepath.Join(p.EtcDir(), "setup.json"))
-	plan.Record = rec
 	var current *state.Deployment
 	if st, err := state.Open(p.StateFile()); err == nil {
 		current = st.Get().Current
@@ -212,9 +211,7 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 			res.Removed = append(res.Removed, v)
 		}
 		o.ok("deleted the data volumes, the backups and /etc/bulwark")
-		for _, b := range plan.Binds() {
-			res.KeptPaths = append(res.KeptPaths, b)
-		}
+		res.KeptPaths = plan.Binds()
 		if len(res.KeptPaths) > 0 {
 			o.note("the host directories %s were left in place; remove them yourself if you don't need them", strings.Join(res.KeptPaths, ", "))
 		}

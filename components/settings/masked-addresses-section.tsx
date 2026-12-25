@@ -216,8 +216,7 @@ export function MaskedAddressesSection() {
   return <>
     <SettingsSection id="masked-addresses" title={t('title')} description={t('intro')}>
       <div className="space-y-4">
-        {current.status === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('loading')}</p>}
-        {current.status !== 'ready' && current.status !== 'loading' &&
+        {current.status !== 'ready' &&
           <p role="status" className="text-sm text-muted-foreground">{t(current.status === 'error' ? 'load_failed' : current.status)}</p>}
         {current.status === 'ready' && <>
           <p className="text-xs text-muted-foreground">{t('count', { count: current.addresses.length })}</p>
@@ -269,7 +268,7 @@ export function MaskedAddressesSection() {
           </form>
         </>}
         {notice && <p role="status" className="text-sm text-muted-foreground">{t(notice)}</p>}
-        {current.status !== 'loading' && current.status !== 'unavailable' &&
+        {current.status !== 'unavailable' &&
           <Button size="sm" variant="outline" disabled={busy} onClick={() => { void refresh(); }}>{t('refresh')}</Button>}
       </div>
     </SettingsSection>

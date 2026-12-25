@@ -1369,7 +1369,6 @@
     "file_in_reply_elsewhere": "Originál presunutý do {folder}. Odpoveď zostáva v Odoslaných, pretože odišla z iného účtu.",
     "validation": {
       "recipient_required": "Pridajte príjemcu na odoslanie",
-      "body_required": "Napíšte správu alebo priložte súbor",
       "invalid_recipients": "Neodoslané - skontrolujte tieto adresy: {addresses}",
       "attachments_uploading": "Prílohy sa stále nahrávajú - odošle sa hneď po ich dokončení",
       "attachment_upload_failed": "Neodoslané - prílohu sa nepodarilo nahrať. Odstráňte ju a skúste to znova."
@@ -4678,7 +4677,6 @@
     "badge": {
       "sent_via": "cez",
       "sub_address_tag": "Odoslané pomocou podadresy: {tag}",
-      "identity_name": "Odoslané pomocou identity: {name}",
       "identity_short": "cez {name}",
       "subaddress_tag": "+{tag}"
     }

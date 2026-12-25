@@ -4,7 +4,7 @@ import type { EmailAddress, Mailbox } from '@/lib/jmap/types';
 import { shownSenderName } from '@/lib/sender-name';
 import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isSpamBypassedStatus } from './quick-rules';
-import { retroProperties, ruleMatches, toRetroMessage } from './retroactive';
+import { retroProperties, ruleMatches, TEXT_COMPARATORS, toRetroMessage } from './retroactive';
 import { sizeInBytes } from './rule-editor-model';
 
 export interface RulePreviewItem {
@@ -61,9 +61,6 @@ export const PREVIEW_SCAN = 1000;
 export const PREVIEW_SHOWN = 50;
 /** Folders whose mail is never previewed or sorted: it was not received, or is on its way out. */
 export const NOT_RECEIVED = new Set(['trash', 'junk', 'sent', 'drafts']);
-const HEADER_COMPARATORS = new Set<FilterCondition['comparator']>([
-  'contains', 'not_contains', 'is', 'not_is', 'starts_with', 'ends_with', 'matches', 'address_is', 'domain_is',
-]);
 const WORD_SEARCH = new Set<FilterCondition['comparator']>(['contains', 'is', 'starts_with', 'ends_with']);
 const EXACT_SEARCH = new Set<FilterCondition['comparator']>(['address_is', 'domain_is']);
 const SEARCH_FIELD: Partial<Record<FilterCondition['field'], string>> = {
@@ -109,7 +106,7 @@ function planCondition(condition: FilterCondition): Planned | null {
     const positive = anyOf(list.map((v) => ({ body: v })));
     return { kind: 'server', filter: comparator === 'not_contains' ? { operator: 'NOT', conditions: [positive] } : positive };
   }
-  if (!HEADER_COMPARATORS.has(comparator)) return null;
+  if (!TEXT_COMPARATORS.has(comparator)) return null;
   if (field === 'header' && !condition.headerName?.trim()) return null;
   const searchField = SEARCH_FIELD[field];
   const list = values(condition);

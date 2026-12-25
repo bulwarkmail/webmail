@@ -32,6 +32,7 @@
  */
 
 import { NOTE_KEYWORD } from './hidden-folders';
+import { isAssigneeId } from './keywords';
 
 export type NoteKind = 'note' | 'assigned' | 'unassigned' | 'done' | 'reopened' | 'member';
 export const NOTE_KINDS: readonly NoteKind[] = ['note', 'assigned', 'unassigned', 'done', 'reopened', 'member'];
@@ -187,7 +188,7 @@ function str(value: unknown): string | null {
 export function parseMentions(value: unknown): string[] {
   const raw = str(value);
   if (!raw) return [];
-  return [...new Set(raw.split(/[\s,]+/).map((id) => id.trim().toLowerCase()).filter((id) => /^[a-z0-9][a-z0-9_.-]{0,100}$/.test(id)))];
+  return [...new Set(raw.split(/[\s,]+/).map((id) => id.toLowerCase()).filter(isAssigneeId))];
 }
 
 /**

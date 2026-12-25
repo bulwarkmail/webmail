@@ -108,21 +108,21 @@ describe('resolveZone', () => {
   const at = utc('2026-06-04T09:44:00Z');
 
   it('accepts a named zone that agrees with the offset', () => {
-    expect(resolveZone({ named: { zone: 'Europe/Berlin', source: 'country' }, offsetMinutes: 120, utcMs: at }))
-      .toEqual({ zone: 'Europe/Berlin', source: 'country' });
+    expect(resolveZone({ named: { zone: 'Europe/Berlin' }, offsetMinutes: 120, utcMs: at }))
+      .toEqual({ zone: 'Europe/Berlin' });
   });
 
   it('reports a mismatch when table and mail disagree', () => {
-    expect(resolveZone({ named: { zone: 'Europe/Berlin', source: 'airport' }, offsetMinutes: 60, utcMs: at })).toBe('mismatch');
+    expect(resolveZone({ named: { zone: 'Europe/Berlin' }, offsetMinutes: 60, utcMs: at })).toBe('mismatch');
   });
 
   it('falls back to a fixed offset, then to UTC, without a named zone', () => {
-    expect(resolveZone({ offsetMinutes: -480, utcMs: at })).toEqual({ zone: 'Etc/GMT+8', source: 'offset' });
-    expect(resolveZone({ offsetMinutes: 330, utcMs: at })).toEqual({ zone: 'Etc/UTC', source: 'utc' });
+    expect(resolveZone({ offsetMinutes: -480, utcMs: at })).toEqual({ zone: 'Etc/GMT+8' });
+    expect(resolveZone({ offsetMinutes: 330, utcMs: at })).toEqual({ zone: 'Etc/UTC' });
   });
 
   it('reads a time without offset in the named zone, or leaves it floating', () => {
-    expect(resolveZone({ named: { zone: 'Asia/Tokyo', source: 'airport' } })).toEqual({ zone: 'Asia/Tokyo', source: 'airport' });
-    expect(resolveZone({})).toEqual({ zone: null, source: 'floating' });
+    expect(resolveZone({ named: { zone: 'Asia/Tokyo' } })).toEqual({ zone: 'Asia/Tokyo' });
+    expect(resolveZone({})).toEqual({ zone: null });
   });
 });

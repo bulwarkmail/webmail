@@ -51,7 +51,7 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
     emptyContextMenuRef, handleHoverLeave } = page.details;
   const { handleEditFromDetail } = page.dismissal;
   const { writableCalendars, closeQuickCreate, handleQuickCreateMoreOptions, handleQuickCreateSave } = page.create;
-  const { handleDeleteFromDetail, handleDuplicateFromDetail, handleSaveNoteFromDetail,
+  const { handleDeleteFromDetail, handleSaveNoteFromDetail,
     handleDuplicateContextMenu, forwardInvitation, handleExportICS, handleCopyTitle,
     handleCopyMeetingLink, handleDeleteContextMenu, copyTargetsOf, handleCopyToAccount,
     copyToCalendarEvent, setCopyToCalendarEvent, handleCopyToCalendar, handleRsvpFromDetail } = page.actions;
@@ -104,7 +104,6 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
 
       {copyToCalendarEvent && (
         <CopyToCalendarDialog
-          isOpen
           calendars={writableCalendars}
           onClose={() => { setCopyToCalendarEvent(null); setCopyAnchor(null); }}
           onCopy={(calendar) => { void handleCopyToCalendar(copyToCalendarEvent, calendar); }}
@@ -167,7 +166,6 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
           anchorRect={detailAnchorRect}
           onEdit={handleEditFromDetail}
           onDelete={handleDeleteFromDetail}
-          onDuplicate={handleDuplicateFromDetail}
           onMore={handleMoreFromDetail}
           onPrint={printOff ? undefined : () => { void requestPrint({ kind: "calendar-event", event: detailEvent }); }}
           onClose={closeDetail}

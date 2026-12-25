@@ -166,10 +166,6 @@ export class DemoSubmission extends DemoDomain {
     return { ...this.data.self };
   }
 
-  async sendImipReply(): Promise<void> { /* no-op in demo */ }
-  async sendImipInvitation(): Promise<void> { /* no-op in demo */ }
-  async sendImipCancellation(): Promise<void> { /* no-op in demo */ }
-
   // ── S/MIME raw-email helpers ──────────────────────────────────
 
   async importRawEmail(): Promise<string> { return generateDemoId('email'); }

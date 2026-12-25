@@ -8,7 +8,7 @@ import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-det
 import { bearerIdentity } from '@/lib/auth/bearer-identity';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { scopesVisibleTo } from '@/lib/admin/policy-scopes';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { stripFeedUrls } from '@/lib/admin/company-feeds';
 import { SnapshotTooLarge } from '@/lib/admin/policy-history';
 import { validProtectionLists } from '@/lib/org/data-protection';
@@ -227,7 +227,7 @@ export async function PUT(request: NextRequest) {
     const saved = completePolicy(policy);
     return NextResponse.json({ ok: true, policy: { ...saved, scopes: saved.scopes ?? [] } }, { headers: { ETag: policyETag(version) } });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Policy update error', error);
   }

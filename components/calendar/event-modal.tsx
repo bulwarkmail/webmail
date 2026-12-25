@@ -254,10 +254,6 @@ export function EventModal(input: EventModalProps) {
         {/* Content */}
         <EventSummaryContent form={form} event={event} />
 
-        {/* RSVP:
-          The viewer owes a reply but may also edit their own copy,
-          so the rsvp-only branch above does not apply to this event.
-        */}
         {onRsvp && (
           <AnswerBars
             view={answerView}

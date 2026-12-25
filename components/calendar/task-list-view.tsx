@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useCallback, useId, useState } from "react";
+import { useMemo, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore, isSameDay } from "date-fns";
 import {
@@ -74,7 +74,6 @@ interface TaskListViewProps extends TaskMenuActions {
   tasks: CalendarTask[];
   calendars: Calendar[];
   filter: TaskViewFilter;
-  selectedTaskId?: string | null;
   /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
   onQuickCreate?: (title: string, due: string | null) => void;
 }
@@ -303,7 +302,6 @@ export function TaskListView({
   filter,
   onSelectTask,
   onToggleComplete,
-  selectedTaskId,
   onQuickCreate,
   onDeleteTask,
   onSetDue,
@@ -325,11 +323,6 @@ export function TaskListView({
   );
   // Subtasks right under their parent (#1048).
   const rows = useMemo(() => nestTasks(filteredTasks), [filteredTasks]);
-
-  const handleToggle = useCallback((e: React.MouseEvent, task: CalendarTask) => {
-    e.stopPropagation();
-    onToggleComplete(task);
-  }, [onToggleComplete]);
 
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(tasks, { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask });
 
@@ -375,12 +368,11 @@ export function TaskListView({
               className={cn(
                 "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
                 DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)],
-                selectedTaskId === task.id && "bg-muted",
               )}
             >
               {/* Checkbox */}
               <button
-                onClick={(e) => handleToggle(e, task)}
+                onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
                 className={cn(
                   "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
                   isCompleted

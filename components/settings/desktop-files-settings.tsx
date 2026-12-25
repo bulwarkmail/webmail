@@ -35,10 +35,6 @@ import { SettingItem, SettingsSection, Select, ToggleSwitch } from "./settings-s
 /** The account the page shows (files-p3-20): the one on screen unless the user picked another. */
 const ViewedAccount = createContext<string | null>(null);
 
-function useViewedAccount(): string | null {
-  return useContext(ViewedAccount);
-}
-
 export function DesktopFilesSettings() {
   const available = useFilesSyncStore((s) => s.available);
   const drive = useFilesSyncStore((s) => s.drive);
@@ -174,7 +170,7 @@ function DriveSection({ drive }: { drive: FilesDriveState }) {
   const setStartAtLogin = (on: boolean) => {
     void getDesktopBridge()?.os?.setSettings({ startAtLogin: on }).catch(() => null);
   };
-  const account = useViewedAccount();
+  const account = useContext(ViewedAccount);
   const roots = useFilesSyncStore((s) => s.roots);
   const status = useFilesSyncStore((s) => s.status);
   const controller = useFilesSyncStore((s) => s.controller);
@@ -348,7 +344,7 @@ function FoldersSection() {
   const t = useTranslations("files_sync");
   const tx = useTranslations("files_sync_extra.folders");
   const tFiles = useTranslations("files");
-  const account = useViewedAccount();
+  const account = useContext(ViewedAccount);
   /** The folder on this computer, picked first (settings-p3-4). */
   const [chosen, setChosen] = useState<{ token: string; name: string } | null>(null);
   const roots = useFilesSyncStore((s) => s.roots);
@@ -581,7 +577,7 @@ function ActivitySection() {
   const allRoots = useFilesSyncStore((s) => s.roots);
   const status = useFilesSyncStore((s) => s.status);
   const controller = useFilesSyncStore((s) => s.controller);
-  const account = useViewedAccount();
+  const account = useContext(ViewedAccount);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const roots = useMemo(() => allRoots.filter((root) => !account || root.account === account), [allRoots, account]);
   const activity = useMemo(() => {

@@ -17,8 +17,6 @@ import { sameAddress } from "@/lib/sender-name";
 import { MDN_UNCONFIRMED_KEYWORD } from "@/lib/read-receipt-keywords";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
-export { MDN_UNCONFIRMED_KEYWORD };
-
 /** With $mdnsent, an unconfirmed receipt no longer stands: its mark goes in the same write (#2125). */
 function settledMarks(email: { keywords?: Record<string, boolean> }): string[] | undefined {
   return email.keywords?.[MDN_UNCONFIRMED_KEYWORD] === true ? [MDN_UNCONFIRMED_KEYWORD] : undefined;

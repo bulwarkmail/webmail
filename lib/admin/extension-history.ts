@@ -39,8 +39,7 @@ import { readdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { logger } from '@/lib/logger';
-import { isSharedMode, type DocCollection } from '@/lib/shared-store';
-import { isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError, isSharedMode, type DocCollection } from '@/lib/shared-store';
 import { pluginDocs, pluginsOptions, themeDocs, themesOptions } from './extension-store';
 import type { ServerPlugin, ServerTheme } from './plugin-registry';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -101,7 +100,7 @@ async function readText(kind: ExtensionKind, id: string): Promise<string | null>
     const doc = await docsOf(kind).get(id);
     return doc ? doc.data.toString('utf-8') : null;
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return null;
   }
 }
@@ -181,7 +180,7 @@ async function readAll(kind: ExtensionKind, id: string): Promise<Array<StoredEnt
   try {
     names = await versionFolders(kind, root);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return [];
   }
   const out: Array<StoredEntry & { dir: string }> = [];

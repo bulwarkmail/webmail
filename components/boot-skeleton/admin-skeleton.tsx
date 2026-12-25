@@ -184,10 +184,9 @@ export interface AdminSkeletonProps {
   names?: AdminSkeletonNames;
   /** The session links' texts; placeholders without them. */
   sessionLabels?: AdminSessionLabels;
-  className?: string;
 }
 
-export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, names, sessionLabels, className }: AdminSkeletonProps) {
+export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, names, sessionLabels }: AdminSkeletonProps) {
   const active: AdminPageId | null = page ?? null;
   const def = pageDef(page);
   // Phone: the list at /admin, the page below it.
@@ -198,7 +197,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
     <SkeletonRegion
       surface="admin"
       label={label}
-      className={cn("flex flex-col h-dvh bg-background desk:mv:bg-[var(--mv-canvas)] pt-[var(--app-top-inset)]", className)}
+      className="flex flex-col h-dvh bg-background desk:mv:bg-[var(--mv-canvas)] pt-[var(--app-top-inset)]"
     >
       <MvTopBarSkeleton search={false} menu={false} active="admin" className="hidden desk:mv:flex" />
       {/* Desktop */}

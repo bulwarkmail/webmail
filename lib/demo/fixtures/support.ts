@@ -12,7 +12,7 @@
 import type { Email } from '@/lib/jmap/types';
 import { ago, at, authPass, dayName, mail, mid } from './mail';
 import { SMB } from './mailboxes';
-import { addr, SUPPORT, NORA, TOMAS, LENA, YUSUF } from './people';
+import { addr, SUPPORT, TOMAS, LENA, YUSUF } from './people';
 
 const support = addr(SUPPORT);
 
@@ -79,6 +79,3 @@ export function createDemoSupportEmails(): Email[] {
     }),
   ];
 }
-
-/** The persona's address inside the shared mailbox, for the identity list. */
-export const SUPPORT_SENDER = { name: `${NORA.given} (Meridian Support)`, email: SUPPORT.email };
