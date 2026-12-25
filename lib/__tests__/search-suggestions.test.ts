@@ -97,6 +97,13 @@ describe('splitHighlight', () => {
     ]);
   });
 
+  it('marks the right letters after a Turkish capital I with a dot', () => {
+    expect(splitHighlight('\u0130stanbul ofis', 'ofis')).toEqual([
+      { text: '\u0130stanbul ', match: false },
+      { text: 'ofis', match: true },
+    ]);
+  });
+
   it('returns an unmatched segment when there is no occurrence', () => {
     expect(splitHighlight('Alice', 'zed')).toEqual([{ text: 'Alice', match: false }]);
   });
