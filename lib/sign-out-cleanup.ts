@@ -79,6 +79,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark-offline-evicted-owners',
   // Whose each store is: as long as one waits, the next sign-in under its address is compared with it.
   'bulwark-offline-owners',
+  // Which of those records are from before mount paths were noted: accounts as well.
+  'bulwark-offline-owners-origin-only',
   'bulwark-store-opened',
   // What each account chose to keep, and what's known about its store.
   'bulwark-offline-scope',
@@ -87,7 +89,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark-receipt-checked',
 ];
 
-const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
+const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
 
 /**
  * What's the accounts' but isn't the local store's: a wipe of one account that leaves others
