@@ -536,6 +536,16 @@ describe('ContactsApp', () => {
     expect(screen.getByText('groups.members_label')).toBeInTheDocument();
   });
 
+  it('drops a member from the group page as soon as it is removed', async () => {
+    const team: ContactCard = { id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { 'c-alice': true, 'c-bob': true } };
+    renderContacts([alice, bob, team]);
+    fireEvent.click(screen.getByText('Alice Smith'));
+    fireEvent.click(within(screen.getByText('detail.groups').closest('section') as HTMLElement).getByRole('button', { name: 'Team' }));
+    expect(screen.getAllByRole('button', { name: 'groups.remove_member' })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'groups.remove_member' })[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'groups.remove_member' })).toHaveLength(1));
+  });
+
   it("marks no member in the list on a group's page, even with a contact open before", () => {
     const team: ContactCard = { id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { 'c-alice': true, 'c-bob': true } };
     renderContacts([alice, bob, team]);
