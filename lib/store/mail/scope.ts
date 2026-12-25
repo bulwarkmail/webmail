@@ -21,24 +21,46 @@ function widened(previous: number | null, next: number | null): boolean {
   return next === null || next > previous;
 }
 
+/** Deletes one account's messages in batches, up to a time or all of them. Says whether any went. */
+async function deleteMessages(ctx: SyncContext, jmap: string, before: number | null): Promise<boolean> {
+  // A draft only on this device has no other copy. A change waiting for any
+  // other message goes out by its id, whether it's kept or not.
+  const spared = ctx.sparedRecords(jmap, 'Email');
+  const notSpared = spared.length > 0 ? `AND id NOT IN (${spared.map(() => '?').join(', ')})` : '';
+  const older = before === null ? '' : 'AND received_at < ?';
+  const params = [jmap, ...(before === null ? [] : [before]), ...spared, DELETE_BATCH];
+  let removed = false;
+  while (!ctx.stopped()) {
+    const rows = ctx.db.all<{ rowid: number }>(`SELECT rowid FROM email WHERE jmap = ? ${older} ${notSpared} LIMIT ?`, params);
+    if (rows.length === 0) break;
+    ctx.db.transaction(() => {
+      for (const row of rows) deleteEmailRow(ctx.db, Number(row.rowid));
+    });
+    removed = true;
+    await breathe();
+  }
+  return removed;
+}
+
+/** The session no longer lists this account. A draft that's only on this device stays: it has no other copy. */
+export async function forgetMail(ctx: SyncContext, jmap: string): Promise<void> {
+  const removed = await deleteMessages(ctx, jmap, null);
+  if (ctx.stopped()) return;
+  ctx.db.transaction(() => {
+    ctx.db.run('DELETE FROM thread WHERE jmap = ? AND id NOT IN (SELECT thread_id FROM email WHERE jmap = ? AND thread_id IS NOT NULL)', [jmap, jmap]);
+    for (const table of ['blob_chunk', 'blob']) {
+      ctx.db.run(`DELETE FROM ${table} WHERE jmap = ? AND blob_id NOT IN (SELECT blob_id FROM email_part WHERE jmap = ?)`, [jmap, jmap]);
+    }
+  });
+  if (removed) ctx.emit({ type: 'changed', account: ctx.account, collections: ['Email', 'Mailbox', 'Thread'] });
+}
+
 async function pruneWindow(ctx: SyncContext, days: number): Promise<void> {
   const before = cutoff(ctx, days);
   let removed = false;
   for (const { jmap } of ctx.db.all<{ jmap: string }>('SELECT DISTINCT jmap FROM email')) {
-    // A draft only on this device has no other copy. A change waiting for any
-    // other message goes out by its id, whether it's kept or not.
-    const spared = ctx.sparedRecords(jmap, 'Email');
-    const notSpared = spared.length > 0 ? `AND id NOT IN (${spared.map(() => '?').join(', ')})` : '';
-    for (;;) {
-      if (ctx.stopped()) return;
-      const rows = ctx.db.all<{ rowid: number }>(`SELECT rowid FROM email WHERE jmap = ? AND received_at < ? ${notSpared} LIMIT ?`, [jmap, before, ...spared, DELETE_BATCH]);
-      if (rows.length === 0) break;
-      ctx.db.transaction(() => {
-        for (const row of rows) deleteEmailRow(ctx.db, Number(row.rowid));
-      });
-      removed = true;
-      await breathe();
-    }
+    if (await deleteMessages(ctx, jmap, before)) removed = true;
+    if (ctx.stopped()) return;
   }
   if (removed) ctx.emit({ type: 'changed', account: ctx.account, collections: ['Email'] });
 }

@@ -15,6 +15,7 @@ import { runChangesLoop } from '../engine/changes';
 import { metaGet, metaSet, putObject } from '../engine/core-schema';
 import { requestLimits } from '../engine/limits';
 import { JmapMethodError, responseFor, TransportError } from '../engine/transport';
+import { unlistedAccounts } from '../engine/unlisted';
 import type { StorageAdapter } from '../storage';
 import { sendPending, type FlushTally } from './flush';
 import {
@@ -266,32 +267,21 @@ export function applyCalendarScope(ctx: SyncContext, { previous, next }: ScopeCh
 }
 
 /**
- * A share taken away: the session stops listing the account, and nothing of it
- * stays on the device, reminders included. Its waiting writes can't go anywhere.
+ * The session no longer lists this account: nothing of it stays on the device,
+ * and its waiting writes can't go anywhere.
  */
-function forgetUnlistedAccounts(ctx: SyncContext): void {
-  const listed = new Set(Object.keys(ctx.session.accounts));
-  if (listed.size === 0) return;
-  const kept = ctx.db.all<{ jmap: string }>(
-    `SELECT jmap FROM calendar_event UNION SELECT jmap FROM calendar_pending
-     UNION SELECT jmap FROM object WHERE type IN ('Calendar', 'ParticipantIdentity')`,
-  ).map((row) => row.jmap);
-  for (const jmap of kept) {
-    if (listed.has(jmap)) continue;
-    ctx.db.transaction(() => {
-      for (;;) {
-        const row = ctx.db.get<PendingRow>('SELECT * FROM calendar_pending WHERE jmap = ? ORDER BY seq LIMIT 1', [jmap]);
-        if (!row) break;
-        recordConflict(ctx, row, 'destroyedOnServer', { type: 'accountNotFound' });
-      }
-      ctx.db.run('DELETE FROM calendar_event WHERE jmap = ?', [jmap]);
-      ctx.db.run('DELETE FROM calendar_id_map WHERE jmap = ?', [jmap]);
-      ctx.db.run("DELETE FROM object WHERE jmap = ? AND type IN ('Calendar', 'ParticipantIdentity')", [jmap]);
-      ctx.db.run("DELETE FROM sync_state WHERE jmap = ? AND type IN ('Calendar', 'CalendarEvent')", [jmap]);
-      metaSet(ctx.db, syntheticIdsKey(jmap), null);
-    });
-    ctx.emit({ type: 'changed', account: ctx.account, collections: ['Calendar', 'CalendarEvent'] });
-  }
+export function forgetCalendar(ctx: SyncContext, jmap: string): void {
+  ctx.db.transaction(() => {
+    for (;;) {
+      const row = ctx.db.get<PendingRow>('SELECT * FROM calendar_pending WHERE jmap = ? ORDER BY seq LIMIT 1', [jmap]);
+      if (!row) break;
+      recordConflict(ctx, row, 'destroyedOnServer', { type: 'accountNotFound' });
+    }
+    ctx.db.run('DELETE FROM calendar_event WHERE jmap = ?', [jmap]);
+    ctx.db.run('DELETE FROM calendar_id_map WHERE jmap = ?', [jmap]);
+    metaSet(ctx.db, syntheticIdsKey(jmap), null);
+  });
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['Calendar', 'CalendarEvent'] });
 }
 
 // A sync and a flush must not interleave. Our own write coming back through
@@ -316,7 +306,6 @@ export const calendarSyncer: Syncer = {
   name: 'calendar',
   capability: CALENDARS_CAPABILITY,
   async run(ctx, jmap) {
-    forgetUnlistedAccounts(ctx);
     if (!(await syncCalendars(ctx, jmap)) || ctx.stopped()) return;
     await oneAtATime(ctx.db, () => syncAndSend(ctx, jmap));
     pruneOld(ctx, jmap);
@@ -335,7 +324,7 @@ export interface FlushResult extends FlushTally {
  */
 export function flushCalendar(ctx: SyncContext): Promise<FlushResult> {
   return oneAtATime(ctx.db, async () => {
-    forgetUnlistedAccounts(ctx);
+    for (const jmap of unlistedAccounts(ctx.db, ctx.session)) forgetCalendar(ctx, jmap);
     const accounts = ctx.db.all<{ jmap: string }>('SELECT DISTINCT jmap FROM calendar_pending').map((row) => row.jmap);
     const total: FlushTally = { sent: 0, conflicts: 0 };
     for (const jmap of accounts) {

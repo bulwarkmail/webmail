@@ -184,6 +184,13 @@ export interface StoreArea {
    * repeat. Whatever is fetched back goes through the next sync pass.
    */
   applyScope?: (ctx: SyncContext, change: ScopeChange) => void | Promise<void>;
+  /**
+   * The session no longer lists this account: a share was taken away. Nothing
+   * of it stays on the device, and an edit that can't go anywhere any more
+   * becomes a conflict. Runs again when stopped halfway. The engine removes the
+   * account's `object` and `sync_state` rows once every area is done.
+   */
+  forgetAccount?: (ctx: SyncContext, jmap: string) => void | Promise<void>;
   /** For the storage page. */
   usage?: (ctx: Pick<StoreContext, 'db'>) => StoreUsagePart[];
   /** Attachments and file contents it holds: what counts towards `scope.maxTotalBytes`. */

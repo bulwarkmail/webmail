@@ -1,6 +1,6 @@
 import type { StoreArea } from '../area';
 import { CONTACT_METHODS } from './methods';
-import { listConflicts, pendingCount, takeFlushTally } from './pending';
+import { forgetContacts, listConflicts, pendingCount, takeFlushTally } from './pending';
 import { CONTACT_MIGRATIONS } from './schema';
 import { contactsSyncer } from './sync';
 
@@ -9,6 +9,7 @@ export const contactsArea: StoreArea = {
   migrations: CONTACT_MIGRATIONS,
   methods: CONTACT_METHODS,
   syncers: [contactsSyncer],
+  forgetAccount: forgetContacts,
   usage: (ctx) => {
     const row = ctx.db.get<{ bytes: number | null; items: number }>('SELECT SUM(LENGTH(json)) AS bytes, COUNT(*) AS items FROM contact_card');
     return [{ part: 'contacts', bytes: Number(row?.bytes ?? 0), items: Number(row?.items ?? 0) }];

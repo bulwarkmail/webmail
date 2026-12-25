@@ -9,6 +9,7 @@ import { isStorageFailure, migrate, type StorageAdapter } from '../storage';
 import { answerRequest, buildMethodTable } from './responder';
 import { TransportError, type JmapResponse, type JmapTransport, type MethodCall, type StoreSession } from './transport';
 import { CORE_MIGRATIONS, metaGet, metaSet } from './core-schema';
+import { unlistedAccounts } from './unlisted';
 import { errorMessage } from '@/lib/error-message';
 
 export interface AccountEngineOptions {
@@ -259,6 +260,7 @@ export class AccountEngine {
   private async runOnce(): Promise<void> {
     if (!this.online) return;
     const ctx = this.syncContext();
+    if (!(await this.forgetUnlisted(ctx))) return;
     const jmapAccounts = Object.keys(this.session.accounts);
     for (const syncer of this.syncers) {
       for (const jmap of jmapAccounts) {
@@ -271,6 +273,30 @@ export class AccountEngine {
     if (this.scopeChanged) return;
     this.storageFailures = 0;
     if (!this.closed && this.online) this.emitter({ type: 'synced', account: this.account, at: this.now() });
+  }
+
+  /** Takes away what's kept of accounts the session no longer lists. False when the run should end. */
+  private async forgetUnlisted(ctx: SyncContext): Promise<boolean> {
+    try {
+      for (const jmap of unlistedAccounts(this.db, this.session)) {
+        for (const area of this.areas) {
+          await area.forgetAccount?.(ctx, jmap);
+          if (ctx.stopped()) return false;
+        }
+        this.db.transaction(() => {
+          this.db.run('DELETE FROM object WHERE jmap = ?', [jmap]);
+          this.db.run('DELETE FROM sync_state WHERE jmap = ?', [jmap]);
+        });
+      }
+    } catch (error) {
+      if (isStorageFailure(error)) {
+        this.noteStorageFailure(error);
+        return false;
+      }
+      // The next pass tries again. It doesn't hold up the accounts still listed.
+      this.emitter({ type: 'error', account: this.account, area: 'unlisted', message: errorMessage(error) });
+    }
+    return true;
   }
 
   /** False when the run should end: no network, no credentials. */
