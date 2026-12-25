@@ -46,6 +46,14 @@ describe('Sort', () => {
       expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'sent', { background: true });
     });
 
+    it('keeps the order of the Inbox when Newest is picked in another folder', () => {
+      const order = [{ criterion: 'from', direction: 'asc' }];
+      useSettingsStore.setState({ messageListOrder: order } as never);
+      openSort('sent');
+      fireEvent.click(screen.getByTestId('mail-sort-newest'));
+      expect(useSettingsStore.getState().messageListOrder).toEqual(order);
+    });
+
     it('leaves out read state and stars when the server cannot order by them', () => {
       useAuthStore.setState({ client: { getEmailQuerySortOptions: () => ['receivedAt', 'from'] } } as never);
       openSort('inbox');

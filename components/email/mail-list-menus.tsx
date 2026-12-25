@@ -65,10 +65,12 @@ export function applyListOrder(get: StoreGet, order: readonly SortLevel[], folde
   const { updateSetting, messageListOrderScope } = useSettingsStore.getState();
   // Newest first is what a list without an order has.
   const levels = isDefaultOrder([...order]) ? [] : sanitizeSortLevels(order.map((level) => ({ ...level })));
-  updateSetting("messageListOrder", levels);
-  if (messageListOrderScope === "inbox" && folderRole !== "inbox" && levels.length > 0) {
+  if (messageListOrderScope === "inbox" && folderRole !== "inbox") {
+    // Newest first is what this folder has already; the order set is the Inbox's.
+    if (levels.length === 0) return;
     updateSetting("messageListOrderScope", "all");
   }
+  updateSetting("messageListOrder", levels);
   const client = useAuthStore.getState().client;
   const store = get();
   if (client && store.selectedMailbox) void store.fetchEmails(client, store.selectedMailbox, { background: true });
