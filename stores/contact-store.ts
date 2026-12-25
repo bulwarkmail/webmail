@@ -20,7 +20,7 @@ import { getActiveClient } from './client-registry';
 import { usePolicyStore } from './policy-store';
 import { MAX_SUGGESTIONS, matchRank, normalizeSuggestions, type RecipientSuggestion } from '@/lib/contacts/recipient-suggestions';
 import { recipientsOf, sentMailboxOf, sharedSentMailboxOf } from '@/lib/contacts/sent-recipients';
-import { collectContactEmails, consolidateTrustedSenderBooks, mergeLocalTrustedSenders } from '@/lib/contacts/trusted-senders-book';
+import { collectContactEmails, consolidateTrustedSenderBooks, isBareTrustCard, mergeLocalTrustedSenders } from '@/lib/contacts/trusted-senders-book';
 import { COLLECTED_ADDRESSES_BOOK_NAME, collectedAddressesBookOf, forgetCollectedAddressesBook, isCollectedAddressesBook, isOnlyInBooks } from '@/lib/contacts/collected-addresses';
 import { inlineContactMedia, writeContactWithNewPhoto, type ContactSaveOptions } from '@/lib/contact-media';
 import { contactToView } from '@/lib/plugin-projection';
@@ -1944,6 +1944,8 @@ export const useContactStore = create<ContactStore>()(
           return;
         }
         if (!bookId) throw new Error('Could not find or create trusted senders address book');
+        // The load may have found the address in the book.
+        if (get().trustedSenderEmails.includes(emailAddress)) return;
 
         debug.log('contacts', 'Adding trusted sender:', emailAddress, 'to book:', bookId);
         await client.createContact(newCard(bookId));
@@ -1970,18 +1972,40 @@ export const useContactStore = create<ContactStore>()(
 
         debug.log('contacts', 'Removing trusted sender:', normalizedEmail);
         const epoch = currentStoreEpoch();
-        const contacts = await client.getContacts(trustedSendersBookId);
-        const matches = contacts.filter(c =>
-          c.emails && Object.values(c.emails).some(e => e.address.toLowerCase().trim() === normalizedEmail)
-        );
-        for (const match of matches) {
-          await client.deleteContact(match.id);
-          debug.log('contacts', 'Trusted sender removed');
+        const cards = await client.getContacts(trustedSendersBookId, { throwOnError: true });
+        const matches = cards.filter((c) => collectContactEmails([c]).includes(normalizedEmail));
+        const otherBooks = (c: ContactCard) => Object.fromEntries(
+          Object.entries(c.addressBookIds ?? {}).filter(([id, inBook]) => inBook && id !== trustedSendersBookId));
+        const filedElsewhere = (c: ContactCard) => Object.keys(otherBooks(c)).length > 0;
+        // A card that holds more than the address stays: it leaves this book
+        // for the others it is in, or for the default one.
+        const kept = matches.filter((c) => filedElsewhere(c) || !isBareTrustCard(c));
+        let home: string | undefined;
+        if (!kept.every(filedElsewhere)) {
+          const books = (await client.getAddressBooks({ throwOnError: true }))
+            .filter((b) => b.name !== TRUSTED_SENDERS_BOOK_NAME && b.id !== trustedSendersBookId && b.myRights?.mayWrite !== false);
+          home = (books.find((b) => b.isDefault) ?? books[0])?.id;
+          if (!home) throw new Error('There is no other address book to keep the contact in. Create one, then take the sender off the list.');
         }
+        for (const match of matches) {
+          if (!kept.includes(match)) {
+            await client.deleteContact(match.id);
+            continue;
+          }
+          const addressBookIds = filedElsewhere(match) ? otherBooks(match) : { [home!]: true };
+          await client.updateContact(match.id, { addressBookIds });
+          if (currentStoreEpoch() === epoch) {
+            set((state) => ({ contacts: state.contacts.map((c) => (c.id === match.id && !c.isShared ? { ...c, addressBookIds } : c)) }));
+          }
+        }
+        debug.log('contacts', 'Trusted sender removed');
         // The lists are another login's now.
         if (currentStoreEpoch() !== epoch) return;
         const wasTrusted = get().trustedSenderEmails.includes(normalizedEmail);
-        set((state) => ({ trustedSenderEmails: state.trustedSenderEmails.filter(e => e !== normalizedEmail) }));
+        // The other addresses of a card that left the book are off the list too.
+        const stillTrusted = new Set(collectContactEmails(cards.filter((c) => !matches.includes(c))));
+        const ended = new Set([normalizedEmail, ...collectContactEmails(matches).filter((e) => !stillTrusted.has(e))]);
+        set((state) => ({ trustedSenderEmails: state.trustedSenderEmails.filter((e) => !ended.has(e)) }));
         if (wasLocal) {
           useSettingsStore.setState({ trustedSenders: useSettingsStore.getState().trustedSenders.filter(e => e !== normalizedEmail) });
         }

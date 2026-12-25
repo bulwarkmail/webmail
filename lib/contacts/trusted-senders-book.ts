@@ -15,11 +15,24 @@ export function collectContactEmails(contacts: ContactCard[]): string[] {
   return Array.from(seen);
 }
 
+/** What a card the trusted senders list made can hold: a name and one address. */
+const TRUST_CARD_FIELDS = new Set([
+  '@type', 'version', 'id', 'uid', 'addressBookIds', 'kind', 'name', 'emails', 'created', 'updated', 'prodId', 'language',
+]);
+
+/** Whether a card is only an entry of the trusted senders list, with nothing else to lose. */
+export function isBareTrustCard(card: ContactCard): boolean {
+  if (card.kind && card.kind !== 'individual') return false;
+  if (Object.keys(card.emails ?? {}).length > 1) return false;
+  return Object.entries(card).every(([key, value]) => TRUST_CARD_FIELDS.has(key) || value == null
+    || (typeof value === 'object' && Object.keys(value).length === 0));
+}
+
 /**
  * Fold duplicate "Trusted Senders" books into the canonical one and delete the
  * emptied leftovers (#730).  Contacts that already exist in the canonical book
  * are dropped rather than copied, so merging never produces two cards for the
- * same address.  A duplicate is only destroyed once every one of its contacts
+ * same address, except a card that holds more than the address: it moves.  A duplicate is only destroyed once every one of its contacts
  * has been moved or removed - if any step fails the book is left untouched so
  * no trusted sender is lost.
  */
@@ -42,7 +55,8 @@ export async function consolidateTrustedSenderBooks(
         const addressBookIds: Record<string, boolean> = {};
         for (const id of otherBookIds) addressBookIds[id] = true;
 
-        if (addresses.some(address => !emails.has(address))) {
+        const onlyCopy = otherBookIds.length === 0 && !isBareTrustCard(contact);
+        if (onlyCopy || addresses.some(address => !emails.has(address))) {
           addressBookIds[canonicalBookId] = true;
           await client.updateContact(contact.id, { addressBookIds });
           addresses.forEach(address => emails.add(address));
@@ -70,7 +84,7 @@ export async function consolidateTrustedSenderBooks(
  * and a later run finds nothing to do. Two devices filing the same list at
  * the same moment can both create a card for one address; the next load
  * deletes the copy with the later id, the same one on every device, unless
- * that card is filed in another book too. `known` holds addresses already
+ * that card is filed in another book too or holds more than the address. `known` holds addresses already
  * in the book that `contacts` doesn't list (moved there from a duplicate
  * book). Returns the book's addresses and the device's addresses that could
  * not be filed (kept on the device).
@@ -86,7 +100,7 @@ export async function mergeLocalTrustedSenders(
   for (const contact of [...contacts].sort((a, b) => a.id.localeCompare(b.id))) {
     const addresses = collectContactEmails([contact]);
     const onlyHere = Object.keys(contact.addressBookIds || {}).every((id) => id === bookId);
-    if (addresses.length > 0 && onlyHere && addresses.every((address) => emails.has(address))) {
+    if (addresses.length > 0 && onlyHere && isBareTrustCard(contact) && addresses.every((address) => emails.has(address))) {
       try {
         await client.deleteContact(contact.id);
         debug.log('contacts', 'Removed a second trusted sender card for', addresses.join(', '));

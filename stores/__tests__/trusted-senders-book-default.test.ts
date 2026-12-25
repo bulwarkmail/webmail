@@ -213,6 +213,69 @@ describe('filing the list with several accounts signed in', () => {
   });
 });
 
+// A card someone filled in or filed in the book holds more than the trust.
+describe('cards that hold more than an address', () => {
+  const full = (id: string, address: string, books: Record<string, boolean> = { book: true }) =>
+    ({ ...card(id, address, books), phones: { p: { number: '+49 30 1' } } }) as ContactCard;
+  const makeBooks = () => ({
+    getAddressBooks: vi.fn(async () => [
+      { id: 'book', name: TRUSTED_SENDERS_BOOK_NAME }, { id: 'other', name: 'Other' }, { id: 'home', name: 'Contacts', isDefault: true },
+    ]),
+  });
+  const remove = (server: ReturnType<typeof makeServer>, email: string) =>
+    useContactStore.getState().removeFromTrustedSendersBook(server.client as never, email);
+
+  it('keeps one that shares its address with another card when the book loads', async () => {
+    const server = makeServer([card('c1', 'a@example.org'), full('c2', 'a@example.org')]);
+    await useContactStore.getState().loadTrustedSendersBook(server.client as never);
+    expect(server.client.deleteContact).not.toHaveBeenCalled();
+  });
+
+  it('moves one out of a second trusted senders book', async () => {
+    const books: Record<string, ContactCard[]> = { book: [card('c1', 'a@example.org')], book2: [full('c2', 'a@example.org', { book2: true })] };
+    const server = makeServer([], {
+      getAddressBooks: vi.fn(async () => Object.keys(books).map((id) => ({ id, name: TRUSTED_SENDERS_BOOK_NAME }))),
+      getContacts: vi.fn(async (id: string) => books[id]),
+    });
+    await useContactStore.getState().loadTrustedSendersBook(server.client as never);
+    expect(server.client.deleteContact).not.toHaveBeenCalled();
+    expect(server.client.updateContact).toHaveBeenCalledWith('c2', { addressBookIds: { book: true } });
+  });
+
+  it('files it in the default or its other book when the sender is taken off the list', async () => {
+    const server = makeServer([
+      full('c1', 'a@example.org'), card('c2', 'a@example.org', { book: true, other: true }), card('c3', 'a@example.org'), card('c4', 'b@example.org'),
+    ], makeBooks());
+    useContactStore.setState({ trustedSendersBookId: 'book', trustedSenderEmails: ['a@example.org', 'b@example.org'] });
+
+    await remove(server, 'a@example.org');
+
+    expect(server.client.updateContact.mock.calls).toEqual([
+      ['c1', { addressBookIds: { home: true } }], ['c2', { addressBookIds: { other: true } }],
+    ]);
+    expect(server.client.deleteContact.mock.calls).toEqual([['c3']]);
+    expect(useContactStore.getState().trustedSenderEmails).toEqual(['b@example.org']);
+  });
+
+  it('keeps the sender on the list when the book cannot be read', async () => {
+    const server = makeServer([], {
+      getContacts: vi.fn(async (_id: string, options?: { throwOnError?: boolean }) => {
+        if (options?.throwOnError) throw new Error('offline');
+        return [];
+      }),
+    });
+    useContactStore.setState({ trustedSendersBookId: 'book', trustedSenderEmails: ['a@example.org'] });
+    await expect(remove(server, 'a@example.org')).rejects.toThrow('offline');
+    expect(useContactStore.getState().trustedSenderEmails).toEqual(['a@example.org']);
+  });
+});
+
+it('makes no second card for a sender the book turns out to hold', async () => {
+  const server = makeServer([card('c1', 'a@example.org')]);
+  await useContactStore.getState().addToTrustedSendersBook(server.client as never, 'a@example.org');
+  expect(server.client.createContact).not.toHaveBeenCalled();
+});
+
 describe('a server without address books', () => {
   it('keeps the list on the device without asking the server', async () => {
     useSettingsStore.setState({ trustedSenders: ['a@example.org'] });
