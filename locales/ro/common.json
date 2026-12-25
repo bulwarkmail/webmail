@@ -7165,7 +7165,10 @@
       "install_needs_version": "Acest plugin necesită Bulwark {required} sau mai nou. Aceasta este Bulwark {current}: cereți administratorului să îl actualizeze sau instalați o versiune mai veche a pluginului.",
       "install_storage": "Acest browser nu a putut salva pluginul ({details}). Eliberați spațiu sau permiteți acestui site să stocheze date și încercați din nou.",
       "toast_updated": "{name} a fost actualizat la {version}",
-      "toast_updated_off": "{name} {version} este instalat și rămâne oprit. Activați-l pentru a permite ce cere."
+      "toast_updated_off": "{name} {version} este instalat și rămâne oprit. Activați-l pentru a permite ce cere.",
+      "send_held": "Netrimis. {name} a fost dezactivat pentru că eșua în mod repetat.",
+      "send_held_hint": "Poate semna, cripta sau verifica mesajele dvs. Activați-l din nou sau lăsați-l dezactivat și trimiteți fără el.",
+      "send_held_leave_off": "Lasă dezactivat"
     },
     "consent": {
       "title": "Permiteți ca {name} să facă acest lucru?",

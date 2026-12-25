@@ -7162,7 +7162,10 @@
       "install_needs_version": "Dette tillegget krever Bulwark {required} eller nyere. Dette er Bulwark {current}: be administratoren om å oppdatere, eller installer en eldre versjon av tillegget.",
       "install_storage": "Denne nettleseren kunne ikke lagre tillegget ({details}). Frigjør diskplass eller la dette nettstedet lagre data, og prøv igjen.",
       "toast_updated": "{name} oppdatert til {version}",
-      "toast_updated_off": "{name} {version} er installert og forblir av. Slå det på for å tillate det det ber om."
+      "toast_updated_off": "{name} {version} er installert og forblir av. Slå det på for å tillate det det ber om.",
+      "send_held": "Ikke sendt. {name} ble slått av fordi den feilet gjentatte ganger.",
+      "send_held_hint": "Den kan signere, kryptere eller kontrollere meldingene dine. Slå den på igjen, eller la den være av og send uten den.",
+      "send_held_leave_off": "La være av"
     },
     "consent": {
       "title": "Vil du la {name} gjøre dette?",

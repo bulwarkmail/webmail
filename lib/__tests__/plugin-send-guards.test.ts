@@ -12,8 +12,17 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import type { InstalledPlugin, OutgoingEmail } from '@/lib/plugin-types';
 import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { useToastStore } from '@/stores/toast-store';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
+
+type Accessor = Parameters<typeof import('@/lib/plugin-runtime').setPluginStoreAccessor>[0];
+const runtime = vi.hoisted(() => ({ accessor: null as unknown, starts: false }));
+vi.mock('@/lib/plugin-runtime', () => ({
+  setPluginStoreAccessor: (accessor: unknown) => { runtime.accessor = accessor; },
+  setupAutoDisable: () => {}, watchServerRemovals: () => {}, forEachInstance: () => {}, setSandboxLocale: () => {}, deactivatePlugin: () => {},
+  loadPlugin: async (plugin: { id: string }) => runtime.starts && (runtime.accessor as Accessor).setPluginStatus(plugin.id, 'running'),
+}));
 
 // A send check the admin force-enabled that is starting, failed to start or
 // was turned off after errors used to let every message through.
@@ -206,5 +215,53 @@ describe('runPluginSendCheck builds the message after the wait', () => {
     vi.useRealTimers();
     usePluginStore.setState({ plugins: [guard({ status: 'error', error: 'Bundle integrity mismatch' })] });
     expect(await runPluginSendCheck(() => email)).toBe('guard-failed');
+  });
+});
+
+describe("a user's signing plugin turned off because it kept failing", () => {
+  const signer = () => guard({ id: 'smime', name: 'S/MIME', forceEnabled: false });
+  const send = () => runPluginSendCheck(() => email);
+  const turnedOff = async (plugin: InstalledPlugin, hooks: string[]) => {
+    usePluginStore.setState({ plugins: [plugin] });
+    rememberDeclaredHooks(plugin, 'abc', hooks);
+    // Starts the runtime, which hands the store's side to the breaker.
+    await usePluginStore.getState().enablePlugin(plugin.id);
+    (runtime.accessor as Accessor).markAutoDisabled?.(plugin.id);
+  };
+  const toastShown = () => vi.waitFor(() => {
+    const shown = useToastStore.getState().toasts.at(-1);
+    expect(shown).toBeDefined();
+    return shown!;
+  });
+  beforeEach(() => { runtime.starts = true; });
+  afterEach(() => { runtime.starts = false; useToastStore.setState({ toasts: [] }); });
+
+  it('holds every send and says so, until the user turns it on again', async () => {
+    await turnedOff(signer(), ['onComposeSend']);
+    expect(await send()).toBe('vetoed');
+    const shown = await toastShown();
+    expect(shown.title).toContain('S/MIME');
+    expect(await send()).toBe('vetoed');
+
+    shown.action!.onClick();
+    await vi.waitFor(() => expect(usePluginStore.getState().plugins[0].status).toBe('running'));
+    expect(await send()).toBe('allowed');
+  });
+
+  it('lets mail go once the user leaves it off', async () => {
+    await turnedOff(signer(), ['onComposeSend']);
+    expect(await send()).toBe('vetoed');
+    (await toastShown()).secondaryAction!.onClick();
+    expect(await send()).toBe('allowed');
+  });
+
+  it('holds nothing for a plugin that has no part in sending', async () => {
+    await turnedOff(signer(), ['onEmailOpen']);
+    expect(await send()).toBe('allowed');
+  });
+
+  it("isn't the user's to skip when the administrator requires it", async () => {
+    await turnedOff({ ...signer(), forceEnabled: true }, ['onComposeSend']);
+    expect(await send()).toBe('guard-failed');
   });
 });

@@ -7161,7 +7161,10 @@
       "install_needs_version": "Ehhez a bővítményhez Bulwark {required} vagy újabb kell. Ez a Bulwark {current}: kérd meg a rendszergazdát a frissítésre, vagy telepítsd a bővítmény egy régebbi verzióját.",
       "install_storage": "A böngésző nem tudta tárolni a bővítményt ({details}). Szabadíts fel helyet, vagy engedélyezd, hogy ez az oldal adatot tároljon, majd próbáld újra.",
       "toast_updated": "{name} frissítve: {version}",
-      "toast_updated_off": "{name} {version} telepítve, de kikapcsolva marad. Kapcsold be, hogy engedélyezd, amit kér."
+      "toast_updated_off": "{name} {version} telepítve, de kikapcsolva marad. Kapcsold be, hogy engedélyezd, amit kér.",
+      "send_held": "Nem lett elküldve. A(z) {name} ki lett kapcsolva, mert ismétlődően hibázott.",
+      "send_held_hint": "Aláírhatja, titkosíthatja vagy ellenőrizheti az üzeneteit. Kapcsolja be újra, vagy hagyja kikapcsolva, és küldje el nélküle.",
+      "send_held_leave_off": "Maradjon kikapcsolva"
     },
     "consent": {
       "title": "{name}: engedélyezed ezeket a műveleteket?",

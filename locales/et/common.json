@@ -7162,7 +7162,10 @@
       "install_needs_version": "See pistikprogramm vajab Bulwarki {required} või uuemat. See on Bulwark {current}: palu administraatoril seda uuendada või paigalda pistikprogrammi vanem versioon.",
       "install_storage": "See brauser ei saanud pistikprogrammi salvestada ({details}). Vabasta kettaruumi või luba sellel saidil andmeid salvestada ja proovi uuesti.",
       "toast_updated": "{name} uuendati versioonile {version}",
-      "toast_updated_off": "{name} {version} on paigaldatud ja jääb välja lülitatuks. Lülita see sisse, et lubada seda, mida see küsib."
+      "toast_updated_off": "{name} {version} on paigaldatud ja jääb välja lülitatuks. Lülita see sisse, et lubada seda, mida see küsib.",
+      "send_held": "Ei saadetud. {name} lülitati välja, sest see tõrkus korduvalt.",
+      "send_held_hint": "See võib teie kirju allkirjastada, krüptida või kontrollida. Lülitage see uuesti sisse või jätke välja ja saatke ilma selleta.",
+      "send_held_leave_off": "Jäta välja"
     },
     "consent": {
       "title": "Kas lubada pistikprogrammil {name} seda teha?",

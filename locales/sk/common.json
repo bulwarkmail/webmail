@@ -7164,7 +7164,10 @@
       "install_needs_version": "Tento doplnok potrebuje Bulwark {required} alebo novší. Toto je Bulwark {current}: požiadajte správcu o aktualizáciu alebo nainštalujte staršiu verziu doplnku.",
       "install_storage": "Tento prehliadač nemohol doplnok uložiť ({details}). Uvoľnite miesto na disku alebo povoľte tejto stránke ukladať údaje a skúste to znova.",
       "toast_updated": "{name} aktualizovaný na {version}",
-      "toast_updated_off": "{name} {version} je nainštalovaný a zostáva vypnutý. Zapnite ho, aby ste povolili, čo potrebuje."
+      "toast_updated_off": "{name} {version} je nainštalovaný a zostáva vypnutý. Zapnite ho, aby ste povolili, čo potrebuje.",
+      "send_held": "Neodoslané. Plugin {name} bol vypnutý, pretože opakovane zlyhával.",
+      "send_held_hint": "Môže podpisovať, šifrovať alebo kontrolovať vaše správy. Znova ho zapnite, alebo ho nechajte vypnutý a odošlite správu bez neho.",
+      "send_held_leave_off": "Nechať vypnutý"
     },
     "consent": {
       "title": "Povoliť doplnku {name} tieto akcie?",

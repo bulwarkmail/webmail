@@ -7169,7 +7169,10 @@
       "install_needs_version": "Ce plugin nécessite Bulwark {required} ou plus récent. Ceci est Bulwark {current} : demandez à votre administrateur de le mettre à jour, ou installez une version plus ancienne du plugin.",
       "install_storage": "Ce navigateur n'a pas pu enregistrer le plugin ({details}). Libérez de l'espace ou autorisez ce site à stocker des données, puis réessayez.",
       "toast_updated": "{name} mis à jour en {version}",
-      "toast_updated_off": "{name} {version} est installé et reste désactivé. Activez-le pour autoriser ce qu'il demande."
+      "toast_updated_off": "{name} {version} est installé et reste désactivé. Activez-le pour autoriser ce qu'il demande.",
+      "send_held": "Message non envoyé. {name} a été désactivé car il échouait à répétition.",
+      "send_held_hint": "Il peut signer, chiffrer ou vérifier vos messages. Réactivez-le, ou laissez-le désactivé et envoyez sans lui.",
+      "send_held_leave_off": "Laisser désactivé"
     },
     "consent": {
       "title": "Autoriser {name} à faire ceci ?",

@@ -7163,7 +7163,10 @@
       "install_needs_version": "이 플러그인에는 Bulwark {required} 이상이 필요해요. 현재는 Bulwark {current}예요. 관리자에게 업데이트를 요청하거나 플러그인의 이전 버전을 설치하세요.",
       "install_storage": "이 브라우저에 플러그인을 저장하지 못했어요({details}). 저장 공간을 확보하거나 이 사이트의 데이터 저장을 허용한 뒤 다시 시도하세요.",
       "toast_updated": "{name}을(를) {version}(으)로 업데이트했어요",
-      "toast_updated_off": "{name} {version}을(를) 설치했지만 꺼진 상태로 둬요. 요청한 권한을 허용하려면 켜세요."
+      "toast_updated_off": "{name} {version}을(를) 설치했지만 꺼진 상태로 둬요. 요청한 권한을 허용하려면 켜세요.",
+      "send_held": "보내지 못했습니다. {name}이(가) 계속 실패하여 꺼졌습니다.",
+      "send_held_hint": "메시지에 서명하거나 메시지를 암호화 또는 검사하는 플러그인일 수 있습니다. 다시 켜거나, 꺼 둔 채로 이 플러그인 없이 보내세요.",
+      "send_held_leave_off": "꺼 두기"
     },
     "consent": {
       "title": "{name}에 이 권한을 허용할까요?",

@@ -7166,7 +7166,10 @@
       "install_needs_version": "Dieses Plugin braucht Bulwark {required} oder neuer. Dies ist Bulwark {current}: Bitten Sie Ihre Administration um ein Update oder installieren Sie eine ältere Version des Plugins.",
       "install_storage": "Dieser Browser konnte das Plugin nicht speichern ({details}). Geben Sie Speicherplatz frei oder erlauben Sie dieser Seite, Daten zu speichern, und versuchen Sie es noch einmal.",
       "toast_updated": "{name} auf {version} aktualisiert",
-      "toast_updated_off": "{name} {version} ist installiert und bleibt aus. Schalten Sie es ein, um zu erlauben, was es braucht."
+      "toast_updated_off": "{name} {version} ist installiert und bleibt aus. Schalten Sie es ein, um zu erlauben, was es braucht.",
+      "send_held": "Nicht gesendet. {name} wurde ausgeschaltet, weil es wiederholt fehlgeschlagen ist.",
+      "send_held_hint": "Es kann Ihre Nachrichten signieren, verschlüsseln oder prüfen. Schalten Sie es wieder ein, oder lassen Sie es aus und senden Sie ohne es.",
+      "send_held_leave_off": "Ausgeschaltet lassen"
     },
     "consent": {
       "title": "{name} Folgendes erlauben?",

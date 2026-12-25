@@ -7164,7 +7164,10 @@
       "install_needs_version": "Šim spraudnim vajag Bulwark {required} vai jaunāku. Šis ir Bulwark {current}: lūdziet administratoram to atjaunināt vai instalējiet vecāku spraudņa versiju.",
       "install_storage": "Šī pārlūkprogramma nevarēja saglabāt spraudni ({details}). Atbrīvojiet vietu vai atļaujiet šai vietnei glabāt datus un mēģiniet vēlreiz.",
       "toast_updated": "{name} atjaunināts uz {version}",
-      "toast_updated_off": "{name} {version} ir instalēts un paliek izslēgts. Ieslēdziet to, lai atļautu to, ko tas prasa."
+      "toast_updated_off": "{name} {version} ir instalēts un paliek izslēgts. Ieslēdziet to, lai atļautu to, ko tas prasa.",
+      "send_held": "Nav nosūtīts. {name} tika izslēgts, jo tas atkārtoti neizdevās.",
+      "send_held_hint": "Tas var parakstīt, šifrēt vai pārbaudīt jūsu ziņojumus. Ieslēdziet to vēlreiz vai atstājiet izslēgtu un sūtiet bez tā.",
+      "send_held_leave_off": "Atstāt izslēgtu"
     },
     "consent": {
       "title": "Atļaut spraudnim {name} to darīt?",

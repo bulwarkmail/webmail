@@ -189,8 +189,9 @@ export class HookBus<T extends (...args: any[]) => any> {
    *   its own (see `onBeforeBlobUpload`). `intercept` keeps its own longer
    *   budget because those hooks block on user dialogs.
    * @param opts.failClosed For intercepts guarding an action that can't be
-   *   taken back (sending mail): a handler that throws or runs out of time
-   *   cancels the action instead of letting it through.
+   *   taken back (sending mail): a handler that throws or runs out of time,
+   *   or whose plugin is turned off for its errors, cancels the action
+   *   instead of letting it through.
    * @param opts.onChange Called when handlers come or go, for UI that asked
    *   the bus before a plugin started (row badges).
    * @param opts.interceptTimeoutMs For intercepts nobody waits on a user for
@@ -309,7 +310,10 @@ export class HookBus<T extends (...args: any[]) => any> {
    */
   async interceptOutcome(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
     for (const { pluginId, handler } of this.handlers) {
-      if (pluginErrorTracker.isDisabled(pluginId)) continue;
+      if (pluginErrorTracker.isDisabled(pluginId)) {
+        if (this.opts.failClosed) return 'failed';
+        continue;
+      }
       try {
         const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
         const result = await withTimeout(pluginId, handler(...args), budget);
@@ -336,6 +340,7 @@ export class HookBus<T extends (...args: any[]) => any> {
    */
   async interceptOutcomeTogether(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
     const active = this.handlers.filter(({ pluginId }) => !pluginErrorTracker.isDisabled(pluginId));
+    if (this.opts.failClosed && active.length < this.handlers.length) return 'failed';
     if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
     const first = await this.runTogether(active, args, false);
     if (first.outcome !== 'allowed' || !first.changedBy) return first.outcome;
@@ -391,17 +396,20 @@ export class HookBus<T extends (...args: any[]) => any> {
    * Fire handlers that may take an operation over (see `onComposeSend`).
    * Unlike `intercept`, this fails closed: a handler that throws or runs out
    * of time stops the operation instead of letting the host's default run,
-   * which for a send would put an unsigned message on the wire (#1207).
+   * which for a send would put an unsigned message on the wire (#1207). So
+   * does a plugin turned off for its errors, and a failure here doesn't
+   * count towards turning it off.
    */
   async takeOver(...args: Parameters<T>): Promise<TakeOverOutcome> {
     for (const { pluginId, handler } of this.handlers) {
-      if (pluginErrorTracker.isDisabled(pluginId)) continue;
+      if (pluginErrorTracker.isDisabled(pluginId)) return 'failed';
       let result: unknown;
       runningTakeOvers.set(pluginId, (runningTakeOvers.get(pluginId) ?? 0) + 1);
       try {
         result = await withTimeout(pluginId, handler(...args), Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        // Not a strike: turning the plugin off would let the next message go without it.
+        console.error(`[plugin:${pluginId}] Hook error:`, err);
         return 'failed';
       } finally {
         const left = (runningTakeOvers.get(pluginId) ?? 1) - 1;

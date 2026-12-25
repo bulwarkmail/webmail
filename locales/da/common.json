@@ -7162,7 +7162,10 @@
       "install_needs_version": "Dette plugin kræver Bulwark {required} eller nyere. Dette er Bulwark {current}: bed din administrator om at opdatere, eller installer en ældre version af pluginnet.",
       "install_storage": "Denne browser kunne ikke gemme pluginnet ({details}). Frigør diskplads eller tillad dette websted at gemme data, og prøv igen.",
       "toast_updated": "{name} opdateret til {version}",
-      "toast_updated_off": "{name} {version} er installeret og forbliver slået fra. Slå det til for at tillade det, det beder om."
+      "toast_updated_off": "{name} {version} er installeret og forbliver slået fra. Slå det til for at tillade det, det beder om.",
+      "send_held": "Ikke sendt. {name} blev slået fra, fordi det blev ved med at fejle.",
+      "send_held_hint": "Det kan signere, kryptere eller kontrollere dine beskeder. Slå det til igen, eller lad det være slået fra, og send uden det.",
+      "send_held_leave_off": "Lad være slået fra"
     },
     "consent": {
       "title": "Vil du tillade {name} at gøre dette?",

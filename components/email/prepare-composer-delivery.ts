@@ -12,7 +12,7 @@ import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage }
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
 import { endComposeTakeover, openComposeTakeover } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
-import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
+import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, sendHeldNow, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
 import { checkProtection } from '@/lib/outgoing/data-protection';
 import { rememberConfirms, type ConfirmMemory } from '@/lib/plugin-sandbox/confirm-memory';
@@ -173,6 +173,9 @@ async function tryTakeover(
   try {
     // Opening waits for another send from this address: closed or edited by now, nothing goes.
     if (!await input.unchanged()) return 'changed' as const;
+    // A crypto plugin turned off since the check has no handler left to stop this.
+    const held = sendHeldNow();
+    if (held !== 'allowed') return void reportGuard(held, input);
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
       encryptedSubmission = encryptedSubmissionCompleted(labelToken);

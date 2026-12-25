@@ -337,6 +337,12 @@ export interface InstalledPlugin {
    * kept failing), so the admin's default no longer changes it.
    */
   chosen?: boolean;
+  /**
+   * It took part in sending (signed, encrypted or checked mail) when it was
+   * turned off because it kept failing, and the user hasn't answered that
+   * yet: mail waits for the answer (lib/plugin-send-guards.ts).
+   */
+  holdsSends?: boolean;
   /** Turned on by the admin's default, not by the user. */
   autoEnabled?: boolean;
   // True when plugin has been approved by an admin. Unapproved plugins cannot be enabled.

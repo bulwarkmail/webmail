@@ -7164,7 +7164,10 @@
       "install_needs_version": "此外掛程式需要 Bulwark {required} 或更新版本。目前是 Bulwark {current}：請管理員更新，或安裝此外掛程式的舊版本。",
       "install_storage": "此瀏覽器無法儲存外掛程式（{details}）。請釋出空間或允許此網站儲存資料，然後再試一次。",
       "toast_updated": "{name} 已更新至 {version}",
-      "toast_updated_off": "{name} {version} 已安裝，但維持關閉。開啟它以允許它要求的權限。"
+      "toast_updated_off": "{name} {version} 已安裝，但維持關閉。開啟它以允許它要求的權限。",
+      "send_held": "未傳送。{name} 因反覆發生錯誤已被關閉。",
+      "send_held_hint": "它可能會為您的郵件簽章、加密或進行檢查。請重新開啟它，或保持關閉並在沒有它的情況下傳送。",
+      "send_held_leave_off": "保持關閉"
     },
     "consent": {
       "title": "要允許 {name} 執行這些動作嗎？",

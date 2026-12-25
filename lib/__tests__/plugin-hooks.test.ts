@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { removeAllPluginHooks, clearAllHooks, avatarHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
-import { HookBus, pluginErrorTracker, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
+import { HookBus, pluginErrorTracker, setConfirmGatherer, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
 import { awaitPrompt, hasDialogFor, head, resolveHead, whenNoDialogFor, resetDialogLimits } from '../plugin-sandbox/host-dialog';
 
 beforeEach(() => {
@@ -235,6 +235,34 @@ describe('onComposeSend takeOver', () => {
     } finally {
       consoleSpy.mockRestore();
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('a plugin that keeps failing and guards sending', () => {
+  const failing = () => { throw new Error('boom'); };
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => { pluginErrorTracker.resetAll(); vi.restoreAllMocks(); });
+
+  it('is not turned off by failed sends: each one stays stopped', async () => {
+    emailHooks.onComposeSend.register('smime', failing);
+    for (let i = 0; i < 5; i++) expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    expect(pluginErrorTracker.isDisabled('smime')).toBe(false);
+  });
+
+  it('stops the send while it is turned off for errors elsewhere', async () => {
+    emailHooks.onComposeSend.register('smime', () => undefined);
+    emailHooks.onBeforeEmailSend.register('smime', () => undefined);
+    emailHooks.onBeforeEmailSend.register('other', () => undefined);
+    emailHooks.onEmailOpen.register('smime', failing);
+    for (let i = 0; i < 3; i++) await emailHooks.onEmailOpen.emit({});
+    expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    expect(await emailHooks.onBeforeEmailSend.interceptOutcome({})).toBe('failed');
+    setConfirmGatherer(() => ({ waiting: () => 0, flush() {}, cancel() {}, end() {} }));
+    try {
+      expect(await emailHooks.onBeforeEmailSend.interceptOutcomeTogether({})).toBe('failed');
+    } finally {
+      setConfirmGatherer(null);
     }
   });
 });

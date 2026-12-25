@@ -7165,7 +7165,10 @@
       "install_needs_version": "Deze plug-in heeft Bulwark {required} of nieuwer nodig. Dit is Bulwark {current}: vraag je beheerder om bij te werken, of installeer een oudere versie van de plug-in.",
       "install_storage": "Deze browser kon de plug-in niet opslaan ({details}). Maak ruimte vrij of sta deze site toe gegevens op te slaan en probeer het opnieuw.",
       "toast_updated": "{name} bijgewerkt naar {version}",
-      "toast_updated_off": "{name} {version} is geïnstalleerd en blijft uit. Zet hem aan om toe te staan wat hij vraagt."
+      "toast_updated_off": "{name} {version} is geïnstalleerd en blijft uit. Zet hem aan om toe te staan wat hij vraagt.",
+      "send_held": "Niet verzonden. {name} is uitgeschakeld omdat het bleef mislukken.",
+      "send_held_hint": "Het kan uw berichten ondertekenen, versleutelen of controleren. Schakel het weer in, of laat het uit en verzend zonder.",
+      "send_held_leave_off": "Uit laten"
     },
     "consent": {
       "title": "{name} dit toestaan?",

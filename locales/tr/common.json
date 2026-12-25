@@ -7166,7 +7166,10 @@
       "install_needs_version": "Bu eklenti Bulwark {required} veya daha yenisini gerektiriyor. Bu Bulwark {current}: yöneticinizden güncellemesini isteyin ya da eklentinin daha eski bir sürümünü yükleyin.",
       "install_storage": "Bu tarayıcı eklentiyi kaydedemedi ({details}). Disk alanı açın veya bu sitenin veri depolamasına izin verin, sonra tekrar deneyin.",
       "toast_updated": "{name}, {version} sürümüne güncellendi",
-      "toast_updated_off": "{name} {version} yüklendi ve kapalı kalıyor. İstediği izinleri vermek için açın."
+      "toast_updated_off": "{name} {version} yüklendi ve kapalı kalıyor. İstediği izinleri vermek için açın.",
+      "send_held": "Gönderilmedi. {name}, sürekli hata verdiği için kapatıldı.",
+      "send_held_hint": "İletilerinizi imzalıyor, şifreliyor veya denetliyor olabilir. Yeniden açın ya da kapalı bırakıp onsuz gönderin.",
+      "send_held_leave_off": "Kapalı bırak"
     },
     "consent": {
       "title": "{name} eklentisine bu izin verilsin mi?",

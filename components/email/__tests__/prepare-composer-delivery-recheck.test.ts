@@ -11,6 +11,7 @@ import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { usePolicyStore } from '@/stores/policy-store';
 import { awaitChoice, awaitDialog, gatherConfirms, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
 import { beginComposeTakeover, composeTakeoverOptions, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { setSendGuardSource } from '@/lib/plugin-send-guards';
 import { prepareComposerDelivery } from '../prepare-composer-delivery';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
@@ -160,5 +161,19 @@ describe('a message that waits for another signed send from the same address', (
     expect(await send({ requireTls: true })).toMatchObject({ handled: true });
     expect(handler).toHaveBeenCalledTimes(1);
     expect(composeTakeoverOptions('smime', 'i1')).toBeNull();
+  });
+});
+
+describe('a signing plugin turned off for its errors after the send check', () => {
+  it('holds the message, though no handler of it is left', async () => {
+    const tellHeld = vi.fn();
+    const plugin = { id: 'smime', name: 'S/MIME', status: 'running', holdsSends: undefined as true | undefined };
+    setSendGuardSource({ snapshot: () => ({ plugins: [plugin as never], forced: () => false }), subscribe: () => () => {}, tellHeld });
+    try {
+      expect(await send({ unchanged: async () => { Object.assign(plugin, { status: 'error', holdsSends: true }); return true; } })).toBeUndefined();
+      expect(tellHeld).toHaveBeenCalledWith(['smime']);
+    } finally {
+      setSendGuardSource(null);
+    }
   });
 });

@@ -7165,7 +7165,10 @@
       "install_needs_version": "Ta wtyczka wymaga Bulwark {required} lub nowszego. To jest Bulwark {current}: poproś administratora o aktualizację albo zainstaluj starszą wersję wtyczki.",
       "install_storage": "Ta przeglądarka nie mogła zapisać wtyczki ({details}). Zwolnij miejsce na dysku lub pozwól tej witrynie zapisywać dane i spróbuj ponownie.",
       "toast_updated": "{name} zaktualizowano do {version}",
-      "toast_updated_off": "{name} {version} jest zainstalowana i pozostaje wyłączona. Włącz ją, aby zezwolić na to, o co prosi."
+      "toast_updated_off": "{name} {version} jest zainstalowana i pozostaje wyłączona. Włącz ją, aby zezwolić na to, o co prosi.",
+      "send_held": "Nie wysłano. Wtyczka {name} została wyłączona, ponieważ wielokrotnie zawodziła.",
+      "send_held_hint": "Może podpisywać, szyfrować lub sprawdzać wiadomości. Włącz ją ponownie albo pozostaw wyłączoną i wyślij bez niej.",
+      "send_held_leave_off": "Pozostaw wyłączoną"
     },
     "consent": {
       "title": "Zezwolić wtyczce {name} na te działania?",

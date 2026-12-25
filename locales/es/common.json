@@ -7171,7 +7171,10 @@
       "install_needs_version": "Este complemento necesita Bulwark {required} o posterior. Esta es Bulwark {current}: pide a tu administrador que la actualice o instala una versión anterior del complemento.",
       "install_storage": "Este navegador no pudo guardar el complemento ({details}). Libera espacio o permite que este sitio guarde datos e inténtalo de nuevo.",
       "toast_updated": "{name} actualizado a {version}",
-      "toast_updated_off": "{name} {version} está instalado y sigue desactivado. Actívalo para permitir lo que pide."
+      "toast_updated_off": "{name} {version} está instalado y sigue desactivado. Actívalo para permitir lo que pide.",
+      "send_held": "No enviado. {name} se desactivó porque fallaba continuamente.",
+      "send_held_hint": "Puede firmar, cifrar o comprobar sus mensajes. Actívelo de nuevo, o déjelo desactivado y envíe sin él.",
+      "send_held_leave_off": "Dejar desactivado"
     },
     "consent": {
       "title": "¿Permitir que {name} haga esto?",

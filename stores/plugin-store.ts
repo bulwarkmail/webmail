@@ -39,7 +39,7 @@ import type { Permission } from '@/lib/plugin-types';
 import { IS_LITE } from '@/lib/lite';
 import { PLUGIN_POLICY_REFUSED_ERROR, onDesktopPolicyChange, pluginAllowedByDesktopPolicy, pluginMayRunByDesktopPolicy, pluginUploadsAllowedByDesktopPolicy } from '@/lib/desktop/policy';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
-import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
+import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource, takesPartInSending } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 import { forgetSidebarSection, settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
@@ -208,7 +208,7 @@ const pluginRuntime = loadOnce(async (): Promise<PluginRuntime> => {
         // enabled: false is persisted, so a reload doesn't start the
         // failing plugin again behind the user's back.
         // chosen: the admin's default must not start it again either.
-        ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false }
+        ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false, holdsSends: takesPartInSending(p) || undefined }
         : p)),
     })),
   });
@@ -345,6 +345,7 @@ export const usePluginStore = create<PluginStoreState>()(
           if (grantedPermissions?.length) plugin.grantedPermissions = grantedPermissions;
           if (declinedPermissions?.length) plugin.declinedPermissions = declinedPermissions;
           if (existing.chosen) plugin.chosen = true;
+          if (existing.holdsSends) plugin.holdsSends = true;
         }
 
         // The old version keeps running until the new one is stored: a write
@@ -488,7 +489,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         set({
           plugins: plugins.map(p =>
-            p.id === id ? { ...p, enabled: false, status: 'disabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false } : p
+            p.id === id ? { ...p, enabled: false, status: 'disabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false, holdsSends: undefined } : p
           ),
         });
         if (plugin.managed && !applyingSynced.has(id)) stampPluginOn(id, false);
@@ -526,7 +527,7 @@ export const usePluginStore = create<PluginStoreState>()(
         if (status === 'error' || status === 'disabled') dropRememberedPages(id);
         set(state => ({
           plugins: state.plugins.map(p =>
-            p.id === id ? { ...p, status, error } : p
+            p.id === id ? { ...p, status, error, ...(status === 'running' ? { holdsSends: undefined } : {}) } : p
           ),
         }));
       },
@@ -1566,12 +1567,12 @@ onFullSignOut(() => {
   usePluginStore.setState({
     plugins: plugins.map((plugin) => {
       if (plugin.managed) {
-        const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, ...kept } = plugin;
+        const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, holdsSends: _held, ...kept } = plugin;
         if (!plugin.enabled) return { ...kept, settings: {} };
         if (staysOn(plugin)) return { ...kept, settings: {}, ...(forced(plugin) ? {} : { autoEnabled: true }) };
         return { ...kept, settings: {}, enabled: false, autoEnabled: false, ...(plugin.status === 'error' ? {} : { status: 'installed' as PluginStatus }) };
       }
-      const { grantedPermissions: _granted, ...rest } = plugin;
+      const { grantedPermissions: _granted, holdsSends: _held, ...rest } = plugin;
       return { ...rest, enabled: false, status: 'disabled' as PluginStatus, error: undefined, settings: {} };
     }),
   });
@@ -1590,6 +1591,37 @@ export async function forgetPluginsOnDevice(): Promise<void> {
   await Promise.all([...ids].flatMap((id) => [pluginStorage.deleteCode(id).catch(() => {}), pluginStorage.deletePreview(id).catch(() => {})]));
   // Last: dropping the list above writes the ids it removed (plugin-section-owners.ts).
   forgetAllPluginHostKeys();
+}
+
+/** The toasts and the plugin list's texts about `plugin`, in the user's language. */
+async function pluginToasts(plugin: InstalledPlugin) {
+  const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
+    import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/get-by-path'),
+  ]);
+  const messages = await messagesFor(getEffectiveLocale());
+  const say = (key: string) => {
+    const value = getByPath(messages, `plugins.settings.${key}`);
+    return typeof value === 'string' ? value.replace('{name}', displayName(plugin)) : key;
+  };
+  return { toast, say };
+}
+
+/** A send waits because these plugins were turned off after errors: say so, with the two ways on. */
+async function tellSendHeld(ids: readonly string[]): Promise<void> {
+  for (const plugin of usePluginStore.getState().plugins.filter((p) => ids.includes(p.id))) {
+    const { toast, say } = await pluginToasts(plugin);
+    toast.error(say('send_held'), {
+      message: say('send_held_hint'),
+      group: `plugin-holds-sends:${plugin.id}`,
+      action: { label: say('toast_approved_turn_on'), onClick: () => { void usePluginStore.getState().enablePlugin(plugin.id); } },
+      secondaryAction: {
+        label: say('send_held_leave_off'),
+        onClick: () => usePluginStore.setState((state) => ({
+          plugins: state.plugins.map((p) => (p.id === plugin.id ? { ...p, holdsSends: undefined } : p)),
+        })),
+      },
+    });
+  }
 }
 
 /**
@@ -1615,14 +1647,7 @@ export async function refreshPendingApprovals(): Promise<void> {
       }),
     }));
     if (status !== 'approved') continue;
-    const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
-      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/get-by-path'),
-    ]);
-    const messages = await messagesFor(getEffectiveLocale());
-    const say = (key: string) => {
-      const value = getByPath(messages, `plugins.settings.${key}`);
-      return typeof value === 'string' ? value.replace('{name}', displayName(plugin)) : key;
-    };
+    const { toast, say } = await pluginToasts(plugin);
     toast.info(say('toast_approved'), {
       action: { label: say('toast_approved_turn_on'), onClick: () => { void usePluginStore.getState().enablePlugin(plugin.id); } },
     });
@@ -1658,6 +1683,7 @@ if (!IS_LITE) {
     start: () => {
       if (!usePluginStore.getState().initialized) void usePluginStore.getState().initializePlugins();
     },
+    tellHeld: (ids) => { void tellSendHeld(ids); },
   });
 }
 

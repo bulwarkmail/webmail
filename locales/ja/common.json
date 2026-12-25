@@ -7165,7 +7165,10 @@
       "install_needs_version": "このプラグインには Bulwark {required} 以降が必要です。これは Bulwark {current} です。管理者に更新を依頼するか、プラグインの古いバージョンをインストールしてください。",
       "install_storage": "このブラウザーにプラグインを保存できませんでした ({details})。空き容量を増やすか、このサイトにデータの保存を許可してから、もう一度お試しください。",
       "toast_updated": "{name} を {version} に更新しました",
-      "toast_updated_off": "{name} {version} をインストールしました。オフのままです。求められた権限を許可するにはオンにしてください。"
+      "toast_updated_off": "{name} {version} をインストールしました。オフのままです。求められた権限を許可するにはオンにしてください。",
+      "send_held": "送信されませんでした。{name} はエラーが続いたためオフになりました。",
+      "send_held_hint": "メッセージの署名、暗号化、または確認を行うことがあります。もう一度オンにするか、オフのままこれを使わずに送信してください。",
+      "send_held_leave_off": "オフのままにする"
     },
     "consent": {
       "title": "{name} にこの操作を許可しますか？",

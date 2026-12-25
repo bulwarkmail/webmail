@@ -7167,7 +7167,10 @@
       "install_needs_version": "This plugin needs Bulwark {required} or later. This is Bulwark {current}: ask your administrator to update it, or install an older version of the plugin.",
       "install_storage": "This browser couldn't store the plugin ({details}). Free some disk space or allow this site to store data, then try again.",
       "toast_updated": "{name} updated to {version}",
-      "toast_updated_off": "{name} {version} is installed and stays off. Turn it on to allow what it asks for."
+      "toast_updated_off": "{name} {version} is installed and stays off. Turn it on to allow what it asks for.",
+      "send_held": "Not sent. {name} was turned off because it kept failing.",
+      "send_held_hint": "It may sign, encrypt or check your messages. Turn it on again, or leave it off and send without it.",
+      "send_held_leave_off": "Leave off"
     },
     "consent": {
       "title": "Allow {name} to do this?",

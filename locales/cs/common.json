@@ -7165,7 +7165,10 @@
       "install_needs_version": "Tento plugin potřebuje Bulwark {required} nebo novější. Toto je Bulwark {current}: požádejte správce o aktualizaci, nebo nainstalujte starší verzi pluginu.",
       "install_storage": "Tento prohlížeč nemohl plugin uložit ({details}). Uvolněte místo na disku nebo povolte tomuto webu ukládat data a zkuste to znovu.",
       "toast_updated": "{name} aktualizován na {version}",
-      "toast_updated_off": "{name} {version} je nainstalován a zůstává vypnutý. Zapněte ho, abyste povolili, co potřebuje."
+      "toast_updated_off": "{name} {version} je nainstalován a zůstává vypnutý. Zapněte ho, abyste povolili, co potřebuje.",
+      "send_held": "Neodesláno. Plugin {name} byl vypnut, protože opakovaně selhával.",
+      "send_held_hint": "Může podepisovat, šifrovat nebo kontrolovat vaše zprávy. Znovu jej zapněte, nebo jej nechte vypnutý a odešlete zprávu bez něj.",
+      "send_held_leave_off": "Nechat vypnuté"
     },
     "consent": {
       "title": "Povolit pluginu {name} tyto akce?",

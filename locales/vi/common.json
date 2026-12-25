@@ -7167,7 +7167,10 @@
       "install_needs_version": "Plugin này cần Bulwark {required} trở lên. Đây là Bulwark {current}: hãy nhờ quản trị viên cập nhật, hoặc cài phiên bản cũ hơn của plugin.",
       "install_storage": "Trình duyệt này không lưu được plugin ({details}). Hãy giải phóng dung lượng hoặc cho phép trang này lưu dữ liệu, rồi thử lại.",
       "toast_updated": "Đã cập nhật {name} lên {version}",
-      "toast_updated_off": "{name} {version} đã được cài và vẫn tắt. Bật nó lên để cho phép những gì nó yêu cầu."
+      "toast_updated_off": "{name} {version} đã được cài và vẫn tắt. Bật nó lên để cho phép những gì nó yêu cầu.",
+      "send_held": "Chưa gửi. {name} đã bị tắt vì liên tục gặp lỗi.",
+      "send_held_hint": "Tiện ích này có thể ký, mã hóa hoặc kiểm tra thư của bạn. Hãy bật lại, hoặc để tắt và gửi mà không dùng tiện ích này.",
+      "send_held_leave_off": "Để tắt"
     },
     "consent": {
       "title": "Cho phép {name} thực hiện việc này?",
