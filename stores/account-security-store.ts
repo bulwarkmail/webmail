@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { debug } from '@/lib/debug';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { stalwartJmap, requireResult } from '@/lib/stalwart/jmap-passthrough';
+import { stalwartJmap, requireResult, turnOffTwoStepWithCode } from '@/lib/stalwart/jmap-passthrough';
 import type { JmapInvocation as JmapMethodCall, JmapInvocation as JmapMethodResponse } from '@/lib/stalwart/jmap-api';
 import { isStalwartJmapPassthroughEnabled } from '@/lib/stalwart/principal';
 import { getManagementCapability } from '@/lib/stalwart/management-capability';
@@ -88,7 +89,8 @@ interface AccountSecurityState {
   changePassword: (currentPassword: string, newPassword: string, otpCode?: string) => Promise<void>;
   updateDisplayName: (displayName: string) => Promise<void>;
 
-  enableTotp: (currentPassword: string, otpUrl: string, otpCode: string) => Promise<void>;
+  /** Resolves to false when it is on, but this session could not go on with it and has to be signed in again. */
+  enableTotp: (currentPassword: string, otpUrl: string, otpCode: string) => Promise<boolean>;
   disableTotp: (currentPassword: string, otpCode?: string) => Promise<void>;
 
   createAppPassword: (input: AppCredentialInput) => Promise<{ id: string; secret: string }>;
@@ -145,6 +147,30 @@ function isForbiddenError(error: unknown): boolean {
   if (methodError?.type === 'forbidden' || status === 403) return true;
   const msg = error.message.toLowerCase();
   return msg.includes('forbidden') || msg.includes('not authorized');
+}
+
+/**
+ * Whether the session itself may not turn two-step sign-in off: a password
+ * session once it is on (402), or tokens without a right to the settings.
+ */
+function sessionCannotTurnOffTotp(error: unknown): boolean {
+  const { status, methodError } = error as { status?: number; methodError?: { type?: string } };
+  return status === 402 || methodError?.type === 'forbidden';
+}
+
+/** Turns two-step sign-in off with the typed password and code, for the account on screen. */
+async function turnOffTotpWithCode(password: string, code: string): Promise<void> {
+  const { client, activeAccountId } = useAuthStore.getState();
+  const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
+  if (!client || !account) throw new Error('Not authenticated');
+  await turnOffTwoStepWithCode({
+    slot: account.cookieSlot,
+    accountId: client.getAccountId(),
+    serverUrl: account.serverUrl,
+    username: account.username,
+    password,
+    code,
+  });
 }
 
 function credentialFromResult(raw: Record<string, unknown>): AppPasswordInfo {
@@ -684,7 +710,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
       const responses = await request([
         [
           'x:AccountPassword/set',
@@ -702,7 +728,16 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       ]);
       requireAccountPasswordUpdate(responses, 'Failed to enable TOTP');
       void accountSecurityHooks.onTotpChange.emit({ enabled: true });
+      // The server refuses the password alone from now on, mail included.
+      let goesOn = true;
+      try {
+        if (isCurrent()) await useAuthStore.getState().moveBasicSessionToTokens(currentPassword, otpCode);
+      } catch (error) {
+        goesOn = false;
+        debug.warn('auth', 'Two-step sign-in is on, but the session could not go over to tokens:', error);
+      }
       set({ otpEnabled: true, isSaving: false });
+      return goesOn;
     } catch (error) {
       set({
         isSaving: false,
@@ -716,23 +751,35 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
-      const responses = await request([
-        [
-          'x:AccountPassword/set',
-          {
-            accountId,
-            update: {
-              singleton: {
-                currentSecret: currentPassword,
-                otpAuth: { otpUrl: null, ...(otpCode?.trim() ? { otpCode: otpCode.trim() } : {}) },
+      const code = otpCode?.trim();
+      const client = useAuthStore.getState().client;
+      if (code && client && !getManagementCapability(client)) {
+        await turnOffTotpWithCode(currentPassword, code);
+      } else {
+        const { accountId, request, isCurrent } = getManagementContext();
+        try {
+          const responses = await request([
+            [
+              'x:AccountPassword/set',
+              {
+                accountId,
+                update: {
+                  singleton: {
+                    currentSecret: currentPassword,
+                    otpAuth: { otpUrl: null, ...(code ? { otpCode: code } : {}) },
+                  },
+                },
               },
-            },
-          },
-          '0',
-        ],
-      ]);
-      requireAccountPasswordUpdate(responses, 'Failed to disable TOTP');
+              '0',
+            ],
+          ]);
+          requireAccountPasswordUpdate(responses, 'Failed to disable TOTP');
+        } catch (error) {
+          // What was typed belongs to the account this started on.
+          if (!code || !sessionCannotTurnOffTotp(error) || !isCurrent()) throw error;
+          await turnOffTotpWithCode(currentPassword, code);
+        }
+      }
       void accountSecurityHooks.onTotpChange.emit({ enabled: false });
       set({ otpEnabled: false, isSaving: false });
     } catch (error) {

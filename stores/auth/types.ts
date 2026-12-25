@@ -98,6 +98,13 @@ export interface AuthState {
    */
   updateBasicPassword: (newPassword: string) => Promise<void>;
   /**
+   * Keep a Basic-auth session working after the user turned two-step sign-in
+   * on: the server refuses the password alone from then on, so the session
+   * goes over to tokens, as a sign-in with that password and code would.
+   * Rejects when the server gave none.
+   */
+  moveBasicSessionToTokens: (password: string, code: string) => Promise<void>;
+  /**
    * Sign in, in the background, to a Basic account restored from the account
    * list backup with its password. The active account stays as it is.
    * Resolves false when the server refuses the password or cannot be reached,

@@ -184,8 +184,14 @@ function generateTotp(accountLabel: string, issuer: string): { totp: OTPAuth.TOT
   return { totp, url: totp.toString() };
 }
 
-function TotpSection() {
+/**
+ * `turnOffOnly`: a session signed in with a code, whose tokens can't read or
+ * change the account's settings. It can still turn two-step sign-in off, since
+ * that signs in once with the password and code typed here.
+ */
+function TotpSection({ turnOffOnly = false }: { turnOffOnly?: boolean }) {
   const t = useTranslations('settings.security');
+  const tLogin = useTranslations('login');
   const labelFor = useLabelIds();
   const { otpEnabled, enableTotp, disableTotp, isSaving, isLoadingAuth } = useAccountSecurityStore();
   const { client } = useAuthStore();
@@ -198,6 +204,7 @@ function TotpSection() {
   const [otpCode, setOtpCode] = useState('');
   const [setupError, setSetupError] = useState<string | null>(null);
   const [disableOpen, setDisableOpen] = useState(false);
+  const [turnedOff, setTurnedOff] = useState(false);
 
   useEffect(() => {
     if (!setupUrl) { setQrDataUrl(null); return; }
@@ -233,25 +240,40 @@ function TotpSection() {
       return;
     }
 
+    const accountId = useAuthStore.getState().activeAccountId;
     try {
-      await enableTotp(password, setupUrl, otpCode.trim());
+      const goesOn = await enableTotp(password, setupUrl, otpCode.trim());
       cancelSetup();
+      const auth = useAuthStore.getState();
+      if (!goesOn && auth.activeAccountId === accountId) {
+        toast.success(t('totp.enabled'), tLogin('session_expired'));
+        void auth.logout({ endProviderSession: false });
+        return;
+      }
       toast.success(t('totp.enabled'));
     } catch (err) {
       setSetupError(err instanceof Error ? err.message : t('totp.enable_error'));
     }
   };
 
+  const disableErrorText = (err: unknown): string => {
+    const message = err instanceof Error ? err.message : '';
+    if (message === 'invalid_credentials') return tLogin('error.totp_invalid');
+    // The other codes of the turn-off route say nothing to a user.
+    return !message || /^[a-z_]+$/.test(message) || message.startsWith('HTTP ') ? t('totp.disable_error') : message;
+  };
+
   const handleDisable = async () => {
     try {
       await disableTotp(password, otpCode);
+      setTurnedOff(true);
       setDisableOpen(false);
       setPassword('');
       setOtpCode('');
       setSetupError(null);
       toast.success(t('totp.disabled'));
     } catch (err) {
-      setSetupError(err instanceof Error ? err.message : t('totp.disable_error'));
+      setSetupError(disableErrorText(err));
     }
   };
 
@@ -268,6 +290,8 @@ function TotpSection() {
     }
   };
 
+  if (turnOffOnly && turnedOff) return null;
+
   if (isLoadingAuth) {
     return (
       <SettingItem label={t('totp.label')} description={t('totp.description')}>
@@ -279,11 +303,15 @@ function TotpSection() {
   return (
     <div className="space-y-3">
       <SettingItem label={t('totp.label')} description={t('totp.description')} term="totp">
-        <ToggleSwitch
-          checked={otpEnabled || !!setupUrl}
-          onChange={handleToggle}
-          disabled={isSaving}
-        />
+        {turnOffOnly ? (
+          !disableOpen && <Button size="sm" variant="outline" onClick={() => handleToggle(false)}>{t('totp.disable')}</Button>
+        ) : (
+          <ToggleSwitch
+            checked={otpEnabled || !!setupUrl}
+            onChange={handleToggle}
+            disabled={isSaving}
+          />
+        )}
       </SettingItem>
 
       {setupUrl && (
@@ -868,6 +896,9 @@ export function AccountSecuritySettings() {
   // Identity-provider and access-token sign-ins hold no password to change
   // here, and mail apps need an app password instead.
   const withoutPassword = !isPasswordSession(authMode, activeAccount);
+  const { stalwartFeaturesEnabled, stalwartJmapPassthroughEnabled } = useConfig();
+  const canTurnTwoStepOff = authMode === 'oauth' && !withoutPassword && !IS_LITE
+    && stalwartFeaturesEnabled !== false && stalwartJmapPassthroughEnabled !== false;
 
   // Wait for `client` before probing. On reload the persisted `isAuthenticated`
   // flips true before the async OAuth reconnect sets `client`; probing in that
@@ -924,6 +955,7 @@ export function AccountSecuritySettings() {
                 <div className="border-t border-border" />
               </>
             )}
+            {canTurnTwoStepOff && <TotpSection turnOffOnly />}
             <div className="text-sm text-muted-foreground" dangerouslySetInnerHTML={{ __html: sanitizeI18nHtml(t.raw('not_available')) }} />
           </div>
         ) : (

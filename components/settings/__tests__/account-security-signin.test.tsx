@@ -93,6 +93,29 @@ describe('AccountSecuritySettings sign-in section', () => {
   });
 });
 
+describe('AccountSecuritySettings without a right to the account settings', () => {
+  it('lets a sign-in with a code turn two-step sign-in off', async () => {
+    signIn('oauth', false);
+    const disable = vi.fn(async () => {});
+    useAccountSecurityStore.setState({ isStalwart: false, disableTotp: disable });
+    render(<AccountSecuritySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'totp.disable' }));
+    fireEvent.change(screen.getByLabelText('password.current'), { target: { value: 'pw' } });
+    fireEvent.change(screen.getByLabelText('totp.verification_code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'totp.disable' }));
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('totp.disabled'));
+    expect(disable).toHaveBeenCalledWith('pw', '123456');
+    expect(screen.queryByRole('button', { name: 'totp.disable' })).toBeNull();
+  });
+
+  it('offers that to no provider sign-in', () => {
+    signIn('oauth', true);
+    useAccountSecurityStore.setState({ isStalwart: false });
+    render(<AccountSecuritySettings />);
+    expect(screen.queryByRole('button', { name: 'totp.disable' })).toBeNull();
+  });
+});
+
 describe('AccountSecuritySettings password change', () => {
   function changePassword(container: HTMLElement) {
     const [current, ...fresh] = [

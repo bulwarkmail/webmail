@@ -162,6 +162,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   "/api/auth/discover-server",
   "/api/auth/stalwart-context",
   "/api/account/stalwart/jmap",
+  "/api/account/stalwart/turn-off-two-step",
   // Admin shield probe - skipped in Lite (components/layout/navigation-rail.tsx).
   "/api/admin/auth",
   // In-mail Bulwark licence activation banner - gated by IS_LITE.
