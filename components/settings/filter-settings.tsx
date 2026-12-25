@@ -208,7 +208,7 @@ export function FilterSettings() {
   const rawEditor = useAdvancedVisibility(true);
   const showRawEditor = rawEditor.visible && (showAdvanced || rawEditor.revealed);
   const tSidebar = useTranslations("sidebar");
-  const { client } = useAuthStore();
+  const { client, activeAccountId } = useAuthStore();
   const storeMailboxes = useEmailStore((s) => s.mailboxes);
   const fetchMailboxes = useEmailStore((s) => s.fetchMailboxes);
 
@@ -488,12 +488,15 @@ export function FilterSettings() {
   // The script the open dialog started from, and the save it waits with: one
   // at a time, dropped when the dialog is closed before it went out.
   const dialogScript = useRef("");
+  // Whether the filters on screen are still those of the account it opened for.
+  const dialogOnScreen = useRef<() => boolean>(() => true);
   const dialogSave = useRef<object | null>(null);
   // The raw editor's save was refused: the script is this one by now.
   const [sieveConflict, setSieveConflict] = useState<{ script: string } | null>(null);
   const openSieveEditor = () => {
     dialogScript.current = rawScript;
     dialogSave.current = null;
+    dialogOnScreen.current = watchFilters();
     setSieveConflict(null);
     setShowSieveEditor(true);
   };
@@ -504,6 +507,7 @@ export function FilterSettings() {
   const openEditor = (rule?: FilterRule) => {
     dialogScript.current = rawScript;
     dialogSave.current = null;
+    dialogOnScreen.current = watchFilters();
     setEditingRule(rule);
     setShowRuleModal(true);
   };
@@ -512,6 +516,11 @@ export function FilterSettings() {
     setShowRuleModal(false);
     setEditingRule(undefined);
   }, []);
+  // What was typed for one account never goes into another one.
+  useEffect(() => () => {
+    closeEditor();
+    setShowSieveEditor(false);
+  }, [activeAccountId, managedAccountId, closeEditor]);
 
   /**
    * Makes the filters ready for a dialog's save, once a running read is done.
@@ -524,7 +533,7 @@ export function FilterSettings() {
       if (dialogSave.current) return false;
       const save = {};
       dialogSave.current = save;
-      const isOnScreen = watchFilters();
+      const isOnScreen = dialogOnScreen.current;
       try {
         const ready = filtersReady(client);
         if (ready) await ready;

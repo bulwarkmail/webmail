@@ -47,25 +47,34 @@ export function SieveEditorModal({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // After a refused save the editor switches between what was typed and the
-  // current script; the one not shown waits here, with what was edited in it.
+  // current script. The texts not shown wait here, with what was edited in
+  // them; there are two typed ones when the current script was edited and
+  // then refused as well.
   const [knownConflict, setKnownConflict] = useState(conflict);
-  const [other, setOther] = useState<{ text: string; isMine: boolean } | null>(null);
+  const [shownIsMine, setShownIsMine] = useState(true);
+  const [waiting, setWaiting] = useState<Array<{ text: string; isMine: boolean }>>([]);
   if (conflict !== knownConflict) {
     setKnownConflict(conflict);
     // Refused again over the same script: what waits here stays.
-    if (!conflict || !other || conflict.script !== knownConflict?.script) {
-      setOther(conflict && { text: conflict.script, isMine: false });
+    if (conflict && conflict.script !== knownConflict?.script) {
+      const mine = waiting.filter((w) => w.isMine);
+      if (!shownIsMine && script === knownConflict?.script && mine.length > 0) setScript(mine.shift()!.text);
+      setShownIsMine(true);
+      setWaiting([...mine, { text: conflict.script, isMine: false }]);
     }
   }
-  const switchText = () => {
-    if (!other) return;
-    if (!other.isMine) onCurrentShown?.();
-    setOther({ text: script, isMine: !other.isMine });
-    setScript(other.text);
+  const currentWaits = waiting.some((w) => !w.isMine);
+  const show = (isMine: boolean) => {
+    const next = waiting.find((w) => w.isMine === isMine);
+    if (!next) return;
+    if (!isMine) onCurrentShown?.();
+    setWaiting([...waiting.filter((w) => w !== next), { text: script, isMine: shownIsMine }]);
+    setShownIsMine(isMine);
+    setScript(next.text);
     setValidationResult(null);
   };
 
-  const dirty = script !== content || (!!other && other.text !== content);
+  const dirty = script !== content || waiting.some((w) => w.text !== content);
   const { confirmDiscard, discardDialog } = useDiscardChanges();
   // Escape, the X, Cancel: an edited script is only dropped when the user
   // says so; a click outside is ignored while it is edited.
@@ -190,12 +199,19 @@ export function SieveEditorModal({
             />
           </div>
 
-          {other && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <p role="alert">{other.isMine ? null : tConflict("changed")}</p>
-              <Button variant="outline" size="sm" onClick={switchText}>
-                {t(other.isMine ? "show_mine" : "show_current")}
-              </Button>
+          {waiting.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p role="alert" className="me-auto">{currentWaits ? tConflict("changed") : null}</p>
+              {waiting.some((w) => w.isMine) && (
+                <Button variant="outline" size="sm" onClick={() => show(true)}>
+                  {t("show_mine")}
+                </Button>
+              )}
+              {currentWaits && (
+                <Button variant="outline" size="sm" onClick={() => show(false)}>
+                  {t("show_current")}
+                </Button>
+              )}
             </div>
           )}
 

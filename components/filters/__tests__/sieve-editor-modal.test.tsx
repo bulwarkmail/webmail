@@ -54,6 +54,46 @@ describe('SieveEditorModal after a save that was refused', () => {
   });
 });
 
+describe('SieveEditorModal refused again over a newer script', () => {
+  /** Refused once, and the current script shown. */
+  function refusedOnce() {
+    const editor = (conflict: { script: string } | null) => (
+      <SieveEditorModal content="# start" conflict={conflict} onSave={vi.fn()} onClose={() => {}} onValidate={vi.fn()} />
+    );
+    const { rerender } = render(editor(null));
+    fireEvent.change(screen.getByLabelText('script_content'), { target: { value: '# mine' } });
+    rerender(editor({ script: '# theirs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'show_current' }));
+    return () => rerender(editor({ script: '# newer' }));
+  }
+  const text = () => screen.getByLabelText('script_content');
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('keeps what was typed while the current script is shown', () => {
+    const refuse = refusedOnce();
+    refuse();
+    expect(text()).toHaveValue('# mine');
+    expect(screen.getByText('changed')).toBeInTheDocument();
+    click('show_current');
+    expect(text()).toHaveValue('# newer');
+    click('show_mine');
+    expect(text()).toHaveValue('# mine');
+  });
+
+  it('keeps what was typed in the current script as well', () => {
+    const refuse = refusedOnce();
+    fireEvent.change(text(), { target: { value: '# theirs and mine' } });
+    refuse();
+    expect(text()).toHaveValue('# theirs and mine');
+    click('show_mine');
+    expect(text()).toHaveValue('# mine');
+    click('show_current');
+    expect(text()).toHaveValue('# newer');
+    click('show_mine');
+    expect(text()).toHaveValue('# theirs and mine');
+  });
+});
+
 describe('SieveEditorModal save', () => {
   it('saves at once when the visual rules are not lost', () => {
     const onSave = renderEditor(handWritten);
