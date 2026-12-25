@@ -207,6 +207,21 @@ describe('name, reply-to and Bcc', () => {
     expect(updateIdentity).toHaveBeenCalledWith('work', { name: '' });
   });
 
+  it('sends a name and a reply-to that failed to save again', async () => {
+    render(<AddressesSection />);
+    updateIdentity.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    const name = within(detail()).getByLabelText('label');
+    const replyTo = screen.getByTestId('address-reply-to');
+    fireEvent.change(name, { target: { value: 'Samira' } });
+    fireEvent.change(replyTo, { target: { value: 'help@work.test' } });
+    for (const field of [name, replyTo]) await act(async () => { fireEvent.blur(field); });
+    expect(screen.getByText('save_failed')).toBeInTheDocument();
+    updateIdentity.mockClear();
+    for (const field of [name, replyTo]) await act(async () => { fireEvent.submit(field.closest('form')!); });
+    expect(updateIdentity).toHaveBeenCalledWith('work', { name: 'Samira' });
+    expect(updateIdentity).toHaveBeenCalledWith('work', { replyTo: [{ email: 'help@work.test' }] });
+  });
+
   it('saves a reply-to address and refuses a broken one with the reason', async () => {
     render(<AddressesSection />);
     const field = screen.getByTestId('address-reply-to');

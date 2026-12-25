@@ -270,17 +270,21 @@ type SaveStatus = 'idle' | 'saved' | 'error';
 /** What the status line under an address says. */
 type DetailStatus = SaveStatus | 'signature_saved' | 'signature_error';
 
-/** A text field of the chosen address, saved when it loses the focus or on Enter. */
-function useSavedField(initial: string, save: (value: string) => Promise<string | null>) {
+/**
+ * A text field of the chosen address, saved when it loses the focus or on Enter.
+ * `save` answers whether the value was saved, or with why it can't be. One
+ * that wasn't is sent again the next time.
+ */
+function useSavedField(initial: string, save: (value: string) => Promise<boolean | string>) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const saved = useRef(initial);
   useEffect(() => { setValue(initial); saved.current = initial; }, [initial]);
   const commit = useCallback(async () => {
     if (value === saved.current) { setError(null); return; }
-    const problem = await save(value);
-    setError(problem);
-    if (!problem) saved.current = value;
+    const result = await save(value);
+    setError(typeof result === 'string' ? result : null);
+    if (result === true) saved.current = value;
   }, [value, save]);
   return { value, setValue, error, commit };
 }
@@ -333,15 +337,11 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
     }
   }, [client, identity]);
 
-  const name = useSavedField(identity.name ?? '', async (value) => {
-    await saveFields({ name: value.trim() });
-    return null;
-  });
+  const name = useSavedField(identity.name ?? '', (value) => saveFields({ name: value.trim() }));
   const listField = (key: 'replyTo' | 'bcc') => async (value: string) => {
     const check = validateEmailList(value);
     if (!check.valid) return tValidation('invalid_emails', { emails: check.invalidEmails.join(', ') });
-    await saveFields({ [key]: parseAddressList(value) });
-    return null;
+    return saveFields({ [key]: parseAddressList(value) });
   };
   const replyTo = useSavedField(addressList(identity.replyTo), listField('replyTo'));
   const bcc = useSavedField(addressList(identity.bcc), listField('bcc'));
