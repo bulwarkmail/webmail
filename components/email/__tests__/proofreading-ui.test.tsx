@@ -114,6 +114,16 @@ describe('ProofreadingStatus', () => {
     fireEvent.click(screen.getByTestId('proofreading-replacement'));
     expect(p.apply).toHaveBeenCalledWith(expect.objectContaining({ key: issue().key }), 'den');
   });
+
+  it('in plain text, says so when the text changed meanwhile, also once the issue is gone', () => {
+    const p = proofreading({ panel: { focusKey: null }, apply: vi.fn(() => false) });
+    const { rerender } = render(<ProofreadingStatus proofreading={p} plainTextMode />);
+    fireEvent.click(screen.getByTestId('proofreading-replacement'));
+    expect(screen.getByRole('alert')).toHaveTextContent('popup.changed');
+    rerender(<ProofreadingStatus proofreading={{ ...p, issues: [], status: status({ count: 0 }) }} plainTextMode />);
+    expect(screen.getByRole('alert')).toHaveTextContent('popup.changed');
+    expect(p.setPanel).not.toHaveBeenCalled();
+  });
 });
 
 describe('IssuePopup', () => {
