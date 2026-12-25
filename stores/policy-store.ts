@@ -10,6 +10,7 @@ import { resolvePolicy, type PolicySubject } from '@/lib/admin/policy-scopes';
 import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, sanitizeOrganisationPolicy, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { persistedAuthState } from '@/lib/persisted-auth';
 
 interface PolicyState {
   /**
@@ -308,23 +309,10 @@ function resolved(rawPolicy: SettingsPolicy, subject: PolicySubject | null) {
   return { rawPolicy, policy: resolvePolicy(rawPolicy, subject).policy };
 }
 
-/** The session auth-store keeps, read without importing it. */
-function persistedSignedIn(): boolean {
-  try {
-    return JSON.parse(localStorage.getItem('auth-storage') ?? 'null')?.state?.isAuthenticated === true;
-  } catch {
-    return false;
-  }
-}
-
 /** The active login auth-store keeps, read without importing it. */
 function persistedActiveLogin(): string | null {
-  try {
-    const state = JSON.parse(localStorage.getItem('auth-storage') ?? 'null')?.state;
-    return state?.isAuthenticated === true && typeof state.activeAccountId === 'string' ? state.activeAccountId : null;
-  } catch {
-    return null;
-  }
+  const state = persistedAuthState();
+  return state?.isAuthenticated === true && typeof state.activeAccountId === 'string' ? state.activeAccountId : null;
 }
 
 /**
@@ -350,7 +338,7 @@ let beforeMissing: SettingsPolicy | null = null;
  */
 let publicPartIsAnswer = false;
 
-const signedIn = () => signedInHere ?? persistedSignedIn();
+const signedIn = () => signedInHere ?? persistedAuthState()?.isAuthenticated === true;
 
 /** Whether this page holds to the strict values when it can't get a policy (see `missing`). */
 function strictWithoutPolicy(): boolean {
