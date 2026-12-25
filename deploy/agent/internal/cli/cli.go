@@ -50,7 +50,7 @@ const usage = `Usage: bulwark <command> [--json]
 
   status                          what runs, what is available, the last run
   check                           ask the version server now, then show the status
-  update [--version X] [--force]  install the newest release now (or X)
+  update [X] [--force]            install the newest release now (or version X)
   rollback [--restore-data]       go back to the previous version
   restart                         start the webmail again without dropping requests
   reboot                          reboot the machine now
@@ -59,7 +59,7 @@ const usage = `Usage: bulwark <command> [--json]
                                   show or set the maintenance window
   set <security-immediately|os-updates|os-reboot> <on|off>
   backup [list|create|restore <id>|prune]
-  logs [--run <id>] [-f]          the log of the last run (or of <id>)
+  logs [<id>] [-f]                the log of the last run (or of <id>)
   history                         the last 50 runs
   version                         the agent's version
   setup [flags]                   install, repair or upgrade (bulwark setup --help)
@@ -133,6 +133,19 @@ func parse(args []string) (opts, error) {
 
 func (o opts) has(f string) bool { _, ok := o.flags[f]; return ok }
 
+// argAsFlag takes a single argument as the flag's value, so that
+// `bulwark update 1.24.1` means --version 1.24.1.
+func (o opts) argAsFlag(rest []string, flag, usage string) error {
+	if len(rest) == 0 {
+		return nil
+	}
+	if len(rest) > 1 || o.has(flag) {
+		return usageError{usage}
+	}
+	o.flags[flag] = rest[0]
+	return nil
+}
+
 // Main runs the command line and returns the exit status.
 func Main(env Env, args []string) int {
 	if len(args) > 0 && args[0] == "setup" && env.Setup != nil {
@@ -171,6 +184,19 @@ func Main(env Env, args []string) int {
 		if !allowed[f] {
 			return fail(env, o, nil, usageError{fmt.Sprintf("%s does not take %s", cmd, f)})
 		}
+	}
+	switch cmd {
+	case "update":
+		err = o.argAsFlag(rest, "--version", "usage: bulwark update [--version X] [--force]")
+	case "logs":
+		err = o.argAsFlag(rest, "--run", "usage: bulwark logs [--run <id>] [-f]")
+	case "rollback":
+		if len(rest) > 0 {
+			err = usageError{"rollback always goes to the previous version and takes no arguments; `bulwark update --version X` installs another one"}
+		}
+	}
+	if err != nil {
+		return fail(env, o, nil, err)
 	}
 	switch cmd {
 	case "help":
