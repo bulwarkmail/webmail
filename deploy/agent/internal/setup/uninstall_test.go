@@ -99,3 +99,77 @@ func TestUninstallKeepsTheRulesWhenUfwStaysOn(t *testing.T) {
 		t.Fatalf("the next uninstall can't undo it: %+v", rec)
 	}
 }
+
+// docker with the container setup took over: its volume can't go before it.
+const adoptedDocker = `case "$*" in
+"container inspect bulwark-webmail-1") [ -e old.json ] || exit 1; while read -r l; do echo "$l"; done < old.json ;;
+"container inspect"*) exit 1 ;;
+"rm 4f1c0ffee") /bin/rm old.json ;;
+"volume rm"*) [ ! -e old.json ] || { echo "volume is in use"; exit 1; } ;;
+esac`
+
+func adoptedRig(t *testing.T, container string) uninstallRig {
+	t.Helper()
+	u := newUninstallRig(t, singleInstall(), SetupRecord{Adopted: &AdoptedRecord{Container: "bulwark-webmail-1", Project: "mailstack"}})
+	u.command(t, "docker", adoptedDocker)
+	if err := os.WriteFile(filepath.Join(u.bin, "old.json"), []byte(container+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+func stoppedContainer(mounts ...string) string {
+	return strings.Replace(inspectFixture(strings.Join(mounts, ","), `{}`), `"Status": "running", "Running": true`, `"Status": "exited", "Running": false`, 1)
+}
+
+func TestPurgeRemovesTheAdoptedContainerAndItsVolumes(t *testing.T) {
+	u := adoptedRig(t, stoppedContainer(volumeMount("mailstack_data", "/app/data")))
+	res, ran, err := u.uninstall(true, "docker")
+	if err != nil || !slices.Equal(res.Removed, []string{"mailstack_data"}) || len(res.KeptVolumes) != 0 {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	if !slices.Contains(ran, "docker rm 4f1c0ffee") {
+		t.Fatalf("ran %q", ran)
+	}
+}
+
+func TestUninstallKeepsTheAdoptedContainerWithTheData(t *testing.T) {
+	u := adoptedRig(t, stoppedContainer(volumeMount("mailstack_data", "/app/data")))
+	res, ran, err := u.uninstall(false, "docker")
+	if err != nil || !slices.Equal(res.KeptVolumes, []string{"mailstack_data"}) {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	for _, c := range ran {
+		if strings.HasPrefix(c, "docker rm") || strings.HasPrefix(c, "docker volume") {
+			t.Fatalf("ran %q", c)
+		}
+	}
+}
+
+// A container that is not the stopped one setup took over stays, and
+// uninstall says that the data does too.
+func TestPurgeLeavesOtherContainers(t *testing.T) {
+	data := volumeMount("mailstack_data", "/app/data")
+	old := stoppedContainer(data)
+	for name, c := range map[string]string{
+		"running again":   inspectFixture(data, `{}`),
+		"another project": strings.Replace(old, `"com.docker.compose.project": "mailstack"`, `"com.docker.compose.project": "shop"`, 1),
+		"another image":   strings.Replace(old, "ghcr.io/bulwarkmail/webmail:1.23.0", "nginx:1", 1),
+		"another volume":  stoppedContainer(volumeMount("shop_data", "/app/data")),
+		"one more volume": stoppedContainer(data, volumeMount("shop_data", "/srv")),
+		"no volume":       stoppedContainer(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := adoptedRig(t, c)
+			_, ran, err := u.uninstall(true, "docker")
+			if err == nil || !strings.Contains(err.Error(), "still in mailstack_data") {
+				t.Fatalf("reported %v", err)
+			}
+			for _, c := range ran {
+				if strings.HasPrefix(c, "docker rm") {
+					t.Fatalf("ran %q", c)
+				}
+			}
+		})
+	}
+}

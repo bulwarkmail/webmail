@@ -76,8 +76,8 @@ const UninstallUsage = `Usage: bulwark uninstall [--purge-data] [--yes] [--json]
 Removes the agent, its units, the containers of the webmail and the mail
 proxy, the Caddy
 configuration and the firewall rules setup added. Docker, Caddy and the
-data volumes stay. --purge-data removes the data volumes, the backups and
-/etc/bulwark too.
+data volumes stay. --purge-data removes the data volumes, the backups,
+/etc/bulwark and the stopped container setup took over too.
 `
 
 // ParseSetup parses setup's arguments.

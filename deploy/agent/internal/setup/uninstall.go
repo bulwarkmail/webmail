@@ -57,6 +57,26 @@ func (u UninstallPlan) Containers() []string {
 	return c
 }
 
+// OwnsAdopted reports whether c is still the container setup took over: under
+// its name and Compose project, not run by the agent, and with every mount one
+// of the install's. Its name alone may belong to something else by now.
+func (u UninstallPlan) OwnsAdopted(a AdoptedRecord, c InspectContainer) bool {
+	if u.Install == nil || len(c.Mounts) == 0 || strings.TrimPrefix(c.Name, "/") != a.Container ||
+		c.Config.Labels["com.docker.compose.project"] != a.Project || !IsWebmailImage(c.Config.Image) || ManagedByAgent(c) {
+		return false
+	}
+	for _, m := range c.Mounts {
+		src := m.Name
+		if m.Type == "bind" {
+			src = filepath.Clean(m.Source)
+		}
+		if src == "" || u.Install.Volumes[filepath.Clean(m.Destination)] != src {
+			return false
+		}
+	}
+	return true
+}
+
 // Binds are the host directories an adopted install keeps its data in;
 // uninstall never deletes them.
 func (u UninstallPlan) Binds() []string {
@@ -156,7 +176,11 @@ func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, 
 		if plan.Install != nil && plan.Install.Hostname != "" {
 			want = plan.Install.Hostname
 		}
-		fmt.Fprintf(o.w, "This deletes the volumes %s, the backups and /etc/bulwark for good.\n", strings.Join(plan.Volumes(), ", "))
+		old := ""
+		if rec.Adopted != nil {
+			old = "the old container " + rec.Adopted.Container + ", "
+		}
+		fmt.Fprintf(o.w, "This deletes %sthe volumes %s, the backups and /etc/bulwark for good.\n", old, strings.Join(plan.Volumes(), ", "))
 		v, err := ask.Ask(fmt.Sprintf("Type %s to confirm", want), "")
 		if err != nil {
 			return nil, err
@@ -219,15 +243,30 @@ func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, 
 	o.ok("removed the bulwark binary, units and agent state")
 
 	res := &UninstallResult{}
+	var left []error
 	if opts.Purge {
+		if rec.Adopted != nil {
+			removeAdopted(ctx, s, plan, *rec.Adopted, o)
+		}
 		for _, v := range plan.Volumes() {
-			if _, err := s.Run(ctx, "docker", "volume", "rm", v); err != nil {
-				o.note("could not remove the volume %s: %v", v, err)
+			// With --force a volume that is already gone is no error; one in
+			// use still is.
+			if _, err := s.Run(ctx, "docker", "volume", "rm", "--force", v); err != nil {
+				left = append(left, err)
+				res.KeptVolumes = append(res.KeptVolumes, v)
 				continue
 			}
 			res.Removed = append(res.Removed, v)
 		}
-		o.ok("deleted the data volumes, the backups and /etc/bulwark")
+		switch {
+		case plan.Install == nil:
+			o.ok("deleted the backups and /etc/bulwark")
+			o.note("install.json is missing, so the data volumes are not known and stay; `docker volume ls` lists them")
+		case len(left) > 0:
+			o.ok("deleted the backups and /etc/bulwark")
+		default:
+			o.ok("deleted the data volumes, the backups and /etc/bulwark")
+		}
 		res.KeptPaths = plan.Binds()
 		if len(res.KeptPaths) > 0 {
 			o.note("the host directories %s were left in place; remove them yourself if you don't need them", strings.Join(res.KeptPaths, ", "))
@@ -245,7 +284,37 @@ func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, 
 		o.note("to run the webmail again: run the installer, it picks up %s and the volumes; or by hand: %s", p.EtcDir(), RunAgainCommand(plan.Install, current))
 	}
 	o.note("Docker and Caddy stay installed. To remove them: apt-get purge docker-ce docker-ce-cli containerd.io caddy && rm %s %s %s %s", dockerList, dockerKeyring, caddyList, caddyKeyring)
+	if len(left) > 0 {
+		vols := strings.Join(res.KeptVolumes, " ")
+		return nil, fail("delete the data volumes", fmt.Errorf("the webmail's data is still in %s: %w", vols, errors.Join(left...)),
+			"Everything else is removed. `docker ps -a --filter volume=<volume>` shows the container that uses a volume; remove it if you don't need it, then run `docker volume rm "+vols+"`.")
+	}
 	return res, nil
+}
+
+// removeAdopted removes the stopped container setup took over, which holds on
+// to the volumes. One that runs again, or is another by now, stays.
+func removeAdopted(ctx context.Context, s sys, plan UninstallPlan, a AdoptedRecord, o *out) {
+	raw, err := s.Run(ctx, "docker", "container", "inspect", a.Container)
+	if err != nil {
+		// Already removed, or Docker is down, which the volumes report.
+		return
+	}
+	list, err := ParseInspect([]byte(raw))
+	switch {
+	case err != nil:
+		o.note("left the old container %s: %v", a.Container, err)
+	case len(list) != 1 || !plan.OwnsAdopted(a, list[0]):
+		o.note("left the container %s: it is not the one setup took over", a.Container)
+	case list[0].State.Running:
+		o.note("left the old container %s: it runs again", a.Container)
+	default:
+		if _, err := s.Run(ctx, "docker", "rm", list[0].ID); err != nil {
+			o.note("could not remove the old container %s: %v", a.Container, err)
+			return
+		}
+		o.ok("removed the old container %s", a.Container)
+	}
 }
 
 // undoFirewall takes back what setup changed in ufw. rec keeps only what
