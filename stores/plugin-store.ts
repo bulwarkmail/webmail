@@ -208,7 +208,7 @@ const pluginRuntime = loadOnce(async (): Promise<PluginRuntime> => {
         // enabled: false is persisted, so a reload doesn't start the
         // failing plugin again behind the user's back.
         // chosen: the admin's default must not start it again either.
-        ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false, holdsSends: takesPartInSending(p) || undefined }
+        ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false, ...(takesPartInSending(p) ? { holdsSends: true, heldSince: Date.now() } : { holdsSends: undefined, heldSince: undefined }) }
         : p)),
     })),
   });
@@ -345,7 +345,8 @@ export const usePluginStore = create<PluginStoreState>()(
           if (grantedPermissions?.length) plugin.grantedPermissions = grantedPermissions;
           if (declinedPermissions?.length) plugin.declinedPermissions = declinedPermissions;
           if (existing.chosen) plugin.chosen = true;
-          if (existing.holdsSends) plugin.holdsSends = true;
+          if (existing.holdsSends) Object.assign(plugin, { holdsSends: true, heldSince: existing.heldSince });
+          if (existing.sendsAnsweredAt) plugin.sendsAnsweredAt = existing.sendsAnsweredAt;
         }
 
         // The old version keeps running until the new one is stored: a write
@@ -465,7 +466,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         set(state => ({
           plugins: state.plugins.map(p =>
-            p.id === id ? { ...p, enabled: true, status: 'enabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false } : p
+            p.id === id ? { ...p, enabled: true, status: 'enabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false, ...answeredNow(id) } : p
           ),
         }));
         // The admin's plugins are the same in every browser: the choice follows the account.
@@ -489,7 +490,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         set({
           plugins: plugins.map(p =>
-            p.id === id ? { ...p, enabled: false, status: 'disabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false, holdsSends: undefined } : p
+            p.id === id ? { ...p, enabled: false, status: 'disabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false, holdsSends: false, heldSince: undefined, ...answeredNow(id) } : p
           ),
         });
         if (plugin.managed && !applyingSynced.has(id)) stampPluginOn(id, false);
@@ -527,7 +528,7 @@ export const usePluginStore = create<PluginStoreState>()(
         if (status === 'error' || status === 'disabled') dropRememberedPages(id);
         set(state => ({
           plugins: state.plugins.map(p =>
-            p.id === id ? { ...p, status, error, ...(status === 'running' ? { holdsSends: undefined } : {}) } : p
+            p.id === id ? { ...p, status, error, ...(status === 'running' ? { holdsSends: undefined, heldSince: undefined } : {}) } : p
           ),
         }));
       },
@@ -1534,27 +1535,34 @@ usePluginStore.subscribe((state, prev) => {
 // Another tab of this browser: a permission taken back there is taken back
 // here too, or this tab's frames would keep it, and its next write would put
 // the grant back. Only ever takes away; a new grant starts with the next load.
-// The answer about a plugin that holds mail after errors counts here too: left
-// off there, it holds nothing here; turned on there, it starts here as well,
-// and mail waits until it runs.
+// The user's answer about a plugin that holds mail after errors counts here
+// too: left off there, it holds nothing here; turned on there, it starts here
+// as well, and mail waits until it runs. A list that only lacks the hold is no
+// answer: that window never knew of it. One that is off here takes the hold
+// over, so that this window's list doesn't drop it for the next page load.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== 'plugin-storage' || !event.newValue) return;
-    if (!event.newValue.includes('"declinedPermissions"') && !usePluginStore.getState().plugins.some((p) => p.holdsSends)) return;
+    if (!event.newValue.includes('"declinedPermissions"') && !event.newValue.includes('"holdsSends":true') && !usePluginStore.getState().plugins.some((p) => p.holdsSends)) return;
     let stored: InstalledPlugin[];
     try {
       stored = (JSON.parse(event.newValue) as { state?: { plugins?: InstalledPlugin[] } }).state?.plugins ?? [];
     } catch {
       return;
     }
-    for (const { id, declinedPermissions, enabled, holdsSends } of stored) {
+    for (const { id, declinedPermissions, enabled, holdsSends, heldSince = 0, sendsAnsweredAt = 0 } of stored) {
       const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
       const takenBack = (declinedPermissions ?? []).filter((perm) => ALWAYS_ASK_USER.has(perm) && plugin?.grantedPermissions?.includes(perm));
       if (takenBack.length > 0) recordAnswer(id, takenBack, false, usePluginStore.setState);
       // One turned on here holds mail only until it runs.
-      if (holdsSends || !plugin?.holdsSends || plugin.enabled) continue;
+      if (!plugin || plugin.enabled) continue;
+      if (holdsSends) {
+        if (!plugin.holdsSends && heldSince > (plugin.sendsAnsweredAt ?? 0)) patchPlugin(id, { holdsSends, heldSince });
+        continue;
+      }
+      if (!plugin.holdsSends || sendsAnsweredAt <= (plugin.heldSince ?? 0)) continue;
       if (enabled) void usePluginStore.getState().enablePlugin(id);
-      else leaveOff(id);
+      else if (holdsSends === false) leaveOff(id, sendsAnsweredAt);
     }
   });
 }
@@ -1575,12 +1583,12 @@ onFullSignOut(() => {
   usePluginStore.setState({
     plugins: plugins.map((plugin) => {
       if (plugin.managed) {
-        const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, holdsSends: _held, ...kept } = plugin;
+        const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, holdsSends: _held, heldSince: _since, sendsAnsweredAt: _answered, ...kept } = plugin;
         if (!plugin.enabled) return { ...kept, settings: {} };
         if (staysOn(plugin)) return { ...kept, settings: {}, ...(forced(plugin) ? {} : { autoEnabled: true }) };
         return { ...kept, settings: {}, enabled: false, autoEnabled: false, ...(plugin.status === 'error' ? {} : { status: 'installed' as PluginStatus }) };
       }
-      const { grantedPermissions: _granted, holdsSends: _held, ...rest } = plugin;
+      const { grantedPermissions: _granted, holdsSends: _held, heldSince: _since, sendsAnsweredAt: _answered, ...rest } = plugin;
       return { ...rest, enabled: false, status: 'disabled' as PluginStatus, error: undefined, settings: {} };
     }),
   });
@@ -1614,11 +1622,18 @@ async function pluginToasts(plugin: InstalledPlugin) {
   return { toast, say };
 }
 
-/** The user sends without a plugin that was turned off after errors. */
-function leaveOff(id: string): void {
-  usePluginStore.setState((state) => ({
-    plugins: state.plugins.map((p) => (p.id === id ? { ...p, holdsSends: undefined } : p)),
-  }));
+function patchPlugin(id: string, patch: Partial<InstalledPlugin>): void {
+  usePluginStore.setState((state) => ({ plugins: state.plugins.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+}
+
+/** The user sends without a plugin that was turned off after errors; `at`: when they said so. */
+function leaveOff(id: string, at = Date.now()): void {
+  patchPlugin(id, { holdsSends: false, heldSince: undefined, sendsAnsweredAt: at });
+}
+
+/** For a switch the user turned here, which other windows follow; one that came with the account's settings isn't. */
+function answeredNow(id: string): Pick<InstalledPlugin, 'sendsAnsweredAt'> {
+  return applyingSynced.has(id) ? {} : { sendsAnsweredAt: Date.now() };
 }
 
 /** A send waits because these plugins were turned off after errors: say so, with the two ways on. */

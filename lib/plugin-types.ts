@@ -340,9 +340,18 @@ export interface InstalledPlugin {
   /**
    * It took part in sending (signed, encrypted or checked mail) when it was
    * turned off because it kept failing, and the user hasn't answered that
-   * yet: mail waits for the answer (lib/plugin-send-guards.ts).
+   * yet: mail waits for the answer (lib/plugin-send-guards.ts). `false`: the
+   * user left it off.
    */
   holdsSends?: boolean;
+  /** When `holdsSends` began (ms). */
+  heldSince?: number;
+  /**
+   * When the user last turned it on or off here (ms). Each window writes its
+   * whole plugin list, so another one takes only an answer that is newer than
+   * its hold for an answer to it.
+   */
+  sendsAnsweredAt?: number;
   /** Turned on by the admin's default, not by the user. */
   autoEnabled?: boolean;
   // True when plugin has been approved by an admin. Unapproved plugins cannot be enabled.

@@ -274,20 +274,49 @@ describe("a user's signing plugin turned off because it kept failing", () => {
       await turnedOff(signer(), ['onComposeSend']);
       answered({ enabled: false, holdsSends: true });
       expect(await send()).toBe('vetoed');
-      answered({ enabled: false });
+      answered({ enabled: false, holdsSends: false, sendsAnsweredAt: Date.now() + 1 });
       expect(await send()).toBe('allowed');
+    });
+
+    it('goes on holding when a window that never held it writes its list, whatever was answered there before', async () => {
+      const before = Date.now() - 1000;
+      await turnedOff(signer(), ['onComposeSend']);
+      for (const enabled of [false, true]) {
+        answered({ enabled });
+        answered({ enabled, holdsSends: false, sendsAnsweredAt: before });
+        expect(usePluginStore.getState().plugins[0].enabled).toBe(false);
+        expect(await send()).toBe('vetoed');
+      }
+    });
+
+    it('stores the answer given here for the other windows', async () => {
+      await turnedOff(signer(), ['onComposeSend']);
+      const { heldSince } = usePluginStore.getState().plugins[0];
+      usePluginStore.getState().disablePlugin('smime');
+      const off = usePluginStore.getState().plugins[0];
+      expect(off.holdsSends).toBe(false);
+      expect(off.sendsAnsweredAt).toBeGreaterThanOrEqual(heldSince!);
+      expect(await send()).toBe('allowed');
+    });
+
+    it('holds here too when it was already off here, so that this list keeps the hold', async () => {
+      usePluginStore.setState({ plugins: [{ ...signer(), enabled: false, status: 'installed', sendsAnsweredAt: 5 }] });
+      answered({ enabled: false, holdsSends: true, heldSince: 4 });
+      expect(usePluginStore.getState().plugins[0].holdsSends).toBeUndefined();
+      answered({ enabled: false, holdsSends: true, heldSince: 6 });
+      expect(usePluginStore.getState().plugins[0]).toMatchObject({ holdsSends: true, heldSince: 6 });
     });
 
     it('starts it here too once it is turned on there, and holds mail until it runs', async () => {
       await turnedOff(signer(), ['onComposeSend']);
       runtime.starts = false;
-      answered({ enabled: true });
+      answered({ enabled: true, sendsAnsweredAt: Date.now() + 1 });
       await vi.waitFor(() => expect(downSendGuards().map((g) => [g.id, g.state])).toEqual([['smime', 'loading']]));
       (runtime.accessor as Accessor).setPluginStatus('smime', 'error', 'boom');
       expect(await send()).toBe('vetoed');
       runtime.starts = true;
       usePluginStore.setState((state) => ({ plugins: state.plugins.map((p) => ({ ...p, enabled: false })) }));
-      answered({ enabled: true });
+      answered({ enabled: true, sendsAnsweredAt: Date.now() + 1 });
       await vi.waitFor(() => expect(usePluginStore.getState().plugins[0].status).toBe('running'));
       expect(await send()).toBe('allowed');
     });
