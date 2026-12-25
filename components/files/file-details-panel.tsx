@@ -131,6 +131,7 @@ export function FileDetailsPanel({
           <div className="aspect-[4/3] rounded-lg bg-muted/50 flex items-center justify-center overflow-hidden">
             {canShowThumbnail(resource, iconOptions) ? (
               <Thumbnail
+                key={`${resource.id}|${resource.blobId}`}
                 resource={resource}
                 getImageUrl={getImageUrl}
                 wrapperClassName="w-full h-full"
