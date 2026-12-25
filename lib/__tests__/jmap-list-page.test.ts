@@ -218,3 +218,26 @@ describe('newest messages of a thread', () => {
     });
   });
 });
+
+describe('queryEmailFields', () => {
+  // A server may answer with fewer ids than asked for (RFC 8620 5.5).
+  it('goes on after a page shorter than asked for while the total says more is left', async () => {
+    const all = ['e1', 'e2', 'e3', 'e4', 'e5'];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(session));
+    const c = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com');
+    await c.connect();
+    fetchSpy.mockImplementation((async (_url: string, init: RequestInit) => {
+      const [[, query]] = JSON.parse(init.body as string).methodCalls as MethodCall[];
+      const position = query.position as number;
+      const ids = all.slice(position, position + 2);
+      return jsonResponse({ methodResponses: [
+        ['Email/query', { ids, ...(query.calculateTotal ? { total: all.length } : {}) }, '0'],
+        ['Email/get', { list: ids.map((id) => ({ id })) }, '1'],
+      ] });
+    }) as unknown as typeof fetch);
+
+    const list = await c.queryEmailFields({ inMailbox: 'inbox' }, ['subject'], undefined, 100);
+
+    expect(list.map((email) => email.id)).toEqual(all);
+  });
+});

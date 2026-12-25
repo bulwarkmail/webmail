@@ -658,6 +658,7 @@ export class MailListSteps {
           sort: [{ property: "receivedAt", isAscending: false }],
           position,
           limit: requested,
+          calculateTotal: true,
         }),
         call("Email/get", {
           accountId: targetAccountId,
@@ -670,15 +671,17 @@ export class MailListSteps {
       if (getName !== "Email/get" || !getResult) {
         throw new Error(methodErrorMessage(response, 'Failed to get emails'));
       }
-      const ids = (answerAt(response)?.[1]?.ids ?? []) as string[];
+      const { ids = [], total } = (answerAt(response)?.[1] ?? {}) as { ids?: string[]; total?: number };
       for (const email of (getResult.list || []) as Array<Record<string, unknown>>) {
         const id = email.id as string;
         if (seen.has(id)) continue;
         seen.add(id);
         list.push(email);
       }
-      if (ids.length < requested) break;
       position += ids.length;
+      // A server may answer with fewer ids than asked for: a short page ends
+      // the list only when no total says more is left.
+      if (ids.length === 0 || (typeof total === 'number' ? position >= total : ids.length < requested)) break;
     }
     return list;
   }

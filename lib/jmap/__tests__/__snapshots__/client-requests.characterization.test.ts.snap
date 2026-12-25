@@ -5910,6 +5910,7 @@ exports[`JMAPClient requests, server mode errnodesc > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -13734,6 +13735,7 @@ exports[`JMAPClient requests, server mode error > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -23810,6 +23812,7 @@ exports[`JMAPClient requests, server mode firstok > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -31598,6 +31601,7 @@ exports[`JMAPClient requests, server mode http500 > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -39301,6 +39305,7 @@ exports[`JMAPClient requests, server mode missing > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -49706,6 +49711,7 @@ exports[`JMAPClient requests, server mode notset > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -60507,6 +60513,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryEmailFields 1`] = 
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -71565,6 +71572,7 @@ exports[`JMAPClient requests, server mode ok > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -82510,6 +82518,7 @@ exports[`JMAPClient requests, server mode seterror > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -93327,6 +93336,7 @@ exports[`JMAPClient requests, server mode throw > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -93369,6 +93379,7 @@ exports[`JMAPClient requests, server mode throw > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
