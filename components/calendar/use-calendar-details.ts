@@ -150,6 +150,17 @@ export function useCalendarDetails(
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
   }, []);
 
+  // A drag fires no mouseleave: without this the card opens during it, over
+  // the day the event is dropped on. Captured, as the event's own handler
+  // stops the dragstart there.
+  useEffect(() => {
+    const onDragStart = (e: DragEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-event-id]")) closeDetail();
+    };
+    window.addEventListener("dragstart", onDragStart, true);
+    return () => window.removeEventListener("dragstart", onDragStart, true);
+  }, [closeDetail]);
+
   return {
     hoverTimerRef, closeDetail, handleSelectEvent, eventContextMenu, openEventContextMenuFrom,
     closeEventContextMenu, eventContextMenuRef, answersOnlyMenu, setAnswersOnlyMenu,
