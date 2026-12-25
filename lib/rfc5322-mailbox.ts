@@ -15,6 +15,16 @@ export function comparableAddress(email: string | null | undefined): string {
   return (email ?? '').trim().toLowerCase();
 }
 
+/** The addresses of all `groups`, trimmed, each once whatever its case (the first spelling stays). Blanks are dropped. */
+export function uniqueAddresses(...groups: Array<ReadonlyArray<string | null | undefined>>): string[] {
+  const byKey = new Map<string, string>();
+  for (const raw of groups.flat()) {
+    const address = raw?.trim();
+    if (address && !byKey.has(comparableAddress(address))) byKey.set(comparableAddress(address), address);
+  }
+  return [...byKey.values()];
+}
+
 /**
  * comparableAddress without a `+tag` sub-address in the local part, so
  * info+news@ compares equal to info@ whatever delimiter the user set.
