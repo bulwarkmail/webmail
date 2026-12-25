@@ -260,6 +260,14 @@ describe('plain-text composer', () => {
     expect(fwd.slice(0, plainOwnRange(fwd, { forwardedSeparator: '---------- Forwarded message ----------' }).to)).toBe('FYI');
   });
 
+  it('reads on past a word that is also the signature', () => {
+    const own = (body: string, opts = {}) => body.slice(0, plainOwnRange(body, { signature: 'Anna', ...opts }).to);
+    expect(own('Hi Anna, see you.\n\nAnna')).toBe('Hi Anna, see you.');
+    expect(own('Hi Anna, see you.')).toBe('Hi Anna, see you.');
+    expect(own('See you.\nAnna\n\n-- \nAnna')).toBe('See you.\nAnna');
+    expect(own('Thanks!\n\nAnna\n\nOn Monday, Anna wrote:\n> Anna', { replyLike: true })).toBe('Thanks!');
+  });
+
   it('edits the textarea through the browser\'s editing command, so its undo keeps working', () => {
     const textarea = document.createElement('textarea');
     textarea.value = 'Hello Bob,\n\n-- \nAlice';
