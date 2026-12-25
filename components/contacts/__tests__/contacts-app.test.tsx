@@ -349,6 +349,18 @@ describe('ContactsApp', () => {
     }
   });
 
+  it('shows all contacts after the chosen group was deleted from its page', async () => {
+    const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: { 'c-alice': true } };
+    renderContacts([alice, bob, team]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
+    fireEvent.click(within(drawer()).getByText('Team'));
+    expect(screen.queryByText('Bob Jones')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'detail.more_actions' })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'groups.delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'form.delete' }));
+    await waitFor(() => expect(screen.getByText('Bob Jones')).toBeInTheDocument());
+  });
+
   it('shows a new contact once it is saved, instead of an empty pane', async () => {
     renderContacts();
     fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
