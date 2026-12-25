@@ -138,6 +138,16 @@ describe('oauth token route - access token cache (#552)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('names the mail server of the token, cached or renewed', async () => {
+    getRequiredConfig.mockImplementation(() => ({ clientId: 'webmail', serverUrl: 'https://mail.example.com' }));
+    cookieStore.set('jmap_rt', 'refresh-token');
+    seedCachedToken('cached-access', 1800);
+    expect((await callPut()).body).toMatchObject({ access_token: 'cached-access', server_url: 'https://mail.example.com' });
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ access_token: 'fresh', expires_in: 3600 }), text: async () => '{"access_token":"fresh","expires_in":3600}' });
+    expect((await callPut({ force: 'true' })).body).toMatchObject({ access_token: 'fresh', server_url: 'https://mail.example.com' });
+  });
+
   it('reports remaining lifetime, not the original lifetime', async () => {
     cookieStore.set('jmap_rt', 'refresh-token');
     seedCachedToken('cached-access-token', 900);
