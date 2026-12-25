@@ -4,6 +4,7 @@ import React from 'react';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
 import { flushComposers, resetComposeFlushRegistry } from '@/lib/compose-flush-registry';
+import { takeRescuedDraft } from '@/lib/popout/rescued-drafts';
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
 
@@ -215,6 +216,54 @@ beforeEach(() => {
 
 afterEach(() => {
   useAuthStore.setState({ client: null });
+});
+
+describe('a composer that goes away with its page', () => {
+  beforeEach(() => useAuthStore.setState({ isAuthenticated: true }));
+  afterEach(() => useAuthStore.setState({ isAuthenticated: false }));
+
+  it('saves the words the autosave has not stored yet, over the draft it has', async () => {
+    const view = render(<EmailComposer initialData={{ ...DRAFT, draftId: 'draft-0' }} onClose={vi.fn()} onSaveState={vi.fn()} hostGone={() => true} />);
+    fireEvent.change(screen.getByDisplayValue('Half-written'), { target: { value: 'Half-written more' } });
+    view.unmount();
+
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+    expect(createDraft.mock.calls[0][1]).toBe('Half-written more');
+    expect(createDraft.mock.calls[0][7]).toBe('draft-0');
+  });
+
+  it('leaves the text to a page that stays', async () => {
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} onSaveState={onSaveState} hostGone={() => false} />);
+    fireEvent.change(screen.getByDisplayValue('Half-written'), { target: { value: 'Half-written more' } });
+    view.unmount();
+    await act(async () => { await flushComposers(5000); });
+
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ subject: 'Half-written more', unsaved: true }));
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('saves no draft of a message nobody touched', async () => {
+    const view = render(<EmailComposer onClose={vi.fn()} onSaveState={vi.fn()} hostGone={() => true} />);
+    view.unmount();
+    await act(async () => { await flushComposers(5000); });
+
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text for the mail page when the server refuses it', async () => {
+    createDraft.mockRejectedValue(new Error('refused'));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const view = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} onSaveState={vi.fn()} hostGone={() => true} />);
+      fireEvent.change(screen.getByDisplayValue('Half-written'), { target: { value: 'Half-written more' } });
+      view.unmount();
+
+      await waitFor(() => expect(takeRescuedDraft()).toMatchObject({ subject: 'Half-written more', unsaved: true }));
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
 });
 
 describe('composer flush before an automatic sign-out', () => {

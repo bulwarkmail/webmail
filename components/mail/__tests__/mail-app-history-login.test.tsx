@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { customViewId, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
@@ -29,8 +29,18 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
   };
 } }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>reader</div> }));
-vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
-vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
+const composerClose = vi.hoisted(() => ({ request: vi.fn(), offered: false }));
+vi.mock('@/components/email/email-composer', () => ({
+  EmailComposer: function Composer({ requestCloseRef }: { requestCloseRef: { current: unknown } }) {
+    React.useEffect(() => {
+      requestCloseRef.current = composerClose.request;
+      composerClose.offered = true;
+      return () => { requestCloseRef.current = null; };
+    }, [requestCloseRef]);
+    return <div>composer</div>;
+  },
+}));
+vi.mock('@/components/layout/sidebar', () => ({ Sidebar: ({ onCompose }: { onCompose: () => void }) => <button onClick={onCompose}>compose</button> }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
@@ -167,6 +177,18 @@ describe('Back to a history entry in the standard layout', () => {
     await goTo({ emailId: ID });
     expect(getEmail).toHaveBeenCalled();
     expect(getEmail.mock.calls[0][0]).toBe(ID);
+  });
+});
+
+describe('Back while writing a message', () => {
+  it('closes the composer through its own close, which keeps the draft', async () => {
+    await mount();
+    fireEvent.click(screen.getByText('compose'));
+    await waitFor(() => expect(composerClose.offered).toBe(true));
+    await goTo({ login: 'login-a' });
+    expect(composerClose.request).toHaveBeenCalledTimes(1);
+    // Still there until it has saved and closes itself.
+    expect(screen.getByText('composer')).toBeInTheDocument();
   });
 });
 

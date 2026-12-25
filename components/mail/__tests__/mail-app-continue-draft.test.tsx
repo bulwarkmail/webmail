@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -22,6 +22,8 @@ const stub = vi.hoisted(() => ({
   // What the composer hands over as it unmounts.
   saved: {} as Record<string, unknown>,
   initialData: undefined as Record<string, unknown> | null | undefined,
+  // What the page answers as the composer unmounts.
+  hostGone: undefined as boolean | undefined,
 }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
@@ -33,9 +35,10 @@ vi.mock('@/components/layout/sidebar', () => ({
 vi.mock('@/components/email/email-composer', async () => {
   const { useEffect } = await import('react');
   return {
-    EmailComposer: ({ initialData, onSaveState, requestCloseRef }: {
+    EmailComposer: ({ initialData, onSaveState, hostGone, requestCloseRef }: {
       initialData?: Record<string, unknown> | null;
       onSaveState: (data: Record<string, unknown>) => void;
+      hostGone?: () => boolean;
       requestCloseRef?: { current: unknown };
     }) => {
       stub.initialData = initialData;
@@ -47,6 +50,7 @@ vi.mock('@/components/email/email-composer', async () => {
         return () => {
           if (requestCloseRef) requestCloseRef.current = null;
           onSaveState(stub.saved);
+          stub.hostGone = hostGone?.();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
@@ -104,6 +108,7 @@ beforeEach(() => {
   stub.offered = false;
   stub.saved = { ...PARKED };
   stub.initialData = undefined;
+  stub.hostGone = undefined;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -194,6 +199,24 @@ describe('Cancel and compose again on a scheduled S/MIME message in the reader',
     fireEvent.click(await screen.findByText('message viewer'));
     await screen.findByText('stub composer');
     expect(stub.initialData).toBeNull();
+    expect(takeRescuedDraft()).toMatchObject({ body: 'Not saved yet' });
+  });
+});
+
+describe('leaving the mail page', () => {
+  it('tells an open composer that nobody keeps its text', async () => {
+    const view = render(<MailApp />);
+    fireEvent.click(screen.getByText('stub compose'));
+    await screen.findByText('stub composer');
+    view.unmount();
+    expect(stub.hostGone).toBe(true);
+  });
+
+  it('keeps unsaved text that was set aside for the next mail page', async () => {
+    stub.saved = { ...PARKED, body: 'Not saved yet', unsaved: true };
+    await parkDraft();
+    expect(stub.hostGone).toBe(false);
+    cleanup();
     expect(takeRescuedDraft()).toMatchObject({ body: 'Not saved yet' });
   });
 });

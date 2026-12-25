@@ -389,6 +389,12 @@ export interface EmailComposerProps {
   onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => void;
   onSaveState?: (data: ComposerDraftData) => void;
   /**
+   * Whether the host is going away together with this composer, so what
+   * onSaveState hands it is kept by nobody. Asked on unmount, after
+   * onSaveState: the composer then saves the draft itself.
+   */
+  hostGone?: () => boolean;
+  /**
    * Undo after the bin: opens a composer again with what this one held. The
    * draft on the server is still there then.
    */
@@ -595,6 +601,7 @@ export function EmailComposer({
   requestCloseRef,
   onDiscardDraft,
   onSaveState,
+  hostGone,
   onOpenDraft,
   onLogin,
   onRestoreDiscarded,
@@ -2052,7 +2059,7 @@ export function EmailComposer({
   }, [onSubjectChange, subject]);
 
   const draftSession = useDraftSession(draftVersion, {
-    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   });
   const { ownWindowRef } = draftSession;

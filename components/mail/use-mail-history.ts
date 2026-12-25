@@ -20,6 +20,8 @@ export interface MailHistoryInput {
   activeEmails: Email[];
   client: IJMAPClient | null;
   closePhoneConversation: () => void;
+  /** The open composer's own close: it keeps the draft and says so. */
+  composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
   conversationThread: ThreadGroup | null;
   cursorOnly: boolean;
   emails: Email[];
@@ -56,7 +58,7 @@ export function useMailHistory({
   activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
   fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow, setCursorOnly, settling, mailboxes, selectEmail,
   selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
-  setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
+  composerRequestCloseRef, setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
 }: MailHistoryInput) {
   const emailStore = useEmailStoreApi();
   // The shell's history goes to the Mail tab. A folder's own tab only comes to the front.
@@ -103,9 +105,13 @@ export function useMailHistory({
     // Restore sidebar overlay state.
     setSidebarOpen(state.sidebarOpen);
 
-    // Restore composer visibility.
+    // Close the composer the way its X does: it keeps the draft and says so.
+    // On a phone that ends at the list, so the entry's view comes back after it.
+    let entryView: "list" | "viewer" | null = null;
     if (!state.composerOpen) {
-      setShowComposer(false);
+      const requestClose = composerRequestCloseRef.current;
+      if (requestClose) requestClose(() => { if (entryView && restoreSeq === navRestoreSeqRef.current) setActiveView(entryView); });
+      else setShowComposer(false);
     }
 
     // An entry's folder, message and conversation belong to the login it was
@@ -124,6 +130,7 @@ export function useMailHistory({
     // thread, the composer, or the bare list.
     const derivedView: "list" | "viewer" =
       state.emailId || state.threadId || state.composerOpen ? "viewer" : "list";
+    entryView = derivedView;
     setActiveView(derivedView);
 
     // Restore mailbox selection. selectMailbox clears the current email,

@@ -46,6 +46,7 @@ import { toast } from "@/stores/toast-store";
 import { fileWithOriginalTargets } from "@/lib/outgoing/file-with-original";
 import { undoLabels } from "@/lib/email-action-toast";
 import { useAuthStore } from '@/stores/auth-store';
+import { isAppLockedNow } from '@/lib/app-lock/state';
 import { redirectToLogin, saveRedirectAfterLogin, canEnterLoginInPlace } from '@/stores/auth/login-redirect';
 import { useRouter } from '@/i18n/navigation';
 import { useSettingsStore } from "@/stores/settings-store";
@@ -706,7 +707,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // A double click opens a tab: the message it showed for a moment is no place to come back to.
     settling: listHold.held,
     selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
-    setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
+    composerRequestCloseRef, setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
   });
 
   // What the list row of the open message stands for: with one row per
@@ -1021,12 +1022,20 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     else carriedTabRef.current = openMessageRef.current?.(state) ?? null;
     return true;
   };
+  const hostGone = () => pageGoneRef.current && !carriedTabRef.current;
+  // A message set aside here, with text the server doesn't have. One still in its composer
+  // is saved by that (hostGone).
+  const setAsideRef = useRef<() => ComposerDraftData | null>(() => null);
+  setAsideRef.current = () => (pendingDraft?.unsaved && !composerRequestCloseRef.current ? pendingDraft : null);
   useEffect(() => {
     pageGoneRef.current = false;
     return () => {
       pageGoneRef.current = true;
       const open = openMessageRef.current;
       if (open && (isEmbedded ? useAuthStore.getState().isAuthenticated : proTakesOver())) carriedTabRef.current = open();
+      // What was set aside waits for the next mail page.
+      const setAside = carriedTabRef.current ? null : setAsideRef.current();
+      if (setAside && useAuthStore.getState().isAuthenticated && !isAppLockedNow()) keepRescuedDraft(setAside);
     };
   }, [isEmbedded]);
 
@@ -2180,7 +2189,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
     refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
     setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, openInTab,
+    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, openInTab,
   });
 
   return (

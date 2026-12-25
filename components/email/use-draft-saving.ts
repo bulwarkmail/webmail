@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/stores/auth-store';
 import { emailStoreIfCreated } from '@/stores/email/store-handle';
@@ -15,9 +15,11 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
+import { keepRescuedDraft } from '@/lib/popout/rescued-drafts';
 import { holdDraft } from '@/lib/tab-claim';
 import { generateUUID } from '@/lib/uuid';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
+import { toast } from '@/stores/toast-store';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 import { appendPlainTextSignature } from '@/lib/signature-utils';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -81,6 +83,7 @@ interface Session {
   effectiveSessionKey: string;
   ownWindow: EmailComposerProps['ownWindow'];
   onSaveState: EmailComposerProps['onSaveState'];
+  hostGone: EmailComposerProps['hostGone'];
   onOpenDraft: EmailComposerProps['onOpenDraft'];
   initialData: EmailComposerProps['initialData'];
   explicitCloseRef: RefObject<boolean>;
@@ -100,20 +103,71 @@ export function useDraftSession(version: Version, session: Session) {
     saveFailedRef, saveDraftRef, rescueRequestRef, isSendingRef,
   } = version;
   const {
-    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   } = session;
+  const t = useTranslations('email_composer');
+  // Saves what the server doesn't have yet, with the same save the close and
+  // send paths use, and says whether there was anything to save. A send in
+  // flight goes first: a message that went out needs no draft. Throws when the
+  // server refused.
+  const saveUnsaved = useCallback(async (): Promise<boolean> => {
+    while (isSendingRef.current) await new Promise((resolve) => setTimeout(resolve, SEND_WAIT_POLL_MS));
+    if (sentRef.current || uneditedRef.current) return false;
+    const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
+    if (!unsaved) return false;
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    // Typing goes on while a save runs: until the server has the newest text. The caller
+    // limits how long that may take.
+    for (;;) {
+      const before = savedVersionRef.current;
+      await saveDraftRef.current();
+      if (saveFailedRef.current) throw new Error('The draft was not saved');
+      // Nothing newer, or nothing worth a draft.
+      if (changeVersionRef.current === savedVersionRef.current) return true;
+      if (savedVersionRef.current === before) return false;
+    }
+  }, [
+    changeVersionRef, isSendingRef, saveDraftRef, saveFailedRef, savedVersionRef, saveTimeoutRef, sentRef, uneditedRef,
+  ]);
+
+  // The page that holds this composer goes with it (another app, another
+  // page): the draft is saved on the way out, as closing it does. One that
+  // can't be saved waits for the mail page, unless its login is gone too.
+  const saveOnLeaving = async () => {
+    if (!useAuthStore.getState().isAuthenticated || isAppLockedNow()) return;
+    try {
+      if (await saveUnsaved()) toast.success(t('draft_saved'));
+    } catch {
+      const state = snapshotStateRef.current();
+      const auth = useAuthStore.getState();
+      if (!auth.isAuthenticated || isAppLockedNow()) return;
+      if (state.composerLogin && !auth.getClientForAccount(state.composerLogin)) return;
+      keepRescuedDraft(state);
+      toast.error(t('save_failed'));
+    }
+  };
+  const goneRef = useRef(false);
+  const leavingRef = useRef<Promise<void> | null>(null);
   // Keep the latest edits or a newly assigned draft id in the host's
-  // memory across a remount. The unmount itself makes no server request.
+  // memory across a remount. Without a host left to keep them, save them.
   const handOffOnUnmount = () => {
+    goneRef.current = true;
     if (explicitCloseRef.current) return;
     if (onSaveState && (hasEditsRef.current || uneditedRef.current || draftIdRef.current !== (initialData?.draftId ?? null))) {
       onSaveState(snapshotStateRef.current());
     }
+    if (hostGone?.()) leavingRef.current = saveOnLeaving();
   };
   // The host and the opening draft belong to this mount. Read edits at teardown.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => handOffOnUnmount, []);
+  useEffect(() => {
+    goneRef.current = false;
+    return handOffOnUnmount;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A composer that comes back with the app: a draft it opened on counts from the start.
   // Gone with the composer: sent, discarded or closed.
@@ -123,6 +177,8 @@ export function useDraftSession(version: Version, session: Session) {
   // And no other window opens it meanwhile (lib/tab-claim.ts).
   const heldRef = useRef<{ key: string; release: () => void } | null>(null);
   const noteDraftRef = useRef((draft: OpenDraft) => {
+    // Saved after the composer went: it is open nowhere any more.
+    if (goneRef.current) return;
     const key = `${draft.localAccountId ?? ''} ${draft.draftId}`;
     if (heldRef.current?.key !== key) {
       const before = heldRef.current;
@@ -200,32 +256,17 @@ export function useDraftSession(version: Version, session: Session) {
     saveDraftRef, saveFailedRef, savedVersionRef, sentRef, snapshotStateRef,
   ]);
 
-  // An automatic sign-out saves what the server doesn't have yet, with the
-  // same save the close and send paths use. A send in flight goes first:
-  // the sign-out waits for it (within its own time limit), and a message
-  // that went out needs no draft. A save the server refused throws, so the
-  // login page can say a draft wasn't saved.
-  useEffect(() => registerComposeFlush(async () => {
-    while (isSendingRef.current) await new Promise((resolve) => setTimeout(resolve, SEND_WAIT_POLL_MS));
-    if (sentRef.current || uneditedRef.current) return;
-    const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
-    if (!unsaved) return;
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-      saveTimeoutRef.current = null;
-    }
-    // Typing goes on while a save runs: until the server has the newest text. The caller
-    // limits how long that may take.
-    for (;;) {
-      const before = savedVersionRef.current;
-      await saveDraftRef.current();
-      if (saveFailedRef.current) throw new Error('The draft was not saved');
-      // Nothing newer, or nothing worth a draft.
-      if (changeVersionRef.current === savedVersionRef.current || savedVersionRef.current === before) return;
-    }
-  }), [
-    changeVersionRef, isSendingRef, saveDraftRef, saveFailedRef, savedVersionRef, saveTimeoutRef, sentRef, uneditedRef,
-  ]);
+  // An automatic sign-out saves what the server doesn't have yet (saveUnsaved).
+  // It waits for a send in flight within its own time limit. A save the server
+  // refused throws, so the login page can say a draft wasn't saved. A save on
+  // the way out stays registered until it is done.
+  useEffect(() => {
+    const stop = registerComposeFlush(async () => { await saveUnsaved(); });
+    return () => {
+      if (leavingRef.current) void leavingRef.current.finally(stop);
+      else stop();
+    };
+  }, [saveUnsaved]);
 
   // Where this composer's text is, for the app lock.
   useEffect(() => registerComposeSnapshot({
