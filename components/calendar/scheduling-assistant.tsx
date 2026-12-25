@@ -246,6 +246,11 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
     setDraft(null);
     if (d && (d.slot.start.getTime() !== start.getTime() || d.slot.end.getTime() !== end.getTime())) onPick(d.slot);
   };
+  // The system took the pointer for a gesture of its own: the event stays where it was.
+  const cancelDrag = () => {
+    drag.current = null;
+    setDraft(null);
+  };
   // A click (or tap) on the rows puts the event's start there; the event
   // itself moves by dragging, so a click on it changes nothing.
   const onGridClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -422,7 +427,7 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
               onPointerDown={onSlotPointerDown}
               onPointerMove={onSlotPointerMove}
               onPointerUp={endDrag}
-              onPointerCancel={endDrag}
+              onPointerCancel={cancelDrag}
               onKeyDown={onSlotKeyDown}
             >
               <div className="absolute inset-y-0 end-0 w-2 cursor-ew-resize" data-slot-resize="" aria-hidden="true" />
