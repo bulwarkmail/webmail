@@ -259,6 +259,8 @@ function TotpSection() {
     setSetupError(null);
     if (enable) {
       startSetup();
+    } else if (setupUrl && !otpEnabled) {
+      cancelSetup();
     } else {
       setDisableOpen(true);
       setPassword('');

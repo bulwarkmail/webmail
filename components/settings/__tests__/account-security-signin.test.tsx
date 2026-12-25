@@ -68,6 +68,18 @@ describe('AccountSecuritySettings sign-in section', () => {
     expect(screen.getByRole('heading', { name: 'totp.label' })).toBeInTheDocument();
   });
 
+  it('drops the two-step setup when the switch goes off before the code was confirmed', () => {
+    signIn('basic', false);
+    render(<AccountSecuritySettings />);
+    const twoStep = screen.getByRole('switch', { name: 'totp.label' });
+    fireEvent.click(twoStep);
+    expect(screen.getByText('totp.setup_instructions')).toBeInTheDocument();
+    fireEvent.click(twoStep);
+    expect(twoStep).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('totp.setup_instructions')).toBeNull();
+    expect(screen.queryByText('totp.disable_confirm_prompt')).toBeNull();
+  });
+
   it.each([
     ['an identity-provider sign-in', 'oauth', true],
     ['a session from before providerSession was recorded', 'oauth', undefined],
