@@ -23,6 +23,7 @@
 import { knownPlugins, knownPluginsRead, subscribeKnownPlugins } from './known-plugins';
 import { AVATARS_PREFIX } from './host-keys';
 import { onForgetPluginAccount } from './storage-scope';
+import { listenerSet } from './listener-set';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -57,7 +58,7 @@ type Asker = (email: string, name: string | undefined) => Promise<unknown>;
 const records = new Map<string, AccountRecord | null>();
 const watched = new Map<string, { account: string; email: string; name?: string; count: number }>();
 const inflight = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let asker: Asker | null = null;
 let handlerIds: string[] = [];
 let settleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -67,16 +68,7 @@ const writeTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const epochs = new Map<string, number>();
 let forgottenAll = 0;
 
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-export function subscribeAvatars(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeAvatars = listeners.subscribe;
 
 /** The function that runs the hook (hooks/use-plugin-avatar.ts sets it). */
 export function setAvatarAsker(fn: Asker | null): void {
@@ -260,7 +252,7 @@ function ask(account: string, email: string, name: string | undefined): void {
       rec.entries.delete(oldest);
     }
     save(account);
-    if (url !== before) notify();
+    if (url !== before) listeners.notify();
   });
 }
 
@@ -331,7 +323,7 @@ function recheck(): void {
       for (const email of rec.entries.keys()) rec.stale.add(email);
     }
   }
-  if (changed) notify();
+  if (changed) listeners.notify();
   if (sigNow !== null) settle();
 }
 
@@ -351,7 +343,7 @@ subscribeKnownPlugins(() => {
   lastKnown = now;
   recheck();
   // Avatars drawn before held back their remembered pictures.
-  if (firstRead) notify();
+  if (firstRead) listeners.notify();
 });
 
 /**
@@ -379,7 +371,7 @@ export function forgetAvatars(account: string | null): void {
   } catch {
     // Storage blocked: nothing was kept.
   }
-  notify();
+  listeners.notify();
 }
 
 onForgetPluginAccount(forgetAvatars);

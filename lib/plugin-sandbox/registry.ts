@@ -10,6 +10,7 @@ import type { Disposable, InstalledPlugin, SlotName, PluginTier } from '../plugi
 import type { SandboxInstance } from './host-bridge';
 import type { BundleSignature } from './protocol';
 import { offersNow, subscribeSlotNarrowing } from './slot-narrowing';
+import { listenerSet } from './listener-set';
 
 export interface SlotOffer {
   name: SlotName;
@@ -59,7 +60,7 @@ export interface ResolvedSlotOffer {
 }
 
 const active = new Map<string, ActivePlugin>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 
 // Per-slot snapshot cache. Cleared on any registry mutation.
 const offersCache = new Map<SlotName, readonly ResolvedSlotOffer[]>();
@@ -67,9 +68,7 @@ const EMPTY: readonly ResolvedSlotOffer[] = Object.freeze([]);
 
 function invalidate(): void {
   offersCache.clear();
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
 export function register(entry: ActivePlugin): void {
@@ -120,7 +119,4 @@ export function offersForSlot(slot: SlotName): readonly ResolvedSlotOffer[] {
 // A plugin narrowed or widened its offers: every slot asks again.
 subscribeSlotNarrowing(invalidate);
 
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribe = listeners.subscribe;

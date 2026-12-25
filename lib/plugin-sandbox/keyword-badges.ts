@@ -14,6 +14,7 @@ import { pluginGone, surfaceIcon, surfaceText, surfaceTone, type PluginTone } fr
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
+import { listenerSet } from './listener-set';
 
 export interface KeywordBadge {
   /** The JMAP keyword, e.g. "$einvoice"; matched without regard to case. */
@@ -61,20 +62,15 @@ export function checkKeywordBadges(value: unknown): KeywordBadge[] {
 }
 
 const registry = new Map<string, RegisteredKeywordBadge[]>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let snapshot: readonly RegisteredKeywordBadge[] = Object.freeze([]);
 
 function changed(): void {
   snapshot = Object.freeze([...registry.values()].flat());
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeKeywordBadges(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeKeywordBadges = listeners.subscribe;
 
 /** Every plugin's keyword badges; the same array until something changes. */
 export function allKeywordBadges(): readonly RegisteredKeywordBadge[] {

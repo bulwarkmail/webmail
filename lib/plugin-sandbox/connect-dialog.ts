@@ -10,6 +10,7 @@ import type { UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { apiFetch } from '../browser-navigation';
 import { getAccountSlotsActiveFirst, getActiveAccountSlotHeaders } from '../auth/active-account-slot';
 import { appLifecycleHooks } from '../plugin-hooks';
+import { listenerSet } from './listener-set';
 
 export interface ConnectRequest {
   id: string;
@@ -34,18 +35,9 @@ export interface ConnectRequest {
 export type ConnectResult = { connected: boolean; origin?: string };
 
 let current: ConnectRequest | null = null;
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-export function subscribeConnect(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeConnect = listeners.subscribe;
 
 export function currentConnect(): ConnectRequest | null {
   return current;
@@ -54,20 +46,15 @@ export function currentConnect(): ConnectRequest | null {
 // Settings lists a plugin's connected accounts. A connect or disconnect made
 // elsewhere (the plugin's own Connect, api.proxy.disconnect, a sign-in flow
 // the server finished) redraws that list.
-const accountListeners = new Set<(pluginId: string) => void>();
+const accountListeners = listenerSet<[pluginId: string]>();
 /** What the server said last about each plugin's accounts, to notice a change. */
 const seenAccounts = new Map<string, string>();
 
-export function subscribeConnectedAccounts(listener: (pluginId: string) => void): () => void {
-  accountListeners.add(listener);
-  return () => { accountListeners.delete(listener); };
-}
+export const subscribeConnectedAccounts = accountListeners.subscribe;
 
 function accountsChanged(pluginId: string): void {
   seenAccounts.delete(pluginId);
-  for (const l of accountListeners) {
-    try { l(pluginId); } catch { /* ignore */ }
-  }
+  accountListeners.notify(pluginId);
 }
 
 export class ConnectBusyError extends Error {
@@ -99,7 +86,7 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
       id: Math.random().toString(36).slice(2),
       resolve: (result) => {
         current = null;
-        notify();
+        listeners.notify();
         if (input.mode === 'signin' && result.origin) {
           let origin: string | null = null;
           try { origin = new URL(result.origin).origin; } catch { /* not an address */ }
@@ -109,7 +96,7 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
         resolve(result);
       },
     };
-    notify();
+    listeners.notify();
   });
 }
 

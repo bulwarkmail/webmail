@@ -7,6 +7,8 @@
 
 import type { AnchorRect, PopoverSide } from './dialog-anchor';
 import { answerNoter, takeAnswer } from './confirm-memory';
+import { generateUUID } from '../uuid';
+import { listenerSet } from './listener-set';
 
 export type DialogKind = 'confirm' | 'alert' | 'prompt' | 'custom';
 
@@ -181,17 +183,7 @@ function withinLimits(req: Omit<DialogRequest, 'id'>): Omit<DialogRequest, 'id'>
 }
 
 const queue: DialogRequest[] = [];
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
+const listeners = listenerSet();
 
 /** How many dialogs one plugin may open per minute. */
 export const MAX_DIALOGS_PER_MINUTE = 20;
@@ -220,9 +212,9 @@ export function enqueueDialog(req: Omit<DialogRequest, 'id'>): { id: string } {
   }
   recent.push(now);
   recentByPlugin.set(req.pluginId, recent);
-  const entry: DialogRequest = { ...withinLimits(req), id: uid() };
+  const entry: DialogRequest = { ...withinLimits(req), id: generateUUID() };
   queue.push(entry);
-  notify();
+  listeners.notify();
   return { id: entry.id };
 }
 
@@ -245,7 +237,7 @@ export function resolveHead(result: unknown): void {
   const entry = queue.shift();
   if (!entry) return;
   try { entry.resolve(result); } catch { /* ignore */ }
-  notify();
+  listeners.notify();
 }
 
 /**
@@ -257,7 +249,7 @@ export function resolveDialog(id: string, result: unknown): void {
   if (idx < 0) return;
   const [entry] = queue.splice(idx, 1);
   try { entry.resolve(result); } catch { /* ignore */ }
-  notify();
+  listeners.notify();
 }
 
 /** Forget rate-limit history (tests). */
@@ -281,7 +273,7 @@ export function cancelForPlugin(pluginId: string): void {
       changed = true;
     }
   }
-  if (changed) notify();
+  if (changed) listeners.notify();
 }
 
 /** Calls waiting on a prompt the host can't see, per plugin (see holdForUser). */
@@ -301,7 +293,7 @@ export function holdForUser(pluginId: string): () => void {
     const left = (userHolds.get(pluginId) ?? 1) - 1;
     if (left > 0) userHolds.set(pluginId, left);
     else userHolds.delete(pluginId);
-    notify();
+    listeners.notify();
   };
 }
 
@@ -350,7 +342,7 @@ export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void)
   gathering = mine;
   const take = () => {
     const held = mine.held.splice(0);
-    notify();
+    listeners.notify();
     return held;
   };
   const flush = () => {
@@ -403,7 +395,7 @@ function hold(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> | nu
   if (g.held.some((h) => h.req.pluginId === req.pluginId)) return null;
   return new Promise<boolean>((resolve) => {
     g.held.push({ req: withinLimits(req as Omit<DialogRequest, 'id'>), resolve });
-    notify();
+    listeners.notify();
     g.onHeld();
   });
 }
@@ -425,10 +417,7 @@ export function whenNoDialogFor(pluginId: string, cb: () => void): () => void {
   return unsubscribe;
 }
 
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribe = listeners.subscribe;
 
 /**
  * Internal helper used by host-api to convert a confirm/alert `enqueueDialog`

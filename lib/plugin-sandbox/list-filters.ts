@@ -10,6 +10,7 @@ import type { MailAccountKind } from './account-kind';
 import { MAIL_ACCOUNT_KINDS } from './account-kind';
 import { PLUGIN_ICON_RE } from './actions';
 import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
+import { listenerSet } from './listener-set';
 
 export interface PluginListFilter {
   id: string;
@@ -89,7 +90,7 @@ export function checkListFilters(value: unknown): PluginListFilter[] {
 
 const registry = new Map<string, RegisteredListFilter[]>();
 const active = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let snapshot: RegisteredListFilter[] | null = null;
 let activeSnapshot: ReadonlySet<string> = new Set();
 /** Moves on whenever the set of applied filters changes, so the list loads again. */
@@ -101,15 +102,10 @@ function changed(activeChanged: boolean): void {
     activeSnapshot = new Set(active);
     revision += 1;
   }
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeListFilters(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeListFilters = listeners.subscribe;
 
 export function setPluginListFilters(pluginId: string, pluginName: string, filters: PluginListFilter[]): void {
   const previous = registry.get(pluginId) ?? [];

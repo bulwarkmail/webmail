@@ -12,6 +12,7 @@ import { noteUserAction } from './user-actions';
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 import { displayName } from './plugin-display';
+import { listenerSet } from './listener-set';
 
 export interface PluginAction {
   id: string;
@@ -257,7 +258,7 @@ export function checkActions(value: unknown): PluginAction[] {
 
 // pluginId → surface → actions
 const registry = new Map<string, Map<string, RegisteredAction[]>>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 const snapshots = new Map<string, RegisteredAction[]>();
 
 // What a plugin set for one composer's copy of an action (setActionState):
@@ -356,15 +357,10 @@ export function actionsForComposer(surface: string, composerId: string | null | 
 function changed(): void {
   snapshots.clear();
   composerSnapshots.clear();
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeActions(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeActions = listeners.subscribe;
 
 export function setPluginActions(pluginId: string, pluginName: string, surface: string, actions: PluginAction[]): void {
   let surfaces = registry.get(pluginId);

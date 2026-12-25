@@ -17,6 +17,7 @@ import { badgeText } from './actions';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
+import { listenerSet } from './listener-set';
 import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 
 export interface SidebarSectionRow {
@@ -155,21 +156,16 @@ export function rowBadgeText(count: number): string {
 // ─── Store ────────────────────────────────────────────────────
 
 const sections = new Map<string, DrawnSidebarSection>();
-const listeners = new Set<() => void>();
+const listeners = listenerSet();
 let snapshot: readonly DrawnSidebarSection[] | null = null;
 const EMPTY: readonly DrawnSidebarSection[] = Object.freeze([]);
 
 function changed(): void {
   snapshot = null;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeSidebarSections(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeSidebarSections = listeners.subscribe;
 
 /** Every plugin's data section, stable until something changes. */
 export function sidebarSections(): readonly DrawnSidebarSection[] {
