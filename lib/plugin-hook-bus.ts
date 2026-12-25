@@ -75,9 +75,12 @@ const HELD_HOOK_DEADLINE_MS = 10 * 60_000;
 
 class HookTimeoutError extends Error {}
 
-/** The sandbox stopped waiting for a handler's answer; the handler may still be running. */
+/**
+ * The sandbox stopped waiting for a handler's answer; the handler may still be running.
+ * `answered` resolves if it ends after all, or its frame goes away.
+ */
 export class HookNoAnswerError extends Error {
-  constructor(hookName: string) {
+  constructor(hookName: string, readonly answered: Promise<void> = new Promise(() => {})) {
     super(`hook ${hookName} got no answer`);
   }
 }
@@ -181,11 +184,9 @@ export function pluginRunsTakeOver(pluginId: string): boolean {
  */
 const givenUpTakeOvers = new Map<string, Set<{ request: unknown }>>();
 
-/** Whether `pluginId` was given up on with a request that `matches`; the match is forgotten. */
-export function takeGivenUpTakeOver(pluginId: string, matches: (request: unknown) => boolean): boolean {
-  const entries = givenUpTakeOvers.get(pluginId);
-  const found = [...entries ?? []].find(({ request }) => matches(request));
-  return !!found && !!entries?.delete(found);
+/** Whether `pluginId` was given up on with a request that `matches`, and may still be working on it. */
+export function hasGivenUpTakeOver(pluginId: string, matches: (request: unknown) => boolean): boolean {
+  return [...givenUpTakeOvers.get(pluginId) ?? []].some(({ request }) => matches(request));
 }
 
 /** The plugin's frame is gone: nothing of it runs any more. */
@@ -199,7 +200,10 @@ function noteGivenUp(pluginId: string, request: unknown, running: unknown): void
   const entry = { request };
   entries.add(entry);
   const done = () => { entries.delete(entry); };
-  void Promise.resolve(running).then(done, (err: unknown) => { if (!(err instanceof HookNoAnswerError)) done(); });
+  void Promise.resolve(running).then(done, (err: unknown) => {
+    if (err instanceof HookNoAnswerError) void err.answered.then(done);
+    else done();
+  });
 }
 
 /** A handler returns `{ abort: true }` to stop a `takeOver` operation. */

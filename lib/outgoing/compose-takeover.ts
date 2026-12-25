@@ -18,7 +18,7 @@
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import { generateUUID } from '@/lib/uuid';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
-import { pluginRunsTakeOver, takeGivenUpTakeOver } from '@/lib/plugin-hook-bus';
+import { hasGivenUpTakeOver, pluginRunsTakeOver } from '@/lib/plugin-hook-bus';
 import type { MessagePriority } from '@/lib/message-priority';
 
 /**
@@ -144,16 +144,18 @@ export function composeTakeoverOptions(pluginId: string, identityId: string): Ta
  * Refuses a raw send of a plugin that ran out of time on a composer send for
  * this identity: the composer has said it wasn't sent, and it would go out
  * without that send's options (required TLS) or with those of another one.
- * One refusal per send given up on. The next try can be the one refused, as
- * the two can't be told apart; the try after that goes.
+ * The next try can't be told apart from it, so every one is refused until the
+ * plugin is done with that send or its frame is gone.
  */
 export function refuseGivenUpSend(pluginId: string, identityId: string): void {
   const id = rawId(identityId);
-  const late = takeGivenUpTakeOver(pluginId, (request) => {
+  const working = hasGivenUpTakeOver(pluginId, (request) => {
     const from = (request as { identityId?: unknown } | null | undefined)?.identityId;
     return typeof from === 'string' && rawId(from) === id;
   });
-  if (late) throw new Error('Not sent: the composer had stopped waiting for this message. Send it again from the composer.');
+  if (working) {
+    throw new Error('Not sent: this plugin has not finished an earlier message from this address, which the composer stopped waiting for. To send again, reload the page, or turn the plugin off and on in Settings.');
+  }
 }
 
 /** For tests. */

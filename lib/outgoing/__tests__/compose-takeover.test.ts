@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HookNoAnswerError } from '@/lib/plugin-hook-bus';
+import { forgetGivenUpTakeOvers, HookNoAnswerError, pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { beginComposeTakeover, composeTakeoverOptions, endComposeTakeover, openComposeTakeover, refuseGivenUpSend, resetComposeTakeovers } from '../compose-takeover';
 
@@ -23,6 +23,8 @@ async function during<T>(pluginId: string, read: () => T): Promise<T> {
 afterEach(() => {
   clearAllHooks();
   resetComposeTakeovers();
+  forgetGivenUpTakeOvers('smime');
+  pluginErrorTracker.resetAll();
 });
 
 describe('the options of a composer send', () => {
@@ -105,13 +107,23 @@ describe('a raw send that comes after the composer gave up on the plugin', () =>
   }
   const late = (pluginId = 'smime', identityId = 'i1') => () => refuseGivenUpSend(pluginId, identityId);
 
-  it('is refused once, also after the wait for an answer ended, and the next one goes', async () => {
+  it('is refused each time, also after the wait for an answer ended, and says how to go on', async () => {
     const handler = await givenUp();
-    handler.reject(new HookNoAnswerError('onComposeSend'));
+    let answered!: () => void;
+    handler.reject(new HookNoAnswerError('onComposeSend', new Promise((resolve) => { answered = resolve; })));
     await Promise.resolve();
     expect(late('other')).not.toThrow();
     expect(late('smime', 'i2')).not.toThrow();
+    expect(late()).toThrow(/Not sent.*reload/);
     expect(late()).toThrow('Not sent');
+    answered();
+    await vi.waitFor(() => expect(late()).not.toThrow());
+  });
+
+  it("goes again once the plugin's frame is gone", async () => {
+    await givenUp();
+    expect(late()).toThrow('Not sent');
+    forgetGivenUpTakeOvers('smime');
     expect(late()).not.toThrow();
   });
 

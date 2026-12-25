@@ -796,7 +796,12 @@ export class SandboxInstance {
       // The bus gives up on a slow handler, but the entry used to stay here
       // until the iframe answered, which a hung plugin never does.
       const timer = setTimeout(() => {
-        if (this.pendingHookInvokes.delete(id)) reject(new HookNoAnswerError(hookName));
+        if (!this.pendingHookInvokes.delete(id)) return;
+        // A composer send may still go out: whoever gave up on it hears when it can't any more.
+        const answered = hookName !== 'onComposeSend' ? undefined : new Promise<void>((done) => {
+          this.pendingHookInvokes.set(id, { resolve: () => done(), reject: () => done() });
+        });
+        reject(new HookNoAnswerError(hookName, answered));
       }, HOOK_INVOKE_TTL_MS);
       this.pendingHookInvokes.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
