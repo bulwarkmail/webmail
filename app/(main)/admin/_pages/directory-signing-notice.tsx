@@ -1,9 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, ConfigToggleItem } from '@/components/admin/config-items';
+import { revertConfig, saveConfig, type ConfigSaveResult } from '@/components/admin/save-config';
 
 /** What GET /api/admin/marketplace says about how its directory signs (lib/admin/directory-keys.ts). */
 export interface DirectorySigning {
@@ -57,18 +57,10 @@ export function DirectorySigningNotice({ signing, onChanged }: { signing: Direct
   const brokenKeys = signing.refusal && !(weak && signing.requirePostQuantum) ? signing.refusal : null;
   if (!weak && !brokenKeys && !signing.settingError) return null;
 
-  async function save(init: RequestInit) {
-    try {
-      const res = await apiFetch('/api/admin/config', { ...init, headers: { 'Content-Type': 'application/json' } });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || t('directory_save_failed') });
-        return;
-      }
-      onChanged();
-    } catch {
-      setMessage({ type: 'error', text: t('directory_save_failed') });
-    }
+  async function finish(change: Promise<ConfigSaveResult>) {
+    const result = await change;
+    if (result.ok) onChanged();
+    else setMessage({ type: 'error', text: result.error || t('directory_save_failed') });
   }
 
   return (
@@ -83,8 +75,8 @@ export function DirectorySigningNotice({ signing, onChanged }: { signing: Direct
           configKey={KEY}
           value={signing.requirePostQuantum}
           source={signing.settingSource}
-          onChange={(key, checked) => void save({ method: 'PATCH', body: JSON.stringify({ [key]: checked ? 'on' : 'off' }) })}
-          onRevert={(key) => void save({ method: 'DELETE', body: JSON.stringify({ key }) })}
+          onChange={(key, checked) => void finish(saveConfig({ [key]: checked ? 'on' : 'off' }))}
+          onRevert={(key) => void finish(revertConfig(key))}
         />
       )}
     </div>
