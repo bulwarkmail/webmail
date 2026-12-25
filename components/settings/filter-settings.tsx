@@ -16,7 +16,7 @@ import { usePeriodStatus } from "@/hooks/use-period-status";
 import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";
 import { previewRule } from "@/lib/filters/rule-preview";
 import { SieveEditorModal } from "@/components/filters/sieve-editor-modal";
-import { filtersReady, useFilterStore, watchFilterReads, watchFilters } from "@/stores/filter-store";
+import { filtersReady, readFiltersIfChanged, useFilterStore, watchFilterReads, watchFilters } from "@/stores/filter-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -524,6 +524,7 @@ export function FilterSettings() {
       try {
         const ready = filtersReady(client);
         if (ready) await ready;
+        if (isOnScreen()) await readFiltersIfChanged(client);
         // Closed while it waited: what was typed was given up.
         if (dialogSave.current !== save) return false;
         if (!isOnScreen()) throw new FiltersNotLoadedError();

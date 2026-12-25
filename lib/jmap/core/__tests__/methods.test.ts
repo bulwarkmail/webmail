@@ -201,4 +201,12 @@ describe('Sieve scripts', () => {
     };
     await expect(createSieveScript(transport, 'filters', 'keep;')).resolves.toMatchObject({ id: 'new' });
   });
+
+  it('asks the server for the list a write goes by, also right after another read', async () => {
+    let blobId = 'before';
+    const { transport } = fakeTransport((calls) => calls.map(([method, , id]) => [method, { list: [{ id: 's', name: 'filters', blobId, isActive: true }] }, id]));
+    await getSieveScripts(transport);
+    blobId = 'after';
+    await expect(getSieveScripts(transport, undefined, { fresh: true })).resolves.toMatchObject([{ blobId: 'after' }]);
+  });
 });

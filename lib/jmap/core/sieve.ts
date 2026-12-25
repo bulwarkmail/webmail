@@ -43,10 +43,11 @@ export function getSieveCapabilities(t: JmapTransport, accountId?: string): Siev
   return (caps as SieveCapabilities) || null;
 }
 
+/** `fresh` asks the server also right after another read: for a read that a write goes by. */
 export async function getSieveScripts(
   t: JmapTransport,
   accountId?: string,
-  options?: { background?: boolean },
+  options?: { background?: boolean; fresh?: boolean },
 ): Promise<SieveScript[]> {
   const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
   let byAccount = sieveScriptsCache.get(t);
@@ -55,7 +56,7 @@ export async function getSieveScripts(
     sieveScriptsCache.set(t, byAccount);
   }
   const hit = byAccount.get(targetAccountId);
-  if (hit && Date.now() - hit.at < SIEVE_CACHE_TTL_MS) {
+  if (hit && !options?.fresh && Date.now() - hit.at < SIEVE_CACHE_TTL_MS) {
     return hit.promise;
   }
   const reqArgs: Parameters<JmapTransport['request']> = options?.background
