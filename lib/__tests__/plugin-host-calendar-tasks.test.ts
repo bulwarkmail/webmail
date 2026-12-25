@@ -8,6 +8,7 @@ import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useContactStore } from '@/stores/contact-store';
+import { useLocaleStore } from '@/stores/locale-store';
 import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from '@/lib/birthday-calendar';
 import { calendarHooks, taskHooks } from '../plugin-hooks';
 
@@ -227,6 +228,17 @@ describe('api.calendar', () => {
       { id: 'cal-todo', name: 'To do', color: '', isVisible: true, isDefault: false, isTasksOnly: true },
       { id: BIRTHDAY_CALENDAR_ID, name: 'Birthdays', color: '#f59e0b', isVisible: true, isDefault: false, isTasksOnly: false },
     ]);
+  });
+
+  it('gives the birthday calendar its name in the app\'s language', async () => {
+    useSettingsStore.setState({ showBirthdayCalendar: true });
+    useLocaleStore.setState({ locale: 'de' });
+    try {
+      const cals = await call(READ_WITH_CONTACTS, 'calendar.listCalendars') as { id: string; name: string }[];
+      expect(cals.find((c) => c.id === BIRTHDAY_CALENDAR_ID)?.name).toBe('Geburtstage');
+    } finally {
+      useLocaleStore.setState({ locale: 'auto' });
+    }
   });
 
   it('returns contact birthdays in getEvents only when contacts:read is held and showBirthdayCalendar is enabled', async () => {

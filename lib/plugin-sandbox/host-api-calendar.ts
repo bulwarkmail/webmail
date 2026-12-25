@@ -241,7 +241,8 @@ async function birthdayCalendarName(): Promise<string> {
   try {
     const locale = getEffectiveLocale();
     const msgs = await messagesFor(locale);
-    if (typeof msgs?.birthday_calendar === 'string') return msgs.birthday_calendar;
+    const name = (msgs.calendar as Record<string, unknown> | undefined)?.birthday_calendar;
+    if (typeof name === 'string') return name;
   } catch {
     // fallback
   }
