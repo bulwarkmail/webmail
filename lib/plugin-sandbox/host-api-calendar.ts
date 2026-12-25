@@ -560,10 +560,12 @@ export async function doCalendarUpdateEvent(id: unknown, patch: unknown): Promis
     const timing = buildTiming(method, {
       start: data.start ?? (wasAllDay ? existing.start.slice(0, 10) : existing.start.slice(0, 19)),
       end: data.end,
-      duration: keepLength ? existing.duration : data.duration,
+      duration: data.duration,
       timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay || inUtc ? undefined : existing.timeZone ?? undefined),
       isAllDay,
     });
+    // An unchanged length is taken over as it is, also none at all or more than a plugin may set.
+    if (keepLength) timing.duration = existing.duration || (wasAllDay ? 'P1D' : 'PT0S');
     // An event moved to a time in UTC stays in its own time zone.
     if (inUtc && data.timeZone === undefined && existing.timeZone) {
       const timeZone = readTimeZone(existing.timeZone, method);

@@ -212,6 +212,12 @@ describe('api.calendar', () => {
     }), false, undefined);
   });
 
+  it.each(['PT0S', 'P400D'])('moves an event that lasts %s and keeps its length', async (duration) => {
+    client.getCalendarEvent.mockResolvedValue(event({ duration }));
+    await call(WRITE, 'calendar.updateEvent', 'e1', { start: '2026-05-04T10:00' });
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ start: '2026-05-04T10:00:00', duration }), false, undefined);
+  });
+
   // A plugin writes plain text; left labelled text/html, other clients would
   // run its lines together.
   it('labels a description written over an HTML one as plain text', async () => {
