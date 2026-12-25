@@ -13,10 +13,9 @@
  * and reapply the chain, or notice that the two collide.
  */
 
-import { applyPatchObject } from '@/lib/jmap/patch-object';
+import { applyPatchObject, mergePatchObjects } from '@/lib/jmap/patch-object';
 import { valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
-import { mergeOverrideEntry } from '@/lib/recurrence-instances';
 import { stableJson } from '@/lib/stable-json';
 import type { StoreContext } from '../area';
 import type { StorageAdapter } from '../storage';
@@ -161,7 +160,7 @@ export function queueUpdate(ctx: StoreContext, jmap: string, id: string, rawPatc
   const patch = asOverridePointers(rawPatch, JSON.parse(row.json) as Record<string, unknown>);
   if (Object.keys(patch).length === 0) return true;
   if (last?.kind === 'update' && last.send_scheduling === flag) {
-    const merged = mergeOverrideEntry(parse(last.patch), patch);
+    const merged = mergePatchObjects(parse(last.patch), patch);
     const base = baseFor(server ?? {}, merged, parse(last.base));
     db.run('UPDATE calendar_pending SET patch = ?, base = ?, rev = rev + 1 WHERE seq = ?', [JSON.stringify(merged), JSON.stringify(base), last.seq]);
   } else {

@@ -41,26 +41,6 @@ export function applyPatch<T extends JsonObject>(object: T, patch: Patch): T {
   return root as T;
 }
 
-/** One patch that does what the older one and then the newer one would do. */
-export function mergePatches(older: Patch, newer: Patch): Patch {
-  const merged: Patch = { ...older };
-  for (const [path, value] of Object.entries(newer)) {
-    // A newer write to a whole property replaces older writes below it.
-    for (const key of Object.keys(merged)) {
-      if (key.startsWith(`${path}/`)) delete merged[key];
-    }
-    // A newer write below an older whole-property write goes into that value.
-    const parent = Object.keys(merged).find((key) => path.startsWith(`${key}/`));
-    if (parent && isObject(merged[parent])) {
-      const holder = applyPatch({ value: merged[parent] }, { [`value/${path.slice(parent.length + 1)}`]: value });
-      merged[parent] = holder.value;
-    } else {
-      merged[path] = value;
-    }
-  }
-  return merged;
-}
-
 /** The top-level properties a patch writes to. */
 export function touchedProperties(patch: Patch): string[] {
   return [...new Set(Object.keys(patch).map((path) => steps(path)[0]))];

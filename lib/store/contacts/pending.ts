@@ -29,7 +29,8 @@ import { metaGet, metaSet } from '../engine/core-schema';
 import { requestLimits, type RequestLimits } from '../engine/limits';
 import { JmapMethodError, responseFor, TransportError, type MethodCall } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
-import { applyPatch, coversJson, InvalidPatchError, mergePatches, sameJson, touchedProperties, type JsonObject, type Patch } from './patch';
+import { mergePatchObjects } from '@/lib/jmap/patch-object';
+import { applyPatch, coversJson, InvalidPatchError, sameJson, touchedProperties, type JsonObject, type Patch } from './patch';
 import { cardDisplayName, CONTACTS_USING, readCard, removeCard, writeCard, type Card } from './records';
 
 export const STAND_IN_PREFIX = 'bulwark-local-card-';
@@ -143,7 +144,7 @@ export function queueUpdate(ctx: StoreContext, jmap: string, rawId: string, patc
     if (payload.length > maxRecordBytes(ctx)) return TOO_LARGE_ERROR;
     savePending(ctx.db, ctx, { jmap, id, op: 'create', uid: pending.uid, payload, base: null });
   } else {
-    const merged = JSON.stringify(pending ? mergePatches(JSON.parse(pending.payload as string) as Patch, patch) : patch);
+    const merged = JSON.stringify(pending ? mergePatchObjects(JSON.parse(pending.payload as string) as Patch, patch) : patch);
     if (merged.length > maxRecordBytes(ctx)) return TOO_LARGE_ERROR;
     savePending(ctx.db, ctx, { jmap, id, op: 'update', payload: merged, base: pending ? pending.base : JSON.stringify(card) });
   }

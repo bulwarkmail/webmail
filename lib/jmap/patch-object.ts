@@ -65,3 +65,51 @@ export function patchedProperties<T extends object>(target: T, patch: object): P
   }
   return changed as Partial<T>;
 }
+
+/** The members a PatchObject key points at (RFC 6901 tokens, decoded). */
+export function pointerPath(key: string): string[] {
+  return key.split('/').map(pointerTokenValue);
+}
+
+/**
+ * A copy of `target` with the member at `path` set to `value` - or removed,
+ * when `value` is null - copying every object on the way. Removing beneath
+ * a member that is not there changes nothing; setting creates it.
+ */
+export function patchedAt(target: object, path: string[], value: unknown): Record<string, unknown> {
+  const copy = (Array.isArray(target) ? [...target] : { ...target }) as Record<string, unknown>;
+  const [name, ...rest] = path;
+  if (rest.length === 0) {
+    if (value === null) delete copy[name];
+    else copy[name] = value;
+    return copy;
+  }
+  const child = copy[name];
+  if (child !== null && typeof child === 'object') copy[name] = patchedAt(child, rest, value);
+  else if (value !== null) copy[name] = patchedAt({}, rest, value);
+  return copy;
+}
+
+/**
+ * One patch that does what `earlier` and then `later` would do, without keys
+ * that are prefixes of one another (RFC 8620 does not allow those in one
+ * PatchObject): a key replaces whatever is patched beneath it, and one beneath
+ * a value `earlier` sets goes into that value.
+ */
+export function mergePatchObjects(earlier: Record<string, unknown>, later: Record<string, unknown>): Record<string, unknown> {
+  const merged = { ...earlier };
+  for (const [key, value] of Object.entries(later)) {
+    for (const existing of Object.keys(merged)) {
+      if (existing.startsWith(`${key}/`)) delete merged[existing];
+    }
+    const holder = Object.keys(merged).find((existing) => key.startsWith(`${existing}/`));
+    const held = holder === undefined ? undefined : merged[holder];
+    if (holder !== undefined && held !== null && typeof held === 'object') {
+      merged[holder] = patchedAt(held, pointerPath(key.slice(holder.length + 1)), value);
+      continue;
+    }
+    if (holder !== undefined) delete merged[holder];
+    merged[key] = value;
+  }
+  return merged;
+}
