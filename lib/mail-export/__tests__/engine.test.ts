@@ -199,6 +199,10 @@ describe('folderTree', () => {
     expect(safeName('a:b*c?.', 'x')).toBe('a b c');
     expect(safeName('...', 'x')).toBe('x');
   });
+  it('leaves no name Windows keeps for devices', () => {
+    expect(['Aux', 'con', 'COM1', 'nul.txt', 'Console', 'Contracts'].map((name) => safeName(name, 'x')))
+      .toEqual(['Aux_', 'con_', 'COM1_', 'nul_.txt', 'Console', 'Contracts']);
+  });
 });
 
 describe('memorySink', () => {

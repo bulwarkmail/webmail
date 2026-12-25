@@ -135,12 +135,15 @@ function decodeBase64(base64: string): Uint8Array {
   return out;
 }
 
+/** Names Windows keeps for devices, also with an extension behind them. */
+const DEVICE_NAME = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(?=\s*(\.|$))/i;
+
 /** A name that is safe as a file or folder name on every system. */
 export function safeName(name: string, fallback: string, max = 80): string {
   // eslint-disable-next-line no-control-regex
   const clean = name.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+|\.+$/g, "");
   const cut = Array.from(clean).slice(0, max).join("").trim();
-  return cut || fallback;
+  return cut.replace(DEVICE_NAME, "$1_") || fallback;
 }
 
 /**
