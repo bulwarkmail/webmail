@@ -120,6 +120,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
     setQuery("");
     setSuggestions([]);
     setShowSuggestions(false);
+    clearTimeout(debounceRef.current);
     inputRef.current?.focus();
   }, [participants, onAdd]);
 
@@ -162,6 +163,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       setQuery("");
       setSuggestions([]);
       setShowSuggestions(false);
+      clearTimeout(debounceRef.current);
       return p;
     },
   }), [query, participants, onAdd]);
