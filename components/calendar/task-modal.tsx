@@ -679,7 +679,7 @@ export function TaskModal(props: TaskModalProps) {
   const { handleSave, handleKeyDown, scoped, seen } = useTaskActions(form);
   const {
     task, onDelete, isMobile, t, tCommon, setHeader, closeFirst, id, isEdit, pluginTaskProps, title,
-    saving, onClose, question, repeats, isDirty, scope, setScope,
+    saving, onClose, question, scope, setScope,
   } = form;
   const saveSeries = useSeriesSaveLabel("task", scope);
   const close = (
