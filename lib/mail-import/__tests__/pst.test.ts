@@ -114,6 +114,11 @@ describe('buildMime', () => {
     expect(parsed.date).toBe('2020-01-02T03:04:05.000Z');
   });
 
+  it('keeps a file name that looks like a parameter', async () => {
+    const parsed = await parse(buildMime({ ...base, text: 'x', attachments: [{ filename: 'Report; name list.pdf', mimeType: 'application/pdf', data: new Uint8Array([1]) }] }));
+    expect(parsed.attachments[0].filename).toBe('Report; name list.pdf');
+  });
+
   it('attaches an RTF-only body as message.rtf', async () => {
     const parsed = await parse(buildMime({ ...base, text: '\r\n\r\n', rtf: '{\\rtf1 hi}' }));
     expect(parsed.attachments.map((a) => a.filename)).toEqual(['message.rtf']);
