@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
+import { isComposingKey } from "@/lib/composing-key";
 
 interface QuickEventInputProps {
   top: number;
@@ -20,6 +21,7 @@ export function QuickEventInput({ top, onSubmit, onCancel }: QuickEventInputProp
   }, []);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       const trimmed = title.trim();

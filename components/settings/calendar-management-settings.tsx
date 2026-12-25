@@ -7,6 +7,7 @@ import { useCalendarStore } from '@/stores/calendar-store';
 import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from '@/components/calendar/calendar-kind-picker';
 import type { Calendar, CalendarComponentType } from '@/lib/jmap/types';
+import { isComposingKey } from '@/lib/composing-key';
 import { useAuthStore } from '@/stores/auth-store';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 import { toast } from '@/stores/toast-store';
@@ -156,6 +157,7 @@ export function CalendarEditForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            if (isComposingKey(e)) return;
             if (e.key === 'Enter' && isValid) submit();
             if (e.key === 'Escape') onCancel();
           }}

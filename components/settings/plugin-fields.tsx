@@ -9,6 +9,7 @@ import { TagInput } from '@/components/ui/tag-input';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { useGatedPageLinks } from '@/hooks/use-gated-page-links';
 import { gateLinkClick } from '@/lib/plugin-hook-result';
+import { isComposingKey } from '@/lib/composing-key';
 import { cn } from '@/lib/cn';
 import {
   fieldHelp, fieldProblem, groupFields, isFieldShown, listEntryProblem, parseNumber, selectOptions, tidyListEntry,
@@ -255,6 +256,7 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
   const savedMark = <span className="sr-only" aria-live="polite">{saved ? t('saved') : ''}</span>;
   const placeholder = field.placeholder ? translate(field.placeholder) : undefined;
   const onEnter = (e: KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       setTouched(true);

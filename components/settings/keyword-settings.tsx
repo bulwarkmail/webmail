@@ -22,6 +22,7 @@ import { Plus, Pencil, Trash2, GripVertical, Check, X, Loader2, Search } from "@
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from '@/lib/composing-key';
 import { KEYWORD_PREFIX } from "@/lib/thread-utils";
 import { findUnrecognizedKeywords, type UnrecognizedKeyword } from "@/lib/keyword-discovery";
 import {
@@ -296,6 +297,7 @@ function KeywordEditForm({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(e)) return;
     if (e.key === "Enter") handleSave();
     // Like folders, calendars and address books: Escape cancels.
     if (e.key === "Escape") {
@@ -433,7 +435,7 @@ function UnrecognizedKeywordRow({
           placeholder={t("label_placeholder")}
           maxLength={30}
           aria-label={t("label_field")}
-          onKeyDown={(e) => e.key === "Enter" && canAdd && onAdd()}
+          onKeyDown={(e) => e.key === "Enter" && !isComposingKey(e) && canAdd && onAdd()}
         />
         <button
           type="button"

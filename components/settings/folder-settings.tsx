@@ -24,6 +24,7 @@ import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { cn } from '@/lib/cn';
+import { isComposingKey } from '@/lib/composing-key';
 import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import {
@@ -544,6 +545,7 @@ export function FolderSettings() {
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             onKeyDown={(e) => {
+              if (isComposingKey(e)) return;
               if (e.key === 'Enter') handleCreate();
               if (e.key === 'Escape') {
                 setIsCreating(false);
@@ -599,6 +601,7 @@ export function FolderSettings() {
             value={editingName}
             onChange={(e) => setEditingName(e.target.value)}
             onKeyDown={(e) => {
+              if (isComposingKey(e)) return;
               if (e.key === 'Enter') handleRename(mb.id);
               if (e.key === 'Escape') cancelEdit();
             }}

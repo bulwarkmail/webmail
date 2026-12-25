@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isComposingKey } from "@/lib/composing-key";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from "@/components/calendar/calendar-kind-picker";
@@ -94,7 +95,7 @@ export function CreateCalendarModal({ client, onClose }: CreateCalendarModalProp
             placeholder={t("name_placeholder")}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
             disabled={isSubmitting}
-            onKeyDown={(e) => { if (e.key === "Enter" && isValid) handleSubmit(); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !isComposingKey(e) && isValid) handleSubmit(); }}
           />
         </div>
 

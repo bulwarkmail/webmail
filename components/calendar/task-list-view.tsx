@@ -12,6 +12,7 @@ import {
   toDisplayDate,
 } from "@/lib/timezone";
 import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { isComposingKey } from "@/lib/composing-key";
 import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
@@ -141,7 +142,7 @@ function QuickAddTask({ onQuickCreate }: { onQuickCreate: (title: string, due: s
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && title.trim()) submit();
+            if (e.key === "Enter" && !isComposingKey(e) && title.trim()) submit();
           }}
           placeholder={t("tasks.quick_add_placeholder")}
           aria-label={t("tasks.quick_add_placeholder")}

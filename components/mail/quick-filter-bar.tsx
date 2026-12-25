@@ -10,6 +10,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useAccountTags } from "@/hooks/use-account-tags";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import { QUICK_FILTER_FIELDS, isQuickFilterOn, type QuickFilter } from "@/lib/jmap/search-utils";
 import { knownTagIds } from "@/lib/known-tag-ids";
 import { useAuthStore } from "@/stores/auth-store";
@@ -130,6 +131,7 @@ export function QuickFilterBar({ onClose }: { onClose: () => void }) {
               typing.current = setTimeout(() => apply({ text: value }), TYPING_PAUSE_MS);
             }}
             onKeyDown={(e) => {
+              if (isComposingKey(e)) return;
               if (e.key === "Enter") apply({ text });
               else if (e.key === "Escape") {
                 // First the text goes, then the bar.

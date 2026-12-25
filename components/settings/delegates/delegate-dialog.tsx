@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { looksLikeEmailAddress } from "@/lib/validation";
+import { isComposingKey } from "@/lib/composing-key";
 import { Avatar } from "@/components/ui/avatar";
 import { Info, Loader2, X } from "@/components/icons";
 import { OrgLockedNote } from "@/components/settings/org-locked-note";
@@ -227,7 +228,7 @@ export function DelegateDialog({
                   type="text"
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setLookup({ state: "idle" }); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void lookUp(); } }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !isComposingKey(e)) { e.preventDefault(); void lookUp(); } }}
                   placeholder={t("search_placeholder")}
                   aria-label={t("person")}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"

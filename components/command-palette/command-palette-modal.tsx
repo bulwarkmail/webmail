@@ -35,6 +35,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginPages, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { runAction } from "@/lib/plugin-sandbox/actions";
+import { isComposingKey } from "@/lib/composing-key";
 import { currentAppContext } from "@/lib/plugin-sandbox/app-context";
 import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
@@ -354,6 +355,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(event)) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (options.length) setActive((activeIndex + 1) % options.length);

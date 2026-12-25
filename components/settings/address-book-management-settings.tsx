@@ -10,6 +10,7 @@ import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { toast } from "@/stores/toast-store";
 import { SettingsSection } from "./settings-section";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from '@/lib/composing-key';
 import { collectionDisplayName } from "@/lib/default-collection-name";
 import { IconButton } from "@/components/ui/icon-button";
 import type { AddressBook, AddressBookRights } from "@/lib/jmap/types";
@@ -50,6 +51,7 @@ function AddressBookEditRow({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            if (isComposingKey(e)) return;
             if (e.key === "Enter" && isValid) onSave(name.trim());
             if (e.key === "Escape") onCancel();
           }}

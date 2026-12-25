@@ -227,6 +227,18 @@ describe('RecipientChipInput paste', () => {
     expect(input.value).toBe('foo bar');
   });
 
+  it('leaves the Enter that confirms a Japanese or Chinese word to the input method', () => {
+    render(<EmailComposer initialData={EMPTY_DATA} />);
+    const input = toInput();
+    fireEvent.change(input, { target: { value: '田中' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    // Safari's: the composition has ended, only the key code tells.
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    expect(input.value).toBe('田中');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('');
+  });
+
   it('does not pre-empt a single-address paste (no delimiter → normal editing)', () => {
     render(<EmailComposer initialData={EMPTY_DATA} />);
     paste(toInput(), 'single@x.com');

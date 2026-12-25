@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { X } from '@/components/icons';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { isComposingKey } from '@/lib/composing-key';
 
 interface TagInputProps {
   value: string[];
@@ -125,6 +126,7 @@ export function TagInput({
           if (add(draft + text)) setDraft('');
         }}
         onKeyDown={(e) => {
+          if (isComposingKey(e)) return;
           if (e.key === 'Enter') {
             e.preventDefault();
             if (add(draft)) setDraft('');

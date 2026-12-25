@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, X } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { SearchField } from "@/components/ui/search-field";
 import { isDesktopApp } from "@/lib/desktop/bridge";
+import { isComposingKey } from "@/lib/composing-key";
 import { clearMatches, findInMessage, showMatches } from "@/lib/find-in-message";
 import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -82,6 +83,7 @@ export function FindInMessageHost() {
         value={query}
         onChange={(event) => { setQuery(event.target.value); go(event.target.value, 0); }}
         onKeyDown={(event) => {
+          if (isComposingKey(event)) return;
           if (event.key === "Enter") { event.preventDefault(); go(query, event.shiftKey ? -1 : 1); }
           else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
         }}

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useGlobalSearch } from "@/hooks/use-global-search";
 import { usePaneSize } from "@/hooks/use-pane-size";
 import { openHit } from "@/lib/global-search/open-hit";
+import { isComposingKey } from "@/lib/composing-key";
 import type { SearchScope } from "@/lib/global-search/query-parser";
 import { hitKey, SEARCH_KINDS, type GlobalSearchHit, type SearchKind } from "@/lib/global-search/types";
 import { useAccountStore } from "@/stores/account-store";
@@ -125,7 +126,7 @@ export function SearchTabBody({ tabId, data }: SearchTabBodyProps) {
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') submitDraft(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !isComposingKey(e)) submitDraft(); }}
             onBlur={submitDraft}
             aria-label={t('title')}
             placeholder={t('placeholder')}

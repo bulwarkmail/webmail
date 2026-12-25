@@ -7,6 +7,7 @@ import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { ContextMenuHeader, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
 import { siblingLabels } from "@/lib/plugin-mailbox-labels";
+import { isComposingKey } from "@/lib/composing-key";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import {
@@ -216,7 +217,7 @@ export function MoveFolderList({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
+                if (e.key !== "Enter" || isComposingKey(e)) return;
                 e.preventDefault();
                 e.stopPropagation();
                 const first = firstEnabled(nodes) ?? others.map((a) => firstEnabled(a.nodes)).find(Boolean);

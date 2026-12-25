@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { X, UsersGroup, Loader2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { looksLikeEmailAddress } from "@/lib/validation";
+import { isComposingKey } from "@/lib/composing-key";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
@@ -123,6 +124,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
   }, [participants, onAdd]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === "ArrowDown" && showSuggestions) {
       e.preventDefault();
       setActiveIndex(i => Math.min(i + 1, suggestions.length - 1));
