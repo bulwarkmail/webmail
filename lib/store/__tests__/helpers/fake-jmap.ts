@@ -105,6 +105,9 @@ export class FakeJmap implements JmapTransport {
   requests = 0;
   /** Set to make every request fail like a network drop. */
   offline = false;
+  /** The most ids one Email/query gives, whatever `limit` asks for. */
+  maxQueryLimit = 5000;
+  maxObjectsInGet = 500;
   /** Fails the next N requests as busy. */
   busyNext = 0;
   /** Ids Email/query leaves out while Email/get still has them: a pass that missed a message. */
@@ -189,7 +192,7 @@ export class FakeJmap implements JmapTransport {
 
   /** The ids of a query's page, by position or by anchor, as Stalwart answers. */
   protected pageOf(ids: string[], args: Record<string, unknown>): { position: number; ids: string[] } {
-    const limit = Math.min(Number(args.limit ?? 5000) || 5000, 5000);
+    const limit = Math.min(Number(args.limit ?? 5000) || 5000, this.maxQueryLimit);
     let position = Number(args.position ?? 0);
     if (args.anchor !== undefined) {
       const at = ids.indexOf(String(args.anchor));
@@ -228,8 +231,8 @@ export class FakeJmap implements JmapTransport {
       }
       case 'Email/get': {
         const ids = args.ids as string[] | null;
-        if (ids && ids.length > 500) throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
-        const chosen = ids ?? [...this.emails.keys()].slice(0, 500);
+        if (ids && ids.length > this.maxObjectsInGet) throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
+        const chosen = ids ?? [...this.emails.keys()].slice(0, this.maxObjectsInGet);
         const properties = args.properties as string[] | undefined;
         const list: Record<string, unknown>[] = [];
         const notFound: string[] = [];
@@ -251,6 +254,7 @@ export class FakeJmap implements JmapTransport {
       }
       case 'Thread/get': {
         const ids = (args.ids ?? []) as string[];
+        if (ids.length > this.maxObjectsInGet) throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
         return {
           accountId: args.accountId,
           state: this.coll.Thread.state(),

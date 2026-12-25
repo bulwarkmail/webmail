@@ -148,11 +148,12 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
   const cursor = { ...start };
   const filter = windowFilter(ctx);
   let total: number | null = null;
+  let page = PAGE;
   for (;;) {
     if (ctx.stopped()) return false;
     const pageArgs = (i: number): Record<string, unknown> => (cursor.anchor
-      ? { anchor: cursor.anchor, anchorOffset: 1 + i * PAGE }
-      : { position: cursor.position + i * PAGE });
+      ? { anchor: cursor.anchor, anchorOffset: 1 + i * page }
+      : { position: cursor.position + i * page });
     const calls: MethodCall[] = [];
     for (let i = 0; i < PAIRS_PER_REQUEST; i += 1) {
       calls.push(['Email/query', {
@@ -160,7 +161,7 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
         ...(filter ? { filter } : {}),
         sort: [{ property: 'receivedAt', isAscending: false }],
         ...pageArgs(i),
-        limit: PAGE,
+        limit: page,
         calculateTotal: i === 0,
       }, `q${i}`]);
       calls.push(['Email/get', {
@@ -170,8 +171,9 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
       }, `g${i}`]);
     }
     const response = await ctx.transport.request(calls, MAIL_USING);
-    let done = false;
+    let short: number | null = null;
     let got = 0;
+    let reached = cursor.position;
     const lists: EmailObject[][] = [];
     try {
       for (let i = 0; i < PAIRS_PER_REQUEST; i += 1) {
@@ -180,9 +182,10 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
         lists.push(responseFor(response, `g${i}`)[1].list as EmailObject[]);
         const ids = query.ids as string[];
         got += ids.length;
+        reached = (typeof query.position === 'number' ? query.position : reached) + ids.length;
         if (ids.length > 0) cursor.anchor = ids[ids.length - 1];
-        if (ids.length < PAGE) {
-          done = true;
+        if (ids.length < page) {
+          short = ids.length;
           break;
         }
       }
@@ -194,7 +197,11 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
       cursor.position = Math.max(0, cursor.position - PAGE);
       continue;
     }
-    cursor.position += got;
+    cursor.position = reached;
+    // A server may give fewer than asked for. A short page is then the last one
+    // only when the total is reached, and the next ones ask for its size.
+    const done = got === 0 || (short !== null && (total === null || reached >= total));
+    if (short) page = short;
     ctx.db.transaction(() => {
       for (const list of lists) for (const email of ctx.overlay(jmap, 'Email', list.filter((e) => !isNote(e)))) upsertEmail(ctx.db, jmap, email, cursor.gen);
       ctx.setSyncState(jmap, 'Email', { cursor: { ...cursor } });

@@ -52,6 +52,15 @@ describe('full sync', () => {
     expect(count(db, 'email_mailbox')).toBe(600);
   });
 
+  it('stores every message of a server that gives fewer ids per query than asked for', async () => {
+    const server = new FakeJmap();
+    server.maxQueryLimit = 100;
+    for (let i = 0; i < 950; i += 1) server.addEmail();
+    const db = openMemoryStore();
+    await engineFor(server, db).requestSync();
+    expect(count(db, 'email')).toBe(950);
+  });
+
   it('leaves out a body whose message was deleted while it was on the way', async () => {
     const server = new FakeJmap();
     for (let i = 0; i < 10; i += 1) server.addEmail();
