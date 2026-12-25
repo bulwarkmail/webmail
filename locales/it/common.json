@@ -3309,6 +3309,25 @@
       "description": "Personalizza come vengono nominati gli email e gli allegati scaricati.",
       "reset": "Ripristina predefinito",
       "preview": "Anteprima:",
+      "tokens": {
+        "date": "Data e ora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Ora (14.05.33)",
+        "year": "Anno, 4 cifre",
+        "month": "Mese, 2 cifre",
+        "day": "Giorno, 2 cifre",
+        "from": "Nome del mittente, altrimenti la parte prima della @",
+        "from_email": "Indirizzo del mittente",
+        "from_name": "Nome del mittente",
+        "to": "Nome del primo destinatario, altrimenti la parte prima della @",
+        "to_email": "Indirizzo del primo destinatario",
+        "to_name": "Nome del primo destinatario",
+        "subject": "Oggetto",
+        "filename": "Nome dell'allegato con estensione",
+        "name": "Nome dell'allegato senza estensione",
+        "ext": "Estensione del file senza il punto",
+        "count": "Numero di email"
+      },
       "email_template": {
         "label": "Nome file email (.eml)",
         "description": "Modello usato quando esporti un'email o la trascini sul file system. L'estensione .eml viene aggiunta automaticamente."

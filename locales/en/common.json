@@ -3316,6 +3316,25 @@
       "description": "Customize how downloaded emails and attachments are named.",
       "reset": "Restore default",
       "preview": "Preview:",
+      "tokens": {
+        "date": "Date and time (2026-05-22 14.05.33)",
+        "date_short": "Date (2026-05-22)",
+        "time": "Time (14.05.33)",
+        "year": "Year, 4 digits",
+        "month": "Month, 2 digits",
+        "day": "Day, 2 digits",
+        "from": "Sender's name, otherwise the part before the @",
+        "from_email": "Sender's address",
+        "from_name": "Sender's name",
+        "to": "First recipient's name, otherwise the part before the @",
+        "to_email": "First recipient's address",
+        "to_name": "First recipient's name",
+        "subject": "Subject",
+        "filename": "Attachment's name with extension",
+        "name": "Attachment's name without extension",
+        "ext": "File extension without the dot",
+        "count": "Number of emails"
+      },
       "email_template": {
         "label": "Email (.eml) filename",
         "description": "Template used when you export an email or drag one out to the file system. The .eml extension is added automatically."

@@ -3311,6 +3311,25 @@
       "description": "Personnalisez la façon dont les e-mails et pièces jointes téléchargés sont nommés.",
       "reset": "Restaurer la valeur par défaut",
       "preview": "Aperçu :",
+      "tokens": {
+        "date": "Date et heure (2026-05-22 14.05.33)",
+        "date_short": "Date (2026-05-22)",
+        "time": "Heure (14.05.33)",
+        "year": "Année, 4 chiffres",
+        "month": "Mois, 2 chiffres",
+        "day": "Jour, 2 chiffres",
+        "from": "Nom de l'expéditeur, sinon la partie avant le @",
+        "from_email": "Adresse de l'expéditeur",
+        "from_name": "Nom de l'expéditeur",
+        "to": "Nom du premier destinataire, sinon la partie avant le @",
+        "to_email": "Adresse du premier destinataire",
+        "to_name": "Nom du premier destinataire",
+        "subject": "Objet",
+        "filename": "Nom de la pièce jointe avec l'extension",
+        "name": "Nom de la pièce jointe sans l'extension",
+        "ext": "Extension du fichier sans le point",
+        "count": "Nombre d'e-mails"
+      },
       "email_template": {
         "label": "Nom du fichier e-mail (.eml)",
         "description": "Modèle utilisé lors de l'export ou du glisser-déposer d'un e-mail vers le système de fichiers. L'extension .eml est ajoutée automatiquement."

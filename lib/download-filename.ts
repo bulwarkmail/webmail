@@ -33,38 +33,18 @@ export const DEFAULT_EMAIL_TEMPLATE = "{date} ({from}-{to}) {subject}";
 export const DEFAULT_ATTACHMENT_TEMPLATE = "{filename}";
 export const DEFAULT_BUNDLE_TEMPLATE = "emails-{count}";
 
-export const EMAIL_TOKENS: { token: string; description: string }[] = [
-  { token: "date", description: "Full date and time, e.g. 2026-05-22 14.05.33" },
-  { token: "date_short", description: "Date only, e.g. 2026-05-22" },
-  { token: "time", description: "Time only, e.g. 14.05.33" },
-  { token: "year", description: "4-digit year" },
-  { token: "month", description: "2-digit month" },
-  { token: "day", description: "2-digit day" },
-  { token: "from", description: "Sender display name (falls back to email user part)" },
-  { token: "from_email", description: "Sender full email address" },
-  { token: "from_name", description: "Sender name only" },
-  { token: "to", description: "First recipient display name" },
-  { token: "to_email", description: "First recipient full email address" },
-  { token: "to_name", description: "First recipient name only" },
-  { token: "subject", description: "Email subject" },
-];
+/** The placeholders of each template. What each stands for is in the locale files, settings.downloads.tokens. */
+const DATE_TOKENS = ["date", "date_short", "time", "year", "month", "day"] as const;
 
-export const ATTACHMENT_TOKENS: { token: string; description: string }[] = [
-  ...EMAIL_TOKENS,
-  { token: "filename", description: "Original attachment filename including extension" },
-  { token: "name", description: "Attachment filename without extension" },
-  { token: "ext", description: "Attachment file extension without leading dot" },
-];
+export const EMAIL_TOKENS = [
+  ...DATE_TOKENS, "from", "from_email", "from_name", "to", "to_email", "to_name", "subject",
+] as const;
 
-export const BUNDLE_TOKENS: { token: string; description: string }[] = [
-  { token: "count", description: "Number of emails in the bundle" },
-  { token: "date", description: "Current date and time, e.g. 2026-05-22 14.05.33" },
-  { token: "date_short", description: "Current date, e.g. 2026-05-22" },
-  { token: "time", description: "Current time, e.g. 14.05.33" },
-  { token: "year", description: "4-digit year" },
-  { token: "month", description: "2-digit month" },
-  { token: "day", description: "2-digit day" },
-];
+export const ATTACHMENT_TOKENS = [...EMAIL_TOKENS, "filename", "name", "ext"] as const;
+
+export const BUNDLE_TOKENS = ["count", ...DATE_TOKENS] as const;
+
+export type FilenameToken = (typeof ATTACHMENT_TOKENS)[number] | (typeof BUNDLE_TOKENS)[number];
 
 // Overall cap for a generated filename stem. Also used as the per-token cap so
 // a single long token (e.g. {subject}) isn't truncated earlier than the final

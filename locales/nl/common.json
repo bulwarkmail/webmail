@@ -3307,6 +3307,25 @@
       "description": "Pas aan hoe gedownloade e-mails en bijlagen worden genoemd.",
       "reset": "Standaard herstellen",
       "preview": "Voorbeeld:",
+      "tokens": {
+        "date": "Datum en tijd (2026-05-22 14.05.33)",
+        "date_short": "Datum (2026-05-22)",
+        "time": "Tijd (14.05.33)",
+        "year": "Jaar, 4 cijfers",
+        "month": "Maand, 2 cijfers",
+        "day": "Dag, 2 cijfers",
+        "from": "Naam van de afzender, anders het deel voor de @",
+        "from_email": "Adres van de afzender",
+        "from_name": "Naam van de afzender",
+        "to": "Naam van de eerste ontvanger, anders het deel voor de @",
+        "to_email": "Adres van de eerste ontvanger",
+        "to_name": "Naam van de eerste ontvanger",
+        "subject": "Onderwerp",
+        "filename": "Naam van de bijlage met extensie",
+        "name": "Naam van de bijlage zonder extensie",
+        "ext": "Bestandsextensie zonder punt",
+        "count": "Aantal e-mails"
+      },
       "email_template": {
         "label": "E-mailbestandsnaam (.eml)",
         "description": "Sjabloon dat wordt gebruikt bij het exporteren of slepen van een e-mail naar het bestandssysteem. De extensie .eml wordt automatisch toegevoegd."

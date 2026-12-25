@@ -3312,6 +3312,25 @@
       "description": "Tilpass korleis nedlasta e-post og vedlegg får namn.",
       "reset": "Gjenopprett standard",
       "preview": "Førehandsvising:",
+      "tokens": {
+        "date": "Dato og klokkeslett (2026-05-22 14.05.33)",
+        "date_short": "Dato (2026-05-22)",
+        "time": "Klokkeslett (14.05.33)",
+        "year": "År, 4 siffer",
+        "month": "Månad, 2 siffer",
+        "day": "Dag, 2 siffer",
+        "from": "Namnet til avsendaren, elles delen før @",
+        "from_email": "Adressa til avsendaren",
+        "from_name": "Namnet til avsendaren",
+        "to": "Namnet til den fyrste mottakaren, elles delen før @",
+        "to_email": "Adressa til den fyrste mottakaren",
+        "to_name": "Namnet til den fyrste mottakaren",
+        "subject": "Emne",
+        "filename": "Namnet på vedlegget med filtype",
+        "name": "Namnet på vedlegget utan filtype",
+        "ext": "Filtype utan punktum",
+        "count": "Talet på e-postar"
+      },
       "email_template": {
         "label": "Filnamn for e-post (.eml)",
         "description": "Mal som vert brukt når du eksporterer ein e-post eller dreg han ut til filsystemet. Filtypen .eml vert lagd til automatisk."

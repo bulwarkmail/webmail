@@ -3318,6 +3318,25 @@
       "description": "Prilagodite poimenovanje prenesenih sporočil in priponk.",
       "reset": "Obnovi privzeto",
       "preview": "Predogled:",
+      "tokens": {
+        "date": "Datum in čas (2026-05-22 14.05.33)",
+        "date_short": "Datum (2026-05-22)",
+        "time": "Čas (14.05.33)",
+        "year": "Leto, 4 števke",
+        "month": "Mesec, 2 števki",
+        "day": "Dan, 2 števki",
+        "from": "Ime pošiljatelja, sicer del pred @",
+        "from_email": "Naslov pošiljatelja",
+        "from_name": "Ime pošiljatelja",
+        "to": "Ime prvega prejemnika, sicer del pred @",
+        "to_email": "Naslov prvega prejemnika",
+        "to_name": "Ime prvega prejemnika",
+        "subject": "Zadeva",
+        "filename": "Ime priloge s končnico",
+        "name": "Ime priloge brez končnice",
+        "ext": "Končnica datoteke brez pike",
+        "count": "Število e-poštnih sporočil"
+      },
       "email_template": {
         "label": "Ime datoteke sporočila (.eml)",
         "description": "Predloga, uporabljena pri izvozu sporočila ali vlečenju sporočila v datotečni sistem. Končnica .eml se doda samodejno."

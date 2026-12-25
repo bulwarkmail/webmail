@@ -3308,6 +3308,25 @@
       "description": "İndirilen e-postaların ve eklerin nasıl adlandırılacağını özelleştirin.",
       "reset": "Varsayılana sıfırla",
       "preview": "Önizleme:",
+      "tokens": {
+        "date": "Tarih ve saat (2026-05-22 14.05.33)",
+        "date_short": "Tarih (2026-05-22)",
+        "time": "Saat (14.05.33)",
+        "year": "Yıl, 4 hane",
+        "month": "Ay, 2 hane",
+        "day": "Gün, 2 hane",
+        "from": "Gönderenin adı, yoksa @ işaretinden önceki kısım",
+        "from_email": "Gönderenin adresi",
+        "from_name": "Gönderenin adı",
+        "to": "İlk alıcının adı, yoksa @ işaretinden önceki kısım",
+        "to_email": "İlk alıcının adresi",
+        "to_name": "İlk alıcının adı",
+        "subject": "Konu",
+        "filename": "Uzantısıyla birlikte ek adı",
+        "name": "Uzantısız ek adı",
+        "ext": "Noktasız dosya uzantısı",
+        "count": "E-posta sayısı"
+      },
       "email_template": {
         "label": "E-posta dosya adı (.eml)",
         "description": "Bir e-postayı dışa aktarırken veya dosya sistemine sürüklediğinizde kullanılan şablon. .eml uzantısı otomatik olarak eklenir."

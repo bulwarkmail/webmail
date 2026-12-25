@@ -16,6 +16,7 @@ import {
   EMAIL_TOKENS,
   ATTACHMENT_TOKENS,
   BUNDLE_TOKENS,
+  type FilenameToken,
   bundleExportFilename,
   emailExportFilename,
   attachmentDownloadFilename,
@@ -49,7 +50,7 @@ interface TemplateEditorProps {
   description: string;
   value: string;
   defaultValue: string;
-  tokens: { token: string; description: string }[];
+  tokens: readonly FilenameToken[];
   preview: string;
   onChange: (next: string) => void;
   resetLabel: string;
@@ -72,6 +73,7 @@ function TemplateEditor({
   placeholder,
   locked,
 }: TemplateEditorProps) {
+  const t = useTranslations("settings.downloads");
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div data-search-label={label} className="space-y-3 py-3 border-b border-border last:border-0">
@@ -109,22 +111,22 @@ function TemplateEditor({
           </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {tokens.map((t) => (
+          {tokens.map((token) => (
             <button
-              key={t.token}
+              key={token}
               type="button"
-              title={t.description}
+              title={t(`tokens.${token}`)}
               onClick={() => {
                 const input = inputRef.current;
                 if (!input) {
-                  onChange(`${value}{${t.token}}`);
+                  onChange(`${value}{${token}}`);
                   return;
                 }
-                insertTokenAtCursor(input, t.token, value, onChange);
+                insertTokenAtCursor(input, token, value, onChange);
               }}
               className="px-2 py-0.5 text-xs font-mono rounded bg-muted hover:bg-accent border border-border text-foreground transition-colors duration-150 cursor-pointer"
             >
-              {`{${t.token}}`}
+              {`{${token}}`}
             </button>
           ))}
         </div>

@@ -3307,6 +3307,25 @@
       "description": "Tilpas hvordan downloadede e-mails og vedhæftede filer navngives.",
       "reset": "Gendan standard",
       "preview": "Forhåndsvisning:",
+      "tokens": {
+        "date": "Dato og klokkeslæt (2026-05-22 14.05.33)",
+        "date_short": "Dato (2026-05-22)",
+        "time": "Klokkeslæt (14.05.33)",
+        "year": "År, 4 cifre",
+        "month": "Måned, 2 cifre",
+        "day": "Dag, 2 cifre",
+        "from": "Afsenderens navn, ellers delen før @",
+        "from_email": "Afsenderens adresse",
+        "from_name": "Afsenderens navn",
+        "to": "Den første modtagers navn, ellers delen før @",
+        "to_email": "Den første modtagers adresse",
+        "to_name": "Den første modtagers navn",
+        "subject": "Emne",
+        "filename": "Den vedhæftede fils navn med filtypenavn",
+        "name": "Den vedhæftede fils navn uden filtypenavn",
+        "ext": "Filtypenavn uden punktum",
+        "count": "Antal e-mails"
+      },
       "email_template": {
         "label": "E-mail-filnavn (.eml)",
         "description": "Skabelon som bruges når du eksporterer en e-mail eller trækker den ud i filsystemet. Endelsen .eml tilføjes automatisk."

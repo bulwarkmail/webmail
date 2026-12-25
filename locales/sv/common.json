@@ -3319,6 +3319,25 @@
       "description": "Anpassa hur nedladdade e-postmeddelanden och bilagor namnges.",
       "reset": "Återställ standard",
       "preview": "Förhandsgranskning:",
+      "tokens": {
+        "date": "Datum och tid (2026-05-22 14.05.33)",
+        "date_short": "Datum (2026-05-22)",
+        "time": "Tid (14.05.33)",
+        "year": "År, 4 siffror",
+        "month": "Månad, 2 siffror",
+        "day": "Dag, 2 siffror",
+        "from": "Avsändarens namn, annars delen före @",
+        "from_email": "Avsändarens adress",
+        "from_name": "Avsändarens namn",
+        "to": "Första mottagarens namn, annars delen före @",
+        "to_email": "Första mottagarens adress",
+        "to_name": "Första mottagarens namn",
+        "subject": "Ämne",
+        "filename": "Bilagans namn med filändelse",
+        "name": "Bilagans namn utan filändelse",
+        "ext": "Filändelse utan punkt",
+        "count": "Antal e-postmeddelanden"
+      },
       "email_template": {
         "label": "Filnamn för e-post (.eml)",
         "description": "Mall som används när du exporterar ett e-postmeddelande eller drar ut det till filsystemet. Tillägget .eml läggs till automatiskt."

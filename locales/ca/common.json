@@ -3314,6 +3314,25 @@
       "description": "Personalitzeu com es nomenen els correus i fitxers adjunts baixats.",
       "reset": "Restaura el valor per defecte",
       "preview": "Previsualització:",
+      "tokens": {
+        "date": "Data i hora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Hora (14.05.33)",
+        "year": "Any, 4 xifres",
+        "month": "Mes, 2 xifres",
+        "day": "Dia, 2 xifres",
+        "from": "Nom del remitent o, si no en té, la part anterior a l'@",
+        "from_email": "Adreça del remitent",
+        "from_name": "Nom del remitent",
+        "to": "Nom del primer destinatari o, si no en té, la part anterior a l'@",
+        "to_email": "Adreça del primer destinatari",
+        "to_name": "Nom del primer destinatari",
+        "subject": "Assumpte",
+        "filename": "Nom de l'adjunt amb l'extensió",
+        "name": "Nom de l'adjunt sense l'extensió",
+        "ext": "Extensió del fitxer sense el punt",
+        "count": "Nombre de correus"
+      },
       "email_template": {
         "label": "Nom del fitxer de correu (.eml)",
         "description": "Plantilla utilitzada en exportar un correu o arrossegar-lo al sistema de fitxers. L'extensió .eml s'afegeix automàticament."

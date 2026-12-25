@@ -3314,6 +3314,25 @@
       "description": "Personalizați modul în care sunt denumite e-mailurile și atașamentele descărcate.",
       "reset": "Restabilește setările implicite",
       "preview": "Previzualizare:",
+      "tokens": {
+        "date": "Data și ora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Ora (14.05.33)",
+        "year": "Anul, 4 cifre",
+        "month": "Luna, 2 cifre",
+        "day": "Ziua, 2 cifre",
+        "from": "Numele expeditorului, altfel partea dinainte de @",
+        "from_email": "Adresa expeditorului",
+        "from_name": "Numele expeditorului",
+        "to": "Numele primului destinatar, altfel partea dinainte de @",
+        "to_email": "Adresa primului destinatar",
+        "to_name": "Numele primului destinatar",
+        "subject": "Subiect",
+        "filename": "Numele atașamentului cu extensie",
+        "name": "Numele atașamentului fără extensie",
+        "ext": "Extensia fișierului fără punct",
+        "count": "Numărul de e-mailuri"
+      },
       "email_template": {
         "label": "Numele fișierului de e-mail (.eml)",
         "description": "Șablon utilizat atunci când exportați un e-mail sau îl trageți în sistemul de fișiere. Extensia .eml se adaugă automat."

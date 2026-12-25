@@ -3306,6 +3306,25 @@
       "description": "Letöltött e-mailek és csatolmányok elnevezésének testreszabása.",
       "reset": "Alapértelmezett visszaállítása",
       "preview": "Előnézet:",
+      "tokens": {
+        "date": "Dátum és idő (2026-05-22 14.05.33)",
+        "date_short": "Dátum (2026-05-22)",
+        "time": "Idő (14.05.33)",
+        "year": "Év, 4 számjegy",
+        "month": "Hónap, 2 számjegy",
+        "day": "Nap, 2 számjegy",
+        "from": "A feladó neve, ennek hiányában a @ előtti rész",
+        "from_email": "A feladó címe",
+        "from_name": "A feladó neve",
+        "to": "Az első címzett neve, ennek hiányában a @ előtti rész",
+        "to_email": "Az első címzett címe",
+        "to_name": "Az első címzett neve",
+        "subject": "Tárgy",
+        "filename": "A melléklet neve kiterjesztéssel",
+        "name": "A melléklet neve kiterjesztés nélkül",
+        "ext": "Fájlkiterjesztés pont nélkül",
+        "count": "E-mailek száma"
+      },
       "email_template": {
         "label": "E-mail (.eml) fájlnév",
         "description": "Sablon e-mailek exportálásakor vagy fájlrendszerbe húzásakor. A .eml kiterjesztés automatikusan hozzáadásra kerül."

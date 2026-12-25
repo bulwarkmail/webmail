@@ -3316,6 +3316,25 @@
       "description": "Tùy chỉnh cách đặt tên cho email và tệp đính kèm đã tải xuống.",
       "reset": "Khôi phục mặc định",
       "preview": "Xem trước:",
+      "tokens": {
+        "date": "Ngày và giờ (2026-05-22 14.05.33)",
+        "date_short": "Ngày (2026-05-22)",
+        "time": "Giờ (14.05.33)",
+        "year": "Năm, 4 chữ số",
+        "month": "Tháng, 2 chữ số",
+        "day": "Ngày trong tháng, 2 chữ số",
+        "from": "Tên người gửi, nếu không có thì phần trước @",
+        "from_email": "Địa chỉ người gửi",
+        "from_name": "Tên người gửi",
+        "to": "Tên người nhận đầu tiên, nếu không có thì phần trước @",
+        "to_email": "Địa chỉ người nhận đầu tiên",
+        "to_name": "Tên người nhận đầu tiên",
+        "subject": "Tiêu đề",
+        "filename": "Tên tệp đính kèm có phần mở rộng",
+        "name": "Tên tệp đính kèm không có phần mở rộng",
+        "ext": "Phần mở rộng của tệp, không có dấu chấm",
+        "count": "Số email"
+      },
       "email_template": {
         "label": "Tên tệp email (.eml)",
         "description": "Mẫu được sử dụng khi bạn xuất email hoặc kéo email ra hệ thống tệp. Phần mở rộng .eml được thêm tự động."

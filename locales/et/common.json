@@ -3311,6 +3311,25 @@
       "description": "Kohanda, kuidas allalaaditud kirjad ja manused nimetatakse.",
       "reset": "Taasta vaikeväärtus",
       "preview": "Eelvaade:",
+      "tokens": {
+        "date": "Kuupäev ja kellaaeg (2026-05-22 14.05.33)",
+        "date_short": "Kuupäev (2026-05-22)",
+        "time": "Kellaaeg (14.05.33)",
+        "year": "Aasta, 4 numbrit",
+        "month": "Kuu, 2 numbrit",
+        "day": "Päev, 2 numbrit",
+        "from": "Saatja nimi, selle puudumisel @-märgi eelne osa",
+        "from_email": "Saatja aadress",
+        "from_name": "Saatja nimi",
+        "to": "Esimese saaja nimi, selle puudumisel @-märgi eelne osa",
+        "to_email": "Esimese saaja aadress",
+        "to_name": "Esimese saaja nimi",
+        "subject": "Teema",
+        "filename": "Manuse nimi koos laiendiga",
+        "name": "Manuse nimi ilma laiendita",
+        "ext": "Faililaiend ilma punktita",
+        "count": "E-kirjade arv"
+      },
       "email_template": {
         "label": "Kirja (.eml) failinimi",
         "description": "Mall, mida kasutatakse kirja eksportimisel või failisüsteemi lohistamisel. Laiend .eml lisatakse automaatselt."

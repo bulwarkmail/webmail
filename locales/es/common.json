@@ -3313,6 +3313,25 @@
       "description": "Personaliza cómo se nombran los correos y archivos adjuntos descargados.",
       "reset": "Restaurar predeterminado",
       "preview": "Vista previa:",
+      "tokens": {
+        "date": "Fecha y hora (2026-05-22 14.05.33)",
+        "date_short": "Fecha (2026-05-22)",
+        "time": "Hora (14.05.33)",
+        "year": "Año, 4 cifras",
+        "month": "Mes, 2 cifras",
+        "day": "Día, 2 cifras",
+        "from": "Nombre del remitente o, si no tiene, la parte anterior a la @",
+        "from_email": "Dirección del remitente",
+        "from_name": "Nombre del remitente",
+        "to": "Nombre del primer destinatario o, si no tiene, la parte anterior a la @",
+        "to_email": "Dirección del primer destinatario",
+        "to_name": "Nombre del primer destinatario",
+        "subject": "Asunto",
+        "filename": "Nombre del adjunto con extensión",
+        "name": "Nombre del adjunto sin extensión",
+        "ext": "Extensión del archivo sin el punto",
+        "count": "Número de correos"
+      },
       "email_template": {
         "label": "Nombre del archivo de correo (.eml)",
         "description": "Plantilla usada al exportar un correo o al arrastrarlo al sistema de archivos. La extensión .eml se añade automáticamente."

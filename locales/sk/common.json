@@ -3313,6 +3313,25 @@
       "description": "Prispôsobte si, ako sa pomenúvajú stiahnuté e-maily a prílohy.",
       "reset": "Obnoviť predvolené",
       "preview": "Náhľad:",
+      "tokens": {
+        "date": "Dátum a čas (2026-05-22 14.05.33)",
+        "date_short": "Dátum (2026-05-22)",
+        "time": "Čas (14.05.33)",
+        "year": "Rok, 4 číslice",
+        "month": "Mesiac, 2 číslice",
+        "day": "Deň, 2 číslice",
+        "from": "Meno odosielateľa, inak časť pred @",
+        "from_email": "Adresa odosielateľa",
+        "from_name": "Meno odosielateľa",
+        "to": "Meno prvého príjemcu, inak časť pred @",
+        "to_email": "Adresa prvého príjemcu",
+        "to_name": "Meno prvého príjemcu",
+        "subject": "Predmet",
+        "filename": "Názov prílohy s príponou",
+        "name": "Názov prílohy bez prípony",
+        "ext": "Prípona súboru bez bodky",
+        "count": "Počet e-mailov"
+      },
       "email_template": {
         "label": "Názov súboru e-mailu (.eml)",
         "description": "Šablóna použitá pri exporte e-mailu alebo jeho presunutí do súborového systému. Prípona .eml sa pridáva automaticky."

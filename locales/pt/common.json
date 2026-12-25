@@ -3310,6 +3310,25 @@
       "description": "Personalize como os e-mails e anexos baixados são nomeados.",
       "reset": "Restaurar padrão",
       "preview": "Visualização:",
+      "tokens": {
+        "date": "Data e hora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Hora (14.05.33)",
+        "year": "Ano, 4 dígitos",
+        "month": "Mês, 2 dígitos",
+        "day": "Dia, 2 dígitos",
+        "from": "Nome do remetente ou, se não houver, a parte antes do @",
+        "from_email": "Endereço do remetente",
+        "from_name": "Nome do remetente",
+        "to": "Nome do primeiro destinatário ou, se não houver, a parte antes do @",
+        "to_email": "Endereço do primeiro destinatário",
+        "to_name": "Nome do primeiro destinatário",
+        "subject": "Assunto",
+        "filename": "Nome do anexo com extensão",
+        "name": "Nome do anexo sem extensão",
+        "ext": "Extensão do arquivo sem o ponto",
+        "count": "Número de e-mails"
+      },
       "email_template": {
         "label": "Nome do arquivo de e-mail (.eml)",
         "description": "Modelo usado ao exportar um e-mail ou arrastá-lo para o sistema de arquivos. A extensão .eml é adicionada automaticamente."

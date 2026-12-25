@@ -3307,6 +3307,25 @@
       "description": "Dostosuj sposób nazywania pobranych wiadomości i załączników.",
       "reset": "Przywróć domyślne",
       "preview": "Podgląd:",
+      "tokens": {
+        "date": "Data i godzina (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Godzina (14.05.33)",
+        "year": "Rok, 4 cyfry",
+        "month": "Miesiąc, 2 cyfry",
+        "day": "Dzień, 2 cyfry",
+        "from": "Nazwa nadawcy, a gdy jej brak, część przed @",
+        "from_email": "Adres nadawcy",
+        "from_name": "Nazwa nadawcy",
+        "to": "Nazwa pierwszego odbiorcy, a gdy jej brak, część przed @",
+        "to_email": "Adres pierwszego odbiorcy",
+        "to_name": "Nazwa pierwszego odbiorcy",
+        "subject": "Temat",
+        "filename": "Nazwa załącznika z rozszerzeniem",
+        "name": "Nazwa załącznika bez rozszerzenia",
+        "ext": "Rozszerzenie pliku bez kropki",
+        "count": "Liczba wiadomości"
+      },
       "email_template": {
         "label": "Nazwa pliku wiadomości (.eml)",
         "description": "Szablon używany przy eksporcie wiadomości lub jej przeciąganiu do systemu plików. Rozszerzenie .eml jest dodawane automatycznie."

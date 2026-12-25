@@ -3306,6 +3306,25 @@
       "description": "Pielāgojiet, kā tiek nosaukti lejupielādētie e-pasti un pielikumi.",
       "reset": "Atjaunot noklusējumu",
       "preview": "Priekšskatījums:",
+      "tokens": {
+        "date": "Datums un laiks (2026-05-22 14.05.33)",
+        "date_short": "Datums (2026-05-22)",
+        "time": "Laiks (14.05.33)",
+        "year": "Gads, 4 cipari",
+        "month": "Mēnesis, 2 cipari",
+        "day": "Diena, 2 cipari",
+        "from": "Sūtītāja vārds, citādi daļa pirms @",
+        "from_email": "Sūtītāja adrese",
+        "from_name": "Sūtītāja vārds",
+        "to": "Pirmā saņēmēja vārds, citādi daļa pirms @",
+        "to_email": "Pirmā saņēmēja adrese",
+        "to_name": "Pirmā saņēmēja vārds",
+        "subject": "Temats",
+        "filename": "Pielikuma nosaukums ar paplašinājumu",
+        "name": "Pielikuma nosaukums bez paplašinājuma",
+        "ext": "Faila paplašinājums bez punkta",
+        "count": "E-pasta ziņojumu skaits"
+      },
       "email_template": {
         "label": "E-pasta faila nosaukums (.eml)",
         "description": "Veidne, ko izmanto, eksportējot e-pastu vai velkot to uz failu sistēmu. Paplašinājums .eml tiek pievienots automātiski."

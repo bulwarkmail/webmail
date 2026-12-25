@@ -3308,6 +3308,25 @@
       "description": "Legen Sie fest, wie heruntergeladene E-Mails und Anhänge benannt werden.",
       "reset": "Standard wiederherstellen",
       "preview": "Vorschau:",
+      "tokens": {
+        "date": "Datum und Uhrzeit (2026-05-22 14.05.33)",
+        "date_short": "Datum (2026-05-22)",
+        "time": "Uhrzeit (14.05.33)",
+        "year": "Jahr, vierstellig",
+        "month": "Monat, zweistellig",
+        "day": "Tag, zweistellig",
+        "from": "Name des Absenders, sonst der Teil vor dem @",
+        "from_email": "Adresse des Absenders",
+        "from_name": "Name des Absenders",
+        "to": "Name des ersten Empfängers, sonst der Teil vor dem @",
+        "to_email": "Adresse des ersten Empfängers",
+        "to_name": "Name des ersten Empfängers",
+        "subject": "Betreff",
+        "filename": "Name des Anhangs mit Endung",
+        "name": "Name des Anhangs ohne Endung",
+        "ext": "Dateiendung ohne Punkt",
+        "count": "Anzahl der E-Mails"
+      },
       "email_template": {
         "label": "E-Mail-Dateiname (.eml)",
         "description": "Vorlage, die beim Exportieren oder Herausziehen einer E-Mail verwendet wird. Die Endung .eml wird automatisch ergänzt."
