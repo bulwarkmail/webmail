@@ -499,6 +499,10 @@ describe('native keyword extension API', () => {
     expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true, $seen: true, '$label:new': true }, 'team');
     await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $PHISHING: true }]);
     expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $phishing: true }, undefined);
+    // Nor the server's attachment mark, which no plugin sees.
+    getEmailFields.mockResolvedValue([{ id: 'email-1', keywords: { $seen: true, $hasattachment: true } }]);
+    await dispatchApiCall(writer, 'jmap.setKeywords', ['email-1', { $seen: true }]);
+    expect(updateEmailKeywords).toHaveBeenLastCalledWith('email-1', { $hasattachment: true, $seen: true }, undefined);
   });
 
   it('imports into the folders of the account it names', async () => {
