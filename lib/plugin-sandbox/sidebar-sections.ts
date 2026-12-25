@@ -16,7 +16,7 @@ import { preloadIcons } from '@/components/icons/named';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { normalHash } from './bundle-integrity';
 
@@ -151,7 +151,7 @@ function preloadSectionIcons(section: PluginSidebarSection): void {
 // ─── Store ────────────────────────────────────────────────────
 
 const sections = new Map<string, DrawnSidebarSection>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let snapshot: readonly DrawnSidebarSection[] | null = null;
 const EMPTY: readonly DrawnSidebarSection[] = Object.freeze([]);
 

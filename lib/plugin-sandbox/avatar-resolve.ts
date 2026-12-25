@@ -23,9 +23,9 @@
 import { knownPlugins, knownPluginsRead, subscribeKnownPlugins } from './known-plugins';
 import { AVATARS_PREFIX } from './host-keys';
 import { onForgetPluginAccount } from './storage-scope';
-import { listenerSet } from './listener-set';
 import { setBounded } from '@/lib/bounded-map';
 import { comparableAddress } from '@/lib/rfc5322-mailbox';
+import { createListeners } from '../listeners';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -60,7 +60,7 @@ type Asker = (email: string, name: string | undefined) => Promise<unknown>;
 const records = new Map<string, AccountRecord | null>();
 const watched = new Map<string, { account: string; email: string; name?: string; count: number }>();
 const inflight = new Set<string>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let asker: Asker | null = null;
 let handlerIds: string[] = [];
 let settleTimer: ReturnType<typeof setTimeout> | null = null;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { createListeners } from "../listeners";
 
 // Whether the question "may one of the signed-in accounts open the admin
 // console" has been answered on this page (hooks/use-stalwart-admin.ts): a
@@ -8,12 +9,12 @@ import { useSyncExternalStore } from "react";
 // "not an admin" only means nobody has said so yet. Shared by every caller.
 let settled = false;
 let pending = 0;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 function settle(): void {
   if (settled) return;
   settled = true;
-  for (const listener of listeners) listener();
+  listeners.notify();
 }
 
 /** A login is being asked. */
@@ -27,14 +28,9 @@ export function stalwartAdminAnswered(admin: boolean): void {
   if (admin || pending === 0) settle();
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
-
 /** Whether useStalwartAdmin's answer is in yet. */
 export function useStalwartAdminSettled(): boolean {
-  return useSyncExternalStore(subscribe, () => settled, () => false);
+  return useSyncExternalStore(listeners.subscribe, () => settled, () => false);
 }
 
 /** For tests. */

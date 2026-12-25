@@ -8,6 +8,7 @@ import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { EVICTED_KEEP_MS, readEvicted } from '@/lib/offline/state';
 import type { WipeReason } from './types';
 import { readStoredJson } from '@/lib/stored-record';
+import { createListeners } from '@/lib/listeners';
 
 const PENDING_KEY = 'bulwark-wipe-pending';
 const CONFIRM_KEY = 'bulwark-wipe-confirm';
@@ -131,17 +132,14 @@ export function readRefusedLogins(): Record<string, RefusedLogin> {
   return readStoredJson<Record<string, RefusedLogin>>(REFUSED_KEY) ?? {};
 }
 
-const refusedListeners = new Set<() => void>();
+const refusedListeners = createListeners();
 
 /** For the sign-in page: the count comes after the page does. */
-export function onRefusedLoginsChanged(listener: () => void): () => void {
-  refusedListeners.add(listener);
-  return () => refusedListeners.delete(listener);
-}
+export const onRefusedLoginsChanged = refusedListeners.subscribe;
 
 function writeRefused(refused: Record<string, RefusedLogin>): void {
   writeJson(REFUSED_KEY, refused, Object.keys(refused).length === 0);
-  for (const listener of [...refusedListeners]) listener();
+  refusedListeners.notify();
 }
 
 export function markLoginRefused(account: string, mark: RefusedLoginMark = {}, now = Date.now()): void {

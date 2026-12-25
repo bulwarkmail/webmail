@@ -44,6 +44,7 @@ import { cn } from '@/lib/cn';
 import { useFrameEscape } from './use-frame-escape';
 import { useShownPluginIds } from './use-shown-offers';
 import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { createListeners } from '@/lib/listeners';
 
 const NO_OFFERS: readonly { pluginId: string; hasShouldShow: boolean }[] = [];
 
@@ -117,21 +118,16 @@ export interface AppSidePanelDialogEntry {
 }
 
 let dialogEntry: AppSidePanelDialogEntry | null = null;
-const dialogListeners = new Set<() => void>();
+const dialogListeners = createListeners();
 
 function setDialogEntry(entry: AppSidePanelDialogEntry | null) {
   dialogEntry = entry;
-  for (const listener of dialogListeners) listener();
-}
-
-function subscribeDialogEntry(listener: () => void) {
-  dialogListeners.add(listener);
-  return () => { dialogListeners.delete(listener); };
+  dialogListeners.notify();
 }
 
 /** The view whose plugin panel opens as a dialog right now (a phone), or null. */
 export function useAppSidePanelDialogEntry(): AppSidePanelDialogEntry | null {
-  return useSyncExternalStore(subscribeDialogEntry, () => dialogEntry, () => null);
+  return useSyncExternalStore(dialogListeners.subscribe, () => dialogEntry, () => null);
 }
 
 /** How long the host waits for a plugin's own dialog before it shows its full-screen view. */

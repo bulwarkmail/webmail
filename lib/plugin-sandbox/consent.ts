@@ -7,7 +7,7 @@
 
 import type { Permission } from '../plugin-types';
 import { generateUUID } from '../uuid';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface ConsentRequest {
   id: string;
@@ -23,7 +23,7 @@ export interface ConsentRequest {
 }
 
 const queue: ConsentRequest[] = [];
-const listeners = listenerSet();
+const listeners = createListeners();
 
 export function requestConsent(
   pluginId: string,

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { AppIcon } from '@/components/icons';
 import { useOwnsKeyboard } from '@/hooks/use-pane-context';
+import { createListeners } from '@/lib/listeners';
 
 export interface RegisteredCommand {
   /** Unique within the group. */
@@ -47,16 +48,7 @@ interface Registration {
 }
 
 let registrations: readonly Registration[] = [];
-const listeners = new Set<() => void>();
-
-function emit() {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const listeners = createListeners();
 
 const getSnapshot = () => registrations;
 const getServerSnapshot = (): readonly Registration[] => [];
@@ -65,10 +57,10 @@ const getServerSnapshot = (): readonly Registration[] => [];
 export function registerCommands(read: () => CommandGroup): () => void {
   const entry: Registration = { token: {}, read };
   registrations = [...registrations, entry];
-  emit();
+  listeners.notify();
   return () => {
     registrations = registrations.filter((r) => r !== entry);
-    emit();
+    listeners.notify();
   };
 }
 
@@ -97,7 +89,7 @@ export function useRegisterCommands(group: string, commands: readonly Registered
 
 /** The groups registered right now, in the order they were registered, with `when` applied. */
 export function useRegisteredCommandGroups(): CommandGroup[] {
-  const regs = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const regs = useSyncExternalStore(listeners.subscribe, getSnapshot, getServerSnapshot);
   return regs
     .map((r) => {
       const group = r.read();

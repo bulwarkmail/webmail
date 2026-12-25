@@ -14,7 +14,7 @@ import { pluginGone, surfaceIcon, surfaceText, surfaceTone, type PluginTone } fr
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 import { normalHash } from './bundle-integrity';
 import { PLUGIN_KEYWORD_RE } from './actions';
 
@@ -62,7 +62,7 @@ export function checkKeywordBadges(value: unknown): KeywordBadge[] {
 }
 
 const registry = new Map<string, RegisteredKeywordBadge[]>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let snapshot: readonly RegisteredKeywordBadge[] = Object.freeze([]);
 
 function changed(): void {

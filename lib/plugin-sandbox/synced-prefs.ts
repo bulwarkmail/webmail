@@ -15,6 +15,7 @@ import {
   type PluginSyncEntries, type PluginSyncEntry,
 } from '../plugin-sync';
 import { PLUGIN_SYNC_RECORD_PREFIX as RECORD_PREFIX, pluginStoragePrefix } from './storage-scope';
+import { createListeners } from '../listeners';
 
 /** The oldest a change can be: it loses to anything the account has. */
 const OLDEST = 1;
@@ -35,7 +36,7 @@ let connection: Connection | null = null;
 // What arrived from the account before the plugin store was there to take it.
 let pending: { pluginId: string; on?: boolean; settings?: Record<string, unknown> }[] = [];
 let targetAccount: () => string | null = () => null;
-const changeListeners = new Set<() => void>();
+const changeListeners = createListeners();
 
 export function connectSyncedPrefs(next: Connection | null): void {
   connection = next;
@@ -54,10 +55,7 @@ export function setPluginSyncAccount(source: () => string | null): void {
 }
 
 /** Called after each change here that should go up. */
-export function onPluginSyncChange(listener: () => void): () => void {
-  changeListeners.add(listener);
-  return () => { changeListeners.delete(listener); };
-}
+export const onPluginSyncChange = changeListeners.subscribe;
 
 type StorageApplied = (pluginId: string, accountId: string, key: string, serialized: string | null) => void;
 let storageApplied: StorageApplied | null = null;
@@ -97,7 +95,7 @@ function stamp(accountId: string, key: string, entry: Omit<PluginSyncEntry, 'at'
   const record = readRecord(accountId);
   record[key] = { ...entry, at: at ?? nextAt(record[key]?.at) };
   writeRecord(accountId, record);
-  for (const listener of changeListeners) listener();
+  changeListeners.notify();
 }
 
 /** The user turned an admin's plugin on or off here. */

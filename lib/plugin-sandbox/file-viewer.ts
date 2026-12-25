@@ -4,7 +4,7 @@
 // The preview makes its blob: URL from it and revokes the URL when it closes;
 // the Blob goes when the request is dropped here.
 
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface PluginFileView {
   id: number;
@@ -18,7 +18,7 @@ export interface PluginFileView {
 let current: PluginFileView | null = null;
 let nextId = 1;
 let hosts = 0;
-const listeners = listenerSet();
+const listeners = createListeners();
 
 export const subscribeFileView = listeners.subscribe;
 

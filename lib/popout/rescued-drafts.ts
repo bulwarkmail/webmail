@@ -4,10 +4,11 @@
  */
 
 import type { ComposerDraftData } from '@/components/email/email-composer';
+import { createListeners } from '../listeners';
 
 const STORAGE_KEY = 'bulwark-rescued-drafts';
 
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 function read(): ComposerDraftData[] {
   try {
@@ -33,7 +34,7 @@ let memory: ComposerDraftData[] | null = null;
 export function keepRescuedDraft(draft: ComposerDraftData): void {
   memory = [...(memory ?? read()), { ...draft, unsaved: true }];
   write(memory);
-  for (const listener of [...listeners]) listener();
+  listeners.notify();
 }
 
 /** The oldest waiting draft, taken off the list; null when there is none. */
@@ -53,9 +54,4 @@ export function clearRescuedDrafts(): void {
 }
 
 /** Calls `listener` when a draft comes in. Returns the unsubscribe. */
-export function onRescuedDraft(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const onRescuedDraft = listeners.subscribe;

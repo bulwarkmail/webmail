@@ -14,11 +14,11 @@
 import { slotSpec } from '../plugin-slot-catalog';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { useAccountStore } from '@/stores/account-store';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export const MAX_OFFERED_SLOTS = 60;
 
-const listeners = listenerSet();
+const listeners = createListeners();
 const parsed = new Map<string, { raw: string; slots: ReadonlySet<string> }>();
 
 let accountWatched = false;

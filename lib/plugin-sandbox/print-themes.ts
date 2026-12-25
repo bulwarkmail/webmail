@@ -6,7 +6,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { sanitizePrintThemeCss } from '@/lib/print/print-theme';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface PrintThemeInput {
   /** Unique within the plugin: letters, digits, "-" and "_", at most 40. */
@@ -76,7 +76,7 @@ export function checkPrintTheme(input: unknown): { theme: PrintThemeInput & { cs
 }
 
 const byPlugin = new Map<string, RegisteredPrintTheme[]>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let snapshot: RegisteredPrintTheme[] = [];
 
 function changed(): void {

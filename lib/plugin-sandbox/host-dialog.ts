@@ -8,7 +8,7 @@
 import type { AnchorRect, PopoverSide } from './dialog-anchor';
 import { answerNoter, takeAnswer } from './confirm-memory';
 import { generateUUID } from '../uuid';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export type DialogKind = 'confirm' | 'alert' | 'prompt' | 'custom';
 
@@ -181,7 +181,7 @@ function withinLimits(req: Omit<DialogRequest, 'id'>): Omit<DialogRequest, 'id'>
 }
 
 const queue: DialogRequest[] = [];
-const listeners = listenerSet();
+const listeners = createListeners();
 
 /** How many dialogs one plugin may open per minute. */
 export const MAX_DIALOGS_PER_MINUTE = 20;

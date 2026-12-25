@@ -9,6 +9,7 @@
 
 import type { Email } from '../jmap/types';
 import { setBounded } from '@/lib/bounded-map';
+import { createListeners } from '../listeners';
 
 /** A sender as a plugin may return it. */
 export interface ResolvedSender {
@@ -42,7 +43,7 @@ export function normalizeSender(value: unknown): ResolvedSender | null {
 }
 
 let generation = 0;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 const cache = new Map<string, ResolvedSender | null>();
 const inflight = new Map<string, Promise<ResolvedSender | null>>();
 
@@ -50,18 +51,13 @@ export function senderGeneration(): number {
   return generation;
 }
 
-export function subscribeSenderResolve(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeSenderResolve = listeners.subscribe;
 
 /** A plugin's onSenderResolve handler came or went: ask every message again. */
 export function senderHandlersChanged(): void {
   generation += 1;
   cache.clear();
-  for (const listener of listeners) {
-    try { listener(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
 /** The cache key of a message: its login, account and id (ids repeat across accounts), and its From. */

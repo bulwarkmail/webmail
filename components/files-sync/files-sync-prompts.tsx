@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useFilesSyncStore } from "@/stores/files-sync-store";
 import type { FilesRoot } from "@/lib/desktop/types";
 import type { FilesSyncRootStatus } from "@/lib/files-sync/types";
+import { createListeners } from "@/lib/listeners";
 import { massDeleteText } from "./files-sync-text";
 import { FilesFlushDialog } from "./files-sync-flush";
 
@@ -19,21 +20,17 @@ import { FilesFlushDialog } from "./files-sync-flush";
  */
 
 let inlineHosts = 0;
-const inlineListeners = new Set<() => void>();
-const subscribeInline = (listener: () => void) => {
-  inlineListeners.add(listener);
-  return () => { inlineListeners.delete(listener); };
-};
+const inlineListeners = createListeners();
 const inlineShown = () => inlineHosts > 0;
 
 /** The settings page asks in its rows while it's open: the dialog stays away meanwhile. */
 export function useInlineMassDeleteQuestions(): void {
   useEffect(() => {
     inlineHosts += 1;
-    inlineListeners.forEach((listener) => listener());
+    inlineListeners.notify();
     return () => {
       inlineHosts -= 1;
-      inlineListeners.forEach((listener) => listener());
+      inlineListeners.notify();
     };
   }, []);
 }
@@ -134,7 +131,7 @@ function MassDeletePrompt() {
   const roots = useFilesSyncStore((s) => s.roots);
   const status = useFilesSyncStore((s) => s.status);
   const controller = useFilesSyncStore((s) => s.controller);
-  const pageAsks = useSyncExternalStore(subscribeInline, inlineShown, () => false);
+  const pageAsks = useSyncExternalStore(inlineListeners.subscribe, inlineShown, () => false);
   const [later, setLater] = useState<ReadonlySet<string>>(() => new Set());
 
   if (!available || !controller || pageAsks) return null;
