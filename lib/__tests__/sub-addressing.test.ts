@@ -174,8 +174,8 @@ describe('suggestTagsForDomain', () => {
     });
 
     it('should extract main domain from multi-part TLD', () => {
-      const tags = suggestTagsForDomain('unknown.co.uk');
-      expect(tags[0]).toBe('co');
+      const tags = suggestTagsForDomain('shop.example.co.uk');
+      expect(tags[0]).toBe('example');
     });
   });
 
