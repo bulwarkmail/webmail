@@ -714,7 +714,7 @@ describe('searching across accounts', () => {
       expect(ownSearch).toHaveBeenCalledWith(notNotes, undefined, 50, 0, { deferSnippets: true });
       expect(groupSearch).toHaveBeenCalledWith(notNotes, 'group', 50, 0, { deferSnippets: true });
       // A failed or empty snippet request of one account drops out.
-      expect(await result.snippets).toEqual([{ accountId: 'login', list: [{ emailId: 'a', subject: '<mark>own</mark>' }] }]);
+      expect(await result.snippets).toEqual([{ accountId: 'login', clientAccountId: 'login', list: [{ emailId: 'a', subject: '<mark>own</mark>' }] }]);
     });
 
     it('carries no snippets when no account deferred any', async () => {
@@ -884,7 +884,7 @@ describe('tags across accounts', () => {
 
       const result = await fetchTagEmails([own, group], keyword, 50, 0);
       expect(result.emails.map((e) => e.id)).toEqual(['own-1']);
-      expect(result.errors.get('group')).toBe('forbidden');
+      expect(result.errors.get('login/group')).toBe('forbidden');
     });
   });
 });
@@ -1006,6 +1006,14 @@ describe('paging a merged list', () => {
 
     it('shows every message of every account in the unified inbox', async () => {
       const list = await scrollToEnd((position) => fetchUnifiedEmails(accounts, 'inbox', 50, position));
+      expect(list).toHaveLength(240);
+    });
+
+    it('shows every message of two shared accounts with the same id on two servers', async () => {
+      const shared = [['A', 'login-a'], ['B', 'login-b']].map(([name, login]) => ({
+        ...fakeAccount(name, 120), accountId: 'c', clientAccountId: login, jmapAccountId: 'c', isShared: true,
+      }));
+      const list = await scrollToEnd((position) => fetchUnifiedEmails(shared, 'inbox', 50, position));
       expect(list).toHaveLength(240);
     });
 

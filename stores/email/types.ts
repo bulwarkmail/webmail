@@ -232,7 +232,7 @@ export interface EmailStore {
   // per-role unified views. Mutually exclusive with unifiedRole; both run under
   // isUnifiedView.
   crossView: CrossView | null;
-  unifiedErrors: Map<string, string>; // accountId -> error message
+  unifiedErrors: Map<string, string>; // see UnifiedFetchResult.errors
   // Unified-section sidebar badges. These are NOT an independent source of
   // truth: they are a pure projection of the live per-account mailbox lists
   // (`mailboxes` + `accountMailboxes`) over the last-known unified scope
