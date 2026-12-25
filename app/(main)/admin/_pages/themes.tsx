@@ -85,7 +85,6 @@ export function ThemesPage() {
   // have no way to upload a theme, so it has no switch here.
   function setFeature(key: 'themesEnabled', value: boolean) {
     setPolicy(prev => ({ ...prev, features: { ...prev.features, [key]: value } }));
-    setMessage(null);
   }
 
   function toggleBuiltinTheme(themeId: string) {
@@ -103,7 +102,6 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function toggleAdminTheme(themeId: string) {
@@ -121,7 +119,6 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function setDefaultTheme(themeId: string | null) {
@@ -133,7 +130,6 @@ export function ThemesPage() {
         defaultThemeId: themeId,
       },
     }));
-    setMessage(null);
   }
 
   function setColorModePolicy(patch: Partial<Pick<ThemePolicy, 'defaultColorMode' | 'lockColorMode'>>) {
@@ -145,12 +141,10 @@ export function ThemesPage() {
         ...patch,
       },
     }));
-    setMessage(null);
   }
 
   async function save() {
     setSavingPolicy(true);
-    setMessage(null);
     const errors = await saveSwitches();
     if (policyDirty) {
       const error = await savePolicy(t('policy_save_failed'));
@@ -166,7 +160,6 @@ export function ThemesPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    setMessage(null);
     const send = (review: boolean) => {
       const formData = new FormData();
       formData.append('file', file);

@@ -41,7 +41,7 @@ interface Props {
   reload: () => void;
   /** The page's confirm dialog (useConfirmDialog). */
   ask: (question: Question) => boolean | Promise<boolean>;
-  setMessage: (message: { type: 'success' | 'error'; text: string } | null) => void;
+  setMessage: (message: { type: 'success' | 'error'; text: string }) => void;
 }
 
 function Notice({ id, text }: { id: string; text: string }) {

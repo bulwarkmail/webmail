@@ -129,7 +129,6 @@ export function PolicyPage() {
   function setFeature(key: keyof FeatureGates, value: boolean | undefined) {
     setPolicy(prev => withFeatureAt(prev, scopeId, key, value));
     setDirty(true);
-    setMessage(null);
   }
 
   // The default relay whose address was emptied to type another one.
@@ -139,7 +138,6 @@ export function PolicyPage() {
     emptiedDefaultRelay.current = null;
     setPolicy(prev => ({ ...prev, pushRelayUrl: value }));
     setDirty(true);
-    setMessage(null);
   }
 
   function updatePushRelay(index: number, patch: Partial<PushRelayOption>) {
@@ -156,13 +154,11 @@ export function PolicyPage() {
       ...(movedDefault !== null ? { pushRelayUrl: movedDefault } : {}),
     }));
     setDirty(true);
-    setMessage(null);
   }
 
   function addPushRelay() {
     setPolicy(prev => ({ ...prev, pushRelays: [...(prev.pushRelays ?? []), { label: '', url: '' }] }));
     setDirty(true);
-    setMessage(null);
   }
 
   function removePushRelay(index: number) {
@@ -176,33 +172,28 @@ export function PolicyPage() {
       return { ...prev, pushRelays: remaining, pushRelayUrl };
     });
     setDirty(true);
-    setMessage(null);
   }
 
   function togglePushRelayLocked() {
     setPolicy(prev => ({ ...prev, pushRelayUrlLocked: !prev.pushRelayUrlLocked }));
     setDirty(true);
-    setMessage(null);
   }
 
   function toggleDirectorySameDomain() {
     setPolicy(prev => ({ ...prev, directorySameDomainOnly: !prev.directorySameDomainOnly }));
     setDirty(true);
-    setMessage(null);
   }
 
   function setDirectoryHiddenLocalparts(value: string) {
     // Kept as typed; saving trims, lowercases and drops the empty entries.
     setPolicy(prev => ({ ...prev, directoryHiddenLocalparts: value.split(',') }));
     setDirty(true);
-    setMessage(null);
   }
 
   /** The default apps of Everyone or the picked scope; a scope's own list replaces Everyone's (#1806). */
   function changeDefaultApps(change: (apps: AdminSidebarApp[]) => AdminSidebarApp[] | undefined) {
     setPolicy(prev => withSidebarAppsAt(prev, scopeId, change(sidebarAppsAt(prev, scopeId).value)));
     setDirty(true);
-    setMessage(null);
   }
 
   function updateDefaultApp(index: number, patch: Partial<AdminSidebarApp>) {
@@ -242,19 +233,16 @@ export function PolicyPage() {
   function changePolicy(change: (prev: SettingsPolicy) => SettingsPolicy) {
     setPolicy(change);
     setDirty(true);
-    setMessage(null);
   }
 
   function discard() {
     emptiedDefaultRelay.current = null;
     setPolicy(savedPolicy);
     setDirty(false);
-    setMessage(null);
   }
 
   async function handleSave() {
     setSaving(true);
-    setMessage(null);
 
     const error = await savePolicy(tOrg('save_failed'));
     if (error) {

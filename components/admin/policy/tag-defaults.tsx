@@ -6,7 +6,7 @@ import { Plus, X } from '@/components/icons';
 import { Select } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/admin/badge';
-import { inputClass, RevertButton } from '@/components/admin/config-items';
+import { hintClass, inputClass, RevertButton, subLabelClass } from '@/components/admin/config-items';
 import { EVERYONE } from '@/components/admin/org/use-org-policy-draft';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { TAGS_DEFAULT_KEY, defaultAt, withDefaultAt, type PolicyKeyword } from '@/lib/admin/policy-settings';
@@ -16,13 +16,10 @@ import { cn } from '@/lib/cn';
 
 type PolicyChange = (change: (policy: SettingsPolicy) => SettingsPolicy) => void;
 
-const subLabelClass = 'mt-2 text-xs font-semibold text-muted-foreground';
-const noteClass = 'text-xs text-muted-foreground';
-
 /** Longest tag name the server keeps in policy.json (lib/admin/policy-defaults.ts). */
 const MAX_LABEL_LENGTH = 100;
 
-const PALETTE_KEYS = KEYWORD_PALETTE_ROWS.flat().filter((key) => key in KEYWORD_PALETTE);
+const PALETTE_KEYS = KEYWORD_PALETTE_ROWS.flat();
 const BASE_COLORS = KEYWORD_PALETTE_ROWS[1];
 
 /** What each palette colour is called (admin.policy.*): "Light red", "Red", "Dark red". */
@@ -218,12 +215,12 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
   return (
     <div data-testid="defaults-tags">
       <p className={subLabelClass}>{t('tags_title')}</p>
-      <p className={cn(noteClass, 'mt-1')}>
+      <p className={cn(hintClass, 'mt-1')}>
         {t('tags_description')}
       </p>
       {!preset.own ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className={noteClass}>
+          <p className={hintClass}>
             {scoped && preset.everyone !== undefined
               ? t('tags_from_everyone', { count: Array.isArray(preset.everyone) ? preset.everyone.length : 0 })
               : t('tags_built_in')}
@@ -236,10 +233,10 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone="accent">{t('badge_set')}</Badge>
-            <span className={noteClass}>{t('tags_built_in')}</span>
+            <span className={hintClass}>{t('tags_built_in')}</span>
             <RevertButton onClick={revert} title={t(scoped ? 'use_everyone' : 'remove_default')} />
           </div>
-          {rows.length === 0 && <p className={noteClass}>{t('tags_empty')}</p>}
+          {rows.length === 0 && <p className={hintClass}>{t('tags_empty')}</p>}
           {checked.map(({ row, error }) => {
             const errorId = `tag-default-error-${row.key}`;
             const colorOptions = PALETTE_KEYS.map((key) => ({ value: key, label: COLOR_NAMES[key] ? t(COLOR_NAMES[key]) : key }));

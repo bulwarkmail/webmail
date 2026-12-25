@@ -116,7 +116,6 @@ export function AuthPage() {
 
   async function handleAutoSetup() {
     setSetupRunning(true);
-    setMessage(null);
     try {
       const res = await apiFetch('/api/admin/oauth/setup', {
         method: 'POST',

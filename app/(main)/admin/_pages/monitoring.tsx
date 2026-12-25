@@ -100,7 +100,6 @@ export function MonitoringPage() {
 
   function handleChange(key: string, value: unknown) {
     setEdits((prev) => withEdit(prev, key, value, config[key]?.value));
-    setMessage(null);
   }
 
   function currentValue(key: string): string {
@@ -111,7 +110,6 @@ export function MonitoringPage() {
   async function handleSave() {
     if (Object.keys(edits).length === 0) return;
     setSaving(true);
-    setMessage(null);
     try {
       const res = await apiFetch('/api/admin/config', {
         method: 'PATCH',

@@ -389,7 +389,6 @@ export function MarketplacePage() {
   /** `turnOn`: the admin already said whether to turn plugins on for users; otherwise they're asked after installing. */
   async function install(ext: { slug: string; name: string; type: 'plugin' | 'theme' }, version: string, isUpdate: boolean, turnOn?: boolean) {
     markInstalling(ext.slug, true);
-    setMessage(null);
     const result = await installVersion({ slug: ext.slug, version, type: ext.type }, confirm, tExtension);
     markInstalling(ext.slug, false);
     if (!result.ok) {

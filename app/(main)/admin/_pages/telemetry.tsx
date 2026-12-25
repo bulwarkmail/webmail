@@ -99,7 +99,6 @@ export function TelemetryPage() {
 
   async function save(): Promise<void> {
     setBusy('save');
-    setMessage(null);
     try {
       const errors: string[] = [];
       let endpointFailed = false;
@@ -129,7 +128,6 @@ export function TelemetryPage() {
 
   async function sendNow(): Promise<void> {
     setBusy('send');
-    setMessage(null);
     try {
       const r = await apiFetch('/api/admin/telemetry', {
         method: 'POST',
@@ -229,7 +227,6 @@ export function TelemetryPage() {
               onChange={(checked) => {
                 setConsentDraft(checked ? 'on' : 'off');
                 if (!checked) setErrorsDraft('off');
-                setMessage(null);
               }}
             />
           </SettingItem>
@@ -237,14 +234,14 @@ export function TelemetryPage() {
             <ToggleSwitch
               checked={errorsShownOn}
               disabled={busy === 'save' || errorsLocked}
-              onChange={(checked) => { setErrorsDraft(checked ? 'on' : 'off'); setMessage(null); }}
+              onChange={(checked) => setErrorsDraft(checked ? 'on' : 'off')}
             />
           </SettingItem>
           <SettingItem label={t('instant')} description={instantDescription}>
             <ToggleSwitch
               checked={errorsMode === 'instant'}
               disabled={busy === 'save' || errorsLocked || !errorsShownOn}
-              onChange={(checked) => { setErrorsDraft(checked ? 'instant' : 'on'); setMessage(null); }}
+              onChange={(checked) => setErrorsDraft(checked ? 'instant' : 'on')}
             />
           </SettingItem>
           <SettingItem label={t('last_sent')}>
@@ -299,7 +296,7 @@ export function TelemetryPage() {
             <input
               type="url"
               value={endpointDraft}
-              onChange={(e) => { setEndpointDraft(e.target.value); setMessage(null); }}
+              onChange={(e) => setEndpointDraft(e.target.value)}
               placeholder={t('collector_placeholder')}
               aria-label={t('collector_url')}
               autoComplete="off"

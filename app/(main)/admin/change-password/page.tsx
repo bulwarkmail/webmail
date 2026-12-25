@@ -28,7 +28,6 @@ export default function ChangePasswordPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setMessage(null);
 
     if (newPassword.length < 8) {
       setMessage({ type: 'error', text: t('too_short') });

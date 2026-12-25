@@ -167,7 +167,6 @@ export function LicensePage() {
   /** One action; the answer when it worked, null (and a toast) when it didn't. */
   async function act(name: string, body: Record<string, unknown>, done: string): Promise<Record<string, unknown> | null> {
     setBusy(name);
-    setMessage(null);
     try {
       const r = await apiFetch('/api/admin/license', {
         method: 'POST',

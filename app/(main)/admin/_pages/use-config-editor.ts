@@ -51,7 +51,6 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
 
   function handleChange(key: string, value: unknown) {
     setEdits((prev) => withEdit(prev, key, value, config[key]?.value));
-    setMessage(null);
   }
 
   function currentValue(key: string): unknown {
@@ -62,7 +61,6 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
   async function handleSave() {
     if (Object.keys(edits).length === 0) return;
     setSaving(true);
-    setMessage(null);
 
     // Save always ends, also when the request itself fails (offline, a reset
     // connection) or the error page isn't JSON (a proxy's).
