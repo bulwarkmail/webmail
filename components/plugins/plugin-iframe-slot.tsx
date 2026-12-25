@@ -428,6 +428,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   );
   // A list asked for just before the app heard that the focus moved into the frame.
   const pendingOpenRef = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pendingMenuRef = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const inline = isInlineSlot(slot);
   // null = pending, true/false = decided. A slot without shouldShow is
   // decided from the first render, so its frame can start (or a kept one be
@@ -632,14 +633,24 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       onFloatingDropdown: (msg) => {
         // A kit Menu: drawn on the same terms as a list, while the user is in the frame.
         if (msg.type === 'floating-menu-close') {
+          if (pendingMenuRef.current?.id === msg.id) {
+            clearTimeout(pendingMenuRef.current.timer);
+            pendingMenuRef.current = null;
+          }
           setFloatingMenu((prev) => (prev?.id === msg.id ? null : prev));
         } else if (msg.type === 'floating-menu-open') {
+          if (pendingMenuRef.current) clearTimeout(pendingMenuRef.current.timer);
+          pendingMenuRef.current = null;
           const refuse = () => instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-menu-dismiss', id: msg.id });
           const decide = (late: boolean) => {
+            pendingMenuRef.current = null;
             if (!live) return;
             if ((!late && !pageRecentlyTouched()) || hostLayerOutside(hostContainer)) return refuse();
             const focus = focusRef.current?.allows() ?? 'no';
-            if (focus === 'away' && !late) return void setTimeout(() => decide(true), FOCUS_ARRIVAL_MS);
+            if (focus === 'away' && !late) {
+              pendingMenuRef.current = { id: msg.id, timer: setTimeout(() => decide(true), FOCUS_ARRIVAL_MS) };
+              return;
+            }
             if (focus !== 'yes') return refuse();
             setFloatingMenu({ id: msg.id, rect: msg.rect, align: msg.align, label: msg.label, items: msg.items });
           };
@@ -829,6 +840,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       setDrawn(false);
       if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
       pendingOpenRef.current = null;
+      if (pendingMenuRef.current) clearTimeout(pendingMenuRef.current.timer);
+      pendingMenuRef.current = null;
       // Kept in the lot, the frame lives on; else it goes.
       if (!parked) {
         try { inst?.destroy(); } catch { /* ignore */ }

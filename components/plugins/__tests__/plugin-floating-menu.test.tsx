@@ -144,6 +144,16 @@ describe('a kit Menu drawn by the host', () => {
   });
 });
 
+describe('a kit Menu closed before the host opened it', () => {
+  it('stays closed', async () => {
+    const { menu, opts, iframe } = await ask(ITEMS, { focused: false });
+    act(() => opts.onFloatingDropdown({ type: 'floating-menu-close', id: 'kit-menu-1' }));
+    act(() => { screen.getByRole('button', { name: 'elsewhere' }).focus(); iframe.focus(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    expect(menu()).toBeNull();
+  });
+});
+
 describe('the menu message from a frame', () => {
   const open = (over: Record<string, unknown> = {}) => ({ type: 'floating-menu-open', id: 'm', rect: RECT, items: ITEMS, ...over }) as never;
 
