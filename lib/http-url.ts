@@ -3,6 +3,11 @@ export function withoutTrailingSlashes(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
+/** A typed or configured `url` without blanks around it and without the slashes it ends in. */
+export function trimUrl(url: string): string {
+  return withoutTrailingSlashes(url.trim());
+}
+
 /** `value` as a URL when it is an absolute http or https one, else null. */
 export function parseHttpUrl(value: string): URL | null {
   try {

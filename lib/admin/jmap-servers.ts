@@ -2,7 +2,7 @@
  * Multi-server JMAP support: schema, parsing, lookup, and redaction helpers.
  */
 import { isDesktopTrustedServer } from '@/lib/desktop/trusted-servers';
-import { parseHttpUrl } from '@/lib/http-url';
+import { parseHttpUrl, trimUrl } from '@/lib/http-url';
 
 
 export interface JmapServerOAuthConfig {
@@ -65,14 +65,6 @@ export interface PublicJmapServerEntry {
 }
 
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
-
-/**
- * Trims whitespace as well as trailing slashes, unlike
- * withoutTrailingSlashes: these URLs are typed by an admin into the config.
- */
-function trimUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
-}
 
 /** Parse the raw config value (may be array, string JSON, or null). */
 export function parseJmapServers(raw: unknown): JmapServerEntry[] {
