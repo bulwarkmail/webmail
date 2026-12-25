@@ -255,6 +255,11 @@ func (a *Agent) Tick(ctx context.Context) {
 	a.PollControl(ctx)
 	a.mu.Lock()
 	due := !a.nextCheck.IsZero() && !a.now().Before(a.nextCheck)
+	if due {
+		// Cleared here, not only in Check: one that waits for a running
+		// check must not be started again on every tick.
+		a.nextCheck = time.Time{}
+	}
 	a.mu.Unlock()
 	if due {
 		go a.Check(ctx)
