@@ -34,6 +34,18 @@ describe('reachFromBrowser', () => {
     expect(await reachFromBrowser('https://mail.example.com', page('https://webmail.example.com'))).toBe('unreachable');
   });
 
+  it('takes a refusal by the content policy, reported after the requests failed, for no fault of the server', async () => {
+    const report = (blockedURI: string) => setTimeout(() => {
+      document.dispatchEvent(Object.assign(new Event('securitypolicyviolation'), { blockedURI, disposition: 'enforce' }));
+    }, 20);
+    browser(null, false);
+    report('https://mail.example.com/.well-known/jmap');
+    expect(await reachFromBrowser('https://mail.example.com', page('https://webmail.example.com'))).toBe('ok');
+    // About another address: this one is still not there.
+    report('https://elsewhere.example.com/.well-known/jmap');
+    expect(await reachFromBrowser('https://mail.example.com', page('https://webmail.example.com'))).toBe('unreachable');
+  });
+
   it('knows without asking what the browser blocks', async () => {
     const fetch = browser(401);
     expect(await reachFromBrowser('http://mail.example.com', page('https://webmail.example.com'))).toBe('mixed_content');
