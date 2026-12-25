@@ -691,8 +691,14 @@ class Round {
 
   match(): void {
     const items = this.sortedBase();
+    // The drive: a moved placeholder says itself which node it is. A file saved under its old name is a new one.
+    const carried = new Set<string>();
+    if (this.drive) {
+      for (const entry of this.local.byKey.values()) if (entry.placeholder?.identity) carried.add(entry.placeholder.identity);
+    }
     for (const item of items) {
       const entry = this.local.get(item.path);
+      if (entry && carried.has(item.id) && !entry.placeholder?.identity) continue;
       if (entry && !this.isClaimed(entry) && this.fits(entry, item)) {
         this.matched.set(item.id, entry);
         this.claim(entry);

@@ -703,6 +703,23 @@ describe('reading and uploading', () => {
     expect(s.disk.read('r1', 'note.lnk')).toBe('harmless');
   });
 
+  it('keeps a file moved on the drive and a new one saved under its old name apart, without its content here', async () => {
+    const s = await setup({ drive: true, seed: (server) => { server.folder('Old'); server.file('r.txt', null, 'the old report'); server.file('q.txt', null, 'old q'); } });
+    const [r, q] = [s.server.find('r.txt')!.id, s.server.find('q.txt')!.id];
+    s.disk.moveUser('r1', 'r.txt', 'Old/r.txt');
+    s.disk.write('r1', 'r.txt', 'new');
+    // Into a folder Files doesn't have yet.
+    s.disk.mkdirUser('r1', 'Fresh');
+    s.disk.moveUser('r1', 'q.txt', 'Fresh/q.txt');
+    s.disk.write('r1', 'q.txt', 'new q');
+    await s.sync();
+    await s.sync();
+    expect(s.server.listing()).toEqual(['Fresh/', 'Fresh/q.txt', 'Old/', 'Old/r.txt', 'q.txt', 'r.txt']);
+    expect([s.server.find('Old/r.txt')!.id, s.server.find('Fresh/q.txt')!.id]).toEqual([r, q]);
+    expect(['Old/r.txt', 'r.txt', 'Fresh/q.txt', 'q.txt'].map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['the old report', 'new', 'old q', 'new q']);
+    expect(s.disk.node('r1', 'Old/r.txt').placeholder).toMatchObject({ identity: r, inSync: true });
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
