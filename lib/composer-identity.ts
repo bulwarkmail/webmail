@@ -21,9 +21,10 @@ export interface ComposerFrom {
  * An identity id names its login (`<login>::<id>`) while several logins are
  * connected, and is the bare id otherwise, so the same identity can be
  * listed under the other form than the one that was chosen; it is still
- * that identity. With none chosen, and for one of the composer's own login that
- * is gone from the list (deleted on the server), it is the primary identity of
- * that login, under the id the list has it by.
+ * that identity. One of the composer's own login that is gone from the list
+ * (deleted on the server) falls back to the primary identity of that login.
+ * While the list has none of that login's, they are being read again (another
+ * login became the active one): it stays the chosen one, as last listed.
  *
  * An identity of another login that is not listed is never replaced by one
  * of this login: the message would leave from another address, through
@@ -37,26 +38,38 @@ export function resolveComposerFrom(
   composerLogin: string | null | undefined,
   lastListed: Identity | null,
 ): ComposerFrom {
-  const inOwnLogin = (rawId: string) => (composerLogin
-    ? identities.find((identity) => identity.id === `${buildCrossAccountIdPrefix(composerLogin)}${rawId}`)
-    : undefined);
-  const primaryAsListed = (primary && inOwnLogin(primary.id)) ?? primary;
-  if (!selectedId) return { identity: primaryAsListed, unlisted: false };
+  if (!selectedId) return { identity: primary, unlisted: false };
   const listed = identities.find((identity) => identity.id === selectedId);
   if (listed) return { identity: listed, unlisted: false };
 
   const { localAccountId, rawId } = stripCrossAccountIdentityPrefix(selectedId);
   if (!localAccountId) {
     // Chosen while one login was connected; the list names logins now.
-    return { identity: inOwnLogin(selectedId) ?? primaryAsListed, unlisted: false };
+    const named = composerLogin ? identities.find((identity) => identity.id === `${buildCrossAccountIdPrefix(composerLogin)}${selectedId}`) : undefined;
+    return { identity: named ?? primary, unlisted: false };
   }
   if (localAccountId === composerLogin) {
     // Chosen while several logins were connected; the list is this login's own now.
     const own = identities.find((identity) => identity.id === rawId);
-    return { identity: own ?? primaryAsListed, unlisted: false };
+    const readAgain = !own && lastListed?.id === selectedId && identities.every((identity) => {
+      const listedLogin = stripCrossAccountIdentityPrefix(identity.id).localAccountId;
+      return !!listedLogin && listedLogin !== composerLogin;
+    });
+    return { identity: own ?? (readAgain ? lastListed : primary), unlisted: false };
   }
   const kept = lastListed?.id === selectedId ? lastListed : ({ id: selectedId, email: '', name: '' } as Identity);
   return { identity: kept, unlisted: true };
+}
+
+/**
+ * The id From lists `identity` under: with several logins connected the list
+ * names the login of each, also where the identity itself goes by its bare id.
+ * Its own id when it is not listed.
+ */
+export function listedFromId(identity: Identity | null, identities: readonly Identity[], composerLogin: string | null | undefined): string | undefined {
+  if (!identity || !composerLogin || identities.some(({ id }) => id === identity.id)) return identity?.id;
+  const named = `${buildCrossAccountIdPrefix(composerLogin)}${identity.id}`;
+  return identities.some(({ id }) => id === named) ? named : identity.id;
 }
 
 /**

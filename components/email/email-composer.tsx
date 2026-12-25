@@ -137,7 +137,7 @@ import { keptCopyUsable, offlineAllowed } from "@/lib/offline/availability";
 import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { appPath, buildSettingsPath } from "@/lib/deep-links";
 import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
-import { replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
+import { listedFromId, replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
 import { accountRowText } from "@/lib/account-utils";
 import { useContactStore } from "@/stores/contact-store";
 import { notifyTemplateApplied } from "@/stores/template-store";
@@ -1209,6 +1209,7 @@ export function EmailComposer({
   const composerFrom = resolveComposerFrom(selectedIdentityId, identities, primaryIdentity, composerAccountIdRef.current, lastListedIdentityRef.current);
   if (composerFrom.identity && !composerFrom.unlisted) lastListedIdentityRef.current = composerFrom.identity;
   const currentIdentity = composerFrom.identity;
+  const fromFieldId = listedFromId(currentIdentity, identities, composerAccountIdRef.current);
 
   // When the selected identity belongs to a non-active account (Pro
   // multi-account dropdown), `currentIdentity.id` carries a "<localId>::"
@@ -1261,7 +1262,7 @@ export function EmailComposer({
   // The From list of a new message leaves out reply-only addresses, but
   // never the one it is sent from (a re-opened draft keeps its sender).
   const listedInFrom = (identity: Identity) =>
-    titleMode !== 'compose' || identity.id === currentIdentity?.id || offeredForNewMail(identity);
+    titleMode !== 'compose' || identity.id === fromFieldId || offeredForNewMail(identity);
   // Classification label (enterprise pack): the labels of the account and
   // identity the message goes out from; replies and forwards start with
   // the original's label, re-opened drafts with theirs.
@@ -1415,7 +1416,11 @@ export function EmailComposer({
   // Set once a reply's body got its initial focus, so switching formats later
   // does not move the caret back to the start.
   const replyFocusedRef = useRef(false);
-  const prevSignatureIdentityIdRef = useRef<string | null | undefined>(signatureIdentity?.id);
+  // One of the composer's own login is the same identity with and without that
+  // login in its id, which another login coming or going changes.
+  const signatureIdParts = signatureIdentity?.id ? stripCrossAccountIdentityPrefix(signatureIdentity.id) : null;
+  const signatureIdentityId = signatureIdParts?.localAccountId === composerAccountIdRef.current ? signatureIdParts?.rawId : signatureIdentity?.id;
+  const prevSignatureIdentityIdRef = useRef<string | null | undefined>(signatureIdentityId);
   const prevSignatureSeparatorRef = useRef<boolean>(signatureSeparatorEnabled);
   const prevPluginSignatureRevisionRef = useRef(pluginSignatureRevision);
   const prevSignatureIdentityRef = useRef(signatureIdentity);
@@ -1427,12 +1432,12 @@ export function EmailComposer({
 
   useEffect(() => {
     const editor = editorRef.current;
-    const identityChanged = prevSignatureIdentityIdRef.current !== signatureIdentity?.id;
+    const identityChanged = prevSignatureIdentityIdRef.current !== signatureIdentityId;
     const separatorChanged = prevSignatureSeparatorRef.current !== signatureSeparatorEnabled;
     const pluginSignatureChanged = prevPluginSignatureRevisionRef.current !== pluginSignatureRevision;
     const contentChanged = prevSignatureContentRef.current !== signatureContent;
     const previousIdentity = prevSignatureIdentityRef.current;
-    prevSignatureIdentityIdRef.current = signatureIdentity?.id;
+    prevSignatureIdentityIdRef.current = signatureIdentityId;
     prevSignatureSeparatorRef.current = signatureSeparatorEnabled;
     prevPluginSignatureRevisionRef.current = pluginSignatureRevision;
     prevSignatureIdentityRef.current = signatureIdentity;
@@ -1503,7 +1508,7 @@ export function EmailComposer({
     // would re-run on unrelated identity-field changes and re-splice the
     // signature into the live editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signatureIdentity?.id, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled]);
+  }, [signatureIdentityId, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled]);
 
   // The send checks run first, so they don't open on top of the picked time
   // saying "Send anyway" when nothing is sent now (compose-p2-14).
@@ -4799,7 +4804,7 @@ export function EmailComposer({
                   ref={fromSelectRef}
                   data-testid="composer-from"
                   aria-label={t('from')}
-                  value={currentIdentity?.id || ''}
+                  value={fromFieldId || ''}
                   onChange={(e) => {
                     // The sender's rarer options sit at the end of the list.
                     if (e.target.value === FROM_SUB_ADDRESS) {
@@ -4822,7 +4827,7 @@ export function EmailComposer({
                   {/* The chosen address of a login that left the list: still
                       shown as the sender, and not to be picked again. And the
                       sender while its login's addresses are still read. */}
-                  {currentIdentity && !identities.some((identity) => identity.id === currentIdentity.id) && (
+                  {currentIdentity && !identities.some((identity) => identity.id === fromFieldId) && (
                     <option value={currentIdentity.id} disabled={composerFrom.unlisted} dir="ltr" data-composer-from-unlisted="">
                       {currentIdentity.email
                         ? (currentIdentity.name ? `${currentIdentity.name} <${toUnicodeEmail(currentIdentity.email)}>` : toUnicodeEmail(currentIdentity.email))

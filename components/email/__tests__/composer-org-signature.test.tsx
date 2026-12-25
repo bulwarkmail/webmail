@@ -32,7 +32,15 @@ vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () =
 vi.mock('@/hooks/use-focus-trap', () => ({
   useFocusTrap: () => ({ current: null }),
 }));
-vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
+// The identities of several logins, when a test connects more than one.
+const multi = vi.hoisted(() => ({ current: { enabled: false, groups: [] as unknown[], allIdentities: [] as unknown[] } }));
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
+  useProMultiAccountIdentities: () => multi.current,
+  stripCrossAccountIdentityPrefix: (id: string) => {
+    const at = id.indexOf('::');
+    return at < 0 ? { localAccountId: null, rawId: id } : { localAccountId: id.slice(0, at), rawId: id.slice(at + 2) };
+  },
+}));
 
 // ─── Store mocks ──────────────────────────────────────────────────────────────
 
@@ -167,6 +175,35 @@ async function send(onSend: ReturnType<typeof vi.fn>) {
   await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
   return onSend.mock.calls[0][0] as { body: string; htmlBody?: string };
 }
+
+describe('a signature the user deleted', () => {
+  afterEach(() => {
+    multi.current = { enabled: false, groups: [], allIdentities: [] };
+    (useAuthStore as unknown as { setState: (patch: object) => void }).setState({ activeAccountId: null });
+  });
+
+  it.each([null, 'login-a::id-me'])('stays deleted while other logins come and go (From %s)', async (selectedIdentityId) => {
+    setOrgPolicy({ signature: null });
+    const own = { localAccountId: 'login-a', accountLabel: 'A', identities: [{ id: 'login-a::id-me', email: 'me@example.com', name: 'Me', htmlSignature: '<b>Alice</b>', textSignature: 'Alice' }] };
+    const other = { localAccountId: 'login-b', accountLabel: 'B', identities: [{ id: 'login-b::id-b', email: 'b@example.net', name: 'B', htmlSignature: '', textSignature: '' }] };
+    const show = (...groups: Array<typeof own>) => { multi.current = { enabled: groups.length > 0, groups, allIdentities: groups.flatMap((group) => group.identities) }; };
+    const activate = (activeAccountId: string) => (useAuthStore as unknown as { setState: (patch: object) => void }).setState({ activeAccountId });
+    const composer = () => <EmailComposer initialData={{ ...DRAFT, body: '<p>No signature, please</p>', selectedIdentityId, draftId: null }} />;
+    activate('login-a');
+    show(own, other);
+    const { rerender } = render(composer());
+    // Switched to B, whose list comes first; A's is read again; B signs out.
+    for (const groups of [[other], [other, own], []]) {
+      await act(async () => {
+        if (groups.length > 0) activate('login-b');
+        show(...groups);
+        rerender(composer());
+      });
+      expect(editorState.html).toContain('No signature, please');
+      expect(editorState.html).not.toContain('Alice');
+    }
+  });
+});
 
 /** The body carries the organisation signature for `name` once, and no personal one. */
 function expectOrgSignatureOnce(sent: { body: string; htmlBody?: string }, name: string) {
