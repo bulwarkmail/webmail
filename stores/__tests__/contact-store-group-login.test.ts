@@ -62,6 +62,12 @@ describe('a contact group made in a list of several logins', () => {
     expect(useContactStore.getState().contacts.some((c) => c.kind === 'group')).toBe(false);
   });
 
+  it('lists a card without a uid by the id the server knows', async () => {
+    useContactStore.setState({ contacts: [{ ...card('login-b', 'c', ''), uid: undefined }] });
+    await useContactStore.getState().createGroup(a as unknown as IJMAPClient, 'B team', ['login-b::c']);
+    expect(b.createContact.mock.calls[0][0].members).toEqual({ c: true });
+  });
+
   it('loses a member it lists by the id on the server', async () => {
     const group = { ...card('login-b', 'g', 'urn:uuid:b-g'), kind: 'group', members: { c: true, 'urn:uuid:b-2': true } } as ContactCard;
     useContactStore.setState((s) => ({ contacts: [...s.contacts, group] }));

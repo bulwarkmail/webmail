@@ -1193,7 +1193,7 @@ export const useContactStore = create<ContactStore>()(
         memberIds.forEach(id => {
           const contact = contacts.find(c => c.id === id);
           logins.add(contact?.localAccountId);
-          const key = contact?.uid || id;
+          const key = contact?.uid || contact?.originalId || id;
           members[key] = true;
         });
         if (logins.size > 1) throw new MixedGroupAccountsError();
