@@ -36,6 +36,17 @@ describe('JMAPClient identity methods', () => {
       await expect(client.getIdentities({ failures: 'throw' })).rejects.toThrow();
     });
 
+    it.each(['serverUnavailable', 'serverFail'])('hands on that the server could not answer now (%s)', async (type) => {
+      mockFetch({ methodResponses: [['error', { type }, '0']] });
+      await expect(createClient().getIdentities({ failures: 'throw' })).rejects.toThrow(type);
+      expect(await createClient().getIdentities()).toEqual([]);
+    });
+
+    it('reads a refusal for good as no identities', async () => {
+      mockFetch({ methodResponses: [['error', { type: 'unknownMethod' }, '0']] });
+      expect(await createClient().getIdentities({ failures: 'throw' })).toEqual([]);
+    });
+
     it('should handle missing list property', async () => {
       const client = createClient();
       mockFetch({
