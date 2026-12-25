@@ -458,6 +458,11 @@ export function FolderSettings() {
   // unless it is told to take the messages along, so the question says how many go.
   const handleDelete = async (mailbox: MailboxNode) => {
     if (!client) return;
+    // The server keeps a folder that has subfolders: say so before asking anything.
+    if (ownMailboxes.some((mb) => mb.parentId === mailbox.id)) {
+      toast.error(t('error_delete_has_children'));
+      return;
+    }
     const name = folderName(mailbox);
     const count = mailbox.totalEmails;
     const ok = await ask.confirm({

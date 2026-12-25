@@ -4,6 +4,7 @@ import { FolderSettings } from '../folder-settings';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useToastStore } from '@/stores/toast-store';
 import type { Mailbox } from '@/lib/jmap/types';
 
 // Settings > Folders, the real page against the stores.
@@ -394,5 +395,41 @@ describe('FolderSettings bulk move (#1173)', () => {
     await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a1', 'a2'], 'old'));
     await waitFor(() => expect(isTicked('A1')).toBe(false));
     expect(isTicked('A2')).toBe(true);
+  });
+});
+
+// The server keeps a folder that has subfolders, so there is nothing to ask.
+
+describe('FolderSettings, deleting a folder', () => {
+  const deleteMailbox = vi.fn(async () => true);
+  beforeEach(() => {
+    deleteMailbox.mockClear();
+    useAuthStore.setState({ client: {} } as never);
+    useEmailStore.setState({
+      mailboxes: [
+        makeMailbox({ id: 'parent', name: 'Parent', sortOrder: 1 }),
+        makeMailbox({ id: 'child', name: 'Child', parentId: 'parent', sortOrder: 2 }),
+        makeMailbox({ id: 'plain', name: 'Plain', sortOrder: 3 }),
+      ],
+      fetchMailboxes: vi.fn(),
+      deleteMailbox,
+    } as never);
+    useToastStore.setState({ toasts: [] });
+  });
+  const bins = () => screen.getAllByRole('button', { name: /^delete/ });
+
+  it('refuses one with subfolders without a question', async () => {
+    render(<FolderSettings />);
+    fireEvent.click(bins()[0]);
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['error_delete_has_children']));
+    expect(screen.queryByRole('button', { name: 'delete_folder' })).toBeNull();
+    expect(deleteMailbox).not.toHaveBeenCalled();
+  });
+
+  it('asks before it deletes one without', async () => {
+    render(<FolderSettings />);
+    fireEvent.click(bins()[1]);
+    fireEvent.click(await screen.findByRole('button', { name: 'delete_folder' }));
+    await waitFor(() => expect(deleteMailbox).toHaveBeenCalled());
   });
 });
