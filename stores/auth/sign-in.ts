@@ -14,7 +14,7 @@ import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, re
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TokenLoginAnswer, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
-import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
+import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, restoreSlotSignIn, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, orderIdentities } from './identities';
@@ -31,6 +31,8 @@ interface PasswordSignIn {
   rememberMe: boolean;
   cookieSlot: number;
   accountId: string;
+  /** Told once tokens for the sign-in are in the slot. */
+  onTokens: () => void;
 }
 
 type TokenExchange = { accessToken: string; expiresIn: number } | { accessToken: null; unavailable: boolean };
@@ -133,6 +135,7 @@ async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promis
 
   const exchange = await exchangePassword(signIn);
   if (exchange.accessToken !== null) {
+    signIn.onTokens();
     const client = JMAPClient.withBearer(serverUrl, exchange.accessToken, username, () => get().refreshAccessToken({ accountId }), exchange.expiresIn);
     await client.connect();
     return { client, token: exchange, tokenLoginUnavailable: false };
@@ -188,6 +191,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Stalwart stores and reports back in the session and identities, so
       // `user@bücher.de` and `user@xn--bcher-kva.de` are one account (#1100).
       const username = toAsciiEmail(typedUsername);
+      let tokensWritten = false;
 
       try {
         // Resolve account/slot info up front so the TOTP exchange can target
@@ -206,6 +210,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
         const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
           serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot, accountId,
+          onTokens: () => { tokensWritten = true; },
         });
         const upgradedToOAuth = token !== null;
 
@@ -240,6 +245,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Login error:', error);
+        const id = generateAccountId(username, serverUrl);
+        const open = tokensWritten ? useAccountStore.getState().getAccountById(id) : undefined;
+        const openClient = clients.get(id);
+        if (open && openClient) void restoreSlotSignIn(open, openClient);
         set(failedSignIn(get, classifyLoginError(error)));
         return false;
       }

@@ -590,6 +590,26 @@ export async function goOnWithSession(account: AccountEntry, answer: Response): 
 }
 
 /**
+ * A sign-in with a code wrote its tokens to the slot of `account` and then
+ * broke off, while the account is still open through `client`: the server has
+ * set its remembered session aside and dropped its context. The session's
+ * answer puts both back; without a session the context is stored again.
+ */
+export async function restoreSlotSignIn(account: AccountEntry, client: JMAPClient): Promise<void> {
+  if (IS_LITE || closingSlots.has(account.cookieSlot)) return;
+  try {
+    const answer = await fetchSlotSession(account.cookieSlot, account);
+    if (await slotCookieGone(answer)) {
+      await syncStalwartAuthContext(account.serverUrl, account.username, client.getAuthHeader(), account.cookieSlot);
+    } else if (!answer.ok) {
+      console.warn(`[auth] The server could not restore the account's sign-in: HTTP ${answer.status}`);
+    }
+  } catch (error) {
+    console.warn('[auth] Could not reach the server to restore the account\'s sign-in:', error);
+  }
+}
+
+/**
  * DELETE one of the credential endpoints. Resolves to the JSON body, or null
  * when the server could not clear it - reported, since those credentials may
  * then still resume the session. keepalive lets a request that outlives the

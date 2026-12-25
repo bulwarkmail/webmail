@@ -34,6 +34,7 @@ vi.mock('@/lib/jmap/client', async () => {
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import * as nav from '@/lib/browser-navigation';
+import { JMAPClient } from '@/lib/jmap/client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 
@@ -217,6 +218,32 @@ describe('signing in again to an account that ran on renewed tokens', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('an open account whose new sign-in with a code breaks off after its tokens came', () => {
+  async function breakOff(): Promise<void> {
+    calls.length = 0;
+    const connect = vi.spyOn(JMAPClient.prototype, 'connect').mockRejectedValueOnce(new Error('Failed to fetch'));
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', '123456', true)).toBe(false);
+    connect.mockRestore();
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, activeAccountId: ID });
+  }
+  const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context');
+
+  it('has the server put its remembered sign-in back', async () => {
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)).toBe(true);
+    await breakOff();
+    await vi.waitFor(() => expect(restores('/api/auth/session').map((c) => c.url)).toEqual(['/api/auth/session?slot=0']));
+    expect(contexts()).toEqual([]);
+  });
+
+  it('stores its context again when it is not remembered', async () => {
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);
+    cookies.session = false;
+    await breakOff();
+    await vi.waitFor(() => expect(contexts()).toHaveLength(1));
+    expect(contexts()[0].body).toMatchObject({ username: USER, authHeader: 'Basic eA==', slot: 0 });
   });
 });
 
