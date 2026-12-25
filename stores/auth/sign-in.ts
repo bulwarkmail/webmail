@@ -342,9 +342,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const { access_token, expires_in } = await tokenRes.json();
 
         // The account id comes from the session, so the refresh hook reads
-        // it once it is known below.
+        // it once it is known below. A renewal without it would be the
+        // active account's.
         let boundAccountId: string | undefined;
-        const client = JMAPClient.withBearer(serverUrl, access_token, '', () => get().refreshAccessToken({ accountId: boundAccountId }), expires_in);
+        const client = JMAPClient.withBearer(serverUrl, access_token, '', async () => (boundAccountId ? get().refreshAccessToken({ accountId: boundAccountId }) : null), expires_in);
         await client.connect();
 
         const jmapUsername = client.getUsername();

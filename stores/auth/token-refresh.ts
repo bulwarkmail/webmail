@@ -151,6 +151,8 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
       }
 
       const account = accountId ? useAccountStore.getState().getAccountById(accountId) : null;
+      // Not in the list yet, or no more: slot 0 below would be someone else's.
+      if (options?.accountId && !account) return null;
       if (account?.awaitingSignIn) return null;
       const accountGeneration = account ? signInGenerations.get(account.id) ?? 0 : 0;
       const slot = account?.cookieSlot ?? 0;

@@ -6,7 +6,20 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // sign-in stops before its token exchange when the slot is no longer T's,
 // and when the slot changes hands after the exchange, it is cleared and B
 // signs in again.
-vi.mock('@/lib/jmap/client', async () => ({ JMAPClient: (await import('./helpers/login-client')).TokenLoginClient }));
+const server = vi.hoisted(() => ({ onConnect: null as ((renew: () => Promise<string | null>) => Promise<void>) | null }));
+vi.mock('@/lib/jmap/client', async () => {
+  const { TokenLoginClient } = await import('./helpers/login-client');
+  class Client extends TokenLoginClient {
+    renew: () => Promise<string | null> = async () => null;
+    static withBearer(serverUrl: string, token: string, _username?: string, renew?: () => Promise<string | null>) {
+      const client = new this(serverUrl, token);
+      if (renew) client.renew = renew;
+      return client;
+    }
+    async connect() { await server.onConnect?.(this.renew); }
+  }
+  return { JMAPClient: Client };
+});
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import * as nav from '@/lib/browser-navigation';
@@ -29,6 +42,7 @@ beforeEach(() => {
   requests = [];
   holdDeletes = null;
   onContextRequest = null;
+  server.onConnect = null;
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
@@ -141,4 +155,30 @@ it('signs out the account on screen whose slot this sign-in wrote to, shows the 
   expect(auth.isAuthenticated).toBe(true);
   expect(auth.client).toBe(auth.getClientForAccount(cId));
   expect(useIdentityStore.getState().identities.map((identity) => identity.email)).not.toContain(T);
+});
+
+const ADD_ACCOUNT = {
+  OAuth: () => useAuthStore.getState().loginWithOAuth(SERVER, 'fake-code', 'fake-verifier', `${SERVER}/callback`),
+  'server-side SSO': () => useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state'),
+};
+
+it.each(Object.entries(ADD_ACCOUNT))('fails an account added through %s whose token the server refuses, and renews nobody else\'s', async (_kind, signIn) => {
+  const activeId = addAccount(B);
+  useAccountStore.setState({ activeAccountId: activeId });
+  useAuthStore.setState({ isAuthenticated: true, activeAccountId: activeId });
+  server.onConnect = async (renew) => {
+    if (await renew() === null) throw new Error('Invalid username or password');
+  };
+
+  expect(await signIn()).toBe(false);
+
+  expect(requests.filter((request) => request.startsWith('PUT /api/auth/token'))).toEqual([]);
+  expect(useAuthStore.getState().activeAccountId).toBe(activeId);
+  expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([activeId]);
+});
+
+it('renews nothing for an account that isn\'t in the list yet', async () => {
+  addAccount(B);
+  expect(await useAuthStore.getState().refreshAccessToken({ accountId: 'new@example.com@mail.example.com' })).toBeNull();
+  expect(requests.filter((request) => request.startsWith('PUT /api/auth/token'))).toEqual([]);
 });
