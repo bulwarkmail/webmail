@@ -417,7 +417,9 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
       if (next.origin !== credential.origin) {
         throw new ProxyError('The server redirected to another address', 502, 'redirect_off_origin');
       }
-      if (body && upstream.status !== 307 && upstream.status !== 308) {
+      // As fetch does it: only these turn into a GET, everything else is sent again as it was.
+      if (((upstream.status === 301 || upstream.status === 302) && currentMethod === 'POST')
+        || (upstream.status === 303 && currentMethod !== 'GET' && currentMethod !== 'HEAD')) {
         currentMethod = 'GET';
         body = null;
         delete headers['content-type'];
