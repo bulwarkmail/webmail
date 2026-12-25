@@ -766,6 +766,19 @@ describe('reading and uploading', () => {
     expect(remoteUnder(other.server)).toContain('F/e.lnk');
   });
 
+  it('sends a file moved here into a folder that was deleted in Files meanwhile', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.folder('F', sync.id); server.file('a.txt', sync.id, 'a'); } });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.server.destroyTree(s.server.find('Sync/F')!.id);
+    s.disk.moveUser('r1', 'a.txt', 'F/a.txt');
+    await s.sync();
+    await s.sync();
+    expect(remoteUnder(s.server)).toEqual(['F/', 'F/a.txt']);
+    expect(s.server.find('Sync/F/a.txt')!.id).toBe(id);
+    expect(s.disk.listing('r1')).toEqual(['F/', 'F/a.txt']);
+    expect(s.server.uploads).toEqual([]);
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };

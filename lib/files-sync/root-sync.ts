@@ -1477,8 +1477,11 @@ class Round {
           const id = owners.get(other);
           const known = id ? this.base.get(id) : undefined;
           if (!known || this.localChanged(known, other)) keep = true;
-          // Moved out in Files, and not yet here: the next round.
-          else if (this.view.has(known.id)) wait = true;
+          else if (this.view.has(known.id)) {
+            // Moved out in Files, and not yet here: the next round. Moved in here: the folder stays for it.
+            if (isUnderPath(known.path, item.path, this.naming)) wait = true;
+            else keep = true;
+          }
         }
         if (keep) {
           this.giveBack(item);
