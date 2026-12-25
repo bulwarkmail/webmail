@@ -74,6 +74,7 @@ import { readAccountFilters } from "@/lib/filters/account-filters";
 import { canApplyToExisting } from "@/lib/filters/rule-scope";
 import type { FilterRule } from "@/lib/jmap/sieve-types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { filterTree } from "@/lib/keyword-nesting";
 
 /** Translators for the rule flows, which outlive the menu that starts them. */
 export function useQuickRuleText(): QuickRuleText {
@@ -125,14 +126,6 @@ function useFiltersStatus(target: QuickRuleTarget): FiltersStatus {
 
   if (storeHolds) return isOpaque ? "opaque" : "ready";
   return cached ?? "loading";
-}
-
-function filterTree(nodes: MailboxNode[], targetIds: Set<string>): MailboxNode[] {
-  return nodes.reduce<MailboxNode[]>((acc, node) => {
-    const children = filterTree(node.children, targetIds);
-    if (targetIds.has(node.id) || children.length > 0) acc.push({ ...node, children });
-    return acc;
-  }, []);
 }
 
 const mailboxIcon = (role?: string) => standardRoleIcon(role) ?? Folder;
@@ -187,7 +180,7 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
   // In the order every Move list has (lib/move-menu.ts).
   const locale = useLocale();
   const tree = useMemo(
-    () => sortFolderTree(filterTree(buildMailboxTree(target.mailboxes), targetIds), locale),
+    () => sortFolderTree(filterTree(buildMailboxTree(target.mailboxes), (folder) => targetIds.has(folder.id)), locale),
     [target, targetIds, locale],
   );
   const junk = useMemo(() => findJunkMailbox(target.mailboxes), [target]);
