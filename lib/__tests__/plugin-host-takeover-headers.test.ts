@@ -6,6 +6,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { clearAllHooks, emailHooks } from '../plugin-hooks';
+import { pluginErrorTracker } from '../plugin-hook-bus';
 import { beginComposeTakeover, endComposeTakeover, resetComposeTakeovers } from '../outgoing/compose-takeover';
 import { noteUnconfirmedRawSend, reconcileRawSend, resetUnconfirmedRawSends } from '../outgoing/unconfirmed-raw-sends';
 
@@ -32,6 +33,7 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
 
   beforeEach(() => {
     resetPluginRateLimits();
+    pluginErrorTracker.resetAll();
     submitRawEmail = vi.fn(async () => ({ scheduled: false }));
     sendRawEmail = vi.fn(async () => ({ scheduled: false }));
     const client = { getAccountId: vi.fn(() => 'own'), getMailboxes: vi.fn(async () => []), hasDelayedSend: vi.fn(() => false), submitRawEmail };
@@ -145,6 +147,19 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
     await dispatchApiCall(SMIME, 'jmap.sendRaw', [bytes(), 'id-a', {}], { privileged: true });
     endComposeTakeover(token);
     expect(await (sendRawEmail.mock.calls[0][1] as Blob).text()).toBe(RAW);
+  });
+
+  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('refuses %s while two open sends of the identity want different options', async method => {
+    const first = beginComposeTakeover('id-a', { requireTls: true });
+    const second = beginComposeTakeover('id-a');
+    await duringTakeover(method);
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(submitRawEmail).not.toHaveBeenCalled();
+    // Nothing went out, so the second goes once the first is over.
+    endComposeTakeover(first);
+    await duringTakeover(method);
+    endComposeTakeover(second);
+    expect(sendRawEmail.mock.calls.length + submitRawEmail.mock.calls.length).toBe(1);
   });
 
   it('hands delivery notifications and required TLS on with sendRaw', async () => {

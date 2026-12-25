@@ -89,9 +89,10 @@ function ownBytes(rawBytes: ArrayBuffer | ArrayBufferView): Uint8Array {
  * label it went out.
  */
 function takeoverMessage(rawBytes: ArrayBuffer | ArrayBufferView, identityId: string, opts: JmapSubmitRawOptions | undefined, pluginId: string) {
+  // First, as it may refuse the send.
+  const takeover = composeTakeoverOptions(pluginId, identityId);
   let submitted: (() => void) | undefined;
   const labelled = labelRawSend(ownBytes(rawBytes), identityId, opts?.labelToken, done => { submitted = done; });
-  const takeover = composeTakeoverOptions(pluginId, identityId);
   const complete = withTakeoverHeaders(labelled, takeover);
   return {
     complete,

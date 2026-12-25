@@ -10,7 +10,7 @@ import { toast } from '@/stores/toast-store';
 import { finalizeOutgoing, type OutgoingContext, type OutgoingBodies } from '@/lib/outgoing/send-pipeline';
 import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage } from '@/lib/outgoing/classification';
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
-import { beginComposeTakeover, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { endComposeTakeover, openComposeTakeover } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
 import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
@@ -156,10 +156,12 @@ async function tryTakeover(
     ],
   };
   let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
+  const locks = emailHooks.onComposeSend.size !== 0;
+  if (locks) input.onTakeover?.(true);
   // What this send would write into the header or ask of the server
   // itself; the plugin builds the MIME and isn't told
   // (lib/outgoing/takeover-headers.ts).
-  const composeTakeover = beginComposeTakeover(currentIdentity?.id ?? '', {
+  const composeTakeover = await openComposeTakeover(currentIdentity?.id ?? '', {
     replyTo: currentIdentity?.replyTo,
     readReceiptTo: requestReadReceipt ? fromEmail || currentIdentity?.email : undefined,
     priority: priority !== 'normal' ? priority : undefined,
@@ -168,8 +170,6 @@ async function tryTakeover(
   });
   let encryptedSubmission = false;
   let rejected = false;
-  const locks = emailHooks.onComposeSend.size !== 0;
-  if (locks) input.onTakeover?.(true);
   try {
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {

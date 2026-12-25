@@ -44,22 +44,43 @@ interface Takeover {
   running: boolean[];
   identityId: string;
   options: TakeoverSendOptions;
+  /** Settles when the takeover ends. */
+  ended: Promise<void>;
+  end: () => void;
 }
 
 const open = new Map<string, Takeover>();
 
 const rawId = (identityId: string) => stripCrossAccountIdentityPrefix(identityId).rawId;
 
-/** Called by the composer right before it hands the send to the plugins; pass the token to endComposeTakeover. */
+/**
+ * Called by the composer right before it hands the send to the plugins; pass
+ * the token to endComposeTakeover. Two open takeovers of one identity can't
+ * be told apart, so one with other options waits until the earlier is over.
+ */
+export async function openComposeTakeover(identityId: string, options: TakeoverSendOptions = {}): Promise<string> {
+  const id = rawId(identityId);
+  const wanted = JSON.stringify(options);
+  for (;;) {
+    const other = [...open.values()].find((takeover) => takeover.identityId === id && JSON.stringify(takeover.options) !== wanted);
+    if (!other) return beginComposeTakeover(identityId, options);
+    await other.ended;
+  }
+}
+
+/** Opens a takeover at once, whatever else is open. */
 export function beginComposeTakeover(identityId: string, options: TakeoverSendOptions = {}): string {
   const token = generateUUID();
-  open.set(token, { identityId: rawId(identityId), options, running: [] });
+  let end = () => {};
+  const ended = new Promise<void>((resolve) => { end = resolve; });
+  open.set(token, { identityId: rawId(identityId), options, running: [], ended, end });
   return token;
 }
 
 export function endComposeTakeover(token: string): void {
   const takeover = open.get(token);
   open.delete(token);
+  takeover?.end();
   // A plugin's exception can't be trusted to identify this outcome. Stop
   // before either the success path or a fallback plaintext send. So does a
   // raw send the plugin stopped waiting for (its api call timed out): it
@@ -104,7 +125,8 @@ export function completesComposeTakeover(pluginId: string, identityId: string): 
  * The header options of the composer send that a raw send from `pluginId`
  * for `identityId` completes; null when it completes none. The send carries
  * no token to tell two takeovers of one identity apart, so with several
- * open at once the options count only when they all agree.
+ * open at once that don't agree it is refused: it would go out without what
+ * its composer asked for (required TLS), or with what another one did.
  */
 export function composeTakeoverOptions(pluginId: string, identityId: string): TakeoverSendOptions | null {
   if (!pluginRunsTakeOver(pluginId)) return null;
@@ -112,7 +134,10 @@ export function composeTakeoverOptions(pluginId: string, identityId: string): Ta
   const matching = [...open.values()].filter((takeover) => takeover.identityId === id);
   if (matching.length === 0) return null;
   const first = JSON.stringify(matching[0].options);
-  return matching.every((takeover) => JSON.stringify(takeover.options) === first) ? matching[0].options : null;
+  if (matching.some((takeover) => JSON.stringify(takeover.options) !== first)) {
+    throw new Error('Not sent: another message from this address with different send options is being sent. Wait until it is done, then send this one again.');
+  }
+  return matching[0].options;
 }
 
 /** For tests. */

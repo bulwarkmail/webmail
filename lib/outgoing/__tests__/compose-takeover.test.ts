@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
-import { beginComposeTakeover, composeTakeoverOptions, endComposeTakeover, resetComposeTakeovers } from '../compose-takeover';
+import { beginComposeTakeover, composeTakeoverOptions, endComposeTakeover, openComposeTakeover, resetComposeTakeovers } from '../compose-takeover';
 
 // The header options the composer registers with a takeover, as a raw send
 // from the plugin that runs it reads them back.
@@ -51,11 +51,33 @@ describe('the options of a composer send', () => {
     expect(await during('smime', () => composeTakeoverOptions('smime', 'i1'))).toEqual(OPTIONS);
   });
 
-  it('count for two sends of one identity at once only when they agree', async () => {
+  it('count for two sends of one identity at once when they agree, and refuse the send when not', async () => {
     beginComposeTakeover('i1', OPTIONS);
     beginComposeTakeover('i1', { ...OPTIONS });
     expect(await during('smime', () => composeTakeoverOptions('smime', 'i1'))).toEqual(OPTIONS);
     beginComposeTakeover('i1', { ...OPTIONS, priority: 'low' });
-    expect(await during('smime', () => composeTakeoverOptions('smime', 'i1'))).toBeNull();
+    const refused = await during('smime', () => {
+      try {
+        return composeTakeoverOptions('smime', 'i1');
+      } catch (error) {
+        return error;
+      }
+    });
+    expect(refused).toBeInstanceOf(Error);
+  });
+
+  it('are each send\'s own: one with other options opens when the earlier is over', async () => {
+    const read = () => during('smime', () => composeTakeoverOptions('smime', 'i1'));
+    const first = await openComposeTakeover('i1', { requireTls: true });
+    const opened: string[] = [];
+    const second = openComposeTakeover('i1', OPTIONS).then((token) => { opened.push('second'); return token; });
+    const third = openComposeTakeover('i1').then((token) => { opened.push('third'); return token; });
+    expect(await read()).toEqual({ requireTls: true });
+    expect(opened).toEqual([]);
+    endComposeTakeover(first);
+    endComposeTakeover(await second);
+    expect(await third).toBeTruthy();
+    expect(opened).toEqual(['second', 'third']);
+    expect(await read()).toEqual({});
   });
 });
