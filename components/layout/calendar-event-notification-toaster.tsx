@@ -30,8 +30,9 @@ export function calendarEventNotificationPath(n: CalendarEventNotification): str
 export function CalendarEventNotificationToaster({ client }: { client: IJMAPClient | null }) {
   const t = useTranslations("calendar_event_notifications");
   const pending = useCalendarEventNotificationStore((s) => s.pending);
+  const owner = useCalendarEventNotificationStore((s) => s.owner);
   const acknowledge = useCalendarEventNotificationStore((s) => s.acknowledge);
-  const handled = useRef(new Set<string>());
+  const handled = useRef(new WeakSet<CalendarEventNotification>());
 
   // Initial pull; pushes call fetch() from the email store's state handler.
   useEffect(() => {
@@ -40,10 +41,10 @@ export function CalendarEventNotificationToaster({ client }: { client: IJMAPClie
   }, [client]);
 
   useEffect(() => {
-    if (!client || pending.length === 0) return;
-    const fresh = pending.filter((n) => !handled.current.has(n.id));
+    if (!client || owner !== client || pending.length === 0) return;
+    const fresh = pending.filter((n) => !handled.current.has(n));
     if (fresh.length === 0) return;
-    for (const n of fresh) handled.current.add(n.id);
+    for (const n of fresh) handled.current.add(n);
     // Drafts are the user's own unsent scheduling changes - nothing to announce.
     const announced = fresh.filter((n) => !n.isDraft);
     // A script that writes into many calendars leaves hundreds of these at
@@ -69,7 +70,7 @@ export function CalendarEventNotificationToaster({ client }: { client: IJMAPClie
       void calendarStore.fetchEvents(client, calendarStore.dateRange.start, calendarStore.dateRange.end);
     }
     void acknowledge(client, fresh.map((n) => n.id));
-  }, [client, pending, acknowledge, t]);
+  }, [client, owner, pending, acknowledge, t]);
 
   return null;
 }

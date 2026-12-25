@@ -89,7 +89,9 @@ async function followCalendarChange(client: IJMAPClient, accountChanges: NonNull
  * this user to, changed or cancelled an event (CalendarEventNotification).
  * The notifications are pulled; their toasters show them.
  */
-async function followNotificationChanges(client: IJMAPClient, change: StateChange): Promise<void> {
+async function followNotificationChanges(client: IJMAPClient, change: StateChange, get: StoreGet): Promise<void> {
+  // Switched away while the rest of the push was followed: the toasters show the login on screen.
+  if (!isClientOnScreen(get, client)) return;
   if (Object.values(change.changed).some((c) => c?.ShareNotification)) {
     const { useShareNotificationStore } = await import('@/stores/share-notification-store');
     void useShareNotificationStore.getState().fetch(client);
@@ -145,7 +147,7 @@ async function followStateChange(client: IJMAPClient, change: StateChange, set: 
   if (accountChanges?.Calendar || accountChanges?.CalendarEvent) {
     await followCalendarChange(client, accountChanges, accountId);
   }
-  await followNotificationChanges(client, change);
+  await followNotificationChanges(client, change, get);
   if (accountChanges?.SieveScript) {
     await followSieveChange(client);
   }

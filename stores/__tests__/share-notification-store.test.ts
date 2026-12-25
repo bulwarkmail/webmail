@@ -50,6 +50,26 @@ describe('share notification store', () => {
     expect(useShareNotificationStore.getState().pending).toEqual([]);
   });
 
+  it('keeps two logins apart: a fetch still running for the first, and ids both servers use', async () => {
+    const a = makeClient([notification('n1')]);
+    const b = makeClient([notification('n1')]);
+    const store = useShareNotificationStore.getState();
+    await store.fetch(a);
+    let answer!: (list: ShareNotification[]) => void;
+    a.getShareNotifications.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const late = store.fetch(a);
+
+    await store.fetch(b);
+    answer([notification('only-a')]);
+    await late;
+    expect(useShareNotificationStore.getState().pending.map((n) => n.id)).toEqual(['n1']);
+    await store.acknowledge(a, ['n1']);
+    expect(useShareNotificationStore.getState().pending).toHaveLength(1);
+
+    await store.fetch(a);
+    expect(useShareNotificationStore.getState().pending.map((n) => n.id)).toEqual(['n1']);
+  });
+
   it('coalesces overlapping fetches', async () => {
     const client = makeClient([notification('n1')]);
     const store = useShareNotificationStore.getState();
