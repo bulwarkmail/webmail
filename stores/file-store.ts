@@ -1527,7 +1527,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       : await client.listAllFileNodes();
     const plan = planZip(nodes, ids);
     // A node of a drive shared with the user is fetched from its owner's account.
-    const blob = await buildZip(plan, (node) => client.fetchBlob(node.blobId!, node.name, node.type, node.accountId), options);
+    const blob = await buildZip(plan, (node) => client.fetchBlob(node.blobId!, node.name, node.type, node.accountId, { signal: options.signal }), options);
     saveBlob(blob, zipName, { subject: { client } });
   },
 
@@ -1550,7 +1550,7 @@ export const useFileStore = create<FileState>((set, get) => ({
           dir: parts.slice(0, -1),
           size: node.size || 0,
           // A node of a drive shared with the user is fetched from its owner's account.
-          read: () => client.fetchBlob(node.blobId!, node.name, node.type, node.accountId),
+          read: () => client.fetchBlob(node.blobId!, node.name, node.type, node.accountId, { signal: options.signal }),
         };
       }),
       // A policy that turns on while the files are written stops the rest.

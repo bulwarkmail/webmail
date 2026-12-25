@@ -1509,6 +1509,13 @@ describe('downloading to a folder', () => {
       expect(fetchBlob.mock.calls.map((call) => call[0]).sort()).toEqual(['blob-a', 'blob-b']);
     });
 
+    it('stops the request of the file it is at when canceled', async () => {
+      const { fetchBlob } = useClient();
+      const { signal } = new AbortController();
+      await useFileStore.getState().downloadToFolder(['photos'], new Folder('Downloads'), { signal });
+      expect((fetchBlob.mock.calls as unknown[][])[0][4]).toEqual({ signal });
+    });
+
     it('puts a file picked next to a folder at the top', async () => {
       useClient();
       const root = new Folder('Downloads');

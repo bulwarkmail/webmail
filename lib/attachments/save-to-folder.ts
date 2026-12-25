@@ -155,7 +155,10 @@ export interface FolderSaveItem {
   dir?: readonly string[];
   /** Its size, for the progress. */
   size?: number;
-  /** The file's content, or null when it has none to save. Fetched only when its turn comes. */
+  /**
+   * The file's content, or null when it has none to save. Fetched only when
+   * its turn comes. A slow one is best stopped by the run's `signal` too.
+   */
   read: () => Promise<Blob | BufferSource | null>;
 }
 
@@ -170,7 +173,7 @@ export interface FolderSaveResult {
 }
 
 export interface FolderSaveOptions {
-  /** Stops before the next file; the run then rejects with an AbortError. */
+  /** Stops before the next file is fetched or written; the run then rejects with an AbortError. */
   signal?: AbortSignal;
   /** 0..1 by size (by count without sizes), and the file being saved. */
   onProgress?: (progress: { progress: number; current?: string }) => void;
@@ -272,6 +275,7 @@ export async function saveFilesToFolder(
     } catch {
       data = null;
     }
+    abortIfAsked();
     if (data === null) {
       result.skipped += 1;
       advance();

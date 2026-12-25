@@ -118,7 +118,11 @@ export async function buildZip(
   for (const entry of plan.files) {
     abortIfAsked();
     onProgress?.({ progress: plan.totalBytes > 0 ? (fetched / plan.totalBytes) * 0.9 : 0, current: entry.path });
-    zip.file(entry.path, await fetchFile(entry.node), {
+    const content = await fetchFile(entry.node).catch((error: unknown) => {
+      abortIfAsked();
+      throw error;
+    });
+    zip.file(entry.path, content, {
       date: entry.node.modified ? new Date(entry.node.modified) : undefined,
       // Photos, videos and archives are stored as they are: packing them
       // again saves next to nothing and takes most of the time (#1810).
