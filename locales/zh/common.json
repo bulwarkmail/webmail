@@ -8570,7 +8570,9 @@
     "cancel": "取消",
     "system_dialog": "使用系统对话框打印…",
     "failed_title": "无法打印",
-    "failed_detail": "打印机未接受该任务。请检查打印机是否已开启，然后重试。"
+    "failed_detail": "打印机未接受该任务。请检查打印机是否已开启，然后重试。",
+    "save_failed_title": "无法保存 {name}",
+    "save_failed_detail": "该文件可能已在其他程序中打开，或者驱动器已满或未连接。请关闭该文件或选择其他位置，然后重新保存。"
   },
   "files_sync": {
     "title": "此电脑上的文件",

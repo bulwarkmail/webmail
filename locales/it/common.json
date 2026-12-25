@@ -8573,7 +8573,9 @@
     "cancel": "Annulla",
     "system_dialog": "Stampa con la finestra di sistema…",
     "failed_title": "Impossibile stampare",
-    "failed_detail": "La stampante non ha accettato il lavoro. Controlla che sia accesa e riprova."
+    "failed_detail": "La stampante non ha accettato il lavoro. Controlla che sia accesa e riprova.",
+    "save_failed_title": "Impossibile salvare {name}",
+    "save_failed_detail": "Il file potrebbe essere aperto in un altro programma, oppure l’unità è piena o non è collegata. Chiudi il file o scegli un’altra posizione e salva di nuovo."
   },
   "files_sync": {
     "title": "File su questo computer",

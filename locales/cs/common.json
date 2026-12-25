@@ -8571,7 +8571,9 @@
     "cancel": "Zrušit",
     "system_dialog": "Tisknout pomocí systémového dialogu…",
     "failed_title": "Tisk se nezdařil",
-    "failed_detail": "Tiskárna úlohu nepřijala. Zkontrolujte, zda je zapnutá, a zkuste to znovu."
+    "failed_detail": "Tiskárna úlohu nepřijala. Zkontrolujte, zda je zapnutá, a zkuste to znovu.",
+    "save_failed_title": "Soubor {name} se nepodařilo uložit",
+    "save_failed_detail": "Soubor je možná otevřený v jiném programu, nebo je disk plný či nepřipojený. Zavřete soubor nebo vyberte jiné místo a uložte ho znovu."
   },
   "files_sync": {
     "title": "Soubory v tomto počítači",

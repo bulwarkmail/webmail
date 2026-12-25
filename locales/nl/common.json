@@ -8571,7 +8571,9 @@
     "cancel": "Annuleren",
     "system_dialog": "Afdrukken via systeemdialoogvenster…",
     "failed_title": "Afdrukken mislukt",
-    "failed_detail": "De printer heeft de taak niet aangenomen. Controleer of hij aanstaat en probeer het opnieuw."
+    "failed_detail": "De printer heeft de taak niet aangenomen. Controleer of hij aanstaat en probeer het opnieuw.",
+    "save_failed_title": "{name} kan niet worden opgeslagen",
+    "save_failed_detail": "Het bestand is mogelijk geopend in een ander programma, of de schijf is vol of niet verbonden. Sluit het bestand of kies een andere plaats en sla het opnieuw op."
   },
   "files_sync": {
     "title": "Bestanden op deze computer",

@@ -8570,7 +8570,9 @@
     "cancel": "Zrušiť",
     "system_dialog": "Tlačiť pomocou systémového dialógu…",
     "failed_title": "Tlač sa nepodarila",
-    "failed_detail": "Tlačiareň úlohu neprijala. Skontrolujte, či je zapnutá, a skúste to znova."
+    "failed_detail": "Tlačiareň úlohu neprijala. Skontrolujte, či je zapnutá, a skúste to znova.",
+    "save_failed_title": "Súbor {name} sa nepodarilo uložiť",
+    "save_failed_detail": "Súbor je možno otvorený v inom programe alebo je disk plný či nepripojený. Zatvorte súbor alebo vyberte iné miesto a uložte ho znova."
   },
   "files_sync": {
     "title": "Súbory v tomto počítači",

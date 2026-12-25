@@ -8572,7 +8572,9 @@
     "cancel": "Abbrechen",
     "system_dialog": "Mit dem Systemdialog drucken…",
     "failed_title": "Drucken nicht möglich",
-    "failed_detail": "Der Drucker hat den Auftrag nicht angenommen. Prüfen Sie, ob er eingeschaltet ist, und versuchen Sie es noch einmal."
+    "failed_detail": "Der Drucker hat den Auftrag nicht angenommen. Prüfen Sie, ob er eingeschaltet ist, und versuchen Sie es noch einmal.",
+    "save_failed_title": "{name} konnte nicht gespeichert werden",
+    "save_failed_detail": "Möglicherweise ist die Datei in einem anderen Programm geöffnet, oder das Laufwerk ist voll oder nicht verbunden. Schließen Sie die Datei oder wählen Sie einen anderen Ort und speichern Sie noch einmal."
   },
   "files_sync": {
     "title": "Dateien auf diesem Computer",

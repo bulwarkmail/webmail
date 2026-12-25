@@ -8570,7 +8570,9 @@
     "cancel": "Atcelt",
     "system_dialog": "Drukāt ar sistēmas dialoglodziņu…",
     "failed_title": "Neizdevās izdrukāt",
-    "failed_detail": "Printeris nepieņēma darbu. Pārbaudiet, vai tas ir ieslēgts, un mēģiniet vēlreiz."
+    "failed_detail": "Printeris nepieņēma darbu. Pārbaudiet, vai tas ir ieslēgts, un mēģiniet vēlreiz.",
+    "save_failed_title": "Neizdevās saglabāt {name}",
+    "save_failed_detail": "Iespējams, fails ir atvērts citā programmā vai disks ir pilns vai nav pievienots. Aizveriet failu vai izvēlieties citu vietu un saglabājiet vēlreiz."
   },
   "files_sync": {
     "title": "Faili šajā datorā",

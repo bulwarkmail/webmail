@@ -8571,7 +8571,9 @@
     "cancel": "Anulează",
     "system_dialog": "Imprimă cu dialogul sistemului…",
     "failed_title": "Imprimarea nu a reușit",
-    "failed_detail": "Imprimanta nu a acceptat lucrarea. Verificați dacă este pornită și încercați din nou."
+    "failed_detail": "Imprimanta nu a acceptat lucrarea. Verificați dacă este pornită și încercați din nou.",
+    "save_failed_title": "{name} nu a putut fi salvat",
+    "save_failed_detail": "Este posibil ca fișierul să fie deschis în alt program sau ca unitatea să fie plină ori neconectată. Închideți fișierul sau alegeți alt loc și salvați din nou."
   },
   "files_sync": {
     "title": "Fișiere pe acest computer",

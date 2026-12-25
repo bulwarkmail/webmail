@@ -8571,7 +8571,9 @@
     "cancel": "Anuluj",
     "system_dialog": "Drukuj za pomocą okna systemowego…",
     "failed_title": "Nie można wydrukować",
-    "failed_detail": "Drukarka nie przyjęła zadania. Sprawdź, czy jest włączona, i spróbuj ponownie."
+    "failed_detail": "Drukarka nie przyjęła zadania. Sprawdź, czy jest włączona, i spróbuj ponownie.",
+    "save_failed_title": "Nie można zapisać {name}",
+    "save_failed_detail": "Plik może być otwarty w innym programie albo dysk jest pełny lub niepodłączony. Zamknij plik lub wybierz inne miejsce i zapisz ponownie."
   },
   "files_sync": {
     "title": "Pliki na tym komputerze",

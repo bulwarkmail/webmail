@@ -8570,7 +8570,9 @@
     "cancel": "取消",
     "system_dialog": "使用系統對話方塊列印…",
     "failed_title": "無法列印",
-    "failed_detail": "印表機未接受這項工作。請確認印表機已開啟，然後再試一次。"
+    "failed_detail": "印表機未接受這項工作。請確認印表機已開啟，然後再試一次。",
+    "save_failed_title": "無法儲存 {name}",
+    "save_failed_detail": "該檔案可能已在其他程式中開啟，或者磁碟機已滿或未連接。請關閉該檔案或選擇其他位置，然後重新儲存。"
   },
   "files_sync": {
     "title": "這部電腦上的檔案",

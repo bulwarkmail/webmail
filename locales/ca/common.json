@@ -8571,7 +8571,9 @@
     "cancel": "Cancel·la",
     "system_dialog": "Imprimeix amb el diàleg del sistema…",
     "failed_title": "No s’ha pogut imprimir",
-    "failed_detail": "La impressora no ha acceptat la feina. Comproveu que està engegada i torneu-ho a provar."
+    "failed_detail": "La impressora no ha acceptat la feina. Comproveu que està engegada i torneu-ho a provar.",
+    "save_failed_title": "No s’ha pogut desar {name}",
+    "save_failed_detail": "És possible que el fitxer estigui obert en un altre programa, o que la unitat estigui plena o no estigui connectada. Tanqueu el fitxer o trieu un altre lloc i torneu a desar-lo."
   },
   "files_sync": {
     "title": "Fitxers en aquest ordinador",

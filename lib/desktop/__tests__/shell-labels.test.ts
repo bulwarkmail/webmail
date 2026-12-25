@@ -39,10 +39,11 @@ describe('the labels the desktop shell gets', () => {
     }
   });
 
-  it.each(LOCALES)('%s: the print preview\'s text keeps the page count for the shell to fill in', (locale) => {
+  it.each(LOCALES)('%s: the print preview\'s text keeps the page count and the file name for the shell to fill in', (locale) => {
     const { labels } = labelsFor(locale);
     expect(labels.printPagesMany).toContain('{count}');
     expect(labels.printPagesInvalid).toContain('{count}');
+    expect(labels.printSaveFailedTitle).toContain('{name}');
     expect(labels.printSystemDialog.endsWith('…')).toBe(true);
   });
 

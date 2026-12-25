@@ -8574,7 +8574,9 @@
     "cancel": "Cancelar",
     "system_dialog": "Imprimir com a caixa de diálogo do sistema…",
     "failed_title": "Não foi possível imprimir",
-    "failed_detail": "A impressora não aceitou o trabalho. Verifique se ela está ligada e tente novamente."
+    "failed_detail": "A impressora não aceitou o trabalho. Verifique se ela está ligada e tente novamente.",
+    "save_failed_title": "Não foi possível salvar {name}",
+    "save_failed_detail": "O arquivo pode estar aberto em outro programa, ou a unidade está cheia ou não está conectada. Feche o arquivo ou escolha outro local e salve novamente."
   },
   "files_sync": {
     "title": "Arquivos neste computador",

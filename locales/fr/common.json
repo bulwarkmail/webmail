@@ -8575,7 +8575,9 @@
     "cancel": "Annuler",
     "system_dialog": "Imprimer avec la boîte de dialogue du système…",
     "failed_title": "Impossible d’imprimer",
-    "failed_detail": "L’imprimante n’a pas accepté la tâche. Vérifiez qu’elle est allumée et réessayez."
+    "failed_detail": "L’imprimante n’a pas accepté la tâche. Vérifiez qu’elle est allumée et réessayez.",
+    "save_failed_title": "Impossible d’enregistrer {name}",
+    "save_failed_detail": "Le fichier est peut-être ouvert dans un autre programme, ou le lecteur est plein ou n’est pas connecté. Fermez le fichier ou choisissez un autre emplacement, puis enregistrez à nouveau."
   },
   "files_sync": {
     "title": "Fichiers sur cet ordinateur",

@@ -8568,7 +8568,9 @@
     "cancel": "Tühista",
     "system_dialog": "Prindi süsteemi dialoogiga…",
     "failed_title": "Printimine ebaõnnestus",
-    "failed_detail": "Printer ei võtnud tööd vastu. Kontrollige, kas see on sisse lülitatud, ja proovige uuesti."
+    "failed_detail": "Printer ei võtnud tööd vastu. Kontrollige, kas see on sisse lülitatud, ja proovige uuesti.",
+    "save_failed_title": "Faili {name} salvestamine ebaõnnestus",
+    "save_failed_detail": "Fail võib olla avatud mõnes teises programmis või on ketas täis või ühendamata. Sulgege fail või valige teine koht ja salvestage uuesti."
   },
   "files_sync": {
     "title": "Failid selles arvutis",

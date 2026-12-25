@@ -8573,7 +8573,9 @@
     "cancel": "Cancel",
     "system_dialog": "Print using system dialog…",
     "failed_title": "Could not print",
-    "failed_detail": "The printer did not take the job. Check that it is on and try again."
+    "failed_detail": "The printer did not take the job. Check that it is on and try again.",
+    "save_failed_title": "Could not save {name}",
+    "save_failed_detail": "The file may be open in another program, or the drive is full or not connected. Close the file or choose another place, and save again."
   },
   "files_sync": {
     "title": "Files on this computer",

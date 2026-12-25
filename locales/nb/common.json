@@ -8568,7 +8568,9 @@
     "cancel": "Avbryt",
     "system_dialog": "Skriv ut med systemdialogen…",
     "failed_title": "Kunne ikke skrive ut",
-    "failed_detail": "Skriveren tok ikke imot jobben. Sjekk at den er slått på, og prøv igjen."
+    "failed_detail": "Skriveren tok ikke imot jobben. Sjekk at den er slått på, og prøv igjen.",
+    "save_failed_title": "Kunne ikke lagre {name}",
+    "save_failed_detail": "Filen kan være åpen i et annet program, eller stasjonen er full eller ikke tilkoblet. Lukk filen eller velg et annet sted, og lagre på nytt."
   },
   "files_sync": {
     "title": "Filer på denne datamaskinen",

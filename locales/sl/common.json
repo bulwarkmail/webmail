@@ -8575,7 +8575,9 @@
     "cancel": "Prekliči",
     "system_dialog": "Natisni s sistemskim pogovornim oknom…",
     "failed_title": "Tiskanje ni uspelo",
-    "failed_detail": "Tiskalnik ni sprejel posla. Preverite, ali je vklopljen, in poskusite znova."
+    "failed_detail": "Tiskalnik ni sprejel posla. Preverite, ali je vklopljen, in poskusite znova.",
+    "save_failed_title": "Datoteke {name} ni bilo mogoče shraniti",
+    "save_failed_detail": "Datoteka je morda odprta v drugem programu ali pa je pogon poln ali ni povezan. Zaprite datoteko ali izberite drugo mesto in shranite znova."
   },
   "files_sync": {
     "title": "Datoteke v tem računalniku",

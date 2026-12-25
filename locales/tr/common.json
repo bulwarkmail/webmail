@@ -8572,7 +8572,9 @@
     "cancel": "İptal",
     "system_dialog": "Sistem iletişim kutusuyla yazdır…",
     "failed_title": "Yazdırılamadı",
-    "failed_detail": "Yazıcı işi kabul etmedi. Açık olduğunu kontrol edip yeniden deneyin."
+    "failed_detail": "Yazıcı işi kabul etmedi. Açık olduğunu kontrol edip yeniden deneyin.",
+    "save_failed_title": "{name} kaydedilemedi",
+    "save_failed_detail": "Dosya başka bir programda açık olabilir ya da sürücü dolu veya bağlı değil. Dosyayı kapatın veya başka bir yer seçin ve yeniden kaydedin."
   },
   "files_sync": {
     "title": "Bu bilgisayardaki dosyalar",

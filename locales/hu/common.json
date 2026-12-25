@@ -8567,7 +8567,9 @@
     "cancel": "Mégse",
     "system_dialog": "Nyomtatás a rendszer párbeszédablakával…",
     "failed_title": "A nyomtatás nem sikerült",
-    "failed_detail": "A nyomtató nem fogadta el a feladatot. Ellenőrizze, hogy be van-e kapcsolva, és próbálja újra."
+    "failed_detail": "A nyomtató nem fogadta el a feladatot. Ellenőrizze, hogy be van-e kapcsolva, és próbálja újra.",
+    "save_failed_title": "A(z) {name} mentése nem sikerült",
+    "save_failed_detail": "Lehet, hogy a fájl meg van nyitva egy másik programban, vagy a meghajtó megtelt vagy nincs csatlakoztatva. Zárja be a fájlt, vagy válasszon másik helyet, és mentse újra."
   },
   "files_sync": {
     "title": "Fájlok ezen a számítógépen",

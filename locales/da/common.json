@@ -8568,7 +8568,9 @@
     "cancel": "Annuller",
     "system_dialog": "Udskriv via systemdialogen…",
     "failed_title": "Kunne ikke udskrive",
-    "failed_detail": "Printeren tog ikke imod jobbet. Tjek, at den er tændt, og prøv igen."
+    "failed_detail": "Printeren tog ikke imod jobbet. Tjek, at den er tændt, og prøv igen.",
+    "save_failed_title": "Kunne ikke gemme {name}",
+    "save_failed_detail": "Filen er muligvis åben i et andet program, eller drevet er fuldt eller ikke tilsluttet. Luk filen, eller vælg et andet sted, og gem igen."
   },
   "files_sync": {
     "title": "Filer på denne computer",
