@@ -95,6 +95,22 @@ function trustedSenderAddress(email: string): string {
   return (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
 }
 
+// A domain-wide trust entry (@company.example), kept in the same list as
+// individual addresses so no separate setting, sync or migration is needed.
+const TRUSTED_DOMAIN = /^@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+function normalizeTrustedSender(email: string): string | null {
+  const value = trustedSenderAddress(email);
+  if (value.startsWith('@')) return TRUSTED_DOMAIN.test(value) ? value : null;
+  return value || null;
+}
+
+/** The domain a `@domain` entry trusts, for showing the domain in the banner. */
+export function trustedSenderDomain(email: string): string | undefined {
+  const value = trustedSenderAddress(email);
+  return TRUSTED_DOMAIN.test(value) ? value.slice(1) : undefined;
+}
+
 // The colour goes out as stored: a palette key, or a custom #rrggbb picked in settings.
 function toKeywordViews(keywords: KeywordDefinition[]): { id: string; name: string; color: string }[] {
   return keywords.map((k) => ({ id: k.id, name: k.label, color: k.color }));
@@ -251,27 +267,29 @@ export const useSettingsStore = create<SettingsState>()(
         get().updateSetting('sharedCalendarColors', rest);
       },
 
-      // Trusted senders methods
+      // Trusted senders and trusted domains (@domain.example) methods
       addTrustedSender: (email: string) => {
-        const emailAddress = trustedSenderAddress(email);
+        const emailAddress = normalizeTrustedSender(email);
         const current = get().trustedSenders;
-        if (!current.includes(emailAddress)) {
+        if (emailAddress && !current.includes(emailAddress)) {
           set({ trustedSenders: [...current, emailAddress] });
           void settingsHooks.onTrustedSenderChange.emit({ email: emailAddress, trusted: true });
         }
       },
 
       removeTrustedSender: (email: string) => {
-        const emailAddress = trustedSenderAddress(email);
+        const emailAddress = normalizeTrustedSender(email);
         const current = get().trustedSenders;
-        if (!current.includes(emailAddress)) return;
+        if (!emailAddress || !current.includes(emailAddress)) return;
         set({ trustedSenders: current.filter(e => e !== emailAddress) });
         void settingsHooks.onTrustedSenderChange.emit({ email: emailAddress, trusted: false });
       },
 
       isSenderTrusted: (email: string) => {
         const emailAddress = trustedSenderAddress(email);
-        return get().trustedSenders.includes(emailAddress);
+        if (!emailAddress || emailAddress.startsWith('@')) return false;
+        const domain = emailAddress.split('@')[1];
+        return get().trustedSenders.some(entry => entry === emailAddress || entry === `@${domain}`);
       },
 
       // Keyword methods. Each edit makes the list the user's own, so an

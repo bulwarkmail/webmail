@@ -2028,6 +2028,7 @@
     "external_content_label": "เนื้อหาภายนอก",
     "load_external_content": "แสดงรูปภาพ",
     "trust_sender": "เชื่อถือผู้ส่งรายนี้เสมอ",
+    "trust_domain": "เชื่อถือ @{domain} เสมอ",
     "sender_check": {
       "unverified_label": "ไม่สามารถยืนยันตัวตนได้",
       "failed_label": "การตรวจสอบความปลอดภัยล้มเหลว",

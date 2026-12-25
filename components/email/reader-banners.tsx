@@ -144,13 +144,17 @@ export function DraftBanner() {
  * The body's remote content is held back: why, and the ways to load it
  * there are (this message, or the sender trusted from now on).
  */
-export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender }: {
+export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender, onTrustDomain, domain }: {
   /** The organisation turned remote content off: nothing to offer. */
   blockedByOrg: boolean;
   /** Load it for this message: under "ask", and under "block" when a check speaks against a trusted sender's address. */
   onLoad?: () => void;
   /** Trust the sender and load it. */
   onTrustSender?: () => void;
+  /** Trust the sender's whole domain and load it (#2328). */
+  onTrustDomain?: () => void;
+  /** The sender's domain, shown in the domain-trust action. */
+  domain?: string;
 }) {
   const t = useTranslations('email_viewer');
   const tThirdParty = useTranslations('third_party');
@@ -159,13 +163,16 @@ export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender }: {
       icon={Image}
       label={t('external_content_label')}
       testId="external-content-notice"
-      actions={!blockedByOrg && (onLoad || onTrustSender) ? (
+      actions={!blockedByOrg && (onLoad || onTrustSender || (onTrustDomain && domain)) ? (
         <>
           {onLoad && <ReaderNoticeAction onClick={onLoad}>{t('load_external_content')}</ReaderNoticeAction>}
           {/* Trusting a forged address would load remote content
             for the next forgery too; and no sender's trust covers an
             attached message's body. The reader offers it only where it may. */}
           {onTrustSender && <ReaderNoticeAction onClick={onTrustSender}>{t('trust_sender')}</ReaderNoticeAction>}
+          {onTrustDomain && domain && (
+            <ReaderNoticeAction onClick={onTrustDomain}>{t('trust_domain', { domain })}</ReaderNoticeAction>
+          )}
         </>
       ) : undefined}
     >

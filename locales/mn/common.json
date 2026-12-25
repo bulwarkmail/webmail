@@ -740,6 +740,7 @@
     "external_content_label": "Гадаад агуулга",
     "load_external_content": "Зураг ачаалах",
     "trust_sender": "Энэ илгээгчид үргэлж итгэ",
+    "trust_domain": "@{domain}-д үргэлж итгэ",
     "sender_check": {
       "unverified_label": "Баталгаажаагүй илгээгч",
       "failed_label": "Илгээгчийн шалгалт амжилтгүй болсон",

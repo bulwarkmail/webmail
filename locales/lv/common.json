@@ -740,6 +740,7 @@
     "external_content_label": "Ārējais saturs",
     "load_external_content": "Ielādēt attēlus",
     "trust_sender": "Vienmēr uzticēties šim sūtītājam",
+    "trust_domain": "Vienmēr uzticēties @{domain}",
     "sender_check": {
       "unverified_label": "Nepārbaudīts sūtītājs",
       "failed_label": "Sūtītāja pārbaude neizdevās",

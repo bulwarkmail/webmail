@@ -740,6 +740,7 @@
     "external_content_label": "Contingut extern",
     "load_external_content": "Carrega les imatges",
     "trust_sender": "Confia sempre en aquest remitent",
+    "trust_domain": "Confia sempre en @{domain}",
     "sender_check": {
       "unverified_label": "Remitent no verificat",
       "failed_label": "La verificació del remitent ha fallat",

@@ -72,5 +72,19 @@ export function useConversationExternalContent() {
     };
   };
 
-  return { isAllowed, isAllowedUntrusted, trustHeldBack, allow, trustSender };
+  // #2328: trust the whole domain of the sender, from local settings (an
+  // address book can only hold individual addresses). The authentication
+  // safeguard is the same as for a single trusted sender: isTrusted above
+  // goes through isSenderTrusted, and senderCheckFailed still holds it back.
+  const trustDomain = (email: Email) => {
+    const domain = email.from?.[0]?.email?.toLowerCase().split('@')[1];
+    if (!domain || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
+    if (senderInDoubt(email)) return undefined;
+    return () => {
+      addTrustedSender(`@${domain}`);
+      allow(emailKeyFor(email));
+    };
+  };
+
+  return { isAllowed, isAllowedUntrusted, trustHeldBack, allow, trustSender, trustDomain };
 }

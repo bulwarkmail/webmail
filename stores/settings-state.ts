@@ -329,7 +329,7 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Privacy & Security
   sessionTimeout: number; // minutes (0 = never)
-  trustedSenders: string[]; // Email addresses that can load external content
+  trustedSenders: string[]; // Email addresses, or `@domain` entries, that can load external content
   // Store trusted senders in a dedicated JMAP address book so they sync across
   // devices. On by default; a server without address books keeps the list on
   // the device (contact store: trustedSendersBookUnavailable).

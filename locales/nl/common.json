@@ -740,6 +740,7 @@
     "external_content_label": "Externe inhoud",
     "load_external_content": "Afbeeldingen laden",
     "trust_sender": "Deze afzender altijd vertrouwen",
+    "trust_domain": "@{domain} altijd vertrouwen",
     "sender_check": {
       "unverified_label": "Niet-geverifieerde afzender",
       "failed_label": "Afzendercontrole mislukt",

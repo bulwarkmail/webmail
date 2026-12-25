@@ -740,6 +740,7 @@
     "external_content_label": "Treści zewnętrzne",
     "load_external_content": "Załaduj obrazy",
     "trust_sender": "Zawsze ufaj temu nadawcy",
+    "trust_domain": "Zawsze ufaj @{domain}",
     "sender_check": {
       "unverified_label": "Niezweryfikowany nadawca",
       "failed_label": "Weryfikacja nadawcy nie powiodła się",

@@ -740,6 +740,7 @@
     "external_content_label": "Externe Inhalte",
     "load_external_content": "Bilder laden",
     "trust_sender": "Diesem Absender immer vertrauen",
+    "trust_domain": "@{domain} immer vertrauen",
     "sender_check": {
       "unverified_label": "Absender nicht bestätigt",
       "failed_label": "Absenderprüfung fehlgeschlagen",

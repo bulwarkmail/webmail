@@ -740,6 +740,7 @@
     "external_content_label": "محتوای خارجی",
     "load_external_content": "بارگذاری تصاویر",
     "trust_sender": "همیشه به این فرستنده اعتماد کن",
+    "trust_domain": "همیشه به @{domain} اعتماد کن",
     "sender_check": {
       "unverified_label": "فرستنده تأییدنشده",
       "failed_label": "بررسی فرستنده ناموفق بود",

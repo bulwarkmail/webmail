@@ -740,6 +740,7 @@
     "external_content_label": "Nội dung bên ngoài",
     "load_external_content": "Tải hình ảnh",
     "trust_sender": "Luôn tin tưởng người gửi này",
+    "trust_domain": "Luôn tin tưởng @{domain}",
     "sender_check": {
       "unverified_label": "Người gửi chưa được xác minh",
       "failed_label": "Kiểm tra người gửi không thành công",

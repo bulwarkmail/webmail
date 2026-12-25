@@ -740,6 +740,7 @@
     "external_content_label": "Внешнее содержимое",
     "load_external_content": "Загрузить изображения",
     "trust_sender": "Всегда доверять этому отправителю",
+    "trust_domain": "Всегда доверять @{domain}",
     "sender_check": {
       "unverified_label": "Отправитель не подтверждён",
       "failed_label": "Проверка отправителя не пройдена",
