@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import type { Email, Mailbox } from '@/lib/jmap/types';
+import type { Email } from '@/lib/jmap/types';
 
 /**
  * The read receipt banner of a message shown in a Pro message tab. "Ignore"
@@ -13,8 +13,6 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
  * Rendered with the real reader (the banner and its handlers live in
  * components/email/email-viewer.tsx); the tab hands it the message and where
  * it was read.
- *
- * Belongs in components/pro/__tests__/.
  */
 
 vi.mock('@/components/email/rules-menu', () => ({
@@ -47,6 +45,7 @@ vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { folder } from './helpers/folder';
 const { ProEmailTabBody } = await import('../pro-email-tab-body');
 
 const OWN = 'ee';
@@ -54,14 +53,6 @@ const GROUP = 'ed';
 const OTHER = 'ef';
 const ID = 'eaaaaab';
 
-function folder(id: string, role: string | null, accountId: string, shared: boolean): Mailbox {
-  return {
-    id: shared ? `${accountId}:${id}` : id, originalId: id, name: role ?? id, role, accountId,
-    accountName: shared ? 'Team' : undefined, isShared: shared, sortOrder: 0,
-    totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1, isSubscribed: true,
-    myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-  } as unknown as Mailbox;
-}
 const FOLDERS = [
   folder('a', 'inbox', OWN, false), folder('b', 'trash', OWN, false),
   folder('a', 'inbox', GROUP, true), folder('b', 'trash', GROUP, true),

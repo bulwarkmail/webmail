@@ -25,6 +25,17 @@ const { useAccountStore } = await import('@/stores/account-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 const { useEmailStore } = await import('@/stores/email-store');
 
+function account(id: string) {
+  return {
+    id,
+    label: `${id}@example.com`,
+    email: `${id}@example.com`,
+    username: `${id}@example.com`,
+    cookieSlot: id === 'a' ? 0 : 1,
+    isConnected: true,
+  };
+}
+
 // #843: the "Unified Mailbox" header used to appear as soon as two accounts
 // were connected, but mail-app only populates the section when the admin gate
 // and the user's cross-account toggle are both on (`crossAccountActive`), or a
@@ -33,17 +44,6 @@ describe('the unified section heading', () => {
   const mailboxes: Mailbox[] = [
     { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, totalEmails: 0, unreadEmails: 0, myRights: { mayAddItems: true } },
   ] as unknown as Mailbox[];
-
-  function account(id: string) {
-    return {
-      id,
-      label: `${id}@example.com`,
-      email: `${id}@example.com`,
-      username: `${id}@example.com`,
-      cookieSlot: id === 'a' ? 0 : 1,
-      isConnected: true,
-    };
-  }
 
   describe('Sidebar unified mailbox section (#843)', () => {
     beforeEach(() => {
@@ -85,17 +85,6 @@ describe('unified counters', () => {
   }) as unknown as Mailbox;
 
   const mailboxes: Mailbox[] = [box('inbox', 'Inbox', 'inbox')];
-
-  function account(id: string) {
-    return {
-      id,
-      label: `${id}@example.com`,
-      email: `${id}@example.com`,
-      username: `${id}@example.com`,
-      cookieSlot: id === 'a' ? 0 : 1,
-      isConnected: true,
-    };
-  }
 
   // Two logins, each with its own Trash and Junk. The store adds up the
   // unified counts from these folders.
@@ -162,17 +151,6 @@ describe('the All Trash menu', () => {
   const mailboxes: Mailbox[] = [
     { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, totalEmails: 0, unreadEmails: 0, myRights: { mayAddItems: true } },
   ] as unknown as Mailbox[];
-
-  function account(id: string) {
-    return {
-      id,
-      label: `${id}@example.com`,
-      email: `${id}@example.com`,
-      username: `${id}@example.com`,
-      cookieSlot: id === 'a' ? 0 : 1,
-      isConnected: true,
-    };
-  }
 
   describe('Sidebar unified "All Trash" context menu', () => {
     beforeEach(() => {

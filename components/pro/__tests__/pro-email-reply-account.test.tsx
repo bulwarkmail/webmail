@@ -31,12 +31,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async (importOriginal) => ({
 
 const { openComposeTab } = vi.hoisted(() => ({ openComposeTab: vi.fn() }));
 
-function selectorStore<T extends object>(state: T) {
-  const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
-  hook.getState = () => state;
-  hook.subscribe = () => () => {};
-  return hook;
-}
+const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-store'));
 
 const auth = vi.hoisted(() => ({
   state: { client: null as unknown, activeAccountId: 'login-a', getClientForAccount: () => undefined },
