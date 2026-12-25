@@ -149,6 +149,8 @@ export interface ExternalMailContext {
   policy: ExternalMailPolicy;
   /** That account's identities' addresses. */
   identityEmails: string[];
+  /** The identities couldn't be read just now: asking again may bring them. */
+  identitiesMissing?: true;
 }
 
 /** The active account: the effective policy and the identities in the stores. */
@@ -219,10 +221,15 @@ export async function externalMailContextFor(
     const cached = cachedIdentitiesForAccount(localAccountId);
     identities = cached
       ? Promise.resolve(cached.map((identity) => identity.email))
-      : client.getIdentities().then((list) => list.map((identity) => identity.email)).catch(() => []);
+      : client.getIdentities({ failures: 'throw' }).then((list) => list.map((identity) => identity.email));
     identityLists.set(client, identities);
   }
-  return { policy, identityEmails: await identities };
+  try {
+    return { policy, identityEmails: await identities };
+  } catch {
+    if (identityLists.get(client) === identities) identityLists.delete(client);
+    return { policy, identityEmails: [], identitiesMissing: true };
+  }
 }
 
 /**
