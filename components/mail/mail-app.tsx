@@ -2511,7 +2511,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             ) : isMobile && conversationThread ? (
               renderPhoneConversation(emailStore.getState, {
                 activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource,
-                conversationEmails, conversationInJunk, conversationRole, conversationSpamApplicable,
+                conversationEmails, conversationInJunk, conversationOpenSeqRef, conversationRole, conversationSpamApplicable,
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
                 handleDeleteConversationMessage, handleMoveConversation,
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,

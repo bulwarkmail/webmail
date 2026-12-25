@@ -31,6 +31,8 @@ export interface PhoneConversationProps {
   conversationBlobSource: EmailBlobContext | undefined;
   conversationEmails: Email[];
   conversationInJunk: boolean;
+  /** Counts every open and close, so an Undo knows whether its conversation is still the open one. */
+  conversationOpenSeqRef: React.RefObject<number>;
   conversationRole: string | undefined;
   conversationSpamApplicable: boolean;
   conversationThread: ThreadGroup;
@@ -73,7 +75,7 @@ export interface PhoneConversationProps {
 /** A conversation opened on a phone, over the list. */
 export function renderPhoneConversation(get: StoreGet, {
   activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource, conversationEmails,
-  conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
+  conversationInJunk, conversationOpenSeqRef, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
   handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleDiscardDraft,
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
   handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag,
@@ -97,14 +99,21 @@ export function renderPhoneConversation(get: StoreGet, {
         }).catch(reportDraftOpenFailure);
       }}
       onDiscardDraft={(draft) => {
-        const before = conversationEmails;
-        setConversationEmails(before.filter((e) => e.id !== draft.id));
+        const openSeq = conversationOpenSeqRef.current;
+        const place = conversationEmails.findIndex((e) => e.id === draft.id);
+        setConversationEmails((prev) => prev.filter((e) => e.id !== draft.id));
         discardWithUndo(() => {
           void handleDiscardDraft(draft.id, {
             accountId: conversationBlobSource?.accountId,
             localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
           });
-        }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setConversationEmails(before));
+        }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => {
+          // Opened again since, it was read with the draft still in it.
+          if (conversationOpenSeqRef.current !== openSeq) return;
+          setConversationEmails((prev) => (
+            prev.some((e) => e.id === draft.id) ? prev : [...prev.slice(0, place), draft, ...prev.slice(place)]
+          ));
+        });
       }}
       // Delete in a message's ⋮ (#2124): the rest of the conversation stays
       // open, unless that was its last message.
