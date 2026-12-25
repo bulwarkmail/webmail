@@ -115,6 +115,7 @@ export function renderMailDialogs(get: StoreGet, {
           title={t('email_viewer.reschedule_send')}
           supported={!!client?.hasDelayedSend()}
           maxDelayedSend={client?.getMaxDelayedSend() ?? 0}
+          findMaxDelayedSend={client ? () => client.findMaxDelayedSend() : undefined}
           initialDate={rescheduleTarget.scheduledSendAt ? new Date(rescheduleTarget.scheduledSendAt) : undefined}
           onSchedule={(delayedUntil) => {
             const email = rescheduleTarget;

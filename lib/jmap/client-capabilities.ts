@@ -100,14 +100,15 @@ export class ClientCapabilitySteps {
   getMaxDelayedSend(accountId?: string): number {
     const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
     if (typeof maxDelayedSend !== 'number' || maxDelayedSend <= 0) return 0;
-    if (this.c.learnedMaxDelayedSend !== null) return Math.min(maxDelayedSend, this.c.learnedMaxDelayedSend);
-    if (
-      maxDelayedSend === STALWART_ADVERTISED_MAX_DELAYED_SEND &&
-      this.c.api.hasAccountCapability(STALWART_CAPABILITY, accountId)
-    ) {
-      return STALWART_DEFAULT_MAX_HOLD;
-    }
-    return maxDelayedSend;
+    const learned = this.c.learnedMaxDelayedSend;
+    if (this.hidesMaxDelayedSend(accountId)) return learned ?? STALWART_DEFAULT_MAX_HOLD;
+    return learned === null ? maxDelayedSend : Math.min(maxDelayedSend, learned);
+  }
+
+  hidesMaxDelayedSend(accountId?: string): boolean {
+    const submissionAccountId = this.getSubmissionAccountId(accountId);
+    return this.#getSubmissionCapability(submissionAccountId)?.maxDelayedSend === STALWART_ADVERTISED_MAX_DELAYED_SEND
+      && this.c.api.hasAccountCapability(STALWART_CAPABILITY, submissionAccountId);
   }
 
   hasDelayedSend(accountId?: string): boolean {
