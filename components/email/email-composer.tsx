@@ -2060,7 +2060,7 @@ export function EmailComposer({
 
   const draftSession = useDraftSession(draftVersion, {
     effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
-    uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
+    uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef, attachmentsRef,
   });
   const { ownWindowRef } = draftSession;
 

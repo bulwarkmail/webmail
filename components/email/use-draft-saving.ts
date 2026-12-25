@@ -95,6 +95,7 @@ interface Session {
   snapshotStateRef: RefObject<() => ComposerDraftData>;
   changeVersionRef: RefObject<number>;
   savedVersionRef: RefObject<number>;
+  attachmentsRef: RefObject<ComposerAttachment[]>;
 }
 
 export function useDraftSession(version: Version, session: Session) {
@@ -105,6 +106,7 @@ export function useDraftSession(version: Version, session: Session) {
   const {
     effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
+    attachmentsRef,
   } = session;
   const t = useTranslations('email_composer');
   // Saves what the server doesn't have yet, with the same save the close and
@@ -139,6 +141,10 @@ export function useDraftSession(version: Version, session: Session) {
   // can't be saved waits for the mail page, unless its login is gone too.
   const saveOnLeaving = async () => {
     if (!useAuthStore.getState().isAuthenticated || isAppLockedNow()) return;
+    // The draft goes without the files still on their way up, so it says which.
+    const missing = uneditedRef.current ? [] : attachmentsRef.current.filter((att) => att.uploading);
+    for (const att of missing) att.abortController?.abort();
+    if (missing.length > 0) toast.error(t('upload_failed', { filename: missing.map((att) => att.name).join(', ') }));
     try {
       if (await saveUnsaved()) toast.success(t('draft_saved'));
     } catch {
