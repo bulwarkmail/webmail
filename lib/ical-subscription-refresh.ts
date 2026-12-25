@@ -7,7 +7,7 @@
  * copy of lastRefreshed and doesn't hear about the others'.
  */
 
-import { readStoredRecord, writeStoredJson } from './stored-record';
+import { readStoredRecord, writeStoredRecord } from './stored-record';
 
 const LOCK = 'bulwark-ical-subscription-refresh';
 const STORAGE_KEY = 'ical-subscriptions-refreshed';
@@ -29,7 +29,8 @@ export function noteRefreshed(id: string, at: number, known?: readonly string[])
   const stamps = readStamps();
   stamps[id] = at;
   const kept = known ? Object.fromEntries(Object.entries(stamps).filter(([key]) => key === id || known.includes(key))) : stamps;
-  writeStoredJson(STORAGE_KEY, kept);
+  // Without storage each tab goes by its own lastRefreshed.
+  writeStoredRecord(STORAGE_KEY, kept);
 }
 
 /** Runs `check` unless another tab is checking right now. Without Web Locks every tab checks. */

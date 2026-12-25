@@ -3,7 +3,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { classifyArchiveError } from '@/lib/recovery/archived-items';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { debug } from '@/lib/debug';
-import { writeStoredJson } from '@/lib/stored-record';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 /**
  * Whether "Recover deleted items" works for an account, asked once per
@@ -53,26 +53,17 @@ const recentInFlight = new Map<string, Promise<boolean>>();
 const STORAGE_KEY = 'bulwark-recovery-checks';
 
 function loadChecks(): Record<string, RecoveryCheck> {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const out: Record<string, RecoveryCheck> = {};
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      const check = value as Partial<RecoveryCheck> | null;
-      if (check?.supported === true) out[key] = { supported: true, retryAt: null };
-      else if (check?.supported === false && typeof check.retryAt === 'number') out[key] = { supported: false, retryAt: check.retryAt };
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readStoredRecord<RecoveryCheck>(STORAGE_KEY, (value) => {
+    const check = value as Partial<RecoveryCheck> | null;
+    if (check?.supported === true) return { supported: true, retryAt: null };
+    if (check?.supported === false && typeof check.retryAt === 'number') return { supported: false, retryAt: check.retryAt };
+    return undefined;
+  }, 'session');
 }
 
 /** Private mode or full storage: asked again after a reload. */
 function saveChecks(checks: Record<string, RecoveryCheck>): void {
-  const kept = Object.entries(checks).filter(([, c]) => c.supported || Number.isFinite(c.retryAt));
-  writeStoredJson(STORAGE_KEY, kept.length > 0 ? Object.fromEntries(kept) : null, 'session');
+  writeStoredRecord(STORAGE_KEY, Object.fromEntries(Object.entries(checks).filter(([, c]) => c.supported || Number.isFinite(c.retryAt))), 'session');
 }
 
 function checkFor(outcome: 'supported' | 'unsupported' | 'error', now: number): RecoveryCheck {

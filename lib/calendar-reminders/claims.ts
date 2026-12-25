@@ -12,7 +12,7 @@
  * it rang and snoozed can still be missed.
  */
 
-import { writeStoredJson } from '@/lib/stored-record';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 export const CLAIMS_STORAGE_KEY = 'calendar-alert-claims';
 const LOCK = 'bulwark-calendar-alert-claim';
@@ -26,12 +26,7 @@ export function claimKey(account: string | null | undefined, uid: string, alertI
 }
 
 function readClaims(): Record<string, number> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CLAIMS_STORAGE_KEY) ?? '{}') as unknown;
-    return parsed && typeof parsed === 'object' ? parsed as Record<string, number> : {};
-  } catch {
-    return {};
-  }
+  return readStoredRecord(CLAIMS_STORAGE_KEY, (fire) => (typeof fire === 'number' ? fire : undefined));
 }
 
 function writeClaim(claims: Record<string, number>, key: string, fireTimeMs: number): void {
@@ -39,7 +34,7 @@ function writeClaim(claims: Record<string, number>, key: string, fireTimeMs: num
   const kept = Object.fromEntries(Object.entries(claims).filter(([, fire]) => now - fire < KEEP_MS));
   kept[key] = fireTimeMs;
   // Without storage each tab is on its own.
-  writeStoredJson(CLAIMS_STORAGE_KEY, kept);
+  writeStoredRecord(CLAIMS_STORAGE_KEY, kept);
 }
 
 /** True for the first to ask. */

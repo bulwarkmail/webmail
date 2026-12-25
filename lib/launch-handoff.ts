@@ -35,8 +35,8 @@ import { matchSurface } from '@/lib/deep-links';
 import { cleanMailtoBody, cleanMailtoSubject } from '@/lib/protocol-handlers/mailto';
 import { isLinkParamName, linkParamsFrom, type LinkParams } from '@/lib/plugin-link-params';
 import { createListeners } from '@/lib/listeners';
-import { writeStoredJson } from '@/lib/stored-record';
 import { generateUUID } from '@/lib/uuid';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 export type HandoffKind = 'compose' | 'eml' | 'calendar' | 'contacts';
 
@@ -82,12 +82,7 @@ function cacheApi(): CacheStorage | null {
 }
 
 function readTabKeys(): Record<string, string> {
-  try {
-    const parsed: unknown = JSON.parse(sessionStorage.getItem(TAB_KEYS_KEY) ?? '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
-  } catch {
-    return {};
-  }
+  return readStoredRecord(TAB_KEYS_KEY, (key) => (typeof key === 'string' ? key : undefined), 'session');
 }
 
 function setTabKey(id: string, key: string | null): void {
@@ -95,7 +90,7 @@ function setTabKey(id: string, key: string | null): void {
   if (key) keys[id] = key;
   else delete keys[id];
   // Hardened or private modes refuse it: the handoff stays in memory only.
-  writeStoredJson(TAB_KEYS_KEY, Object.keys(keys).length > 0 ? keys : null, 'session');
+  writeStoredRecord(TAB_KEYS_KEY, keys, 'session');
 }
 
 /** A 12-byte IV, then the AES-GCM ciphertext. */
@@ -495,7 +490,7 @@ export function clearHandoffs(): void {
   clearCount += 1;
   queue.length = 0;
   stored.clear();
-  writeStoredJson(TAB_KEYS_KEY, null, 'session');
+  writeStoredRecord(TAB_KEYS_KEY, {}, 'session');
   lastNewMessageAt = 0;
   if (expiryTimer !== null) clearTimeout(expiryTimer);
   expiryTimer = null;

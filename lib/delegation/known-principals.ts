@@ -10,7 +10,7 @@
  */
 
 import type { Principal } from '@/lib/jmap/types';
-import { writeStoredJson } from '@/lib/stored-record';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 /** Purged when everyone signs out (lib/sign-out-cleanup.ts). */
 export const DELEGATE_NAMES_KEY = 'bulwark-delegate-names';
@@ -21,13 +21,7 @@ type Entry = Pick<Principal, 'id' | 'name' | 'email' | 'type'>;
 type Store = Record<string, Record<string, Entry>>;
 
 function readStore(): Store {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === 'object' ? (parsed as Store) : {};
-  } catch {
-    return {};
-  }
+  return readStoredRecord(STORAGE_KEY, (own) => own as Record<string, Entry>);
 }
 
 /** Remember these principals for `accountKey` (the signed-in account). */
@@ -42,8 +36,7 @@ export function rememberPrincipals(accountKey: string, principals: Principal[]):
   const ids = Object.keys(own);
   for (const id of ids.slice(0, Math.max(0, ids.length - MAX))) delete own[id];
   store[accountKey] = own;
-  // Private window or storage full: the list shows ids instead.
-  writeStoredJson(STORAGE_KEY, store);
+  writeStoredRecord(STORAGE_KEY, store);
 }
 
 /** The principals remembered for `accountKey`, by id. */
@@ -58,5 +51,5 @@ export function forgetPrincipals(accountKey: string): void {
   const store = readStore();
   if (!(accountKey in store)) return;
   delete store[accountKey];
-  writeStoredJson(STORAGE_KEY, Object.keys(store).length > 0 ? store : null);
+  writeStoredRecord(STORAGE_KEY, store);
 }

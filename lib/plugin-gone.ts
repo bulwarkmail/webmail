@@ -7,7 +7,7 @@
 // listed it. The first answer is kept in localStorage, so the two may come
 // from two page loads.
 
-import { writeStoredJson } from './stored-record';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 const GONE_SEEN_KEY = 'plugin-gone-seen';
 /** The second answer comes at least this long after the first. */
@@ -15,23 +15,14 @@ export const GONE_CONFIRM_MS = 60_000;
 /** A first answer older than this counts as never given. */
 export const GONE_FORGET_MS = 60 * 60_000;
 
-function read(): Record<string, number> {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(GONE_SEEN_KEY) ?? '{}');
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter(([, at]) => typeof at === 'number' && Number.isFinite(at))) as Record<string, number>;
-  } catch {
-    return {};
-  }
-}
-
 /**
  * One answer of the server: it was asked about `asked` and says `gone` of
  * them are gone. Returns the ids that may go now: said gone before, at least
  * GONE_CONFIRM_MS and at most GONE_FORGET_MS ago, and in no answer since.
  */
 export function confirmGone(asked: Iterable<string>, gone: readonly string[], now = Date.now()): string[] {
-  const seen = read();
+  // Storage blocked: every answer is a first one, and nothing is removed.
+  const seen = readStoredRecord(GONE_SEEN_KEY, (at) => (typeof at === 'number' && Number.isFinite(at) ? at : undefined));
   const goneNow = new Set(gone);
   // Listed again: a later gone starts over.
   for (const id of asked) if (!goneNow.has(id)) delete seen[id];
@@ -45,7 +36,6 @@ export function confirmGone(asked: Iterable<string>, gone: readonly string[], no
       delete seen[id];
     }
   }
-  // Storage blocked: every answer is a first one, and nothing is removed.
-  writeStoredJson(GONE_SEEN_KEY, Object.keys(seen).length > 0 ? seen : null);
+  writeStoredRecord(GONE_SEEN_KEY, seen);
   return confirmed;
 }

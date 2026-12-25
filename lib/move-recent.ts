@@ -3,7 +3,7 @@
  * Kept on this device only; the Move lists show the few that still exist.
  */
 
-import { readStoredRecord, writeStoredJson } from "./stored-record";
+import { readStoredRecord, writeStoredRecord } from "./stored-record";
 
 const KEY = "bulwark.moveRecent.v1";
 const KEPT = 8;
@@ -24,5 +24,5 @@ export function noteMoveTarget(accountId: string | undefined, mailboxId: string)
   if (!accountId || !mailboxId) return;
   const store = read();
   store[accountId] = [mailboxId, ...(store[accountId] ?? []).filter((id) => id !== mailboxId)].slice(0, KEPT);
-  writeStoredJson(KEY, store);
+  writeStoredRecord(KEY, store);
 }

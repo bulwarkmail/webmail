@@ -1,4 +1,5 @@
 import { readText, writeText, type StorageArea } from './browser-storage';
+import { isRecord } from './is-record';
 
 /** The JSON value kept under `key`; null when it is missing, damaged or blocked. Its shape is unchecked. */
 export function readStoredJson<T>(key: string, area: StorageArea = 'local'): T | null {
@@ -11,17 +12,16 @@ export function readStoredJson<T>(key: string, area: StorageArea = 'local'): T |
 }
 
 /**
- * A JSON object kept in localStorage under `key`, with every value passed
+ * A JSON object kept in browser storage under `key`, with every value passed
  * through `read`; values it returns undefined for are left out. Anything that
  * isn't such an object, or storage that can't be read, gives an empty record.
  */
-export function readStoredRecord<T>(key: string, read: (value: unknown) => T | undefined): Record<string, T> {
+export function readStoredRecord<T>(key: string, read: (value: unknown) => T | undefined, area: StorageArea = 'local'): Record<string, T> {
   try {
-    const raw = readText(key);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const parsed: unknown = JSON.parse(readText(key, area) ?? 'null');
+    if (!isRecord(parsed)) return {};
     const out: Record<string, T> = {};
-    for (const [name, value] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [name, value] of Object.entries(parsed)) {
       const kept = read(value);
       if (kept !== undefined) out[name] = kept;
     }
@@ -29,6 +29,11 @@ export function readStoredRecord<T>(key: string, read: (value: unknown) => T | u
   } catch {
     return {};
   }
+}
+
+/** Keeps `record` under `key` for {@link readStoredRecord}; an empty one removes the key. */
+export function writeStoredRecord(key: string, record: Record<string, unknown>, area: StorageArea = 'local'): void {
+  writeStoredJson(key, Object.keys(record).length > 0 ? record : null, area);
 }
 
 /** Whether a yes was kept under `key` with storeFlag, whatever it was written as. False when storage is blocked. */
