@@ -11,6 +11,10 @@ import { UNIFIED_MAILBOX_IDS } from '@/lib/jmap/types';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { assignedKeyword } from '@/lib/team-mailboxes/keywords';
+import { clearTeamListFilter, useTeamListFilter } from '@/lib/team-mailboxes/list-filter';
+import { usePolicyStore } from '@/stores/policy-store';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 describe('folder lists of the unified scope', () => {
@@ -499,6 +503,27 @@ describe('the "Unread first" inbox list', () => {
 
       expect(ids()[0]).toBe('new');
       expect(useEmailStore.getState().newEmailNotification?.id).toBe('new');
+    });
+
+    it("asks for unread mail under the team inbox's filter too", async () => {
+      const c = Object.assign(server(inboxRows()), {
+        getAccountInfo: () => ({ name: 'team@example.org', isPersonal: false }), getUsername: () => 'me@example.org',
+      });
+      const teamInbox = { id: 'team:inbox', originalId: 'inbox', accountId: 'team', role: 'inbox', isShared: true } as Mailbox;
+      useConfirmedGroups.setState({ groups: new Map([[c, new Set(['team'])]]) as never });
+      usePolicyStore.setState({ rawPolicy: { organisation: { teamMailboxes: { enabled: true } } } as never });
+      useAuthStore.setState({ activeAccountId: 'login', client: c as never, getClientForAccount: () => c as never });
+      useEmailStore.setState({ mailboxes: [teamInbox], selectedMailbox: teamInbox.id });
+      useTeamListFilter.setState({ active: { teamKey: 'login|team', key: 'mine' } });
+      try {
+        await useEmailStore.getState().fetchEmails(c, teamInbox.id);
+        const filters = c.getEmails.mock.calls.map((call) => JSON.stringify(call[6]));
+        expect(filters.some((f) => f.includes('"notKeyword":"$seen"'))).toBe(true);
+        expect(filters.every((f) => f.includes(assignedKeyword('me')))).toBe(true);
+      } finally {
+        clearTeamListFilter();
+        usePolicyStore.setState(usePolicyStore.getInitialState());
+      }
     });
 
     describe('paging the Unread section (#1791)', () => {

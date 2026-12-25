@@ -99,6 +99,12 @@ function pluginFilterFolder(get: StoreGet, mailbox: Mailbox): ListFilterFolder {
   };
 }
 
+/** The filters the user picked for the folder: the open category tab, the plugins' list filters and the team's. */
+function viewListFilter(get: StoreGet, mailbox: Mailbox | undefined): Record<string, unknown> | null {
+  const categoryFilter = useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role);
+  return andFilters(andFilters(categoryFilter, pluginListFilter(get, mailbox)), teamListFilter(get, mailbox));
+}
+
 /**
  * What a folder's query ANDs in: the open category tab's filter, the
  * plugins' list filters the user turned on, and read mail only in the
@@ -108,9 +114,7 @@ export function folderListFilter(
   get: StoreGet, mailbox: Mailbox | undefined,
   s: Pick<EmailStore, 'selectedKeyword' | 'searchQuery' | 'searchFilters' | 'isUnifiedView'>,
 ): Record<string, unknown> | null {
-  const categoryFilter = useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role);
-  const withPlugins = andFilters(andFilters(categoryFilter, pluginListFilter(get, mailbox)), teamListFilter(get, mailbox));
-  return andFilters(withPlugins, unreadFirstFor(mailbox, s) ? READ_FILTER : null);
+  return andFilters(viewListFilter(get, mailbox), unreadFirstFor(mailbox, s) ? READ_FILTER : null);
 }
 
 interface LoadedUnreadSection { emails: Email[]; total: number; position: number }
@@ -122,7 +126,7 @@ interface LoadedUnreadSection { emails: Email[]; total: number; position: number
 export async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, get: StoreGet, position = 0): Promise<LoadedUnreadSection> {
   const effectiveClient = resolveActionClient(get, client);
   const accountId = mailbox.isShared ? mailbox.accountId : undefined;
-  const categoryFilter = andFilters(useMessageListTabsStore.getState().getCategoryFilter(mailbox.role), pluginListFilter(get, mailbox));
+  const viewFilter = viewListFilter(get, mailbox);
   const load = (from: number) => effectiveClient.getEmails(
     jmapIdOf(mailbox),
     accountId,
@@ -130,7 +134,7 @@ export async function loadUnreadSection(client: IJMAPClient, mailbox: Mailbox, g
     from,
     undefined,
     true,
-    andFilters(categoryFilter, UNREAD_FILTER) ?? undefined,
+    andFilters(viewFilter, UNREAD_FILTER) ?? undefined,
     [],
   );
   let result = await load(position);
