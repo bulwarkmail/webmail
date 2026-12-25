@@ -134,7 +134,8 @@ export function composerDataForEditAsNew(
   const ownSender = findDraftIdentityId(source.identities, sent.from?.[0]) !== null;
   return {
     ...data,
-    ...(ownSender ? {} : { to: '', cc: '', bcc: '', showCc: false, showBcc: false }),
+    // Nor does a label header someone else wrote preset this message's label.
+    ...(ownSender ? {} : { to: '', cc: '', bcc: '', showCc: false, showBcc: false, classification: undefined }),
     draftId: null,
     draftAccountId: undefined,
     draftLocalAccountId: undefined,

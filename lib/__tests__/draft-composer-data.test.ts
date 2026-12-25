@@ -142,4 +142,12 @@ describe('composerDataForEditAsNew', () => {
     expect(data.inReplyTo).toBeUndefined();
     expect(data.references).toBeUndefined();
   });
+
+  it('takes no classification label from a message someone else wrote', () => {
+    const headers = { 'X-Bulwark-Label': 'public' };
+    const own = { ...SENT, headers } as unknown as Email;
+    const received = { ...own, from: [{ name: 'Alice', email: 'alice@outside.test' }] } as unknown as Email;
+    expect(composerDataForEditAsNew(own, { identities, noSubject: '' }).classification).toBeTruthy();
+    expect(composerDataForEditAsNew(received, { identities, noSubject: '' }).classification).toBeUndefined();
+  });
 });
