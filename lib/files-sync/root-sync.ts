@@ -1437,9 +1437,15 @@ class Round {
         }
         if (item.kind === 'directory') {
           const inside = this.tree.subtree(item.id) ?? [];
+          const held = (id: string, blobId: string | null, name: string) => this.sync.isHeldBack(id, versionOf(blobId, name));
           const touched = inside.some((child) => {
             const known = this.base.get(child.id);
-            return !known || known.parentId !== child.parentId || known.name !== child.name || this.remoteChanged(known, child);
+            const name = diskName(child.name, this.naming);
+            // What was held back here isn't new: the user has heard of it.
+            if (!known) return !held(child.id, child.blobId, name);
+            return known.parentId !== child.parentId
+              || (known.name !== child.name && !held(child.id, known.blobId, name))
+              || (this.remoteChanged(known, child) && !held(child.id, child.blobId, known.path));
           });
           if (touched) {
             this.giveBack(item);

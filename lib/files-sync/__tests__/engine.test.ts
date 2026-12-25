@@ -741,6 +741,31 @@ describe('reading and uploading', () => {
     expect(s.server.uploads).toEqual([]);
   });
 
+  it('deletes a folder in Files that was deleted here, with a shortcut in it that was held back', async () => {
+    const isShortcut = (path: string, content: string) => path.endsWith('.lnk') && content.startsWith('remote');
+    const seed = (server: FakeServer, disk: FakeDisk) => {
+      disk.isShortcut = isShortcut;
+      const folder = server.folder('F', server.find('Sync')!.id);
+      server.file('x.txt', folder.id, 'x');
+      server.file('e.lnk', folder.id, 'remote');
+      server.file('note.txt', folder.id, 'remote note');
+    };
+    const s = await setup({ seed });
+    s.server.rename(s.server.find('Sync/F/note.txt')!.id, 'note.lnk');
+    await s.sync();
+    s.disk.deleteUser('r1', 'F');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual([]);
+    expect(remoteUnder(s.server)).toEqual([]);
+    // Another version nobody here has heard of: the folder comes back, as for any change in Files.
+    const other = await setup({ seed });
+    other.disk.deleteUser('r1', 'F');
+    other.server.edit(other.server.find('Sync/F/e.lnk')!.id, 'remote 2');
+    await other.sync();
+    expect(remoteUnder(other.server)).toContain('F/e.lnk');
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
