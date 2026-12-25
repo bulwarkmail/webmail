@@ -12,6 +12,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/cn";
+import { cleanText } from "@/lib/clean-text";
 import { useNamedIcon } from "@/components/icons/use-named-icon";
 import { TAG_GROUP_CLASS, TAG_LOZENGE_CLASS } from "./tag-badge";
 import { allKeywordBadges, keywordBadgesFor, subscribeKeywordBadges } from "@/lib/plugin-sandbox/keyword-badges";
@@ -88,13 +89,6 @@ export function useRowSource(email: Email, enabled: boolean): string {
 // variable or a colour name. Anything else (url(), expressions, several
 // declarations) is dropped and the badge keeps the theme colours.
 const SAFE_COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([\d\s.,%/+-]+\)|var\(--[a-z0-9-]+\)|[a-z]{3,30})$/i;
-
-// eslint-disable-next-line no-control-regex -- removing control characters is the point
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
-
-function cleanText(value: unknown, max: number): string {
-  return typeof value === "string" ? value.replace(CONTROL_CHARS, "").trim().slice(0, max) : "";
-}
 
 /** Keep only well-formed badges, as plain text, capped at MAX_ROW_BADGES. A
  * badge needs a label, or an icon and a key (an icon-only badge, read out by

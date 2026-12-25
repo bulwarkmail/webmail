@@ -23,6 +23,7 @@
  * throws: names are best effort and never stop an assignment.
  */
 
+import { cleanText } from '@/lib/clean-text';
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { debug } from '@/lib/debug';
@@ -60,17 +61,12 @@ export interface TeamPerson {
   email: string;
 }
 
-function clean(value: unknown, max: number): string {
-  // eslint-disable-next-line no-control-regex
-  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '';
-}
-
 /** One person as the list keeps them, or null. */
 export function person(entry: unknown): Person | null {
   if (!entry || typeof entry !== 'object') return null;
   const e = entry as { name?: unknown; n?: unknown; email?: unknown; e?: unknown };
-  const name = clean(e.name ?? e.n, 80);
-  const email = clean(e.email ?? e.e, 254).toLowerCase();
+  const name = cleanText(e.name ?? e.n, 80);
+  const email = cleanText(e.email ?? e.e, 254).toLowerCase();
   if (!name && !email) return null;
   return { name: name || email, email };
 }
