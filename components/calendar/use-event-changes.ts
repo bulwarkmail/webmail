@@ -153,7 +153,7 @@ export function useEventKeyboard(
         // A time field hands on its typed time on this Enter, and React
         // renders it in a microtask queued before this one: save after that,
         // not with the time from before it.
-        if (canEditBody) queueMicrotask(() => void saveRef.current());
+        if (canEditBody && mode === "edit") queueMicrotask(() => void saveRef.current());
       }
     };
     window.addEventListener("keydown", handleKey);
