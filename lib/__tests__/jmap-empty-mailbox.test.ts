@@ -23,12 +23,11 @@ function jsonResponse(body: unknown): Response {
 
 /**
  * Stand-in for a Stalwart mailbox: Email/query returns one page of remaining
- * ids, Email/set destroys them. `includeTotal` mirrors the server's freedom to
- * omit `total` when the query did not ask for `calculateTotal` (RFC 8620 5.5).
+ * ids, Email/set destroys them. It omits `total`, as a server may when the query
+ * did not ask for `calculateTotal` (RFC 8620 5.5).
  */
 function makeMailboxServer(opts: {
   count: number;
-  includeTotal?: boolean;
   destroyFails?: boolean;
 }) {
   let remaining = Array.from({ length: opts.count }, (_, i) => `email-${i}`);
@@ -46,7 +45,7 @@ function makeMailboxServer(opts: {
 
     return jsonResponse({
       methodResponses: [
-        ['Email/query', { ids: page, ...(opts.includeTotal ? { total: page.length } : {}) }, '0'],
+        ['Email/query', { ids: page }, '0'],
         ['Email/set', { destroyed, notDestroyed: {} }, '1'],
       ],
     });
@@ -74,6 +73,8 @@ describe('JMAPClient.emptyMailbox', () => {
     return client;
   }
 
+  // Regression for #711: the loop used to stop after one batch when the server
+  // omitted `total`, leaving folders with thousands of emails nearly full.
   it('destroys every email in a mailbox larger than one batch', async () => {
     const client = await connectedClient();
     const server = makeMailboxServer({ count: 1200 });
@@ -84,19 +85,6 @@ describe('JMAPClient.emptyMailbox', () => {
     expect(destroyed).toBe(1200);
     expect(server.remainingCount()).toBe(0);
     expect(server.requests).toEqual([500, 500, 200]);
-  });
-
-  // Regression for #711: the loop used to stop after one batch when the server
-  // omitted `total`, leaving folders with thousands of emails nearly full.
-  it('keeps paging when the server omits Email/query total', async () => {
-    const client = await connectedClient();
-    const server = makeMailboxServer({ count: 2300, includeTotal: false });
-    fetchSpy.mockImplementation(server.handler as never);
-
-    const destroyed = await client.emptyMailbox('mailbox-1');
-
-    expect(destroyed).toBe(2300);
-    expect(server.remainingCount()).toBe(0);
   });
 
   it('issues a final confirming query when the count is an exact multiple of the batch size', async () => {

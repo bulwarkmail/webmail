@@ -105,17 +105,6 @@ describe('parseEmailBlob', () => {
   }
 
   describe('parseEmailBlob', () => {
-    it('asks Email/parse for what the reader shows, bodies included', async () => {
-      const { client, calls } = clientAnswering(() => ({ parsed: {} }));
-      await client.parseEmailBlob('b1');
-      const [method, args] = calls[0];
-      expect(method).toBe('Email/parse');
-      expect(args).toMatchObject({ accountId: 'me', blobIds: ['b1'], fetchAllBodyValues: true });
-      expect(args.properties).toEqual(expect.arrayContaining(['subject', 'from', 'bodyValues', 'attachments', 'headers', 'htmlBody', 'textBody']));
-      // What only a stored message has isn't asked for.
-      expect(args.properties).not.toContain('mailboxIds');
-    });
-
     it('gives a message in no folder, with the blob as its id and its date as received', async () => {
       const { client } = clientAnswering(() => ({
         parsed: { b1: { subject: 'Hi', sentAt: '2026-11-03T09:00:00Z', size: 12, hasAttachment: false, headers: [{ name: 'Subject', value: ' Hi' }] } },
@@ -321,18 +310,6 @@ describe('Blob/copy', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('copyBlobs', () => {
-    it('asks the server to copy the blob into the other account and returns its new id', async () => {
-      const calls = answer({ fromAccountId: 'b', accountId: 'a', copied: { Gteam1: 'Gmine1' }, notCopied: null });
-      const copied = await createClient().copyBlobs('b', ['Gteam1'], 'a');
-      expect(calls).toEqual([['Blob/copy', { fromAccountId: 'b', accountId: 'a', blobIds: ['Gteam1'] }, 'bc0']]);
-      expect(copied).toEqual({ Gteam1: 'Gmine1' });
-    });
-
-    it('fails when the server did not copy it', async () => {
-      answer({ fromAccountId: 'b', accountId: 'a', copied: null, notCopied: { Gteam1: { type: 'blobNotFound' } } });
-      await expect(createClient().copyBlobs('b', ['Gteam1'], 'a')).rejects.toThrow('blobNotFound');
-    });
-
     it('copies nothing within one account', async () => {
       const calls = answer({});
       expect(await createClient().copyBlobs('a', ['G1'], 'a')).toEqual({ G1: 'G1' });

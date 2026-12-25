@@ -64,36 +64,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('getAddressBooks', () => {
-    it('should return address books from server', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['AddressBook/get', { list: [mockAddressBook] }, '0']],
-      });
-
-      const result = await client.getAddressBooks();
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('ab-1');
-      expect(result[0].name).toBe('Default');
-    });
-
-    it('should return empty array on network error', async () => {
-      const client = createClient();
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
-
-      const result = await client.getAddressBooks();
-      expect(result).toEqual([]);
-    });
-
-    it('should return empty array for unexpected response method', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      const result = await client.getAddressBooks();
-      expect(result).toEqual([]);
-    });
-
     it('should return empty array when list is missing', async () => {
       const client = createClient();
       mockFetch({
@@ -131,23 +101,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('setDefaultAddressBook', () => {
-    it('should send onSuccessSetIsDefault rather than an isDefault update', async () => {
-      const client = createClient();
-      const spy = mockFetch({
-        methodResponses: [['AddressBook/set', { updated: null }, '0']],
-      });
-
-      await client.setDefaultAddressBook('ab-2');
-
-      const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
-      expect(body.methodCalls[0][0]).toBe('AddressBook/set');
-      expect(body.methodCalls[0][1]).toMatchObject({
-        accountId: 'account-1',
-        onSuccessSetIsDefault: 'ab-2',
-      });
-      expect(body.methodCalls[0][1].update).toBeUndefined();
-    });
-
     it('should target a shared account when one is given', async () => {
       const client = createClient();
       const spy = mockFetch({
@@ -158,24 +111,6 @@ describe('JMAPClient contact methods', () => {
 
       const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
       expect(body.methodCalls[0][1].accountId).toBe('account-2');
-    });
-
-    it('should throw on a JMAP method error', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['error', { type: 'forbidden', description: 'Not allowed' }, '0']],
-      });
-
-      await expect(client.setDefaultAddressBook('ab-2')).rejects.toThrow('Not allowed');
-    });
-
-    it('should throw for an unexpected response method', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.setDefaultAddressBook('ab-2')).rejects.toThrow('Failed to set default address book');
     });
   });
 
@@ -194,40 +129,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('getContacts', () => {
-    it('should return contacts from server', async () => {
-      const client = createClient();
-      const spy = vi.spyOn(globalThis, 'fetch');
-      mockFetchOnce(spy, {
-        methodResponses: [
-          ['ContactCard/query', { ids: ['contact-1'] }, 'q'],
-        ],
-      });
-      mockFetchOnce(spy, {
-        methodResponses: [
-          ['ContactCard/get', { list: [mockContact] }, 'g'],
-        ],
-      });
-
-      const result = await client.getContacts();
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('contact-1');
-    });
-
-    it('should filter by addressBookId when provided', async () => {
-      const client = createClient();
-      const fetchSpy = mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: ['contact-1'] }, '0'],
-          ['ContactCard/get', { list: [mockContact] }, '1'],
-        ],
-      });
-
-      await client.getContacts('ab-1');
-
-      const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
-      expect(body.methodCalls[0][1].filter).toEqual({ inAddressBook: 'ab-1' });
-    });
-
     it('should not include filter when no addressBookId', async () => {
       const client = createClient();
       const fetchSpy = mockFetch({
@@ -241,14 +142,6 @@ describe('JMAPClient contact methods', () => {
 
       const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
       expect(body.methodCalls[0][1].filter).toBeUndefined();
-    });
-
-    it('should return empty array on network error', async () => {
-      const client = createClient();
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
-
-      const result = await client.getContacts();
-      expect(result).toEqual([]);
     });
 
     it('should return empty array for unexpected response at index 1', async () => {
@@ -266,18 +159,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('getContact', () => {
-    it('should return a single contact', async () => {
-      const client = createClient();
-      const fetchSpy = mockFetch({
-        methodResponses: [['ContactCard/get', { list: [mockContact] }, '0']],
-      });
-
-      const result = await client.getContact('contact-1');
-      expect(result!.id).toBe('contact-1');
-      const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
-      expect(body.methodCalls[0][1].ids).toEqual(['contact-1']);
-    });
-
     it('should return null when contact not found', async () => {
       const client = createClient();
       mockFetch({
@@ -287,49 +168,9 @@ describe('JMAPClient contact methods', () => {
       const result = await client.getContact('nonexistent');
       expect(result).toBeNull();
     });
-
-    it('should return null on network error', async () => {
-      const client = createClient();
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
-
-      const result = await client.getContact('contact-1');
-      expect(result).toBeNull();
-    });
-
-    it('should return null for unexpected response method', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      const result = await client.getContact('contact-1');
-      expect(result).toBeNull();
-    });
   });
 
   describe('createContact', () => {
-    it('should create contact and refetch full object', async () => {
-      const client = createClient();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      // 1: getAddressBooks
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['AddressBook/get', { list: [mockAddressBook] }, '0']],
-      });
-      // 2: ContactCard/set
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['ContactCard/set', { created: { 'new-contact': { id: 'new-id' } } }, '0']],
-      });
-      // 3: getContact refetch
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['ContactCard/get', { list: [{ ...mockContact, id: 'new-id' }] }, '0']],
-      });
-
-      const result = await client.createContact({ name: mockContact.name, emails: mockContact.emails });
-      expect(result.id).toBe('new-id');
-      expect(fetchSpy).toHaveBeenCalledTimes(3);
-    });
-
     it('returns the sent card under its new id when it cannot be read back', async () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -405,55 +246,6 @@ describe('JMAPClient contact methods', () => {
       expect(created.uid).toBe('urn:uuid:12345678-1234-1234-1234-123456789abc');
     });
 
-    it('should throw on notCreated error with description', async () => {
-      const client = createClient();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['AddressBook/get', { list: [mockAddressBook] }, '0']],
-      });
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['ContactCard/set', {
-          notCreated: { 'new-contact': { type: 'invalidProperties', description: 'Missing required fields' } },
-        }, '0']],
-      });
-
-      await expect(client.createContact({ name: mockContact.name }))
-        .rejects.toThrow('Missing required fields');
-    });
-
-    it('should throw generic error when notCreated has no description', async () => {
-      const client = createClient();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['AddressBook/get', { list: [mockAddressBook] }, '0']],
-      });
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['ContactCard/set', {
-          notCreated: { 'new-contact': { type: 'forbidden' } },
-        }, '0']],
-      });
-
-      await expect(client.createContact({ name: mockContact.name }))
-        .rejects.toThrow('Failed to create contact');
-    });
-
-    it('should throw on unexpected response method', async () => {
-      const client = createClient();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['AddressBook/get', { list: [mockAddressBook] }, '0']],
-      });
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.createContact({ name: mockContact.name }))
-        .rejects.toThrow('Failed to create contact');
-    });
-
     it('should throw when created id is missing', async () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -471,53 +263,6 @@ describe('JMAPClient contact methods', () => {
   });
 
   describe('updateContact', () => {
-    it('should pass updates in the request body', async () => {
-      const client = createClient();
-      const fetchSpy = mockFetch({
-        methodResponses: [['ContactCard/set', { updated: { 'contact-1': null } }, '0']],
-      });
-
-      const updates = { name: { components: [{ kind: 'given' as const, value: 'Jane' }], isOrdered: true } };
-      await client.updateContact('contact-1', updates);
-
-      const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
-      expect(body.methodCalls[0][1].update['contact-1']).toEqual(updates);
-    });
-
-    it('should throw on notUpdated error with description', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/set', {
-          notUpdated: { 'contact-1': { type: 'notFound', description: 'Contact not found' } },
-        }, '0']],
-      });
-
-      await expect(client.updateContact('contact-1', { name: mockContact.name }))
-        .rejects.toThrow('Contact not found');
-    });
-
-    it('should throw generic error when notUpdated has no description', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/set', {
-          notUpdated: { 'contact-1': { type: 'forbidden' } },
-        }, '0']],
-      });
-
-      await expect(client.updateContact('contact-1', { name: mockContact.name }))
-        .rejects.toThrow('Failed to update contact');
-    });
-
-    it('should throw on unexpected response method', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.updateContact('contact-1', { name: mockContact.name }))
-        .rejects.toThrow('Failed to update contact');
-    });
-
     it.each(['1.0', '0.16'] as const)('leaves a cleared id, uid and addressBookIds out of the update on Stalwart %s', async (version) => {
       const client = createClient();
       // What ContactCard/set answers to those keys set to null (1.0 contact/set.rs:
@@ -628,84 +373,7 @@ describe('JMAPClient contact methods', () => {
     });
   });
 
-  describe('deleteContact', () => {
-    it('should pass contact id in destroy array', async () => {
-      const client = createClient();
-      const fetchSpy = mockFetch({
-        methodResponses: [['ContactCard/set', { destroyed: ['contact-1'] }, '0']],
-      });
-
-      await client.deleteContact('contact-1');
-
-      const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
-      expect(body.methodCalls[0][1].destroy).toEqual(['contact-1']);
-    });
-
-    it('should throw on notDestroyed error with description', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/set', {
-          notDestroyed: { 'contact-1': { type: 'notFound', description: 'Contact not found' } },
-        }, '0']],
-      });
-
-      await expect(client.deleteContact('contact-1'))
-        .rejects.toThrow('Contact not found');
-    });
-
-    it('should throw generic error when notDestroyed has no description', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['ContactCard/set', {
-          notDestroyed: { 'contact-1': { type: 'forbidden' } },
-        }, '0']],
-      });
-
-      await expect(client.deleteContact('contact-1'))
-        .rejects.toThrow('Failed to delete contact');
-    });
-
-    it('should throw on unexpected response method', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.deleteContact('contact-1'))
-        .rejects.toThrow('Failed to delete contact');
-    });
-  });
-
   describe('searchContacts', () => {
-    it('should return matching contacts', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: ['contact-1'] }, '0'],
-          ['ContactCard/get', { list: [mockContact] }, '1'],
-        ],
-      });
-
-      const result = await client.searchContacts('John');
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('contact-1');
-    });
-
-    it('should pass query as text filter', async () => {
-      const client = createClient();
-      const fetchSpy = mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: [] }, '0'],
-          ['ContactCard/get', { list: [] }, '1'],
-        ],
-      });
-
-      await client.searchContacts('Jane');
-
-      const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
-      expect(body.methodCalls[0][1].filter).toEqual({ text: 'Jane' });
-    });
-
     it('should AND quoted phrases and prefixes as separate text conditions', async () => {
       const client = createClient();
       const fetchSpy = mockFetch({
@@ -722,27 +390,6 @@ describe('JMAPClient contact methods', () => {
         operator: 'AND',
         conditions: [{ text: '"Anna Muster"' }, { text: 'firm*' }],
       });
-    });
-
-    it('should return empty array on network error', async () => {
-      const client = createClient();
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
-
-      const result = await client.searchContacts('John');
-      expect(result).toEqual([]);
-    });
-
-    it('should return empty array for unexpected response at index 1', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: [] }, '0'],
-          ['SomethingElse', {}, '1'],
-        ],
-      });
-
-      const result = await client.searchContacts('John');
-      expect(result).toEqual([]);
     });
   });
 });

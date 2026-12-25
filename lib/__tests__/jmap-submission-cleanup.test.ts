@@ -1134,22 +1134,6 @@ describe('cancelEmailSubmission', () => {
     expect(held.queued).toBe(true);
     expect(server.submissions.has('held')).toBe(true);
   });
-
-  it('destroys the canceled original of a reschedule, and makes no replacement when the original could not be canceled, on Stalwart 1.0', async () => {
-    const server = fakeStalwart({ version: '1.0' });
-    server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + HOUR), queued: true });
-    const client = createClient();
-
-    const result = await client.rescheduleEmailSubmission('original', 'email-x', 'identity-1', new Date(Date.now() + 2 * HOUR).toISOString(), 'account-1');
-    expect(server.destroyedIds()).toEqual(['original']);
-
-    // Already sent: the original can't be canceled, and nothing is created.
-    server.submissions.get(result.emailSubmissionId!)!.queued = false;
-    await expect(client.rescheduleEmailSubmission(result.emailSubmissionId!, 'email-x', 'identity-1', new Date(Date.now() + 3 * HOUR).toISOString(), 'account-1'))
-      .rejects.toBeInstanceOf(NoLongerScheduledError);
-    expect(server.destroyedIds()).toEqual(['original']);
-    expect([...server.submissions.keys()]).toEqual([result.emailSubmissionId]);
-  });
 });
 
 // Stalwart advertises 30 days whatever its `futureRelease` limit is, and

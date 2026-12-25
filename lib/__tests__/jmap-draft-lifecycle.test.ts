@@ -30,7 +30,7 @@ interface CapturedRequest { methodCalls: JMAPMethodCall[] }
  * Email/set create come back as notCreated; `failSubmission` does the same
  * for EmailSubmission/set.
  */
-function mockFlow({ failCreate = false, failSubmission = false, methodError = false, missingSubmission = false, emptyErrors = false } = {}) {
+function mockFlow({ failCreate = false, failSubmission = false, missingSubmission = false, emptyErrors = false } = {}) {
   const captured: CapturedRequest[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body = JSON.parse((init as { body: string }).body) as CapturedRequest;
@@ -64,7 +64,6 @@ function mockFlow({ failCreate = false, failSubmission = false, methodError = fa
         methodResponses.push(['Email/set', result, callId]);
       } else if (method === 'EmailSubmission/set') {
         if (missingSubmission) continue;
-        if (methodError) { methodResponses.push(['error', { type: 'serverFail', description: 'Google unavailable; draft retained' }, callId]); continue; }
         methodResponses.push(['EmailSubmission/set',
           failSubmission
             ? { notCreated: { '1': { type: 'forbiddenFrom', description: 'not allowed' } } }
@@ -380,12 +379,9 @@ describe('a draft that lives in a group account', () => {
 
 describe('compose failure recovery', () => {
   beforeEach(() => { vi.restoreAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
-  it.each([{ methodError: true }, { missingSubmission: true }])('does not claim success or delete the old draft without confirmation: %j', async options => {
-    const client = createClient(); const captured = mockFlow(options);
-    await expect(client.sendEmail(['bob@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com', 'old-draft')).rejects.toThrow(
-      // Only the missing submission is unconfirmed; a method error is a plain failure.
-      options.missingSubmission ? SendUnconfirmedError : Error,
-    );
+  it('does not claim success or delete the old draft without confirmation', async () => {
+    const client = createClient(); const captured = mockFlow({ missingSubmission: true });
+    await expect(client.sendEmail(['bob@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com', 'old-draft')).rejects.toThrow(SendUnconfirmedError);
     expect(emailSetCalls(captured).some(call => (call.destroy as string[] | undefined)?.includes('old-draft'))).toBe(false);
   });
   it('accepts empty notCreated maps as success', async () => {

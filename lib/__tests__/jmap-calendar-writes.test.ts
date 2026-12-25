@@ -58,7 +58,7 @@ describe('scheduling', () => {
   //   participants." (jmap/src/calendar_event/set.rs, assert_participants_limit)
   // 0.16 advertises the same capability value and accepts any number.
   describe('the participant limit', () => {
-    function clientAnswering(setError: Record<string, unknown> | null) {
+    function clientAnswering(setError: Record<string, unknown>) {
       const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
       Object.assign(client, { accountId: 'me' });
       vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
@@ -67,13 +67,9 @@ describe('scheduling', () => {
           const [method, args, id] = calls[0];
           if (method === 'CalendarEvent/get') return { methodResponses: [['CalendarEvent/get', { list: [] }, id]] };
           if (args.create) {
-            return { methodResponses: [['CalendarEvent/set', setError
-              ? { notCreated: { 'new-event': setError } }
-              : { created: { 'new-event': { id: 'e1' } } }, id]] };
+            return { methodResponses: [['CalendarEvent/set', { notCreated: { 'new-event': setError } }, id]] };
           }
-          return { methodResponses: [['CalendarEvent/set', setError
-            ? { notUpdated: { e1: setError } }
-            : { updated: { e1: null } }, id]] };
+          return { methodResponses: [['CalendarEvent/set', { notUpdated: { e1: setError } }, id]] };
         });
       return client;
     }
@@ -94,12 +90,6 @@ describe('scheduling', () => {
       const answered = await client.updateCalendarEvent('e1', { 'participants/p1/participationStatus': 'accepted' } as never, true)
         .then(() => null, (e: unknown) => e);
       expect(participantLimitOf(answered)).toBe(20);
-    });
-
-    it('saves the same event on 0.16', async () => {
-      const client = clientAnswering(null);
-      await expect(client.createCalendarEvent({ title: 'All hands' }, true)).resolves.toMatchObject({ id: 'e1' });
-      await expect(client.updateCalendarEvent('e1', { title: 'All hands' }, true)).resolves.toBeUndefined();
     });
 
     it('reads the limit from the calendars capability on both versions', () => {

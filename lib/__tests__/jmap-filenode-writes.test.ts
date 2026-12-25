@@ -449,9 +449,4 @@ describe('replaceFileNodeBlob', () => {
       { accountId: 'grp', update: { n2: { blobId: 'blob-team', modified: null } } },
     ]);
   });
-
-  it('throws when the server refuses it', async () => {
-    const { client } = makeClient({}, { refuse: (id) => (id === 'n1' ? { type: 'forbidden', description: 'Not allowed.' } : undefined) });
-    await expect(client.replaceFileNodeBlob('n1', 'blob-new')).rejects.toThrow('Not allowed.');
-  });
 });

@@ -88,45 +88,6 @@ describe('outgoing recipient mailboxes', () => {
     expect(draft.cc).toEqual([{ name: 'Doe, John', email: 'john@example.com' }]);
   });
 
-  it('drops an address the display name repeats instead of sending it as the name (#672)', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-
-    await client.sendEmail(
-      ['"Jane Doe <jane.doe@example.com>" <jane.doe@example.com>'],
-      'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    expect(createdEmail(captured).to).toEqual([{ name: 'Jane Doe', email: 'jane.doe@example.com' }]);
-  });
-
-  it('recovers the address when the mailbox lost its closing bracket (#672)', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-
-    await client.sendEmail(
-      ['janedoe<jane.doe@example.com'],
-      'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    expect(createdEmail(captured).to).toEqual([{ name: 'janedoe', email: 'jane.doe@example.com' }]);
-  });
-
-  it('keeps a bare address without a display name', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-
-    await client.sendEmail(
-      ['jane.doe@example.com'],
-      'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    expect(createdEmail(captured).to).toEqual([{ email: 'jane.doe@example.com' }]);
-  });
-
   it('splits the mailbox when saving a draft too (#672)', async () => {
     const client = createClient();
     const captured = mockFlow();

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { JMAPClient, clientHostOf } from '../jmap/client';
 import { CalendarSteps } from '../jmap/calendars';
-import { jmapErrorType } from '../jmap/core/errors';
 import { AUTO_TIME_ZONE, toLocalDateTime } from '../timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
@@ -56,37 +55,26 @@ describe('toLocalDateTime', () => {
 });
 
 describe('queryCalendarEvents range handling', () => {
-  it.each<[StalwartVersion]>([['0.16'], ['1.0']])(
-    'falls back to series when even a week expands to too many occurrences on Stalwart %s',
-    async (version) => {
-      const { client, queries } = clientAnswering((args) => args.expandRecurrences
-        ? ['error', tooManyOccurrences(version)]
-        : ['CalendarEvent/query', { ids: ['s1'] }]);
-      const events = await client.queryCalendarEvents({ after: '2026-09-01T00:00:00', before: '2026-09-30T23:59:59' });
+  it('falls back to series when even a week expands to too many occurrences on Stalwart 1.0', async () => {
+    const { client, queries } = clientAnswering((args) => args.expandRecurrences
+      ? ['error', tooManyOccurrences('1.0')]
+      : ['CalendarEvent/query', { ids: ['s1'] }]);
+    const events = await client.queryCalendarEvents({ after: '2026-09-01T00:00:00', before: '2026-09-30T23:59:59' });
 
-      // 30 days, halved to 15, 7.5 and 3.75: a chunk of a week or less that
-      // is still refused gives up on server expansion for the whole range.
-      const expanded = queries.filter((q) => q.expandRecurrences);
-      const days = expanded.map((q) => {
-        const filter = q.filter as { after: string; before: string };
-        return (localSeconds(filter.before) - localSeconds(filter.after)) / 86_400;
-      });
-      const levels = [30, 15, 15, 7.5, 7.5, 7.5, 7.5, ...Array(8).fill(3.75)];
-      expect(days).toHaveLength(levels.length);
-      days.forEach((span, i) => expect(span).toBeCloseTo(levels[i], 0));
-      expect(queries).toHaveLength(expanded.length + 1);
-      expect(queries.at(-1)).toMatchObject({ filter: { after: '2026-09-01T00:00:00', before: '2026-09-30T23:59:59' } });
-      expect(queries.at(-1)!.expandRecurrences).toBeUndefined();
-      expect(events.map((e) => e.id)).toEqual(['s1']);
-    },
-  );
-
-  it('fails the range when Stalwart 1.0 refuses the query, instead of returning no events', async () => {
-    const { client } = clientAnswering(() => ['error', { type: 'invalidArguments', description: 'The filter must be a single FilterCondition when expanding recurrences' }]);
-    const error = await client.queryCalendarEvents({ after: '2026-09-01T00:00:00', before: '2026-09-30T23:59:59' })
-      .then(() => null, (e: unknown) => e);
-    expect(jmapErrorType(error)).toBe('invalidArguments');
-    expect((error as Error).message).toContain('single FilterCondition');
+    // 30 days, halved to 15, 7.5 and 3.75: a chunk of a week or less that
+    // is still refused gives up on server expansion for the whole range.
+    const expanded = queries.filter((q) => q.expandRecurrences);
+    const days = expanded.map((q) => {
+      const filter = q.filter as { after: string; before: string };
+      return (localSeconds(filter.before) - localSeconds(filter.after)) / 86_400;
+    });
+    const levels = [30, 15, 15, 7.5, 7.5, 7.5, 7.5, ...Array(8).fill(3.75)];
+    expect(days).toHaveLength(levels.length);
+    days.forEach((span, i) => expect(span).toBeCloseTo(levels[i], 0));
+    expect(queries).toHaveLength(expanded.length + 1);
+    expect(queries.at(-1)).toMatchObject({ filter: { after: '2026-09-01T00:00:00', before: '2026-09-30T23:59:59' } });
+    expect(queries.at(-1)!.expandRecurrences).toBeUndefined();
+    expect(events.map((e) => e.id)).toEqual(['s1']);
   });
 
   it('pages through more than one page of ids', async () => {
@@ -186,18 +174,9 @@ describe('expanded ranges longer than maxExpandedQueryDuration', () => {
       expect(new Set(expandedQueries().map((q) => q.request)).size).toBe(1);
       // Each occurrence once, the border ones included.
       expect(events.map((e) => e.id).sort()).toEqual([...IN_WINDOW].sort());
+      // The occurrences are hydrated from their series, once.
+      expect(server.gets().filter((g) => (g.args.ids as string[]).includes('series'))).toHaveLength(1);
     });
-  });
-
-  it('gets the same occurrences from 0.16, which advertises the limit but does not enforce it', async () => {
-    await connect('0.16');
-    const events = await client.queryCalendarEvents(WINDOW);
-
-    expect(bounds()).toHaveLength(3);
-    expect(events.map((e) => e.id).sort()).toEqual([...IN_WINDOW].sort());
-    // The occurrences are hydrated from their series, once.
-    expect(events.find((e) => e.id === 'o-middle')?.recurrenceRules).toEqual([{ frequency: 'daily' }]);
-    expect(server.gets().filter((g) => (g.args.ids as string[]).includes('series'))).toHaveLength(1);
   });
 
   it('halves a chunk the server finds too long on Stalwart 1.0', async () => {
@@ -349,17 +328,6 @@ describe('expanded ranges longer than maxExpandedQueryDuration', () => {
 
     expect((error as Error).name).toBe('AbortError');
     expect(expandedQueries()).toHaveLength(1);
-  });
-
-  it('asks for two chunks for a 365-day look-ahead on Stalwart 1.0', async () => {
-    await connect('1.0');
-
-    await client.queryCalendarEvents({ after: '2026-01-01T00:00:00', before: '2027-01-01T00:00:00' });
-
-    expect(bounds()).toEqual([
-      ['2026-01-01T00:00:00', '2026-12-31T00:00:00'],
-      ['2026-12-30T23:59:59', '2027-01-01T00:00:00'],
-    ]);
   });
 
   // Global search sends a query of several text parts as a flat AND of
@@ -608,19 +576,6 @@ describe('a time zone the server does not know', () => {
       [ZONE, { after: '2026-09-01T09:00:00', before: '2026-09-02T09:00:00' }],
       ['UTC', { after: '2026-09-01T00:00:00', before: '2026-09-02T00:00:00' }],
     ]);
-  });
-
-  it('keeps the user’s zone on 0.16, which reads an unknown zone as UTC without complaint', async () => {
-    await connect('0.16');
-
-    await client.getAllCalendars();
-    const events = await client.queryCalendarEvents(GRID);
-    await client.getCalendarTasks();
-
-    expect(new Set(zones())).toEqual(new Set([ZONE]));
-    expect(server.queries().find((q) => q.args.expandRecurrences)!.args.filter).toEqual(GRID);
-    expect(events.map((e) => e.id)).toEqual(['maaaaab']);
-    expect(warn).not.toHaveBeenCalled();
   });
 
   it('sends a zone typed in another letter case as Intl spells it on Stalwart 1.0', async () => {

@@ -45,8 +45,6 @@ export interface StalwartCalendarMockOptions {
   objects?: Record<string, Record<string, unknown>>;
   /** What CalendarEvent/query?expandRecurrences=true hands out, by synthetic id. */
   occurrences?: Record<string, Record<string, unknown>>;
-  /** Whether CalendarEvent/set accepts synthetic ids (the probe answers notFound). Default true. */
-  syntheticIds?: boolean;
   /** Answer a call yourself; return undefined for the default answer. */
   answer?: (call: RecordedCall) => MethodAnswer | undefined;
   /** The time zones the server's database has; 1.0 refuses any other (all known when unset). */
@@ -164,10 +162,7 @@ export function installStalwartCalendarMock(
     if (method === 'CalendarEvent/set') {
       const update = args.update as Record<string, Record<string, unknown>> | undefined;
       if (update && SYNTHETIC_ID_PROBE in update) {
-        const failure = options.syntheticIds === false
-          ? { type: 'invalidProperties', description: 'Updating synthetic ids is not yet supported.', properties: ['id'] }
-          : { type: 'notFound' };
-        return ['CalendarEvent/set', { notUpdated: { [SYNTHETIC_ID_PROBE]: failure } }];
+        return ['CalendarEvent/set', { notUpdated: { [SYNTHETIC_ID_PROBE]: { type: 'notFound' } } }];
       }
       const result: Record<string, unknown> = {};
       const create = args.create as Record<string, Record<string, unknown>> | undefined;

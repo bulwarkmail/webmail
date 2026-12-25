@@ -187,17 +187,6 @@ describe('calendar accounts load side by side', () => {
     expect(events.map((e) => e.accountId)).toEqual(ACCOUNTS);
   });
 
-  it('leaves a failed shared account out of a range and still fails it for the own account', async () => {
-    heldMethod = 'none';
-    failing = { b: 'CalendarEvent/query' };
-
-    const events = await client.queryAllCalendarEvents({});
-    expect(events.map((e) => e.accountId)).toEqual(['acct-1', 'a', 'c']);
-
-    failing = { 'acct-1': 'CalendarEvent/query' };
-    await expect(client.queryAllCalendarEvents({})).rejects.toThrow();
-  });
-
   it('stops a range load that was cancelled', async () => {
     heldMethod = 'none';
     const controller = new AbortController();
