@@ -49,16 +49,24 @@ export function useCalendarEventActions(
     handleDuplicateEvent(source);
   }, [detailEvent, closeDetail, handleDuplicateEvent]);
 
+  /** False when the note wasn't saved: the card keeps the text. */
   const handleSaveNoteFromDetail = useCallback(async (note: string) => {
-    if (!detailEvent || !client) return;
+    if (!detailEvent) return false;
+    if (!client) {
+      toast.error(t("notifications.event_error"));
+      return false;
+    }
     const timestamp = format(displayNow(), "yyyy-MM-dd HH:mm");
     const fields = descriptionWithNote(detailEvent, `--- ${timestamp} ---`, note);
     try {
-      if (!(await updateEvent(client, detailEvent.id, fields))) return;
+      // false: a plugin stopped it and said why.
+      if (!(await updateEvent(client, detailEvent.id, fields))) return false;
       setDetailEvent({ ...detailEvent, ...fields });
       toast.success(t("detail.note_saved"));
+      return true;
     } catch (error) {
       toast.error(describeError(error, t("notifications.event_error")));
+      return false;
     }
   }, [detailEvent, client, updateEvent, describeError, t, setDetailEvent]);
 

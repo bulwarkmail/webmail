@@ -58,7 +58,8 @@ interface EventDetailPopoverProps {
   /** Prints the event on a sheet of its own. */
   onPrint?: () => void;
   onClose: () => void;
-  onSaveNote: (note: string) => void;
+  /** Resolves to whether the note was saved; the text stays in the field when it wasn't. */
+  onSaveNote: (note: string) => Promise<boolean>;
   /** Without a target: the user's own answer on this event. */
   onRsvp?: (status: CalendarParticipant["participationStatus"], target?: AnswerTarget) => void;
   onMouseEnter?: () => void;
@@ -431,15 +432,18 @@ function EventDetailCard({
   }, { defer: true });
 
 
+  const savingNoteRef = useRef(false);
   const handleSaveNote = useCallback(async () => {
     const trimmed = noteText.trim();
-    if (!trimmed) return;
+    if (!trimmed || savingNoteRef.current) return;
+    savingNoteRef.current = true;
     setIsSavingNote(true);
     try {
-      onSaveNote(trimmed);
+      if (!(await onSaveNote(trimmed))) return;
       setNoteText("");
       setNoteExpanded(false);
     } finally {
+      savingNoteRef.current = false;
       setIsSavingNote(false);
     }
   }, [noteText, onSaveNote]);
@@ -695,6 +699,7 @@ function EventDetailCard({
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 onKeyDown={handleNoteKeyDown}
+                readOnly={isSavingNote}
                 placeholder={t("detail.add_note")}
                 rows={2}
                 autoFocus
