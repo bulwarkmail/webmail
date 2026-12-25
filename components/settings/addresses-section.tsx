@@ -12,7 +12,7 @@ import { SignatureEditor, signatureBytes, type SignatureChange } from '@/compone
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { OrgLockedNote } from './org-locked-note';
 import { useAskForAccount } from './use-ask-for-account';
-import { useDiscardChanges } from './use-discard-changes';
+import { useDiscardChanges, type ButtonRow } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
@@ -90,7 +90,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const [newDirty, setNewDirty] = useState(false);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
+  const { confirmDiscard, buttonRow } = useDiscardChanges();
 
   // The list shows what the server has now, not what was loaded at sign-in.
   useEffect(() => { refreshIdentities?.(); }, [refreshIdentities]);
@@ -127,7 +127,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
   }, [creating, closeNew]);
 
   const detail = creating ? (
-    <NewAddressForm onDone={(email) => void closeNew(email)} onDirtyChange={setNewDirty} />
+    <NewAddressForm onDone={(email) => void closeNew(email)} onDirtyChange={setNewDirty} buttonRow={buttonRow} />
   ) : chosen ? (
     <AddressDetail
       key={chosen.id}
@@ -220,7 +220,6 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
             {detail}
           </PhoneScreen>
         )}
-        {discardDialog}
       </div>
       {children}
     </SettingsSection>
@@ -556,9 +555,10 @@ function AddressListRow({ label, placeholder, field, testId }: {
 }
 
 /** Adds an address: its email and the name people see. The rest is set on the address once it is there. */
-function NewAddressForm({ onDone, onDirtyChange }: {
+function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
   onDone: (createdEmail?: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  buttonRow: ButtonRow;
 }) {
   const t = useTranslations('uxs2_ident.addresses');
   const tForm = useTranslations('identities.form');
@@ -627,10 +627,12 @@ function NewAddressForm({ onDone, onDirtyChange }: {
         />
         <p className="text-xs text-muted-foreground mt-1">{tName('description')}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>{t('add')}</Button>
-        <Button type="button" variant="outline" onClick={() => onDone()} disabled={busy}>{tForm('cancel')}</Button>
-      </div>
+      {buttonRow(
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{t('add')}</Button>
+          <Button type="button" variant="outline" onClick={() => onDone()} disabled={busy}>{tForm('cancel')}</Button>
+        </div>,
+      )}
     </form>
   );
 }
