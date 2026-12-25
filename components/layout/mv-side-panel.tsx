@@ -538,7 +538,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
       <PanelHeader title={t("contacts")} href="/contacts" onClose={onClose}>
         <button
           type="button"
-          onClick={() => setSearching((v) => !v)}
+          onClick={() => { setSearching(!searching); setQuery(""); }}
           data-button="ghost"
           data-button-size="icon-sm"
           className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
