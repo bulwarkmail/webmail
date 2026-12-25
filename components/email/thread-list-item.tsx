@@ -1241,10 +1241,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     // count update, and subscribing to it re-rendered every row for each.
     const { mailboxId: selectedMailbox, role: currentMailboxRole } = useRowFolder(listFolder);
     // See SingleEmailItem: what the selection means for this row, not the selection.
-    const { isChecked, selecting, toggleEmailSelection, selectRangeEmails, isUnifiedView } = useEmailStore(useShallow((state) => ({
+    const { isChecked, selecting, selectRangeEmails, isUnifiedView } = useEmailStore(useShallow((state) => ({
       isChecked: thread.emails.some((e) => state.selectedEmailKeys.has(emailKeyFor(e))),
       selecting: state.selectedEmailKeys.size > 0,
-      toggleEmailSelection: state.toggleEmailSelection,
       selectRangeEmails: state.selectRangeEmails,
       isUnifiedView: state.isUnifiedView,
     })));
@@ -1376,7 +1375,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       if (threadSwipeEnabled && threadConsumeTap()) { return; }
       if (pickRowsOnClick(e, {
         // Every message of the conversation.
-        toggle: () => { pickFromOpen(emailStore.getState); thread.emails.forEach(em => toggleEmailSelection(em)); onTick?.(latestEmail); },
+        toggle: () => { pickFromOpen(emailStore.getState); toggleThreadSelection(); },
         range: () => { pickFromOpen(emailStore.getState); selectRangeEmails(latestEmail); onTick?.(latestEmail); },
       })) return;
 
