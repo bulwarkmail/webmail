@@ -2474,7 +2474,7 @@
         "empty_description": "När du visar ett e-postmeddelande med blockerade bilder klickar du på ”Lita alltid på den här avsändaren” för att lägga till dem här.",
         "add_manually": "Lägg till avsändare manuellt",
         "add_button": "Lägg till",
-        "add_placeholder": "Ange e-postadress",
+        "add_placeholder": "Ange e-postadress eller @example.com",
         "search_placeholder": "Sök avsändare...",
         "no_results": "Inga avsändare matchar din sökning",
         "remove": "Ta bort",

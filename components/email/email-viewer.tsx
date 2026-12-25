@@ -122,6 +122,7 @@ import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
 import { senderCheckFailed } from "@/lib/sender-doubt";
+import { domainToTrust } from "@/lib/trust-domain";
 import { shownSender } from "@/lib/sender-name";
 import { SubmissionQuotaError } from "@/lib/jmap/email-submission";
 import { useDeviceDetection } from "@/hooks/use-media-query";
@@ -1640,7 +1641,7 @@ export function EmailViewer({
   const { verification: senderVerification, label: senderVerificationLabel } = senderCheck;
   // Not an address the reader warns about, nor for a body the message carries in an attachment.
   const canTrustSender = !!email.from?.[0]?.email && !senderVerification && !decodedBodyShown;
-  const senderDomain = email.from?.[0]?.email?.split('@')[1]?.toLowerCase();
+  const senderDomain = canTrustSender ? domainToTrust(email.from?.[0]?.email) : undefined;
   const isStarred = email.keywords?.$flagged;
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
@@ -2112,8 +2113,8 @@ export function EmailViewer({
                         loadExternalContent();
                       }
                     } : undefined}
-                    domain={canTrustSender ? senderDomain : undefined}
-                    onTrustDomain={canTrustSender && senderDomain ? () => {
+                    domain={senderDomain}
+                    onTrustDomain={senderDomain ? () => {
                       addTrustedSender(`@${senderDomain}`);
                       loadExternalContent();
                     } : undefined}

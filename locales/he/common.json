@@ -2363,7 +2363,7 @@
         "empty_description": "בעת הצגת אימייל עם תמונות חסומות, לחץ על \"תמיד בטח בשולח זה\" כדי להוסיף אותן כאן.",
         "add_manually": "הוסף שולח באופן ידני",
         "add_button": "לְהוֹסִיף",
-        "add_placeholder": "הזן כתובת אימייל",
+        "add_placeholder": "הזן כתובת אימייל או @example.com",
         "search_placeholder": "חפש שולחים...",
         "no_results": "אין שולחים שתואמים לחיפוש שלך",
         "remove": "הסר",

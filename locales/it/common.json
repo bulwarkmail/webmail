@@ -2468,7 +2468,7 @@
         "empty_description": "Durante la visualizzazione di un messaggio con immagini bloccate, clicca \"Considera sempre attendibile questo mittente\" per aggiungerlo qui.",
         "add_manually": "Aggiungi mittente manualmente",
         "add_button": "Aggiungi",
-        "add_placeholder": "Inserisci indirizzo email",
+        "add_placeholder": "Inserisci indirizzo email o @example.com",
         "search_placeholder": "Cerca mittenti...",
         "no_results": "Nessun mittente corrisponde alla tua ricerca",
         "remove": "Rimuovi",

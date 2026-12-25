@@ -2472,7 +2472,7 @@
         "empty_description": "Al ver un correo con imágenes bloqueadas, haga clic en \"Confiar siempre en este remitente\" para agregarlo aquí.",
         "add_manually": "Agregar remitente manualmente",
         "add_button": "Agregar",
-        "add_placeholder": "Ingrese dirección de correo",
+        "add_placeholder": "Ingrese dirección de correo o @example.com",
         "search_placeholder": "Buscar remitentes...",
         "no_results": "Ningún remitente coincide con su búsqueda",
         "remove": "Eliminar",

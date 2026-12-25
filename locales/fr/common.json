@@ -2470,7 +2470,7 @@
         "empty_description": "Lorsque vous consultez un email avec des images bloquées, cliquez sur « Toujours faire confiance à cet expéditeur » pour l'ajouter ici.",
         "add_manually": "Ajouter manuellement",
         "add_button": "Ajouter",
-        "add_placeholder": "Entrez une adresse email",
+        "add_placeholder": "Entrez une adresse email ou @example.com",
         "search_placeholder": "Rechercher...",
         "no_results": "Aucun expéditeur ne correspond à votre recherche",
         "remove": "Supprimer",

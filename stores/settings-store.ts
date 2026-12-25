@@ -6,6 +6,7 @@ import { writePushPreferences } from '@/lib/push-preferences';
 import { IS_LITE } from '@/lib/lite';
 import { setStalwartSpamHeadersChoice } from '@/lib/trusted-authserv';
 import { calendarHooks, settingsHooks } from '@/lib/plugin-hooks';
+import { trustedSenderDomain, trustsDomainOf } from '@/lib/trust-domain';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
 import { orderForMailbox, type SortLevel } from '@/lib/message-list-order';
 import {
@@ -96,20 +97,12 @@ function trustedSenderAddress(email: string): string {
   return (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
 }
 
-// A domain-wide trust entry (@company.example), kept in the same list as
-// individual addresses so no separate setting, sync or migration is needed.
-const TRUSTED_DOMAIN = /^@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
-
+// A domain-wide entry (@company.example) is kept in the same list as
+// individual addresses, so it needs no setting, sync or migration of its own.
 function normalizeTrustedSender(email: string): string | null {
   const value = trustedSenderAddress(email);
-  if (value.startsWith('@')) return TRUSTED_DOMAIN.test(value) ? value : null;
+  if (value.startsWith('@')) return trustedSenderDomain(value) ? value : null;
   return value || null;
-}
-
-/** The domain a `@domain` entry trusts, for showing the domain in the banner. */
-export function trustedSenderDomain(email: string): string | undefined {
-  const value = trustedSenderAddress(email);
-  return TRUSTED_DOMAIN.test(value) ? value.slice(1) : undefined;
 }
 
 // The colour goes out as stored: a palette key, or a custom #rrggbb picked in settings.
@@ -289,8 +282,7 @@ export const useSettingsStore = create<SettingsState>()(
       isSenderTrusted: (email: string) => {
         const emailAddress = trustedSenderAddress(email);
         if (!emailAddress || emailAddress.startsWith('@')) return false;
-        const domain = emailAddress.split('@')[1];
-        return get().trustedSenders.some(entry => entry === emailAddress || entry === `@${domain}`);
+        return get().trustedSenders.some(entry => entry === emailAddress || trustsDomainOf(entry, emailAddress));
       },
 
       // Keyword methods. Each edit makes the list the user's own, so an

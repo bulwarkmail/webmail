@@ -2466,7 +2466,7 @@
         "empty_description": "Podczas wyświetlania wiadomości e-mail z zablokowanymi obrazami kliknij \"Zawsze ufaj temu nadawcy\", aby dodać go tutaj.",
         "add_manually": "Dodaj nadawcę ręcznie",
         "add_button": "Dodaj",
-        "add_placeholder": "Wprowadź adres e-mail",
+        "add_placeholder": "Wprowadź adres e-mail lub @example.com",
         "search_placeholder": "Szukaj nadawców...",
         "no_results": "Żaden nadawca nie pasuje do wyszukiwania",
         "remove": "Usuń",

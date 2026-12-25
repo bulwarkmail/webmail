@@ -2466,7 +2466,7 @@
         "empty_description": "Når du ser på en e-post med blokkerte bilder, klikker du «Stol alltid på denne avsenderen» for å legge til avsenderen her.",
         "add_manually": "Legg til avsender manuelt",
         "add_button": "Legg til",
-        "add_placeholder": "Skriv inn e-postadresse",
+        "add_placeholder": "Skriv inn e-postadresse eller @example.com",
         "search_placeholder": "Søk etter avsendere...",
         "no_results": "Ingen avsendere passer med søket ditt",
         "remove": "Fjern",

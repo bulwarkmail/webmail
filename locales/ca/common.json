@@ -2469,7 +2469,7 @@
         "empty_description": "En visualitzar un correu amb imatges bloquejades, feu clic a «Confia sempre en aquest remitent» per afegir-lo aquí.",
         "add_manually": "Afegeix un remitent manualment",
         "add_button": "Afegeix",
-        "add_placeholder": "Introduïu l'adreça electrònica",
+        "add_placeholder": "Introduïu l'adreça electrònica o @example.com",
         "search_placeholder": "Cerca remitents...",
         "no_results": "Cap remitent coincideix amb la cerca",
         "remove": "Elimina",

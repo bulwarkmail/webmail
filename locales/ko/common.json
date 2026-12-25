@@ -2464,7 +2464,7 @@
         "empty_description": "이미지가 차단된 메일에서 \"이 보낸 사람 항상 신뢰하기\"를 클릭하면 여기에 추가돼요.",
         "add_manually": "직접 추가하기",
         "add_button": "추가",
-        "add_placeholder": "이메일 주소 입력",
+        "add_placeholder": "이메일 주소 또는 @example.com 입력",
         "search_placeholder": "보낸 사람 검색...",
         "no_results": "검색된 보낸 사람이 없어요",
         "remove": "삭제",

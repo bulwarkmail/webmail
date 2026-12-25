@@ -2469,7 +2469,7 @@
         "empty_description": "Ao visualizar um e-mail com imagens bloqueadas, clique em \"Sempre confiar neste remetente\" para adicioná-lo aqui.",
         "add_manually": "Adicionar remetente manualmente",
         "add_button": "Adicionar",
-        "add_placeholder": "Digite o endereço de e-mail",
+        "add_placeholder": "Digite o endereço de e-mail ou @example.com",
         "search_placeholder": "Pesquisar remetentes...",
         "no_results": "Nenhum remetente corresponde à sua pesquisa",
         "remove": "Remover",

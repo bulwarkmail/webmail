@@ -42,6 +42,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
 
 import { cn } from "@/lib/cn";
+import { domainToTrust } from "@/lib/trust-domain";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { IconButton } from "@/components/ui/icon-button";
@@ -1099,7 +1100,7 @@ export function ConversationEmailBody({
                   onTrustDomain();
                 }}
               >
-                {t("email_viewer.trust_domain", { domain: email.from?.[0]?.email?.split('@')[1]?.toLowerCase() ?? '' })}
+                {t("email_viewer.trust_domain", { domain: domainToTrust(email.from?.[0]?.email) ?? '' })}
               </Button>
             )}
           </div>

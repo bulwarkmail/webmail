@@ -2466,7 +2466,7 @@
         "empty_description": "Blokeeritud piltidega kirja vaadates klõpsa „Usalda seda saatjat alati“, et lisada see siia.",
         "add_manually": "Lisa saatja käsitsi",
         "add_button": "Lisa",
-        "add_placeholder": "Sisesta e-posti aadress",
+        "add_placeholder": "Sisesta e-posti aadress või @example.com",
         "search_placeholder": "Otsi saatjaid...",
         "no_results": "Otsingule vastavaid saatjaid ei leitud",
         "remove": "Eemalda",

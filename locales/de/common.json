@@ -2467,7 +2467,7 @@
         "empty_description": "Wenn Sie eine E-Mail mit blockierten Bildern anzeigen, klicken Sie auf \"Diesem Absender immer vertrauen\", um sie hier hinzuzufügen.",
         "add_manually": "Absender manuell hinzufügen",
         "add_button": "Hinzufügen",
-        "add_placeholder": "E-Mail-Adresse eingeben",
+        "add_placeholder": "E-Mail-Adresse oder @example.com eingeben",
         "search_placeholder": "Absender suchen...",
         "no_results": "Keine Absender entsprechen Ihrer Suche",
         "remove": "Entfernen",

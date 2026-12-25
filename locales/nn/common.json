@@ -2467,7 +2467,7 @@
         "empty_description": "Når du ser på ein e-post med blokkerte bilete, klikkar du «Stol alltid på denne avsendaren» for å leggje avsendaren til her.",
         "add_manually": "Legg til avsendar manuelt",
         "add_button": "Legg til",
-        "add_placeholder": "Skriv inn e-postadresse",
+        "add_placeholder": "Skriv inn e-postadresse eller @example.com",
         "search_placeholder": "Søk etter avsendarar...",
         "no_results": "Ingen avsendarar samsvarar med søket ditt",
         "remove": "Fjern",

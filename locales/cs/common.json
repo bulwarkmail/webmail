@@ -2466,7 +2466,7 @@
         "empty_description": "Při prohlížení e-mailů se zablokovanými obrázky klikněte na „Vždy důvěřovat tomuto odesílateli“, čímž jej přidáte sem.",
         "add_manually": "Přidat odesílatele ručně",
         "add_button": "Přidat",
-        "add_placeholder": "Zadejte e-mailovou adresu",
+        "add_placeholder": "Zadejte e-mailovou adresu nebo @example.com",
         "search_placeholder": "Hledat odesílatele...",
         "no_results": "Hledání neodpovídá žádný odesílatel",
         "remove": "Odstranit",

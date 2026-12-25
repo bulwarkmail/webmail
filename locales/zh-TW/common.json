@@ -2468,7 +2468,7 @@
         "empty_description": "檢視包含遭封鎖圖片的郵件時，點擊「一律信任此寄件者」即可新增到這裡。",
         "add_manually": "手動新增",
         "add_button": "新增",
-        "add_placeholder": "輸入電子郵件地址",
+        "add_placeholder": "輸入電子郵件地址 或 @example.com",
         "search_placeholder": "搜尋寄件者…",
         "no_results": "找不到相符的寄件者",
         "remove": "移除",

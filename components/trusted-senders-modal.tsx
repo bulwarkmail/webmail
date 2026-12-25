@@ -10,7 +10,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneSpinner, Spinner } from "@/components/ui/spinner";
-import { useSettingsStore, trustedSenderDomain } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { trustedSenderDomain } from "@/lib/trust-domain";
 import { useContactStore, useTrustedSendersInBook } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
@@ -162,7 +163,8 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
       <div className="flex gap-2">
         <input
           ref={inputRef}
-          type="email"
+          type="text"
+          inputMode="email"
           placeholder={t("add_placeholder")}
           aria-label={t("add_placeholder")}
           aria-invalid={!!emailError}

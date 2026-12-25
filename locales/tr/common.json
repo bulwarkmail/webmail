@@ -2467,7 +2467,7 @@
         "empty_description": "Engellenen görseller içeren bir e-postayı görüntülerken \"Bu göndericiyi her zaman güven\" seçeneğine tıklayın.",
         "add_manually": "Gönderici manuel ekle",
         "add_button": "Ekle",
-        "add_placeholder": "E-posta adresi girin",
+        "add_placeholder": "E-posta adresi veya @example.com girin",
         "search_placeholder": "Göndericileri ara...",
         "no_results": "Aramanızla eşleşen gönderici yok",
         "remove": "Kaldır",

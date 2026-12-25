@@ -2471,7 +2471,7 @@
         "empty_description": "When viewing an email with blocked images, click \"Always trust this sender\" to add them here.",
         "add_manually": "Add sender manually",
         "add_button": "Add",
-        "add_placeholder": "Enter email address",
+        "add_placeholder": "Enter email address or @example.com",
         "search_placeholder": "Search senders...",
         "no_results": "No senders match your search",
         "remove": "Remove",

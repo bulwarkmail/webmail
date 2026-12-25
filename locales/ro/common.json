@@ -2469,7 +2469,7 @@
         "empty_description": "Când vizualizați un e-mail cu imagini blocate, faceți clic pe „Aveți întotdeauna încredere în acest expeditor” pentru a le adăuga aici.",
         "add_manually": "Adăugați expeditorul manual",
         "add_button": "Adăugați",
-        "add_placeholder": "Introduceți adresa de e-mail",
+        "add_placeholder": "Introduceți adresa de e-mail sau @example.com",
         "search_placeholder": "Căutați expeditori...",
         "no_results": "Nu există expeditori care să corespundă căutării dvs.",
         "remove": "Eliminați",

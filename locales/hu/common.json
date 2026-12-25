@@ -2465,7 +2465,7 @@
         "empty_description": "Amikor blokkolt képekkel rendelkező e-mailt nézel, kattints a \"Feladó megbízható\" gombra a hozzáadáshoz.",
         "add_manually": "Feladó kézi hozzáadása",
         "add_button": "Hozzáadás",
-        "add_placeholder": "E-mail cím megadása",
+        "add_placeholder": "E-mail cím vagy @example.com megadása",
         "search_placeholder": "Feladók keresése...",
         "no_results": "Nincs a keresésnek megfelelő feladó",
         "remove": "Eltávolítás",

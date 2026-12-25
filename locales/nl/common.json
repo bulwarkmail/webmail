@@ -2466,7 +2466,7 @@
         "empty_description": "Wanneer je een e-mail bekijkt met geblokkeerde afbeeldingen, klik op \"Deze afzender altijd vertrouwen\" om ze hier toe te voegen.",
         "add_manually": "Afzender handmatig toevoegen",
         "add_button": "Toevoegen",
-        "add_placeholder": "Voer e-mailadres in",
+        "add_placeholder": "Voer e-mailadres of @example.com in",
         "search_placeholder": "Zoek afzenders...",
         "no_results": "Geen afzenders komen overeen met je zoekopdracht",
         "remove": "Verwijderen",

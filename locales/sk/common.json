@@ -2468,7 +2468,7 @@
         "empty_description": "Pri prezeraní e-mailu so zablokovanými obrázkami kliknite na \"Vždy dôverovať tomuto odosielateľovi\".",
         "add_manually": "Pridať odosielateľa ručne",
         "add_button": "Pridať",
-        "add_placeholder": "Zadajte e-mailovú adresu",
+        "add_placeholder": "Zadajte e-mailovú adresu alebo @example.com",
         "search_placeholder": "Hľadať odosielateľov...",
         "no_results": "Hľadaniu nezodpovedá žiadny odosielateľ",
         "remove": "Odstrániť",

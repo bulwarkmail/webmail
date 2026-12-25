@@ -2465,7 +2465,7 @@
         "empty_description": "查看包含被阻止图像的邮件时，单击\"始终信任此发件人\"将其添加到此处。",
         "add_manually": "手动添加",
         "add_button": "添加",
-        "add_placeholder": "输入邮箱地址",
+        "add_placeholder": "输入邮箱地址 或 @example.com",
         "search_placeholder": "搜索发件人...",
         "no_results": "没有匹配的发件人",
         "remove": "移除",

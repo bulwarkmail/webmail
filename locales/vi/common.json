@@ -2471,7 +2471,7 @@
         "empty_description": "Khi xem thư có hình ảnh bị chặn, nhấn \"Luôn tin cậy người gửi này\" để thêm họ vào đây.",
         "add_manually": "Thêm người gửi thủ công",
         "add_button": "Thêm",
-        "add_placeholder": "Nhập địa chỉ email",
+        "add_placeholder": "Nhập địa chỉ email hoặc @example.com",
         "search_placeholder": "Tìm người gửi...",
         "no_results": "Không tìm thấy người gửi phù hợp",
         "remove": "Xóa",

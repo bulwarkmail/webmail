@@ -2466,7 +2466,7 @@
         "empty_description": "ブロックされた画像を含むメールを表示するときに、「常にこの送信者を信頼する」をクリックしてここに追加します。",
         "add_manually": "送信者を手動で追加",
         "add_button": "追加",
-        "add_placeholder": "メールアドレスを入力",
+        "add_placeholder": "メールアドレスまたは @example.com を入力",
         "search_placeholder": "送信者を検索...",
         "no_results": "検索に一致する送信者がありません",
         "remove": "削除",

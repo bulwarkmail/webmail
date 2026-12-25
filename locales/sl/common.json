@@ -2473,7 +2473,7 @@
         "empty_description": "Ko si ogledujete sporočilo z blokiranimi slikami, kliknite »Vedno zaupaj temu pošiljatelju«, da ga dodate sem.",
         "add_manually": "Ročno dodaj pošiljatelja",
         "add_button": "Dodaj",
-        "add_placeholder": "Vnesite e-poštni naslov",
+        "add_placeholder": "Vnesite e-poštni naslov ali @example.com",
         "search_placeholder": "Iskanje pošiljateljev...",
         "no_results": "Noben pošiljatelj ne ustreza iskanju",
         "remove": "Odstrani",

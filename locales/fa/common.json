@@ -2463,7 +2463,7 @@
         "empty_description": "از طریق نمایش ایمیل اضافه کنید",
         "add_manually": "افزودن دستی",
         "add_button": "افزودن",
-        "add_placeholder": "آدرس ایمیل",
+        "add_placeholder": "آدرس ایمیل یا @example.com",
         "search_placeholder": "جستجو...",
         "no_results": "مطابقی نیست",
         "remove": "حذف",

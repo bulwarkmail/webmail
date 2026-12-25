@@ -7,6 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useRemoteContentChecks } from "@/hooks/use-third-party-mode";
+import { domainToTrust } from "@/lib/trust-domain";
 import { senderCheckFailed, senderInDoubt } from "@/lib/sender-doubt";
 import { emailKeyFor } from "@/lib/thread-utils";
 
@@ -72,12 +73,10 @@ export function useConversationExternalContent() {
     };
   };
 
-  // #2328: trust the whole domain of the sender, from local settings (an
-  // address book can only hold individual addresses). The authentication
-  // safeguard is the same as for a single trusted sender: isTrusted above
-  // goes through isSenderTrusted, and senderCheckFailed still holds it back.
+  // Trust the sender's whole domain (#2328). It goes in the settings: an
+  // address book holds only individual addresses.
   const trustDomain = (email: Email) => {
-    const domain = email.from?.[0]?.email?.toLowerCase().split('@')[1];
+    const domain = domainToTrust(email.from?.[0]?.email);
     if (!domain || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
     if (senderInDoubt(email)) return undefined;
     return () => {

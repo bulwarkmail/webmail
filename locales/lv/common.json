@@ -2465,7 +2465,7 @@
         "empty_description": "Skatot vēstuli ar bloķētiem attēliem, nospiediet \"Vienmēr uzticēties\", lai pievienotu sūtītāju šeit.",
         "add_manually": "Pievienot sūtītāju manuāli",
         "add_button": "Pievienot",
-        "add_placeholder": "Ievadiet e-pasta adresi",
+        "add_placeholder": "Ievadiet e-pasta adresi vai @example.com",
         "search_placeholder": "Meklēt sūtītājus...",
         "no_results": "Sūtītāji nav atrasti",
         "remove": "Noņemt",

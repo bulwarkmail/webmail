@@ -2466,7 +2466,7 @@
         "empty_description": "Når du ser en e-mail med blokerede billeder, klik på \"Stol altid på denne afsender\" for at tilføje dem her.",
         "add_manually": "Tilføj afsender manuelt",
         "add_button": "Tilføj",
-        "add_placeholder": "Indtast e-mailadresse",
+        "add_placeholder": "Indtast e-mailadresse eller @example.com",
         "search_placeholder": "Søg efter afsendere...",
         "no_results": "Ingen afsendere matcher din søgning",
         "remove": "Fjern",
