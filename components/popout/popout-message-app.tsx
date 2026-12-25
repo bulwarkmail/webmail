@@ -218,7 +218,11 @@ function PopoutMessage({ emailId, accountId, ownerAccountId, fromLink }: { email
   const firstMailboxIds = useRef<string | null>(null);
   if (mailboxIds && firstMailboxIds.current === null) firstMailboxIds.current = mailboxIds.join();
   const moved = !!mailboxIds && firstMailboxIds.current !== mailboxIds.join();
-  const movedTo = moved ? mailboxes.find((mailbox) => mailboxIds.includes(mailbox.originalId || mailbox.id)) : undefined;
+  // Folder ids repeat across accounts: only the folders of the account the message is in.
+  const inShared = !!ownerAccountId && ownerAccountId !== client?.getAccountId?.();
+  const movedTo = moved ? mailboxes.find((mailbox) => (
+    (inShared ? mailbox.accountId === ownerAccountId : !mailbox.isShared) && mailboxIds.includes(mailbox.originalId || mailbox.id)
+  )) : undefined;
 
   const handleClose = useCallback(() => {
     announceMailChanged(login ?? null);
