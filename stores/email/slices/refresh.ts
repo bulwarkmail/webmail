@@ -18,6 +18,7 @@ import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-r
 import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
+import { loadThreadEmails } from "@/stores/email/thread-emails";
 import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** A refreshed page: the rows and what the server said about the view. */
@@ -344,12 +345,11 @@ function changedThreadKeys(listed: Email[], merged: Email[]): Set<string> {
  * they show the complete conversation (not just current-folder emails).
  */
 function refetchExpandedThreads(client: IJMAPClient, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): void {
-  const expandedNow = get().expandedThreadIds;
-  if (expandedNow.size === 0) return;
-  const effectiveClient = resolveActionClient(get, client);
-  const accountId = effectiveClient.getAccountId();
-  for (const tid of expandedNow) {
-    void effectiveClient.getThreadEmails(tid, accountId).then((fullEmails) => {
+  const listedKeys = new Set(get().emails.map(threadKeyFor));
+  for (const tid of get().expandedThreadIds) {
+    // No row left that names its account.
+    if (!listedKeys.has(tid)) continue;
+    void loadThreadEmails(get, client, tid).then((fullEmails) => {
       if (isCurrentView() && fullEmails.length > 0) {
         set((state) => {
           const c = new Map(state.threadEmailsCache);

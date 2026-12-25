@@ -1746,6 +1746,31 @@ describe('thread key', () => {
       expect(cache.has('b')).toBe(false);
     });
 
+    it('loads an expanded thread again from its own account when the list is refreshed', async () => {
+      const teamInbox = makeMailbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
+      const plain = (id: string) => inAccount('a', id, {
+        threadId: 't7', sourceClientAccountId: undefined, sourceAccountId: undefined, accountId: undefined,
+      });
+      Object.assign(clientA, {
+        getEmails: vi.fn(async () => ({ emails: [plain('m2'), plain('m1')], total: 2, hasMore: false })),
+        getMaxObjectsInGet: () => 500,
+      });
+      useEmailStore.setState({
+        isUnifiedView: false,
+        crossView: null,
+        selectedMailbox: teamInbox.id,
+        mailboxes: [makeMailbox(), teamInbox],
+        emails: [plain('m1')],
+        totalEmails: 1,
+        expandedThreadIds: new Set(['t7']),
+      });
+
+      await useEmailStore.getState().refreshCurrentMailbox(clientA);
+
+      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailsCache.get('t7')?.map((e) => e.id)).toEqual(['a-full-1', 'a-full-2']));
+      expect(clientA.getThreadEmails.mock.calls).toEqual([['t7', 'acct-team']]);
+    });
+
     it('marks only the owning account\'s messages read when a thread is expanded', async () => {
       await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(a1));
 

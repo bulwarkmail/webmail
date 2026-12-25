@@ -7,14 +7,14 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
-import { resolveThreadRoute } from "@/lib/thread-routing";
-import { threadKeyFor, threadIdFromKey } from "@/lib/thread-utils";
+import { threadKeyFor } from "@/lib/thread-utils";
 import { applyBatchMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
-import { isAggregateListView, isClientOnScreen, loginClient, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
+import { isClientOnScreen, resolveEmailActionContext } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { loadThreadEmails } from "@/stores/email/thread-emails";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 // Pending delayed "mark thread read" timers, by thread key. Collapsing the
@@ -105,8 +105,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     fetchThreadEmails: async (client, threadKey) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const { threadEmailsCache, selectedMailbox } = get();
-      const mailboxes = resolveActionMailboxes(get);
+      const { threadEmailsCache } = get();
 
       // Check if we already have this thread cached
       const cachedEmails = threadEmailsCache.get(threadKey);
@@ -118,37 +117,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       set({ isLoadingThread: threadKey });
 
       try {
-        // Route to the thread's own account. In aggregate views `selectedMailbox`
-        // is virtual, so derive the client + accountId from a list email of this
-        // thread (handles shared/group accounts); otherwise fall back to the
-        // selected-mailbox shared-folder logic. (#281) The key is account-scoped,
-        // so this can't pick up another account's thread with the same id.
-        const threadEmail = get().emails.find(e => threadKeyFor(e) === threadKey);
-        const threadId = threadEmail?.threadId ?? threadIdFromKey(threadKey);
-        const route = resolveThreadRoute({
-          isUnifiedView: isAggregateListView(get),
-          ref: threadEmail,
-          mailboxes,
-          selectedMailbox,
-        });
-        // The thread's own login, never another one's: thread ids repeat.
-        const routed = route.clientAccountId ? loginClient(route.clientAccountId) : resolveActionClient(get, client);
-        if (!routed) throw new Error('Not connected');
-        const actionClient = routed;
-
-        // Fetch all emails in the thread
-        const emails = await actionClient.getThreadEmails(threadId, route.accountId);
-
-        // Re-stamp the source reference so actions on thread emails resolve to the
-        // right account (the fetched objects don't carry it).
-        if (isAggregateListView(get) && threadEmail) {
-          for (const e of emails) {
-            e.accountId = threadEmail.accountId;
-            e.accountLabel = threadEmail.accountLabel;
-            e.sourceClientAccountId = threadEmail.sourceClientAccountId;
-            e.sourceAccountId = threadEmail.sourceAccountId;
-          }
-        }
+        const emails = await loadThreadEmails(get, client, threadKey);
 
         // Update cache
         const newCache = new Map(get().threadEmailsCache);
