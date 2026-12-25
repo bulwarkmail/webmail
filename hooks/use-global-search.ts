@@ -67,7 +67,10 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
   }, [query, scope]);
 
   const [outcome, setOutcome] = useState<SearchOutcome>(emptyOutcome);
-  const [mailLimit, setMailLimit] = useState(remoteLimit);
+  // How far "Load more" got, for this search only: another one starts at the normal limit.
+  const searchKey = JSON.stringify([query, scope, accountId, remoteLimit]);
+  const [raised, setRaised] = useState({ searchKey, limit: remoteLimit });
+  const mailLimit = raised.searchKey === searchKey ? raised.limit : remoteLimit;
   const [runToken, setRunToken] = useState(0);
   const searchIdRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
@@ -82,11 +85,6 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
   const hasAnything = parsed.terms.length > 0
     || (['mail', 'contacts', 'calendar', 'files'] as SearchKind[]).some((kind) => hasRemoteQuery(parsed, kind));
   const isEmpty = !hasAnything;
-
-  // Reset pagination whenever the query itself changes.
-  useEffect(() => {
-    setMailLimit(remoteLimit);
-  }, [query, scope, accountId, remoteLimit]);
 
   useEffect(() => {
     controllerRef.current?.abort();
@@ -143,7 +141,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
 
   const loadMoreMail = useCallback(() => {
     const nextLimit = mailLimit + remoteLimit;
-    setMailLimit(nextLimit);
+    setRaised({ searchKey, limit: nextLimit });
     const controller = new AbortController();
     const searchId = searchIdRef.current;
     const accounts = resolveAccounts();
@@ -165,7 +163,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
         });
       },
     });
-  }, [mailLimit, remoteLimit, resolveAccounts, providers, parsed, localLimit]);
+  }, [searchKey, mailLimit, remoteLimit, resolveAccounts, providers, parsed, localLimit]);
 
   const isSearching = Object.values(outcome.status).some((s) => s.status === 'loading');
 
