@@ -598,8 +598,7 @@
     "moved_to_trash": "Áthelyezve a kukába",
     "moved_to": "Áthelyezve ide: {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail áthelyezve ide: {mailbox}} other {# e-mail áthelyezve ide: {mailbox}}}",
-    "new_folder_title": "Új mappa",
-    "new_subfolder_title": "Új almappa"
+    "new_folder_title": "Új mappa"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# beszélgetés archiválva} other {# beszélgetés archiválva}}",
@@ -1556,7 +1555,8 @@
   },
   "confirm_dialog": {
     "confirm": "Megerősítés",
-    "cancel": "Mégse"
+    "cancel": "Mégse",
+    "cannot_undo": "Ez nem vonható vissza."
   },
   "common": {
     "print": "Nyomtatás",
@@ -3049,8 +3049,6 @@
       "count_mode_all": "Olvasatlan és összes",
       "count_mode_none": "Nincs számláló",
       "delete": "Törlés",
-      "delete_title": "Törli a mappát?",
-      "confirm_delete": "Biztosan törölni szeretnéd a \"{name}\" mappát? A mappában lévő e-mailek a Kukába kerülnek.",
       "create": "Létrehozás",
       "cancel": "Mégse",
       "no_folders": "Nincsenek egyéni mappák",
@@ -4390,9 +4388,6 @@
     "mute_account_notifications": "Fiók értesítéseinek némítása",
     "unmute_account_notifications": "Fiók értesítéseinek bekapcsolása",
     "reset_folder_notifications": "Mappák értesítési beállításainak visszaállítása",
-    "mark_all_confirm_title": "Összes mappa olvasottnak jelölése",
-    "mark_all_confirm_message": "Minden olvasatlan üzenetet olvasottnak jelölsz a személyes fiókodban?",
-    "empty_all_confirm_title": "Kuka ürítése minden fiókban",
     "empty_all_confirm_message": "Véglegesen törli {count, plural, one {az üzenetet} other {mind a # üzenetet}} az összes fiókja kukájából? Ez nem vonható vissza.",
     "empty_all_confirm_shared": "Ez a megosztott fiókokra is vonatkozik: {accounts}.",
     "empty_all_confirm_kept": "A(z) {accounts} kukája változatlan marad, mert ott nem törölhetsz.",
@@ -4401,9 +4396,7 @@
     "toast_error_empty_all": "Nem sikerült kiüríteni a Kukát",
     "delete_confirm_title": "Mappa törlése",
     "delete_confirm_message": "Véglegesen törlöd a \"{name}\" mappát? Ez a művelet nem vonható vissza.",
-    "prompt_new_subfolder": "Add meg az új almappa nevét.",
     "prompt_new_folder": "Add meg az új mappa nevét.",
-    "prompt_rename": "Add meg a mappa új nevét.",
     "placeholder_folder_name": "Mappa neve",
     "create": "Létrehozás",
     "rename_confirm": "Átnevezés",
@@ -4419,11 +4412,14 @@
     "toast_error_rename": "Nem sikerült átnevezni a mappát",
     "toast_error_delete": "Nem sikerült törölni a mappát",
     "toast_error_delete_has_children": "A mappának almappái vannak. Távolítsd el azokat először.",
-    "delete_with_contents_title": "A mappa nem üres",
     "delete_with_contents_message": "A(z) „{name}” mappa még {count, plural, one {1 üzenetet} other {# üzenetet}} tartalmaz. Törlöd a mappát az összes üzenetével együtt? Ez nem vonható vissza.",
     "delete_with_contents_confirm": "Mappa és üzenetek törlése",
     "hide_folder": "Elrejtés az oldalsávról",
-    "change_shared_account_icon": "Ikon vagy kép módosítása…"
+    "change_shared_account_icon": "Ikon vagy kép módosítása…",
+    "mark_all_confirm": "Minden olvasatlan üzenetet olvasottnak jelölsz a személyes fiókodban? Ez nem vonható vissza.",
+    "name_in": "Új mappa itt: {parent}",
+    "name_rename": "{name} új neve",
+    "name_taken": "Már van ilyen nevű mappa."
   },
   "mail_p2_folders": {
     "all_folders": "Összes mappa",
@@ -5295,7 +5291,6 @@
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",
       "rsvp_label": "Válaszod",
-      "cancel_notification": "A résztvevők értesítést kapnak a lemondásról",
       "limit_warning": "Több mint {max, plural, one {# résztvevő} other {# résztvevő}}, a szervezőt is beleértve: a szerver elutasíthatja az esemény mentését. A rendszergazda megemelheti a korlátot.",
       "count": "{count, plural, one {# résztvevő} other {# résztvevő}}",
       "optional": "Nem kötelező",
@@ -5342,7 +5337,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Ismétlődő esemény szerkesztése",
-      "delete_title": "Ismétlődő esemény törlése",
       "delete_question": "Törli az ismétlődő eseményt?",
       "delete_this_message": "Csak a(z) \"{title}\" esemény ezen alkalma törlődik. Ez nem vonható vissza.",
       "delete_following_message": "A(z) \"{title}\" esemény ezen és minden későbbi alkalma törlődik. Ez nem vonható vissza.",
@@ -5352,7 +5346,6 @@
       "this_and_future": "Ez és a következő események",
       "all_events": "Minden esemény",
       "edit_task_title": "Ismétlődő feladat szerkesztése",
-      "delete_task_question": "Törli az ismétlődő feladatot?",
       "task_description": "Ez egy ismétlődő feladat. Mely feladatokat szeretné módosítani?",
       "this_task": "Csak ez a feladat",
       "this_and_future_tasks": "Ez és a következő feladatok",
@@ -5362,22 +5355,43 @@
       "delete": "Törlés",
       "rsvp_title": "Válasz ismétlődő eseményre",
       "rsvp_description": "Ez egy ismétlődő esemény. Mely eseményekre vonatkozzon a válaszod?",
-      "respond": "Válasz"
+      "respond": "Válasz",
+      "applies_to": "A módosítás erre vonatkozik",
+      "short_this_event": "Ez az esemény",
+      "short_this_task": "Ez a feladat",
+      "short_following_events": "Ez és a következők",
+      "short_following_tasks": "Ez és a következők",
+      "save_this_event": "Esemény mentése",
+      "save_following_events": "Ez és a következők mentése",
+      "save_all_events": "Minden esemény mentése",
+      "save_this_task": "Feladat mentése",
+      "save_following_tasks": "Ez és a következők mentése",
+      "save_all_tasks": "Összes feladat mentése",
+      "event_repeats": "Ez az esemény ismétlődik.",
+      "task_repeats": "Ez a feladat ismétlődik.",
+      "delete_no_undo": "A törlés nem vonható vissza.",
+      "delete_this_event": "Csak ennek az eseménynek a törlése",
+      "delete_following_events": "Ez és a következők törlése",
+      "delete_all_events": "Minden esemény törlése",
+      "delete_this_task": "Csak ennek a feladatnak a törlése",
+      "delete_following_tasks": "Ez és a következők törlése",
+      "delete_all_tasks": "Összes feladat törlése"
     },
     "discard": {
       "title": "Elveti a változtatásokat?",
       "message": "A változtatásai nincsenek mentve.",
       "keep": "Szerkesztés folytatása",
-      "confirm": "Elvetés"
+      "confirm": "Elvetés",
+      "done": "Változtatások elvetve"
     },
     "delete_dialog": {
       "event_title": "Törli az eseményt?",
       "event_message": "A(z) \"{title}\" törlődik. Ez nem vonható vissza.",
       "event_message_attendees": "A(z) \"{title}\" törlődik, és a résztvevők lemondást kapnak.",
-      "task_title": "Törli a feladatot?",
       "task_message": "A(z) \"{title}\" törlődik. Ez nem vonható vissza.",
       "subscription_title": "Leiratkozik a naptárról?",
-      "confirm": "Törlés"
+      "confirm": "Törlés",
+      "others_cancellation": "{count, plural, one {A másik résztvevő lemondást kap.} other {A többi {count} résztvevő lemondást kap.}}"
     },
     "attachments": {
       "title": "Csatolmányok",
@@ -5671,7 +5685,8 @@
       "default_alerts_hint": "A naptár új eseményei ezeket az emlékeztetőket kapják, hacsak nem módosítják őket az eseményben. Az itteni módosítás nem érinti a meglévő eseményeket. Az e-mailes emlékeztetőket a levelezőszerver küldi.",
       "default_alerts_timed": "Időponttal rendelkező események",
       "default_alerts_all_day": "Egész napos események",
-      "default_alerts_updated": "Alapértelmezett emlékeztetők frissítve"
+      "default_alerts_updated": "Alapértelmezett emlékeztetők frissítve",
+      "delete_calendar": "Naptár törlése"
     },
     "subscription": {
       "title": "Feliratkozás naptárra",
@@ -5802,8 +5817,6 @@
     "quick_task_due_remove": "„{words}” maradjon a címben",
     "rename_calendar": "Átnevezés…",
     "rename_title": "Naptár átnevezése",
-    "rename_confirm": "Átnevezés",
-    "rename_empty": "Adjon meg egy nevet.",
     "edit_calendar": "Szerkesztés…",
     "default_alerts_open": "Alapértelmezett emlékeztetők…",
     "share_open": "Megosztás…",

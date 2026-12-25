@@ -598,8 +598,7 @@
     "moved_to_trash": "Spostato nel cestino",
     "moved_to": "Spostato in {mailbox}",
     "moved_count_to": "{count, plural, one {# messaggio spostato in {mailbox}} other {# messaggi spostati in {mailbox}}}",
-    "new_folder_title": "Nuova cartella",
-    "new_subfolder_title": "Nuova sottocartella"
+    "new_folder_title": "Nuova cartella"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversazione archiviata} other {# conversazioni archiviate}}",
@@ -1562,7 +1561,8 @@
   },
   "confirm_dialog": {
     "confirm": "Conferma",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "cannot_undo": "Questa azione non può essere annullata."
   },
   "common": {
     "print": "Stampa",
@@ -3052,8 +3052,6 @@
       "count_mode_all": "Non letti e totale",
       "count_mode_none": "Nessun contatore",
       "delete": "Elimina",
-      "delete_title": "Eliminare la cartella?",
-      "confirm_delete": "Sei sicuro di voler eliminare \"{name}\"? Le e-mail in questa cartella verranno spostate nel Cestino.",
       "create": "Crea",
       "cancel": "Annulla",
       "no_folders": "Nessuna cartella personalizzata",
@@ -4396,9 +4394,6 @@
     "mute_account_notifications": "Disattiva notifiche per questo account",
     "unmute_account_notifications": "Riattiva notifiche per questo account",
     "reset_folder_notifications": "Ripristina notifiche delle cartelle",
-    "mark_all_confirm_title": "Segna tutte le cartelle come lette",
-    "mark_all_confirm_message": "Segnare tutti i messaggi non letti del tuo account personale come letti?",
-    "empty_all_confirm_title": "Svuota il cestino di tutti gli account",
     "empty_all_confirm_message": "Eliminare per sempre {count, plural, one {il messaggio} other {tutti i # messaggi}} nel cestino di tutti i tuoi account? Non si può annullare.",
     "empty_all_confirm_shared": "Sono inclusi anche gli account condivisi {accounts}.",
     "empty_all_confirm_kept": "Il cestino di {accounts} resta com'è, perché lì non puoi eliminare.",
@@ -4407,9 +4402,7 @@
     "toast_error_empty_all": "Impossibile svuotare il cestino",
     "delete_confirm_title": "Elimina cartella",
     "delete_confirm_message": "Eliminare definitivamente la cartella \"{name}\"? Questa azione non può essere annullata.",
-    "prompt_new_subfolder": "Inserisci un nome per la nuova sottocartella.",
     "prompt_new_folder": "Inserisci un nome per la nuova cartella.",
-    "prompt_rename": "Inserisci un nuovo nome per questa cartella.",
     "toast_marked_read_count": "Segnati {count, plural, one {1 messaggio} other {# messaggi}} come letti",
     "toast_already_read": "Nessun messaggio non letto",
     "toast_emptied": "Cartella svuotata",
@@ -4422,14 +4415,17 @@
     "toast_error_rename": "Impossibile rinominare la cartella",
     "toast_error_delete": "Impossibile eliminare la cartella",
     "toast_error_delete_has_children": "La cartella contiene sottocartelle. Rimuoverle prima.",
-    "delete_with_contents_title": "La cartella non è vuota",
     "delete_with_contents_message": "La cartella \"{name}\" contiene ancora {count, plural, one {1 messaggio} other {# messaggi}}. Eliminare la cartella e tutti i suoi messaggi? L'operazione non può essere annullata.",
     "delete_with_contents_confirm": "Elimina cartella e messaggi",
     "placeholder_folder_name": "Nome cartella",
     "create": "Crea",
     "rename_confirm": "Rinomina",
     "hide_folder": "Nascondi dalla barra laterale",
-    "change_shared_account_icon": "Cambia icona o immagine…"
+    "change_shared_account_icon": "Cambia icona o immagine…",
+    "mark_all_confirm": "Segnare tutti i messaggi non letti del tuo account personale come letti? Non si può annullare.",
+    "name_in": "Nuova cartella in {parent}",
+    "name_rename": "Nuovo nome per {name}",
+    "name_taken": "Esiste già una cartella con questo nome."
   },
   "mail_p2_folders": {
     "all_folders": "Tutte le cartelle",
@@ -5301,7 +5297,6 @@
       "status_summary": "{accepted} accettato/i, {pending} in attesa",
       "invited_by": "Invito da {name}",
       "rsvp_label": "La tua risposta",
-      "cancel_notification": "I partecipanti saranno avvisati della cancellazione",
       "limit_warning": "Più di {max, plural, one {# partecipante} other {# partecipanti}}, organizzatore incluso: il server potrebbe rifiutarsi di salvare questo evento. Un amministratore può aumentare il limite.",
       "count": "{count, plural, one {# partecipante} other {# partecipanti}}",
       "optional": "Facoltativo",
@@ -5348,7 +5343,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Modifica evento ricorrente",
-      "delete_title": "Elimina evento ricorrente",
       "delete_question": "Eliminare l'evento ricorrente?",
       "delete_this_message": "Verrà eliminata solo questa occorrenza di \"{title}\". L'operazione non può essere annullata.",
       "delete_following_message": "Verranno eliminate questa occorrenza e tutte le successive di \"{title}\". L'operazione non può essere annullata.",
@@ -5358,7 +5352,6 @@
       "this_and_future": "Questo evento e i seguenti",
       "all_events": "Tutti gli eventi",
       "edit_task_title": "Modifica attività ricorrente",
-      "delete_task_question": "Eliminare l'attività ricorrente?",
       "task_description": "Questa è un'attività ricorrente. Quali attività vuoi modificare?",
       "this_task": "Solo questa attività",
       "this_and_future_tasks": "Questa e le attività seguenti",
@@ -5368,22 +5361,43 @@
       "delete": "Elimina",
       "rsvp_title": "Rispondi a evento ricorrente",
       "rsvp_description": "Questo è un evento ricorrente. A quali eventi si applica la tua risposta?",
-      "respond": "Rispondi"
+      "respond": "Rispondi",
+      "applies_to": "La modifica vale per",
+      "short_this_event": "Questo evento",
+      "short_this_task": "Questa attività",
+      "short_following_events": "Questo e i seguenti",
+      "short_following_tasks": "Questa e le seguenti",
+      "save_this_event": "Salva questo evento",
+      "save_following_events": "Salva questo e i seguenti",
+      "save_all_events": "Salva tutti gli eventi",
+      "save_this_task": "Salva questa attività",
+      "save_following_tasks": "Salva questa e le seguenti",
+      "save_all_tasks": "Salva tutte le attività",
+      "event_repeats": "Questo evento si ripete.",
+      "task_repeats": "Questa attività si ripete.",
+      "delete_no_undo": "L'eliminazione non può essere annullata.",
+      "delete_this_event": "Elimina questo evento",
+      "delete_following_events": "Elimina questo e i seguenti",
+      "delete_all_events": "Elimina tutti gli eventi",
+      "delete_this_task": "Elimina questa attività",
+      "delete_following_tasks": "Elimina questa e le seguenti",
+      "delete_all_tasks": "Elimina tutte le attività"
     },
     "discard": {
       "title": "Annullare le modifiche?",
       "message": "Le modifiche non sono state salvate.",
       "keep": "Continua a modificare",
-      "confirm": "Annulla modifiche"
+      "confirm": "Annulla modifiche",
+      "done": "Modifiche annullate"
     },
     "delete_dialog": {
       "event_title": "Eliminare l'evento?",
       "event_message": "\"{title}\" verrà eliminato. L'operazione non può essere annullata.",
       "event_message_attendees": "\"{title}\" verrà eliminato e i partecipanti riceveranno un annullamento.",
-      "task_title": "Eliminare l'attività?",
       "task_message": "\"{title}\" verrà eliminata. L'operazione non può essere annullata.",
       "subscription_title": "Annullare l'abbonamento al calendario?",
-      "confirm": "Elimina"
+      "confirm": "Elimina",
+      "others_cancellation": "{count, plural, one {L'altro partecipante riceve un annullamento.} other {Gli altri {count} partecipanti ricevono un annullamento.}}"
     },
     "attachments": {
       "title": "Allegati",
@@ -5648,7 +5662,8 @@
       "default_alerts_hint": "I nuovi eventi di questo calendario ricevono questi promemoria, a meno che non vengano modificati nell'evento. Modificarli qui non cambia gli eventi esistenti. I promemoria via email vengono inviati dal server di posta.",
       "default_alerts_timed": "Eventi con orario",
       "default_alerts_all_day": "Eventi di tutto il giorno",
-      "default_alerts_updated": "Promemoria predefiniti aggiornati"
+      "default_alerts_updated": "Promemoria predefiniti aggiornati",
+      "delete_calendar": "Elimina calendario"
     },
     "subscription": {
       "title": "Iscriviti a un calendario",
@@ -5808,8 +5823,6 @@
     "quick_task_due_remove": "Lascia «{words}» nel titolo",
     "rename_calendar": "Rinomina…",
     "rename_title": "Rinomina calendario",
-    "rename_confirm": "Rinomina",
-    "rename_empty": "Inserisci un nome.",
     "edit_calendar": "Modifica…",
     "default_alerts_open": "Promemoria predefiniti…",
     "share_open": "Condividi…",

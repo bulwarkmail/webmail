@@ -598,8 +598,7 @@
     "moved_to_trash": "Movido a la papelera",
     "moved_to": "Movido a {mailbox}",
     "moved_count_to": "{count, plural, one {# correo movido a {mailbox}} other {# correos movidos a {mailbox}}}",
-    "new_folder_title": "Nueva carpeta",
-    "new_subfolder_title": "Nueva subcarpeta"
+    "new_folder_title": "Nueva carpeta"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversación archivada} other {# conversaciones archivadas}}",
@@ -1566,7 +1565,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "cannot_undo": "Esta acción no se puede deshacer."
   },
   "common": {
     "print": "Imprimir",
@@ -3056,8 +3056,6 @@
       "count_mode_all": "No leídos y total",
       "count_mode_none": "Sin contador",
       "delete": "Eliminar",
-      "delete_title": "¿Eliminar la carpeta?",
-      "confirm_delete": "¿Está seguro de que desea eliminar \"{name}\"? Los correos de esta carpeta se moverán a la Papelera.",
       "create": "Crear",
       "cancel": "Cancelar",
       "no_folders": "Sin carpetas personalizadas",
@@ -4400,9 +4398,6 @@
     "mute_account_notifications": "Silenciar notificaciones de esta cuenta",
     "unmute_account_notifications": "Activar notificaciones de esta cuenta",
     "reset_folder_notifications": "Restablecer notificaciones de carpetas",
-    "mark_all_confirm_title": "Marcar todas las carpetas como leídas",
-    "mark_all_confirm_message": "¿Marcar todos los mensajes no leídos de su cuenta personal como leídos?",
-    "empty_all_confirm_title": "Vaciar la papelera de todas las cuentas",
     "empty_all_confirm_message": "¿Eliminar para siempre {count, plural, one {el mensaje} other {los # mensajes}} de la papelera de todas tus cuentas? No se puede deshacer.",
     "empty_all_confirm_shared": "Esto incluye las cuentas compartidas {accounts}.",
     "empty_all_confirm_kept": "La papelera de {accounts} se queda como está, porque no puedes eliminar ahí.",
@@ -4411,9 +4406,7 @@
     "toast_error_empty_all": "No se pudo vaciar la papelera",
     "delete_confirm_title": "Eliminar carpeta",
     "delete_confirm_message": "¿Eliminar permanentemente la carpeta \"{name}\"? Esta acción no se puede deshacer.",
-    "prompt_new_subfolder": "Ingrese un nombre para la nueva subcarpeta.",
     "prompt_new_folder": "Ingrese un nombre para la nueva carpeta.",
-    "prompt_rename": "Ingrese un nuevo nombre para esta carpeta.",
     "toast_marked_read_count": "Se marcaron {count, plural, one {1 mensaje} other {# mensajes}} como leídos",
     "toast_already_read": "No hay mensajes no leídos",
     "toast_emptied": "Carpeta vaciada",
@@ -4426,14 +4419,17 @@
     "toast_error_rename": "Error al renombrar la carpeta",
     "toast_error_delete": "Error al eliminar la carpeta",
     "toast_error_delete_has_children": "La carpeta tiene subcarpetas. Elimínelas primero.",
-    "delete_with_contents_title": "La carpeta no está vacía",
     "delete_with_contents_message": "La carpeta \"{name}\" aún contiene {count, plural, one {1 mensaje} other {# mensajes}}. ¿Eliminar la carpeta y todos sus mensajes? Esta acción no se puede deshacer.",
     "delete_with_contents_confirm": "Eliminar carpeta y mensajes",
     "placeholder_folder_name": "Nombre de carpeta",
     "create": "Crear",
     "rename_confirm": "Renombrar",
     "hide_folder": "Ocultar de la barra lateral",
-    "change_shared_account_icon": "Cambiar icono o imagen…"
+    "change_shared_account_icon": "Cambiar icono o imagen…",
+    "mark_all_confirm": "¿Marcar todos los mensajes no leídos de su cuenta personal como leídos? No se puede deshacer.",
+    "name_in": "Nueva carpeta en {parent}",
+    "name_rename": "Nuevo nombre para {name}",
+    "name_taken": "Ya hay una carpeta con este nombre."
   },
   "mail_p2_folders": {
     "all_folders": "Todas las carpetas",
@@ -5305,7 +5301,6 @@
       "status_summary": "{accepted} aceptado(s), {pending} pendiente(s)",
       "invited_by": "Invitación de {name}",
       "rsvp_label": "Tu respuesta",
-      "cancel_notification": "Se notificará a los participantes de la cancelación",
       "limit_warning": "Más de {max, plural, one {# participante} other {# participantes}}, incluido el organizador: es posible que el servidor se niegue a guardar este evento. Un administrador puede aumentar el límite.",
       "count": "{count, plural, one {# participante} other {# participantes}}",
       "optional": "Opcional",
@@ -5352,7 +5347,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Editar evento recurrente",
-      "delete_title": "Eliminar evento recurrente",
       "delete_question": "¿Eliminar evento recurrente?",
       "delete_this_message": "Solo se eliminará esta repetición de \"{title}\". No se puede deshacer.",
       "delete_following_message": "Se eliminarán esta repetición y todas las siguientes de \"{title}\". No se puede deshacer.",
@@ -5362,7 +5356,6 @@
       "this_and_future": "Este evento y los siguientes",
       "all_events": "Todos los eventos",
       "edit_task_title": "Editar tarea recurrente",
-      "delete_task_question": "¿Eliminar tarea recurrente?",
       "task_description": "Esta es una tarea recurrente. ¿Qué tareas deseas modificar?",
       "this_task": "Solo esta tarea",
       "this_and_future_tasks": "Esta y las siguientes tareas",
@@ -5372,22 +5365,43 @@
       "delete": "Eliminar",
       "rsvp_title": "Responder a evento recurrente",
       "rsvp_description": "Este es un evento recurrente. ¿A qué eventos se aplica su respuesta?",
-      "respond": "Responder"
+      "respond": "Responder",
+      "applies_to": "El cambio se aplica a",
+      "short_this_event": "Este evento",
+      "short_this_task": "Esta tarea",
+      "short_following_events": "Este y los siguientes",
+      "short_following_tasks": "Esta y las siguientes",
+      "save_this_event": "Guardar este evento",
+      "save_following_events": "Guardar este y los siguientes",
+      "save_all_events": "Guardar todos los eventos",
+      "save_this_task": "Guardar esta tarea",
+      "save_following_tasks": "Guardar esta y las siguientes",
+      "save_all_tasks": "Guardar todas las tareas",
+      "event_repeats": "Este evento se repite.",
+      "task_repeats": "Esta tarea se repite.",
+      "delete_no_undo": "La eliminación no se puede deshacer.",
+      "delete_this_event": "Eliminar este evento",
+      "delete_following_events": "Eliminar este y los siguientes",
+      "delete_all_events": "Eliminar todos los eventos",
+      "delete_this_task": "Eliminar esta tarea",
+      "delete_following_tasks": "Eliminar esta y las siguientes",
+      "delete_all_tasks": "Eliminar todas las tareas"
     },
     "discard": {
       "title": "¿Descartar los cambios?",
       "message": "Tus cambios no se han guardado.",
       "keep": "Seguir editando",
-      "confirm": "Descartar"
+      "confirm": "Descartar",
+      "done": "Cambios descartados"
     },
     "delete_dialog": {
       "event_title": "¿Eliminar evento?",
       "event_message": "Se eliminará \"{title}\". No se puede deshacer.",
       "event_message_attendees": "Se eliminará \"{title}\" y los participantes recibirán una cancelación.",
-      "task_title": "¿Eliminar tarea?",
       "task_message": "Se eliminará \"{title}\". No se puede deshacer.",
       "subscription_title": "¿Cancelar la suscripción al calendario?",
-      "confirm": "Eliminar"
+      "confirm": "Eliminar",
+      "others_cancellation": "{count, plural, one {El otro participante recibe una cancelación.} other {Los otros {count} participantes reciben una cancelación.}}"
     },
     "attachments": {
       "title": "Archivos adjuntos",
@@ -5652,7 +5666,8 @@
       "default_alerts_hint": "Los eventos nuevos de este calendario reciben estos recordatorios, salvo que se cambien en el evento. Cambiarlos aquí no modifica los eventos existentes. Los recordatorios por correo los envía el servidor de correo.",
       "default_alerts_timed": "Eventos con hora",
       "default_alerts_all_day": "Eventos de todo el día",
-      "default_alerts_updated": "Recordatorios predeterminados actualizados"
+      "default_alerts_updated": "Recordatorios predeterminados actualizados",
+      "delete_calendar": "Eliminar calendario"
     },
     "subscription": {
       "title": "Suscribirse a un calendario",
@@ -5812,8 +5827,6 @@
     "quick_task_due_remove": "Dejar «{words}» en el título",
     "rename_calendar": "Cambiar nombre…",
     "rename_title": "Cambiar nombre del calendario",
-    "rename_confirm": "Cambiar nombre",
-    "rename_empty": "Escribe un nombre.",
     "edit_calendar": "Editar…",
     "default_alerts_open": "Recordatorios predeterminados…",
     "share_open": "Compartir…",

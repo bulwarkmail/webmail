@@ -598,8 +598,7 @@
     "moved_to_trash": "In den Papierkorb verschoben",
     "moved_to": "Nach {mailbox} verschoben",
     "moved_count_to": "{count, plural, one {# E-Mail nach {mailbox} verschoben} other {# E-Mails nach {mailbox} verschoben}}",
-    "new_folder_title": "Neuer Ordner",
-    "new_subfolder_title": "Neuer Unterordner"
+    "new_folder_title": "Neuer Ordner"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# Unterhaltung archiviert} other {# Unterhaltungen archiviert}}",
@@ -1561,7 +1560,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "cannot_undo": "Dies kann nicht rückgängig gemacht werden."
   },
   "common": {
     "print": "Drucken",
@@ -3051,8 +3051,6 @@
       "count_mode_all": "Ungelesene und gesamt",
       "count_mode_none": "Kein Zähler",
       "delete": "Löschen",
-      "delete_title": "Ordner löschen?",
-      "confirm_delete": "Möchten Sie \"{name}\" wirklich löschen? E-Mails in diesem Ordner werden in den Papierkorb verschoben.",
       "create": "Erstellen",
       "cancel": "Abbrechen",
       "no_folders": "Keine benutzerdefinierten Ordner",
@@ -4395,9 +4393,6 @@
     "mute_account_notifications": "Benachrichtigungen für dieses Konto stummschalten",
     "unmute_account_notifications": "Benachrichtigungen für dieses Konto einschalten",
     "reset_folder_notifications": "Ordner-Benachrichtigungen zurücksetzen",
-    "mark_all_confirm_title": "Alle Ordner als gelesen markieren",
-    "mark_all_confirm_message": "Jede ungelesene Nachricht in Ihrem persönlichen Konto als gelesen markieren?",
-    "empty_all_confirm_title": "Papierkorb für alle Konten leeren",
     "empty_all_confirm_message": "{count, plural, one {Die Nachricht} other {Alle # Nachrichten}} im Papierkorb aller Ihrer Konten endgültig löschen? Das lässt sich nicht rückgängig machen.",
     "empty_all_confirm_shared": "Das gilt auch für die freigegebenen Konten {accounts}.",
     "empty_all_confirm_kept": "Der Papierkorb von {accounts} bleibt, wie er ist, weil Sie dort nicht löschen dürfen.",
@@ -4406,9 +4401,7 @@
     "toast_error_empty_all": "Papierkorb konnte nicht geleert werden",
     "delete_confirm_title": "Ordner löschen",
     "delete_confirm_message": "Den Ordner \"{name}\" dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
-    "prompt_new_subfolder": "Geben Sie einen Namen für den neuen Unterordner ein.",
     "prompt_new_folder": "Geben Sie einen Namen für den neuen Ordner ein.",
-    "prompt_rename": "Geben Sie einen neuen Namen für diesen Ordner ein.",
     "placeholder_folder_name": "Ordnername",
     "create": "Erstellen",
     "rename_confirm": "Umbenennen",
@@ -4424,11 +4417,14 @@
     "toast_error_rename": "Ordner konnte nicht umbenannt werden",
     "toast_error_delete": "Ordner konnte nicht gelöscht werden",
     "toast_error_delete_has_children": "Ordner enthält Unterordner. Entfernen Sie diese zuerst.",
-    "delete_with_contents_title": "Ordner ist nicht leer",
     "delete_with_contents_message": "Der Ordner „{name}“ enthält noch {count, plural, one {1 Nachricht} other {# Nachrichten}}. Ordner samt allen Nachrichten löschen? Das kann nicht rückgängig gemacht werden.",
     "delete_with_contents_confirm": "Ordner und Nachrichten löschen",
     "hide_folder": "In Seitenleiste ausblenden",
-    "change_shared_account_icon": "Symbol oder Bild ändern…"
+    "change_shared_account_icon": "Symbol oder Bild ändern…",
+    "mark_all_confirm": "Jede ungelesene Nachricht in Ihrem persönlichen Konto als gelesen markieren? Das lässt sich nicht rückgängig machen.",
+    "name_in": "Neuer Ordner in {parent}",
+    "name_rename": "Neuer Name für {name}",
+    "name_taken": "Es gibt schon einen Ordner mit diesem Namen."
   },
   "mail_p2_folders": {
     "all_folders": "Alle Ordner",
@@ -5300,7 +5296,6 @@
       "status_summary": "{accepted} zugesagt, {pending} ausstehend",
       "invited_by": "Einladung von {name}",
       "rsvp_label": "Ihre Antwort",
-      "cancel_notification": "Die Teilnehmer werden über die Absage benachrichtigt",
       "limit_warning": "Mehr als {max, plural, one {# Teilnehmer} other {# Teilnehmer}}, den Organisator mitgezählt: Der Server lehnt das Speichern dieses Termins möglicherweise ab. Ihr Administrator kann das Limit erhöhen.",
       "count": "{count, plural, one {# Teilnehmer} other {# Teilnehmer}}",
       "optional": "Optional",
@@ -5347,7 +5342,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Wiederkehrendes Ereignis bearbeiten",
-      "delete_title": "Wiederkehrendes Ereignis löschen",
       "delete_question": "Wiederkehrenden Termin löschen?",
       "delete_this_message": "Nur dieser Termin von „{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "delete_following_message": "Dieser und alle folgenden Termine von „{title}“ werden gelöscht. Das kann nicht rückgängig gemacht werden.",
@@ -5357,7 +5351,6 @@
       "this_and_future": "Dieses und folgende Ereignisse",
       "all_events": "Alle Ereignisse",
       "edit_task_title": "Wiederkehrende Aufgabe bearbeiten",
-      "delete_task_question": "Wiederkehrende Aufgabe löschen?",
       "task_description": "Dies ist eine wiederkehrende Aufgabe. Welche Aufgaben möchten Sie ändern?",
       "this_task": "Nur diese Aufgabe",
       "this_and_future_tasks": "Diese und folgende Aufgaben",
@@ -5367,22 +5360,43 @@
       "delete": "Löschen",
       "rsvp_title": "Auf wiederkehrendes Ereignis antworten",
       "rsvp_description": "Dies ist ein wiederkehrendes Ereignis. Für welche Ereignisse gilt Ihre Antwort?",
-      "respond": "Antworten"
+      "respond": "Antworten",
+      "applies_to": "Änderung gilt für",
+      "short_this_event": "Dieses Ereignis",
+      "short_this_task": "Diese Aufgabe",
+      "short_following_events": "Dieses und folgende",
+      "short_following_tasks": "Diese und folgende",
+      "save_this_event": "Dieses Ereignis speichern",
+      "save_following_events": "Dieses und folgende speichern",
+      "save_all_events": "Alle Ereignisse speichern",
+      "save_this_task": "Diese Aufgabe speichern",
+      "save_following_tasks": "Diese und folgende speichern",
+      "save_all_tasks": "Alle Aufgaben speichern",
+      "event_repeats": "Dieses Ereignis wiederholt sich.",
+      "task_repeats": "Diese Aufgabe wiederholt sich.",
+      "delete_no_undo": "Das Löschen kann nicht rückgängig gemacht werden.",
+      "delete_this_event": "Dieses Ereignis löschen",
+      "delete_following_events": "Dieses und folgende löschen",
+      "delete_all_events": "Alle Ereignisse löschen",
+      "delete_this_task": "Diese Aufgabe löschen",
+      "delete_following_tasks": "Diese und folgende löschen",
+      "delete_all_tasks": "Alle Aufgaben löschen"
     },
     "discard": {
       "title": "Änderungen verwerfen?",
       "message": "Ihre Änderungen wurden noch nicht gespeichert.",
       "keep": "Weiter bearbeiten",
-      "confirm": "Verwerfen"
+      "confirm": "Verwerfen",
+      "done": "Änderungen verworfen"
     },
     "delete_dialog": {
       "event_title": "Termin löschen?",
       "event_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "event_message_attendees": "„{title}“ wird gelöscht, und die Teilnehmer erhalten eine Absage.",
-      "task_title": "Aufgabe löschen?",
       "task_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "subscription_title": "Kalender abbestellen?",
-      "confirm": "Löschen"
+      "confirm": "Löschen",
+      "others_cancellation": "{count, plural, one {Der andere Teilnehmer erhält eine Absage.} other {Die {count} anderen Teilnehmer erhalten eine Absage.}}"
     },
     "attachments": {
       "title": "Anhänge",
@@ -5647,7 +5661,8 @@
       "default_alerts_hint": "Neue Termine in diesem Kalender erhalten diese Erinnerungen, sofern sie im Termin nicht geändert werden. Änderungen hier wirken sich nicht auf bestehende Termine aus. E-Mail-Erinnerungen werden vom Mailserver verschickt.",
       "default_alerts_timed": "Termine mit Uhrzeit",
       "default_alerts_all_day": "Ganztägige Termine",
-      "default_alerts_updated": "Standarderinnerungen aktualisiert"
+      "default_alerts_updated": "Standarderinnerungen aktualisiert",
+      "delete_calendar": "Kalender löschen"
     },
     "subscription": {
       "title": "Kalender abonnieren",
@@ -5807,8 +5822,6 @@
     "quick_task_due_remove": "„{words}“ im Titel lassen",
     "rename_calendar": "Umbenennen…",
     "rename_title": "Kalender umbenennen",
-    "rename_confirm": "Umbenennen",
-    "rename_empty": "Geben Sie einen Namen ein.",
     "edit_calendar": "Bearbeiten…",
     "default_alerts_open": "Standarderinnerungen…",
     "share_open": "Freigeben…",

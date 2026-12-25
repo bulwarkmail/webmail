@@ -598,8 +598,7 @@
     "moved_to_trash": "Mutat în coșul de gunoi",
     "moved_to": "Mutată la {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail mutat în {mailbox}} few {# e-mailuri mutate în {mailbox}} other {# de e-mailuri mutate în {mailbox}}}",
-    "new_folder_title": "Dosar nou",
-    "new_subfolder_title": "Subfolder nou"
+    "new_folder_title": "Dosar nou"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversație arhivată} few {# conversații arhivate} other {# de conversații arhivate}}",
@@ -1560,7 +1559,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirmare",
-    "cancel": "Anulează"
+    "cancel": "Anulează",
+    "cannot_undo": "Această acțiune nu poate fi anulată."
   },
   "common": {
     "print": "Imprimare",
@@ -3057,8 +3057,6 @@
       "count_mode_all": "Necitite și total",
       "count_mode_none": "Fără contor",
       "delete": "Șterge",
-      "delete_title": "Ștergeți dosarul?",
-      "confirm_delete": "Sunteți sigur că doriți să ștergeți „{name}”? E-mailurile din acest folder vor fi mutate în Coșul de gunoi.",
       "create": "Creați",
       "cancel": "Anulează",
       "no_folders": "Fără foldere personalizate",
@@ -4394,9 +4392,6 @@
     "mute_account_notifications": "Dezactivează notificările pentru acest cont",
     "unmute_account_notifications": "Activează notificările pentru acest cont",
     "reset_folder_notifications": "Resetează notificările dosarelor",
-    "mark_all_confirm_title": "Marcați toate folderele ca citite",
-    "mark_all_confirm_message": "Doriți să marcați toate mesajele necitite din contul dvs. personal ca fiind citite?",
-    "empty_all_confirm_title": "Golește coșul de gunoi pentru toate conturile",
     "empty_all_confirm_message": "Ștergeți definitiv {count, plural, one {mesajul} few {toate cele # mesaje} other {toate cele # de mesaje}} din coșul de gunoi al tuturor conturilor dvs.? Nu se poate anula.",
     "empty_all_confirm_shared": "Sunt incluse și conturile partajate {accounts}.",
     "empty_all_confirm_kept": "Coșul de gunoi din {accounts} rămâne cum este, pentru că nu poți șterge acolo.",
@@ -4405,9 +4400,7 @@
     "toast_error_empty_all": "Golirea coșului de gunoi a eșuat",
     "delete_confirm_title": "Șterge dosarul",
     "delete_confirm_message": "Doriți să ștergeți definitiv folderul „{name}”? Această acțiune nu poate fi anulată.",
-    "prompt_new_subfolder": "Introduceți un nume pentru noul subfolder.",
     "prompt_new_folder": "Introduceți un nume pentru noul folder.",
-    "prompt_rename": "Introduceți un nume nou pentru acest folder.",
     "placeholder_folder_name": "Numele folderului",
     "create": "Creați",
     "rename_confirm": "Redenumire",
@@ -4423,11 +4416,14 @@
     "toast_error_rename": "Nu s-a putut redenumi folderul",
     "toast_error_delete": "Nu s-a putut șterge folderul",
     "toast_error_delete_has_children": "Dosarul conține subdosare. Ștergeți-le mai întâi.",
-    "delete_with_contents_title": "Dosarul nu este gol",
     "delete_with_contents_message": "Dosarul „{name}” încă mai conține {count, plural, one {1 mesaj} other {# mesaje}}. Ștergi dosarul și toate mesajele sale? Acțiunea nu poate fi anulată.",
     "delete_with_contents_confirm": "Șterge dosarul și mesajele",
     "hide_folder": "Ascunde din bara laterală",
-    "change_shared_account_icon": "Schimbă pictograma sau imaginea…"
+    "change_shared_account_icon": "Schimbă pictograma sau imaginea…",
+    "mark_all_confirm": "Doriți să marcați toate mesajele necitite din contul dvs. personal ca fiind citite? Nu se poate anula.",
+    "name_in": "Dosar nou în {parent}",
+    "name_rename": "Nume nou pentru {name}",
+    "name_taken": "Există deja un dosar cu acest nume."
   },
   "mail_p2_folders": {
     "all_folders": "Toate dosarele",
@@ -5299,7 +5295,6 @@
       "status_summary": "{accepted} acceptat, {pending} în așteptare",
       "invited_by": "Invitație de la {name}",
       "rsvp_label": "Răspunsul dvs.",
-      "cancel_notification": "Participanții vor fi informați cu privire la anulare",
       "limit_warning": "Mai mult de {max, plural, one {# participant} few {# participanți} other {# de participanți}}, inclusiv organizatorul: serverul poate refuza salvarea acestui eveniment. Un administrator poate mări limita.",
       "count": "{count, plural, one {# participant} few {# participanți} other {# de participanți}}",
       "optional": "Opțional",
@@ -5346,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Editați evenimentul recurent",
-      "delete_title": "Șterge evenimentul recurent",
       "delete_question": "Ștergeți evenimentul recurent?",
       "delete_this_message": "Va fi ștearsă doar această apariție a „{title}”. Acțiunea nu poate fi anulată.",
       "delete_following_message": "Vor fi șterse această apariție și toate cele următoare ale „{title}”. Acțiunea nu poate fi anulată.",
@@ -5356,7 +5350,6 @@
       "this_and_future": "Acest eveniment și evenimentele următoare",
       "all_events": "Toate evenimentele",
       "edit_task_title": "Editați sarcina recurentă",
-      "delete_task_question": "Ștergeți sarcina recurentă?",
       "task_description": "Aceasta este o sarcină recurentă. Ce sarcini doriți să modificați?",
       "this_task": "Doar această sarcină",
       "this_and_future_tasks": "Această sarcină și următoarele",
@@ -5366,22 +5359,43 @@
       "delete": "Șterge",
       "rsvp_title": "Răspundeți la evenimentul recurent",
       "rsvp_description": "Acesta este un eveniment recurent. Pentru ce evenimente se aplică răspunsul dvs.?",
-      "respond": "Răspundeți"
+      "respond": "Răspundeți",
+      "applies_to": "Modificarea se aplică la",
+      "short_this_event": "Acest eveniment",
+      "short_this_task": "Această sarcină",
+      "short_following_events": "Acesta și următoarele",
+      "short_following_tasks": "Aceasta și următoarele",
+      "save_this_event": "Salvează acest eveniment",
+      "save_following_events": "Salvează acesta și următoarele",
+      "save_all_events": "Salvează toate evenimentele",
+      "save_this_task": "Salvează această sarcină",
+      "save_following_tasks": "Salvează aceasta și următoarele",
+      "save_all_tasks": "Salvează toate sarcinile",
+      "event_repeats": "Acest eveniment se repetă.",
+      "task_repeats": "Această sarcină se repetă.",
+      "delete_no_undo": "Ștergerea nu poate fi anulată.",
+      "delete_this_event": "Șterge acest eveniment",
+      "delete_following_events": "Șterge acesta și următoarele",
+      "delete_all_events": "Șterge toate evenimentele",
+      "delete_this_task": "Șterge această sarcină",
+      "delete_following_tasks": "Șterge aceasta și următoarele",
+      "delete_all_tasks": "Șterge toate sarcinile"
     },
     "discard": {
       "title": "Renunțați la modificări?",
       "message": "Modificările dvs. nu au fost salvate.",
       "keep": "Continuați editarea",
-      "confirm": "Renunțați"
+      "confirm": "Renunțați",
+      "done": "Modificări abandonate"
     },
     "delete_dialog": {
       "event_title": "Ștergeți evenimentul?",
       "event_message": "„{title}” va fi șters. Acțiunea nu poate fi anulată.",
       "event_message_attendees": "„{title}” va fi șters, iar participanții vor primi o anulare.",
-      "task_title": "Ștergeți sarcina?",
       "task_message": "„{title}” va fi ștearsă. Acțiunea nu poate fi anulată.",
       "subscription_title": "Vă dezabonați de la calendar?",
-      "confirm": "Ștergeți"
+      "confirm": "Ștergeți",
+      "others_cancellation": "{count, plural, one {Celălalt participant primește o anulare.} few {Ceilalți {count} participanți primesc o anulare.} other {Ceilalți {count} de participanți primesc o anulare.}}"
     },
     "attachments": {
       "title": "Anexe",
@@ -5675,7 +5689,8 @@
       "default_alerts_hint": "Evenimentele noi din acest calendar primesc aceste mementouri, dacă nu sunt modificate în eveniment. Modificările de aici nu schimbă evenimentele existente. Mementourile prin e-mail sunt trimise de serverul de e-mail.",
       "default_alerts_timed": "Evenimente cu oră",
       "default_alerts_all_day": "Evenimente de o zi întreagă",
-      "default_alerts_updated": "Mementourile implicite au fost actualizate"
+      "default_alerts_updated": "Mementourile implicite au fost actualizate",
+      "delete_calendar": "Șterge calendarul"
     },
     "subscription": {
       "title": "Abonare la un calendar",
@@ -5806,8 +5821,6 @@
     "quick_task_due_remove": "Păstrați „{words}” în titlu",
     "rename_calendar": "Redenumire…",
     "rename_title": "Redenumiți calendarul",
-    "rename_confirm": "Redenumiți",
-    "rename_empty": "Introduceți un nume.",
     "edit_calendar": "Editare…",
     "default_alerts_open": "Mementouri implicite…",
     "share_open": "Partajare…",

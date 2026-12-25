@@ -16,17 +16,18 @@ import { TaskToolbar } from "@/components/calendar/task-toolbar";
 import { PluginTaskView } from "@/components/plugins/plugin-task-view";
 import { TASKS_LOAD_ERROR } from "@/stores/task-store";
 import { CalendarOwnersContext } from "@/hooks/use-reply-emails";
+import { questionAt } from "@/components/calendar/calendar-dialogs";
 import { CalendarSearchResults } from "@/components/calendar/calendar-search";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
 import { isTeamView } from "@/lib/team-availability";
 
 /** What a task's menu does, for the list and for the chips in the grids. */
-function taskMenuActions(page: CalendarPage): TaskMenuActions {
-  const { handleToggleTaskComplete, handleDeleteTaskWithUndo, handleSetTaskDue, handleMoveTask } = page.tasks;
+function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDeleteTask"]): TaskMenuActions {
+  const { handleToggleTaskComplete, handleSetTaskDue, handleMoveTask } = page.tasks;
   return {
     onSelectTask: page.openEditors.openEditTaskModal,
     onToggleComplete: handleToggleTaskComplete,
-    onDeleteTask: (task) => { void handleDeleteTaskWithUndo(task); },
+    onDeleteTask,
     onSetDue: handleSetTaskDue,
     moveLists: page.create.writableTaskCalendars,
     onMoveTask: handleMoveTask,
@@ -41,12 +42,14 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
   const placeMenu = useCalendarPlaceMenu(page, "tasks");
   const { writableTaskCalendars } = page.create;
   const { displayCalendars, pluginTaskView, listedTaskIds } = page.visible;
+  const { deleteAsk } = page.editors;
   const taskList = (
     <TaskListView
       tasks={taskStore.tasks}
       calendars={displayCalendars}
       filter={taskStore.filter}
-      {...taskMenuActions(page)}
+      {...taskMenuActions(page, page.tasks.askDeleteTaskInRow)}
+      asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4") } : null}
       onQuickCreate={(title, due) => {
         // Into the first task-only list, else the default calendar,
         // else the first the user may write to (pim-8).
@@ -199,7 +202,7 @@ export function CalendarView({ page }: { page: CalendarPage }) {
   const { tasksSurface, t, tSidebar } = page.shell;
   const { events, isLoading, isLoadingEvents, eventsLoadError, calendars } = page.data;
   const { normalizedViewMode } = page.mode;
-  const taskMenu = useTaskMenu(page.data.taskStore.tasks, taskMenuActions(page));
+  const taskMenu = useTaskMenu(page.data.taskStore.tasks, taskMenuActions(page, page.tasks.askDeleteTaskFromGrid));
   const { retryEventsLoad } = page.loading;
   const { accountOwners } = page.answers;
   // The calendars are loading: the view's grid in the skeleton's shapes,

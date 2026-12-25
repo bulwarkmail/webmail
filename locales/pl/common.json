@@ -598,8 +598,7 @@
     "moved_to_trash": "Przeniesiono do kosza",
     "moved_to": "Przeniesiono do {mailbox}",
     "moved_count_to": "{count, plural, one {Przeniesiono # wiadomość do {mailbox}} few {Przeniesiono # wiadomości do {mailbox}} many {Przeniesiono # wiadomości do {mailbox}} other {Przeniesiono # wiadomości do {mailbox}}}",
-    "new_folder_title": "Nowy folder",
-    "new_subfolder_title": "Nowy podfolder"
+    "new_folder_title": "Nowy folder"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {Zarchiwizowano # konwersację} few {Zarchiwizowano # konwersacje} many {Zarchiwizowano # konwersacji} other {Zarchiwizowano # konwersacji}}",
@@ -1560,7 +1559,8 @@
   },
   "confirm_dialog": {
     "confirm": "Potwierdź",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "cannot_undo": "Tej operacji nie można cofnąć."
   },
   "common": {
     "print": "Drukuj",
@@ -3050,8 +3050,6 @@
       "count_mode_all": "Nieprzeczytane i łącznie",
       "count_mode_none": "Bez licznika",
       "delete": "Usuń",
-      "delete_title": "Usunąć folder?",
-      "confirm_delete": "Czy na pewno chcesz usunąć „{name}”? Wiadomości w tym folderze zostaną przeniesione do Kosza.",
       "create": "Utwórz",
       "cancel": "Anuluj",
       "no_folders": "Brak niestandardowych folderów",
@@ -4394,9 +4392,6 @@
     "mute_account_notifications": "Wycisz powiadomienia tego konta",
     "unmute_account_notifications": "Włącz powiadomienia tego konta",
     "reset_folder_notifications": "Resetuj powiadomienia folderów",
-    "mark_all_confirm_title": "Oznacz wszystkie foldery jako przeczytane",
-    "mark_all_confirm_message": "Oznaczyć wszystkie nieprzeczytane wiadomości na koncie osobistym jako przeczytane?",
-    "empty_all_confirm_title": "Opróżnij kosz we wszystkich kontach",
     "empty_all_confirm_message": "Trwale usunąć {count, plural, one {wiadomość} few {wszystkie # wiadomości} many {wszystkie # wiadomości} other {wszystkie # wiadomości}} z kosza we wszystkich Twoich kontach? Nie można tego cofnąć.",
     "empty_all_confirm_shared": "Dotyczy to także kont udostępnionych {accounts}.",
     "empty_all_confirm_kept": "Kosz konta {accounts} zostaje bez zmian, bo nie możesz w nim usuwać.",
@@ -4405,9 +4400,7 @@
     "toast_error_empty_all": "Nie udało się opróżnić kosza",
     "delete_confirm_title": "Usuń folder",
     "delete_confirm_message": "Trwale usunąć folder \"{name}\"? Tej operacji nie można cofnąć.",
-    "prompt_new_subfolder": "Podaj nazwę nowego podfolderu.",
     "prompt_new_folder": "Podaj nazwę nowego folderu.",
-    "prompt_rename": "Podaj nową nazwę tego folderu.",
     "toast_marked_read_count": "Oznaczono {count, plural, one {1 wiadomość} other {# wiadomości}} jako przeczytane",
     "toast_already_read": "Brak nieprzeczytanych wiadomości",
     "toast_emptied": "Folder opróżniony",
@@ -4420,14 +4413,17 @@
     "toast_error_rename": "Nie udało się zmienić nazwy folderu",
     "toast_error_delete": "Nie udało się usunąć folderu",
     "toast_error_delete_has_children": "Folder zawiera podfoldery. Najpierw je usuń.",
-    "delete_with_contents_title": "Folder nie jest pusty",
     "delete_with_contents_message": "Folder „{name}” nadal zawiera {count, plural, one {1 wiadomość} few {# wiadomości} other {# wiadomości}}. Usunąć folder wraz ze wszystkimi wiadomościami? Tej operacji nie można cofnąć.",
     "delete_with_contents_confirm": "Usuń folder i wiadomości",
     "placeholder_folder_name": "Nazwa folderu",
     "create": "Utwórz",
     "rename_confirm": "Zmień nazwę",
     "hide_folder": "Ukryj na pasku bocznym",
-    "change_shared_account_icon": "Zmień ikonę lub obraz…"
+    "change_shared_account_icon": "Zmień ikonę lub obraz…",
+    "mark_all_confirm": "Oznaczyć wszystkie nieprzeczytane wiadomości na koncie osobistym jako przeczytane? Nie można tego cofnąć.",
+    "name_in": "Nowy folder w: {parent}",
+    "name_rename": "Nowa nazwa dla: {name}",
+    "name_taken": "Folder o tej nazwie już istnieje."
   },
   "mail_p2_folders": {
     "all_folders": "Wszystkie foldery",
@@ -5299,7 +5295,6 @@
       "status_summary": "{accepted} zaakceptowano, {pending} oczekuje",
       "invited_by": "Zaproszenie od {name}",
       "rsvp_label": "Twoja odpowiedź",
-      "cancel_notification": "Uczestnicy zostaną powiadomieni o odwołaniu",
       "limit_warning": "Ponad {max, plural, one {# uczestnika} few {# uczestników} many {# uczestników} other {# uczestnika}} łącznie z organizatorem: serwer może odmówić zapisania tego wydarzenia. Administrator może zwiększyć limit.",
       "count": "{count, plural, one {# uczestnik} other {# uczestników}}",
       "optional": "Opcjonalny",
@@ -5346,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Edytuj wydarzenie cykliczne",
-      "delete_title": "Usuń wydarzenie cykliczne",
       "delete_question": "Usunąć wydarzenie cykliczne?",
       "delete_this_message": "Zostanie usunięte tylko to wystąpienie \"{title}\". Tej operacji nie można cofnąć.",
       "delete_following_message": "Zostaną usunięte to i wszystkie następne wystąpienia \"{title}\". Tej operacji nie można cofnąć.",
@@ -5356,7 +5350,6 @@
       "this_and_future": "To i następne wydarzenia",
       "all_events": "Wszystkie wydarzenia",
       "edit_task_title": "Edytuj zadanie cykliczne",
-      "delete_task_question": "Usunąć zadanie cykliczne?",
       "task_description": "To jest zadanie cykliczne. Które zadania chcesz zmienić?",
       "this_task": "Tylko to zadanie",
       "this_and_future_tasks": "To i kolejne zadania",
@@ -5366,22 +5359,43 @@
       "delete": "Usuń",
       "rsvp_title": "Odpowiedz na wydarzenie cykliczne",
       "rsvp_description": "To jest wydarzenie cykliczne. Których wydarzeń dotyczy Twoja odpowiedź?",
-      "respond": "Odpowiedz"
+      "respond": "Odpowiedz",
+      "applies_to": "Zmiana dotyczy",
+      "short_this_event": "Tego wydarzenia",
+      "short_this_task": "Tego zadania",
+      "short_following_events": "Tego i następnych",
+      "short_following_tasks": "Tego i następnych",
+      "save_this_event": "Zapisz to wydarzenie",
+      "save_following_events": "Zapisz to i następne",
+      "save_all_events": "Zapisz wszystkie wydarzenia",
+      "save_this_task": "Zapisz to zadanie",
+      "save_following_tasks": "Zapisz to i następne",
+      "save_all_tasks": "Zapisz wszystkie zadania",
+      "event_repeats": "To wydarzenie się powtarza.",
+      "task_repeats": "To zadanie się powtarza.",
+      "delete_no_undo": "Usunięcia nie można cofnąć.",
+      "delete_this_event": "Usuń to wydarzenie",
+      "delete_following_events": "Usuń to i następne",
+      "delete_all_events": "Usuń wszystkie wydarzenia",
+      "delete_this_task": "Usuń to zadanie",
+      "delete_following_tasks": "Usuń to i następne",
+      "delete_all_tasks": "Usuń wszystkie zadania"
     },
     "discard": {
       "title": "Odrzucić zmiany?",
       "message": "Twoje zmiany nie zostały zapisane.",
       "keep": "Kontynuuj edycję",
-      "confirm": "Odrzuć"
+      "confirm": "Odrzuć",
+      "done": "Zmiany odrzucone"
     },
     "delete_dialog": {
       "event_title": "Usunąć wydarzenie?",
       "event_message": "\"{title}\" zostanie usunięte. Tej operacji nie można cofnąć.",
       "event_message_attendees": "\"{title}\" zostanie usunięte, a uczestnicy otrzymają odwołanie.",
-      "task_title": "Usunąć zadanie?",
       "task_message": "\"{title}\" zostanie usunięte. Tej operacji nie można cofnąć.",
       "subscription_title": "Anulować subskrypcję kalendarza?",
-      "confirm": "Usuń"
+      "confirm": "Usuń",
+      "others_cancellation": "{count, plural, one {Drugi uczestnik otrzyma odwołanie.} few {Pozostali {count} uczestnicy otrzymają odwołanie.} many {Pozostałych {count} uczestników otrzyma odwołanie.} other {Pozostałych {count} uczestników otrzyma odwołanie.}}"
     },
     "attachments": {
       "title": "Załączniki",
@@ -5646,7 +5660,8 @@
       "default_alerts_hint": "Nowe wydarzenia w tym kalendarzu otrzymują te przypomnienia, chyba że zostaną zmienione w wydarzeniu. Zmiana tutaj nie wpływa na istniejące wydarzenia. Przypomnienia e-mail wysyła serwer poczty.",
       "default_alerts_timed": "Wydarzenia z godziną",
       "default_alerts_all_day": "Wydarzenia całodniowe",
-      "default_alerts_updated": "Zaktualizowano domyślne przypomnienia"
+      "default_alerts_updated": "Zaktualizowano domyślne przypomnienia",
+      "delete_calendar": "Usuń kalendarz"
     },
     "subscription": {
       "title": "Subskrybuj kalendarz",
@@ -5806,8 +5821,6 @@
     "quick_task_due_remove": "Zostaw „{words}” w tytule",
     "rename_calendar": "Zmień nazwę…",
     "rename_title": "Zmień nazwę kalendarza",
-    "rename_confirm": "Zmień nazwę",
-    "rename_empty": "Wpisz nazwę.",
     "edit_calendar": "Edytuj…",
     "default_alerts_open": "Domyślne przypomnienia…",
     "share_open": "Udostępnij…",

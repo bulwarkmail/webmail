@@ -598,8 +598,7 @@
     "moved_to_trash": "Moved to Trash",
     "moved_to": "Moved to {mailbox}",
     "moved_count_to": "{count, plural, one {# email moved to {mailbox}} other {# emails moved to {mailbox}}}",
-    "new_folder_title": "New folder",
-    "new_subfolder_title": "New subfolder"
+    "new_folder_title": "New folder"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversation archived} other {# conversations archived}}",
@@ -1562,7 +1561,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "cannot_undo": "This can't be undone."
   },
   "common": {
     "print": "Print",
@@ -3059,8 +3059,6 @@
       "count_mode_all": "Unread and total",
       "count_mode_none": "No counter",
       "delete": "Delete",
-      "delete_title": "Delete folder?",
-      "confirm_delete": "Are you sure you want to delete \"{name}\"? Emails in this folder will be moved to Trash.",
       "create": "Create",
       "cancel": "Cancel",
       "no_folders": "No custom folders",
@@ -4396,9 +4394,6 @@
     "mute_account_notifications": "Mute notifications for this account",
     "unmute_account_notifications": "Unmute notifications for this account",
     "reset_folder_notifications": "Reset folder notification settings",
-    "mark_all_confirm_title": "Mark all folders as read",
-    "mark_all_confirm_message": "Mark every unread message in your personal account as read?",
-    "empty_all_confirm_title": "Empty trash for all accounts",
     "empty_all_confirm_message": "Delete {count, plural, one {the message} other {all # messages}} in the Trash of all your accounts forever? You can't undo this.",
     "empty_all_confirm_shared": "This includes the shared accounts {accounts}.",
     "empty_all_confirm_kept": "The Trash of {accounts} stays as it is, because you can't delete there.",
@@ -4407,9 +4402,7 @@
     "toast_error_empty_all": "Failed to empty trash",
     "delete_confirm_title": "Delete folder",
     "delete_confirm_message": "Permanently delete the folder \"{name}\"? This action cannot be undone.",
-    "prompt_new_subfolder": "Enter a name for the new subfolder.",
     "prompt_new_folder": "Enter a name for the new folder.",
-    "prompt_rename": "Enter a new name for this folder.",
     "placeholder_folder_name": "Folder name",
     "create": "Create",
     "rename_confirm": "Rename",
@@ -4425,11 +4418,14 @@
     "toast_error_rename": "Failed to rename folder",
     "toast_error_delete": "Failed to delete folder",
     "toast_error_delete_has_children": "Folder has subfolders. Remove them first.",
-    "delete_with_contents_title": "Folder is not empty",
     "delete_with_contents_message": "The folder \"{name}\" still contains {count, plural, one {1 message} other {# messages}}. Delete the folder and all of its messages? This cannot be undone.",
     "delete_with_contents_confirm": "Delete folder and messages",
     "hide_folder": "Hide from sidebar",
-    "change_shared_account_icon": "Change icon or image…"
+    "change_shared_account_icon": "Change icon or image…",
+    "mark_all_confirm": "Mark every unread message in your personal account as read? You can't undo this.",
+    "name_in": "New folder in {parent}",
+    "name_rename": "New name for {name}",
+    "name_taken": "There is already a folder with this name."
   },
   "mail_p2_folders": {
     "all_folders": "All folders",
@@ -5301,7 +5297,6 @@
       "status_summary": "{accepted} accepted, {pending} pending",
       "invited_by": "Invitation from {name}",
       "rsvp_label": "Your response",
-      "cancel_notification": "Participants will be notified of the cancellation",
       "limit_warning": "More than {max, plural, one {# participant} other {# participants}}, including the organizer: the server may refuse to save this event. An administrator can raise the limit.",
       "count": "{count, plural, one {# participant} other {# participants}}",
       "optional": "Optional",
@@ -5348,7 +5343,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Edit recurring event",
-      "delete_title": "Delete recurring event",
       "delete_question": "Delete recurring event?",
       "delete_this_message": "Only this occurrence of \"{title}\" will be deleted. This can't be undone.",
       "delete_following_message": "This and every later occurrence of \"{title}\" will be deleted. This can't be undone.",
@@ -5358,7 +5352,6 @@
       "this_and_future": "This and following events",
       "all_events": "All events",
       "edit_task_title": "Edit recurring task",
-      "delete_task_question": "Delete recurring task?",
       "task_description": "This is a recurring task. Which tasks would you like to modify?",
       "this_task": "This task only",
       "this_and_future_tasks": "This and following tasks",
@@ -5368,22 +5361,43 @@
       "delete": "Delete",
       "rsvp_title": "Respond to recurring event",
       "rsvp_description": "This is a recurring event. Which events does your response apply to?",
-      "respond": "Respond"
+      "respond": "Respond",
+      "applies_to": "Change applies to",
+      "short_this_event": "This event",
+      "short_this_task": "This task",
+      "short_following_events": "This and following",
+      "short_following_tasks": "This and following",
+      "save_this_event": "Save this event",
+      "save_following_events": "Save this and following",
+      "save_all_events": "Save all events",
+      "save_this_task": "Save this task",
+      "save_following_tasks": "Save this and following",
+      "save_all_tasks": "Save all tasks",
+      "event_repeats": "This event repeats.",
+      "task_repeats": "This task repeats.",
+      "delete_no_undo": "Deleting can't be undone.",
+      "delete_this_event": "Delete this event",
+      "delete_following_events": "Delete this and following",
+      "delete_all_events": "Delete all events",
+      "delete_this_task": "Delete this task",
+      "delete_following_tasks": "Delete this and following",
+      "delete_all_tasks": "Delete all tasks"
     },
     "discard": {
       "title": "Discard changes?",
       "message": "Your changes haven't been saved.",
       "keep": "Keep editing",
-      "confirm": "Discard"
+      "confirm": "Discard",
+      "done": "Changes discarded"
     },
     "delete_dialog": {
       "event_title": "Delete event?",
       "event_message": "\"{title}\" will be deleted. This can't be undone.",
       "event_message_attendees": "\"{title}\" will be deleted, and its participants will get a cancellation.",
-      "task_title": "Delete task?",
       "task_message": "\"{title}\" will be deleted. This can't be undone.",
       "subscription_title": "Unsubscribe from calendar?",
-      "confirm": "Delete"
+      "confirm": "Delete",
+      "others_cancellation": "{count, plural, one {The other participant gets a cancellation.} other {The {count} other participants get a cancellation.}}"
     },
     "attachments": {
       "title": "Attachments",
@@ -5677,7 +5691,8 @@
       "default_alerts_hint": "New events in this calendar get these reminders unless you change them in the event. Changing them here doesn't change existing events. Email reminders are sent by the mail server.",
       "default_alerts_timed": "Events with a time",
       "default_alerts_all_day": "All-day events",
-      "default_alerts_updated": "Default reminders updated"
+      "default_alerts_updated": "Default reminders updated",
+      "delete_calendar": "Delete calendar"
     },
     "subscription": {
       "title": "Subscribe to a calendar",
@@ -5808,8 +5823,6 @@
     "quick_task_due_remove": "Keep “{words}” in the title",
     "rename_calendar": "Rename…",
     "rename_title": "Rename calendar",
-    "rename_confirm": "Rename",
-    "rename_empty": "Enter a name.",
     "edit_calendar": "Edit…",
     "default_alerts_open": "Default reminders…",
     "share_open": "Share…",

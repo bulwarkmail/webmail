@@ -598,8 +598,7 @@
     "moved_to_trash": "Flytta til papirkorga",
     "moved_to": "Flytta til {mailbox}",
     "moved_count_to": "{count, plural, one {# e-post flytta til {mailbox}} other {# e-postar flytta til {mailbox}}}",
-    "new_folder_title": "Ny mappe",
-    "new_subfolder_title": "Ny undermappe"
+    "new_folder_title": "Ny mappe"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# samtale arkivert} other {# samtalar arkiverte}}",
@@ -1558,7 +1557,8 @@
   },
   "confirm_dialog": {
     "confirm": "Stadfest",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "cannot_undo": "Dette kan ikkje angrast."
   },
   "common": {
     "print": "Skriv ut",
@@ -3055,8 +3055,6 @@
       "count_mode_all": "Ulesne og totalt",
       "count_mode_none": "Ingen teljar",
       "delete": "Slett",
-      "delete_title": "Slette mappa?",
-      "confirm_delete": "Er du sikker på at du vil slette «{name}»? E-post i denne mappa vert flytta til papirkorga.",
       "create": "Opprett",
       "cancel": "Avbryt",
       "no_folders": "Ingen eigne mapper",
@@ -4392,9 +4390,6 @@
     "mute_account_notifications": "Demp varsel for denne kontoen",
     "unmute_account_notifications": "Slå på varsel igjen for denne kontoen",
     "reset_folder_notifications": "Tilbakestill varselinnstillingar for mappa",
-    "mark_all_confirm_title": "Merk alle mapper som lesne",
-    "mark_all_confirm_message": "Merke alle ulesne meldingar i den personlege kontoen din som lesne?",
-    "empty_all_confirm_title": "Tøm papirkorga for alle kontoar",
     "empty_all_confirm_message": "Slette {count, plural, one {meldinga} other {alle # meldingane}} i papirkorga til alle kontoane dine for alltid? Du kan ikkje angre dette.",
     "empty_all_confirm_shared": "Dette gjeld òg dei delte kontoane {accounts}.",
     "empty_all_confirm_kept": "Papirkorga i {accounts} blir som ho er, fordi du ikkje kan slette der.",
@@ -4403,9 +4398,7 @@
     "toast_error_empty_all": "Klarte ikkje tømme papirkorga",
     "delete_confirm_title": "Slett mappe",
     "delete_confirm_message": "Slette mappa «{name}» permanent? Denne handlinga kan ikkje angrast.",
-    "prompt_new_subfolder": "Skriv inn eit namn for den nye undermappa.",
     "prompt_new_folder": "Skriv inn eit namn for den nye mappa.",
-    "prompt_rename": "Skriv inn eit nytt namn for denne mappa.",
     "placeholder_folder_name": "Mappenamn",
     "create": "Opprett",
     "rename_confirm": "Gi nytt namn",
@@ -4421,11 +4414,14 @@
     "toast_error_rename": "Klarte ikkje gi mappa nytt namn",
     "toast_error_delete": "Klarte ikkje slette mappa",
     "toast_error_delete_has_children": "Mappa har undermapper. Fjern dei først.",
-    "delete_with_contents_title": "Mappa er ikkje tom",
     "delete_with_contents_message": "Mappa «{name}» inneheld framleis {count, plural, one {1 melding} other {# meldingar}}. Slette mappa og alle meldingane i ho? Dette kan ikkje angrast.",
     "delete_with_contents_confirm": "Slett mappa og meldingane",
     "hide_folder": "Gøym frå sidefeltet",
-    "change_shared_account_icon": "Endre ikon eller bilete…"
+    "change_shared_account_icon": "Endre ikon eller bilete…",
+    "mark_all_confirm": "Merke alle ulesne meldingar i den personlege kontoen din som lesne? Du kan ikkje angre dette.",
+    "name_in": "Ny mappe i {parent}",
+    "name_rename": "Nytt namn på {name}",
+    "name_taken": "Det finst alt ei mappe med dette namnet."
   },
   "mail_p2_folders": {
     "all_folders": "Alle mapper",
@@ -5297,7 +5293,6 @@
       "status_summary": "{accepted} har godteke, {pending} ventar",
       "invited_by": "Invitasjon frå {name}",
       "rsvp_label": "Svaret ditt",
-      "cancel_notification": "Deltakarane får beskjed om avlysinga",
       "limit_warning": "Fleire enn {max, plural, one {# deltakar} other {# deltakarar}}, medrekna arrangøren: tenaren kan nekte å lagre denne hendinga. Ein administrator kan auke grensa.",
       "count": "{count, plural, one {# deltakar} other {# deltakarar}}",
       "optional": "Valfri",
@@ -5344,7 +5339,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Rediger gjentakande hending",
-      "delete_title": "Slett gjentakande hending",
       "delete_question": "Slette gjentakande hending?",
       "delete_this_message": "Berre denne førekomsten av «{title}» vert sletta. Dette kan ikkje angrast.",
       "delete_following_message": "Denne og alle seinare førekomstar av «{title}» vert sletta. Dette kan ikkje angrast.",
@@ -5354,7 +5348,6 @@
       "this_and_future": "Denne og dei neste hendingane",
       "all_events": "Alle hendingar",
       "edit_task_title": "Rediger gjentakande oppgåve",
-      "delete_task_question": "Slette gjentakande oppgåve?",
       "task_description": "Dette er ei gjentakande oppgåve. Kva oppgåver vil du endre?",
       "this_task": "Berre denne oppgåva",
       "this_and_future_tasks": "Denne og følgjande oppgåver",
@@ -5364,22 +5357,43 @@
       "delete": "Slett",
       "rsvp_title": "Svar på gjentakande hending",
       "rsvp_description": "Dette er ei gjentakande hending. Kva for hendingar gjeld svaret ditt?",
-      "respond": "Svar"
+      "respond": "Svar",
+      "applies_to": "Endringa gjeld for",
+      "short_this_event": "Denne hendinga",
+      "short_this_task": "Denne oppgåva",
+      "short_following_events": "Denne og følgjande",
+      "short_following_tasks": "Denne og følgjande",
+      "save_this_event": "Lagre denne hendinga",
+      "save_following_events": "Lagre denne og følgjande",
+      "save_all_events": "Lagre alle hendingar",
+      "save_this_task": "Lagre denne oppgåva",
+      "save_following_tasks": "Lagre denne og følgjande",
+      "save_all_tasks": "Lagre alle oppgåver",
+      "event_repeats": "Denne hendinga gjentek seg.",
+      "task_repeats": "Denne oppgåva gjentek seg.",
+      "delete_no_undo": "Sletting kan ikkje angrast.",
+      "delete_this_event": "Slett denne hendinga",
+      "delete_following_events": "Slett denne og følgjande",
+      "delete_all_events": "Slett alle hendingar",
+      "delete_this_task": "Slett denne oppgåva",
+      "delete_following_tasks": "Slett denne og følgjande",
+      "delete_all_tasks": "Slett alle oppgåver"
     },
     "discard": {
       "title": "Forkaste endringar?",
       "message": "Endringane dine er ikkje lagra.",
       "keep": "Hald fram med redigeringa",
-      "confirm": "Forkast"
+      "confirm": "Forkast",
+      "done": "Endringar forkasta"
     },
     "delete_dialog": {
       "event_title": "Slette hendinga?",
       "event_message": "«{title}» vert sletta. Dette kan ikkje angrast.",
       "event_message_attendees": "«{title}» vert sletta, og deltakarane får ei avlysing.",
-      "task_title": "Slette oppgåva?",
       "task_message": "«{title}» vert sletta. Dette kan ikkje angrast.",
       "subscription_title": "Melde av frå kalenderen?",
-      "confirm": "Slett"
+      "confirm": "Slett",
+      "others_cancellation": "{count, plural, one {Den andre deltakaren får ei avlysing.} other {Dei {count} andre deltakarane får ei avlysing.}}"
     },
     "attachments": {
       "title": "Vedlegg",
@@ -5673,7 +5687,8 @@
       "default_alerts_hint": "Nye hendingar i denne kalenderen får desse påminningane med mindre du endrar dei i hendinga. Å endre dei her endrar ikkje eksisterande hendingar. E-postpåminningar vert sende av e-posttenaren.",
       "default_alerts_timed": "Hendingar med klokkeslett",
       "default_alerts_all_day": "Heildagshendingar",
-      "default_alerts_updated": "Standardpåminningar oppdaterte"
+      "default_alerts_updated": "Standardpåminningar oppdaterte",
+      "delete_calendar": "Slett kalender"
     },
     "subscription": {
       "title": "Abonner på ein kalender",
@@ -5804,8 +5819,6 @@
     "quick_task_due_remove": "Behald «{words}» i tittelen",
     "rename_calendar": "Gi nytt namn …",
     "rename_title": "Gi kalenderen nytt namn",
-    "rename_confirm": "Gi nytt namn",
-    "rename_empty": "Skriv inn eit namn.",
     "edit_calendar": "Rediger …",
     "default_alerts_open": "Standardpåminningar …",
     "share_open": "Del …",

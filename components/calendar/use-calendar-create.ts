@@ -30,7 +30,7 @@ export function useCalendarCreate(
   { setShowEventModal, setDefaultCalendarIdForCreate, setEditEvent, setDefaultModalDate,
     setDefaultModalEndDate, pendingPreview, quickDraft, setQuickDraft, setDefaultModalTitle,
     setModalStartsInEdit, setCopySource, setShowTaskModal, setEditTask }: ReturnType<typeof useCalendarEditors>,
-  { whenEditorsDiscarded, openCreateModal, openCreateTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
+  { whenEditorsDiscarded, inNewEditor, openCreateModal, openCreateTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
   { closeDetail }: ReturnType<typeof useCalendarDetails>,
   { handleSaveEvent }: ReturnType<typeof useCalendarSave>,
 ) {
@@ -48,29 +48,31 @@ export function useCalendarCreate(
 
   // A click or drag on empty grid space. On wide screens it opens the quick
   // editor at that spot; on phones the full editor, as before.
-  const handleGridCreate = useCallback((start: Date, end?: Date, allDay = false) => whenEditorsDiscarded(() => {
+  const handleGridCreate = useCallback((start: Date, end?: Date, allDay = false) => {
     if (isMobile) {
       openCreateModal(start, end, allDay);
       return;
     }
-    const finalEnd = end ?? (allDay ? start : endAfterEventLength(start, defaultEventLength));
-    // The account on screen's calendar, not the first account's (pim-p2-4).
-    const preferred = chosen?.isShared ? chosen : preferredTarget(writableCalendars, activeLocalAccountId, lastEventCalendarIds);
-    setShowEventModal(false);
-    setEditEvent(null);
-    setShowTaskModal(false);
-    setEditTask(null);
-    closeDetail();
-    setQuickDraft((prev) => ({
-      start,
-      end: finalEnd,
-      title: "",
-      allDay,
-      calendarId: prev && writableCalendars.some((c) => c.id === prev.calendarId)
-        ? prev.calendarId
-        : preferred?.id ?? "",
-    }));
-  }), [
+    whenEditorsDiscarded(() => {
+      const finalEnd = end ?? (allDay ? start : endAfterEventLength(start, defaultEventLength));
+      // The account on screen's calendar, not the first account's (pim-p2-4).
+      const preferred = chosen?.isShared ? chosen : preferredTarget(writableCalendars, activeLocalAccountId, lastEventCalendarIds);
+      setShowEventModal(false);
+      setEditEvent(null);
+      setShowTaskModal(false);
+      setEditTask(null);
+      closeDetail();
+      setQuickDraft((prev) => ({
+        start,
+        end: finalEnd,
+        title: "",
+        allDay,
+        calendarId: prev && writableCalendars.some((c) => c.id === prev.calendarId)
+          ? prev.calendarId
+          : preferred?.id ?? "",
+      }));
+    });
+  }, [
     isMobile, openCreateModal, writableCalendars, chosen, closeDetail, whenEditorsDiscarded,
     activeLocalAccountId, lastEventCalendarIds, defaultEventLength, setShowEventModal,
     setEditEvent, setShowTaskModal, setEditTask, setQuickDraft,
@@ -177,7 +179,7 @@ export function useCalendarCreate(
   // the same date and time, as in Google and Outlook. Nothing is saved until
   // Save, so a mistaken click leaves nothing behind (pim-p2-17). The copy goes
   // to the original's calendar when the user can write there.
-  const handleDuplicateEvent = useCallback((event: CalendarEvent) => whenEditorsDiscarded(() => {
+  const handleDuplicateEvent = useCallback((event: CalendarEvent) => inNewEditor(() => {
     const primary = getPrimaryCalendarId(event);
     const calendar = calendars.find((c) => c.id === primary);
     setDefaultCalendarIdForCreate(calendar && !calendar.isTasksOnly && canCreateEventsIn(calendar, isSubscriptionCalendar) ? calendar.id : undefined);
@@ -191,7 +193,7 @@ export function useCalendarCreate(
     setEditTask(null);
     setShowEventModal(true);
   }), [
-    calendars, isSubscriptionCalendar, whenEditorsDiscarded, setCopySource,
+    calendars, isSubscriptionCalendar, inNewEditor, setCopySource,
     setDefaultCalendarIdForCreate, setDefaultModalDate, setDefaultModalEndDate,
     setDefaultModalTitle, setEditEvent, setEditTask, setModalStartsInEdit, setShowEventModal,
     setShowTaskModal,

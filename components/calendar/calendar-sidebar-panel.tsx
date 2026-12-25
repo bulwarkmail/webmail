@@ -25,9 +25,8 @@ import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import { toast } from "@/stores/toast-store";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PromptDialog } from "@/components/ui/prompt-dialog";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useAskInPlace } from "@/components/ui/ask-in-place";
+import { InlineNameField } from "@/components/ui/inline-name-field";
 import { isTaskOverdue, taskListsOf } from "@/components/calendar/task-list-view";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { readableTextOn } from "@/lib/color-transform";
@@ -43,6 +42,7 @@ interface CalendarSidebarPanelProps {
   onResetColor?: (calendar: Calendar) => void;
   onShareCalendar?: (calendar: Calendar) => void;
   onCreateEvent?: (calendar: Calendar) => void;
+  /** Called once the user has said yes in the calendar's row, as for onDeleteCalendar. */
   onClearCalendar?: (calendar: Calendar) => void;
   onDeleteCalendar?: (calendar: Calendar) => void;
   onCreateCalendar?: () => void;
@@ -247,15 +247,41 @@ export function CalendarSidebarPanel({
     }
   };
 
-  const { dialogProps: confirmDialogProps, confirm: confirmAction } = useConfirmDialog();
+  // Clearing, deleting and unsubscribing ask in the calendar's own row (R3).
+  const ask = useAskInPlace();
+  const tConfirm = useTranslations('confirm_dialog');
+  const handleClear = async (cal: Calendar) => {
+    const ok = await ask.confirm({
+      at: cal.id,
+      title: tMgmt('clear_events'),
+      message: tMgmt('confirm_clear', { name: shownName.calendar(cal) }),
+      messageOnly: true,
+      confirmText: tMgmt('clear_events'),
+      variant: 'destructive',
+    });
+    if (ok) onClearCalendar?.(cal);
+  };
+  const handleDelete = async (cal: Calendar) => {
+    const ok = await ask.confirm({
+      at: cal.id,
+      title: tMgmt('delete'),
+      message: `${tMgmt('confirm_delete', { name: shownName.calendar(cal) })} ${tConfirm('cannot_undo')}`,
+      messageOnly: true,
+      confirmText: tMgmt('delete'),
+      variant: 'destructive',
+    });
+    if (ok) onDeleteCalendar?.(cal);
+  };
 
   // Removes the feed's calendar and its events: asked first (R3).
-  const handleUnsubscribe = async (subId: string) => {
+  const handleUnsubscribe = async (subId: string, cal: Calendar) => {
     if (!client) return;
     const sub = icalSubscriptions.find((s) => s.id === subId);
-    const ok = await confirmAction({
+    const ok = await ask.confirm({
+      at: cal.id,
       title: t('delete_dialog.subscription_title'),
       message: tSub('confirm_delete', { name: sub?.name ?? '' }),
+      messageOnly: true,
       confirmText: tSub('unsubscribe'),
       variant: 'destructive',
     });
@@ -268,13 +294,14 @@ export function CalendarSidebarPanel({
     }
   };
 
+  /** Resolves with what to show under the name when it couldn't be saved. */
   const handleRename = async (cal: Calendar, name: string) => {
-    if (!client || !name || name === cal.name) return;
+    if (!client) return;
     try {
       await updateCalendar(client, cal.id, { name });
       toast.success(tMgmt('calendar_updated'));
     } catch {
-      toast.error(tMgmt('error_update'));
+      return tMgmt('error_update');
     }
   };
 
@@ -343,81 +370,101 @@ export function CalendarSidebarPanel({
     // A company calendar can only be shown or hidden: no menu.
     const hasMenu = cal.isCompany ? false : isSubscriptionCalendar(cal.id) ? !!client && !!getSubscriptionForCalendar(cal) : true;
 
+    if (renaming?.id === cal.id) {
+      return (
+        <InlineNameField
+          key={cal.id}
+          label={tUx('rename_title')}
+          defaultValue={cal.name}
+          placeholder={tMgmt('name_placeholder')}
+          onSave={(name) => handleRename(cal, name)}
+          onClose={() => setRenaming(null)}
+          returnFocusTo={() => document.querySelector<HTMLElement>(`[data-calendar-id="${CSS.escape(cal.id)}"]`)}
+          icon={<span className="block h-3.5 w-3.5 rounded-sm" style={{ backgroundColor: color }} />}
+          indent="1.25rem"
+          testId="calendar-rename"
+        />
+      );
+    }
+
     return (
-      <div key={cal.id} className="relative group/cal">
-        <button
-          onClick={onToggle}
-          onContextMenu={hasMenu ? (e) => openContextMenu(e, cal) : undefined}
-          {...(hasMenu ? {
-            onTouchStart: (e: React.TouchEvent<HTMLButtonElement>) => { pressedRef.current = { calendar: cal, element: e.currentTarget }; longPress.onTouchStart(e); },
-            onTouchMove: longPress.onTouchMove,
-            onTouchEnd: longPress.onTouchEnd,
-            onTouchCancel: longPress.onTouchCancel,
-          } : {})}
-          role="checkbox"
-          aria-checked={isVisible}
-          data-testid={asTaskList ? "task-list-item" : "calendar-item"}
-          data-calendar-name={cal.name}
-          data-account={cal.accountName ?? ''}
-          data-visible={isVisible}
-          className={cn(
-            "flex items-center gap-2 w-full ps-5 pe-3 min-h-8 pointer-coarse:min-h-11 text-sm text-foreground transition-colors duration-150",
-            "hover:bg-muted",
-            hasMenu && "pe-11"
-          )}
-          style={{ paddingBlock: 'var(--density-sidebar-py, 4px)' }}
-        >
-          {/* A checkbox filled in the calendar colour, empty when hidden. */}
-          <span
+      <div key={cal.id}>{ask.place(cal.id, (
+        <div className="relative group/cal">
+          <button
+            onClick={onToggle}
+            onContextMenu={hasMenu ? (e) => openContextMenu(e, cal) : undefined}
+            {...(hasMenu ? {
+              onTouchStart: (e: React.TouchEvent<HTMLButtonElement>) => { pressedRef.current = { calendar: cal, element: e.currentTarget }; longPress.onTouchStart(e); },
+              onTouchMove: longPress.onTouchMove,
+              onTouchEnd: longPress.onTouchEnd,
+              onTouchCancel: longPress.onTouchCancel,
+            } : {})}
+            role="checkbox"
+            aria-checked={isVisible}
+            data-testid={asTaskList ? "task-list-item" : "calendar-item"}
+            data-calendar-id={cal.id}
+            data-calendar-name={cal.name}
+            data-account={cal.accountName ?? ''}
+            data-visible={isVisible}
             className={cn(
-              "w-3.5 h-3.5 rounded-sm border-2 flex-shrink-0 flex items-center justify-center transition-colors",
-              !isVisible && "border-muted-foreground/40 bg-transparent"
+              "flex items-center gap-2 w-full ps-5 pe-3 min-h-8 pointer-coarse:min-h-11 text-sm text-foreground transition-colors duration-150",
+              "hover:bg-muted",
+              hasMenu && "pe-11"
             )}
-            style={isVisible ? { backgroundColor: color, borderColor: color, color: readableTextOn(color) } : undefined}
-            aria-hidden="true"
+            style={{ paddingBlock: 'var(--density-sidebar-py, 4px)' }}
           >
-            {isVisible && <Check className="w-2.5 h-2.5" stroke={3.5} />}
-          </span>
-          <span className={cn("truncate", !isVisible && "text-muted-foreground")} title={shownName.calendar(cal)}>
-            {shownName.calendar(cal)}
-          </span>
-          {isSubscriptionCalendar(cal.id) && (
-            <>
-              <Rss className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-              {refreshingSubId === getSubscriptionForCalendar(cal)?.id && (
-                <RefreshCw className="w-3 h-3 text-muted-foreground flex-shrink-0 animate-spin [animation-direction:reverse]" />
+            {/* A checkbox filled in the calendar colour, empty when hidden. */}
+            <span
+              className={cn(
+                "w-3.5 h-3.5 rounded-sm border-2 flex-shrink-0 flex items-center justify-center transition-colors",
+                !isVisible && "border-muted-foreground/40 bg-transparent"
               )}
-            </>
-          )}
-          {cal.id === BIRTHDAY_CALENDAR_ID && (
-            <Cake className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          )}
-          {!cal.isShared && Object.keys(cal.shareWith || {}).length > 0 && (() => {
-            const label = sharedWithLabel(cal);
-            return (
-              <span className="flex-shrink-0 flex items-center" title={label} data-testid="calendar-shared-indicator">
-                <Share className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
-                <span className="sr-only">{label}</span>
-              </span>
-            );
-          })()}
-        </button>
-        {hasMenu && (
-          <IconButton
-            onClick={(e) => openContextMenuFrom(e.currentTarget, cal, "end")}
-            aria-haspopup="menu"
-            className={cn(
-              "absolute end-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-opacity",
-              // Hover shows it; keyboard focus and touch screens always do (R7).
-              "opacity-0 group-hover/cal:opacity-100 group-focus-within/cal:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
-              contextMenu.isOpen && contextMenu.data?.id === cal.id && "opacity-100"
+              style={isVisible ? { backgroundColor: color, borderColor: color, color: readableTextOn(color) } : undefined}
+              aria-hidden="true"
+            >
+              {isVisible && <Check className="w-2.5 h-2.5" stroke={3.5} />}
+            </span>
+            <span className={cn("truncate", !isVisible && "text-muted-foreground")} title={shownName.calendar(cal)}>
+              {shownName.calendar(cal)}
+            </span>
+            {isSubscriptionCalendar(cal.id) && (
+              <>
+                <Rss className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+                {refreshingSubId === getSubscriptionForCalendar(cal)?.id && (
+                  <RefreshCw className="w-3 h-3 text-muted-foreground flex-shrink-0 animate-spin [animation-direction:reverse]" />
+                )}
+              </>
             )}
-            label={t('calendar_options', { name: shownName.calendar(cal) })}
-          >
-            <MoreVertical />
-          </IconButton>
-        )}
-      </div>
+            {cal.id === BIRTHDAY_CALENDAR_ID && (
+              <Cake className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+            )}
+            {!cal.isShared && Object.keys(cal.shareWith || {}).length > 0 && (() => {
+              const label = sharedWithLabel(cal);
+              return (
+                <span className="flex-shrink-0 flex items-center" title={label} data-testid="calendar-shared-indicator">
+                  <Share className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
+                  <span className="sr-only">{label}</span>
+                </span>
+              );
+            })()}
+          </button>
+          {hasMenu && (
+            <IconButton
+              onClick={(e) => openContextMenuFrom(e.currentTarget, cal, "end")}
+              aria-haspopup="menu"
+              className={cn(
+                "absolute end-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-opacity",
+                // Hover shows it; keyboard focus and touch screens always do (R7).
+                "opacity-0 group-hover/cal:opacity-100 group-focus-within/cal:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+                contextMenu.isOpen && contextMenu.data?.id === cal.id && "opacity-100"
+              )}
+              label={t('calendar_options', { name: shownName.calendar(cal) })}
+            >
+              <MoreVertical />
+            </IconButton>
+          )}
+        </div>
+      ), "px-5")}</div>
     );
   };
 
@@ -444,7 +491,7 @@ export function CalendarSidebarPanel({
           <ContextMenuItem
             icon={Trash2}
             label={tSub('unsubscribe')}
-            onClick={() => { closeContextMenu(); handleUnsubscribe(sub.id); }}
+            onClick={() => { closeContextMenu(); handleUnsubscribe(sub.id, cal); }}
             destructive
           />
           {sub.lastRefreshed && (
@@ -540,14 +587,14 @@ export function CalendarSidebarPanel({
             label={tUx('clear_all_events')}
             destructive
             testId="calendar-clear-all"
-            onClick={() => { closeContextMenu(); onClearCalendar(cal); }}
+            onClick={() => { closeContextMenu(); void handleClear(cal); }}
           />
         )}
         {canDelete && (
           <ContextMenuItem
             icon={Trash2}
             label={tUx('delete_calendar')}
-            onClick={() => { closeContextMenu(); onDeleteCalendar(cal); }}
+            onClick={() => { closeContextMenu(); void handleDelete(cal); }}
             destructive
           />
         )}
@@ -724,17 +771,7 @@ export function CalendarSidebarPanel({
       {!inTasksView && taskLists.length > 0 && <div className="mt-3">{renderTaskListsSection()}</div>}
 
       {renderCalendarMenu()}
-      <ConfirmDialog {...confirmDialogProps} />
-      <PromptDialog
-        isOpen={!!renaming}
-        onClose={() => setRenaming(null)}
-        onSubmit={(name) => { const cal = renaming; setRenaming(null); if (cal) void handleRename(cal, name.trim()); }}
-        title={tUx('rename_title')}
-        placeholder={tMgmt('name_placeholder')}
-        defaultValue={renaming?.name ?? ''}
-        confirmText={tUx('rename_confirm')}
-        validate={(value) => (value.trim() ? null : tUx('rename_empty'))}
-      />
+      {ask.fallback}
     </div>
   );
 }

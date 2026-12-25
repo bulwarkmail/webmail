@@ -598,8 +598,7 @@
     "moved_to_trash": "Хогийн сав руу зөөсөн",
     "moved_to": "{mailbox} руу зөөсөн",
     "moved_count_to": "{count, plural, one {# имэйлийг {mailbox} руу зөөсөн} other {# имэйлийг {mailbox} руу зөөсөн}}",
-    "new_folder_title": "Шинэ хавтас",
-    "new_subfolder_title": "Шинэ дэд хавтас"
+    "new_folder_title": "Шинэ хавтас"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# харилцан яриаг архивласан} other {# харилцан яриаг архивласан}}",
@@ -1555,7 +1554,8 @@
   },
   "confirm_dialog": {
     "confirm": "Баталгаажуулах",
-    "cancel": "Цуцлах"
+    "cancel": "Цуцлах",
+    "cannot_undo": "Үүнийг буцаах боломжгүй."
   },
   "common": {
     "print": "Хэвлэх",
@@ -3052,8 +3052,6 @@
       "count_mode_all": "Уншаагүй ба нийт",
       "count_mode_none": "Тоолуургүй",
       "delete": "Устгах",
-      "delete_title": "Хавтсыг устгах уу?",
-      "confirm_delete": "Та \"{name}\"-г устгахдаа итгэлтэй байна уу? Энэ хавтсанд байгаа имэйлийг Хогийн сав руу зөөх болно.",
       "create": "Үүсгэх",
       "cancel": "Цуцлах",
       "no_folders": "Захиалгат хавтас байхгүй",
@@ -4389,9 +4387,6 @@
     "mute_account_notifications": "Энэ бүртгэлийн мэдэгдлийг хаах",
     "unmute_account_notifications": "Энэ бүртгэлийн мэдэгдлийг нээх",
     "reset_folder_notifications": "Хавтасны мэдэгдлийн тохиргоог сэргээх",
-    "mark_all_confirm_title": "Бүх хавтсыг уншсан гэж тэмдэглэх",
-    "mark_all_confirm_message": "Хувийн бүртгэлийнхээ уншаагүй мессеж бүрийг уншсан гэж тэмдэглэх үү?",
-    "empty_all_confirm_title": "Бүх бүртгэлийн хогийн савыг хоослох",
     "empty_all_confirm_message": "Таны бүх бүртгэлийн хогийн саван дахь {count, plural, one {захидлыг} other {бүх # захидлыг}} бүрмөсөн устгах уу? Буцаах боломжгүй.",
     "empty_all_confirm_shared": "Үүнд хуваалцсан бүртгэлүүд {accounts} мөн орно.",
     "empty_all_confirm_kept": "{accounts}-ийн хогийн сав хэвээр үлдэнэ, учир нь та тэнд устгах эрхгүй.",
@@ -4400,9 +4395,7 @@
     "toast_error_empty_all": "Хогийн савыг хоослож чадсангүй",
     "delete_confirm_title": "Хавтас устгах",
     "delete_confirm_message": "\"{name}\" хавтсыг бүрмөсөн устгах уу? Энэ үйлдлийг буцаах боломжгүй.",
-    "prompt_new_subfolder": "Шинэ дэд хавтасны нэрийг оруулна уу.",
     "prompt_new_folder": "Шинэ хавтсын нэрийг оруулна уу.",
-    "prompt_rename": "Энэ хавтсанд шинэ нэр оруулна уу.",
     "placeholder_folder_name": "Хавтасны нэр",
     "create": "Бүтээх",
     "rename_confirm": "Нэрээ өөрчлөх",
@@ -4418,11 +4411,14 @@
     "toast_error_rename": "Хавтсын нэрийг өөрчилж чадсангүй",
     "toast_error_delete": "Хавтсыг устгаж чадсангүй",
     "toast_error_delete_has_children": "Хавтас дэд хавтастай байна. Эхлээд тэдгээрийг устгана уу.",
-    "delete_with_contents_title": "Хавтас хоосон биш байна",
     "delete_with_contents_message": "\"{name}\" хавтсанд одоо ч {count} зурвас байна. Хавтас болон бүх зурвасыг устгах уу? Үүнийг буцаах боломжгүй.",
     "delete_with_contents_confirm": "Хавтас болон зурвасыг устгах",
     "hide_folder": "Хажуугийн самбараас нуух",
-    "change_shared_account_icon": "Дүрс эсвэл зураг солих…"
+    "change_shared_account_icon": "Дүрс эсвэл зураг солих…",
+    "mark_all_confirm": "Хувийн бүртгэлийнхээ уншаагүй мессеж бүрийг уншсан гэж тэмдэглэх үү? Буцаах боломжгүй.",
+    "name_in": "{parent} доторх шинэ хавтас",
+    "name_rename": "{name}-н шинэ нэр",
+    "name_taken": "Ийм нэртэй хавтас аль хэдийн байна."
   },
   "mail_p2_folders": {
     "all_folders": "Бүх хавтас",
@@ -5294,7 +5290,6 @@
       "status_summary": "{accepted} зөвшөөрсөн, {pending} хүлээгдэж байна",
       "invited_by": "{name}",
       "rsvp_label": "Таны хариулт",
-      "cancel_notification": "Оролцогчдод цуцлагдсан тухай мэдэгдэх болно",
       "limit_warning": "Зохион байгуулагчийг оролцуулаад {max, plural, other {#}}-аас олон оролцогч: сервер энэ үйл явдлыг хадгалахаас татгалзаж магадгүй. Администратор хязгаарыг нэмэгдүүлэх боломжтой.",
       "count": "{count, plural, one {# оролцогч} other {# оролцогч}}",
       "optional": "Сонголтот",
@@ -5341,7 +5336,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Давтах үйл явдлыг засах",
-      "delete_title": "Дахин давтагдах үйл явдлыг устгах",
       "delete_question": "Давтагдах арга хэмжээг устгах уу?",
       "delete_this_message": "\"{title}\"-ийн зөвхөн энэ удаагийнх устгагдана. Үүнийг буцаах боломжгүй.",
       "delete_following_message": "\"{title}\"-ийн энэ болон дараагийн бүх удаагийнх устгагдана. Үүнийг буцаах боломжгүй.",
@@ -5351,7 +5345,6 @@
       "this_and_future": "Энэ болон дараах үйл явдлууд",
       "all_events": "Бүх арга хэмжээ",
       "edit_task_title": "Давтагдах даалгавар засах",
-      "delete_task_question": "Давтагдах даалгаврыг устгах уу?",
       "task_description": "Энэ нь давтагдах даалгавар байна. Аль даалгавруудыг өөрчлөх вэ?",
       "this_task": "Зөвхөн энэ даалгавар",
       "this_and_future_tasks": "Энэ болон дараагийн даалгаврууд",
@@ -5361,22 +5354,43 @@
       "delete": "Устгах",
       "rsvp_title": "Давтагдах үйл явдалд хариулах",
       "rsvp_description": "Энэ бол давтагдах үйл явдал. Таны хариу аль үйл явдлуудад хамаарах вэ?",
-      "respond": "Хариулах"
+      "respond": "Хариулах",
+      "applies_to": "Өөрчлөлт хамаарах нь",
+      "short_this_event": "Энэ үйл явдал",
+      "short_this_task": "Энэ даалгавар",
+      "short_following_events": "Энэ ба дараагийнх",
+      "short_following_tasks": "Энэ ба дараагийнх",
+      "save_this_event": "Энэ үйл явдлыг хадгалах",
+      "save_following_events": "Энэ ба дараагийнхыг хадгалах",
+      "save_all_events": "Бүх үйл явдлыг хадгалах",
+      "save_this_task": "Энэ даалгаврыг хадгалах",
+      "save_following_tasks": "Энэ ба дараагийнхыг хадгалах",
+      "save_all_tasks": "Бүх даалгаврыг хадгалах",
+      "event_repeats": "Энэ үйл явдал давтагдана.",
+      "task_repeats": "Энэ даалгавар давтагдана.",
+      "delete_no_undo": "Устгасныг буцаах боломжгүй.",
+      "delete_this_event": "Энэ үйл явдлыг устгах",
+      "delete_following_events": "Энэ ба дараагийнхыг устгах",
+      "delete_all_events": "Бүх үйл явдлыг устгах",
+      "delete_this_task": "Энэ даалгаврыг устгах",
+      "delete_following_tasks": "Энэ ба дараагийнхыг устгах",
+      "delete_all_tasks": "Бүх даалгаврыг устгах"
     },
     "discard": {
       "title": "Өөрчлөлтүүдийг хаях уу?",
       "message": "Таны өөрчлөлтүүд хадгалагдаагүй байна.",
       "keep": "Үргэлжлүүлэн засах",
-      "confirm": "Хаях"
+      "confirm": "Хаях",
+      "done": "Өөрчлөлтүүдийг хаясан"
     },
     "delete_dialog": {
       "event_title": "Арга хэмжээг устгах уу?",
       "event_message": "\"{title}\" устгагдана. Үүнийг буцаах боломжгүй.",
       "event_message_attendees": "\"{title}\" устгагдаж, оролцогчид цуцлалтын мэдэгдэл авна.",
-      "task_title": "Даалгаврыг устгах уу?",
       "task_message": "\"{title}\" устгагдана. Үүнийг буцаах боломжгүй.",
       "subscription_title": "Хуанлийн бүртгэлийг цуцлах уу?",
-      "confirm": "Устгах"
+      "confirm": "Устгах",
+      "others_cancellation": "{count, plural, one {Нөгөө оролцогч цуцлалтын мэдэгдэл авна.} other {Бусад {count} оролцогч цуцлалтын мэдэгдэл авна.}}"
     },
     "attachments": {
       "title": "Хавсралт",
@@ -5670,7 +5684,8 @@
       "default_alerts_hint": "Энэ хуанлийн шинэ үйл явдлууд үйл явдал дотор нь өөрчлөхгүй бол эдгээр сануулгыг авна. Энд өөрчлөх нь одоо байгаа үйл явдлуудад нөлөөлөхгүй. Имэйл сануулгыг мэйл сервер илгээнэ.",
       "default_alerts_timed": "Цагтай үйл явдлууд",
       "default_alerts_all_day": "Бүтэн өдрийн үйл явдлууд",
-      "default_alerts_updated": "Өгөгдмөл сануулгууд шинэчлэгдлээ"
+      "default_alerts_updated": "Өгөгдмөл сануулгууд шинэчлэгдлээ",
+      "delete_calendar": "Хуанли устгах"
     },
     "subscription": {
       "title": "Хуанлид бүртгүүлэх",
@@ -5801,8 +5816,6 @@
     "quick_task_due_remove": "“{words}”-г гарчигт үлдээх",
     "rename_calendar": "Нэр солих…",
     "rename_title": "Хуанлийн нэр солих",
-    "rename_confirm": "Нэр солих",
-    "rename_empty": "Нэр оруулна уу.",
     "edit_calendar": "Засах…",
     "default_alerts_open": "Өгөгдмөл сануулгууд…",
     "share_open": "Хуваалцах…",

@@ -598,8 +598,7 @@
     "moved_to_trash": "ゴミ箱に移動しました",
     "moved_to": "{mailbox}に移動しました",
     "moved_count_to": "{count, plural, other {#件のメールを{mailbox}に移動しました}}",
-    "new_folder_title": "新しいフォルダー",
-    "new_subfolder_title": "新しいサブフォルダー"
+    "new_folder_title": "新しいフォルダー"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {#件の会話をアーカイブしました}}",
@@ -1560,7 +1559,8 @@
   },
   "confirm_dialog": {
     "confirm": "確認",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "cannot_undo": "この操作は元に戻せません。"
   },
   "common": {
     "print": "印刷",
@@ -3050,8 +3050,6 @@
       "count_mode_all": "未読と合計",
       "count_mode_none": "カウンターなし",
       "delete": "削除",
-      "delete_title": "フォルダーを削除しますか?",
-      "confirm_delete": "「{name}」を削除してもよろしいですか？このフォルダー内のメールはゴミ箱に移動されます。",
       "create": "作成",
       "cancel": "キャンセル",
       "no_folders": "カスタムフォルダーはありません",
@@ -4394,9 +4392,6 @@
     "mute_account_notifications": "このアカウントの通知をミュート",
     "unmute_account_notifications": "このアカウントの通知のミュートを解除",
     "reset_folder_notifications": "フォルダーの通知設定をリセット",
-    "mark_all_confirm_title": "すべてのフォルダーを既読にする",
-    "mark_all_confirm_message": "個人アカウントのすべての未読メッセージを既読にしますか？",
-    "empty_all_confirm_title": "すべてのアカウントのゴミ箱を空にする",
     "empty_all_confirm_message": "すべてのアカウントのゴミ箱にある{count, plural, other {# 件のメッセージ}}をすべて完全に削除しますか？元に戻せません。",
     "empty_all_confirm_shared": "共有アカウント {accounts} も対象です。",
     "empty_all_confirm_kept": "{accounts} のゴミ箱は削除の権限がないため、そのまま残ります。",
@@ -4405,9 +4400,7 @@
     "toast_error_empty_all": "ゴミ箱を空にできませんでした",
     "delete_confirm_title": "フォルダーを削除",
     "delete_confirm_message": "フォルダー \"{name}\" を完全に削除しますか？この操作は元に戻せません。",
-    "prompt_new_subfolder": "新しいサブフォルダーの名前を入力してください。",
     "prompt_new_folder": "新しいフォルダーの名前を入力してください。",
-    "prompt_rename": "このフォルダーの新しい名前を入力してください。",
     "toast_marked_read_count": "{count, plural, one {1件のメッセージ} other {#件のメッセージ}}を既読にしました",
     "toast_already_read": "未読メッセージはありません",
     "toast_emptied": "フォルダーを空にしました",
@@ -4420,14 +4413,17 @@
     "toast_error_rename": "フォルダー名を変更できませんでした",
     "toast_error_delete": "フォルダーを削除できませんでした",
     "toast_error_delete_has_children": "フォルダーにサブフォルダーがあります。先に削除してください。",
-    "delete_with_contents_title": "フォルダーが空ではありません",
     "delete_with_contents_message": "フォルダー「{name}」にはまだ {count} 件のメッセージがあります。フォルダーとすべてのメッセージを削除しますか？この操作は元に戻せません。",
     "delete_with_contents_confirm": "フォルダーとメッセージを削除",
     "placeholder_folder_name": "フォルダー名",
     "create": "作成",
     "rename_confirm": "名前を変更",
     "hide_folder": "サイドバーから非表示",
-    "change_shared_account_icon": "アイコンまたは画像を変更…"
+    "change_shared_account_icon": "アイコンまたは画像を変更…",
+    "mark_all_confirm": "個人アカウントのすべての未読メッセージを既読にしますか？元に戻せません。",
+    "name_in": "{parent} の新しいフォルダー",
+    "name_rename": "{name} の新しい名前",
+    "name_taken": "この名前のフォルダーは既にあります。"
   },
   "mail_p2_folders": {
     "all_folders": "すべてのフォルダー",
@@ -5299,7 +5295,6 @@
       "status_summary": "{accepted}人承諾、{pending}人保留",
       "invited_by": "{name}からの招待",
       "rsvp_label": "あなたの返答",
-      "cancel_notification": "キャンセルの通知が参加者に送信されます",
       "limit_warning": "参加者が主催者を含めて{max, plural, other {#人}}を超えています。サーバーがこの予定の保存を拒否する可能性があります。管理者が上限を引き上げることができます。",
       "count": "{count}人の参加者",
       "optional": "任意",
@@ -5346,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "繰り返しイベントを編集",
-      "delete_title": "繰り返しイベントを削除",
       "delete_question": "繰り返しの予定を削除しますか？",
       "delete_this_message": "「{title}」のこの回だけを削除します。元に戻すことはできません。",
       "delete_following_message": "「{title}」のこの回以降をすべて削除します。元に戻すことはできません。",
@@ -5356,7 +5350,6 @@
       "this_and_future": "これ以降のすべてのイベント",
       "all_events": "すべてのイベント",
       "edit_task_title": "定期タスクを編集",
-      "delete_task_question": "定期タスクを削除しますか？",
       "task_description": "これは定期タスクです。どのタスクを変更しますか？",
       "this_task": "このタスクのみ",
       "this_and_future_tasks": "これ以降のタスク",
@@ -5366,22 +5359,43 @@
       "delete": "削除",
       "rsvp_title": "繰り返しイベントに返信",
       "rsvp_description": "これは繰り返しイベントです。どのイベントに返信しますか？",
-      "respond": "返信"
+      "respond": "返信",
+      "applies_to": "変更の適用先",
+      "short_this_event": "このイベント",
+      "short_this_task": "このタスク",
+      "short_following_events": "これ以降",
+      "short_following_tasks": "これ以降",
+      "save_this_event": "このイベントを保存",
+      "save_following_events": "これ以降を保存",
+      "save_all_events": "すべてのイベントを保存",
+      "save_this_task": "このタスクを保存",
+      "save_following_tasks": "これ以降を保存",
+      "save_all_tasks": "すべてのタスクを保存",
+      "event_repeats": "このイベントは繰り返されます。",
+      "task_repeats": "このタスクは繰り返されます。",
+      "delete_no_undo": "削除は元に戻せません。",
+      "delete_this_event": "このイベントを削除",
+      "delete_following_events": "これ以降を削除",
+      "delete_all_events": "すべてのイベントを削除",
+      "delete_this_task": "このタスクを削除",
+      "delete_following_tasks": "これ以降を削除",
+      "delete_all_tasks": "すべてのタスクを削除"
     },
     "discard": {
       "title": "変更を破棄しますか？",
       "message": "変更はまだ保存されていません。",
       "keep": "編集を続ける",
-      "confirm": "破棄"
+      "confirm": "破棄",
+      "done": "変更を破棄しました"
     },
     "delete_dialog": {
       "event_title": "予定を削除しますか？",
       "event_message": "「{title}」を削除します。元に戻すことはできません。",
       "event_message_attendees": "「{title}」を削除し、参加者にキャンセルを通知します。",
-      "task_title": "タスクを削除しますか？",
       "task_message": "「{title}」を削除します。元に戻すことはできません。",
       "subscription_title": "カレンダーの購読を解除しますか？",
-      "confirm": "削除"
+      "confirm": "削除",
+      "others_cancellation": "{count, plural, other {他の参加者{count}人にキャンセルが通知されます。}}"
     },
     "attachments": {
       "title": "添付ファイル",
@@ -5646,7 +5660,8 @@
       "default_alerts_hint": "このカレンダーの新しい予定には、予定内で変更しない限りこれらのリマインダーが設定されます。ここで変更しても既存の予定は変わりません。メールのリマインダーはメールサーバーから送信されます。",
       "default_alerts_timed": "時刻のある予定",
       "default_alerts_all_day": "終日の予定",
-      "default_alerts_updated": "デフォルトのリマインダーを更新しました"
+      "default_alerts_updated": "デフォルトのリマインダーを更新しました",
+      "delete_calendar": "カレンダーを削除"
     },
     "subscription": {
       "title": "カレンダーを購読",
@@ -5806,8 +5821,6 @@
     "quick_task_due_remove": "「{words}」をタイトルに残す",
     "rename_calendar": "名前を変更…",
     "rename_title": "カレンダーの名前を変更",
-    "rename_confirm": "名前を変更",
-    "rename_empty": "名前を入力してください。",
     "edit_calendar": "編集…",
     "default_alerts_open": "デフォルトのリマインダー…",
     "share_open": "共有…",

@@ -598,8 +598,7 @@
     "moved_to_trash": "已移至垃圾桶",
     "moved_to": "已移至 {mailbox}",
     "moved_count_to": "{count, plural, other {已將 # 封郵件移至 {mailbox}}}",
-    "new_folder_title": "新增信件匣",
-    "new_subfolder_title": "新增子信件匣"
+    "new_folder_title": "新增信件匣"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {已封存 # 個對話串}}",
@@ -1559,7 +1558,8 @@
   },
   "confirm_dialog": {
     "confirm": "確認",
-    "cancel": "取消"
+    "cancel": "取消",
+    "cannot_undo": "此動作無法復原。"
   },
   "common": {
     "print": "列印",
@@ -3056,8 +3056,6 @@
       "count_mode_all": "未讀與總數",
       "count_mode_none": "不顯示計數",
       "delete": "刪除",
-      "delete_title": "刪除信件匣?",
-      "confirm_delete": "您確定要刪除「{name}」嗎？此信件匣中的郵件將移至垃圾桶。",
       "create": "建立",
       "cancel": "取消",
       "no_folders": "尚無自訂信件匣",
@@ -4393,9 +4391,6 @@
     "mute_account_notifications": "靜音此帳號的通知",
     "unmute_account_notifications": "取消靜音此帳號的通知",
     "reset_folder_notifications": "重設資料夾通知設定",
-    "mark_all_confirm_title": "將所有信件匣標示為已讀",
-    "mark_all_confirm_message": "要將您個人帳號中的所有未讀郵件標示為已讀嗎？",
-    "empty_all_confirm_title": "清空所有帳號的垃圾桶",
     "empty_all_confirm_message": "要永久刪除你所有帳號垃圾桶中的{count, plural, other {全部 # 封郵件}}嗎？此動作無法復原。",
     "empty_all_confirm_shared": "這也包括共用帳號 {accounts}。",
     "empty_all_confirm_kept": "{accounts} 的垃圾桶保持不變，因為你無權在那裡刪除。",
@@ -4404,9 +4399,7 @@
     "toast_error_empty_all": "清空垃圾桶失敗",
     "delete_confirm_title": "刪除信件匣",
     "delete_confirm_message": "要永久刪除信件匣「{name}」嗎？此動作無法復原。",
-    "prompt_new_subfolder": "請輸入新子信件匣的名稱。",
     "prompt_new_folder": "請輸入新信件匣的名稱。",
-    "prompt_rename": "請輸入此信件匣的新名稱。",
     "placeholder_folder_name": "信件匣名稱",
     "create": "建立",
     "rename_confirm": "重新命名",
@@ -4422,11 +4415,14 @@
     "toast_error_rename": "無法重新命名信件匣",
     "toast_error_delete": "無法刪除信件匣",
     "toast_error_delete_has_children": "信件匣內有子信件匣，請先移除。",
-    "delete_with_contents_title": "資料夾不是空的",
     "delete_with_contents_message": "資料夾「{name}」中仍有 {count} 封郵件。要刪除該資料夾及其所有郵件嗎？此操作無法復原。",
     "delete_with_contents_confirm": "刪除資料夾和郵件",
     "hide_folder": "從側邊欄隱藏",
-    "change_shared_account_icon": "變更圖示或圖片…"
+    "change_shared_account_icon": "變更圖示或圖片…",
+    "mark_all_confirm": "要將您個人帳號中的所有未讀郵件標示為已讀嗎？此動作無法復原。",
+    "name_in": "{parent} 中的新信件匣",
+    "name_rename": "{name} 的新名稱",
+    "name_taken": "已有同名的信件匣。"
   },
   "mail_p2_folders": {
     "all_folders": "所有信件匣",
@@ -5298,7 +5294,6 @@
       "status_summary": "{accepted} 已接受，{pending} 待處理",
       "invited_by": "來自 {name} 的邀請",
       "rsvp_label": "您的回覆",
-      "cancel_notification": "參與者將收到取消通知",
       "limit_warning": "參與者（含主辦人）超過 {max, plural, other {# 位}}：伺服器可能會拒絕儲存此活動。管理員可以提高此限制。",
       "count": "{count, plural, one {# 位參與者} other {# 位參與者}}",
       "optional": "選擇性",
@@ -5345,7 +5340,6 @@
     },
     "recurrence_scope": {
       "edit_title": "編輯重複活動",
-      "delete_title": "刪除重複活動",
       "delete_question": "要刪除重複活動嗎？",
       "delete_this_message": "僅刪除「{title}」的這一次，且無法復原。",
       "delete_following_message": "將刪除「{title}」的這一次及之後的所有重複，且無法復原。",
@@ -5355,7 +5349,6 @@
       "this_and_future": "本次及後續活動",
       "all_events": "所有活動",
       "edit_task_title": "編輯重複工作",
-      "delete_task_question": "刪除重複工作？",
       "task_description": "這是一個重複工作。您想修改哪些工作？",
       "this_task": "僅此工作",
       "this_and_future_tasks": "此工作及後續工作",
@@ -5365,22 +5358,43 @@
       "delete": "刪除",
       "rsvp_title": "回覆重複活動",
       "rsvp_description": "這是重複活動。您的回覆適用於哪些活動？",
-      "respond": "回覆"
+      "respond": "回覆",
+      "applies_to": "變更套用至",
+      "short_this_event": "本次活動",
+      "short_this_task": "此工作",
+      "short_following_events": "本次及後續",
+      "short_following_tasks": "此工作及後續",
+      "save_this_event": "儲存本次活動",
+      "save_following_events": "儲存本次及後續",
+      "save_all_events": "儲存所有活動",
+      "save_this_task": "儲存此工作",
+      "save_following_tasks": "儲存此工作及後續",
+      "save_all_tasks": "儲存所有工作",
+      "event_repeats": "這是重複活動。",
+      "task_repeats": "這是重複工作。",
+      "delete_no_undo": "刪除後無法復原。",
+      "delete_this_event": "刪除本次活動",
+      "delete_following_events": "刪除本次及後續",
+      "delete_all_events": "刪除所有活動",
+      "delete_this_task": "刪除此工作",
+      "delete_following_tasks": "刪除此工作及後續",
+      "delete_all_tasks": "刪除所有工作"
     },
     "discard": {
       "title": "要捨棄變更嗎？",
       "message": "你的變更尚未儲存。",
       "keep": "繼續編輯",
-      "confirm": "捨棄"
+      "confirm": "捨棄",
+      "done": "已捨棄變更"
     },
     "delete_dialog": {
       "event_title": "要刪除活動嗎？",
       "event_message": "「{title}」將被刪除，且無法復原。",
       "event_message_attendees": "「{title}」將被刪除，參與者會收到取消通知。",
-      "task_title": "要刪除任務嗎？",
       "task_message": "「{title}」將被刪除，且無法復原。",
       "subscription_title": "要取消訂閱行事曆嗎？",
-      "confirm": "刪除"
+      "confirm": "刪除",
+      "others_cancellation": "{count, plural, other {其他 {count} 位參與者會收到取消通知。}}"
     },
     "attachments": {
       "title": "附件",
@@ -5674,7 +5688,8 @@
       "default_alerts_hint": "此行事曆中的新活動會套用這些提醒，除非在活動中變更。在此變更不會影響現有活動。電子郵件提醒由郵件伺服器寄送。",
       "default_alerts_timed": "有指定時間的活動",
       "default_alerts_all_day": "全天活動",
-      "default_alerts_updated": "預設提醒已更新"
+      "default_alerts_updated": "預設提醒已更新",
+      "delete_calendar": "刪除行事曆"
     },
     "subscription": {
       "title": "訂閱行事曆",
@@ -5805,8 +5820,6 @@
     "quick_task_due_remove": "在標題中保留「{words}」",
     "rename_calendar": "重新命名…",
     "rename_title": "重新命名行事曆",
-    "rename_confirm": "重新命名",
-    "rename_empty": "請輸入名稱。",
     "edit_calendar": "編輯…",
     "default_alerts_open": "預設提醒…",
     "share_open": "分享…",

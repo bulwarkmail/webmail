@@ -598,8 +598,7 @@
     "moved_to_trash": "Flyttet til papirkurven",
     "moved_to": "Flyttet til {mailbox}",
     "moved_count_to": "{count, plural, one {# e-post flyttet til {mailbox}} other {# e-poster flyttet til {mailbox}}}",
-    "new_folder_title": "Ny mappe",
-    "new_subfolder_title": "Ny undermappe"
+    "new_folder_title": "Ny mappe"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# samtale arkivert} other {# samtaler arkivert}}",
@@ -1557,7 +1556,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bekreft",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "cannot_undo": "Dette kan ikke angres."
   },
   "common": {
     "print": "Skriv ut",
@@ -3054,8 +3054,6 @@
       "count_mode_all": "Uleste og totalt",
       "count_mode_none": "Ingen teller",
       "delete": "Slett",
-      "delete_title": "Slette mappen?",
-      "confirm_delete": "Er du sikker på at du vil slette «{name}»? E-postene i denne mappen flyttes til papirkurven.",
       "create": "Opprett",
       "cancel": "Avbryt",
       "no_folders": "Ingen egendefinerte mapper",
@@ -4391,9 +4389,6 @@
     "mute_account_notifications": "Demp varsler for denne kontoen",
     "unmute_account_notifications": "Slå på varsler for denne kontoen",
     "reset_folder_notifications": "Tilbakestill varsler for mapper",
-    "mark_all_confirm_title": "Merk alle mapper som lest",
-    "mark_all_confirm_message": "Vil du merke alle uleste meldinger på den personlige kontoen din som lest?",
-    "empty_all_confirm_title": "Tøm papirkurv for alle kontoer",
     "empty_all_confirm_message": "Slette {count, plural, one {meldingen} other {alle # meldingene}} i papirkurven på alle kontoene dine for godt? Dette kan ikke angres.",
     "empty_all_confirm_shared": "Dette gjelder også de delte kontoene {accounts}.",
     "empty_all_confirm_kept": "Papirkurven i {accounts} blir som den er, fordi du ikke kan slette der.",
@@ -4402,9 +4397,7 @@
     "toast_error_empty_all": "Kunne ikke tømme papirkurven",
     "delete_confirm_title": "Slett mappe",
     "delete_confirm_message": "Vil du slette mappen «{name}» permanent? Denne handlingen kan ikke angres.",
-    "prompt_new_subfolder": "Skriv inn et navn for den nye undermappen.",
     "prompt_new_folder": "Skriv inn et navn for den nye mappen.",
-    "prompt_rename": "Skriv inn et nytt navn for denne mappen.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opprett",
     "rename_confirm": "Gi nytt navn",
@@ -4420,11 +4413,14 @@
     "toast_error_rename": "Kunne ikke gi nytt navn til mappen",
     "toast_error_delete": "Kunne ikke slette mappen",
     "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_title": "Mappen er ikke tom",
     "delete_with_contents_message": "Mappen «{name}» inneholder fortsatt {count, plural, one {1 melding} other {# meldinger}}. Slette mappen og alle meldingene i den? Dette kan ikke angres.",
     "delete_with_contents_confirm": "Slett mappe og meldinger",
     "hide_folder": "Skjul fra sidepanelet",
-    "change_shared_account_icon": "Endre ikon eller bilde…"
+    "change_shared_account_icon": "Endre ikon eller bilde…",
+    "mark_all_confirm": "Vil du merke alle uleste meldinger på den personlige kontoen din som lest? Dette kan ikke angres.",
+    "name_in": "Ny mappe i {parent}",
+    "name_rename": "Nytt navn på {name}",
+    "name_taken": "Det finnes allerede en mappe med dette navnet."
   },
   "mail_p2_folders": {
     "all_folders": "Alle mapper",
@@ -5296,7 +5292,6 @@
       "status_summary": "{accepted} har godtatt, {pending} har ikke svart",
       "invited_by": "Invitasjon fra {name}",
       "rsvp_label": "Ditt svar",
-      "cancel_notification": "Deltakerne blir varslet om avlysningen",
       "limit_warning": "Mer enn {max, plural, one {# deltaker} other {# deltakere}}, arrangøren medregnet: serveren kan nekte å lagre denne hendelsen. En administrator kan øke grensen.",
       "count": "{count, plural, one {# deltaker} other {# deltakere}}",
       "optional": "Valgfri",
@@ -5343,7 +5338,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Rediger gjentakende hendelse",
-      "delete_title": "Slett gjentakende hendelse",
       "delete_question": "Vil du slette den gjentakende hendelsen?",
       "delete_this_message": "Bare denne forekomsten av «{title}» blir slettet. Dette kan ikke angres.",
       "delete_following_message": "Denne og alle senere forekomster av «{title}» blir slettet. Dette kan ikke angres.",
@@ -5353,7 +5347,6 @@
       "this_and_future": "Dette og følgende hendelser",
       "all_events": "Alle hendelser",
       "edit_task_title": "Rediger gjentakende oppgave",
-      "delete_task_question": "Slette gjentakende oppgave?",
       "task_description": "Dette er en gjentakende oppgave. Hvilke oppgaver vil du endre?",
       "this_task": "Kun denne oppgaven",
       "this_and_future_tasks": "Denne og følgende oppgaver",
@@ -5363,22 +5356,43 @@
       "delete": "Slett",
       "rsvp_title": "Svar på gjentakende hendelse",
       "rsvp_description": "Dette er en gjentakende hendelse. Hvilke hendelser gjelder svaret ditt for?",
-      "respond": "Svar"
+      "respond": "Svar",
+      "applies_to": "Endringen gjelder for",
+      "short_this_event": "Denne hendelsen",
+      "short_this_task": "Denne oppgaven",
+      "short_following_events": "Denne og følgende",
+      "short_following_tasks": "Denne og følgende",
+      "save_this_event": "Lagre denne hendelsen",
+      "save_following_events": "Lagre denne og følgende",
+      "save_all_events": "Lagre alle hendelser",
+      "save_this_task": "Lagre denne oppgaven",
+      "save_following_tasks": "Lagre denne og følgende",
+      "save_all_tasks": "Lagre alle oppgaver",
+      "event_repeats": "Denne hendelsen gjentas.",
+      "task_repeats": "Denne oppgaven gjentas.",
+      "delete_no_undo": "Sletting kan ikke angres.",
+      "delete_this_event": "Slett denne hendelsen",
+      "delete_following_events": "Slett denne og følgende",
+      "delete_all_events": "Slett alle hendelser",
+      "delete_this_task": "Slett denne oppgaven",
+      "delete_following_tasks": "Slett denne og følgende",
+      "delete_all_tasks": "Slett alle oppgaver"
     },
     "discard": {
       "title": "Vil du forkaste endringene?",
       "message": "Endringene dine er ikke lagret.",
       "keep": "Fortsett å redigere",
-      "confirm": "Forkast"
+      "confirm": "Forkast",
+      "done": "Endringer forkastet"
     },
     "delete_dialog": {
       "event_title": "Vil du slette hendelsen?",
       "event_message": "«{title}» blir slettet. Dette kan ikke angres.",
       "event_message_attendees": "«{title}» blir slettet, og deltakerne får en avlysning.",
-      "task_title": "Vil du slette oppgaven?",
       "task_message": "«{title}» blir slettet. Dette kan ikke angres.",
       "subscription_title": "Vil du fjerne abonnementet på kalenderen?",
-      "confirm": "Slett"
+      "confirm": "Slett",
+      "others_cancellation": "{count, plural, one {Den andre deltakeren får en avlysning.} other {De {count} andre deltakerne får en avlysning.}}"
     },
     "attachments": {
       "title": "Vedlegg",
@@ -5672,7 +5686,8 @@
       "default_alerts_hint": "Nye hendelser i denne kalenderen får disse påminnelsene, med mindre de endres i hendelsen. Endringer her påvirker ikke eksisterende hendelser. Påminnelser på e-post sendes av e-postserveren.",
       "default_alerts_timed": "Hendelser med klokkeslett",
       "default_alerts_all_day": "Heldagshendelser",
-      "default_alerts_updated": "Standardpåminnelser oppdatert"
+      "default_alerts_updated": "Standardpåminnelser oppdatert",
+      "delete_calendar": "Slett kalender"
     },
     "subscription": {
       "title": "Abonner på en kalender",
@@ -5803,8 +5818,6 @@
     "quick_task_due_remove": "Behold «{words}» i tittelen",
     "rename_calendar": "Gi nytt navn…",
     "rename_title": "Gi kalenderen nytt navn",
-    "rename_confirm": "Gi nytt navn",
-    "rename_empty": "Skriv inn et navn.",
     "edit_calendar": "Rediger…",
     "default_alerts_open": "Standardpåminnelser…",
     "share_open": "Del…",

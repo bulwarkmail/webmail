@@ -598,8 +598,7 @@
     "moved_to_trash": "Movido para a lixeira",
     "moved_to": "Movido para {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail movido para {mailbox}} other {# e-mails movidos para {mailbox}}}",
-    "new_folder_title": "Nova pasta",
-    "new_subfolder_title": "Nova subpasta"
+    "new_folder_title": "Nova pasta"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversa arquivada} other {# conversas arquivadas}}",
@@ -1563,7 +1562,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "cannot_undo": "Esta ação não pode ser desfeita."
   },
   "common": {
     "print": "Imprimir",
@@ -3053,8 +3053,6 @@
       "count_mode_all": "Não lidas e total",
       "count_mode_none": "Sem contador",
       "delete": "Excluir",
-      "delete_title": "Excluir a pasta?",
-      "confirm_delete": "Tem certeza de que deseja excluir \"{name}\"? Os e-mails nesta pasta serão movidos para a Lixeira.",
       "create": "Criar",
       "cancel": "Cancelar",
       "no_folders": "Sem pastas personalizadas",
@@ -4397,9 +4395,6 @@
     "mute_account_notifications": "Silenciar notificações desta conta",
     "unmute_account_notifications": "Reativar notificações desta conta",
     "reset_folder_notifications": "Redefinir notificações das pastas",
-    "mark_all_confirm_title": "Marcar todas as pastas como lidas",
-    "mark_all_confirm_message": "Marcar todas as mensagens não lidas da sua conta pessoal como lidas?",
-    "empty_all_confirm_title": "Esvaziar a lixeira de todas as contas",
     "empty_all_confirm_message": "Excluir permanentemente {count, plural, one {a mensagem} other {as # mensagens}} da Lixeira de todas as suas contas? Não é possível desfazer.",
     "empty_all_confirm_shared": "Isso inclui as contas compartilhadas {accounts}.",
     "empty_all_confirm_kept": "A Lixeira de {accounts} fica como está, porque você não pode excluir lá.",
@@ -4408,9 +4403,7 @@
     "toast_error_empty_all": "Falha ao esvaziar a lixeira",
     "delete_confirm_title": "Excluir pasta",
     "delete_confirm_message": "Excluir permanentemente a pasta \"{name}\"? Esta ação não pode ser desfeita.",
-    "prompt_new_subfolder": "Digite um nome para a nova subpasta.",
     "prompt_new_folder": "Digite um nome para a nova pasta.",
-    "prompt_rename": "Digite um novo nome para esta pasta.",
     "toast_marked_read_count": "{count, plural, one {1 mensagem marcada como lida} other {# mensagens marcadas como lidas}}",
     "toast_already_read": "Nenhuma mensagem não lida",
     "toast_emptied": "Pasta esvaziada",
@@ -4423,14 +4416,17 @@
     "toast_error_rename": "Falha ao renomear a pasta",
     "toast_error_delete": "Falha ao excluir a pasta",
     "toast_error_delete_has_children": "A pasta contém subpastas. Remova-as primeiro.",
-    "delete_with_contents_title": "A pasta não está vazia",
     "delete_with_contents_message": "A pasta \"{name}\" ainda contém {count, plural, one {1 mensagem} other {# mensagens}}. Excluir a pasta e todas as suas mensagens? Esta ação não pode ser desfeita.",
     "delete_with_contents_confirm": "Excluir pasta e mensagens",
     "placeholder_folder_name": "Nome da pasta",
     "create": "Criar",
     "rename_confirm": "Renomear",
     "hide_folder": "Ocultar da barra lateral",
-    "change_shared_account_icon": "Alterar ícone ou imagem…"
+    "change_shared_account_icon": "Alterar ícone ou imagem…",
+    "mark_all_confirm": "Marcar todas as mensagens não lidas da sua conta pessoal como lidas? Não é possível desfazer.",
+    "name_in": "Nova pasta em {parent}",
+    "name_rename": "Novo nome para {name}",
+    "name_taken": "Já existe uma pasta com este nome."
   },
   "mail_p2_folders": {
     "all_folders": "Todas as pastas",
@@ -5302,7 +5298,6 @@
       "status_summary": "{accepted} aceito(s), {pending} pendente(s)",
       "invited_by": "Convite de {name}",
       "rsvp_label": "Sua resposta",
-      "cancel_notification": "Os participantes serão notificados do cancelamento",
       "limit_warning": "Mais de {max, plural, one {# participante} other {# participantes}}, incluindo o organizador: o servidor pode se recusar a salvar este evento. Um administrador pode aumentar o limite.",
       "count": "{count, plural, one {# participante} other {# participantes}}",
       "optional": "Opcional",
@@ -5349,7 +5344,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Editar evento recorrente",
-      "delete_title": "Excluir evento recorrente",
       "delete_question": "Excluir evento recorrente?",
       "delete_this_message": "Somente esta ocorrência de \"{title}\" será excluída. Isso não pode ser desfeito.",
       "delete_following_message": "Esta e todas as ocorrências seguintes de \"{title}\" serão excluídas. Isso não pode ser desfeito.",
@@ -5359,7 +5353,6 @@
       "this_and_future": "Este evento e os seguintes",
       "all_events": "Todos os eventos",
       "edit_task_title": "Editar tarefa recorrente",
-      "delete_task_question": "Excluir tarefa recorrente?",
       "task_description": "Esta é uma tarefa recorrente. Quais tarefas você deseja modificar?",
       "this_task": "Apenas esta tarefa",
       "this_and_future_tasks": "Esta e as tarefas seguintes",
@@ -5369,22 +5362,43 @@
       "delete": "Excluir",
       "rsvp_title": "Responder a evento recorrente",
       "rsvp_description": "Este é um evento recorrente. A quais eventos sua resposta se aplica?",
-      "respond": "Responder"
+      "respond": "Responder",
+      "applies_to": "A alteração se aplica a",
+      "short_this_event": "Este evento",
+      "short_this_task": "Esta tarefa",
+      "short_following_events": "Este e os seguintes",
+      "short_following_tasks": "Esta e as seguintes",
+      "save_this_event": "Salvar este evento",
+      "save_following_events": "Salvar este e os seguintes",
+      "save_all_events": "Salvar todos os eventos",
+      "save_this_task": "Salvar esta tarefa",
+      "save_following_tasks": "Salvar esta e as seguintes",
+      "save_all_tasks": "Salvar todas as tarefas",
+      "event_repeats": "Este evento se repete.",
+      "task_repeats": "Esta tarefa se repete.",
+      "delete_no_undo": "A exclusão não pode ser desfeita.",
+      "delete_this_event": "Excluir este evento",
+      "delete_following_events": "Excluir este e os seguintes",
+      "delete_all_events": "Excluir todos os eventos",
+      "delete_this_task": "Excluir esta tarefa",
+      "delete_following_tasks": "Excluir esta e as seguintes",
+      "delete_all_tasks": "Excluir todas as tarefas"
     },
     "discard": {
       "title": "Descartar alterações?",
       "message": "Suas alterações não foram salvas.",
       "keep": "Continuar editando",
-      "confirm": "Descartar"
+      "confirm": "Descartar",
+      "done": "Alterações descartadas"
     },
     "delete_dialog": {
       "event_title": "Excluir evento?",
       "event_message": "\"{title}\" será excluído. Isso não pode ser desfeito.",
       "event_message_attendees": "\"{title}\" será excluído e os participantes receberão um cancelamento.",
-      "task_title": "Excluir tarefa?",
       "task_message": "\"{title}\" será excluída. Isso não pode ser desfeito.",
       "subscription_title": "Cancelar assinatura do calendário?",
-      "confirm": "Excluir"
+      "confirm": "Excluir",
+      "others_cancellation": "{count, plural, one {O outro participante recebe um cancelamento.} other {Os outros {count} participantes recebem um cancelamento.}}"
     },
     "attachments": {
       "title": "Anexos",
@@ -5675,7 +5689,8 @@
       "default_alerts_hint": "Novos eventos neste calendário recebem esses lembretes, a menos que sejam alterados no evento. Alterá-los aqui não muda os eventos existentes. Os lembretes por e-mail são enviados pelo servidor de e-mail.",
       "default_alerts_timed": "Eventos com horário",
       "default_alerts_all_day": "Eventos de dia inteiro",
-      "default_alerts_updated": "Lembretes padrão atualizados"
+      "default_alerts_updated": "Lembretes padrão atualizados",
+      "delete_calendar": "Excluir calendário"
     },
     "subscription": {
       "title": "Assinar um calendário",
@@ -5809,8 +5824,6 @@
     "quick_task_due_remove": "Manter “{words}” no título",
     "rename_calendar": "Renomear…",
     "rename_title": "Renomear calendário",
-    "rename_confirm": "Renomear",
-    "rename_empty": "Digite um nome.",
     "edit_calendar": "Editar…",
     "default_alerts_open": "Lembretes padrão…",
     "share_open": "Compartilhar…",

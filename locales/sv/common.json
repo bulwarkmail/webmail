@@ -598,8 +598,7 @@
     "moved_to_trash": "Flyttat till papperskorgen",
     "moved_to": "Flyttat till {mailbox}",
     "moved_count_to": "{count, plural, one {# e-postmeddelande flyttat till {mailbox}} other {# e-postmeddelanden flyttade till {mailbox}}}",
-    "new_folder_title": "Ny mapp",
-    "new_subfolder_title": "Ny undermapp"
+    "new_folder_title": "Ny mapp"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konversation arkiverad} other {# konversationer arkiverade}}",
@@ -1565,7 +1564,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bekräfta",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "cannot_undo": "Det går inte att ångra."
   },
   "common": {
     "print": "Skriv ut",
@@ -3062,8 +3062,6 @@
       "count_mode_all": "Olästa och totalt",
       "count_mode_none": "Ingen räknare",
       "delete": "Ta bort",
-      "delete_title": "Ta bort mappen?",
-      "confirm_delete": "Är du säker på att du vill ta bort ”{name}”? E-post i mappen flyttas till papperskorgen.",
       "create": "Skapa",
       "cancel": "Avbryt",
       "no_folders": "Inga egna mappar",
@@ -4399,9 +4397,6 @@
     "mute_account_notifications": "Stäng av aviseringar för det här kontot",
     "unmute_account_notifications": "Slå på aviseringar för det här kontot",
     "reset_folder_notifications": "Återställ mappens aviseringsinställningar",
-    "mark_all_confirm_title": "Markera alla mappar som lästa",
-    "mark_all_confirm_message": "Markera alla olästa meddelanden i ditt personliga konto som lästa?",
-    "empty_all_confirm_title": "Töm papperskorgen för alla konton",
     "empty_all_confirm_message": "Ta bort {count, plural, one {meddelandet} other {alla # meddelanden}} i papperskorgen för alla dina konton permanent? Det går inte att ångra.",
     "empty_all_confirm_shared": "Detta omfattar de delade kontona {accounts}.",
     "empty_all_confirm_kept": "Papperskorgen för {accounts} lämnas orörd, eftersom du inte kan ta bort där.",
@@ -4410,9 +4405,7 @@
     "toast_error_empty_all": "Det gick inte att tömma papperskorgen",
     "delete_confirm_title": "Ta bort mapp",
     "delete_confirm_message": "Ta bort mappen ”{name}” permanent? Åtgärden kan inte ångras.",
-    "prompt_new_subfolder": "Ange ett namn för den nya undermappen.",
     "prompt_new_folder": "Ange ett namn för den nya mappen.",
-    "prompt_rename": "Ange ett nytt namn för mappen.",
     "placeholder_folder_name": "Mappnamn",
     "create": "Skapa",
     "rename_confirm": "Byt namn",
@@ -4428,11 +4421,14 @@
     "toast_error_rename": "Det gick inte att byta namn på mappen",
     "toast_error_delete": "Det gick inte att ta bort mappen",
     "toast_error_delete_has_children": "Mappen har undermappar. Ta bort dem först.",
-    "delete_with_contents_title": "Mappen är inte tom",
     "delete_with_contents_message": "Mappen ”{name}” innehåller fortfarande {count, plural, one {1 meddelande} other {# meddelanden}}. Ta bort mappen och alla dess meddelanden? Det går inte att ångra.",
     "delete_with_contents_confirm": "Ta bort mapp och meddelanden",
     "hide_folder": "Dölj i sidopanelen",
-    "change_shared_account_icon": "Ändra ikon eller bild…"
+    "change_shared_account_icon": "Ändra ikon eller bild…",
+    "mark_all_confirm": "Markera alla olästa meddelanden i ditt personliga konto som lästa? Det går inte att ångra.",
+    "name_in": "Ny mapp i {parent}",
+    "name_rename": "Nytt namn på {name}",
+    "name_taken": "Det finns redan en mapp med det namnet."
   },
   "mail_p2_folders": {
     "all_folders": "Alla mappar",
@@ -5304,7 +5300,6 @@
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",
       "rsvp_label": "Ditt svar",
-      "cancel_notification": "Deltagarna aviseras om att händelsen ställs in",
       "limit_warning": "Fler än {max, plural, one {# deltagare} other {# deltagare}}, inklusive organisatören: servern kan vägra att spara händelsen. En administratör kan höja gränsen.",
       "count": "{count, plural, one {# deltagare} other {# deltagare}}",
       "optional": "Valfri",
@@ -5351,7 +5346,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Redigera återkommande händelse",
-      "delete_title": "Ta bort återkommande händelse",
       "delete_question": "Ta bort återkommande händelse?",
       "delete_this_message": "Endast den här förekomsten av ”{title}” tas bort. Det går inte att ångra.",
       "delete_following_message": "Den här och alla senare förekomster av ”{title}” tas bort. Det går inte att ångra.",
@@ -5361,7 +5355,6 @@
       "this_and_future": "Den här och följande händelser",
       "all_events": "Alla händelser",
       "edit_task_title": "Redigera återkommande uppgift",
-      "delete_task_question": "Ta bort återkommande uppgift?",
       "task_description": "Detta är en återkommande uppgift. Vilka uppgifter vill du ändra?",
       "this_task": "Endast denna uppgift",
       "this_and_future_tasks": "Denna och efterföljande uppgifter",
@@ -5371,22 +5364,43 @@
       "delete": "Ta bort",
       "rsvp_title": "Svara på återkommande händelse",
       "rsvp_description": "Det här är en återkommande händelse. Vilka händelser gäller ditt svar?",
-      "respond": "Svara"
+      "respond": "Svara",
+      "applies_to": "Ändringen gäller",
+      "short_this_event": "Den här händelsen",
+      "short_this_task": "Den här uppgiften",
+      "short_following_events": "Den här och följande",
+      "short_following_tasks": "Den här och följande",
+      "save_this_event": "Spara den här händelsen",
+      "save_following_events": "Spara den här och följande",
+      "save_all_events": "Spara alla händelser",
+      "save_this_task": "Spara den här uppgiften",
+      "save_following_tasks": "Spara den här och följande",
+      "save_all_tasks": "Spara alla uppgifter",
+      "event_repeats": "Den här händelsen upprepas.",
+      "task_repeats": "Den här uppgiften upprepas.",
+      "delete_no_undo": "Borttagningen går inte att ångra.",
+      "delete_this_event": "Ta bort den här händelsen",
+      "delete_following_events": "Ta bort den här och följande",
+      "delete_all_events": "Ta bort alla händelser",
+      "delete_this_task": "Ta bort den här uppgiften",
+      "delete_following_tasks": "Ta bort den här och följande",
+      "delete_all_tasks": "Ta bort alla uppgifter"
     },
     "discard": {
       "title": "Ignorera ändringarna?",
       "message": "Dina ändringar har inte sparats.",
       "keep": "Fortsätt redigera",
-      "confirm": "Ignorera"
+      "confirm": "Ignorera",
+      "done": "Ändringarna ignorerades"
     },
     "delete_dialog": {
       "event_title": "Ta bort händelse?",
       "event_message": "”{title}” tas bort. Det går inte att ångra.",
       "event_message_attendees": "”{title}” tas bort och deltagarna får en avbokning.",
-      "task_title": "Ta bort uppgift?",
       "task_message": "”{title}” tas bort. Det går inte att ångra.",
       "subscription_title": "Avsluta prenumeration på kalender?",
-      "confirm": "Ta bort"
+      "confirm": "Ta bort",
+      "others_cancellation": "{count, plural, one {Den andra deltagaren får en avbokning.} other {De {count} andra deltagarna får en avbokning.}}"
     },
     "attachments": {
       "title": "Bilagor",
@@ -5680,7 +5694,8 @@
       "default_alerts_hint": "Nya händelser i den här kalendern får dessa påminnelser om du inte ändrar dem i händelsen. Ändringar här påverkar inte befintliga händelser. E-postpåminnelser skickas av e-postservern.",
       "default_alerts_timed": "Händelser med tid",
       "default_alerts_all_day": "Heldagshändelser",
-      "default_alerts_updated": "Standardpåminnelser uppdaterade"
+      "default_alerts_updated": "Standardpåminnelser uppdaterade",
+      "delete_calendar": "Ta bort kalender"
     },
     "subscription": {
       "title": "Prenumerera på en kalender",
@@ -5811,8 +5826,6 @@
     "quick_task_due_remove": "Behåll ”{words}” i titeln",
     "rename_calendar": "Byt namn…",
     "rename_title": "Byt namn på kalender",
-    "rename_confirm": "Byt namn",
-    "rename_empty": "Ange ett namn.",
     "edit_calendar": "Redigera…",
     "default_alerts_open": "Standardpåminnelser…",
     "share_open": "Dela…",

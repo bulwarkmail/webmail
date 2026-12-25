@@ -123,6 +123,8 @@ function useAgendaScroll(
   const phone = layout === "phone";
   const [topDay, setTopDay] = useState(() => focusKey);
   useEffect(() => { setTopDay(focusKey); }, [focusKey, focus.nonce]);
+  const topDayRef = useRef(topDay);
+  topDayRef.current = topDay;
   const topFrame = useRef<number | null>(null);
   const handleScroll = useCallback(() => {
     if (!phone || topFrame.current !== null) return;
@@ -135,10 +137,10 @@ function useAgendaScroll(
       for (const row of rows) {
         if (row.getBoundingClientRect().bottom > top) {
           const key = row.dataset.agendaDay!;
-          setTopDay((prev) => {
-            if (prev !== key) onVisibleDateChange?.(parseISO(key));
-            return key;
-          });
+          if (topDayRef.current !== key) {
+            setTopDay(key);
+            onVisibleDateChange?.(parseISO(key));
+          }
           return;
         }
       }

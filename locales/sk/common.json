@@ -598,8 +598,7 @@
     "moved_to_trash": "Presunuté do koša",
     "moved_to": "Presunuté do {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail presunutý do {mailbox}} few {# e-maily presunuté do {mailbox}} many {# e-mailov presunutých do {mailbox}} other {# e-mailov presunutých do {mailbox}}}",
-    "new_folder_title": "Nový priečinok",
-    "new_subfolder_title": "Nový podpriečinok"
+    "new_folder_title": "Nový priečinok"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konverzácia archivovaná} few {# konverzácie archivované} many {# konverzácií archivovaných} other {# konverzácií archivovaných}}",
@@ -1559,7 +1558,8 @@
   },
   "confirm_dialog": {
     "confirm": "Potvrdiť",
-    "cancel": "Zrušiť"
+    "cancel": "Zrušiť",
+    "cannot_undo": "Túto akciu nie je možné vrátiť."
   },
   "common": {
     "print": "Tlačiť",
@@ -3056,8 +3056,6 @@
       "count_mode_all": "Neprečítané a celkom",
       "count_mode_none": "Bez počítadla",
       "delete": "Odstrániť",
-      "delete_title": "Odstrániť priečinok?",
-      "confirm_delete": "Naozaj chcete odstrániť priečinok \"{name}\"? E-maily v tomto priečinku budú presunuté do Koša.",
       "create": "Vytvoriť",
       "cancel": "Zrušiť",
       "no_folders": "Žiadne vlastné priečinky",
@@ -4393,9 +4391,6 @@
     "mute_account_notifications": "Stlmiť upozornenia tohto účtu",
     "unmute_account_notifications": "Zapnúť upozornenia tohto účtu",
     "reset_folder_notifications": "Obnoviť upozornenia priečinkov",
-    "mark_all_confirm_title": "Označiť všetky priečinky ako prečítané",
-    "mark_all_confirm_message": "Označiť každú neprečítanú správu vo vašom osobnom účte ako prečítanú?",
-    "empty_all_confirm_title": "Vyprázdniť kôš pre všetky účty",
     "empty_all_confirm_message": "Natrvalo odstrániť {count, plural, one {správu} few {všetky # správy} many {všetkých # správy} other {všetkých # správ}} v koši všetkých vašich účtov? Nedá sa to vrátiť späť.",
     "empty_all_confirm_shared": "Týka sa to aj zdieľaných účtov {accounts}.",
     "empty_all_confirm_kept": "Kôš účtu {accounts} zostane, ako je, pretože v ňom nemôžete mazať.",
@@ -4404,9 +4399,7 @@
     "toast_error_empty_all": "Vyprázdnenie koša zlyhalo",
     "delete_confirm_title": "Zmazať priečinok",
     "delete_confirm_message": "Trvalo zmazať priečinok \"{name}\"? Túto akciu nie je možné vrátiť.",
-    "prompt_new_subfolder": "Zadajte názov nového podpriečinka.",
     "prompt_new_folder": "Zadajte názov nového priečinka.",
-    "prompt_rename": "Zadajte nový názov tohto priečinka.",
     "placeholder_folder_name": "Názov priečinka",
     "create": "Vytvoriť",
     "rename_confirm": "Premenovať",
@@ -4422,11 +4415,14 @@
     "toast_error_rename": "Nepodarilo sa premenovať priečinok",
     "toast_error_delete": "Nepodarilo sa zmazať priečinok",
     "toast_error_delete_has_children": "Priečinok obsahuje podpriečinky. Najprv ich odstráňte.",
-    "delete_with_contents_title": "Priečinok nie je prázdny",
     "delete_with_contents_message": "Priečinok „{name}“ stále obsahuje {count, plural, one {1 správu} few {# správy} other {# správ}}. Odstrániť priečinok aj všetky jeho správy? Túto akciu nie je možné vrátiť späť.",
     "delete_with_contents_confirm": "Odstrániť priečinok a správy",
     "hide_folder": "Skryť z bočného panela",
-    "change_shared_account_icon": "Zmeniť ikonu alebo obrázok…"
+    "change_shared_account_icon": "Zmeniť ikonu alebo obrázok…",
+    "mark_all_confirm": "Označiť každú neprečítanú správu vo vašom osobnom účte ako prečítanú? Nedá sa to vrátiť späť.",
+    "name_in": "Nový priečinok v {parent}",
+    "name_rename": "Nový názov pre {name}",
+    "name_taken": "Priečinok s týmto názvom už existuje."
   },
   "mail_p2_folders": {
     "all_folders": "Všetky priečinky",
@@ -5298,7 +5294,6 @@
       "status_summary": "{accepted} prijatých, {pending} čaká",
       "invited_by": "Pozvánka od {name}",
       "rsvp_label": "Vaša odpoveď",
-      "cancel_notification": "Účastníci budú upozornení na zrušenie",
       "limit_warning": "Viac ako {max, plural, one {# účastník} few {# účastníci} many {# účastníka} other {# účastníkov}} vrátane organizátora: server môže odmietnuť uloženie tejto udalosti. Správca môže limit zvýšiť.",
       "count": "{count, plural, one {# účastník} other {# účastníkov}}",
       "optional": "Nepovinný",
@@ -5345,7 +5340,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Upraviť opakujúcu sa udalosť",
-      "delete_title": "Odstrániť opakujúcu sa udalosť",
       "delete_question": "Odstrániť opakujúcu sa udalosť?",
       "delete_this_message": "Odstráni sa iba tento výskyt udalosti \"{title}\". Túto akciu nemožno vrátiť.",
       "delete_following_message": "Odstráni sa tento a všetky ďalšie výskyty udalosti \"{title}\". Túto akciu nemožno vrátiť.",
@@ -5355,7 +5349,6 @@
       "this_and_future": "Túto a všetky nasledujúce udalosti",
       "all_events": "Všetky udalosti",
       "edit_task_title": "Upraviť opakujúcu sa úlohu",
-      "delete_task_question": "Odstrániť opakujúcu sa úlohu?",
       "task_description": "Toto je opakujúca sa úloha. Ktoré úlohy chcete upraviť?",
       "this_task": "Iba túto úlohu",
       "this_and_future_tasks": "Túto a nasledujúce úlohy",
@@ -5365,22 +5358,43 @@
       "delete": "Odstrániť",
       "rsvp_title": "Odpovedať na opakujúcu sa udalosť",
       "rsvp_description": "Toto je opakujúca sa udalosť. Na ktoré udalosti sa vzťahuje vaša odpoveď?",
-      "respond": "Odpovedať"
+      "respond": "Odpovedať",
+      "applies_to": "Zmena platí pre",
+      "short_this_event": "Túto udalosť",
+      "short_this_task": "Túto úlohu",
+      "short_following_events": "Túto a nasledujúce",
+      "short_following_tasks": "Túto a nasledujúce",
+      "save_this_event": "Uložiť túto udalosť",
+      "save_following_events": "Uložiť túto a nasledujúce",
+      "save_all_events": "Uložiť všetky udalosti",
+      "save_this_task": "Uložiť túto úlohu",
+      "save_following_tasks": "Uložiť túto a nasledujúce",
+      "save_all_tasks": "Uložiť všetky úlohy",
+      "event_repeats": "Táto udalosť sa opakuje.",
+      "task_repeats": "Táto úloha sa opakuje.",
+      "delete_no_undo": "Odstránenie nie je možné vrátiť.",
+      "delete_this_event": "Odstrániť túto udalosť",
+      "delete_following_events": "Odstrániť túto a nasledujúce",
+      "delete_all_events": "Odstrániť všetky udalosti",
+      "delete_this_task": "Odstrániť túto úlohu",
+      "delete_following_tasks": "Odstrániť túto a nasledujúce",
+      "delete_all_tasks": "Odstrániť všetky úlohy"
     },
     "discard": {
       "title": "Zahodiť zmeny?",
       "message": "Vaše zmeny neboli uložené.",
       "keep": "Pokračovať v úprave",
-      "confirm": "Zahodiť"
+      "confirm": "Zahodiť",
+      "done": "Zmeny zahodené"
     },
     "delete_dialog": {
       "event_title": "Odstrániť udalosť?",
       "event_message": "Udalosť \"{title}\" bude odstránená. Túto akciu nemožno vrátiť.",
       "event_message_attendees": "Udalosť \"{title}\" bude odstránená a účastníci dostanú zrušenie.",
-      "task_title": "Odstrániť úlohu?",
       "task_message": "Úloha \"{title}\" bude odstránená. Túto akciu nemožno vrátiť.",
       "subscription_title": "Zrušiť odber kalendára?",
-      "confirm": "Odstrániť"
+      "confirm": "Odstrániť",
+      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušenie.} few {Ostatní {count} účastníci dostanú zrušenie.} other {Ostatných {count} účastníkov dostane zrušenie.}}"
     },
     "attachments": {
       "title": "Prílohy",
@@ -5674,7 +5688,8 @@
       "default_alerts_hint": "Nové udalosti v tomto kalendári dostanú tieto pripomenutia, ak ich v udalosti nezmeníte. Zmena tu neovplyvní existujúce udalosti. E-mailové pripomenutia odosiela poštový server.",
       "default_alerts_timed": "Udalosti s časom",
       "default_alerts_all_day": "Celodenné udalosti",
-      "default_alerts_updated": "Predvolené pripomenutia boli aktualizované"
+      "default_alerts_updated": "Predvolené pripomenutia boli aktualizované",
+      "delete_calendar": "Odstrániť kalendár"
     },
     "subscription": {
       "title": "Odoberať kalendár",
@@ -5805,8 +5820,6 @@
     "quick_task_due_remove": "Ponechať „{words}“ v názve",
     "rename_calendar": "Premenovať…",
     "rename_title": "Premenovať kalendár",
-    "rename_confirm": "Premenovať",
-    "rename_empty": "Zadajte názov.",
     "edit_calendar": "Upraviť…",
     "default_alerts_open": "Predvolené pripomenutia…",
     "share_open": "Zdieľať…",

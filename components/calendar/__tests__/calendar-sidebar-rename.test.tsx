@@ -38,7 +38,7 @@ describe('calendar menu Rename (pim-20)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'rename_calendar' }));
     const field = await screen.findByDisplayValue('Work');
     fireEvent.change(field, { target: { value: 'Office' } });
-    fireEvent.click(screen.getByRole('button', { name: 'rename_confirm' }));
+    fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(updateCalendar).toHaveBeenCalledWith(client, 'work', { name: 'Office' }));
   });
 

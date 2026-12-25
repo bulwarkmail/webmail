@@ -598,8 +598,7 @@
     "moved_to_trash": "Naar de prullenbak verplaatst",
     "moved_to": "Verplaatst naar {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail verplaatst naar {mailbox}} other {# e-mails verplaatst naar {mailbox}}}",
-    "new_folder_title": "Nieuwe map",
-    "new_subfolder_title": "Nieuwe submap"
+    "new_folder_title": "Nieuwe map"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# gesprek gearchiveerd} other {# gesprekken gearchiveerd}}",
@@ -1560,7 +1559,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bevestigen",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "cannot_undo": "Dit kan niet ongedaan worden gemaakt."
   },
   "common": {
     "print": "Afdrukken",
@@ -3050,8 +3050,6 @@
       "count_mode_all": "Ongelezen en totaal",
       "count_mode_none": "Geen teller",
       "delete": "Verwijderen",
-      "delete_title": "Map verwijderen?",
-      "confirm_delete": "Weet u zeker dat u \"{name}\" wilt verwijderen? E-mails in deze map worden naar de Prullenbak verplaatst.",
       "create": "Maken",
       "cancel": "Annuleren",
       "no_folders": "Geen aangepaste mappen",
@@ -4394,9 +4392,6 @@
     "mute_account_notifications": "Meldingen voor dit account dempen",
     "unmute_account_notifications": "Meldingen voor dit account inschakelen",
     "reset_folder_notifications": "Meldingen van mappen herstellen",
-    "mark_all_confirm_title": "Alle mappen markeren als gelezen",
-    "mark_all_confirm_message": "Alle ongelezen berichten in uw persoonlijke account als gelezen markeren?",
-    "empty_all_confirm_title": "Prullenbak legen voor alle accounts",
     "empty_all_confirm_message": "{count, plural, one {Het bericht} other {Alle # berichten}} in de prullenbak van al je accounts definitief verwijderen? Dit kan niet ongedaan worden.",
     "empty_all_confirm_shared": "Dit geldt ook voor de gedeelde accounts {accounts}.",
     "empty_all_confirm_kept": "De prullenbak van {accounts} blijft zoals hij is, omdat je daar niet mag verwijderen.",
@@ -4405,9 +4400,7 @@
     "toast_error_empty_all": "Prullenbak legen mislukt",
     "delete_confirm_title": "Map verwijderen",
     "delete_confirm_message": "Map \"{name}\" definitief verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
-    "prompt_new_subfolder": "Voer een naam in voor de nieuwe submap.",
     "prompt_new_folder": "Voer een naam in voor de nieuwe map.",
-    "prompt_rename": "Voer een nieuwe naam in voor deze map.",
     "toast_marked_read_count": "{count, plural, one {1 bericht} other {# berichten}} gemarkeerd als gelezen",
     "toast_already_read": "Geen ongelezen berichten",
     "toast_emptied": "Map leeggemaakt",
@@ -4420,14 +4413,17 @@
     "toast_error_rename": "Map hernoemen mislukt",
     "toast_error_delete": "Map verwijderen mislukt",
     "toast_error_delete_has_children": "Map bevat submappen. Verwijder deze eerst.",
-    "delete_with_contents_title": "Map is niet leeg",
     "delete_with_contents_message": "De map \"{name}\" bevat nog {count, plural, one {1 bericht} other {# berichten}}. De map en al haar berichten verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "delete_with_contents_confirm": "Map en berichten verwijderen",
     "placeholder_folder_name": "Mapnaam",
     "create": "Aanmaken",
     "rename_confirm": "Hernoemen",
     "hide_folder": "Verbergen in zijbalk",
-    "change_shared_account_icon": "Pictogram of afbeelding wijzigen…"
+    "change_shared_account_icon": "Pictogram of afbeelding wijzigen…",
+    "mark_all_confirm": "Alle ongelezen berichten in uw persoonlijke account als gelezen markeren? Dit kan niet ongedaan worden.",
+    "name_in": "Nieuwe map in {parent}",
+    "name_rename": "Nieuwe naam voor {name}",
+    "name_taken": "Er is al een map met deze naam."
   },
   "mail_p2_folders": {
     "all_folders": "Alle mappen",
@@ -5299,7 +5295,6 @@
       "status_summary": "{accepted} geaccepteerd, {pending} in afwachting",
       "invited_by": "Uitnodiging van {name}",
       "rsvp_label": "Uw reactie",
-      "cancel_notification": "Deelnemers worden op de hoogte gebracht van de annulering",
       "limit_warning": "Meer dan {max, plural, one {# deelnemer} other {# deelnemers}}, de organisator meegeteld: de server kan weigeren dit evenement op te slaan. Een beheerder kan de limiet verhogen.",
       "count": "{count, plural, one {# deelnemer} other {# deelnemers}}",
       "optional": "Optioneel",
@@ -5346,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Terugkerend evenement bewerken",
-      "delete_title": "Terugkerend evenement verwijderen",
       "delete_question": "Terugkerende afspraak verwijderen?",
       "delete_this_message": "Alleen deze keer van \"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "delete_following_message": "Deze en alle volgende keren van \"{title}\" worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
@@ -5356,7 +5350,6 @@
       "this_and_future": "Dit en volgende evenementen",
       "all_events": "Alle evenementen",
       "edit_task_title": "Terugkerende taak bewerken",
-      "delete_task_question": "Terugkerende taak verwijderen?",
       "task_description": "Dit is een terugkerende taak. Welke taken wilt u wijzigen?",
       "this_task": "Alleen deze taak",
       "this_and_future_tasks": "Deze en volgende taken",
@@ -5366,22 +5359,43 @@
       "delete": "Verwijderen",
       "rsvp_title": "Reageren op terugkerend evenement",
       "rsvp_description": "Dit is een terugkerend evenement. Voor welke evenementen geldt uw reactie?",
-      "respond": "Reageren"
+      "respond": "Reageren",
+      "applies_to": "Wijziging geldt voor",
+      "short_this_event": "Dit evenement",
+      "short_this_task": "Deze taak",
+      "short_following_events": "Dit en volgende",
+      "short_following_tasks": "Deze en volgende",
+      "save_this_event": "Dit evenement opslaan",
+      "save_following_events": "Dit en volgende opslaan",
+      "save_all_events": "Alle evenementen opslaan",
+      "save_this_task": "Deze taak opslaan",
+      "save_following_tasks": "Deze en volgende opslaan",
+      "save_all_tasks": "Alle taken opslaan",
+      "event_repeats": "Dit evenement wordt herhaald.",
+      "task_repeats": "Deze taak wordt herhaald.",
+      "delete_no_undo": "Verwijderen kan niet ongedaan worden gemaakt.",
+      "delete_this_event": "Dit evenement verwijderen",
+      "delete_following_events": "Dit en volgende verwijderen",
+      "delete_all_events": "Alle evenementen verwijderen",
+      "delete_this_task": "Deze taak verwijderen",
+      "delete_following_tasks": "Deze en volgende verwijderen",
+      "delete_all_tasks": "Alle taken verwijderen"
     },
     "discard": {
       "title": "Wijzigingen verwerpen?",
       "message": "Je wijzigingen zijn niet opgeslagen.",
       "keep": "Doorgaan met bewerken",
-      "confirm": "Verwerpen"
+      "confirm": "Verwerpen",
+      "done": "Wijzigingen verworpen"
     },
     "delete_dialog": {
       "event_title": "Afspraak verwijderen?",
       "event_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "event_message_attendees": "\"{title}\" wordt verwijderd en de deelnemers krijgen een annulering.",
-      "task_title": "Taak verwijderen?",
       "task_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "subscription_title": "Afmelden voor agenda?",
-      "confirm": "Verwijderen"
+      "confirm": "Verwijderen",
+      "others_cancellation": "{count, plural, one {De andere deelnemer krijgt een annulering.} other {De {count} andere deelnemers krijgen een annulering.}}"
     },
     "attachments": {
       "title": "Bijlagen",
@@ -5646,7 +5660,8 @@
       "default_alerts_hint": "Nieuwe afspraken in deze agenda krijgen deze herinneringen, tenzij ze in de afspraak worden gewijzigd. Wijzigingen hier hebben geen invloed op bestaande afspraken. E-mailherinneringen worden door de mailserver verstuurd.",
       "default_alerts_timed": "Afspraken met een tijd",
       "default_alerts_all_day": "Afspraken voor de hele dag",
-      "default_alerts_updated": "Standaardherinneringen bijgewerkt"
+      "default_alerts_updated": "Standaardherinneringen bijgewerkt",
+      "delete_calendar": "Agenda verwijderen"
     },
     "subscription": {
       "title": "Abonneren op een agenda",
@@ -5806,8 +5821,6 @@
     "quick_task_due_remove": "‘{words}’ in de titel houden",
     "rename_calendar": "Naam wijzigen…",
     "rename_title": "Naam van agenda wijzigen",
-    "rename_confirm": "Naam wijzigen",
-    "rename_empty": "Vul een naam in.",
     "edit_calendar": "Bewerken…",
     "default_alerts_open": "Standaardherinneringen…",
     "share_open": "Delen…",

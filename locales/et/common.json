@@ -598,8 +598,7 @@
     "moved_to_trash": "Liigutatud prügikasti",
     "moved_to": "Liigutatud kausta {mailbox}",
     "moved_count_to": "{count, plural, one {# e-kiri liigutati kausta {mailbox}} other {# e-kirja liigutati kausta {mailbox}}}",
-    "new_folder_title": "Uus kaust",
-    "new_subfolder_title": "Uus alamkaust"
+    "new_folder_title": "Uus kaust"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# vestlus arhiveeritud} other {# vestlust arhiveeritud}}",
@@ -1557,7 +1556,8 @@
   },
   "confirm_dialog": {
     "confirm": "Kinnita",
-    "cancel": "Tühista"
+    "cancel": "Tühista",
+    "cannot_undo": "Seda ei saa tagasi võtta."
   },
   "common": {
     "print": "Prindi",
@@ -3054,8 +3054,6 @@
       "count_mode_all": "Lugemata ja kokku",
       "count_mode_none": "Loendurit pole",
       "delete": "Kustuta",
-      "delete_title": "Kustutada kaust?",
-      "confirm_delete": "Kas oled kindel, et soovid kustutada kausta \"{name}\"? Selles kaustas olevad kirjad liigutatakse prügikasti.",
       "create": "Loo",
       "cancel": "Tühista",
       "no_folders": "Kohandatud kaustu pole",
@@ -4392,9 +4390,6 @@
     "mute_account_notifications": "Vaigista selle konto märguanded",
     "unmute_account_notifications": "Lõpeta selle konto märguannete vaigistus",
     "reset_folder_notifications": "Lähtesta kausta märguandeseaded",
-    "mark_all_confirm_title": "Märgi kõik kaustad loetuks",
-    "mark_all_confirm_message": "Kas märkida kõik lugemata sõnumid sinu isiklikus kontos loetuks?",
-    "empty_all_confirm_title": "Tühjenda kõigi kontode prügikast",
     "empty_all_confirm_message": "Kas kustutada kõigi sinu kontode prügikastist {count, plural, one {kiri} other {kõik # kirja}} jäädavalt? Seda ei saa tagasi võtta.",
     "empty_all_confirm_shared": "See hõlmab ka jagatud kontosid {accounts}.",
     "empty_all_confirm_kept": "Konto {accounts} prügikast jääb samaks, sest seal ei saa sa kustutada.",
@@ -4403,9 +4398,7 @@
     "toast_error_empty_all": "Prügikasti tühjendamine ebaõnnestus",
     "delete_confirm_title": "Kustuta kaust",
     "delete_confirm_message": "Kas kustutada kaust \"{name}\" jäädavalt? Seda toimingut ei saa tagasi võtta.",
-    "prompt_new_subfolder": "Sisesta uue alamkausta nimi.",
     "prompt_new_folder": "Sisesta uue kausta nimi.",
-    "prompt_rename": "Sisesta selle kausta uus nimi.",
     "placeholder_folder_name": "Kausta nimi",
     "create": "Loo",
     "rename_confirm": "Nimeta ümber",
@@ -4421,10 +4414,13 @@
     "toast_error_rename": "Kausta ümbernimetamine ebaõnnestus",
     "toast_error_delete": "Kausta kustutamine ebaõnnestus",
     "toast_error_delete_has_children": "Kaustal on alamkaustad. Eemalda need enne.",
-    "delete_with_contents_title": "Kaust ei ole tühi",
     "delete_with_contents_message": "Kaust \"{name}\" sisaldab veel {count, plural, one {1 sõnum} other {# sõnumit}}. Kas kustutada kaust ja kõik selle sõnumid? Seda ei saa tagasi võtta.",
     "delete_with_contents_confirm": "Kustuta kaust ja sõnumid",
-    "hide_folder": "Peida külgribalt"
+    "hide_folder": "Peida külgribalt",
+    "mark_all_confirm": "Kas märkida kõik lugemata sõnumid sinu isiklikus kontos loetuks? Seda ei saa tagasi võtta.",
+    "name_in": "Uus kaust: {parent}",
+    "name_rename": "Uus nimi: {name}",
+    "name_taken": "Selle nimega kaust on juba olemas."
   },
   "mail_p2_folders": {
     "all_folders": "Kõik kaustad",
@@ -5296,7 +5292,6 @@
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",
       "rsvp_label": "Sinu vastus",
-      "cancel_notification": "Osalejaid teavitatakse tühistamisest",
       "limit_warning": "Rohkem kui {max, plural, one {# osaleja} other {# osalejat}}, korraldaja kaasa arvatud: server võib keelduda seda sündmust salvestamast. Administraator saab piirangut tõsta.",
       "count": "{count, plural, one {# osaleja} other {# osalejat}}",
       "optional": "Valikuline",
@@ -5343,7 +5338,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Korduva sündmuse muutmine",
-      "delete_title": "Korduva sündmuse kustutamine",
       "delete_question": "Kas kustutada korduv sündmus?",
       "delete_this_message": "Kustutatakse ainult see \"{title}\" kordus. Seda ei saa tagasi võtta.",
       "delete_following_message": "Kustutatakse see ja kõik järgmised \"{title}\" kordused. Seda ei saa tagasi võtta.",
@@ -5353,7 +5347,6 @@
       "this_and_future": "See ja järgnevad sündmused",
       "all_events": "Kõik sündmused",
       "edit_task_title": "Muuda korduvat ülesannet",
-      "delete_task_question": "Kustuta korduv ülesanne?",
       "task_description": "See on korduv ülesanne. Milliseid ülesandeid soovite muuta?",
       "this_task": "Ainult see ülesanne",
       "this_and_future_tasks": "See ja järgmised ülesanded",
@@ -5363,22 +5356,43 @@
       "delete": "Kustuta",
       "rsvp_title": "Vasta korduvale sündmusele",
       "rsvp_description": "See on korduv sündmus. Millistele sündmustele sinu vastus kehtib?",
-      "respond": "Vasta"
+      "respond": "Vasta",
+      "applies_to": "Muudatus kehtib",
+      "short_this_event": "See sündmus",
+      "short_this_task": "See ülesanne",
+      "short_following_events": "See ja järgmised",
+      "short_following_tasks": "See ja järgmised",
+      "save_this_event": "Salvesta see sündmus",
+      "save_following_events": "Salvesta see ja järgmised",
+      "save_all_events": "Salvesta kõik sündmused",
+      "save_this_task": "Salvesta see ülesanne",
+      "save_following_tasks": "Salvesta see ja järgmised",
+      "save_all_tasks": "Salvesta kõik ülesanded",
+      "event_repeats": "See sündmus kordub.",
+      "task_repeats": "See ülesanne kordub.",
+      "delete_no_undo": "Kustutamist ei saa tagasi võtta.",
+      "delete_this_event": "Kustuta see sündmus",
+      "delete_following_events": "Kustuta see ja järgmised",
+      "delete_all_events": "Kustuta kõik sündmused",
+      "delete_this_task": "Kustuta see ülesanne",
+      "delete_following_tasks": "Kustuta see ja järgmised",
+      "delete_all_tasks": "Kustuta kõik ülesanded"
     },
     "discard": {
       "title": "Kas loobuda muudatustest?",
       "message": "Teie muudatusi pole salvestatud.",
       "keep": "Jätka muutmist",
-      "confirm": "Loobu"
+      "confirm": "Loobu",
+      "done": "Muudatustest loobuti"
     },
     "delete_dialog": {
       "event_title": "Kas kustutada sündmus?",
       "event_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
       "event_message_attendees": "\"{title}\" kustutatakse ja osalejad saavad tühistamisteate.",
-      "task_title": "Kas kustutada ülesanne?",
       "task_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
       "subscription_title": "Kas lõpetada kalendri tellimus?",
-      "confirm": "Kustuta"
+      "confirm": "Kustuta",
+      "others_cancellation": "{count, plural, one {Teine osaleja saab tühistamisteate.} other {Ülejäänud {count} osalejat saavad tühistamisteate.}}"
     },
     "attachments": {
       "title": "Manused",
@@ -5672,7 +5686,8 @@
       "default_alerts_hint": "Selle kalendri uued sündmused saavad need meeldetuletused, kui sa neid sündmuses ei muuda. Siin muutmine ei muuda olemasolevaid sündmusi. E-posti meeldetuletused saadab meiliserver.",
       "default_alerts_timed": "Kellaajaga sündmused",
       "default_alerts_all_day": "Terve päeva sündmused",
-      "default_alerts_updated": "Vaikemeeldetuletused uuendatud"
+      "default_alerts_updated": "Vaikemeeldetuletused uuendatud",
+      "delete_calendar": "Kustuta kalender"
     },
     "subscription": {
       "title": "Telli kalender",
@@ -5803,8 +5818,6 @@
     "quick_task_due_remove": "Jäta „{words}“ pealkirja",
     "rename_calendar": "Nimeta ümber…",
     "rename_title": "Nimeta kalender ümber",
-    "rename_confirm": "Nimeta ümber",
-    "rename_empty": "Sisesta nimi.",
     "edit_calendar": "Muuda…",
     "default_alerts_open": "Vaikemeeldetuletused…",
     "share_open": "Jaga…",

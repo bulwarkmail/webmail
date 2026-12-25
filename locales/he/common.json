@@ -542,8 +542,7 @@
     "moved_to_trash": "הועבר לאשפה",
     "moved_to": "הועבר אל {mailbox}",
     "moved_count_to": "{count, plural, one {הודעה אחת הועברה אל {mailbox}} other {# הודעות הועברו אל {mailbox}}}",
-    "new_folder_title": "תיקייה חדשה",
-    "new_subfolder_title": "תת־תיקייה חדשה"
+    "new_folder_title": "תיקייה חדשה"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {שיחה אחת הועברה לארכיון} two {שתי שיחות הועברו לארכיון} other {# שיחות הועברו לארכיון}}",
@@ -1502,7 +1501,8 @@
   },
   "confirm_dialog": {
     "confirm": "אשר",
-    "cancel": "לְבַטֵל"
+    "cancel": "לְבַטֵל",
+    "cannot_undo": "לא ניתן לבטל זאת."
   },
   "common": {
     "print": "הדפס",
@@ -2992,8 +2992,6 @@
       "count_mode_all": "שלא נקראו וסך הכול",
       "count_mode_none": "ללא מונה",
       "delete": "לִמְחוֹק",
-      "delete_title": "למחוק את התיקיה?",
-      "confirm_delete": "האם אתה בטוח שברצונך למחוק את \"{name}\"? הודעות אימייל בתיקייה זו יועברו לאשפה.",
       "create": "צור",
       "cancel": "לְבַטֵל",
       "no_folders": "אין תיקיות מותאמות אישית",
@@ -5157,7 +5155,6 @@
       "status_summary": "{accepted}התקבל,{pending}בהמתנה",
       "invited_by": "הזמנה מאת{name}",
       "rsvp_label": "התגובה שלך",
-      "cancel_notification": "המשתתפים יקבלו הודעה על הביטול",
       "limit_warning": "יותר מ-{max, plural, one {# משתתף} other {# משתתפים}}, כולל המארגן: ייתכן שהשרת יסרב לשמור את האירוע. מנהל המערכת יכול להגדיל את המגבלה.",
       "count": "{count, plural, one {משתתף אחד} other {# משתתפים}}",
       "edit": "ערוך",
@@ -5205,7 +5202,6 @@
     },
     "recurrence_scope": {
       "edit_title": "ערוך אירוע חוזר",
-      "delete_title": "מחק אירוע חוזר",
       "delete_question": "למחוק את האירוע החוזר?",
       "delete_this_message": "רק המופע הזה של \"{title}\" יימחק. לא ניתן לבטל פעולה זו.",
       "delete_following_message": "המופע הזה וכל המופעים הבאים של \"{title}\" יימחקו. לא ניתן לבטל פעולה זו.",
@@ -5215,7 +5211,6 @@
       "this_and_future": "זה והאירועים הבאים",
       "all_events": "כל האירועים",
       "edit_task_title": "עריכת משימה חוזרת",
-      "delete_task_question": "למחוק משימה חוזרת?",
       "task_description": "זוהי משימה חוזרת. אילו משימות ברצונך לשנות?",
       "this_task": "משימה זו בלבד",
       "this_and_future_tasks": "משימה זו והבאות אחריה",
@@ -5225,22 +5220,43 @@
       "delete": "לִמְחוֹק",
       "rsvp_title": "השב לאירוע חוזר",
       "rsvp_description": "זהו אירוע שחוזר על עצמו. על אילו אירועים חלה התשובה שלך?",
-      "respond": "השב"
+      "respond": "השב",
+      "applies_to": "השינוי חל על",
+      "short_this_event": "אירוע זה",
+      "short_this_task": "משימה זו",
+      "short_following_events": "זה והבאים",
+      "short_following_tasks": "זו והבאות",
+      "save_this_event": "שמור אירוע זה",
+      "save_following_events": "שמור את זה ואת הבאים",
+      "save_all_events": "שמור את כל האירועים",
+      "save_this_task": "שמור משימה זו",
+      "save_following_tasks": "שמור את זו ואת הבאות",
+      "save_all_tasks": "שמור את כל המשימות",
+      "event_repeats": "האירוע הזה חוזר על עצמו.",
+      "task_repeats": "המשימה הזו חוזרת על עצמה.",
+      "delete_no_undo": "לא ניתן לבטל את המחיקה.",
+      "delete_this_event": "מחק אירוע זה",
+      "delete_following_events": "מחק את זה ואת הבאים",
+      "delete_all_events": "מחק את כל האירועים",
+      "delete_this_task": "מחק משימה זו",
+      "delete_following_tasks": "מחק את זו ואת הבאות",
+      "delete_all_tasks": "מחק את כל המשימות"
     },
     "discard": {
       "title": "לבטל את השינויים?",
       "message": "השינויים שלך לא נשמרו.",
       "keep": "להמשיך לערוך",
-      "confirm": "לבטל שינויים"
+      "confirm": "לבטל שינויים",
+      "done": "השינויים בוטלו"
     },
     "delete_dialog": {
       "event_title": "למחוק את האירוע?",
       "event_message": "\"{title}\" יימחק. לא ניתן לבטל פעולה זו.",
       "event_message_attendees": "\"{title}\" יימחק והמשתתפים יקבלו הודעת ביטול.",
-      "task_title": "למחוק את המשימה?",
       "task_message": "\"{title}\" תימחק. לא ניתן לבטל פעולה זו.",
       "subscription_title": "לבטל את המנוי ללוח השנה?",
-      "confirm": "מחיקה"
+      "confirm": "מחיקה",
+      "others_cancellation": "{count, plural, one {המשתתף השני יקבל הודעת ביטול.} other {{count} המשתתפים האחרים יקבלו הודעת ביטול.}}"
     },
     "attachments": {
       "title": "קבצים מצורפים",
@@ -5499,7 +5515,8 @@
       "default_alerts_hint": "אירועים חדשים ביומן הזה יקבלו את התזכורות האלה, אלא אם ישונו באירוע עצמו. שינוי כאן לא משנה אירועים קיימים. תזכורות באימייל נשלחות על ידי שרת הדואר.",
       "default_alerts_timed": "אירועים עם שעה",
       "default_alerts_all_day": "אירועים של יום שלם",
-      "default_alerts_updated": "תזכורות ברירת המחדל עודכנו"
+      "default_alerts_updated": "תזכורות ברירת המחדל עודכנו",
+      "delete_calendar": "מחק יומן"
     },
     "subscription": {
       "title": "הרשמה ללוח שנה",
@@ -5665,8 +5682,6 @@
     "quick_task_due_remove": "להשאיר את „{words}” בכותרת",
     "rename_calendar": "שינוי שם…",
     "rename_title": "שינוי שם של לוח השנה",
-    "rename_confirm": "שינוי שם",
-    "rename_empty": "יש להזין שם.",
     "edit_calendar": "עריכה…",
     "default_alerts_open": "תזכורות ברירת מחדל…",
     "share_open": "שיתוף…",
@@ -6205,9 +6220,6 @@
     "mute_account_notifications": "השתקת התראות לחשבון זה",
     "unmute_account_notifications": "ביטול השתקת התראות לחשבון זה",
     "reset_folder_notifications": "איפוס התראות התיקיות",
-    "mark_all_confirm_title": "סמן את כל התיקיות כקרויות",
-    "mark_all_confirm_message": "סמן כל הודעה שלא קרויה בחשבון האישי שלך כקרויה?",
-    "empty_all_confirm_title": "רוקן את האשפה בכל החשבונות",
     "empty_all_confirm_message": "למחוק לצמיתות {count, plural, one {את ההודעה} two {את שתי ההודעות} other {את כל # ההודעות}} באשפה בכל החשבונות שלך? אי אפשר לבטל את זה.",
     "empty_all_confirm_shared": "זה כולל גם את החשבונות המשותפים {accounts}.",
     "empty_all_confirm_kept": "האשפה של {accounts} נשארת כפי שהיא, כי אין לך הרשאה למחוק שם.",
@@ -6216,9 +6228,7 @@
     "toast_error_empty_all": "ריקון האשפה נכשל",
     "delete_confirm_title": "מחק תיקייה",
     "delete_confirm_message": "מחק לצמיתות את התיקייה \"{name}\"? לא ניתן לבטל פעולה זו.",
-    "prompt_new_subfolder": "הזן שם לתת־תיקייה החדשה.",
     "prompt_new_folder": "הזן שם לתיקייה החדשה.",
-    "prompt_rename": "הזן שם חדש לתיקייה זו.",
     "placeholder_folder_name": "שם תיקייה",
     "create": "צור",
     "rename_confirm": "שנה שם",
@@ -6234,11 +6244,14 @@
     "toast_error_rename": "נכשל בשינוי שם תיקייה",
     "toast_error_delete": "נכשל במחיקת תיקייה",
     "toast_error_delete_has_children": "לתיקייה יש תת־תיקיות. הסר אותן קודם.",
-    "delete_with_contents_title": "התיקייה אינה ריקה",
     "delete_with_contents_message": "התיקייה \"{name}\" עדיין מכילה {count, plural, one {הודעה אחת} other {# הודעות}}. למחוק את התיקייה ואת כל ההודעות שבה? לא ניתן לבטל פעולה זו.",
     "delete_with_contents_confirm": "מחיקת התיקייה וההודעות",
     "hide_folder": "הסתרה מסרגל הצד",
-    "change_shared_account_icon": "שינוי סמל או תמונה…"
+    "change_shared_account_icon": "שינוי סמל או תמונה…",
+    "mark_all_confirm": "סמן כל הודעה שלא קרויה בחשבון האישי שלך כקרויה? אי אפשר לבטל את זה.",
+    "name_in": "תיקייה חדשה בתוך {parent}",
+    "name_rename": "שם חדש עבור {name}",
+    "name_taken": "כבר קיימת תיקייה בשם הזה."
   },
   "mail_p2_folders": {
     "all_folders": "כל התיקיות",
