@@ -323,6 +323,17 @@ describe('GitHub #771: folders whose name contains a role folder name disappear'
     expect(rootIds).not.toContain('archive-dup');
   });
 
+  it('keeps a root-level folder and its subfolders when the special folder of that name is nested', () => {
+    const tree = buildMailboxTree([
+      makeMailbox({ id: 'inbox', name: 'Inbox', role: 'inbox' }),
+      makeMailbox({ id: 'sent-role', name: 'Sent', role: 'sent', parentId: 'inbox' }),
+      makeMailbox({ id: 'own', name: 'Sent' }),
+      makeMailbox({ id: 'own-2025', name: '2025', parentId: 'own' }),
+    ]);
+    expect(tree.map((n) => n.id)).toEqual(['inbox', 'own']);
+    expect(tree[1].children.map((n) => n.id)).toEqual(['own-2025']);
+  });
+
   it('scopes exact-name deduplication to the same account', () => {
     const mailboxes = [
       makeMailbox({ id: 'inbox-a', name: 'Inbox', role: 'inbox', accountId: 'a' }),
