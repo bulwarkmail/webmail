@@ -3,98 +3,37 @@ import {
   FileSpreadsheet, Presentation, FileCode, Box, PenTool,
   Terminal as TerminalIcon, Database, Type as TypeIcon, FileSymlink,
 } from "@/components/icons";
+import { fileExtension } from "@/lib/file-name-rules";
 import { isTextFileName } from "@/lib/file-preview";
 
 // File types by extension and the icon for each, shared by the Files app
 // and the composer's Files picker.
 
 const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "svg", "webp", "bmp", "ico", "avif"]);
-
-export function isImageFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return IMAGE_EXTENSIONS.has(ext);
-}
-
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "aac", "m4a", "wma", "opus"]);
-function isAudioFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return AUDIO_EXTENSIONS.has(ext);
-}
-
 const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "ogv", "mov", "avi", "mkv", "m4v"]);
-function isVideoFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return VIDEO_EXTENSIONS.has(ext);
-}
-
-const PDF_EXTENSIONS = new Set(["pdf"]);
-function isPdfFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return PDF_EXTENSIONS.has(ext);
-}
-
 const VECTOR_EXTENSIONS = new Set(["svg", "ai", "eps", "ps", "sketch", "fig", "xd", "gvdesign"]);
-function isVectorFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return VECTOR_EXTENSIONS.has(ext);
-}
-
 const THREE_D_EXTENSIONS = new Set([
   "obj", "fbx", "gltf", "glb", "stl", "3mf", "step", "stp", "iges", "igs",
   "blend", "3ds", "dae", "usdz", "usd", "usda", "usdc", "ply", "wrl",
   "c4d", "max", "ma", "mb", "dwg", "dxf",
 ]);
-function is3DFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return THREE_D_EXTENSIONS.has(ext);
-}
-
 const EXECUTABLE_EXTENSIONS = new Set([
   "exe", "msi", "dmg", "app", "appimage", "deb", "rpm", "snap", "flatpak",
   "bat", "cmd", "com", "scr", "ps1", "apk", "ipa", "jar", "run",
 ]);
-function isExecutableFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return EXECUTABLE_EXTENSIONS.has(ext);
-}
-
 const ARCHIVE_EXTENSIONS = new Set([
   "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "lz", "lzma",
   "tgz", "tbz2", "txz", "cab", "iso", "img",
 ]);
-function isArchiveFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return ARCHIVE_EXTENSIONS.has(ext);
-}
-
 const SPREADSHEET_EXTENSIONS = new Set(["xls", "xlsx", "ods", "numbers", "tsv"]);
-function isSpreadsheetFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return SPREADSHEET_EXTENSIONS.has(ext);
-}
-
 const PRESENTATION_EXTENSIONS = new Set(["ppt", "pptx", "odp", "key"]);
-function isPresentationFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return PRESENTATION_EXTENSIONS.has(ext);
-}
-
 const WORD_DOCUMENT_EXTENSIONS = new Set(["doc", "docx", "odt", "rtf"]);
-function isWordDocumentFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return WORD_DOCUMENT_EXTENSIONS.has(ext);
-}
-
 const FONT_EXTENSIONS = new Set(["ttf", "otf", "woff", "woff2", "eot"]);
-function isFontFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return FONT_EXTENSIONS.has(ext);
-}
-
 const DATABASE_EXTENSIONS = new Set(["db", "sqlite", "sqlite3", "mdb", "accdb"]);
-function isDatabaseFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  return DATABASE_EXTENSIONS.has(ext);
+
+export function isImageFile(name: string): boolean {
+  return IMAGE_EXTENSIONS.has(fileExtension(name));
 }
 
 export type FileIconSize = "sm" | "md" | "lg" | "xl";
@@ -106,20 +45,27 @@ const ICON_SIZE_CLASSES: Record<FileIconSize, string> = {
   xl: "w-14 h-14",
 };
 
+/** A type's extensions, icon and colour. The first that has the extension counts. */
+const ICONS: readonly [Set<string>, typeof File, string][] = [
+  [VECTOR_EXTENSIONS, PenTool, "text-orange-500"],
+  [THREE_D_EXTENSIONS, Box, "text-cyan-500"],
+  [IMAGE_EXTENSIONS, ImageIcon, "text-emerald-500"],
+  [AUDIO_EXTENSIONS, FileAudio, "text-purple-500"],
+  [VIDEO_EXTENSIONS, FileVideo, "text-pink-500"],
+  [ARCHIVE_EXTENSIONS, FileArchive, "text-amber-600"],
+  [EXECUTABLE_EXTENSIONS, TerminalIcon, "text-red-500"],
+  [SPREADSHEET_EXTENSIONS, FileSpreadsheet, "text-green-600"],
+  [PRESENTATION_EXTENSIONS, Presentation, "text-orange-600"],
+  [WORD_DOCUMENT_EXTENSIONS, FileText, "text-blue-600"],
+  [FONT_EXTENSIONS, TypeIcon, "text-indigo-500"],
+  [DATABASE_EXTENSIONS, Database, "text-slate-500"],
+  [new Set(["pdf"]), FileText, "text-red-600"],
+];
+
 function fileIconFor(name: string): [typeof File, string] {
-  if (isVectorFile(name)) return [PenTool, "text-orange-500"];
-  if (is3DFile(name)) return [Box, "text-cyan-500"];
-  if (isImageFile(name)) return [ImageIcon, "text-emerald-500"];
-  if (isAudioFile(name)) return [FileAudio, "text-purple-500"];
-  if (isVideoFile(name)) return [FileVideo, "text-pink-500"];
-  if (isArchiveFile(name)) return [FileArchive, "text-amber-600"];
-  if (isExecutableFile(name)) return [TerminalIcon, "text-red-500"];
-  if (isSpreadsheetFile(name)) return [FileSpreadsheet, "text-green-600"];
-  if (isPresentationFile(name)) return [Presentation, "text-orange-600"];
-  if (isWordDocumentFile(name)) return [FileText, "text-blue-600"];
-  if (isFontFile(name)) return [TypeIcon, "text-indigo-500"];
-  if (isDatabaseFile(name)) return [Database, "text-slate-500"];
-  if (isPdfFile(name)) return [FileText, "text-red-600"];
+  const ext = fileExtension(name);
+  const known = ICONS.find(([extensions]) => extensions.has(ext));
+  if (known) return [known[1], known[2]];
   if (isTextFileName(name)) return [FileCode, "text-yellow-600"];
   return [File, "text-muted-foreground"];
 }

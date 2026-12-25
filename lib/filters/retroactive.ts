@@ -2,6 +2,7 @@ import type { EmailAddress } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
 import { unfoldHeader, valueList } from './quick-rules';
+import { asciiLower } from '@/lib/file-name-rules';
 
 /**
  * Running a filter rule over mail that is already there. Sieve only sees new
@@ -99,11 +100,6 @@ export function retroactiveSupport(
   return { ok: true };
 }
 
-/** Sieve's default comparator, i;ascii-casemap, folds ASCII letters only. */
-function asciiLower(value: string): string {
-  return value.replace(/[A-Z]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 32));
-}
-
 /** RFC 5228 §2.7.1 `:matches`: `*` any run, `?` one character, `\` escapes. */
 export function sieveMatches(pattern: string, text: string): boolean {
   let source = '';
@@ -127,6 +123,7 @@ function escapeRegex(ch: string): string {
   return /[.*+?^${}()|[\]\\/]/.test(ch) ? `\\${ch}` : ch;
 }
 
+/** Sieve's default comparator, i;ascii-casemap, folds ASCII letters only. */
 function textMatches(comparator: FilterCondition['comparator'], key: string, subject: string): boolean {
   const k = asciiLower(key);
   const s = asciiLower(subject);

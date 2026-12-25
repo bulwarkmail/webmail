@@ -51,16 +51,24 @@ function utf8Length(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-// Stalwart compares reserved names ignoring ASCII case only.
-function asciiLower(text: string): string {
+/** ASCII letters in lower case, everything else as it is. */
+export function asciiLower(text: string): string {
   return text.replace(/[A-Z]/g, c => c.toLowerCase());
 }
 
-function nameStem(name: string): string {
+/** What stands before the first dot; the whole name when nothing does. */
+export function nameStem(name: string): string {
   const dot = name.indexOf('.');
   return dot > 0 ? name.slice(0, dot) : name;
 }
 
+/** The extension in lower case, without its dot; empty for a name without one. */
+export function fileExtension(name?: string): string {
+  const parts = name?.toLowerCase().split('.') ?? [];
+  return parts.length > 1 ? parts.pop() || '' : '';
+}
+
+// Stalwart compares reserved names ignoring ASCII case only.
 function isReservedName(name: string, reserved: string[]): boolean {
   const whole = asciiLower(name);
   const stem = asciiLower(nameStem(name));

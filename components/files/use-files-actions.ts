@@ -8,7 +8,7 @@ import { failedItem } from "@/lib/file-errors";
 import { departing, namesOfNode } from "@/lib/file-list-motion";
 import { type FolderHandle, pickFolder } from "@/lib/attachments/save-to-folder";
 import { isDownloadCancelled } from "@/lib/attachments/download-progress";
-import { fileExtension } from "@/hooks/use-wopi-status";
+import { fileExtension } from "@/lib/file-name-rules";
 import { apiFetch } from "@/lib/browser-navigation";
 import { useEditAttachment } from "@/hooks/use-edit-attachment";
 import type { FilesShell } from "./use-files-shell";
