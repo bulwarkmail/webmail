@@ -176,10 +176,11 @@ export async function adoptProviderSession(
   const { serverUrl, accessToken, expiresIn, remember, slot } = session;
   const emailStore = startEmailStoreLoad();
   const typed = session.typedUsername ? toAsciiEmail(session.typedUsername) : '';
+  // Unknown until the session names it. A renewal without it would be the active account's.
   let boundAccountId: string | undefined;
   const target = signInTarget(serverUrl, readSignInTarget());
   await waitForCredentialCleanup(slot);
-  const client = JMAPClient.withBearer(serverUrl, accessToken, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expiresIn);
+  const client = JMAPClient.withBearer(serverUrl, accessToken, typed, async () => (boundAccountId ? get().refreshAccessToken({ accountId: boundAccountId }) : null), expiresIn);
   await client.connect();
 
   const jmapUsername = client.getUsername();
