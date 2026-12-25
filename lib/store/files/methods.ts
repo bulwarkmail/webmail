@@ -4,23 +4,12 @@
  * serverUnavailable, since the design has no offline file writes.
  */
 
-import { MethodError, type MethodContext, type MethodHandler, type MethodResult } from '../area';
+import { MethodError, syncedState, type MethodContext, type MethodHandler, type MethodResult } from '../area';
 import type { SqlValue } from '../storage';
 import { FILES_CAPABILITY } from './records';
 
 function jmapOf(ctx: MethodContext, args: Record<string, unknown>): string {
   return (args.accountId as string | undefined) ?? ctx.session.primaryAccounts[FILES_CAPABILITY] ?? ctx.defaultJmap;
-}
-
-/**
- * The last state from the server. Throws until a first full pass finished, so
- * an answer never passes off part of a tree as the whole. A later resync
- * (phase `list`) goes on answering from the copy it's refreshing.
- */
-function syncedState(ctx: MethodContext, jmap: string): string | null {
-  const row = ctx.db.get<{ state: string | null; phase: string | null }>("SELECT state, phase FROM sync_state WHERE jmap = ? AND type = 'FileNode'", [jmap]);
-  if (!row || (!row.state && row.phase !== 'list')) throw new MethodError('serverUnavailable', 'Files not kept yet');
-  return row.state;
 }
 
 function pick(node: Record<string, unknown>, properties: unknown): Record<string, unknown> {
@@ -50,7 +39,7 @@ function orderSql(sort: unknown): string {
 
 const fileNodeGet: MethodHandler = (ctx, args) => {
   const jmap = jmapOf(ctx, args);
-  const state = syncedState(ctx, jmap);
+  const state = syncedState(ctx, jmap, 'FileNode', 'Files');
   const list: Array<Record<string, unknown>> = [];
   const notFound: string[] = [];
   if (Array.isArray(args.ids)) {
@@ -71,7 +60,7 @@ const fileNodeGet: MethodHandler = (ctx, args) => {
 
 const fileNodeQuery: MethodHandler = (ctx, args) => {
   const jmap = jmapOf(ctx, args);
-  syncedState(ctx, jmap);
+  syncedState(ctx, jmap, 'FileNode', 'Files');
   if (args.anchor !== undefined) throw new MethodError('unsupportedFilter', 'anchor needs the server');
   const filter = (args.filter ?? {}) as Record<string, unknown>;
   const conditions = ['jmap = ?'];
