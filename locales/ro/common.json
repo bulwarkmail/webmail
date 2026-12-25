@@ -2344,7 +2344,8 @@
         "focus_description": "Lista, apoi mesajul pe toată lățimea",
         "horizontal": "Panoul de citire în partea de jos",
         "horizontal_description": "Mesajul sub listă",
-        "wide": "Panoul de citire jos, pe toată lățimea"
+        "wide": "Panoul de citire jos, pe toată lățimea",
+        "wide_description": "Mesajul sub dosare și listă"
       },
       "list_columns": {
         "label": "Afișați lista ca tabel",

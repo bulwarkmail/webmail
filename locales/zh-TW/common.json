@@ -2343,7 +2343,8 @@
         "focus_description": "先清單，再以全寬顯示郵件",
         "horizontal": "底部閱讀窗格",
         "horizontal_description": "郵件在清單下方",
-        "wide": "底部閱讀窗格，全寬"
+        "wide": "底部閱讀窗格，全寬",
+        "wide_description": "郵件在資料夾和清單下方"
       },
       "list_columns": {
         "label": "以表格顯示清單",

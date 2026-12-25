@@ -42,6 +42,8 @@ export interface MailFolderColumnProps {
   isEmbedded: boolean;
   isMobile: boolean;
   isResizing: boolean;
+  /** The message is below the folders and the list: the parent is a grid, and the rail keeps its whole height. */
+  isWideMailLayout: boolean;
   mvShell: boolean;
   persistColumnWidths: () => void;
   quota: StorageQuota | null;
@@ -74,7 +76,7 @@ export function renderMailFolderColumn({
   accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
   crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading, handleCompose,
   handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps, heldSendView, inlineApp,
-  isEmbedded, isMobile, isResizing, mvShell, persistColumnWidths, quota, resetSidebarWidth,
+  isEmbedded, isMobile, isResizing, isWideMailLayout, mvShell, persistColumnWidths, quota, resetSidebarWidth,
   savedSearches, scheduledAccountScope, scheduledTotalByAccount, selectedKeyword, selectedMailbox,
   setIsResizing, setShowShortcutsModal, setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread,
   sidebarCollapsed, sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth,
@@ -85,7 +87,7 @@ export function renderMailFolderColumn({
       {/* Desktop Navigation Rail (hidden when embedded inside Pro shell, and
           under Mountain View, whose header carries the app grid instead) */}
       {!isMobile && !isEmbedded && !mvShell && (
-        <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
+        <div className={cn("w-14 bg-secondary flex flex-col flex-shrink-0", isWideMailLayout && "col-start-1 row-start-1 row-end-[-1] min-h-0")} style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
           <StableNavigationRail
             collapsed
             onCompose={() => void handleCompose()}
@@ -100,6 +102,8 @@ export function renderMailFolderColumn({
         </div>
       )}
 
+      {/* With the message below folders and list, these share the first row with the list. */}
+      <div className={isWideMailLayout ? cn("col-start-2 row-start-1 flex min-h-0", fullscreenReading && "hidden") : "contents"}>
       {inlineApp && (
         <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
       )}
@@ -211,6 +215,7 @@ export function renderMailFolderColumn({
           onDoubleClick={resetSidebarWidth}
         />
       )}
+      </div>
     </>
   );
 }

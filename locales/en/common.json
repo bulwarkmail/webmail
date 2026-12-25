@@ -2346,7 +2346,8 @@
         "focus_description": "List, then the message full width",
         "horizontal": "Reading pane at bottom",
         "horizontal_description": "Message below the list",
-        "wide": "Reading pane at bottom, full width"
+        "wide": "Reading pane at bottom, full width",
+        "wide_description": "Message below the folders and the list"
       },
       "list_columns": {
         "label": "Show the list as a table",

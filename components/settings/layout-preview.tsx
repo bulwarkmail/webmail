@@ -201,13 +201,14 @@ export function LayoutMock({ shell, mail }: { shell: Shell; mail: MailLayout }) 
             ))}
           </div>
         )}
-        <div className="flex min-h-0 flex-1">
+        <div className={cn('flex min-h-0', mail === 'wide' ? 'h-16 shrink-0 overflow-hidden border-b border-border' : 'flex-1')}>
           <div className="w-16 shrink-0 border-e border-border bg-muted/20 p-1" data-part="folders">
             <div className="h-3 rounded bg-primary" />
             <Folders pill={false} />
           </div>
           <MailArea mail={mail} header />
         </div>
+        {mail === 'wide' && <Reader short />}
       </div>
     </div>
   );

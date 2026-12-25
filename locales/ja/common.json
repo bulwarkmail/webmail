@@ -2341,7 +2341,8 @@
         "focus_description": "一覧の次にメッセージを全幅で表示",
         "horizontal": "閲覧ペインを下に表示",
         "horizontal_description": "一覧の下にメッセージ",
-        "wide": "閲覧ペインを下に全幅で表示"
+        "wide": "閲覧ペインを下に全幅で表示",
+        "wide_description": "フォルダーと一覧の下にメッセージ"
       },
       "list_columns": {
         "label": "一覧を表形式で表示",

@@ -2345,7 +2345,8 @@
         "focus_description": "La liste, puis le message sur toute la largeur",
         "horizontal": "Volet de lecture en bas",
         "horizontal_description": "Message sous la liste",
-        "wide": "Volet de lecture en bas, pleine largeur"
+        "wide": "Volet de lecture en bas, pleine largeur",
+        "wide_description": "Message sous les dossiers et la liste"
       },
       "list_columns": {
         "label": "Afficher la liste sous forme de tableau",

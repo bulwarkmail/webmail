@@ -2339,7 +2339,8 @@
         "focus_description": "목록, 그다음 메시지를 전체 너비로",
         "horizontal": "읽기 창 하단 표시",
         "horizontal_description": "목록 아래에 메시지",
-        "wide": "읽기 창 하단 표시, 전체 너비"
+        "wide": "읽기 창 하단 표시, 전체 너비",
+        "wide_description": "폴더와 목록 아래에 메시지"
       },
       "list_columns": {
         "label": "목록을 표로 표시",

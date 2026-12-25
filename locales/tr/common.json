@@ -2342,7 +2342,8 @@
         "focus_description": "Önce liste, sonra tam genişlikte ileti",
         "horizontal": "Okuma bölmesi altta",
         "horizontal_description": "İleti listenin altında",
-        "wide": "Okuma bölmesi altta, tam genişlik"
+        "wide": "Okuma bölmesi altta, tam genişlik",
+        "wide_description": "İleti klasörlerin ve listenin altında"
       },
       "list_columns": {
         "label": "Listeyi tablo olarak göster",

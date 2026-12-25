@@ -2344,7 +2344,8 @@
         "focus_description": "A lista, depois a mensagem em largura total",
         "horizontal": "Painel de leitura embaixo",
         "horizontal_description": "Mensagem abaixo da lista",
-        "wide": "Painel de leitura embaixo, largura total"
+        "wide": "Painel de leitura embaixo, largura total",
+        "wide_description": "Mensagem abaixo das pastas e da lista"
       },
       "list_columns": {
         "label": "Mostrar a lista como tabela",

@@ -2340,7 +2340,8 @@
         "focus_description": "Saraksts, tad ziņojums visā platumā",
         "horizontal": "Lasīšanas rūts apakšā",
         "horizontal_description": "Ziņojums zem saraksta",
-        "wide": "Lasīšanas rūts apakšā, pilnā platumā"
+        "wide": "Lasīšanas rūts apakšā, pilnā platumā",
+        "wide_description": "Ziņojums zem mapēm un saraksta"
       },
       "list_columns": {
         "label": "Rādīt sarakstu kā tabulu",

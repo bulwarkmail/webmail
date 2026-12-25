@@ -2340,7 +2340,8 @@
         "focus_description": "A lista, aztán az üzenet teljes szélességben",
         "horizontal": "Olvasóablak alul",
         "horizontal_description": "Üzenet a lista alatt",
-        "wide": "Olvasóablak alul, teljes szélességben"
+        "wide": "Olvasóablak alul, teljes szélességben",
+        "wide_description": "Üzenet a mappák és a lista alatt"
       },
       "list_columns": {
         "label": "A lista megjelenítése táblázatként",
