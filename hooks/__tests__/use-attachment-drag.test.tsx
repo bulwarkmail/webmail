@@ -98,4 +98,20 @@ describe("useAttachmentDrag", () => {
     const { result } = renderHook(() => useAttachmentDrag(source, true));
     expect(result.current.draggable).toBe(true);
   });
+
+  it("releases a file that arrives after the tile is gone", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+    );
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { revokeObjectURL: revoke }));
+    const { promise, resolve } = Promise.withResolvers<string | null>();
+    const { result, unmount } = renderHook(() => useAttachmentDrag({ ...source, getBlobUrl: () => promise }, true));
+
+    act(() => result.current.onPointerEnter());
+    unmount();
+    resolve("blob:late");
+    await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:late"));
+    vi.unstubAllGlobals();
+  });
 });
