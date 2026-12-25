@@ -15,6 +15,7 @@ import { fieldMoment, momentField, periodStatus } from '@/lib/sieve/period';
 import { ownDomains } from '@/lib/sieve/vacation-audience';
 import { sanitizeEmailHtml, sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
+import { utf8Bytes } from '@/lib/utf8-bytes';
 import { isValidEmail } from '@/lib/validation';
 import { Loader2, AlertTriangle, Eye, EyeOff, Check } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
@@ -43,10 +44,6 @@ const SAVE_AFTER_TYPING = 800;
 /** The plain-text part a save derives from the sanitized HTML. */
 function textFromHtml(sanitizedHtml: string): string {
   return htmlToPlainText(sanitizedHtml, { paragraphSpacing: true });
-}
-
-function byteLength(value: string): number {
-  return new TextEncoder().encode(value).length;
 }
 
 /** Whether HTML holds any text a recipient would read. */
@@ -360,9 +357,9 @@ export function VacationSettings() {
   const oversize = useMemo(() => {
     if (!sizeLimits) return { subject: false, body: false };
     return {
-      subject: byteLength(localSubject) > sizeLimits.subject,
-      body: byteLength(payload.textBody) > sizeLimits.body ||
-        (payload.sanitizedHtml !== null && byteLength(payload.sanitizedHtml) > sizeLimits.body),
+      subject: utf8Bytes(localSubject) > sizeLimits.subject,
+      body: utf8Bytes(payload.textBody) > sizeLimits.body ||
+        (payload.sanitizedHtml !== null && utf8Bytes(payload.sanitizedHtml) > sizeLimits.body),
     };
   }, [sizeLimits, localSubject, payload]);
 

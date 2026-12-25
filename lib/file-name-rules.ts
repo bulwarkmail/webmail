@@ -12,6 +12,8 @@
  *   "." (unless that is empty): "con.txt" and "Aux.tar.gz" are refused too.
  * These are applied wherever the server publishes rules.
  */
+import { utf8Bytes } from '@/lib/utf8-bytes';
+
 export interface FileNameRules {
   forbiddenChars: string;
   forbiddenNames: string[];
@@ -47,10 +49,6 @@ function isControlChar(ch: string): boolean {
   return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
 }
 
-function utf8Length(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
-
 /** ASCII letters in lower case, everything else as it is. */
 export function asciiLower(text: string): string {
   return text.replace(/[A-Z]/g, c => c.toLowerCase());
@@ -77,7 +75,7 @@ function isReservedName(name: string, reserved: string[]): boolean {
 
 export function fileNameProblem(name: string, rules: FileNameRules | null): FileNameProblem | null {
   if (!rules) return null;
-  if (utf8Length(name) > rules.maxNameBytes) return { kind: 'tooLong' };
+  if (utf8Bytes(name) > rules.maxNameBytes) return { kind: 'tooLong' };
   const bad = [...new Set([...name].filter(c => rules.forbiddenChars.includes(c)))];
   if (bad.length) return { kind: 'chars', chars: bad.join(' ') };
   if ([...name].some(isControlChar)) return { kind: 'control' };
@@ -103,7 +101,7 @@ function cutToBytes(text: string, maxBytes: number): string {
   let out = '';
   let used = 0;
   for (const ch of text) {
-    const bytes = utf8Length(ch);
+    const bytes = utf8Bytes(ch);
     if (used + bytes > maxBytes) break;
     out += ch;
     used += bytes;
@@ -113,10 +111,10 @@ function cutToBytes(text: string, maxBytes: number): string {
 
 /** `name` cut to `maxBytes`, keeping the extension when it leaves room for a stem. */
 function fitToBytes(name: string, maxBytes: number): string {
-  if (utf8Length(name) <= maxBytes) return name;
+  if (utf8Bytes(name) <= maxBytes) return name;
   const dot = name.lastIndexOf('.');
   const ext = dot > 0 ? name.slice(dot) : '';
-  const extBytes = utf8Length(ext);
+  const extBytes = utf8Bytes(ext);
   if (!ext || extBytes >= maxBytes) return cutToBytes(name, maxBytes);
   return cutToBytes(name.slice(0, dot), maxBytes - extBytes) + ext;
 }
@@ -129,7 +127,7 @@ function fitToBytes(name: string, maxBytes: number): string {
 function unreserved(name: string, maxBytes: number): string {
   const stemEnd = nameStem(name).length;
   const marked = `${name.slice(0, stemEnd)}_${name.slice(stemEnd)}`;
-  if (utf8Length(marked) <= maxBytes) return marked;
+  if (utf8Bytes(marked) <= maxBytes) return marked;
   const stem = [...name.slice(0, stemEnd)];
   stem[stem.length - 1] = '_';
   return stem.join('') + name.slice(stemEnd);
