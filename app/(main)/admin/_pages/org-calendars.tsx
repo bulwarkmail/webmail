@@ -13,7 +13,7 @@ export function OrgCalendarsPage() {
     <OrgPage pageId="org-calendars" draft={draft}>
       <CompanyCalendarsSection draft={draft} />
       <ResourcesSection key={draft.scopeId} draft={draft} />
-      <FreeBusySection draft={draft} />
+      <FreeBusySection key={draft.scopeId} draft={draft} />
       <OutOfOfficeCalendarSection draft={draft} />
     </OrgPage>
   );

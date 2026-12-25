@@ -8,7 +8,7 @@ export function OrgLabelsPage() {
   const draft = useOrgPolicyDraft('org-labels');
   return (
     <OrgPage pageId="org-labels" draft={draft}>
-      <LabelsSection draft={draft} />
+      <LabelsSection key={draft.scopeId} draft={draft} />
     </OrgPage>
   );
 }
