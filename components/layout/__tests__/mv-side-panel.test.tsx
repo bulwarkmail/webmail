@@ -11,6 +11,11 @@ import { useTaskStore } from '@/stores/task-store';
 import { useToastStore } from '@/stores/toast-store';
 import type { CalendarTask } from '@/lib/jmap/types';
 
+// The app's language, whatever the browser's is.
+vi.mock('@/hooks/use-display-date-formatter', () => ({
+  useDisplayDateFormatter: () => ({ dateTime: (date: Date, options?: Intl.DateTimeFormatOptions) => date.toLocaleString('de-DE', options) }),
+}));
+
 describe('MvSidePanel', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -54,7 +59,7 @@ describe('MvSidePanel', () => {
     } as never);
     render(<MvSidePanel />);
     fireEvent.click(screen.getByRole('button', { name: 'mv_tasks' }));
-    expect(screen.getByText('Oct 30, 2031')).toBeInTheDocument();
+    expect(screen.getByText('30. Okt. 2031')).toBeInTheDocument();
   });
 
   it('keeps the typed task and says so when it cannot be saved', async () => {
@@ -71,6 +76,19 @@ describe('MvSidePanel', () => {
     await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('notifications.task_save_error'));
     expect(field).toHaveValue('Buy milk');
     useTaskStore.setState(before, true);
+    useAuthStore.setState({ client: null });
+  });
+
+  it('says that the events of the day could not be loaded, and loads them again', async () => {
+    const queryAllCalendarEvents = vi.fn().mockRejectedValue(new Error('offline'));
+    useAuthStore.setState({ client: { supportsContacts: () => false, queryAllCalendarEvents } as never });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Work' }] } as never);
+    render(<MvSidePanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'calendar' }));
+    expect(await screen.findByText('status.events_load_failed')).toBeInTheDocument();
+    queryAllCalendarEvents.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole('button', { name: 'status.retry' }));
+    await waitFor(() => expect(screen.queryByText('status.events_load_failed')).toBeNull());
     useAuthStore.setState({ client: null });
   });
 

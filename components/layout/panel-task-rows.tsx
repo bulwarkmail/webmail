@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { format } from "date-fns";
 import { useTaskMenu } from "@/components/calendar/task-list-view";
 import { dueFor } from "@/components/calendar/task-context-menu";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
 import { useBuiltInAppsShown } from "@/hooks/use-built-in-apps-shown";
+import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { asListedTask, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import type { CalendarTask } from "@/lib/jmap/types";
 import { openPanelTask } from "@/lib/open-from-panel";
@@ -26,6 +26,7 @@ function openTasks(tasks: CalendarTask[]) {
 /** The open tasks in the side panel: a circle to tick each off, its name opens it. */
 export function PanelTaskRows() {
   const t = useTranslations("calendar");
+  const { dateTime } = useDisplayDateFormatter();
   const client = useAuthStore((s) => s.client);
   const tasks = useTaskStore((s) => s.tasks);
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
@@ -68,7 +69,7 @@ export function PanelTaskRows() {
           />
           <button type="button" className="min-w-0 flex-1 text-start" onClick={() => open(task)}>
             <span className="block text-sm">{task.title || t("tasks.no_title")}</span>
-            {due && <span className="block text-xs text-muted-foreground">{format(due, "PP")}</span>}
+            {due && <span className="block text-xs text-muted-foreground">{dateTime(due, { year: "numeric", month: "short", day: "numeric" })}</span>}
           </button>
         </div>
       ))}

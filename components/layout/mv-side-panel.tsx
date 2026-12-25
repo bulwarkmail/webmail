@@ -24,10 +24,10 @@ import { useTaskStore } from "@/stores/task-store";
 import { toast } from "@/stores/toast-store";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
-import { formatDateTime } from "@/lib/date-format";
 import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { writeSideStripHint } from "@/lib/boot-skeleton/hints";
 import { onLayoutCommand } from "@/lib/layout-commands";
@@ -35,6 +35,7 @@ import { openAppLink } from "@/lib/open-from-panel";
 import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useCalendarErrorMessage } from "@/hooks/use-calendar-error-message";
+import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { usePanelAccounts, usePanelEventColor, usePanelEvents } from "@/hooks/use-panel-events";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { usePanelEventMenu } from "@/components/layout/panel-event-menu";
@@ -333,12 +334,13 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   const t = useTranslations("sidebar");
   const tCal = useTranslations("calendar");
   const timeFormat = useSettingsStore((s) => s.timeFormat);
+  const { dateTime } = useDisplayDateFormatter();
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const [now, setNow] = useState(() => new Date());
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const accounts = usePanelAccounts();
-  const { events: visible } = usePanelEvents(accounts, day, day);
+  const { events: visible, failed, reload } = usePanelEvents(accounts, day, day);
   const colorOf = usePanelEventColor();
   const eventMenu = usePanelEventMenu();
 
@@ -364,7 +366,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <PanelHeader title={t("calendar")} subtitle={formatDateTime(day, timeFormat, { weekday: "short", month: "short", day: "numeric", dateOnly: true })} href="/calendar" onClose={onClose} />
+      <PanelHeader title={t("calendar")} subtitle={dateTime(day, { weekday: "short", month: "short", day: "numeric" })} href="/calendar" onClose={onClose} />
       <div data-side-panel-bar="" className="flex items-center gap-1 px-3 pb-2">
         <button
           type="button"
@@ -382,6 +384,12 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
+      {failed && (
+        <p role="alert" className="flex items-center gap-2 px-4 pb-2 text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1">{tCal("status.events_load_failed")}</span>
+          <Button variant="ghost" size="sm" onClick={() => { void reload(); }}>{tCal("status.retry")}</Button>
+        </p>
+      )}
       {allDay.length > 0 && (
         <div className="space-y-1 border-b border-border px-3 pb-2">
           {allDay.map((e) => (
@@ -396,7 +404,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
           {Array.from({ length: 24 }, (_, h) => (
             <div key={h} className="absolute inset-x-0 flex" style={{ top: h * HOUR_PX }}>
               <span className="w-14 shrink-0 -translate-y-2 pe-2 text-end text-3xs text-muted-foreground">
-                {h === 0 ? "" : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric", hour12: timeFormat === "12h" })}
+                {h === 0 ? "" : dateTime(new Date(2000, 0, 1, h), { hour: "numeric", hour12: timeFormat === "12h" })}
               </span>
               <span className="flex-1 border-t border-border" />
             </div>
@@ -427,7 +435,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
             />
           )}
         </div>
-        {timed.length === 0 && allDay.length === 0 && (
+        {!failed && timed.length === 0 && allDay.length === 0 && (
           <p className="sr-only">{tCal("events.no_events")}</p>
         )}
         {eventMenu.menu}
