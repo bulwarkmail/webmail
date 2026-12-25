@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.22.3 (2026-12-25)
+
+1.22.3 is a security release for servers that can't move to Stalwart 1.0.3 yet. Bulwark 1.22 is the last line that works with Stalwart 0.16 (0.16.6 or later) and with 1.0.0 to 1.0.2. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.2 with the security fixes below and nothing else. Please update soon: in 1.22.2, anyone can stop the webmail server for all its users without an account, and a crafted mail can end up as code in a user's filter script. If you run Bulwark without Docker, update Node.js as well.
+
+The Docker tags `1.22.3` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+### Security
+
+- **Filters**: A crafted mail subject could become live Sieve code after **Create rule**, discarding or redirecting all incoming mail the next time the filters were saved. Values are now written on one line, and the markers of the server rules are only read where they stand as comments of the script itself (GHSA-r8v3-4qf2-r9vw)
+- **Sender logos**: The server reads only certificates that look like a mark certificate and limits the work for each lookup, so a sender's logo can't stop the server for everyone (GHSA-8wj9-vc47-pc82)
+- **Sender logos**: A sender's name server that doesn't answer no longer holds up sign-ins (GHSA-8wj9-vc47-pc82)
+- **Sign-in**: With `ALLOW_CUSTOM_JMAP_ENDPOINT` on, the sign-in requests to a server a user typed go to public addresses only, and its answers have a size and time limit (GHSA-63rh-fm5w-78j5)
+- **Sign-in**: A server kept for extra accounts is refused on every route that signs the browser in while no other server is signed in, and the phone app no longer gets such a server. A phone that renews its sign-in to such a server through the webmail is signed out of that account at the next renewal (GHSA-qxv2-q3jg-79ww, thanks @DenDizirik)
+- **Plugins**: With several logins in one browser, a plugin's requests through the plugin proxy and its saved credentials belong to the login on screen. They went to the first signed-in login (GHSA-r95c-92m9-gxcj, thanks @cameronchittick)
+- **Docker**: The images run on Node.js 26.15.1, which fixes a memory corruption in `JSON.parse` (CVE-2026-143945, GHSA-pmmg-m7qg-j2x4)
+- **Node.js**: Installs on their own Node.js need 22.23.4, 24.22.1 or 26.15.1, or a later release of these lines. With older ones, a sender's certificate can still stop the server through Node.js itself, and Node.js 20 has no fixed release
+
+### Changes
+
+- **Sign-in**: Sign-ins and token renewals give up after 30 seconds when the mail server or identity provider doesn't answer
+- **Sign-in**: `oauthAllowPrivateEndpoints` covers configured providers only, not servers that users type
+- **Server**: Host names in addresses that senders or users chose are looked up in DNS and the hosts file only. Names known only through mDNS or a VPN's own resolver are not found there
+
 ## 1.22.2 (2026-12-02)
 
 1.22.2 lets you pin folders as favourites, save searches from advanced search and save a message as a template. SSO now works from a web app on the iPhone Home Screen, and a tab left open after a password change no longer gets its address banned by the mail server. Accounts get colours that don't clash, the bell's entries open what they are about, and sidebar apps show when they are signed out. Lite shows the operator's sidebar apps and syncs settings with the mobile app.
