@@ -16,6 +16,7 @@ vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async ()
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useEmailStore } from '@/stores/email-store';
 
 const SERVER = 'https://mail.example.com';
 const synced: string[] = [];
@@ -50,4 +51,18 @@ it('turns settings sync on for the account a start-up falls back to', async () =
   await useAuthStore.getState().checkAuth();
   expect(useAuthStore.getState().activeAccountId).toBe('b@example.com@mail.example.com');
   await vi.waitFor(() => expect(synced).toEqual(['b@example.com']));
+});
+
+// The rows saved for the next start stayed in the list, and a click on one
+// opened the other account's message with the same id.
+it("drops the lost account's saved rows and keeps the account for sign-in", async () => {
+  const lost = 'a@example.com@mail.example.com';
+  useAuthStore.setState({ isAuthenticated: true, activeAccountId: lost });
+  useEmailStore.setState({ emails: [{ id: 'm1', subject: 'Mail of a' }] as never, mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox' }] as never });
+
+  await useAuthStore.getState().checkAuth();
+
+  expect(useAuthStore.getState().activeAccountId).toBe('b@example.com@mail.example.com');
+  expect(useEmailStore.getState()).toMatchObject({ emails: [], mailboxes: [] });
+  expect(useAccountStore.getState().getAccountById(lost)?.awaitingSignIn).toBe(true);
 });

@@ -271,10 +271,22 @@ async function restoreInParallel(set: AuthSet, get: AuthGet, accounts: AccountEn
 }
 
 /**
+ * The stores were filled at load with what the account shown last had on
+ * screen. When the start goes on with another one, they are emptied first, as
+ * for an account switch: ids repeat across accounts, so a row left over would
+ * open another message.
+ */
+function clearStoresOfOtherAccount(get: AuthGet, accountId: string): void {
+  const shownAccountId = get().activeAccountId;
+  if (shownAccountId && shownAccountId !== accountId) clearAllStores();
+}
+
+/**
  * Make a restored account the active one. Its identities load in the
  * background; the returned promise settles once they are in.
  */
 function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, client: JMAPClient): Promise<void> {
+  clearStoresOfOtherAccount(get, account.id);
   useAccountStore.getState().setActiveAccount(account.id);
   initializeFeatureStores(client);
 
@@ -349,6 +361,7 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   for (const [id, client] of clients.entries()) {
     const acc = accountStore.getAccountById(id);
     if (acc) {
+      clearStoresOfOtherAccount(get, id);
       accountStore.setActiveAccount(id);
       const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username);
       initializeFeatureStores(client);
