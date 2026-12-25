@@ -31,6 +31,7 @@ import { isAssigneeId, recentAssignees } from './keywords';
 import type { NoteEntry } from './note-format';
 import type { TeamRef } from './team';
 import { mapFor } from '@/lib/map-for';
+import { metadataValueBytes } from '@/lib/jmap/bulwark-metadata';
 
 /** Core's entry: org.bulwarkmail.team (lib/jmap/bulwark-metadata.ts namespaceFor). */
 export const TEAM_NAMES_KEY = 'team';
@@ -58,8 +59,6 @@ export interface TeamPerson {
   name: string;
   email: string;
 }
-
-const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 function clean(value: unknown, max: number): string {
   // eslint-disable-next-line no-control-regex
@@ -104,7 +103,7 @@ export function namesFromEntries(entries: Record<string, unknown> | null | undef
 export function writeNames(people: PeopleById): { v: number; people: Record<string, { n: string; e: string }> } {
   const entries = Object.entries(people).map(([id, p]) => [id, { n: p.name, e: p.email }] as const);
   let value = { v: NAMES_VERSION, people: Object.fromEntries(entries) };
-  while (entries.length > 0 && jsonBytes(value) >= MAX_NAMES_BYTES) {
+  while (entries.length > 0 && metadataValueBytes(value) >= MAX_NAMES_BYTES) {
     entries.shift();
     value = { v: NAMES_VERSION, people: Object.fromEntries(entries) };
   }
