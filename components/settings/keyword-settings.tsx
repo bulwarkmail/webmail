@@ -514,6 +514,11 @@ function UnrecognizedKeywords() {
         },
       });
       if (controller.signal.aborted) return;
+      // Not one message read: the scan failed, there is no part to show.
+      if (!result.complete && result.scanned === 0) {
+        setError(true);
+        return;
+      }
       setScan({
         found: findUnrecognizedKeywords(result.keywords, emailKeywords, nestedTags),
         complete: result.complete,

@@ -12,7 +12,7 @@ import { jmapError, type JmapErrorInfo } from "./core/errors";
 import { isServerSetKeyword } from "./server-keywords";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
-import { answerAt, methodErrorOf, resultOf } from "./core/calls";
+import { answerAt, methodErrorOf, requireResult, resultOf } from "./core/calls";
 import { DEFAULT_KEYWORD_SCAN_LIMIT, KEYWORDS_CAPABILITY } from "./email-list";
 import { withCountsGiven } from "./tag-counts";
 
@@ -191,12 +191,13 @@ export class KeywordSteps {
           }, "1"),
         ]);
 
-        const queryResponse = answerAt(response, 0)?.[1];
-        const getResponse = answerAt(response, 1)?.[1];
-        const ids: string[] = queryResponse?.ids || [];
-        if (scanned === 0) total = queryResponse?.total ?? 0;
+        // A refused call is a failed page, not an empty one.
+        const queryResponse = requireResult(response, "Email/query", "Failed to list the messages");
+        const getResponse = requireResult(response, "Email/get", "Failed to read the keywords", 1);
+        const ids: string[] = queryResponse.ids || [];
+        if (scanned === 0) total = queryResponse.total ?? 0;
 
-        const list = (getResponse?.list || []) as Array<{ keywords?: Record<string, boolean> }>;
+        const list = (getResponse.list || []) as Array<{ keywords?: Record<string, boolean> }>;
         for (const email of list) {
           for (const [keyword, isSet] of Object.entries(email.keywords || {})) {
             if (isSet) keywords[keyword] = (keywords[keyword] ?? 0) + 1;
