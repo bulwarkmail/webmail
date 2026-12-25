@@ -598,6 +598,19 @@ describe('failing hooks', () => {
       expect(markAutoDisabled).not.toHaveBeenCalled();
       expect(disabled()).toBe(false);
     });
+
+    it('counts nothing against the new frame of one that starts again straight away', async () => {
+      const { call, markAutoDisabled, disabled } = await withPending();
+      const waiting = call(4, false);
+      unloadSandboxedPlugin('managed-plugin');
+      await Promise.all([loadSandboxedPlugin(plugin({ permissions: ['email:read'] })), ...waiting]);
+      expect(markAutoDisabled).not.toHaveBeenCalled();
+      expect(disabled()).toBe(false);
+      await Promise.all(call(2, true));
+      expect(markAutoDisabled).not.toHaveBeenCalled();
+      await Promise.all(call(1, true));
+      expect(markAutoDisabled).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

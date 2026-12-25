@@ -23,6 +23,7 @@ class PluginErrorTracker {
   }
 
   record(pluginId: string, error: unknown): void {
+    if (error instanceof HookFrameGoneError) return;
     const now = Date.now();
     let rec = this.records.get(pluginId);
     if (!rec) {
@@ -84,6 +85,9 @@ export class HookNoAnswerError extends Error {
     super(`hook ${hookName} got no answer`);
   }
 }
+
+/** The call's frame was taken down while it waited: it fails, and says nothing about the plugin. */
+export class HookFrameGoneError extends Error {}
 
 /** Tells the hook timer when a plugin is waiting on the user. */
 export interface HookDialogGate {

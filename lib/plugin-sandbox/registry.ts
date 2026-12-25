@@ -11,6 +11,7 @@ import type { SandboxInstance } from './host-bridge';
 import type { BundleSignature } from './protocol';
 import { offersNow, subscribeSlotNarrowing } from './slot-narrowing';
 import { createListeners } from '../listeners';
+import { HookFrameGoneError } from '../plugin-hook-bus';
 
 export interface SlotOffer {
   name: SlotName;
@@ -86,6 +87,17 @@ export function deregister(pluginId: string): ActivePlugin | undefined {
 
 export function get(pluginId: string): ActivePlugin | undefined {
   return active.get(pluginId);
+}
+
+/**
+ * What to record for a failed call of this background frame. One the host has
+ * taken down doesn't count against the plugin, nor against the frame it runs
+ * in now; one that closed by itself does.
+ */
+export function callError(pluginId: string, background: Pick<SandboxInstance, 'closed'>, err: unknown): unknown {
+  return background.closed && active.get(pluginId)?.background !== background
+    ? new HookFrameGoneError('The plugin was stopped while it was being asked', { cause: err })
+    : err;
 }
 
 export function all(): ActivePlugin[] {

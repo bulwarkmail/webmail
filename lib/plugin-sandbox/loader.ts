@@ -25,7 +25,7 @@ import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, ty
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
-import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
+import { callError, register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
 import { cancelForPlugin, gatherConfirms, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
@@ -565,7 +565,8 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
         // (a reminder of an event or of a task) hands each call only to a
         // plugin with its permission.
         const deliver = (args: unknown[]) => Promise.resolve(bg.invokeHook(hookName, hookArgsFor(plugin, hookName, args)))
-          .then((result) => hookResultFor(plugin, hookName, args, result));
+          .then((result) => hookResultFor(plugin, hookName, args, result))
+          .catch((err: unknown) => { throw callError(pluginId, bg, err); });
         const proxy = (...args: unknown[]) => {
           if (isHookHandedOver(pluginId, hookName) || !mayReceiveHookCall(plugin, hookName, args)) return undefined;
           if (hookName === 'onEmailOpen') {
@@ -582,7 +583,7 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
           ]).then((ready) => {
             clearTimeout(timer);
             if (ready && wired.has(hookName)) return deliver(args);
-          }).catch((err) => pluginErrorTracker.record(pluginId, err));
+          }).catch((err) => pluginErrorTracker.record(pluginId, callError(pluginId, bg, err)));
           return undefined;
         };
         const d = bus.register(pluginId, proxy as (...a: unknown[]) => unknown);
@@ -618,7 +619,7 @@ setActionDispatcher(async (pluginId, surface, actionId, context) => {
   try {
     await entry.background.invokeHook('onAction', [{ surface, actionId, context: visible }]);
   } catch (err) {
-    pluginErrorTracker.record(pluginId, err);
+    pluginErrorTracker.record(pluginId, callError(pluginId, entry.background, err));
   }
 });
 
