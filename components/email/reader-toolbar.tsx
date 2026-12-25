@@ -444,9 +444,7 @@ export interface ReaderToolbarProps {
   handlePrint: () => void;
   effectiveEmailContent: { isHtml: boolean };
   isDark: boolean;
-  resolvedTheme: string;
-  emailViewDarkOverride: boolean | null;
-  setEmailViewDarkOverride: (dark: boolean | null) => void;
+  toggleViewMode: () => void;
   onOpenInWindow?: () => void;
   onToggleFullscreen?: () => void;
   moreMenuRef: RefObject<HTMLDivElement | null>;
@@ -481,8 +479,8 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
     onUndoSpam, onMarkAsSpam, spamApplicable, restoreTarget, archiveInbox, archiveActionEnabled, onArchive, onDelete,
     deleteIsPermanent, onMoveToMailbox, moveUnavailableHint, canMoveAnywhere, moveMenu, moveMenuOpen, closeMoveMenu,
     moveModel, chooseMoveFolder, moveEmails, mailboxes, selectedMailbox, moveHeading, tagMenu, tagMenuOpen, closeTagMenu,
-    currentTagIds, tagScope, onSetTag, onMarkAsRead, devices, handlePrint, effectiveEmailContent, isDark, resolvedTheme,
-    emailViewDarkOverride, setEmailViewDarkOverride, onOpenInWindow, onToggleFullscreen, moreMenuRef, moreButtonRef,
+    currentTagIds, tagScope, onSetTag, onMarkAsRead, devices, handlePrint, effectiveEmailContent, isDark,
+    toggleViewMode, onOpenInWindow, onToggleFullscreen, moreMenuRef, moreButtonRef,
     moreMenuOpen, moreMenuId, setMoreMenuOpen, setMoreMenuSlideEnabled, setMoreMenuSub, readerMenu, closeReaderMenu,
     readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit, setReaderMenuPluginKeys, panelToggle,
   } = p;
@@ -856,7 +854,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => setEmailViewDarkOverride(emailViewDarkOverride === null ? !(resolvedTheme === 'dark') : !emailViewDarkOverride)}
+          onClick={toggleViewMode}
           data-overflow-item
           data-overflow-priority="11"
           className={cn("hidden sm:inline-flex h-8 gap-1.5", mvViewer && "order-8")}

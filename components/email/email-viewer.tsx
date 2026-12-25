@@ -1639,7 +1639,7 @@ export function EmailViewer({
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
 
-  const toggleViewMode = () => setEmailViewDarkOverride(emailViewDarkOverride === null ? !(resolvedTheme === 'dark') : !emailViewDarkOverride);
+  const toggleViewMode = () => setEmailViewDarkOverride(!isDark);
   // How the reader shows the message, a group of the ⋮ menu of its own. Import
   // and the keyboard shortcuts are no message's: Import is in the folder's menu,
   // Settings and the command palette, the shortcuts behind ?, the rail and Help.
@@ -1732,7 +1732,7 @@ export function EmailViewer({
     archiveActionEnabled, onArchive, onDelete, deleteIsPermanent, onMoveToMailbox, moveUnavailableHint, canMoveAnywhere,
     moveMenu, moveMenuOpen, closeMoveMenu, moveModel, chooseMoveFolder, moveEmails, mailboxes, selectedMailbox, moveHeading,
     tagMenu, tagMenuOpen, closeTagMenu, currentTagIds, tagScope, onSetTag, onMarkAsRead, devices, handlePrint,
-    effectiveEmailContent, isDark, resolvedTheme, emailViewDarkOverride, setEmailViewDarkOverride, onOpenInWindow,
+    effectiveEmailContent, isDark, toggleViewMode, onOpenInWindow,
     onToggleFullscreen, moreMenuRef, moreButtonRef, moreMenuOpen, moreMenuId, setMoreMenuOpen, setMoreMenuSlideEnabled,
     setMoreMenuSub, readerMenu, closeReaderMenu, readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit: openReaderMenuWith,
     setReaderMenuPluginKeys, panelToggle,
