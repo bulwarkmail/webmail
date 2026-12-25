@@ -12,6 +12,7 @@ import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
 import type { OutboxError } from '@/lib/store/outbox/items';
 import type { PersistState } from './storage-health';
 import type { SyncProgress } from './sync-progress';
+import { writeStoredJson } from '@/lib/stored-record';
 
 /** localStorage: the local account ids that keep mail on this device. */
 export const OFFLINE_ACCOUNTS_KEY = 'bulwark-offline-accounts';
@@ -128,12 +129,7 @@ function readRecord<T>(key: string): Record<string, T> {
 }
 
 function writeRecord(key: string, value: Record<string, unknown>): void {
-  try {
-    if (Object.keys(value).length > 0) localStorage.setItem(key, JSON.stringify(value));
-    else localStorage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
+  writeStoredJson(key, Object.keys(value).length > 0 ? value : null);
 }
 
 export const useOfflineStore = create<OfflineState>()(() => ({
@@ -211,12 +207,7 @@ export function forgetAllAccountState(signedIn: readonly string[] = []): void {
 
 export function writeEnabled(enabled: string[]): void {
   useOfflineStore.setState({ enabled });
-  try {
-    if (enabled.length) localStorage.setItem(OFFLINE_ACCOUNTS_KEY, JSON.stringify(enabled));
-    else localStorage.removeItem(OFFLINE_ACCOUNTS_KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  writeStoredJson(OFFLINE_ACCOUNTS_KEY, enabled.length ? enabled : null);
 }
 
 /** localStorage: accounts the app dropped by itself, and when. Their data waits for a new sign-in. */
@@ -233,25 +224,16 @@ export function readEvicted(): Record<string, number> {
   }
 }
 
-function writeEvicted(evicted: Record<string, number>): void {
-  try {
-    if (Object.keys(evicted).length > 0) localStorage.setItem(OFFLINE_EVICTED_KEY, JSON.stringify(evicted));
-    else localStorage.removeItem(OFFLINE_EVICTED_KEY);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
 /** Only an account that keeps mail here has anything to wait for. */
 export function markEvicted(account: string, now = Date.now()): void {
-  if (useOfflineStore.getState().enabled.includes(account)) writeEvicted({ ...readEvicted(), [account]: now });
+  if (useOfflineStore.getState().enabled.includes(account)) writeRecord(OFFLINE_EVICTED_KEY, { ...readEvicted(), [account]: now });
 }
 
 export function clearEvicted(account: string): void {
   const evicted = readEvicted();
   if (!(account in evicted)) return;
   delete evicted[account];
-  writeEvicted(evicted);
+  writeRecord(OFFLINE_EVICTED_KEY, evicted);
 }
 
 /**

@@ -5,6 +5,7 @@
 
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { createListeners } from '../listeners';
+import { writeStoredJson } from '../stored-record';
 
 const STORAGE_KEY = 'bulwark-rescued-drafts';
 
@@ -20,13 +21,9 @@ function read(): ComposerDraftData[] {
   }
 }
 
+/** Without storage it stays for as long as this page does, below. */
 function write(list: ComposerDraftData[]): void {
-  try {
-    if (list.length === 0) sessionStorage.removeItem(STORAGE_KEY);
-    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Full or unavailable: it stays for as long as this page does, below.
-  }
+  writeStoredJson(STORAGE_KEY, list.length > 0 ? list : null, 'session');
 }
 
 let memory: ComposerDraftData[] | null = null;

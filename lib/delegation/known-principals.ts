@@ -10,6 +10,7 @@
  */
 
 import type { Principal } from '@/lib/jmap/types';
+import { writeStoredJson } from '@/lib/stored-record';
 
 /** Purged when everyone signs out (lib/sign-out-cleanup.ts). */
 export const DELEGATE_NAMES_KEY = 'bulwark-delegate-names';
@@ -32,20 +33,17 @@ function readStore(): Store {
 /** Remember these principals for `accountKey` (the signed-in account). */
 export function rememberPrincipals(accountKey: string, principals: Principal[]): void {
   if (!accountKey || principals.length === 0) return;
-  try {
-    const store = readStore();
-    const own = { ...(store[accountKey] ?? {}) };
-    for (const p of principals) {
-      delete own[p.id];
-      own[p.id] = { id: p.id, name: p.name, email: p.email ?? null, type: p.type };
-    }
-    const ids = Object.keys(own);
-    for (const id of ids.slice(0, Math.max(0, ids.length - MAX))) delete own[id];
-    store[accountKey] = own;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // Private window or storage full: the list shows ids instead.
+  const store = readStore();
+  const own = { ...(store[accountKey] ?? {}) };
+  for (const p of principals) {
+    delete own[p.id];
+    own[p.id] = { id: p.id, name: p.name, email: p.email ?? null, type: p.type };
   }
+  const ids = Object.keys(own);
+  for (const id of ids.slice(0, Math.max(0, ids.length - MAX))) delete own[id];
+  store[accountKey] = own;
+  // Private window or storage full: the list shows ids instead.
+  writeStoredJson(STORAGE_KEY, store);
 }
 
 /** The principals remembered for `accountKey`, by id. */
@@ -57,13 +55,8 @@ export function rememberedPrincipals(accountKey: string): Map<string, Principal>
 /** Forget the names kept for one account (it was removed from this browser). */
 export function forgetPrincipals(accountKey: string): void {
   if (!accountKey) return;
-  try {
-    const store = readStore();
-    if (!(accountKey in store)) return;
-    delete store[accountKey];
-    if (Object.keys(store).length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // storage unavailable
-  }
+  const store = readStore();
+  if (!(accountKey in store)) return;
+  delete store[accountKey];
+  writeStoredJson(STORAGE_KEY, Object.keys(store).length > 0 ? store : null);
 }

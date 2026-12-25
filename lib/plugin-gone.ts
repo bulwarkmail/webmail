@@ -7,6 +7,8 @@
 // listed it. The first answer is kept in localStorage, so the two may come
 // from two page loads.
 
+import { writeStoredJson } from './stored-record';
+
 const GONE_SEEN_KEY = 'plugin-gone-seen';
 /** The second answer comes at least this long after the first. */
 export const GONE_CONFIRM_MS = 60_000;
@@ -20,15 +22,6 @@ function read(): Record<string, number> {
     return Object.fromEntries(Object.entries(raw).filter(([, at]) => typeof at === 'number' && Number.isFinite(at))) as Record<string, number>;
   } catch {
     return {};
-  }
-}
-
-function write(seen: Record<string, number>): void {
-  try {
-    if (Object.keys(seen).length === 0) localStorage.removeItem(GONE_SEEN_KEY);
-    else localStorage.setItem(GONE_SEEN_KEY, JSON.stringify(seen));
-  } catch {
-    // Storage blocked: every answer is a first one, and nothing is removed.
   }
 }
 
@@ -52,6 +45,7 @@ export function confirmGone(asked: Iterable<string>, gone: readonly string[], no
       delete seen[id];
     }
   }
-  write(seen);
+  // Storage blocked: every answer is a first one, and nothing is removed.
+  writeStoredJson(GONE_SEEN_KEY, Object.keys(seen).length > 0 ? seen : null);
   return confirmed;
 }

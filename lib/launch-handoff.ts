@@ -35,6 +35,7 @@ import { matchSurface } from '@/lib/deep-links';
 import { cleanMailtoBody, cleanMailtoSubject } from '@/lib/protocol-handlers/mailto';
 import { isLinkParamName, linkParamsFrom, type LinkParams } from '@/lib/plugin-link-params';
 import { createListeners } from '@/lib/listeners';
+import { writeStoredJson } from '@/lib/stored-record';
 
 export type HandoffKind = 'compose' | 'eml' | 'calendar' | 'contacts';
 
@@ -94,20 +95,12 @@ function readTabKeys(): Record<string, string> {
   }
 }
 
-function writeTabKeys(keys: Record<string, string>): void {
-  try {
-    if (Object.keys(keys).length > 0) sessionStorage.setItem(TAB_KEYS_KEY, JSON.stringify(keys));
-    else sessionStorage.removeItem(TAB_KEYS_KEY);
-  } catch {
-    // Hardened or private modes: the handoff stays in memory only.
-  }
-}
-
 function setTabKey(id: string, key: string | null): void {
   const keys = readTabKeys();
   if (key) keys[id] = key;
   else delete keys[id];
-  writeTabKeys(keys);
+  // Hardened or private modes refuse it: the handoff stays in memory only.
+  writeStoredJson(TAB_KEYS_KEY, Object.keys(keys).length > 0 ? keys : null, 'session');
 }
 
 /** A 12-byte IV, then the AES-GCM ciphertext. */
@@ -507,7 +500,7 @@ export function clearHandoffs(): void {
   clearCount += 1;
   queue.length = 0;
   stored.clear();
-  writeTabKeys({});
+  writeStoredJson(TAB_KEYS_KEY, null, 'session');
   lastNewMessageAt = 0;
   if (expiryTimer !== null) clearTimeout(expiryTimer);
   expiryTimer = null;

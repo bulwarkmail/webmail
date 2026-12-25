@@ -4,6 +4,7 @@
 
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from './storage-scope';
+import { writeStoredJson } from '../stored-record';
 
 const APPROVALS = 'forward-to';
 
@@ -22,14 +23,9 @@ export function forwardApprovals(pluginId: string, accountId = approvalAccount()
   }
 }
 
+/** Storage unavailable: the user is asked again next time. */
 export function saveForwardApprovals(pluginId: string, accountId: string, list: string[]): void {
-  const key = hostOnlyPluginKey(pluginId, accountId, APPROVALS);
-  try {
-    if (list.length) window.localStorage.setItem(key, JSON.stringify([...new Set(list)].sort()));
-    else window.localStorage.removeItem(key);
-  } catch {
-    // Storage unavailable: the user is asked again next time.
-  }
+  writeStoredJson(hostOnlyPluginKey(pluginId, accountId, APPROVALS), list.length ? [...new Set(list)].sort() : null);
 }
 
 /** Take back the permission to forward to `address`. */

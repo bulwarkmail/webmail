@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ReplyAnswer } from './composer-send-options';
+import { writeStoredJson } from '@/lib/stored-record';
 
 /**
  * The answered flags waiting for a reply's Undo window, kept for this tab
@@ -28,13 +29,9 @@ function read(): HeldAnswer[] {
   }
 }
 
+/** Without storage a reload loses the flag. */
 function write(entries: HeldAnswer[]): void {
-  try {
-    if (entries.length === 0) sessionStorage.removeItem(STORAGE_KEY);
-    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Without storage a reload loses the flag, as before.
-  }
+  writeStoredJson(STORAGE_KEY, entries.length > 0 ? entries : null, 'session');
 }
 
 export function rememberHeldAnswer(entry: HeldAnswer): void {

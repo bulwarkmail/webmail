@@ -17,6 +17,7 @@ import { filterHooks } from '@/lib/plugin-hooks';
 import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import { knownPlugins, subscribeKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
 import { dropPluginSections } from '@/lib/sieve/plugin-sections';
+import { writeStoredJson } from '@/lib/stored-record';
 
 const REMOVED_KEY = 'bulwark:sieve-removed-plugins';
 
@@ -28,14 +29,6 @@ function readRemoved(): Set<string> {
   } catch {
     return new Set();
   }
-}
-
-function writeRemoved(ids: Set<string>): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    if (ids.size === 0) localStorage.removeItem(REMOVED_KEY);
-    else localStorage.setItem(REMOVED_KEY, JSON.stringify([...ids]));
-  } catch { /* storage off: a removed plugin's section stays, as for one never seen */ }
 }
 
 let seen = new Set(knownPlugins().map((p) => p.id));
@@ -52,7 +45,8 @@ function trackRemovals(): void {
     if (removed.delete(id)) changed = true;
   }
   seen = now;
-  if (changed) writeRemoved(removed);
+  // Storage off: a removed plugin's section stays, as for one never seen.
+  if (changed) writeStoredJson(REMOVED_KEY, removed.size > 0 ? [...removed] : null);
 }
 
 subscribeKnownPlugins(trackRemovals);

@@ -10,6 +10,7 @@ import type { Email, Mailbox } from "./jmap/types";
 import { resolveMoveOwnerAccountId } from "./move-targets";
 import { trashRestoreTarget } from "./trash-restore-target";
 import type { StoreGet } from "@/stores/email/types";
+import { writeStoredJson } from "./stored-record";
 
 export const TRASH_ORIGINS_KEY = "bulwark.trashOrigin.v2";
 const KEY = TRASH_ORIGINS_KEY;
@@ -35,13 +36,9 @@ function read(): Entry[] {
   }
 }
 
+/** Storage full or off: Restore goes by what the message is. */
 function write(entries: Entry[]): void {
-  try {
-    if (entries.length === 0) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, JSON.stringify(entries.slice(-KEPT)));
-  } catch {
-    // Storage full or off: Restore goes by what the message is.
-  }
+  writeStoredJson(KEY, entries.length > 0 ? entries.slice(-KEPT) : null);
 }
 
 /** The login a message is read through: its own stamp, else the login whose folders are on screen. */

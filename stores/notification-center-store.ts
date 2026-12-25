@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { generateUUID } from '@/lib/uuid';
+import { writeStoredJson } from '@/lib/stored-record';
 
 // The in-app notification list behind the bell: what plugins showed with
 // api.notifications.show and the app's own error and warning toasts. Kept in
@@ -87,13 +88,9 @@ function load(): CenterEntry[] {
   }
 }
 
+/** Storage blocked or full: the list still works for this page load. */
 function save(entries: CenterEntry[]): void {
-  try {
-    if (entries.length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Storage blocked or full: the list still works for this page load.
-  }
+  writeStoredJson(STORAGE_KEY, entries.length > 0 ? entries : null);
 }
 
 export const useNotificationCenterStore = create<NotificationCenterState>((set, get) => ({

@@ -3,6 +3,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { classifyArchiveError } from '@/lib/recovery/archived-items';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { debug } from '@/lib/debug';
+import { writeStoredJson } from '@/lib/stored-record';
 
 /**
  * Whether "Recover deleted items" works for an account, asked once per
@@ -68,12 +69,10 @@ function loadChecks(): Record<string, RecoveryCheck> {
   }
 }
 
+/** Private mode or full storage: asked again after a reload. */
 function saveChecks(checks: Record<string, RecoveryCheck>): void {
-  try {
-    const kept = Object.fromEntries(Object.entries(checks).filter(([, c]) => c.supported || Number.isFinite(c.retryAt)));
-    if (Object.keys(kept).length === 0) sessionStorage.removeItem(STORAGE_KEY);
-    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
-  } catch { /* private mode, storage full: asked again after a reload */ }
+  const kept = Object.entries(checks).filter(([, c]) => c.supported || Number.isFinite(c.retryAt));
+  writeStoredJson(STORAGE_KEY, kept.length > 0 ? Object.fromEntries(kept) : null, 'session');
 }
 
 function checkFor(outcome: 'supported' | 'unsupported' | 'error', now: number): RecoveryCheck {

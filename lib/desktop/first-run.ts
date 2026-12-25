@@ -12,6 +12,7 @@
 
 import { create } from 'zustand';
 import { getDesktopBridge } from './bridge';
+import { writeStoredJson } from '../stored-record';
 
 const KEY = 'bulwark.firstRun.v1';
 
@@ -42,13 +43,9 @@ export function readFirstRunRecord(): FirstRunRecord | null {
   }
 }
 
+/** Storage off: the pages show in this window all the same, and don't come back after a reload. */
 export function writeFirstRunRecord(record: FirstRunRecord | null): void {
-  try {
-    if (record) localStorage.setItem(KEY, JSON.stringify(record));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // Storage off: the pages show in this window all the same, and don't come back after a reload.
-  }
+  writeStoredJson(KEY, record);
 }
 
 function startPhase(): FirstRunPhase {

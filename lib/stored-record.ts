@@ -58,3 +58,16 @@ export function storeFlag(key: string, on: boolean): void {
     // Full or blocked.
   }
 }
+
+/**
+ * Stores `value` as JSON under `key`; null takes the key out. Storage that is
+ * full or blocked is no error: what was there stays, and nothing is said.
+ */
+export function writeStoredJson(key: string, value: unknown, area: 'local' | 'session' = 'local'): void {
+  try {
+    if (value === null) browserStorage(area)?.removeItem(key);
+    else browserStorage(area)?.setItem(key, JSON.stringify(value));
+  } catch {
+    // The caller goes on with what it has in memory.
+  }
+}

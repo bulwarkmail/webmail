@@ -1,5 +1,3 @@
-import { readStoredJson } from '@/lib/stored-record';
-
 /**
  * The starred folders and recent files of the Files app, kept on this device
  * per login. Folder paths and file ids repeat between logins, so a list only
@@ -8,6 +6,8 @@ import { readStoredJson } from '@/lib/stored-record';
  * Older versions kept one list for the browser. What of it belongs to a login
  * is taken over when that login's files are listed (`takeOldLists`).
  */
+
+import { readStoredJson, writeStoredJson } from './stored-record';
 
 export interface RecentFile {
   name: string;
@@ -33,16 +33,6 @@ const isRecent = (value: unknown): value is RecentFile => {
   return !!entry && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.name === 'string';
 };
 
-/** Blocked or full storage keeps the lists for this visit only. */
-function write(key: string, value: unknown): void {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* kept for this visit */
-  }
-}
-
 function listOf<T>(value: unknown, isEntry: (entry: unknown) => entry is T): T[] {
   return Array.isArray(value) ? value.filter(isEntry) : [];
 }
@@ -56,7 +46,7 @@ function put(key: string, login: string, list: unknown[]): void {
   const all = byLogin(key);
   if (list.length > 0) all.set(login, list);
   else all.delete(login);
-  write(key, all.size > 0 ? Object.fromEntries(all) : null);
+  writeStoredJson(key, all.size > 0 ? Object.fromEntries(all) : null);
 }
 
 export function readFileLists(login: string): FileLists {
@@ -103,7 +93,7 @@ export function takeOldLists(isOwn: { favorite: (path: string) => boolean; recen
     const rest = list.filter((entry) => !gone.includes(entry));
     return rest.length > 0 ? rest : null;
   };
-  write(OLD_FAVORITES_KEY, left(favorites, taken.favorites));
-  write(OLD_RECENT_KEY, left(recentFiles, taken.recentFiles));
+  writeStoredJson(OLD_FAVORITES_KEY, left(favorites, taken.favorites));
+  writeStoredJson(OLD_RECENT_KEY, left(recentFiles, taken.recentFiles));
   return taken;
 }
