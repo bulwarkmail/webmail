@@ -5239,6 +5239,7 @@ export function EmailComposer({
           onClose={() => { setShowTemplatePicker(false); setTemplateAnchor(null); }}
           onSelect={handleTemplateSelect}
           accountId={composingAccountId}
+          senderName={sender.fromName}
           anchorRect={templateAnchor}
           anchorRef={templateButtonRef}
         />
