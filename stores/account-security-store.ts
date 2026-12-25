@@ -7,7 +7,7 @@ import type { JmapInvocation as JmapMethodCall, JmapInvocation as JmapMethodResp
 import { isStalwartJmapPassthroughEnabled } from '@/lib/stalwart/principal';
 import { getManagementCapability } from '@/lib/stalwart/management-capability';
 import { getActiveAccountSlot } from '@/lib/auth/active-account-slot';
-import { currentStoreEpoch } from '@/lib/store-epoch';
+import { currentStoreEpoch, setUntilSwitch } from '@/lib/store-epoch';
 import { accountSecurityHooks } from '@/lib/plugin-hooks';
 
 // Security hooks fire only once the server confirmed the change, and carry no
@@ -338,17 +338,11 @@ type SecurityStateUpdate =
   | ((state: AccountSecurityState) => Partial<AccountSecurityState>);
 
 /**
- * A setter for one fetch that ignores its writes once the account-scoped
- * stores were cleared for another account (lib/store-epoch). Without it an
- * answer for the previous account landed on the next account's page, whose
- * "Remove" buttons then sent that account's credential ids to this one.
+ * A setter for one fetch (setUntilSwitch). With a plain one an answer for the
+ * previous account landed on the next account's page, whose "Remove" buttons
+ * then sent that account's credential ids to this one.
  */
-function setWhileCurrent(): (update: SecurityStateUpdate) => void {
-  const epoch = currentStoreEpoch();
-  return (update) => {
-    if (currentStoreEpoch() === epoch) useAccountSecurityStore.setState(update);
-  };
-}
+const setWhileCurrent = () => setUntilSwitch<SecurityStateUpdate>(useAccountSecurityStore.setState);
 
 export const useAccountSecurityStore = create<AccountSecurityState>()((set, get) => ({
   isStalwart: null,
