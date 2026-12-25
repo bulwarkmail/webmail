@@ -1,6 +1,7 @@
 /**
- * Text from a closing pop-out that couldn't be saved. It waits here, kept over
- * a reload, until the mail view can put it in its "Continue draft" slot.
+ * Text that couldn't be saved, from a closing pop-out or a mail page that was
+ * left. It waits here, kept over a reload, until the mail view can put it in
+ * its "Continue draft" slot.
  */
 
 import { readStoredList, writeStoredJson } from '@/lib/stored-record';
@@ -26,14 +27,14 @@ export function keepRescuedDraft(draft: ComposerDraftData): void {
   listeners.notify();
 }
 
-/** The oldest waiting draft, taken off the list; null when there is none. */
-export function takeRescuedDraft(): ComposerDraftData | null {
+/** The oldest waiting draft that is `wanted`, taken off the list; null when there is none. */
+export function takeRescuedDraft(wanted: (draft: ComposerDraftData) => boolean = () => true): ComposerDraftData | null {
   const list = memory ?? read();
-  if (list.length === 0) return null;
-  const [first, ...rest] = list;
-  memory = rest;
-  write(rest);
-  return first;
+  const at = list.findIndex(wanted);
+  if (at < 0) return null;
+  memory = list.filter((_, i) => i !== at);
+  write(memory);
+  return list[at];
 }
 
 /** A wipe: the text of a message nobody could save goes too. */

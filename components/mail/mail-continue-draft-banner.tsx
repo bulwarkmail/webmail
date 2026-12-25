@@ -7,11 +7,14 @@ import { type ComposerMode } from "@/components/mail/use-composer-session";
 import { type useTranslations } from "next-intl";
 
 export interface ContinueDraftBannerProps {
-  dockedReply: boolean;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
   pendingDraft: ComposerDraftData | null;
   revealComposer: (mode?: ComposerMode | undefined) => void;
   setPendingDraft: React.Dispatch<React.SetStateAction<ComposerDraftData | null>>;
+  /** Undo after the bin: the draft is offered again. */
+  offerDraft: (draft: ComposerDraftData) => void;
+  /** An open composer has its draft itself. */
+  showComposer: boolean;
   t: ReturnType<typeof useTranslations>;
   tComposeUx: ReturnType<typeof useTranslations<"compose_ux">>;
 }
@@ -26,14 +29,14 @@ export function hasDraftToContinue(draft: ComposerDraftData): boolean {
   return [draft.to, draft.cc, draft.bcc, draft.subject, draft.body].some((field) => !!field?.trim());
 }
 
-/** The banner of a minimised draft over the reading pane: continue it, or delete it. */
+/** The banner of a minimised draft over the reading pane, or over the list where that pane is hidden: continue it, or delete it. */
 export function renderContinueDraftBanner({
-  dockedReply, handleDiscardDraft, pendingDraft, revealComposer, setPendingDraft, t, tComposeUx,
+  handleDiscardDraft, offerDraft, pendingDraft, revealComposer, setPendingDraft, showComposer, t, tComposeUx,
 }: ContinueDraftBannerProps) {
   return (
     <>
       {/* Pending draft banner */}
-      {pendingDraft && !dockedReply && hasDraftToContinue(pendingDraft) && (
+      {pendingDraft && !showComposer && hasDraftToContinue(pendingDraft) && (
         // A row of its own at the top of the window, beside the window's
         // controls in the desktop app: they get room, so the bin stays clear of them.
         <div data-notice-bar="" className="flex items-center bg-primary/10 border-b border-primary/20" data-testid="continue-draft-bar" data-window-top-row="">
@@ -63,7 +66,7 @@ export function renderContinueDraftBanner({
               setPendingDraft(null);
               discardWithUndo(() => {
                 if (draft.draftId) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId });
-              }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setPendingDraft(draft));
+              }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => offerDraft(draft));
             }}
             data-button="ghost"
             data-button-size="icon-sm"

@@ -74,6 +74,8 @@ export interface MailComposerProps {
   carryToTab: (state: ComposerDraftData) => boolean;
   /** The mail page is going, and no compose tab took the message over. */
   hostGone: () => boolean;
+  /** Puts a draft waiting under "Continue draft" behind the next one. */
+  keepWaitingDraft: () => void;
   openInTab: () => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
 }
 
@@ -91,7 +93,7 @@ export function renderMailComposer(get: StoreGet, {
   isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
   refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
   setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, openInTab,
+  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, keepWaitingDraft, openInTab,
 }: MailComposerProps) {
   return (
     <ErrorBoundary
@@ -160,12 +162,14 @@ export function renderMailComposer(get: StoreGet, {
           const outcome = await handleEmailSend(data, state);
           // Refused: nothing went, and the composer keeps the message as it was.
           if (outcome === false) return outcome;
-          setPendingDraft(null);
+          // Closed since Send, so a waiting draft may be back in its slot: that one stays.
+          setPendingDraft((current) => (current?.unsaved ? current : null));
           setComposerPrefill(null);
           scanReplyDrafts();
           return outcome;
         }}
         onSendFailed={(state) => {
+          keepWaitingDraft();
           setPendingDraft(state);
           revealComposer();
         }}
@@ -190,8 +194,10 @@ export function renderMailComposer(get: StoreGet, {
             scanReplyDrafts();
           });
           // The bin and the toasts' Discard delete once their Undo is over,
-          // when another composer may be open: its draft stays.
-          if (composerSessionRef.current === composerSessionId) setPendingDraft(null);
+          // when another composer may be open or another draft wait: it stays.
+          if (composerSessionRef.current === composerSessionId) {
+            setPendingDraft((current) => (current?.unsaved && current.draftId !== draftId ? current : null));
+          }
         }}
         onDiscardStarted={noteDiscardingDraft}
         onRestoreDiscarded={(data) => {

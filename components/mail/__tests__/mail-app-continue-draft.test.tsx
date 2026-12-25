@@ -94,7 +94,7 @@ vi.mock('@/components/email/email-list', () => ({
 
 
 const { MailApp } = await import('../mail-app');
-const { takeRescuedDraft } = await import('@/lib/popout/rescued-drafts');
+const { clearRescuedDrafts, takeRescuedDraft } = await import('@/lib/popout/rescued-drafts');
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
 const drafts = { id: 'drafts', name: 'Drafts', role: 'drafts', totalEmails: 1, unreadEmails: 0 } as Mailbox;
@@ -104,6 +104,7 @@ let moveToTrash: ReturnType<typeof vi.fn>;
 let client: Record<string, unknown>;
 
 beforeEach(() => {
+  clearRescuedDrafts();
   stub.requestClose = null;
   stub.offered = false;
   stub.saved = { ...PARKED };

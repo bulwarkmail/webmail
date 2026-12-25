@@ -6,6 +6,7 @@ import type { EmailWriteSource } from "@/stores/email/types";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import type { QuoteHeader } from "@/lib/plugin-types";
 import { draftWasDeleted, onDraftsDeleted } from "@/lib/compose/deleted-drafts";
+import { keepRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
 
 export type ComposerMode = 'compose' | 'reply' | 'replyAll' | 'forward';
 
@@ -46,6 +47,8 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   const [resumedReplySession, setResumedReplySession] = useState<number | null>(null);
   const showComposerRef = useRef(showComposer);
   showComposerRef.current = showComposer;
+  const pendingDraftRef = useRef(pendingDraft);
+  pendingDraftRef.current = pendingDraft;
   // The "Continue draft" bar's draft deleted another way (the list, a pop-out's
   // bin, the bin of a composer since replaced): the bar goes. Text the server
   // never had stays, as a draft to come. An open composer's draft is its own.
@@ -95,18 +98,47 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     else resolve();
   }), []);
 
+  // Text under "Continue draft" the server doesn't have, before another message
+  // takes its place: it is offered again once that one has closed.
+  const keepWaitingDraft = useCallback(() => {
+    const waiting = pendingDraftRef.current;
+    if (showComposerRef.current || !waiting?.unsaved) return;
+    pendingDraftRef.current = null;
+    keepRescuedDraft(waiting);
+  }, []);
+
+  /** The waiting text of a saved draft about to be opened: the newest there is, and opened twice it would become two drafts. */
+  const takeWaitingDraft = useCallback((draft: { id: string; accountId?: string; localAccountId?: string }): ComposerDraftData | null => {
+    const isIt = (waiting: ComposerDraftData) => draftWasDeleted({ ids: [draft.id], accountId: draft.accountId, localAccountId: draft.localAccountId }, waiting);
+    const waiting = pendingDraftRef.current;
+    if (showComposerRef.current || !waiting?.unsaved || !isIt(waiting)) return takeRescuedDraft(isIt);
+    pendingDraftRef.current = null;
+    return waiting;
+  }, []);
+
+  /** Puts a draft under "Continue draft", or behind the message being written. */
+  const offerDraft = useCallback((draft: ComposerDraftData) => {
+    if (!showComposerRef.current) {
+      keepWaitingDraft();
+      setPendingDraft(draft);
+    } else if (draft.unsaved) keepRescuedDraft(draft);
+  }, [keepWaitingDraft]);
+
   // Force a clean composer remount on every fresh entry point so prior
   // compose state can't bleed into the new session (#329 C). The composer is
   // keyed on composerSessionId, and pendingDraft would otherwise pin the
   // composer to a stale draft from a discarded reply.
   const startFreshComposerSession = useCallback(() => {
+    keepWaitingDraft();
     setComposerSessionId(id => id + 1);
     setPendingDraft(null);
-  }, []);
+  }, [keepWaitingDraft]);
 
   /** Shows the composer as it stands, in `mode` when given; a phone shows the reader's pane for it. */
   const revealComposer = useCallback((mode?: ComposerMode) => {
     if (mode) setComposerMode(mode);
+    // At once: a waiting draft must not take the place of the one opening.
+    showComposerRef.current = true;
     setShowComposer(true);
     if (isMobile) setActiveView('viewer');
   }, [isMobile, setActiveView]);
@@ -158,6 +190,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     composerRequestCloseRef,
     mvReplyPoppedOut, handleMvPopOut,
     closeOpenComposer,
+    keepWaitingDraft, takeWaitingDraft, offerDraft,
     startFreshComposerSession,
     revealComposer,
     openFreshComposer,
