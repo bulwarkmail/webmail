@@ -252,6 +252,7 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
   const chevron = "flex items-center justify-center h-8 w-8 [&_svg]:size-4";
   return (
     <div
+      data-side-pane=""
       className="hidden lg:flex lg:boot-cal-collapsed:hidden flex-col border-e border-border bg-secondary overflow-hidden flex-shrink-0"
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >

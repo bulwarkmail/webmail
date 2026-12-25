@@ -73,6 +73,7 @@ function SettingsNav({ embedded }: { embedded: boolean }) {
   return (
     <div
       aria-hidden="true"
+      data-side-pane=""
       className="border-e border-border bg-secondary flex flex-col shrink-0 max-lg:max-w-52"
       style={{ width: "var(--boot-settings-nav-w, 256px)" }}
     >

@@ -271,7 +271,7 @@ export function FilesSidebar({
   );
 
   return (
-    <div className="flex flex-col h-full bg-secondary">
+    <div data-side-pane="" className="flex flex-col h-full bg-secondary">
       {/* Same h-14 box as the mail sidebar's account switcher, so the apps line up. */}
       <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         {/* Which account it shows, when there are several: the address, which switches. */}

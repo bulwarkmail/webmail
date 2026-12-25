@@ -64,6 +64,7 @@ function SidebarSkeleton({ text }: { text?: TasksSkeletonText }) {
   const pad = { paddingBlock: "var(--density-sidebar-py, 4px)" };
   return (
     <div
+      data-side-pane=""
       className="hidden lg:flex lg:boot-cal-collapsed:hidden flex-col border-e border-border bg-secondary overflow-hidden flex-shrink-0"
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >

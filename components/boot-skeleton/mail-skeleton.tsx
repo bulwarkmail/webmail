@@ -131,6 +131,7 @@ function FolderHeaderSkeleton() {
 function SidebarSkeleton({ embedded }: { embedded: boolean }) {
   return (
     <div
+      data-side-pane=""
       className={cn(
         "relative flex flex-col h-full border-e overflow-hidden bg-secondary border-border",
         // Dark themes draw the panel in the shapes' own colour: lift them off it.

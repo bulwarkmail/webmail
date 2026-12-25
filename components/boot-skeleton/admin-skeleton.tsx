@@ -205,7 +205,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
       <div className="hidden desk:flex flex-1 min-h-0 desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background desk:mv:overflow-hidden">
         <RailSkeleton active="admin" className="flex desk:mv:hidden" />
 
-        <div aria-hidden="true" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
+        <div aria-hidden="true" data-side-pane="" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
           <div className="border-b border-border">
             <div className="flex h-14 items-center px-2">
               <span className="flex h-9 w-full items-center rounded-md px-3 text-sm font-medium text-foreground">

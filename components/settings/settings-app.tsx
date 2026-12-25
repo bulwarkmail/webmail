@@ -1237,6 +1237,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       <>
       <div
         data-pane="sidebar"
+        data-side-pane=""
         className={cn(
           "border-e border-border bg-secondary flex flex-col",
           // A compact desktop keeps more of its width for the page.

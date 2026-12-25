@@ -192,6 +192,7 @@ function CalendarSidebarFrame({ page }: { page: CalendarPage }) {
           // A closed drawer is off-screen: not a pane for F6.
           data-pane={narrowSidebarOpen ? "sidebar" : undefined}
           data-testid="calendar-sidebar-drawer"
+          data-side-pane=""
           className="border-e border-border bg-secondary overflow-hidden"
         >
           <CalendarPageSidebar page={page} />
@@ -201,6 +202,7 @@ function CalendarSidebarFrame({ page }: { page: CalendarPage }) {
         <>
           <div
             data-pane="sidebar"
+            data-side-pane=""
             className={cn(
               "border-e border-border bg-secondary flex flex-col overflow-hidden flex-shrink-0",
               !sidebarPane.isResizing && "transition-[width] duration-300",

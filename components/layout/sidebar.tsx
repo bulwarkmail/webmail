@@ -845,6 +845,7 @@ function SidebarImpl({
         setRailFocused(false);
         if (!railHovered) railLabelsDismissed.current = false;
       } : undefined}
+      data-side-pane={mvShell ? undefined : ""}
       data-folder-rail-labels={railLabels ? "" : undefined}
       data-mv-rail-peek={hoverExpanded && mvShell ? "" : undefined}
       data-folder-peek={isFolderDrawer ? "" : undefined}

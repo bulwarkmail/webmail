@@ -496,7 +496,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
           ) : (
             <>
               {/* The page list, laid out like the settings sidebar. */}
-              <aside className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
+              <aside data-side-pane="" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
                 <div className="border-b border-border">
                   <div className="flex h-14 items-center px-2">
                     <a
