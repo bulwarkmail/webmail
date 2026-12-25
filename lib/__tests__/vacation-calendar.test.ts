@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  blockTimes, decideBlock, ownFilterScriptStops, resolveBlockSetting, effectiveBlockSetting, eventSpan, isoDuration, oooUid, resetVacationCalendarSync,
+  blockTimes, decideBlock, ownFilterScriptStops, resolveBlockSetting, effectiveBlockSetting, eventSpan, blockDuration, oooUid, resetVacationCalendarSync,
   syncVacationBlock, vacationReplyLoaded, vacationReplySaved, type DecisionInput,
 } from '../vacation-calendar';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -83,9 +83,19 @@ describe('blockTimes and eventSpan', () => {
   });
 
   it('formats durations', () => {
-    expect(isoDuration(90 * 60000)).toBe('PT1H30M');
-    expect(isoDuration(2 * 86400000)).toBe('P2D');
-    expect(isoDuration(0)).toBe('PT0S');
+    const start = new Date('2026-12-01T08:00:00Z');
+    const after = (ms: number) => blockDuration(start, new Date(start.getTime() + ms), 'Europe/Berlin');
+    expect(after(90 * 60000)).toBe('PT1H30M');
+    expect(after(2 * 86400000)).toBe('P2D');
+    expect(after(0)).toBe('PT0M');
+  });
+
+  it('ends at the chosen time when the clocks change in between', () => {
+    const start = new Date('2027-03-27T08:00:00Z'); // 09:00 Berlin
+    const end = new Date('2027-03-29T07:00:00Z'); // 09:00 Berlin
+    const times = blockTimes(start, end, 'Europe/Berlin');
+    expect(times.duration).toBe('P2D');
+    expect(eventSpan(times, 'Europe/Berlin')).toEqual({ start, end });
   });
 });
 
@@ -150,6 +160,14 @@ describe('syncVacationBlock', () => {
     const readOnly = fakeClient(null, [{ ...shared, myRights: { mayWriteAll: false, mayWriteOwn: false } as Calendar['myRights'] }]);
     expect(await syncVacationBlock(readOnly, 'boss', reply(), 'save', NOW)).toBe('no-calendar');
     expect(readOnly.createCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it('puts right its own event that ends an hour off because the clocks change', async () => {
+    const dates = { fromDate: '2027-03-27T08:00:00Z', toDate: '2027-03-29T07:00:00Z' };
+    useSettingsStore.setState({ vacationCalendarBlocks: { alice: { start: dates.fromDate, end: dates.toDate } } });
+    const client = fakeClient({ id: 'e1', start: '2027-03-27T09:00:00', duration: 'P1DT23H', timeZone: 'Europe/Berlin', showWithoutTime: false });
+    expect(await syncVacationBlock(client, undefined, reply(dates), 'load', NOW)).toBe('update');
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ duration: 'P2D' }), false, undefined);
   });
 
   it('moves and removes its own event', async () => {

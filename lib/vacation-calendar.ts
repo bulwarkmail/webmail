@@ -31,7 +31,9 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { fromWallClock, getEffectiveTimeZone, getWallClock, parseLocalDateTime } from '@/lib/timezone';
-import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
+import { endInstant, shiftInstant } from '@/lib/calendar-zoned-time';
+import { compareWall } from '@/lib/event-time-zone';
 import { parseScript } from '@/lib/sieve/parser';
 import { isServerVacationScript } from '@/lib/sieve/generator';
 import { supportsInclude } from '@/lib/filters/account-filters';
@@ -128,15 +130,17 @@ export function decideBlock(input: DecisionInput): BlockDecision {
   return { action: 'create', start: from!, end: to! };
 }
 
-/** ISO 8601 duration of a span, in days, hours and minutes. */
-export function isoDuration(ms: number): string {
-  const totalMinutes = Math.max(0, Math.round(ms / 60000));
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-  const time = `${hours ? `${hours}H` : ''}${minutes ? `${minutes}M` : ''}`;
-  if (!days && !time) return 'PT0S';
-  return `P${days ? `${days}D` : ''}${time ? `T${time}` : ''}`;
+/**
+ * A span as an ISO 8601 duration: whole days on the clock of `timeZone`, then
+ * the hours and minutes left. A day in a calendar follows the clock, so it has
+ * 23 or 25 hours when the clocks change.
+ */
+export function blockDuration(start: Date, end: Date, timeZone: string): string {
+  let days = Math.max(0, Math.floor(compareWall(getWallClock(end, timeZone), getWallClock(start, timeZone)) / 86400000));
+  if (days && shiftInstant(start, days, 0, timeZone) > end) days -= 1;
+  const minutes = Math.max(0, Math.round((end.getTime() - shiftInstant(start, days, 0, timeZone).getTime()) / 60000));
+  if (!days) return formatTimedDuration(minutes);
+  return `P${days}D${minutes ? formatTimedDuration(minutes).slice(1) : ''}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -156,7 +160,7 @@ export function blockTimes(start: Date, end: Date, timeZone: string): Pick<Calen
   }
   return {
     start: `${a.year}-${pad(a.month)}-${pad(a.day)}T${pad(a.hour)}:${pad(a.minute)}:${pad(a.second)}`,
-    duration: isoDuration(end.getTime() - start.getTime()),
+    duration: blockDuration(start, end, timeZone),
     timeZone,
     showWithoutTime: false,
   };
@@ -176,7 +180,18 @@ export function eventSpan(event: Pick<CalendarEvent, 'start' | 'duration' | 'tim
     const end = fromWallClock({ year: endDay.getUTCFullYear(), month: endDay.getUTCMonth() + 1, day: endDay.getUTCDate(), hour: 0, minute: 0, second: 0 }, zone);
     return { start, end };
   }
-  return { start, end: new Date(start.getTime() + seconds * 1000) };
+  return { start, end: endInstant(start, event.duration, zone) };
+}
+
+/**
+ * The record of the block as its event reads. Some events hold the elapsed
+ * time with 24 hours to a day, which ends them an hour off when the clocks
+ * change: such an event is still the one Bulwark wrote.
+ */
+function blockAsRead(last: WrittenBlock | null, event: CalendarEvent | undefined, span: { start: Date; end: Date } | null): WrittenBlock | null {
+  if (!last || !event || !span || event.showWithoutTime) return last;
+  const elapsedEnd = new Date(span.start.getTime() + (parseDurationSeconds(event.duration ?? 'PT0S') ?? 0) * 1000);
+  return sameEnd(elapsedEnd, last.end) ? { ...last, end: span.end.toISOString() } : last;
 }
 
 /** The calendar of the account a block goes into: its default, if the user may add events there. */
@@ -249,7 +264,7 @@ export async function syncVacationBlock(
   try {
     const [found] = await client.queryCalendarEvents({ uid: oooUid(account) }, undefined, 1, target);
     const span = found ? eventSpan(found, zone) : null;
-    const last = writtenBlocks()[account] ?? null;
+    const last = blockAsRead(writtenBlocks()[account] ?? null, found, span);
     const marked = !!found?.keywords?.[OOO_KEYWORD];
     const decision = decideBlock({ block: effectiveBlockSetting(), reply, event: span, last, previous, marked, now, trigger });
     switch (decision.action) {
