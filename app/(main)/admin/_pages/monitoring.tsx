@@ -112,20 +112,25 @@ export function MonitoringPage() {
     if (Object.keys(edits).length === 0) return;
     setSaving(true);
     setMessage(null);
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(edits),
-    });
-    if (res.ok) {
-      setMessage({ type: 'success', text: t('saved') });
-      setEdits({});
-      await load();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
+    try {
+      const res = await apiFetch('/api/admin/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(edits),
+      });
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('saved') });
+        setEdits({});
+        await load();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function handleRevert(key: string) {

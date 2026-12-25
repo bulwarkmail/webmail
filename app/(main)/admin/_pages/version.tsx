@@ -61,6 +61,7 @@ export function VersionPage() {
   const tOrg = useTranslations('admin.org');
   const tCommon = useTranslations('common');
   const tTime = useTranslations('admin.time');
+  const tLogin = useTranslations('login.error');
   const [data, setData] = useState<VersionAdminStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
@@ -98,6 +99,8 @@ export function VersionPage() {
         ? { type: 'success', text: t('check_done') }
         : { type: 'error', text: j.error ? t('check_failed', { error: j.error }) : t('check_failed_unknown') });
       await refresh();
+    } catch {
+      setMessage({ type: 'error', text: tLogin('connection_failed') });
     } finally {
       setChecking(false);
     }

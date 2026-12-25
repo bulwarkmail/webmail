@@ -221,6 +221,8 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
       });
       if (!res.ok) setForceError(t('force_failed'));
       await loadPlugins();
+    } catch {
+      setForceError(t('force_failed'));
     } finally {
       setForcing(null);
     }

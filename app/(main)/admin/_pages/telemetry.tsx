@@ -47,6 +47,7 @@ export function TelemetryPage() {
   const tOrg = useTranslations('admin.org');
   const tCommon = useTranslations('common');
   const tTime = useTranslations('admin.time');
+  const tLogin = useTranslations('login.error');
   const [status, setStatus] = useState<TelemetryStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,14 +64,15 @@ export function TelemetryPage() {
   const dirty = endpointDirty || consentDirty || errorsDirty;
   useAdminUnsavedChanges('telemetry', dirty);
 
-  async function refresh(): Promise<void> {
+  /** Loads the status; `keepEndpoint` leaves an address that isn't saved yet in its field. */
+  async function refresh(keepEndpoint = false): Promise<void> {
     setLoading(true);
     try {
       const r = await apiFetch('/api/admin/telemetry');
       if (!r.ok) throw new Error('failed to load');
       const data = (await r.json()) as TelemetryStatus;
       setStatus(data);
-      setEndpointDraft(data.endpoint);
+      if (!keepEndpoint) setEndpointDraft(data.endpoint);
     } catch (err) {
       console.error(err);
     } finally {
@@ -81,14 +83,18 @@ export function TelemetryPage() {
 
   /** Sends one change; returns the error text, or null. */
   async function post(body: Record<string, unknown>): Promise<string | null> {
-    const r = await apiFetch('/api/admin/telemetry', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (r.ok) return null;
-    const j = (await r.json().catch(() => ({}))) as { error?: string };
-    return j.error ?? t('error_failed');
+    try {
+      const r = await apiFetch('/api/admin/telemetry', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (r.ok) return null;
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      return j.error ?? t('error_failed');
+    } catch {
+      return t('error_failed');
+    }
   }
 
   async function save(): Promise<void> {
@@ -96,25 +102,28 @@ export function TelemetryPage() {
     setMessage(null);
     try {
       const errors: string[] = [];
+      let endpointFailed = false;
       if (consentDirty && consentDraft) {
         const error = await post({ action: 'set-consent', consent: consentDraft });
         if (error) errors.push(t('error_heartbeats', { error }));
+        else setConsentDraft(null);
       }
       // After the heartbeat switch: error counts need it on.
       if (errorsDirty && errorsDraft) {
         const error = await post({ action: 'set-errors-consent', consent: errorsDraft });
         if (error) errors.push(t('error_errors', { error }));
+        else setErrorsDraft(null);
       }
       if (endpointDirty) {
         const error = await post({ action: 'set-endpoint', endpoint: endpointDraft });
+        endpointFailed = error !== null;
         if (error) errors.push(t('error_endpoint', { error }));
       }
-      setConsentDraft(null);
-      setErrorsDraft(null);
+      // What was refused stays as chosen, to be saved again.
       setMessage(errors.length > 0
         ? { type: 'error', text: t('save_failed', { errors: errors.join('; ') }) }
         : { type: 'success', text: t('saved') });
-      await refresh();
+      await refresh(endpointFailed);
     } finally { setBusy(null); }
   }
 
@@ -132,6 +141,8 @@ export function TelemetryPage() {
         ? { type: 'success', text: t('sent', { status: String(j.status ?? '?') }) }
         : { type: 'error', text: j.error ? t('send_failed', { error: j.error }) : t('send_failed_unknown') });
       await refresh();
+    } catch {
+      setMessage({ type: 'error', text: tLogin('connection_failed') });
     } finally { setBusy(null); }
   }
 

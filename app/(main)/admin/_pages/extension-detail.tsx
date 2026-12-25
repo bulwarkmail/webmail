@@ -308,6 +308,9 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       const data = await res.json().catch(() => ({}));
       setMessage({ type: 'error', text: data.error || t('change_failed', { kind }) });
       return false;
+    } catch {
+      setMessage({ type: 'error', text: t('change_failed', { kind }) });
+      return false;
     } finally {
       setBusy(null);
     }
@@ -320,9 +323,10 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (kind === 'plugin' && shownDefaultOff !== !!entry.defaultOff) body.defaultOff = shownDefaultOff;
     if (shownEnabled !== entry.enabled) body.enabled = shownEnabled;
     const ok = await patch(body, 'availability');
-    if (ok) setEntry((prev) => (prev ? { ...prev, enabled: shownEnabled, forceEnabled: shownForced, ...(kind === 'plugin' ? { defaultOff: shownDefaultOff } : {}) } : prev));
+    if (!ok) return false;
+    setEntry((prev) => (prev ? { ...prev, enabled: shownEnabled, forceEnabled: shownForced, ...(kind === 'plugin' ? { defaultOff: shownDefaultOff } : {}) } : prev));
     setAvailabilityDraft({});
-    return ok;
+    return true;
   }
 
   async function save() {
@@ -370,17 +374,21 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (!ok) return;
     setBusy('remove');
     setMessage(null);
-    const res = await apiFetch(listEndpoint, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    if (res.ok) {
-      navigateAdmin(listHref);
-      return;
+    try {
+      const res = await apiFetch(listEndpoint, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        navigateAdmin(listHref);
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      setMessage({ type: 'error', text: data.error || t('remove_failed') });
+    } catch {
+      setMessage({ type: 'error', text: t('remove_failed') });
     }
-    const data = await res.json().catch(() => ({}));
-    setMessage({ type: 'error', text: data.error || t('remove_failed') });
     setBusy(null);
   }
 

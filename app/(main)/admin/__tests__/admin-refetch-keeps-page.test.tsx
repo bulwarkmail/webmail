@@ -30,6 +30,7 @@ vi.mock('@/stores/toast-store', () => ({ toast, useToastStore: () => [] }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
 
 import { BrandingPage } from '../_pages/branding';
+import { MonitoringPage } from '../_pages/monitoring';
 import { SettingsPage } from '../_pages/settings';
 import { VersionPage } from '../_pages/version';
 
@@ -106,6 +107,24 @@ describe('admin pages keep their content while reloading', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save'));
     expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
+  });
+
+  it.each([
+    ['branding', BrandingPage, 'Company name'],
+    ['monitoring', MonitoringPage, 'Environment'],
+  ])('%s: a save without a connection says so, keeps the text and can be tried again', async (_page, Page, field) => {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') throw new TypeError('Failed to fetch');
+      return json(config());
+    });
+    toast.error.mockClear();
+    render(<Page />);
+    const input = await screen.findByRole('textbox', { name: field });
+    fireEvent.change(input, { target: { value: 'Acme' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save'));
+    expect(screen.getByRole('button', { name: /Save changes/ })).not.toBeDisabled();
+    expect(input).toHaveValue('Acme');
   });
 
   it('branding: the field stays mounted through the reload after a save', async () => {
