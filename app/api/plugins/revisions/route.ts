@@ -5,7 +5,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { listedPlugins } from '@/lib/admin/listed-plugins';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { ordinarySettings } from '@/lib/plugin-secrets/sealed';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { internalServerError } from '@/lib/api/responses';
 import { getPluginRegistry } from '@/lib/admin/plugin-registry';
 import { listDevPlugins } from '@/lib/admin/plugin-dev';
@@ -59,7 +59,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
     }));
     return NextResponse.json({ plugins: Object.fromEntries(entries), gone, stopped }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin revisions error', error);
   }

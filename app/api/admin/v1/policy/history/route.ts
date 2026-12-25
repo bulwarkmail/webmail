@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { policyHistory } from '@/lib/admin/policy-history';
 import { auditLog } from '@/lib/admin/audit';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { noStore } from '@/lib/api/no-store';
 
 export const GET = noStore(async function GET(request: Request) {
@@ -20,6 +20,6 @@ export const GET = noStore(async function GET(request: Request) {
     await auditLog('policy.preview', { version }, getClientIP(request));
     return NextResponse.json(selected);
   } catch (error) {
-    return storeUnavailableResponse(error) ?? NextResponse.json({ error: 'Cannot read policy history' }, { status: 500 });
+    return storedDataUnavailableResponse(error) ?? NextResponse.json({ error: 'Cannot read policy history' }, { status: 500 });
   }
 });

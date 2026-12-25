@@ -7,7 +7,7 @@ import { auditCorrelationId, auditLog, readAuditLog, type AuditFilters } from '@
 import { AuditExportTooLarge, exportAuditLog } from '@/lib/admin/audit-export';
 import type { Translate } from '@/lib/admin/audit-format';
 import { AUDIT_OUTCOMES } from '@/lib/admin/types';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { internalServerError } from '@/lib/api/responses';
 import { isRealDay } from '@/lib/real-day';
 
@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
     const { entries, total } = await readAuditLog(page, limit, filters, words);
     return NextResponse.json({ entries, total, page, limit }, { headers: noStore });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Audit log read error', error, { headers: noStore });
   }

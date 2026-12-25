@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth } from '@/lib/admin/session';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { readApprovalBundle } from '@/lib/admin/plugin-approvals';
 import { readPluginPackage } from '@/lib/extension-package';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
-    const unavailable = storeUnavailableResponse(err);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approvals source GET', err);
   }

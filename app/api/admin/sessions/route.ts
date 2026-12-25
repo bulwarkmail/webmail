@@ -5,12 +5,12 @@ import { configManager } from '@/lib/admin/config-manager';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { revokeSelectedSessions, SessionChanged, listSessions } from '@/lib/admin/session-inventory';
 import { isAdminPasswordLoginOn } from '@/lib/admin/sign-in-options';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { noStore } from '@/lib/api/no-store';
 
 function unavailable(error: unknown) {
   if (error instanceof SessionChanged) return NextResponse.json({ error: error.message }, { status: 409 });
-  return storeUnavailableResponse(error) ??
+  return storedDataUnavailableResponse(error) ??
     NextResponse.json({ error: 'Could not access session records' }, { status: 500 });
 }
 

@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
     return json(status);
   } catch (err) {
     logger.error('license GET error', { error: err instanceof Error ? err.message : 'unknown' });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return jsonError('Internal server error', 500);
   }
@@ -272,7 +272,7 @@ export async function POST(request: NextRequest) {
     return jsonError('unknown action', 400);
   } catch (err) {
     logger.error('license POST error', { error: err instanceof Error ? err.message : 'unknown' });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return jsonError('Internal server error', 500);
   }

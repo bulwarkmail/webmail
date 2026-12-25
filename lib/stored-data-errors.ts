@@ -36,21 +36,16 @@ export function isStoredDataUnavailable(error: unknown): boolean {
  * The 503 for an unreadable document or an unreachable shared store, or null
  * for any other error. The client keeps its own copy and retries.
  */
-export function storedDataUnavailableResponse(
-  error: unknown,
-  headers?: Record<string, string>,
-): NextResponse | null {
+export function storedDataUnavailableResponse(error: unknown): NextResponse | null {
+  const init = { status: 503, headers: { 'Retry-After': '10', 'Cache-Control': 'no-store' } };
   if (isStoredDataUnreadable(error)) {
     return NextResponse.json(
       { error: 'Your stored data could not be read on the server. Nothing was changed.', code: 'stored_data_unreadable' },
-      { status: 503, headers: { 'Retry-After': '10', ...headers } },
+      init,
     );
   }
   if (isStoreUnavailable(error)) {
-    return NextResponse.json(
-      { error: 'Storage is temporarily unavailable. Nothing was changed.', code: 'store_unavailable' },
-      { status: 503, headers: { 'Retry-After': '10', ...headers } },
-    );
+    return NextResponse.json({ error: 'Storage is temporarily unavailable. Nothing was changed.', code: 'store_unavailable' }, init);
   }
   return null;
 }

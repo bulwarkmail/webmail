@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auditLog } from '@/lib/admin/audit';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import {
   cancelDeviceWipe,
   DEVICE_ID_RE,
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json(page, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('admin devices GET', error);
   }
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: 'unknown action' }, { status: 400 });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('admin devices POST', error);
   }

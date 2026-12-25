@@ -3,7 +3,7 @@ import { isBundleMismatch } from '@/lib/admin/plugin-registry';
 import { frameSignatures, getPluginSignature } from '@/lib/admin/plugin-bundle-signatures';
 import { signBytes, isSigningKeyMismatch } from '@/lib/admin/plugin-signing';
 import { servedBundle } from '@/lib/admin/plugin-bundle-serving';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { FRAME_SIGNATURE_HEADER } from '@/lib/plugin-sandbox/protocol';
 import { ALG_ED25519 } from '@/lib/pqc/ids';
 
@@ -97,7 +97,7 @@ export async function GET(
         { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
       );
     }
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
