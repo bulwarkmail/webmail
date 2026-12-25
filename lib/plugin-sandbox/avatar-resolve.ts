@@ -151,12 +151,8 @@ function load(account: string): AccountRecord | null {
     rec = null;
   }
   // Plugins turned off, removed or updated since. Before the plugin list is
-  // read this can't be told: the record waits (pluginAvatarFor). Set up
-  // differently: the pictures show and are asked for again.
-  if (rec && knownPluginsRead() && handlerIds.length === 0) {
-    if (!valid(rec)) rec = null;
-    else if (signatureOf(rec.resolvers) !== rec.sig) for (const email of rec.entries.keys()) rec.stale.add(email);
-  }
+  // read this can't be told: the record waits (pluginAvatarFor).
+  if (rec && knownPluginsRead() && !stillGood(rec)) rec = null;
   records.set(account, rec);
   return rec;
 }
@@ -170,6 +166,19 @@ function load(account: string): AccountRecord | null {
 function valid(rec: AccountRecord): boolean {
   const present = presenceOf(rec.resolvers);
   return present !== null && present === presenceIn(rec.sig);
+}
+
+/**
+ * Checks a record against the plugins as they are now: false when it may not
+ * be drawn any more (valid). Given by plugins set up differently, or by others
+ * than those that answer now, its pictures show and are asked for again.
+ */
+function stillGood(rec: AccountRecord): boolean {
+  const sigNow = handlerIds.length > 0 ? signatureOf(handlerIds) : null;
+  if (sigNow !== null && rec.sig === sigNow) return true;
+  if (!valid(rec)) return false;
+  if ((sigNow ?? signatureOf(rec.resolvers)) !== rec.sig) for (const email of rec.entries.keys()) rec.stale.add(email);
+  return true;
 }
 
 function save(account: string): void {
@@ -288,36 +297,22 @@ function settle(): void {
 }
 
 /**
- * Check every record against the plugins as they are now. One that no
- * running or starting plugin backs any more goes (its pictures with it);
- * one whose plugins changed keeps its pictures on screen, marked to be
- * asked again.
+ * Check every record against the plugins as they are now. One whose plugins
+ * aren't all installed, on and in the same version any more goes, its pictures
+ * with it, also while others answer. A restart, which stops the plugin and its
+ * handler for a moment, keeps them (stillGood).
  */
 function recheck(): void {
-  const sigNow = handlerIds.length > 0 ? signatureOf(handlerIds) : null;
   let changed = false;
-  for (const [account, rec] of records) {
-    if (!rec) continue;
-    if (sigNow !== null) {
-      if (rec.sig !== sigNow) {
-        for (const email of rec.entries.keys()) rec.stale.add(email);
-      }
-      continue;
-    }
-    // No plugin answers now: keep the pictures only while their plugins are
-    // installed, on and in the same version (they are starting, or restarting:
-    // a restart stops the plugin and its handler for a moment). Set up
-    // differently, they are asked for again once a plugin answers.
-    if (!knownPluginsRead()) continue;
-    if (!valid(rec)) {
+  if (knownPluginsRead()) {
+    for (const [account, rec] of records) {
+      if (!rec || stillGood(rec)) continue;
       drop(account);
       changed = true;
-    } else if (signatureOf(rec.resolvers) !== rec.sig) {
-      for (const email of rec.entries.keys()) rec.stale.add(email);
     }
   }
   if (changed) listeners.notify();
-  if (sigNow !== null) settle();
+  if (handlerIds.length > 0 && signatureOf(handlerIds) !== null) settle();
 }
 
 /** The onAvatarResolve handlers changed (plugin-hooks.ts). */

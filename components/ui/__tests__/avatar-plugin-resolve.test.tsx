@@ -96,6 +96,51 @@ describe('plugin avatars', () => {
     expect(localStorage.getItem(AVATARS_PREFIX + 'acc-1')).toBeNull();
   });
 
+  /** What `id` gave for zoe on this account, with these settings, on an earlier page. */
+  async function remembered(account: string, id: string, settings: Record<string, unknown> = {}): Promise<void> {
+    useAuthStore.setState({ activeAccountId: account } as never);
+    setKnownPlugins([plugin(id, settings)]);
+    avatarHooks.onAvatarResolve.register(id, (async () => `https://${id}.example/zoe`) as never);
+    await wait(400);
+    render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />).unmount();
+    await wait(2100);
+    avatarHooks.onAvatarResolve.clear();
+    resetAvatarResolve();
+  }
+
+  it('of a plugin turned off since are not drawn on another account, also while another plugin answers', async () => {
+    await remembered('acc-2', 'libravatar');
+    setKnownPlugins([plugin('libravatar', {}, { enabled: false, status: 'installed' }), plugin('gravatar')]);
+    avatarHooks.onAvatarResolve.register('gravatar', (async () => null) as never);
+    await wait(400);
+    expect(pluginAvatarFor('acc-2', 'zoe@corp.example.net')).toBeNull();
+  });
+
+  it('go when their plugin is turned off while another one answers', async () => {
+    setKnownPlugins([plugin('libravatar'), plugin('gravatar')]);
+    avatarHooks.onAvatarResolve.register('libravatar', (async () => 'https://libravatar.example/zoe') as never);
+    avatarHooks.onAvatarResolve.register('gravatar', (async () => null) as never);
+    await wait(400);
+    render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />).unmount();
+    await wait(50);
+    expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBe('https://libravatar.example/zoe');
+    setKnownPlugins([plugin('libravatar', {}, { enabled: false, status: 'installed' }), plugin('gravatar')]);
+    expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBeNull();
+  });
+
+  it('from other settings are asked for again on an account opened while the plugin runs', async () => {
+    await remembered('acc-2', 'gravatar', { size: 80 });
+    setKnownPlugins([plugin('gravatar', { size: 200 })]);
+    const handler = vi.fn(async () => 'https://gravatar.example/zoe?s=200');
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    const { container } = render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />);
+    expect(src(container)).toBe('https://gravatar.example/zoe');
+    await wait(50);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(src(container)).toBe('https://gravatar.example/zoe?s=200');
+  });
+
   it('are asked again when the plugin\'s settings change, keeping the old picture until the answer', async () => {
     setKnownPlugins([plugin('gravatar', { size: 80 })]);
     let size = 80;
