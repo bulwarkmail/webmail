@@ -38,6 +38,10 @@ describe('stripSubjectPrefixes', () => {
     expect(stripSubjectPrefixes('R: budget 2024')).toBe('R: budget 2024');
   });
 
+  it('keeps "PR:", which no mail program writes as a prefix', () => {
+    expect(buildReplySubject('PR: launch plan', 'Re:')).toBe('Re: PR: launch plan');
+  });
+
   it('returns "" for empty / null / undefined and leaves clean subjects alone', () => {
     expect(stripSubjectPrefixes('')).toBe('');
     expect(stripSubjectPrefixes(null)).toBe('');

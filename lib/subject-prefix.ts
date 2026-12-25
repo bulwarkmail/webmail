@@ -47,7 +47,6 @@ const FORWARD_TOKENS = [
   "Inol",    // Italian (Inoltro)
   // NB: deliberately no bare "I" token — see the REPLY_TOKENS note above.
   "PD",      // Polish (Przekazane Dalej)
-  "PR",      // Czech (Preposlat)
   "Reenv.",  // Catalan (Reenviar)
   "Redirecționare", // Romanian
   "Továbbítás", // Hungarian
