@@ -2,7 +2,7 @@ import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser
 import { displayText } from '@/lib/bidi';
 import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
 import type { MailHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
-import { andFilters, buildJMAPFilter } from '@/lib/jmap/search-utils';
+import { andFilters, buildJMAPFilter, endOfSearchDay, startOfSearchDay } from '@/lib/jmap/search-utils';
 import { knownTagIds } from '@/lib/known-tag-ids';
 import { getEmailTagIds } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -48,9 +48,9 @@ export function emailMatchesFilters(email: Email, parsed: ParsedQuery): boolean 
   if (mail.isUnread !== null && Boolean(email.keywords?.$seen) === mail.isUnread) return false;
   if (mail.isStarred !== null && Boolean(email.keywords?.$flagged) !== mail.isStarred) return false;
   if (mail.untagged && hasKnownTag(email)) return false;
-  const day = email.receivedAt?.slice(0, 10) ?? '';
-  if (mail.dateAfter && day < mail.dateAfter) return false;
-  if (mail.dateBefore && day > mail.dateBefore) return false;
+  const received = new Date(email.receivedAt ?? '').getTime();
+  if (mail.dateAfter && !(received >= Number(startOfSearchDay(mail.dateAfter)))) return false;
+  if (mail.dateBefore && received > Number(endOfSearchDay(mail.dateBefore))) return false;
   return true;
 }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseSearchQuery } from '../query-parser';
 import { runGlobalSearch } from '../run-global-search';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
@@ -225,6 +225,7 @@ describe('mail provider', () => {
     expect(emailMatchesFilters(email as never, parseSearchQuery('from:alice has:attachment is:read'))).toBe(true);
     expect(emailMatchesFilters(email as never, parseSearchQuery('is:unread'))).toBe(false);
     expect(emailMatchesFilters(email as never, parseSearchQuery('after:2026-06-01'))).toBe(false);
+    expect(emailMatchesFilters(email as never, parseSearchQuery('after:2026-05-05 before:2026-05-05'))).toBe(true);
   });
 
   it('is:untagged leaves out every defined tag, on the server and in the cache', async () => {
@@ -248,7 +249,7 @@ describe('mail provider', () => {
 
   it('stamps local hits with login + owner and never returns another login’s cache rows', () => {
     emailState.emails = [
-      { id: 'm1', subject: 'Report A', receivedAt: '2026-01-01T00:00:00Z', keywords: {}, mailboxIds: {}, sourceClientAccountId: 'login-a', sourceAccountId: 'jmap-a', sourceFolder: 'Inbox' },
+      { id: 'm1', subject: 'Report A', receivedAt: '2026-01-01T05:00:00Z', keywords: {}, mailboxIds: {}, sourceClientAccountId: 'login-a', sourceAccountId: 'jmap-a', sourceFolder: 'Inbox' },
       { id: 'm2', subject: 'Report B', receivedAt: '2026-01-02T00:00:00Z', keywords: {}, mailboxIds: {}, sourceClientAccountId: 'login-b', sourceAccountId: 'jmap-b' },
     ];
     const hits = mailProvider.local(parseSearchQuery('report'), [account('login-a')], 10);
@@ -258,7 +259,7 @@ describe('mail provider', () => {
 
   it('remote fans out over the login’s JMAP accounts and stamps source fields', async () => {
     const advancedSearchEmails = vi.fn(async () => ({
-      emails: [{ id: 'm9', subject: 'Zebra', receivedAt: '2026-01-01T00:00:00Z', mailboxIds: { in: true }, keywords: {} }],
+      emails: [{ id: 'm9', subject: 'Zebra', receivedAt: '2026-01-01T05:00:00Z', mailboxIds: { in: true }, keywords: {} }],
       hasMore: true,
       total: 51,
     }));
@@ -309,9 +310,13 @@ describe('contacts provider', () => {
 });
 
 describe('calendar provider', () => {
+  // The days are the user's own: New York is five hours behind in winter.
+  beforeEach(() => { vi.stubEnv('TZ', 'America/New_York'); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
   it('translates day bounds into instants for the server filter', () => {
     expect(calendarFilterFor(parseSearchQuery('sync after:2026-01-01 before:2026-02-01')))
-      .toEqual({ text: 'sync', after: '2026-01-01T00:00:00Z', before: '2026-02-01T23:59:59Z' });
+      .toEqual({ text: 'sync', after: '2026-01-01T05:00:00Z', before: '2026-02-02T04:59:59Z' });
   });
 
   it('ANDs several text parts with the bounds, one key per condition', () => {
@@ -319,8 +324,8 @@ describe('calendar provider', () => {
     expect(filter).toEqual({
       operator: 'AND',
       conditions: [
-        { after: '2026-01-01T00:00:00Z' },
-        { before: '2026-02-01T23:59:59Z' },
+        { after: '2026-01-01T05:00:00Z' },
+        { before: '2026-02-02T04:59:59Z' },
         { text: '"team sync"' },
         { text: 'budget' },
       ],
@@ -485,7 +490,7 @@ describe('calendar provider', () => {
 describe('files provider', () => {
   const nodes = [
     { id: 'root1', parentId: null, name: 'Documents', type: 'd', blobId: null, size: 0, created: '', modified: '' },
-    { id: 'f1', parentId: 'root1', name: 'zebra notes.txt', type: 'text/plain', blobId: 'b1', size: 3, created: '', modified: '2026-01-01T00:00:00Z' },
+    { id: 'f1', parentId: 'root1', name: 'zebra notes.txt', type: 'text/plain', blobId: 'b1', size: 3, created: '', modified: '2026-01-01T05:00:00Z' },
     { id: 'owner:s1', parentId: null, name: 'zebra shared.txt', type: 'text/plain', blobId: 'b2', size: 3, created: '', modified: '', accountId: 'owner', isShared: true },
   ];
 
@@ -530,7 +535,7 @@ describe('files provider', () => {
     const shared = [
       // An ancestor listed only as the way down (no dates, no rights).
       { id: 'owner:a', parentId: null, name: 'zebra archive', type: null, blobId: null, size: null, created: null, modified: null, accountId: 'owner', isShared: true, discoverableOnly: true },
-      { id: 'owner:x', parentId: 'owner:a', name: 'zebra project', type: null, blobId: null, size: null, created: '2026-01-01T00:00:00Z', modified: '2026-01-01T00:00:00Z', accountId: 'owner', isShared: true },
+      { id: 'owner:x', parentId: 'owner:a', name: 'zebra project', type: null, blobId: null, size: null, created: '2026-01-01T05:00:00Z', modified: '2026-01-01T05:00:00Z', accountId: 'owner', isShared: true },
     ];
     invalidateFileSearchCache();
     const acc = account('login-s', { listAllFileNodesAcrossAccounts: vi.fn(async () => shared) });

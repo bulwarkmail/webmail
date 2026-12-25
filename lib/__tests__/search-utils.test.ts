@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   buildJMAPFilter,
   isFilterEmpty,
@@ -314,13 +314,6 @@ describe('buildJMAPFilter', () => {
 
   // -- date filters -------------------------------------------------------
   describe('date filters', () => {
-    it('adds after condition for dateAfter', () => {
-      const filters: SearchFilters = { ...emptyFilters, dateAfter: '2024-06-01' };
-      const result = buildJMAPFilter('', filters);
-      expect(result).toHaveProperty('after');
-      expect(new Date(result.after as string).toISOString()).toContain('2024-06-01');
-    });
-
     it('adds before condition for dateBefore (end of day)', () => {
       const filters: SearchFilters = { ...emptyFilters, dateBefore: '2024-12-31' };
       const result = buildJMAPFilter('', filters);
@@ -328,6 +321,19 @@ describe('buildJMAPFilter', () => {
       const d = new Date(result.before as string);
       expect(d.getHours()).toBe(23);
       expect(d.getMinutes()).toBe(59);
+    });
+
+    it.each([
+      ['America/New_York', '2026-10-05T04:00:00.000Z', '2026-10-06T03:59:59.999Z'],
+      ['Europe/Berlin', '2026-10-04T22:00:00.000Z', '2026-10-05T21:59:59.999Z'],
+    ])('takes both dates as whole days in %s', (zone, start, end) => {
+      vi.stubEnv('TZ', zone);
+      try {
+        expect(buildJMAPFilter('', { ...emptyFilters, dateAfter: '2026-10-05' })).toEqual({ after: start });
+        expect(buildJMAPFilter('', { ...emptyFilters, dateBefore: '2026-10-05' })).toEqual({ before: end });
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('ignores invalid dateAfter', () => {

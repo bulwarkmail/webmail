@@ -183,6 +183,22 @@ export function normalizePluginFilter(what: string, query: unknown): Record<stri
   return filter;
 }
 
+/**
+ * When a search day (`yyyy-mm-dd`) starts in the user's time zone, or null for
+ * no date. `new Date("yyyy-mm-dd")` alone is midnight UTC.
+ */
+export function startOfSearchDay(value: string): Date | null {
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+  return isNaN(date.getTime()) ? null : date;
+}
+
+/** The last millisecond of a search day in the user's time zone, or null for no date. */
+export function endOfSearchDay(value: string): Date | null {
+  const date = startOfSearchDay(value);
+  date?.setHours(23, 59, 59, 999);
+  return date;
+}
+
 /** The KB size field as a positive byte count, or null when unset/invalid. */
 export function sizeFilterBytes(value: string | undefined): number | null {
   const kb = Number(value);
@@ -344,18 +360,13 @@ export function buildJMAPFilter(
   }
 
   if (filters.dateAfter) {
-    const date = new Date(filters.dateAfter);
-    if (!isNaN(date.getTime())) {
-      conditions.push({ after: date.toISOString() });
-    }
+    const start = startOfSearchDay(filters.dateAfter);
+    if (start) conditions.push({ after: start.toISOString() });
   }
 
   if (filters.dateBefore) {
-    const endOfDay = new Date(filters.dateBefore);
-    if (!isNaN(endOfDay.getTime())) {
-      endOfDay.setHours(23, 59, 59, 999);
-      conditions.push({ before: endOfDay.toISOString() });
-    }
+    const end = endOfSearchDay(filters.dateBefore);
+    if (end) conditions.push({ before: end.toISOString() });
   }
 
   if (filters.isUnread === true) {
