@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/ui/number-input';
 import { MIN_FEED_REFRESH_MINUTES, type CompanyFeed } from '@/lib/admin/organisation-policy';
 import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
@@ -71,19 +72,15 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <label htmlFor={`${id}-refresh`} className={labelClass}>{t('refresh')}</label>
-          <input
+          <NumberInput
             id={`${id}-refresh`}
-            type="number"
             inputMode="numeric"
             min={MIN_FEED_REFRESH_MINUTES}
             max={MAX_REFRESH}
             step={15}
             className={`${inputClass} w-32`}
             value={feed.refreshMinutes}
-            onChange={(e) => {
-              const n = Math.round(Number(e.target.value));
-              if (Number.isFinite(n)) set({ refreshMinutes: Math.min(MAX_REFRESH, Math.max(MIN_FEED_REFRESH_MINUTES, n)) });
-            }}
+            onChange={(refreshMinutes) => set({ refreshMinutes })}
           />
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-9 px-2 hover:text-red-600" aria-label={feed.name ? t('remove_named', { name: feed.name }) : t('remove_unnamed')}>
