@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { SESSION_COOKIE_MAX_AGE, sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { sessionCookieName } from '@/lib/auth/session-cookie';
+import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
     cookieStore.set(
       sessionCookieName(0),
       record.session,
-      record.remembered === true ? { ...getCookieOptions(), maxAge: SESSION_COOKIE_MAX_AGE } : getSignInCookieOptions(false),
+      getSignInCookieOptions(record.remembered === true),
     );
   }
 
