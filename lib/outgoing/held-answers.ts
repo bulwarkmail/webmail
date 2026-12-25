@@ -1,3 +1,4 @@
+import { readStoredList } from '@/lib/stored-record';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ReplyAnswer } from './composer-send-options';
 import { writeStoredJson } from '@/lib/stored-record';
@@ -20,14 +21,12 @@ const STORAGE_KEY = 'bulwark.heldAnswers';
 /** A reply is looked up this long after its hold, so the server has let it go. */
 export const HELD_ANSWER_SETTLE_MS = 3000;
 
-function read(): HeldAnswer[] {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]');
-    return Array.isArray(value) ? value.filter((entry) => entry && typeof entry.key === 'string' && entry.answer && entry.sent) : [];
-  } catch {
-    return [];
-  }
+function isHeldAnswer(value: unknown): value is HeldAnswer {
+  const entry = value as HeldAnswer | null;
+  return !!entry && typeof entry.key === 'string' && !!entry.answer && !!entry.sent;
 }
+
+const read = () => readStoredList(STORAGE_KEY, isHeldAnswer, 'session');
 
 /** Without storage a reload loses the flag. */
 function write(entries: HeldAnswer[]): void {

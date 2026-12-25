@@ -1,4 +1,4 @@
-import { readStoredRecord } from "./stored-record";
+import { readStoredRecord, writeStoredJson } from "./stored-record";
 
 /** The sections the folder pane can have, in the order its menu lists them. Several can be on at once. */
 export const FOLDER_MODES = ["all", "unified", "unread", "favorites", "recent", "tags"] as const;
@@ -37,10 +37,6 @@ export function readRecentFolders(): string[] {
 export function noteOpenedFolder(loginId: string, mailboxId: string): string[] {
   const key = recentFolderKey(loginId, mailboxId);
   const opened = [key, ...readRecentFolders().filter((other) => other !== key)].slice(0, RECENT_FOLDERS);
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify({ opened }));
-  } catch {
-    // Storage full or off: the section starts empty the next time.
-  }
+  writeStoredJson(RECENT_KEY, { opened });
   return opened;
 }

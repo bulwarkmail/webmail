@@ -1,3 +1,4 @@
+import { writeStoredJson } from '@/lib/stored-record';
 import { IS_LITE_STALWART, getLiteMount } from '@/lib/lite';
 import { discoverOAuth, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { withProviderDataScopes } from '@/lib/oauth/scopes';
@@ -202,11 +203,8 @@ export interface LiteOAuthFlow {
 }
 
 export function saveLiteOAuthFlow(flow: LiteOAuthFlow): void {
-  try {
-    window.sessionStorage.setItem(FLOW_KEY, JSON.stringify(flow));
-  } catch {
-    // Without sessionStorage the verifier is lost too; the callback reports it.
-  }
+  // Without sessionStorage the verifier is lost too; the callback reports it.
+  writeStoredJson(FLOW_KEY, flow, 'session');
 }
 
 export function readLiteOAuthFlow(): LiteOAuthFlow | null {
@@ -230,9 +228,5 @@ export function readLiteOAuthFlow(): LiteOAuthFlow | null {
 }
 
 export function clearLiteOAuthFlow(): void {
-  try {
-    window.sessionStorage.removeItem(FLOW_KEY);
-  } catch {
-    // ignore
-  }
+  writeStoredJson(FLOW_KEY, null, 'session');
 }

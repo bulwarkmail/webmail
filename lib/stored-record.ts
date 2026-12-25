@@ -82,3 +82,29 @@ export function takeNotice(key: string): boolean {
     return false;
   }
 }
+
+export const isString = (value: unknown): value is string => typeof value === 'string';
+
+/** The entries of a list kept as JSON under `key` that `isEntry` takes; an empty list for anything else. */
+export function readStoredList<T>(key: string, isEntry: (value: unknown) => value is T, area: 'local' | 'session' = 'local'): T[] {
+  try {
+    const list: unknown = JSON.parse((area === 'session' ? sessionStorage : localStorage).getItem(key) ?? 'null');
+    return Array.isArray(list) ? list.filter(isEntry) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Stores `value` as JSON under `key`; null takes the key out. Storage that is
+ * full or blocked is no error: what was there stays, and nothing is said.
+ */
+export function writeStoredJson(key: string, value: unknown, area: 'local' | 'session' = 'local'): void {
+  try {
+    const storage = area === 'session' ? sessionStorage : localStorage;
+    if (value === null) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The caller goes on with what it has in memory.
+  }
+}

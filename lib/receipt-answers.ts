@@ -1,3 +1,4 @@
+import { isString, readStoredList } from '@/lib/stored-record';
 import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 
@@ -36,16 +37,7 @@ export function receiptAnswerKey(
   return `${account.login}|${account.accountId}|${blobId}|${typeof email?.size === 'number' ? email.size : ''}`;
 }
 
-function readStored(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string').slice(-MAX_KEPT) : [];
-  } catch {
-    return [];
-  }
-}
+const readStored = () => readStoredList(STORAGE_KEY, isString).slice(-MAX_KEPT);
 
 function writeStored(key: string): void {
   if (typeof window === 'undefined') return;

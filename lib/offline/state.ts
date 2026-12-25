@@ -6,6 +6,7 @@
  * turns it on here.
  */
 
+import { isString, readStoredList } from '@/lib/stored-record';
 import { create } from 'zustand';
 import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
@@ -108,15 +109,7 @@ interface OfflineState {
   lastSyncedAt: Record<string, number>;
 }
 
-function readEnabled(): string[] {
-  try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(OFFLINE_ACCOUNTS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+const readEnabled = () => readStoredList(OFFLINE_ACCOUNTS_KEY, isString);
 
 function readRecord<T>(key: string): Record<string, T> {
   try {

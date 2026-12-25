@@ -1,3 +1,4 @@
+import { readStoredList } from '@/lib/stored-record';
 import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { generateUUID } from '@/lib/uuid';
@@ -77,16 +78,7 @@ function isLink(value: unknown): value is { label: string; url: string } {
   }
 }
 
-function load(): CenterEntry[] {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isEntry).slice(0, MAX_ENTRIES) : [];
-  } catch {
-    return [];
-  }
-}
+const load = () => readStoredList(STORAGE_KEY, isEntry).slice(0, MAX_ENTRIES);
 
 /** Storage blocked or full: the list still works for this page load. */
 function save(entries: CenterEntry[]): void {

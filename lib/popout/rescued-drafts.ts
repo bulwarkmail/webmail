@@ -3,6 +3,7 @@
  * a reload, until the mail view can put it in its "Continue draft" slot.
  */
 
+import { readStoredList } from '@/lib/stored-record';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { createListeners } from '../listeners';
 import { writeStoredJson } from '../stored-record';
@@ -11,15 +12,7 @@ const STORAGE_KEY = 'bulwark-rescued-drafts';
 
 const listeners = createListeners();
 
-function read(): ComposerDraftData[] {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? (list as ComposerDraftData[]) : [];
-  } catch {
-    return [];
-  }
-}
+const read = () => readStoredList(STORAGE_KEY, (_draft): _draft is ComposerDraftData => true, 'session');
 
 /** Without storage it stays for as long as this page does, below. */
 function write(list: ComposerDraftData[]): void {

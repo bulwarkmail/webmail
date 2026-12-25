@@ -10,6 +10,7 @@
  * the plugin store says how to read and apply plugins (connectSyncedPrefs).
  */
 
+import { writeStoredJson } from '@/lib/stored-record';
 import {
   MAX_SYNCED_STORAGE_PER_PLUGIN, mergePluginSync, parsePluginSync, parsePluginSyncKey, pluginSyncKey, syncedStorageSize,
   type PluginSyncEntries, type PluginSyncEntry,
@@ -78,13 +79,7 @@ function readRecord(accountId: string): PluginSyncEntries {
   }
 }
 
-function writeRecord(accountId: string, entries: PluginSyncEntries): void {
-  try {
-    localStorage.setItem(recordKey(accountId), JSON.stringify(entries));
-  } catch {
-    // Storage full or blocked: this page still has it.
-  }
-}
+const writeRecord = (accountId: string, entries: PluginSyncEntries) => writeStoredJson(recordKey(accountId), entries);
 
 /** A change time later than `previous`, so two changes in one millisecond still order. */
 function nextAt(previous: number | undefined): number {

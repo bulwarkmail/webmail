@@ -2,6 +2,7 @@
 // per plugin and signed-in account, in a key the plugin can't write
 // (hostOnlyPluginKey). Settings > Plugins lists them and takes them back.
 
+import { isString, readStoredList } from '@/lib/stored-record';
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from './storage-scope';
 import { writeStoredJson } from '../stored-record';
@@ -14,13 +15,7 @@ export function approvalAccount(): string {
 
 /** The addresses the user let `pluginId` forward to, in this account, lower case. */
 export function forwardApprovals(pluginId: string, accountId = approvalAccount()): string[] {
-  try {
-    const raw = window.localStorage.getItem(hostOnlyPluginKey(pluginId, accountId, APPROVALS));
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.filter((a): a is string => typeof a === 'string') : [];
-  } catch {
-    return [];
-  }
+  return readStoredList(hostOnlyPluginKey(pluginId, accountId, APPROVALS), isString);
 }
 
 /** Storage unavailable: the user is asked again next time. */

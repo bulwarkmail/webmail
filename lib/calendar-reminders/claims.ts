@@ -12,6 +12,8 @@
  * it rang and snoozed can still be missed.
  */
 
+import { writeStoredJson } from '@/lib/stored-record';
+
 export const CLAIMS_STORAGE_KEY = 'calendar-alert-claims';
 const LOCK = 'bulwark-calendar-alert-claim';
 const KEEP_MS = 24 * 60 * 60 * 1000;
@@ -36,11 +38,8 @@ function writeClaim(claims: Record<string, number>, key: string, fireTimeMs: num
   const now = Date.now();
   const kept = Object.fromEntries(Object.entries(claims).filter(([, fire]) => now - fire < KEEP_MS));
   kept[key] = fireTimeMs;
-  try {
-    localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(kept));
-  } catch {
-    // Without storage each tab is on its own, as it always was.
-  }
+  // Without storage each tab is on its own.
+  writeStoredJson(CLAIMS_STORAGE_KEY, kept);
 }
 
 /** True for the first to ask. */
@@ -85,9 +84,5 @@ export function claimAlert(key: string, fireTimeMs: number, won: () => void): vo
 
 /** A sign-out: the next person starts with a clean slate. */
 export function clearClaims(): void {
-  try {
-    localStorage.removeItem(CLAIMS_STORAGE_KEY);
-  } catch {
-    // Nothing was kept, then.
-  }
+  writeStoredJson(CLAIMS_STORAGE_KEY, null);
 }

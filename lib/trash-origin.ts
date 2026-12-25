@@ -5,6 +5,7 @@
  * drafts to Drafts, sent messages to Sent, anything else to the Inbox of its own account.
  */
 
+import { readStoredList, writeStoredJson } from "@/lib/stored-record";
 import { useAuthStore } from "@/stores/auth-store";
 import type { Email, Mailbox } from "./jmap/types";
 import { resolveMoveOwnerAccountId } from "./move-targets";
@@ -24,16 +25,11 @@ type Source = Pick<Email, "sourceAccountId" | "sourceClientAccountId" | "mailbox
 /** What says whether a message is a draft or one the user sent. */
 type Nature = Partial<Pick<Email, "keywords" | "from" | "authenticationResults">>;
 
+const isEntry = (e: unknown): e is Entry => Array.isArray(e) && e.length === 4 && e.every((part) => typeof part === "string");
+
 function read(): Entry[] {
-  try {
-    localStorage.removeItem(OLD_KEY);
-    const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return Array.isArray(stored)
-      ? stored.filter((e): e is Entry => Array.isArray(e) && e.length === 4 && e.every((part) => typeof part === "string"))
-      : [];
-  } catch {
-    return [];
-  }
+  writeStoredJson(OLD_KEY, null);
+  return readStoredList(KEY, isEntry);
 }
 
 /** Storage full or off: Restore goes by what the message is. */

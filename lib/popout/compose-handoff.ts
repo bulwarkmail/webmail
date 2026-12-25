@@ -7,6 +7,7 @@
  */
 
 import { openPopoutChannel, type PopoutChannel } from './channel';
+import { writeStoredJson } from '@/lib/stored-record';
 import type { ComposePopoutPayload } from './compose-payload';
 import { readStoredJson } from '@/lib/stored-record';
 import { generateUUID } from '@/lib/uuid';
@@ -110,13 +111,9 @@ export function createComposeHandoff(): ComposeHandoff | null {
 
 /** Keeps the draft with this window, so a reload starts from it. */
 export function rememberComposePayload(handoffId: string, payload: ComposePopoutPayload): void {
-  try {
-    // A File doesn't go into JSON: once attached, the draft holds it.
-    const { initialFiles: _files, ...kept } = payload;
-    sessionStorage.setItem(STORAGE_PREFIX + handoffId, JSON.stringify(kept));
-  } catch {
-    // Full or unavailable: a reload then starts from the saved draft's first state.
-  }
+  // A File doesn't go into JSON: once attached, the draft holds it.
+  const { initialFiles: _files, ...kept } = payload;
+  writeStoredJson(STORAGE_PREFIX + handoffId, kept, 'session');
 }
 
 /**
@@ -124,11 +121,7 @@ export function rememberComposePayload(handoffId: string, payload: ComposePopout
  * and a page that crashes writes nothing, so it would bring back older text than the draft.
  */
 export function forgetComposePayload(handoffId: string): void {
-  try {
-    sessionStorage.removeItem(STORAGE_PREFIX + handoffId);
-  } catch {
-    // Unavailable: there's nothing remembered either.
-  }
+  writeStoredJson(STORAGE_PREFIX + handoffId, null, 'session');
 }
 
 /** The draft this window holds from before a reload. */
