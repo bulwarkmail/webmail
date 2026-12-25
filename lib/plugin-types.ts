@@ -746,7 +746,8 @@ export interface ContactView {
   notes: string;
   /**
    * Birthdays, anniversaries and other dates, as `--MM-DD` when the year is
-   * unknown or `YYYY-MM-DD` when it is known.
+   * unknown or `YYYY-MM-DD` when it is known. A day or month that is not known
+   * is left out: `YYYY-MM`, `YYYY` or `--MM`, and '' when nothing is known.
    */
   anniversaries: { kind: string; date: string }[];
 }
