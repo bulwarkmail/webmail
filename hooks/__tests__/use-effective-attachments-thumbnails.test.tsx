@@ -55,3 +55,18 @@ it('lists a photo sent between text, which the body shows too, and not a picture
   expect(listed([text('t', 'text/plain'), photo], 'Hello')).toEqual(['IMG_0012.jpeg']);
   expect(listed([text('t', 'text/html'), { ...photo, cid: '<logo@x>' }], '<img src="cid:logo@x">')).toEqual([]);
 });
+
+it("takes the body's copy of a placed photo as its thumbnail instead of asking for it again", async () => {
+  useSettingsStore.setState({ attachmentImagePreviewsEnabled: true, hideInlineImageAttachments: true } as never);
+  const parts = [{ partId: 't', blobId: 't', type: 'text/plain', size: 1 }, part('p', 'IMG.jpeg', 'image/jpeg')];
+  const message = addBodyMediaToAttachments({ id: 'e3', textBody: parts, htmlBody: [...parts], attachments: [part('f', 'file.png', 'image/png')], bodyValues: { t: { value: 'Hi' } } } as unknown as Email);
+  const fetchBlob = vi.fn(async () => new Blob(['x'], { type: 'image/png' }));
+  const cidUrls = { 'body-part-p': 'blob:from-body' };
+  const args = {
+    email: message, cidUrls, decrypted: NONE, decryptedHtml: null, tnefHtml: null, tnefText: null, tnefAttachments: NONE, embeddedAttachments: NONE,
+    plainView: false, blobClient: { fetchBlob }, blobAccountId: undefined,
+  } as unknown as Parameters<typeof useEffectiveAttachments>[0];
+  const { result } = renderHook(() => useEffectiveAttachments(args));
+  await waitFor(() => expect(result.current.thumbUrls).toEqual({ p: 'blob:from-body', f: 'blob:photo' }));
+  expect(fetchBlob).toHaveBeenCalledTimes(1);
+});

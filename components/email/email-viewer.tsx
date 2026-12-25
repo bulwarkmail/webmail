@@ -990,6 +990,7 @@ export function EmailViewer({
     plainView,
     blobClient,
     blobAccountId,
+    cidUrls: cidBlobUrls,
   });
   const [renameTarget, setRenameTarget] = useState<EffectiveAttachment | null>(null);
 

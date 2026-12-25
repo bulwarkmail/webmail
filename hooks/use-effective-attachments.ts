@@ -23,6 +23,8 @@ export interface EffectiveAttachment {
   size: number;
   blobId?: string;
   cid?: string;
+  /** The body shows it at its place as well (Attachment.placed). */
+  placed?: boolean;
   decryptedAttachment?: PostalMimeAttachment;
   tnefData?: Uint8Array;
   /** The user renamed it in this reader: `name` is theirs, saved as typed. */
@@ -53,6 +55,8 @@ interface EffectiveAttachmentsInput {
   plainView: boolean;
   blobClient: IJMAPClient | null | undefined;
   blobAccountId: string | undefined;
+  /** blob: URLs of the pictures in the body (useCidBlobUrls): a placed photo's is its thumbnail too. */
+  cidUrls?: Record<string, string>;
 }
 
 /**
@@ -111,6 +115,7 @@ export function useEffectiveAttachments({
   plainView,
   blobClient,
   blobAccountId,
+  cidUrls = NO_URLS,
 }: EffectiveAttachmentsInput) {
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
@@ -166,6 +171,7 @@ export function useEffectiveAttachments({
         size: attachment.size,
         blobId: attachment.blobId,
         cid: attachment.cid,
+        ...(attachment.placed ? { placed: true } : {}),
       }));
 
     return [...jmapAttachments, ...decodedAttachmentParts(tnefAttachments, embeddedEmailAttachments)];
@@ -214,7 +220,7 @@ export function useEffectiveAttachments({
     }
 
     const imageAttachments = effectiveAttachments.filter(
-      (att) => (att.type || '').startsWith('image/') && !isSvgType(att.type) && att.size <= 10_000_000,
+      (att) => !att.placed && (att.type || '').startsWith('image/') && !isSvgType(att.type) && att.size <= 10_000_000,
     );
 
     if (imageAttachments.length === 0) {
@@ -256,5 +262,12 @@ export function useEffectiveAttachments({
     };
   }, [effectiveAttachments, blobClient, blobAccountId, attachmentImagePreviewsEnabled, setImageThumbUrls]);
 
-  return { effectiveAttachments, listedAttachments, renameAttachment, thumbUrls: imageThumbUrls };
+  const thumbUrls = useMemo(() => {
+    const placed = attachmentImagePreviewsEnabled
+      ? effectiveAttachments.flatMap((att) => (att.placed && att.cid && cidUrls[att.cid] ? [[att.id, cidUrls[att.cid]]] : []))
+      : [];
+    return placed.length > 0 ? { ...imageThumbUrls, ...Object.fromEntries(placed) as Record<string, string> } : imageThumbUrls;
+  }, [effectiveAttachments, cidUrls, imageThumbUrls, attachmentImagePreviewsEnabled]);
+
+  return { effectiveAttachments, listedAttachments, renameAttachment, thumbUrls };
 }
