@@ -1,8 +1,7 @@
 import { isDensity } from '@/lib/density';
 import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { settingsHooks } from '@/lib/plugin-hooks';
-import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
-import { sanitizeBirthdayAddressBookChoices } from '@/lib/birthday-address-books';
+import { sanitizeLoginChoices } from '@/lib/login-choices';
 import { isEventLength } from '@/lib/calendar-event-length';
 import { isMapsProvider } from '@/lib/event-links';
 import { normalizeFilesSettings } from '@/lib/files-settings';
@@ -95,9 +94,9 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen') return booleanRecord(value);
   if (key === 'writingLanguage' && !isWritingLanguage(value)) return SKIP;
   if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isPlainRecord(value)) return SKIP;
-  if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeVisibilityChoices(value) : SKIP;
+  if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeLoginChoices(value) : SKIP;
   if (key === 'customUnifiedFolders') return sanitizeCustomFolders(value);
-  if (key === 'birthdayAddressBooks') return isPlainRecord(value) ? sanitizeBirthdayAddressBookChoices(value) : SKIP;
+  if (key === 'birthdayAddressBooks') return isPlainRecord(value) ? sanitizeLoginChoices(value) : SKIP;
   if (key === 'savedSearches') return sanitizeSavedSearches(value);
   if (key === 'favoriteFolders') return isPlainRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
   if (key === 'favoriteFolderNames') return isPlainRecord(value) ? sanitizeFavoriteFolderNames(value) : SKIP;

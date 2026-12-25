@@ -4,8 +4,7 @@ import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
 import { EMPTY_NOTIFICATION_MUTES, type NotificationMutes } from '@/lib/notification-mutes';
-import type { CalendarVisibilityChoices } from '@/lib/calendar-visibility';
-import type { BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
+import type { LoginChoices } from '@/lib/login-choices';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
@@ -379,7 +378,7 @@ export interface SettingsState extends AccessibilitySettings {
   showBirthdayCalendar: boolean;
   // Per-login overrides for which address books feed the birthday calendar
   // (omitted books are included).
-  birthdayAddressBooks: BirthdayAddressBookChoices;
+  birthdayAddressBooks: LoginChoices;
   // Calendars shared with the user that they haven't subscribed to (JMAP
   // isSubscribed) leave the calendar. Off by default: Stalwart makes a new
   // share unsubscribed, so every shared calendar would disappear. (#1731)
@@ -395,7 +394,7 @@ export interface SettingsState extends AccessibilitySettings {
   // The calendars the user showed or hid, by login (AccountEntry.id) and
   // the calendar's id in it (lib/calendar-visibility), so they stay hidden
   // after a sign-out and in other browsers (#1845).
-  calendarVisibility: CalendarVisibilityChoices;
+  calendarVisibility: LoginChoices;
 
   // Contacts Display
   groupContactsByLetter: boolean;
@@ -836,13 +835,13 @@ export const DEFAULT_SETTINGS = {
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,
-  birthdayAddressBooks: {} as BirthdayAddressBookChoices,
+  birthdayAddressBooks: {} as LoginChoices,
   hideUnsubscribedCalendars: false,
   birthdayCalendarColor: '#eab308',
 
   sharedCollectionDefaults: {} as Record<string, string>,
   sharedCalendarColors: {} as Record<string, string>,
-  calendarVisibility: {} as CalendarVisibilityChoices,
+  calendarVisibility: {} as LoginChoices,
 
   // Contacts Display
   groupContactsByLetter: true,

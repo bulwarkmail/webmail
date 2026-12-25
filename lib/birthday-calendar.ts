@@ -1,13 +1,14 @@
 import type { AddressBook, ContactCard, CalendarEvent, Calendar, PartialDate, Timestamp } from '@/lib/jmap/types';
 import { getContactDisplayName } from '@/stores/contact-store';
-import { isAddressBookIncludedInBirthdays, type BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
+import { isAddressBookIncludedInBirthdays } from '@/lib/birthday-address-books';
+import type { LoginChoices } from '@/lib/login-choices';
 import { eachYearOfInterval, parseISO } from 'date-fns';
 import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from './birthday-calendar-id';
 export { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR };
 
 export interface BirthdayEventOptions {
   addressBooks?: AddressBook[];
-  choices?: BirthdayAddressBookChoices;
+  choices?: LoginChoices;
   activeLogin?: string | null;
 }
 
@@ -18,7 +19,7 @@ export interface BirthdayEventOptions {
 export function filterBirthdayContacts(
   contacts: ContactCard[],
   addressBooks?: AddressBook[],
-  choices?: BirthdayAddressBookChoices,
+  choices?: LoginChoices,
   activeLogin?: string | null,
 ): ContactCard[] {
   if (!addressBooks || addressBooks.length === 0) return contacts;

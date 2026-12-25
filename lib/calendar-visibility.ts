@@ -11,10 +11,8 @@
  */
 
 import type { Calendar } from '@/lib/jmap/types';
-import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
-import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
-
-export type CalendarVisibilityChoices = Record<string, Record<string, boolean>>;
+import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
+import { choiceKeyOf, withLoginChoice, type LoginChoices } from '@/lib/login-choices';
 
 type CalendarRef = Pick<Calendar, 'id'> & Partial<Pick<Calendar, 'localAccountId' | 'isTasksOnly'>>;
 
@@ -45,36 +43,30 @@ export function withoutUnsubscribedShares<T extends Pick<Calendar, 'id' | 'isSha
 
 /** Where `calendar`'s choice is kept; `login` names the login of a calendar without a prefix. Null for birthdays, which are a setting of their own. */
 export function visibilityKeyOf(calendar: CalendarRef, login: string | null): { login: string; key: string } | null {
-  if (calendar.id === BIRTHDAY_CALENDAR_ID) return null;
-  const owner = calendar.localAccountId ?? login;
-  if (!owner) return null;
-  const key = stripLocalAccountPrefix(calendar.id, calendar.localAccountId);
-  return { login: owner, key };
+  return calendar.id === BIRTHDAY_CALENDAR_ID ? null : choiceKeyOf(calendar, login);
 }
 
 /** The user's choice for `calendar`, or undefined when there is none. */
-export function visibilityChoiceOf(choices: CalendarVisibilityChoices, calendar: CalendarRef, login: string | null): boolean | undefined {
+export function visibilityChoiceOf(choices: LoginChoices, calendar: CalendarRef, login: string | null): boolean | undefined {
   const at = visibilityKeyOf(calendar, login);
   return at ? choices[at.login]?.[at.key] : undefined;
 }
 
 /** `choices` with `calendar` shown or hidden. */
 export function withVisibilityChoice(
-  choices: CalendarVisibilityChoices,
+  choices: LoginChoices,
   calendar: CalendarRef,
   login: string | null,
   shown: boolean,
-): CalendarVisibilityChoices {
-  const at = visibilityKeyOf(calendar, login);
-  if (!at || choices[at.login]?.[at.key] === shown) return choices;
-  return { ...choices, [at.login]: { ...choices[at.login], [at.key]: shown } };
+): LoginChoices {
+  return calendar.id === BIRTHDAY_CALENDAR_ID ? choices : withLoginChoice(choices, calendar, login, shown);
 }
 
 /** `selection` with the choices for `calendars` applied: a shown one in it, a hidden one out. */
 export function applyVisibilityChoices(
   selection: string[],
   calendars: CalendarRef[],
-  choices: CalendarVisibilityChoices,
+  choices: LoginChoices,
   login: string | null,
 ): string[] {
   const result = [...selection];
@@ -98,12 +90,12 @@ export function applyVisibilityChoices(
  * doesn't show. Task lists stay out; the event grid never shows them.
  */
 export function choicesFromLocalSelection(
-  choices: CalendarVisibilityChoices,
+  choices: LoginChoices,
   selection: string[],
   known: string[],
   calendars: CalendarRef[],
   login: string | null,
-): CalendarVisibilityChoices {
+): LoginChoices {
   const shown = new Set(selection);
   const seen = new Set(known);
   let next = choices;
@@ -114,16 +106,4 @@ export function choicesFromLocalSelection(
     next = { ...next, [at.login]: { ...next[at.login], [at.key]: false } };
   }
   return next;
-}
-
-/** A calendarVisibility value from storage, a synced blob or a file: anything malformed is dropped. */
-export function sanitizeVisibilityChoices(value: unknown): CalendarVisibilityChoices {
-  const out: CalendarVisibilityChoices = {};
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
-  for (const [login, map] of Object.entries(value)) {
-    if (login === '__proto__' || login.length > 320 || !map || typeof map !== 'object' || Array.isArray(map)) continue;
-    const entries = Object.entries(map).filter(([key, shown]) => key !== '__proto__' && key.length <= 400 && typeof shown === 'boolean');
-    if (entries.length > 0) out[login] = Object.fromEntries(entries) as Record<string, boolean>;
-  }
-  return out;
 }
