@@ -67,7 +67,7 @@ function PluginSidebarSection({ pluginId, extraProps }: { pluginId: string; extr
           onClick={toggle}
           aria-expanded={!collapsed}
           aria-controls={bodyId}
-          className="group flex flex-1 min-w-0 items-center select-none rounded-sm hover:bg-muted/40 transition-colors"
+          className="group flex flex-1 min-w-0 items-center select-none rounded-sm hover:bg-pane-hover transition-colors"
         >
           {collapsed ? (
             <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />

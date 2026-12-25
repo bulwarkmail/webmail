@@ -89,7 +89,7 @@ describe('the folded column\'s drawer (default layout)', () => {
     expect(useUIStore.getState().compactSidebarExpanded).toBe(false);
   });
 
-  it('draws the collapse button with the sidebar\'s grey hover, in the drawer and docked alike', () => {
+  it('draws the collapse button with the pane hover, in the drawer and docked alike', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     openFromAllFolders();
     const inDrawer = screen.getByTestId('sidebar-collapse').className;
@@ -98,7 +98,7 @@ describe('the folded column\'s drawer (default layout)', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     const docked = screen.getByTestId('sidebar-collapse').className;
     for (const classes of [inDrawer, docked]) {
-      expect(classes).toContain('hover:bg-muted');
+      expect(classes).toContain('hover:bg-pane-hover');
       expect(classes).not.toContain('hover:bg-accent');
     }
     expect(inDrawer).toBe(docked);

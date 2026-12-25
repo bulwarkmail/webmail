@@ -45,7 +45,7 @@ export function DemoBanner({ ruled }: { ruled: boolean }) {
   // One line in the sidebar's own style, like a section header: muted label,
   // the header's small icon buttons, no tinted block. Icon-only because
   // "Tour" and "Reset" run long in several locales and the line is narrow.
-  const buttonClass = "-my-0.5 h-6 w-6 rounded text-muted-foreground/70 hover:bg-muted hover:text-foreground";
+  const buttonClass = "-my-0.5 h-6 w-6 rounded text-muted-foreground/70 hover:bg-pane-hover hover:text-foreground";
   const installUrl = demoInstallUrl();
   return (
     <div className={cn("w-full text-sm text-muted-foreground", ruled && "border-b border-border")}>

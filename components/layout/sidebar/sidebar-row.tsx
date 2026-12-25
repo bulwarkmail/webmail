@@ -358,7 +358,7 @@ export function SidebarRow({
             ? "text-muted-foreground"
             : isSelected
               ? "bg-primary/12 text-foreground font-semibold"
-              : "hover:bg-muted/70 text-foreground/85 hover:text-foreground",
+              : "hover:bg-pane-hover text-foreground/85 hover:text-foreground",
         // Only a folder that takes the drop lights up. Elsewhere the pointer
         // says no (dropEffect none), as in a native mail client.
         isValidDropTarget && "bg-primary/20 ring-2 ring-primary ring-inset"
@@ -381,7 +381,7 @@ export function SidebarRow({
               data-testid="folder-expand-toggle"
               aria-label={isExpanded ? tShell('collapse_folder', { name: label }) : tShell('expand_folder', { name: label })}
               aria-expanded={isExpanded}
-              className={cn("flex items-center justify-center rounded hover:bg-muted active:bg-accent transition-colors", TOUCH_HIT_AREA)}
+              className={cn("flex items-center justify-center rounded hover:bg-pane-hover active:bg-accent transition-colors", TOUCH_HIT_AREA)}
               // 24px to hit (WCAG 2.5.8) in the 20px slot: the negative
               // margin gives the extra 2px on each side back.
               style={{ width: 24, height: 24, margin: (FOLDER_CHEVRON_SLOT - 24) / 2 }}
@@ -415,7 +415,7 @@ export function SidebarRow({
                 // Padding that puts the icon where centring put it in the folded
                 // square: min(folded width, 40px) less the icon, halved.
                 railLabels ? "justify-start gap-3 ps-[calc((min(100%-13rem,2.5rem)-1rem)/2)] pe-2 text-start" : "justify-center max-w-10",
-                !isVirtual && (isSelected ? "bg-accent" : "hover:bg-muted/60"),
+                !isVirtual && (isSelected ? "bg-accent" : "hover:bg-pane-hover"),
               )
             : isCollapsed ? "relative justify-center w-10 h-8" : "flex-1 text-start",
           isVirtual && "cursor-default select-none"
