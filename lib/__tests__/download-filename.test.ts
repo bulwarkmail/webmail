@@ -63,6 +63,15 @@ describe('attachmentDownloadFilename', () => {
     ).toBe('My Report.pdf');
   });
 
+  it('keeps names with combining marks, and composes decomposed accents', () => {
+    for (const name of ['हिन्दी.pdf', 'ภาษาไทย ที่นี่.pdf']) {
+      expect(attachmentDownloadFilename(buildSampleEmail(), { name })).toBe(name);
+      expect(attachmentDownloadFilename(null, { name })).toBe(name);
+    }
+    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'Re\u0301sume\u0301.pdf' })).toBe('R\u00e9sum\u00e9.pdf');
+    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'I \u2764\uFE0F you.pdf' })).toBe('I _ you.pdf');
+  });
+
   it('template without {ext}/{filename} appends the attachment extension', () => {
     expect(
       attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, '{name}'),
