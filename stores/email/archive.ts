@@ -39,6 +39,8 @@ export class ArchiveMailboxNotFoundError extends Error {
  * folder to non-shared mailboxes. The user's own Archive is listed first in the
  * merged own+shared list, so an unscoped `find` would pair the shared owner's
  * accountId with a foreign mailbox id and Stalwart rejects the move. (#889)
+ *
+ * The folder with the archive role; one merely named "Archive" only without it.
  */
 export function findArchiveMailbox(
   mailboxes: Mailbox[],
@@ -47,10 +49,8 @@ export function findArchiveMailbox(
 ): Mailbox | undefined {
   const viewMailbox = mailboxes.find(m => m.id === selectedMailboxId);
   const scopeId = accountId ?? (viewMailbox?.isShared ? viewMailbox.accountId : undefined);
-  const isArchive = (m: Mailbox) => m.role === 'archive' || m.name.toLowerCase() === 'archive';
-  return mailboxes.find(m =>
-    isArchive(m) && (scopeId ? m.accountId === scopeId : !m.isShared)
-  );
+  const inScope = mailboxes.filter(m => (scopeId ? m.accountId === scopeId : !m.isShared));
+  return inScope.find(m => m.role === 'archive') ?? inScope.find(m => m.name.toLowerCase() === 'archive');
 }
 
 /**

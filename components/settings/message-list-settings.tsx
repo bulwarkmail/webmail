@@ -9,6 +9,7 @@ import type { ArchiveMode, MvInboxType, SwipeAction } from '@/stores/settings-st
 import { ALL_HOVER_ACTIONS } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { findArchiveMailbox } from '@/stores/email/archive';
 import { cn } from '@/lib/cn';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
 import { HoverActionOrder } from './hover-action-order';
@@ -93,7 +94,7 @@ export function MessageListSettings() {
     const { mailboxes, fetchMailboxes } = useEmailStore.getState();
     if (!client) return;
 
-    const archiveMailbox = mailboxes.find(m => m.role === 'archive' || m.name.toLowerCase() === 'archive');
+    const archiveMailbox = findArchiveMailbox(mailboxes, null);
     if (!archiveMailbox) return;
 
     setIsReorganizing(true);

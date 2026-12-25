@@ -1221,6 +1221,13 @@ describe('shared folder actions', () => {
       expect(findArchiveMailbox(mailboxes, 'unified-inbox', 'owner-x')?.id).toBe('owner-x:x-archive');
     });
 
+    it('takes the folder with the archive role over one that is only named Archive, whatever comes first', () => {
+      const named = { id: 'named', name: 'Archive', parentId: 'projects' } as Mailbox;
+      const real = { id: 'real', name: 'Old mail', role: 'archive' } as Mailbox;
+      expect(findArchiveMailbox([named, real], null)?.id).toBe('real');
+      expect(findArchiveMailbox([named], null)?.id).toBe('named');
+    });
+
     it('leaves own-account batch delete untouched (no owner accountId)', async () => {
       // Selecting the user's own inbox: undecorated emails must still route to the
       // own account with no JMAP accountId (undefined), moving to the own trash.
