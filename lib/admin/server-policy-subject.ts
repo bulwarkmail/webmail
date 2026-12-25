@@ -36,10 +36,12 @@ function cache(): Map<string, { at: number; subject: Promise<PolicySubject> }> {
 /** The account's address when its session doesn't say one with a domain, or can't be read. */
 const knownEmail = (creds: Creds) => (creds.address || creds.accountName || creds.username).trim().toLowerCase();
 
+/** Rejects when the session can't be read. */
 async function resolve(creds: Creds): Promise<PolicySubject> {
   const session = await fetchJmapSession(creds.serverUrl, creds.authHeader, { trusted: creds.trusted });
+  if (!session) throw new Error('The JMAP session could not be read');
   const email = reportedAddress(session) || knownEmail(creds);
-  if (!session?.accounts) return { email, groups: [] };
+  if (!session.accounts) return { email, groups: [] };
   const primary = session.primaryAccounts?.[MAIL] ?? '';
   const shared = Object.entries(session.accounts as Record<string, SessionAccount>)
     .filter(([id, account]) => id !== primary && account?.isPersonal === false && typeof account.name === 'string' && account.name.includes('@'));
@@ -76,7 +78,8 @@ async function resolve(creds: Creds): Promise<PolicySubject> {
 }
 
 /**
- * The caller's subject, kept for a few minutes per credential. Never rejects.
+ * The caller's subject, kept for a few minutes per credential. Never rejects:
+ * without the caller's session it is in no group, and the next call asks again.
  * A login at a server the user typed is in no domain and no group here: only
  * a server the admin configured can say whose address or group it is.
  */
@@ -87,7 +90,10 @@ export function serverPolicySubject(creds: Creds): Promise<PolicySubject> {
   const now = Date.now();
   const hit = entries.get(key);
   if (hit && now - hit.at < TTL_MS) return hit.subject;
-  const subject = resolve(creds).catch((): PolicySubject => ({ email: knownEmail(creds), groups: [] }));
+  const subject = resolve(creds).catch((): PolicySubject => {
+    if (entries.get(key)?.subject === subject) entries.delete(key);
+    return { email: knownEmail(creds), groups: [] };
+  });
   entries.set(key, { at: now, subject });
   if (entries.size > 1000) {
     for (const [k, v] of entries) if (now - v.at >= TTL_MS) entries.delete(k);

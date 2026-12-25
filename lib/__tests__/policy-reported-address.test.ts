@@ -190,6 +190,24 @@ describe('a sign-in from before the address was kept', () => {
     await setStalwartAuthContext(0, { serverUrl: MAIL, username: 'john@a.test', authHeader: basic('john@a.test') });
     expect(await scopes()).toEqual(['a', 'team']);
   });
+
+  it('reads the groups once the mail server answers again', async () => {
+    await signIn('john@a.test');
+    const { clearServerPolicySubjects, serverPolicySubject } = await import('@/lib/admin/server-policy-subject');
+    const creds = (await credentials())!;
+    clearServerPolicySubjects();
+    const answer = Response.json({
+      username: 'john@a.test', primaryAccounts: { 'urn:ietf:params:jmap:mail': 'm' },
+      accounts: { m: { name: 'john@a.test', isPersonal: true }, g: { name: 'sales@a.test', isPersonal: false } },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    expect(await serverPolicySubject(creds)).toEqual({ email: 'john@a.test', groups: [] });
+    vi.stubGlobal('fetch', vi.fn(async (_input: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new TypeError('fetch failed');
+      return answer.clone();
+    }));
+    expect(await serverPolicySubject(creds)).toEqual({ email: 'john@a.test', groups: ['sales@a.test'] });
+  });
 });
 
 describe('a directory whose accounts have no address', () => {
