@@ -94,7 +94,7 @@ export function OfflineSettings() {
         )}
       </SettingsSection>
       <SettingsSection id="outbox" title={tOutbox('title')}>
-        <OutboxList heading={false} />
+        <OutboxList />
       </SettingsSection>
     </div>
   );

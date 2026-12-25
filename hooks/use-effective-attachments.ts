@@ -10,7 +10,7 @@ import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/att
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invitation";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
+import { bytesToArrayBuffer, getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
 import { imageBlobUrl, isSvgType } from "@/lib/file-preview";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -230,14 +230,9 @@ export function useEffectiveAttachments({
           } else if (att.decryptedAttachment) {
             const bytes = getAttachmentContentBytes(att.decryptedAttachment);
             if (!bytes || bytes.byteLength === 0) return;
-            const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
+            url = await imageBlobUrl(new Blob([bytesToArrayBuffer(bytes)]), att.type);
           } else if (att.tnefData) {
-            const buffer = att.tnefData.buffer.slice(
-              att.tnefData.byteOffset,
-              att.tnefData.byteOffset + att.tnefData.byteLength,
-            ) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
+            url = await imageBlobUrl(new Blob([bytesToArrayBuffer(att.tnefData)]), att.type);
           }
         } catch {
           return;

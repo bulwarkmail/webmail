@@ -145,7 +145,7 @@ import { useTemplateSources } from "@/hooks/use-template-sources";
 import { personalTemplatesFor } from "@/lib/templates/personal-templates";
 import { notifyIdentitySelected } from "@/stores/identity-store";
 import { usePluginSignature } from "@/hooks/use-plugin-signature";
-import { useOrgSignature, useOrgSignatureIdentity } from "@/hooks/use-org-signature";
+import { useOrgSignature } from "@/hooks/use-org-signature";
 import { remoteContentBlockedByOrg, remoteContentHeldBack } from "@/hooks/use-third-party-mode";
 import { OrgDisclaimerPreview } from "@/components/email/org-disclaimer-preview";
 // Registers the organisation signature check and the disclaimer on the send path.
@@ -791,7 +791,7 @@ export function EmailComposer({
     ? identities.find((i) => i.id === initialData.selectedIdentityId) || primaryIdentity
     : primaryIdentity;
   // The organisation signature applies here as below (hooks/use-org-signature.ts).
-  const initialOrgSignature = useOrgSignatureIdentity(
+  const { identity: initialOrgSignature } = useOrgSignature(
     hasSignature(initialCurrentIdentityForSig)
       ? initialCurrentIdentityForSig
       : primaryIdentity,

@@ -181,8 +181,6 @@ export interface SubmenuPlacementInput {
   size: { width: number; height: number };
   viewport: { width: number; height: number };
   rtl?: boolean;
-  /** The side of the entry it opens on when there's room: end is the right in LTR. */
-  side?: "start" | "end";
   margin?: number;
   gap?: number;
   topEdge?: number;
@@ -200,7 +198,6 @@ export function placeSubmenu({
   size,
   viewport,
   rtl = false,
-  side = "end",
   margin = MENU_VIEWPORT_MARGIN,
   gap = MENU_ANCHOR_GAP,
   topEdge = 0,
@@ -209,8 +206,7 @@ export function placeSubmenu({
   const { width: vw, height: vh } = viewport;
   const right = item.right + w <= vw - margin ? item.right : null;
   const left = item.left - w >= margin ? item.left - w : null;
-  const rightFirst = (side === "end") !== rtl;
-  let x = rightFirst ? (right ?? left) : (left ?? right);
+  let x = rtl ? (left ?? right) : (right ?? left);
   if (x === null) {
     // No room on either side: the side with more room, kept inside the window.
     const roomRight = vw - margin - item.right;

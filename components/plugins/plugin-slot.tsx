@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
 import { shallow } from 'zustand/shallow';
@@ -12,7 +12,7 @@ import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { usePluginStore } from '@/stores/plugin-store';
 import { ChevronDown, ChevronUp, Puzzle } from '@/components/icons';
 import { cn } from '@/lib/cn';
-import { displayName, displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 
 interface PluginSlotProps {
   name: SlotName;
@@ -115,10 +115,11 @@ function TopBannerStack({ offers, extraProps }: { offers: readonly ResolvedSlotO
   const windowHeight = useWindowHeight();
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [expanded, setExpanded] = useState(false);
-  const installed = usePluginStore((s) => s.plugins);
-  const onHeight = useCallback((pluginId: string, height: number) => {
+  // The names follow the plugin list.
+  usePluginStore((s) => s.plugins);
+  const onHeight = (pluginId: string, height: number) => {
     setHeights((prev) => (prev[pluginId] === height ? prev : { ...prev, [pluginId]: height }));
-  }, []);
+  };
 
   const budget = Math.max(MAX_TOP_BANNER_HEIGHT, Math.round(windowHeight * TOP_BANNERS_SHARE));
   const shown: ResolvedSlotOffer[] = [];
@@ -133,7 +134,7 @@ function TopBannerStack({ offers, extraProps }: { offers: readonly ResolvedSlotO
       waiting.push(offer);
     }
   }
-  const nameOf = (id: string) => { const p = installed.find((x) => x.id === id); return (p ? displayName(p) : displayNameById(id)) || id; };
+  const nameOf = (id: string) => displayNameById(id) || id;
   const more = waiting.length > 0 || (expanded && offers.length > 1);
 
   return (

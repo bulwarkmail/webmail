@@ -89,6 +89,7 @@ export function useSidebarApps({ onOpen }: { onOpen?: (app: InlineAppState) => v
     useSidebarAppFramesStore.getState().open(app, useSettingsStore.getState().keepAppsLoaded);
   }, [showApp]);
 
+  // First: what this document's CSP allows is read before the effect below writes the cookie.
   useEffect(() => {
     if (appliedOriginsRef.current === null) {
       appliedOriginsRef.current = readAppFrameOrigins();
@@ -100,9 +101,6 @@ export function useSidebarApps({ onOpen }: { onOpen?: (app: InlineAppState) => v
   // Keep the cookie in step with the configured apps so the next document load
   // gets a CSP that covers them.
   useEffect(() => {
-    if (appliedOriginsRef.current === null) {
-      appliedOriginsRef.current = readAppFrameOrigins();
-    }
     writeAppFrameOrigins(inlineAppFrameOrigins(sidebarApps));
   }, [sidebarApps]);
 

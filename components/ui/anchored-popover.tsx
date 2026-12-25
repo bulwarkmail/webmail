@@ -100,16 +100,10 @@ export interface AnchoredPopoverProps {
   width?: number;
   /** Horizontal alignment relative to anchorRect. Default "start". */
   align?: "start" | "end" | "center";
-  /** Preferred vertical side; flips automatically when space is tighter. Default "below". */
-  preferSide?: "below" | "above";
   /** When this key changes, re-measure only the caret against anchorRef (box stays motionless). */
   caretTrackKey?: string | number;
-  /** Hide the small directional caret. */
-  hideCaret?: boolean;
   /** The field to start in. It gets the focus as soon as the popover has its place. */
   initialFocus?: RefObject<HTMLElement | null>;
-  /** Close when scrolling outside the popover. Default true. */
-  closeOnScroll?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -127,7 +121,6 @@ function computePlacement(
   height: number,
   desiredWidth: number,
   align: "start" | "end" | "center",
-  preferSide: "below" | "above",
 ): Placement {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
   const vh = typeof window !== "undefined" ? window.innerHeight : 768;
@@ -148,11 +141,7 @@ function computePlacement(
   const spaceAbove = anchor.top - ANCHOR_GAP - EDGE_MARGIN;
 
   const fitsBelow = height <= spaceBelow;
-  const fitsAbove = height <= spaceAbove;
-  const placeBelow =
-    preferSide === "above"
-      ? !fitsAbove && spaceBelow > spaceAbove
-      : fitsBelow || spaceBelow >= spaceAbove;
+  const placeBelow = fitsBelow || spaceBelow >= spaceAbove;
 
   if (placeBelow) {
     const top = Math.min(anchor.bottom + ANCHOR_GAP, Math.max(EDGE_MARGIN, vh - height - EDGE_MARGIN));
@@ -195,10 +184,7 @@ export function AnchoredPopover({
   caretTestId,
   width = DEFAULT_WIDTH,
   align = "start",
-  preferSide = "below",
   caretTrackKey,
-  hideCaret = false,
-  closeOnScroll = true,
   initialFocus,
   className,
   children,
@@ -208,21 +194,21 @@ export function AnchoredPopover({
   onCloseRef.current = onClose;
 
   const [placement, setPlacement] = useState<Placement | null>(null);
-  const [caret, setCaret] = useState<{ left: number; visible: boolean }>({ left: 48, visible: !hideCaret });
+  const [caret, setCaret] = useState<{ left: number; visible: boolean }>({ left: 48, visible: true });
 
   useLayoutEffect(() => {
     const height = popoverRef.current?.offsetHeight || 240;
-    const next = computePlacement(anchorRect, height, width, align, preferSide);
+    const next = computePlacement(anchorRect, height, width, align);
     setPlacement(next);
-    setCaret(hideCaret ? { left: CARET_INSET, visible: false } : caretForRect(anchorRect, anchorRect.top, next));
-  }, [anchorRect, width, align, preferSide, hideCaret]);
+    setCaret(caretForRect(anchorRect, anchorRect.top, next));
+  }, [anchorRect, width, align]);
 
   useLayoutEffect(() => {
-    if (hideCaret || !placement || !anchorRef?.current || caretTrackKey === undefined) return;
+    if (!placement || !anchorRef?.current || caretTrackKey === undefined) return;
     const rect = anchorRef.current.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return;
     setCaret(caretForRect(rect, anchorRect.top, placement));
-  }, [caretTrackKey, hideCaret, placement, anchorRef, anchorRect.top]);
+  }, [caretTrackKey, placement, anchorRef, anchorRect.top]);
 
   const placed = placement !== null;
   const initialFocusRef = useRef(initialFocus);
@@ -243,22 +229,21 @@ export function AnchoredPopover({
   useEffect(() => {
     const onResizeOrBlur = () => onCloseRef.current();
     const onScroll = (event: Event) => {
-      if (!closeOnScroll) return;
       const target = event.target as Node | null;
       if (target && popoverRef.current?.contains(target)) return;
       onCloseRef.current();
     };
-    if (closeOnScroll) document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResizeOrBlur);
     window.addEventListener("blur", onResizeOrBlur);
     return () => {
-      if (closeOnScroll) document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResizeOrBlur);
       window.removeEventListener("blur", onResizeOrBlur);
     };
-  }, [closeOnScroll]);
+  }, []);
 
-  const side = placement?.side ?? preferSide;
+  const side = placement?.side ?? "below";
 
   return createPortal(
     <div

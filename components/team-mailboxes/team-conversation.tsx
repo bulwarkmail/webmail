@@ -283,7 +283,7 @@ export function NotesAfter({ emailId, className }: { emailId: string; className?
 }
 
 /** "3 notes · Mabel: waiting for feedback from the client"; scrolls to the notes. */
-export function NotesSummaryLine({ className }: { className?: string }) {
+export function NotesSummaryLine() {
   const value = useContext(TeamNotesContext);
   const t = useTranslations('team_mailboxes');
   if (!value) return null;
@@ -299,7 +299,7 @@ export function NotesSummaryLine({ className }: { className?: string }) {
     <button
       type="button"
       onClick={onClick}
-      className={className ?? 'flex w-full min-w-0 items-center gap-1.5 px-4 py-1.5 text-start text-xs text-muted-foreground hover:text-foreground desk:px-6'}
+      className="flex w-full min-w-0 items-center gap-1.5 px-4 py-1.5 text-start text-xs text-muted-foreground hover:text-foreground desk:px-6"
       data-team-notes-summary=""
     >
       <StickyNote className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

@@ -7,11 +7,11 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { CalendarEvent } from "@/lib/jmap/types";
 
-const errorMessages = { resize: "resize", move: "move", created: "created", error: "error" };
+const errorMessages = { resize: "resize", move: "move" };
 
 function renderInteractions(onCreateRange = vi.fn()) {
   const { result } = renderHook(() =>
-    useTimeGridInteractions({ hourHeight: 60, calendars: [], onCreateRange, errorMessages }),
+    useTimeGridInteractions({ hourHeight: 60, onCreateRange, errorMessages }),
   );
   return { result, onCreateRange };
 }
@@ -62,7 +62,7 @@ describe("useTimeGridInteractions slot clicks (#435)", () => {
     const onCreateRange = vi.fn();
     const { result } = renderHook(() =>
       useTimeGridInteractions({
-        hourHeight: 60, calendars: [], onCreateRange, errorMessages,
+        hourHeight: 60, onCreateRange, errorMessages,
         gridStartMinutes: 480, gridEndMinutes: 1200,
       }),
     );
@@ -204,7 +204,7 @@ describe.each<["0.16" | "1.0"]>([["0.16"], ["1.0"]])("useTimeGridInteractions mo
 
   function interactions() {
     return renderHook(() => useTimeGridInteractions({
-      hourHeight: 60, calendars: [], onCreateRange: vi.fn(), errorMessages, currentUserEmails: ["me@example.com"],
+      hourHeight: 60, onCreateRange: vi.fn(), errorMessages, currentUserEmails: ["me@example.com"],
     })).result;
   }
 
@@ -323,7 +323,7 @@ describe("useTimeGridInteractions resize on a DST change day (#1348)", () => {
 
   async function resize(edge: "top" | "bottom", startMinutes: number, durationMinutes: number, deltaY: number) {
     const { result } = renderHook(() =>
-      useTimeGridInteractions({ hourHeight: 60, calendars: [], onCreateRange: vi.fn(), errorMessages }),
+      useTimeGridInteractions({ hourHeight: 60, onCreateRange: vi.fn(), errorMessages }),
     );
     act(() => result.current.handleResizePointerDown("e1", edge, startMinutes, durationMinutes, {
       stopPropagation: () => {}, preventDefault: () => {}, clientY: 0, pointerId: 1, target,

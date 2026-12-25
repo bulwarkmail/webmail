@@ -27,8 +27,6 @@ interface SearchBoxProps {
   title?: string;
   /** Focus on mount — the mobile search panel opens straight to the keyboard. */
   autoFocus?: boolean;
-  /** Overrides the default placeholder, which carries the `/` shortcut hint. */
-  placeholder?: string;
   /** A control at the end of the field, after the clear button (the filter toggle). */
   trailing?: React.ReactNode;
   /** Classes for the box, e.g. a minimum width in a bar it shares. */
@@ -104,7 +102,7 @@ function SearchBoxDropdown({
  * reuses the composer's contact autocomplete lookup so directory principals,
  * address-book contacts and recent recipients all surface here too.
  */
-export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact, disabled = false, title, autoFocus, placeholder, trailing, onEscape, className }: SearchBoxProps) {
+export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact, disabled = false, title, autoFocus, trailing, onEscape, className }: SearchBoxProps) {
   const keySet = useSettingsStore((state) => state.keySet);
   const t = useTranslations("sidebar");
   const listId = `search-suggestions-${useId().replace(/:/g, "")}`;
@@ -137,24 +135,21 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
   const showDropdown = open && !disabled && suggestions.length > 0;
   const activeIndex = showDropdown && selectedIndex < suggestions.length ? selectedIndex : -1;
 
-  const close = useCallback(() => {
+  const close = () => {
     setOpen(false);
     setSelectedIndex(-1);
-  }, []);
+  };
 
-  const select = useCallback(
-    (suggestion: SearchSuggestion) => {
-      close();
-      if (suggestion.kind === "recent") {
-        setDraft(suggestion.query);
-        onChange(suggestion.query);
-        onSubmit(suggestion.query);
-      } else {
-        onSelectContact({ name: suggestion.name, email: suggestion.email }, "from");
-      }
-    },
-    [close, onChange, onSubmit, onSelectContact],
-  );
+  const select = (suggestion: SearchSuggestion) => {
+    close();
+    if (suggestion.kind === "recent") {
+      setDraft(suggestion.query);
+      onChange(suggestion.query);
+      onSubmit(suggestion.query);
+    } else {
+      onSelectContact({ name: suggestion.name, email: suggestion.email }, "from");
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isComposingKey(e)) return;
@@ -214,7 +209,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
           autoFocus={autoFocus}
           // Short, so a narrow list column doesn't cut it; the "/" shortcut
           // shows as a key cap instead of in the text.
-          placeholder={placeholder ?? t("search_placeholder")}
+          placeholder={t("search_placeholder")}
           shortcut={mailKeyHint("focus-search", keySet)}
           value={draft}
           onChange={(e) => {

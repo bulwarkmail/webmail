@@ -345,7 +345,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     && !failedBrandDomains.has(failedBrandKey(brandDomain, brandReach));
   const brandSrc = showBrand ? withBasePath(`/api/bimi?${brandQuery(brandDomain!, brandReach)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const photoSrc = resolvedContactPhoto || sharedStandIn || resolvedAccountPicture || brandSrc || pluginAvatar || customAvatar || profilePic || null;
-  const faviconSrc = !imgError && !domainFailed && showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
+  const faviconSrc = showFavicon ? withBasePath(`/api/favicon?domain=${encodeURIComponent(faviconDomain!)}${faviconRefreshedAt ? `&v=${faviconRefreshedAt}` : ""}`) : null;
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
   const isBrand = imgSrc !== null && imgSrc === brandSrc;

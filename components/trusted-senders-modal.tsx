@@ -105,11 +105,6 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
   const handleAddSender = async () => {
     const trimmedEmail = newEmail.trim().toLowerCase();
 
-    if (!trimmedEmail) {
-      setEmailError(t("invalid_email"));
-      return;
-    }
-
     if (!looksLikeEmailAddress(trimmedEmail)) {
       setEmailError(t("invalid_email"));
       return;

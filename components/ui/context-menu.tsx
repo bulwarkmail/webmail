@@ -845,7 +845,7 @@ export function ContextMenuCheckItem({ icon: Icon, label, checked, onClick, kind
       data-testid={testId}
       disabled={disabled}
       title={title}
-      className={cn(CONTEXT_MENU_ITEM_CLASS, !disabled && "hover:bg-muted")}
+      className={CONTEXT_MENU_ITEM_CLASS}
       {...closesSubmenu}
       onClick={(e) => {
         if (disabled) return;
@@ -1064,8 +1064,6 @@ export function ContextMenuSubMenu({
 }
 
 interface SubMenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** The side of the entry to open on when it fits; flips with the text direction. */
-  side?: "start" | "end";
   /** Called once the panel is placed and visible. */
   onPlaced?: () => void;
   "data-submenu-panel"?: string;
@@ -1073,8 +1071,8 @@ interface SubMenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /**
  * A submenu's panel, placed beside the entry it is rendered in (its parent
- * element) by placeSubmenu (lib/menu-placement.ts): on `side` when it fits in
- * the window, else on the other side; moved up so it ends inside the window;
+ * element) by placeSubmenu (lib/menu-placement.ts): on its end side when it fits
+ * in the window, else on the other side; moved up so it ends inside the window;
  * capped and scrolling when it's taller than the window. It is `position:
  * fixed`, so a pane that clips its overflow can't cut it off.
  *
@@ -1084,7 +1082,7 @@ interface SubMenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
  * changes size, and when its entry moves (the menu it's in scrolls).
  */
 export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(function SubMenuPanel(
-  { side = "end", onPlaced, className, style, children, ...rest },
+  { onPlaced, className, style, children, ...rest },
   ref
 ) {
   const [pos, setPos] = useState<{ left?: number; right?: number; top: number; maxWidth: number; maxHeight: number } | null>(null);
@@ -1109,7 +1107,6 @@ export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(functi
         size,
         viewport,
         rtl: getComputedStyle(itemEl).direction === "rtl",
-        side,
         margin: VIEWPORT_MARGIN,
         gap: ANCHOR_GAP,
         topEdge: windowTopEdge(ownerDoc),
@@ -1152,7 +1149,7 @@ export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(functi
       parentList?.removeEventListener("scroll", follow);
       observer?.disconnect();
     };
-  }, [side, ownerDoc, ownerWin]);
+  }, [ownerDoc, ownerWin]);
 
   // Placed anew (the window changed): the row that has the focus stays in view.
   useLayoutEffect(() => {

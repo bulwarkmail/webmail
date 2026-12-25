@@ -226,18 +226,17 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   const t = useTranslations('plugins.dialog');
   const tCommon = useTranslations('common');
   const titleId = useId();
-  const pluginName = usePluginDisplayName(current?.pluginId);
+  const pluginName = usePluginDisplayName(current.pluginId);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const resolveThis = (result: unknown) => resolveDialog(current.id, result);
 
-  const isPrompt = current?.kind === 'prompt';
-  const fields = useMemo(() => (isPrompt ? current?.fields ?? [] : []), [isPrompt, current]);
+  const isPrompt = current.kind === 'prompt';
+  const fields = useMemo(() => (isPrompt ? current.fields ?? [] : []), [isPrompt, current]);
   const hasPassword = fields.some((f) => f.type === 'password');
 
   // Field values for a prompt, re-initialised whenever a new dialog surfaces.
   const [values, setValues] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!current) return;
     const init: Record<string, string> = {};
     for (const f of current.fields ?? []) init[f.name] = '';
     setValues(init);
@@ -246,7 +245,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   // Footer buttons of a custom dialog: the plugin declares them, the host
   // draws them and passes each click back as `dialogButtonClick` ({ id, n }).
   const [buttons, setButtons] = useState<DialogButtonSpec[]>([]);
-  const viewportHeight = useVisibleHeight(current?.kind === 'custom' && current.fill === true);
+  const viewportHeight = useVisibleHeight(current.kind === 'custom' && current.fill === true);
   const [buttonClick, setButtonClick] = useState<{ id: string; n: number }>({ id: '', n: 0 });
   const setDialogButtons = useCallback((value: unknown) => { setButtons(readDialogButtons(value)); }, []);
   const pressButton = (id: string) => setButtonClick((c) => ({ id, n: c.n + 1 }));
@@ -254,7 +253,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   // The custom slot's onResult answers its own dialog only; a stray second
   // call after it closed must not resolve the next one in the queue.
   const customProps = useMemo(() => {
-    if (current?.kind !== 'custom') return undefined;
+    if (current.kind !== 'custom') return undefined;
     const id = current.id;
     return {
       ...(current.extraProps ?? {}),
@@ -266,7 +265,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
 
   // A confirm's or alert's checkbox; the answer then carries its state.
   const [checked, setChecked] = useState(false);
-  useEffect(() => { setChecked(current?.checkbox?.checked === true); }, [current]);
+  useEffect(() => { setChecked(current.checkbox?.checked === true); }, [current]);
 
   // A custom dialog's frame stays hidden until it has drawn (plugin-iframe-slot.tsx).
   // Meanwhile the body shows the app's spinner, after a moment, at a height
@@ -278,11 +277,11 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   useEffect(() => {
     setFrameSettled(false);
     setSlowStart(false);
-    if (current?.kind !== 'custom') return;
+    if (current.kind !== 'custom') return;
     const timer = setTimeout(() => setSlowStart(true), FRAME_WAIT_SPINNER_MS);
     return () => clearTimeout(timer);
-  }, [current?.id, current?.kind]);
-  const answer = (yes: boolean) => (current?.checkbox ? { confirmed: yes, checked } : yes);
+  }, [current.id, current.kind]);
+  const answer = (yes: boolean) => (current.checkbox ? { confirmed: yes, checked } : yes);
 
   // What the plugin's validator said about the prompt's values, and whether it is still checking.
   const [verdict, setVerdict] = useState<PromptVerdict>(null);
@@ -291,10 +290,10 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
 
   const canSubmit = !checking && fields.every((f) => !f.required || (values[f.name] ?? '').length > 0);
 
-  const cancel = () => resolveThis(current?.kind === 'prompt' || current?.kind === 'custom' ? null : answer(false));
+  const cancel = () => resolveThis(current.kind === 'prompt' || current.kind === 'custom' ? null : answer(false));
   const submitPrompt = async () => {
     if (!canSubmit) return;
-    const validate = current?.validate;
+    const validate = current.validate;
     if (!validate) { resolveThis(values); return; }
     setChecking(true);
     setVerdict(null);
@@ -309,18 +308,17 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     else resolveThis(values);
   };
   const turnOff = () => {
-    if (!current) return;
     const id = current.pluginId;
     cancelForPlugin(id);
     disablePlugin(id);
   };
 
   // A prompt in the desktop app: a window of its own.
-  const surface = useDialogSurface(current?.kind === 'prompt' && layer !== 'below', { title: current?.title ?? '', onClose: () => cancel() });
+  const surface = useDialogSurface(current.kind === 'prompt' && layer !== 'below', { title: current.title ?? '', onClose: () => cancel() });
   const surfaceDoc = surface.mode === 'window' ? surface.surface.doc : null;
 
   useEffect(() => {
-    if (!current || layer === 'below') return;
+    if (layer === 'below') return;
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -328,7 +326,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
         // listens for Escape on the window.
         e.stopPropagation();
         cancel();
-      } else if (e.key === 'Enter' && (current?.kind === 'confirm' || current?.kind === 'alert')) {
+      } else if (e.key === 'Enter' && (current.kind === 'confirm' || current.kind === 'alert')) {
         // For prompts, Enter is handled by the form (so it respects required
         // validation and works from within an input); confirm/alert accept.
         // Custom dialogs resolve only via their own onResult callback or the
@@ -353,12 +351,12 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useFocusTrap({
-    isActive: !!current && layer !== 'below' && surface.mode !== 'pending',
+    isActive: layer !== 'below' && surface.mode !== 'pending',
     restoreFocus: true,
     initialFocus: () => {
-      if (current?.kind === 'prompt') return panelRef.current?.querySelector<HTMLElement>('input');
-      if (current?.kind === 'confirm' && current.danger) return cancelButtonRef.current;
-      if (current?.kind === 'confirm' || current?.kind === 'alert') return confirmButtonRef.current;
+      if (current.kind === 'prompt') return panelRef.current?.querySelector<HTMLElement>('input');
+      if (current.kind === 'confirm' && current.danger) return cancelButtonRef.current;
+      if (current.kind === 'confirm' || current.kind === 'alert') return confirmButtonRef.current;
       // A custom dialog: its first host control (the plugin menu), not the focus guard before it.
       const panel = panelRef.current;
       return panel?.querySelector<HTMLElement>('button:not(:disabled)') ?? undefined;
@@ -385,8 +383,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     return !active || active === panel.ownerDocument.body || panel.contains(active);
   }, [panelRef]);
 
-  const anchor = current?.kind === 'custom' ? current.anchor : undefined;
-  const side = current?.kind === 'custom' ? current.anchorSide : undefined;
+  const anchor = current.kind === 'custom' ? current.anchor : undefined;
+  const side = current.kind === 'custom' ? current.anchorSide : undefined;
   // On a phone: a sheet from the bottom (confirm, alert, prompt, a popover)
   // or a full-screen view (a custom dialog), never a fixed plugin width; it
   // stands on the keyboard, and Back or a swipe down closes it.
@@ -394,9 +392,9 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   const place = usePopoverPlace(phone ? undefined : anchor, side, panelRef);
   const keyboardInset = useKeyboardInset(phone);
   const drag = useSheetDrag(() => cancel());
-  useCloseOnBack({ onBack: () => cancel(), active: phone && !!current });
+  useCloseOnBack({ onBack: () => cancel(), active: phone });
 
-  if (!current || surface.mode === 'pending') return null;
+  if (surface.mode === 'pending') return null;
   const inWindow = surface.mode === 'window';
 
   const name = pluginName ?? current.pluginId;
@@ -876,7 +874,6 @@ function usePopoverPlace(anchor: AnchorRect | undefined, side: PopoverSide | und
   return place;
 }
 
-/** A footer button's icon by name; unknown names show none. */
 /** The height of what the window shows now (the visual viewport, without a phone's keyboard), followed while `on`. */
 function useVisibleHeight(on: boolean): number {
   const read = () => (typeof window === 'undefined' ? 800 : Math.round(window.visualViewport?.height ?? window.innerHeight));
@@ -953,5 +950,5 @@ export function useSheetDrag(onClose: () => void) {
     },
   };
   const style: React.CSSProperties | undefined = offset > 0 ? { transform: `translateY(${offset}px)`, transition: 'none' } : undefined;
-  return { handlers, style, dragging: offset > 0 };
+  return { handlers, style };
 }

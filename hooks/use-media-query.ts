@@ -108,24 +108,12 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /**
- * When the Pro shell renders a page inside a (possibly split) pane, that pane
- * publishes its measured width via `PaneSizeContext`. Inner pages should
- * branch their layout against the pane width - not the full viewport - so a
- * narrow pane gets the phone or compact layout instead of overflowing.
- *
- * Returns `null` when no pane size is published, signalling the caller to
- * fall back to `window.matchMedia`.
- */
-function classifyPane(paneWidth: number | null): DeviceClass | null {
-  return paneWidth === null ? null : classifyWidth(paneWidth);
-}
-
-/**
  * Hook to detect the layout class (classifyWidth) and sync it with the UI
  * store: phone below 600px, compact desktop to 1024px, full desktop above.
  *
  * When invoked inside a Pro pane, the returned values reflect the pane's
- * width instead of the window's. The global UI store is NOT updated in that
+ * width instead of the window's, so a narrow pane gets the phone or compact
+ * layout instead of overflowing. The global UI store is NOT updated in that
  * case - two split panes would otherwise fight to write conflicting values,
  * and the store is meant to mirror the actual viewport for callers that read
  * it directly (mobile navigation helpers etc.).
@@ -133,7 +121,7 @@ function classifyPane(paneWidth: number | null): DeviceClass | null {
 export function useDeviceDetection(): DeviceClass {
   const { setDeviceType, isMobile, isCompact, isDesktop } = useUIStore(useShallow((state) => ({ setDeviceType: state.setDeviceType, isMobile: state.isMobile, isCompact: state.isCompact, isDesktop: state.isDesktop })));
   const paneWidth = usePaneSize();
-  const paneClassification = classifyPane(paneWidth);
+  const paneClassification = paneWidth === null ? null : classifyWidth(paneWidth);
 
   // Each class asks its own query, so the first hydration pass (every query
   // false) reads as the full desktop and draws no folded sidebar for a frame.

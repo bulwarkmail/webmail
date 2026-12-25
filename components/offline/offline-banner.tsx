@@ -163,7 +163,7 @@ export function OfflineBanner() {
       </div>
       )}
       <Dialog isOpen={open} onClose={() => setOpen(false)} title={t('outbox.title')} testId="offline-outbox-dialog">
-        <OutboxList heading={false} onOpenDraft={() => setOpen(false)} />
+        <OutboxList onOpenDraft={() => setOpen(false)} />
       </Dialog>
     </>
   );

@@ -1,13 +1,12 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POLICY_REFRESH_MS, resetPolicyRefresh, usePolicyRefresh } from '@/hooks/use-policy-refresh';
+import { POLICY_REFRESH_MS, usePolicyRefresh } from '@/hooks/use-policy-refresh';
 import { usePolicyStore } from '@/stores/policy-store';
 
 describe('usePolicyRefresh', () => {
   const fetchPolicy = vi.fn(async () => {});
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-    resetPolicyRefresh();
     fetchPolicy.mockClear();
     usePolicyStore.setState({ loaded: true, fetching: false, fetchPolicy });
   });

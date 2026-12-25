@@ -20,20 +20,13 @@ interface PendingCatalog {
 let pending: PendingCatalog | null = null;
 
 /**
- * Registers an active partial catalog and returns a cleanup function.
- * Calling `markFullCatalogReady` (or the returned cleanup) clears it.
+ * Registers an active partial catalog and returns the function that clears it.
  */
-export function registerPartialCatalog(loadNow: CatalogLoader): {
-  token: symbol;
-  clear: () => void;
-} {
+export function registerPartialCatalog(loadNow: CatalogLoader): () => void {
   const token = Symbol('partial-catalog');
   pending = { token, loadNow };
-  return {
-    token,
-    clear: () => {
-      if (pending?.token === token) pending = null;
-    },
+  return () => {
+    if (pending?.token === token) pending = null;
   };
 }
 

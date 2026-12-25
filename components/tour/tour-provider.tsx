@@ -39,7 +39,6 @@ interface TourContextValue {
    * is the way the user was going.
    */
   skipStep: (direction: 1 | -1) => void;
-  hasCompletedTour: boolean;
   resetTourCompletion: () => void;
 }
 
@@ -69,12 +68,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
   // Opening Files probes FileNode once more; a failed probe hides it too.
   const filesProbe = useFileSupportProbe();
   const tourCompleted = useSettingsStore((s) => s.tourCompleted);
-  const showOnboardingOnNewDevices = useSettingsStore((s) => s.showOnboardingOnNewDevices);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   const [isActive, setIsActive] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const [hasCompletedTour, setHasCompletedTour] = useState(false);
 
   const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled('contactsEnabled'));
   const touch = useMediaQuery("(pointer: coarse)");
@@ -126,20 +123,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
     } catch { /* */ }
   }, [tourCompleted, updateSetting]);
 
-  useEffect(() => {
-    if (!tourCompleted) {
-      setHasCompletedTour(false);
-      return;
-    }
-    if (showOnboardingOnNewDevices) {
-      try {
-        setHasCompletedTour(localStorage.getItem(TOUR_COMPLETED_KEY) === "true");
-        return;
-      } catch { /* */ }
-    }
-    setHasCompletedTour(true);
-  }, [tourCompleted, showOnboardingOnNewDevices]);
-
   // A fresh run gives every step its chance again; the effect above takes the
   // user to the first step's app.
   const startTour = useCallback(() => {
@@ -178,7 +161,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setIsActive(false);
     if (tabsStepOnly) return;
     requestAppCommand("tour-end");
-    setHasCompletedTour(true);
     updateSetting("tourCompleted", true);
     try {
       localStorage.setItem(TOUR_COMPLETED_KEY, "true");
@@ -218,7 +200,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [currentStep, steps, completeTour]);
 
   const resetTourCompletion = useCallback(() => {
-    setHasCompletedTour(false);
     updateSetting("tourCompleted", false);
     try {
       localStorage.removeItem(TOUR_COMPLETED_KEY);
@@ -237,7 +218,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
     nextStep,
     prevStep,
     skipStep,
-    hasCompletedTour,
     resetTourCompletion,
   };
 

@@ -55,7 +55,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginDialogHost } from '@/components/plugins/plugin-dialog-host';
-import { PluginIframeSlot, placeFloatingDropdown, DROPDOWN_MAX_HEIGHT } from '@/components/plugins/plugin-iframe-slot';
+import { PluginIframeSlot, placeFloatingDropdown, minListHeight, DROPDOWN_MAX_HEIGHT } from '@/components/plugins/plugin-iframe-slot';
 import { PluginConnectDialog } from '@/components/plugins/plugin-connect-dialog';
 import { PluginConsentDialog } from '@/components/plugins/plugin-consent-dialog';
 import { Dialog } from '@/components/ui/dialog';
@@ -325,6 +325,7 @@ describe('a plugin dropdown and the host\'s own dialogs', () => {
 });
 
 describe('where the host draws a frame\'s list', () => {
+  const minHeight = minListHeight(2);
   const viewport = { width: 1400, height: 900 };
 
   it('keeps the list inside the part of the window the frame shows in, plus the list\'s own height', () => {
@@ -332,7 +333,7 @@ describe('where the host draws a frame\'s list', () => {
     const frame = { left: 300, top: -100, right: 800, bottom: 500 };
     const area = { left: 300, top: 200, right: 800, bottom: 500 };
     // An anchor in the hidden part, as wide as the window.
-    const place = placeFloatingDropdown({ left: 0, top: 10, bottom: 30, width: 1400, height: 20 }, frame, area, viewport)!;
+    const place = placeFloatingDropdown({ left: 0, top: 10, bottom: 30, width: 1400, height: 20 }, frame, area, viewport, { minHeight })!;
 
     expect(place.left).toBeGreaterThanOrEqual(area.left);
     expect(place.left + place.width).toBeLessThanOrEqual(area.right);
@@ -344,7 +345,7 @@ describe('where the host draws a frame\'s list', () => {
 
   it('opens upward near the bottom of the window and still stays next to the frame', () => {
     const frame = { left: 0, top: 700, right: 400, bottom: 880 };
-    const place = placeFloatingDropdown({ left: 20, top: 150, bottom: 170, width: 200, height: 20 }, frame, frame, viewport)!;
+    const place = placeFloatingDropdown({ left: 20, top: 150, bottom: 170, width: 200, height: 20 }, frame, frame, viewport, { minHeight })!;
 
     expect(place.top).toBeUndefined();
     // The list's lower edge is just above the anchor, inside the frame.
@@ -358,26 +359,26 @@ describe('where the host draws a frame\'s list', () => {
   it('draws no list for a frame that shows nowhere', () => {
     // Scrolled out of its panel entirely: the shown part is empty.
     const area = { left: 300, top: 200, right: 800, bottom: -100 };
-    expect(placeFloatingDropdown({ left: 0, top: 10, bottom: 30, width: 100, height: 20 }, { left: 300, top: -700 }, area, viewport)).toBeNull();
+    expect(placeFloatingDropdown({ left: 0, top: 10, bottom: 30, width: 100, height: 20 }, { left: 300, top: -700 }, area, viewport, { minHeight })).toBeNull();
     // A frame 0 px tall, or 0 px wide, shows nothing either.
-    expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 0, width: 100, height: 0 }, { left: 0, top: 0 }, { left: 0, top: 0, right: 1400, bottom: 0 }, viewport)).toBeNull();
-    expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 10, width: 100, height: 10 }, { left: 0, top: 0 }, { left: 0, top: 0, right: 0, bottom: 40 }, viewport)).toBeNull();
+    expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 0, width: 100, height: 0 }, { left: 0, top: 0 }, { left: 0, top: 0, right: 1400, bottom: 0 }, viewport, { minHeight })).toBeNull();
+    expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 10, width: 100, height: 10 }, { left: 0, top: 0 }, { left: 0, top: 0, right: 0, bottom: 40 }, viewport, { minHeight })).toBeNull();
   });
 
   it('is not shortened by a row naming a plugin beside its column', () => {
     const frame = { left: 0, top: 0, right: 600, bottom: 40 };
     const anchor = { left: 0, top: 0, bottom: 30, width: 300, height: 30 };
-    expect(placeFloatingDropdown(anchor, frame, frame, viewport, { avoid: [{ left: 400, top: 40, right: 600, bottom: 80 }] })!.maxHeight).toBe(DROPDOWN_MAX_HEIGHT);
+    expect(placeFloatingDropdown(anchor, frame, frame, viewport, { minHeight, avoid: [{ left: 400, top: 40, right: 600, bottom: 80 }] })!.maxHeight).toBe(DROPDOWN_MAX_HEIGHT);
   });
 
   it('keeps the list of a frame in a plugin dialog below the frame\'s top', () => {
     // The frame from y 600 to 880, an anchor at its bottom: no room below, and above only within the frame.
     const frame = { left: 0, top: 600, right: 500, bottom: 880 };
     const anchor = { left: 0, top: 250, bottom: 270, width: 200, height: 20 };
-    const place = placeFloatingDropdown(anchor, frame, frame, viewport, { top: 600 })!;
+    const place = placeFloatingDropdown(anchor, frame, frame, viewport, { minHeight, top: 600 })!;
     expect(place.top).toBeUndefined();
     expect(viewport.height - place.bottom! - place.maxHeight).toBeGreaterThanOrEqual(600);
     // An anchor at the frame's top leaves no room at all.
-    expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 280, width: 200, height: 280 }, frame, frame, viewport, { top: 600 })).toBeNull();
+    expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 280, width: 200, height: 280 }, frame, frame, viewport, { minHeight, top: 600 })).toBeNull();
   });
 });

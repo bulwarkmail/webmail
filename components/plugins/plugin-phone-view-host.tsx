@@ -24,12 +24,8 @@ import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 const NO_PROPS: Record<string, unknown> = {};
 const NO_OFFERS: readonly { pluginId: string; hasShouldShow: boolean }[] = [];
 
-export function usePhoneView() {
-  return useSyncExternalStore(subscribePhoneView, currentPhoneView, () => null);
-}
-
 export function PluginPhoneViewHost() {
-  const view = usePhoneView();
+  const view = useSyncExternalStore(subscribePhoneView, currentPhoneView, () => null);
   const isPhone = useUIStore(pluginDeviceType) === 'mobile';
   const sidePanels = usePluginSidePanelEntries();
   const railOffers = usePluginSlotOffers('navigation-rail-bottom');

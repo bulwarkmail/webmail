@@ -145,7 +145,7 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
         if (cancelled) return false;
         fillIn(seed, full);
         restPending.current = false;
-        registration.clear();
+        clearPartial();
         inFlight = null;
         if (missedEarly.current) {
           setCatalog((prev) => (prev && prev.messages === seed ? { locale: prev.locale, messages: { ...seed } } : prev));
@@ -160,8 +160,8 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
       return inFlight;
     };
 
-    const registration = registerPartialCatalog(() => loadNow(true));
-    clearPartialRef.current = registration.clear;
+    const clearPartial = registerPartialCatalog(() => loadNow(true));
+    clearPartialRef.current = clearPartial;
 
     // The sign-in page draws all of its text from the first screen's part (lib/sign-in-hold.ts).
     const release = afterSignInPage(() => {
@@ -170,7 +170,7 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
     });
     return () => {
       cancelled = true;
-      registration.clear();
+      clearPartial();
       clearPartialRef.current = null;
       release();
       if (idle !== undefined) w.cancelIdleCallback?.(idle);

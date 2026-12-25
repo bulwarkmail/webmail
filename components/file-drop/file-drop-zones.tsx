@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type ComponentType, type ReactNode } from "react";
+import { forwardRef, type ComponentType } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarPlus, ImageIcon, MailOpen, Paperclip, SquarePen, Upload, UserPlus } from "@/components/icons";
 import type { FileDropNote, FileDropZone, FileDropZoneId } from "@/lib/file-drop/zones";
@@ -53,13 +53,11 @@ interface ZoneCardProps {
   /** "button" in the dialog; a plain region during a drag, which nothing can focus. */
   as?: "button" | "div";
   onClick?: () => void;
-  onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
-  children?: ReactNode;
 }
 
 /** One big choice: the same look as a drop target and as a button. */
 export const ZoneCard = forwardRef<HTMLButtonElement & HTMLDivElement, ZoneCardProps>(function ZoneCard(
-  { zone, label, note, active = false, as = "div", onClick, onKeyDown },
+  { zone, label, note, active = false, as = "div", onClick },
   ref,
 ) {
   const Icon = ICONS[zone.id];
@@ -88,7 +86,6 @@ export const ZoneCard = forwardRef<HTMLButtonElement & HTMLDivElement, ZoneCardP
         data-drop-zone={zone.id}
         aria-disabled={zone.disabled || undefined}
         onClick={zone.disabled ? undefined : onClick}
-        onKeyDown={onKeyDown}
       >
         {content}
       </button>

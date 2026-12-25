@@ -1,7 +1,6 @@
 "use client";
 
 import { AlertCircle, RefreshCw } from "@/components/icons";
-import type { AppIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { cn } from "@/lib/cn";
@@ -15,7 +14,6 @@ export interface ErrorStateProps {
   retryLabel: string;
   /** Offers a way out to the inbox; left out inside mail itself. */
   homeLabel?: string;
-  icon?: AppIcon;
   className?: string;
 }
 
@@ -24,11 +22,11 @@ export interface ErrorStateProps {
  * to inbox" where the inbox is somewhere else. Every error boundary draws
  * this, at whatever size its pane has.
  */
-export function ErrorState({ title, description, onRetry, retryLabel, homeLabel, icon: Icon = AlertCircle, className }: ErrorStateProps) {
+export function ErrorState({ title, description, onRetry, retryLabel, homeLabel, className }: ErrorStateProps) {
   return (
     <div role="alert" className={cn("flex flex-1 h-full flex-col items-center justify-center p-8 text-center bg-background", className)}>
       <div className="w-12 h-12 mb-4 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
-        <Icon className="w-6 h-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+        <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400" aria-hidden="true" />
       </div>
       <h2 className="text-lg font-semibold text-foreground mb-2">{title}</h2>
       {description && <p className="text-sm text-muted-foreground mb-6 max-w-md">{description}</p>}

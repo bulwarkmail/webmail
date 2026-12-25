@@ -30,8 +30,6 @@ export interface MailReading {
   minFontSize: number;
   /** Windows contrast themes and the like: the browser picks the colours. */
   forcedColors: boolean;
-  /** Reduce motion, resolved: stop animations inside the mail too. */
-  reduceMotion: boolean;
   /** Show animated images as a still frame with a Play button. */
   pauseImages: boolean;
   /** The sender's fonts, sizes and colours give way to the app's. */
@@ -130,7 +128,6 @@ export function useMailReading({ wide = false }: { wide?: boolean } = {}): MailR
       cardWidth: centered ? '882px' : readingCardWidth(s.mailTextScale, s.fontSize, minFontSize),
       fitWidth: s.mailFitWidth,
       forcedColors,
-      reduceMotion,
       pauseImages,
       overrideStyles,
       plainFontSize: (basePx: number) => plainBodyFontSize(basePx, s.mailTextScale, s.fontSize, minFontSize),

@@ -71,10 +71,6 @@ function createDragPreview(label: string): HTMLElement {
   return preview;
 }
 
-function bundleFilename(count: number, options: EmailFilenameOptions): string {
-  return bundleExportFilename(count, options);
-}
-
 // Rows in the same selection share a bundle. Scope cached bytes to the actual
 // authenticated client, owner and message, since raw email/blob IDs can collide.
 type EmailBundleEntry = FileEntry & { onError?: () => void };
@@ -128,7 +124,7 @@ function prefetchEmailBundle(
   }
   const entry: EmailBundleEntry = {
     key,
-    name: bundleFilename(emails.length, bundleOptions),
+    name: bundleExportFilename(emails.length, bundleOptions),
     url: null,
     promise: null,
     onError,

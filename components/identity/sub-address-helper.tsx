@@ -125,14 +125,8 @@ export function SubAddressHelper({
     setError(null);
   };
 
-  const handleUseAddress = () => {
-    if (!tag) return;
-    handleSelectTag(tag);
-  };
-
   return (
     <div className="relative">
-      {/* Trigger Button */}
       {!hideTrigger && (
         <Button
           type="button"
@@ -193,7 +187,7 @@ export function SubAddressHelper({
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && tag && !error) {
                   e.preventDefault();
-                  handleUseAddress();
+                  handleSelectTag(tag);
                 }
               }}
             />
@@ -259,7 +253,7 @@ export function SubAddressHelper({
 
           {/* Use Address Button */}
           <Button
-            onClick={handleUseAddress}
+            onClick={() => handleSelectTag(tag)}
             disabled={!tag || !!error}
             className="w-full"
             size="sm"

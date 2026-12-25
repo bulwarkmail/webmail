@@ -118,7 +118,6 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
   const { pluginId } = section;
   const [collapsed, toggle] = useCollapsed(pluginId);
   const name = usePluginSectionName(pluginId, section.title);
-  const colorful = false;
   return (
     <div data-plugin-sidebar-section={pluginId} data-plugin-sidebar-rows="">
       <SidebarSectionHeader
@@ -157,7 +156,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   icon={dot
                     ? <CalendarDot calendarId={row.calendarId} color={row.color} />
                     : row.icon
-                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
+                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, false)} />
                     : null}
                   label={row.label}
                   title={row.title}
@@ -228,10 +227,10 @@ function CalendarDot({ calendarId, color }: { calendarId?: string; color?: numbe
     if (calendarId !== undefined && failed) retryCalendars();
   }, [calendarId, failed]);
   useEffect(() => {
-    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), sanitizeColor(fromCalendar));
+    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), fromCalendar);
   }, [account, calendarId, fromCalendar]);
   const hex = calendarId !== undefined
-    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color))
+    ? fromCalendar ?? rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color)
     : paletteColor(color);
   return (
     <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">

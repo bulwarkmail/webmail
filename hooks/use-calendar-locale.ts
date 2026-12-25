@@ -38,11 +38,7 @@ export function useCalendarLocale() {
   const isJalali = shouldUseJalaliCalendar(locale);
 
   // Normalize weekStart for date-fns (0 | 1 | 2 | 3 | 4 | 5 | 6)
-  const weekStartsOn = useMemo(() => {
-    if (firstDayOfWeek === 0) return 0 as const;
-    if (firstDayOfWeek === 6) return 6 as const;
-    return 1 as const;
-  }, [firstDayOfWeek]);
+  const weekStartsOn = firstDayOfWeek === 0 || firstDayOfWeek === 6 ? firstDayOfWeek : 1;
 
   // Ordered day-header translation keys
   const dayHeaderKeys = useMemo(
