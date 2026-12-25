@@ -32,5 +32,5 @@ export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: 'Cross-origin request rejected' }, { status: 403 });
   const refused = await setupWizardRefusal();
   if (refused) return refused;
-  return switchSignInToMailProxy(request);
+  return switchSignInToMailProxy(request, { duringSetup: true });
 }

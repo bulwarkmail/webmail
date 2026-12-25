@@ -166,9 +166,9 @@ describe('/api/setup/mail-proxy', () => {
     state.config.oauthEnabled = true;
     const put = await PUT(request('PUT', { publicUrl: 'https://mail.example.com/', internalUrl: 'http://169.254.169.254' }));
     expect(put.status).toBe(200);
-    expect(state.config).toMatchObject({
-      jmapServerUrl: 'https://mail.example.com', jmapInternalServerUrl: internal, stalwartFeaturesEnabled: false, oauthEnabled: false,
-    });
+    // Stalwart features and OAuth stay as they are until the last step, so
+    // that going back to Stalwart doesn't lose them.
+    expect(state.config).toEqual({ jmapServerUrl: 'https://mail.example.com', jmapInternalServerUrl: internal, oauthEnabled: true });
     for (const publicUrl of ['javascript:alert(1)', 'https://user:pw@mail.example.com', 'https://mail.example.com/?x=1', 7]) {
       expect((await PUT(request('PUT', { publicUrl }))).status).toBe(400);
     }
@@ -177,7 +177,44 @@ describe('/api/setup/mail-proxy', () => {
     await saveStep(new NextRequest('http://localhost/api/setup/step', {
       method: 'POST', body: JSON.stringify({ step: 'server', values: { jmapServerUrl: 'https://stalwart.example.com' } }),
     }));
-    expect(state.config).toMatchObject({ jmapServerUrl: 'https://stalwart.example.com', jmapInternalServerUrl: '' });
+    expect(state.config).toEqual({ jmapServerUrl: 'https://stalwart.example.com', jmapInternalServerUrl: '', oauthEnabled: true });
+  });
+
+  it('refuses a body larger than the proxy takes', async () => {
+    const res = await POST(request('POST', { action: 'suggest', query: 'x'.repeat(65 * 1024) }));
+    expect(res.status).toBe(400);
+    expect(seen).toEqual([]);
+  });
+
+  it('shows only the fields it knows of an answer', async () => {
+    const secret = 'not-for-the-browser';
+    const results = [{ service: 'imap', status: 'failed', code: 'refused', params: { host: 'mail.example.com', port: 993, secret }, message: secret }, { service: secret, status: 'ok' }];
+    reply = (req) => ({
+      status: 200,
+      body: req.url!.endsWith('/suggest')
+        ? { found: true, domain: 'example.com', server: { ...mailServer, secret }, software: 'Dovecot', notes: [{ code: 'gmail_app_password', message: secret }], secret }
+        : { ok: false, results, secret, signedOut: 2, servers: [{ id: 'example-com', secret, services: [{ service: 'imap', reachable: true, secret }] }] },
+    });
+    const bodies = [
+      { action: 'suggest', query: 'example.com' },
+      { action: 'test', server: mailServer, username: 'a', password: 'b', service: 'imap' },
+      { action: 'check' },
+      { action: 'preview', id: 'example-com', server: mailServer },
+      { action: 'save', id: 'example-com', server: mailServer },
+      { action: 'remove', id: 'example-com' },
+    ];
+    const answers = await Promise.all(bodies.map(async (body) => (await POST(request('POST', body))).json()));
+    expect(JSON.stringify(answers)).not.toContain(secret);
+    expect(answers[0]).toMatchObject({ found: true, domain: 'example.com', software: 'Dovecot', server: mailServer, notes: [{ code: 'gmail_app_password' }] });
+    expect(answers[1]).toEqual({ ok: false, results: [{ service: 'imap', status: 'failed', code: 'refused', params: { host: 'mail.example.com', port: 993 } }] });
+    expect(answers[2]).toEqual({ servers: [{ id: 'example-com', services: [{ service: 'imap', reachable: true }] }] });
+    expect(answers[3]).toEqual({ signedOut: 2 });
+  });
+
+  it('does not use a proxy it is too old for', async () => {
+    reply = () => ({ status: 200, body: { api: 2, configured: true } });
+    expect(await (await GET()).json()).toMatchObject({ connected: false, reason: 'too_new' });
+    expect((await PUT(request('PUT', { publicUrl: 'https://mail.example.com' }))).status).toBe(409);
   });
 
   it('is not chosen before it has a mail server', async () => {

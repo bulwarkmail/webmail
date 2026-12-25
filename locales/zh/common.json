@@ -4164,7 +4164,7 @@
       "row_url_required": "服务器 {index}：URL 为必填项",
       "row_url_scheme": "服务器 {index}：URL 必须以 http:// 或 https:// 开头",
       "stalwart": "启用 Stalwart 专属功能",
-      "stalwart_hint": "添加“安全”页面（密码、双重验证和应用专用密码）以及恢复已删除项目。在其他服务器上启用也没有问题。",
+      "stalwart_hint": "添加“密码与登录”页面（密码、双重验证和应用专用密码）以及恢复已删除项目。在其他服务器上启用也没有问题。",
       "kind": "你使用哪种邮件服务器？",
       "kind_stalwart_hint": "或其他支持 JMAP 的服务器",
       "kind_other": "其他邮件服务器",
@@ -4174,6 +4174,7 @@
       "continue_anyway": "仍然继续，我稍后再修复。",
       "server_unreachable_title": "你的浏览器可以访问 {host}，但 Bulwark 的服务器无法访问。",
       "server_unreachable_body": "请将 <code>{variable}</code> 设置为从那里可以访问的地址，例如 <code>{example}</code>，然后重启 Bulwark。",
+      "internal_wrong": "Bulwark 在 <code>{variable}</code> 中的地址 {host} 上找不到邮件服务器。请更正或删除该设置，然后重启 Bulwark。",
       "login_front_title": "在 {host} 响应之前，有一个 Web 服务器要求输入密码。",
       "login_front_body": "请对 <code>{first}</code> 和 <code>{second}</code> 关闭该密码提示。邮件服务器会自行验证登录。",
       "too_old_title": "此 Stalwart 版本低于 1.0.3，任何人都无法通过 Bulwark 登录。",
@@ -5959,7 +5960,7 @@
     "feature_organize": "标签、星标和文件夹",
     "feature_shortcuts": "键盘快捷键",
     "feature_privacy": "100% 隐私演示",
-    "hint": "点击左侧的任意邮件即可开始，或参加下方的导览。",
+    "hint": "点击左侧的任意邮件即可开始，或参加导览。",
     "install": "安装 Bulwark"
   },
   "files": {
@@ -11873,11 +11874,12 @@
     "service_sieve": "过滤器和外出自动回复 (ManageSieve)",
     "service_carddav": "联系人 (CardDAV)",
     "service_caldav": "日历 (CalDAV)",
-    "missing_compose": "Bulwark 通过在旁边运行的小型代理访问 IMAP 服务器。请将以下内容保存为 <code>{file}</code>，放在你的 Compose 文件旁边：",
+    "missing_compose": "Bulwark 通过在旁边运行的小型代理访问 IMAP 服务器。Docker Compose 示例，保存为 <code>{file}</code>，放在 Compose 文件旁边：",
     "missing_start": "然后启动它：",
     "missing_installer": "Bulwark 通过在旁边运行的小型代理访问 IMAP 服务器。请在服务器上运行以下命令来添加它：",
     "missing_no_answer": "邮件代理没有响应。请检查它是否正在运行。它的日志会说明问题所在。",
     "missing_refused": "邮件代理拒绝了 Bulwark 的令牌。两者需要使用同一个令牌文件，并且代理需要 1.2.0 或更高版本。",
+    "missing_too_new": "需要更新 Bulwark 才能使用此邮件代理。",
     "docs": "邮件代理的工作原理",
     "check_again": "重新检查",
     "find_label": "邮箱地址或邮件服务器",
@@ -11961,6 +11963,8 @@
     "field_address_blocked": "代理从不连接此地址。",
     "not_in_use": "目前还没有人通过邮件代理登录。",
     "use": "用于登录",
+    "use_body": "目前大家通过 {server} 登录。此后将改为通过邮件代理登录。",
+    "use_off": "同时会关闭：{features}。",
     "signs_out": "将被注销的账户数：{count}。他们的签名和文件夹顺序会保留，需要重新登录。请再次保存以确认。",
     "settings_problem": "邮件代理无法读取其设置文件。重启之前请检查它的数据卷。"
   }

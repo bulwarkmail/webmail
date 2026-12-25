@@ -4163,7 +4163,7 @@
       "row_url_required": "서버 {index}: URL은 필수예요",
       "row_url_scheme": "서버 {index}: URL은 http:// 또는 https://로 시작해야 해요",
       "stalwart": "Stalwart 전용 기능 사용",
-      "stalwart_hint": "보안 페이지(비밀번호, 2단계 인증, 앱 비밀번호)와 삭제된 항목 복구를 추가해요. 다른 서버에서 켜도 문제없어요.",
+      "stalwart_hint": "‘비밀번호 및 로그인’ 페이지(비밀번호, 2단계 인증, 앱 비밀번호)와 삭제된 항목 복구를 추가해요. 다른 서버에서 켜도 문제없어요.",
       "kind": "어떤 메일 서버를 사용하나요?",
       "kind_stalwart_hint": "또는 JMAP을 지원하는 다른 서버",
       "kind_other": "다른 메일 서버",
@@ -4173,6 +4173,7 @@
       "continue_anyway": "그래도 계속하고 나중에 고치겠습니다.",
       "server_unreachable_title": "브라우저는 {host}에 연결되지만 Bulwark 서버는 연결되지 않습니다.",
       "server_unreachable_body": "<code>{variable}</code>에 Bulwark 서버에서 연결되는 주소(예: <code>{example}</code>)를 설정하고 Bulwark를 다시 시작하세요.",
+      "internal_wrong": "<code>{variable}</code>에 설정된 주소 {host}에서 메일 서버를 찾을 수 없습니다. 이 설정을 고치거나 삭제한 다음 Bulwark를 다시 시작하세요.",
       "login_front_title": "{host}이(가) 응답하기 전에 웹 서버가 비밀번호를 요구합니다.",
       "login_front_body": "<code>{first}</code> 및 <code>{second}</code>에 대해 이 비밀번호 요청을 끄세요. 로그인은 메일 서버가 직접 확인합니다.",
       "too_old_title": "이 Stalwart는 1.0.3보다 오래되어 Bulwark로는 아무도 로그인할 수 없습니다.",
@@ -5958,7 +5959,7 @@
     "feature_organize": "태그, 별표, 폴더 관리",
     "feature_shortcuts": "키보드 단축키",
     "feature_privacy": "100% 프라이버시 보호 데모",
-    "hint": "왼쪽에서 메일을 클릭해서 시작하거나, 아래의 둘러보기를 클릭해 보세요.",
+    "hint": "왼쪽에서 메일을 클릭해서 시작하거나, 둘러보기를 클릭해 보세요.",
     "install": "Bulwark 설치"
   },
   "files": {
@@ -11872,11 +11873,12 @@
     "service_sieve": "필터 및 부재 중 응답(ManageSieve)",
     "service_carddav": "연락처(CardDAV)",
     "service_caldav": "캘린더(CalDAV)",
-    "missing_compose": "Bulwark는 옆에서 실행되는 작은 프록시를 통해 IMAP 서버에 연결합니다. 다음 내용을 Compose 파일 옆에 <code>{file}</code>(으)로 저장하세요:",
+    "missing_compose": "Bulwark는 옆에서 실행되는 작은 프록시를 통해 IMAP 서버에 연결합니다. Docker Compose 예시입니다. Compose 파일 옆에 <code>{file}</code>(으)로 저장하세요:",
     "missing_start": "그런 다음 시작하세요:",
     "missing_installer": "Bulwark는 옆에서 실행되는 작은 프록시를 통해 IMAP 서버에 연결합니다. 추가하려면 서버에서 다음을 실행하세요:",
     "missing_no_answer": "메일 프록시가 응답하지 않습니다. 실행 중인지 확인하세요. 원인은 프록시 로그에 있습니다.",
     "missing_refused": "메일 프록시가 Bulwark의 토큰을 거부합니다. 둘 다 같은 토큰 파일이 필요하고 프록시는 1.2.0 이상이어야 합니다.",
+    "missing_too_new": "이 메일 프록시를 사용하려면 Bulwark를 업데이트해야 합니다.",
     "docs": "메일 프록시 작동 방식",
     "check_again": "다시 확인",
     "find_label": "이메일 주소 또는 메일 서버",
@@ -11960,6 +11962,8 @@
     "field_address_blocked": "프록시는 이 주소에 절대 연결하지 않습니다.",
     "not_in_use": "아직 아무도 메일 프록시를 통해 로그인하지 않습니다.",
     "use": "로그인에 사용",
+    "use_body": "지금은 모두 {server}에서 로그인합니다. 이후에는 메일 프록시를 통해 로그인합니다.",
+    "use_off": "다음 기능도 꺼집니다: {features}.",
     "signs_out": "로그아웃될 계정: {count}. 서명과 폴더 순서는 유지되며 다시 로그인해야 합니다. 확인하려면 한 번 더 저장하세요.",
     "settings_problem": "메일 프록시가 설정 파일을 읽을 수 없습니다. 다시 시작하기 전에 데이터 볼륨을 확인하세요."
   }

@@ -4164,7 +4164,7 @@
       "row_url_required": "Server č. {index}: URL je povinná",
       "row_url_scheme": "Server č. {index}: URL musí začínať http:// alebo https://",
       "stalwart": "Zapnúť funkcie špecifické pre Stalwart",
-      "stalwart_hint": "Pridá stránku Zabezpečenie (heslo, dvojstupňové overenie a heslá aplikácií) a obnovu odstránených položiek. Bezpečne sa dá zapnúť aj pri iných serveroch.",
+      "stalwart_hint": "Pridá stránku „Heslo a prihlásenie“ (heslo, dvojstupňové overenie a heslá aplikácií) a obnovu odstránených položiek. Bezpečne sa dá zapnúť aj pri iných serveroch.",
       "kind": "Aký máte poštový server?",
       "kind_stalwart_hint": "Alebo iný server s JMAP",
       "kind_other": "Iný poštový server",
@@ -4174,6 +4174,7 @@
       "continue_anyway": "Aj tak pokračovať, opravím to neskôr.",
       "server_unreachable_title": "Váš prehliadač sa k {host} dostane, ale server Bulwarku nie.",
       "server_unreachable_body": "Nastavte <code>{variable}</code> na adresu, ktorá odtiaľ funguje, napríklad <code>{example}</code>, a reštartujte Bulwark.",
+      "internal_wrong": "Bulwark na adrese {host} z <code>{variable}</code> nenachádza poštový server. Opravte alebo odstráňte toto nastavenie a reštartujte Bulwark.",
       "login_front_title": "Skôr než {host} odpovie, žiada webový server o heslo.",
       "login_front_body": "Vypnite túto výzvu na heslo pre <code>{first}</code> a <code>{second}</code>. Poštový server kontroluje prihlásenie sám.",
       "too_old_title": "Tento Stalwart je starší ako 1.0.3. Nikto sa k nemu s Bulwarkom neprihlási.",
@@ -6316,7 +6317,7 @@
     "feature_organize": "Štítky, hviezdičky a priečinky",
     "feature_shortcuts": "Klávesové skratky",
     "feature_privacy": "100% súkromné demo",
-    "hint": "Kliknite na ľubovoľný e-mail vľavo na začiatok alebo využite sprievodcu nižšie.",
+    "hint": "Kliknite na ľubovoľný e-mail vľavo na začiatok alebo využite sprievodcu.",
     "install": "Nainštalovať Bulwark"
   },
   "files": {
@@ -11873,11 +11874,12 @@
     "service_sieve": "Filtre a odpovede v neprítomnosti (ManageSieve)",
     "service_carddav": "Kontakty (CardDAV)",
     "service_caldav": "Kalendáre (CalDAV)",
-    "missing_compose": "Bulwark sa k serverom IMAP dostáva cez malú proxy, ktorá beží vedľa neho. Uložte toto ako <code>{file}</code> vedľa svojho súboru Compose:",
+    "missing_compose": "Bulwark sa k serverom IMAP dostáva cez malú proxy, ktorá beží vedľa neho. Príklad pre Docker Compose, uložený ako <code>{file}</code> vedľa súboru Compose:",
     "missing_start": "Potom ju spustite:",
     "missing_installer": "Bulwark sa k serverom IMAP dostáva cez malú proxy, ktorá beží vedľa neho. Pridáte ju týmto príkazom na serveri:",
     "missing_no_answer": "Poštová proxy neodpovedá. Skontrolujte, či beží. Čo je zle, hovorí jej log.",
     "missing_refused": "Poštová proxy odmieta token Bulwarku. Obe strany potrebujú rovnaký súbor s tokenom a proxy verziu 1.2.0 alebo novšiu.",
+    "missing_too_new": "Bulwark potrebuje pre túto poštovú proxy aktualizáciu.",
     "docs": "Ako funguje poštová proxy",
     "check_again": "Skontrolovať znova",
     "find_label": "E-mailová adresa alebo poštový server",
@@ -11961,6 +11963,8 @@
     "field_address_blocked": "K tejto adrese sa proxy nikdy nepripája.",
     "not_in_use": "Cez poštovú proxy sa zatiaľ nikto neprihlasuje.",
     "use": "Použiť na prihlasovanie",
+    "use_body": "Všetci sa teraz prihlasujú na {server}. Potom sa budú prihlasovať cez poštovú proxy.",
+    "use_off": "Tým sa vypne aj: {features}.",
     "signs_out": "Účty, ktoré budú odhlásené: {count}. Podpisy a poradie priečinkov im zostanú a prihlásia sa znova. Potvrďte ďalším uložením.",
     "settings_problem": "Poštová proxy nemôže prečítať svoj súbor s nastaveniami. Skôr než ju reštartujete, skontrolujte jej dátový zväzok."
   }

@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
-import { readJsonBody } from '@/lib/api/json-body';
+import { readJsonBodyCapped } from '@/lib/api/json-body';
 import { logger } from '@/lib/logger';
 import { callMailProxy, MailProxyUnavailable, type ProxyAnswer } from './client';
 import {
+  MAIL_PROXY_API,
   MAIL_SERVICES,
+  type CheckedServer,
   type MailProxyError,
   type MailProxyOverview,
   type MailServer,
   type MailService,
+  type ProblemParams,
   type SavedMailServer,
   type ServiceSettings,
+  type Suggestion,
+  type TestResult,
 } from './types';
 
 /**
@@ -22,6 +27,8 @@ import {
  */
 
 const MAX_TEXT = 1024;
+/** As much as the proxy itself takes. */
+export const MAX_MAIL_PROXY_BODY = 64 * 1024;
 
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -50,6 +57,56 @@ function serverOf(raw: unknown): MailServer | null {
   return { domains, imap, smtp, sieve: service(raw.sieve), carddav: service(raw.carddav), caldav: service(raw.caldav) };
 }
 
+const list = (v: unknown): Raw[] => (Array.isArray(v) ? v.slice(0, 200).filter(isObject) : []);
+const serviceName = (v: unknown) => MAIL_SERVICES.find((s) => s === v);
+
+function params(raw: unknown): ProblemParams | undefined {
+  if (!isObject(raw)) return undefined;
+  const out: ProblemParams = {};
+  for (const key of ['host', 'port', 'names', 'path', 'to']) {
+    const value = raw[key];
+    if (typeof value === 'string') out[key] = text(value);
+    else if (typeof value === 'number') out[key] = value;
+    else if (Array.isArray(value)) out[key] = value.slice(0, 20).map(text);
+  }
+  return out;
+}
+const problem = (raw: Raw) => ({ ...(raw.code ? { code: text(raw.code) } : {}), ...(isObject(raw.params) ? { params: params(raw.params) } : {}) });
+
+/** The proxy's answers as the pages know them: a field that isn't named here stays on the server. */
+function suggestion(raw: Raw): Suggestion | null {
+  const server = serverOf(raw.server);
+  return server && {
+    found: raw.found === true,
+    domain: typeof raw.domain === 'string' ? text(raw.domain) : null,
+    server,
+    software: typeof raw.software === 'string' ? text(raw.software) : null,
+    notes: list(raw.notes).map((note) => ({ code: text(note.code), params: params(note.params) })),
+  };
+}
+
+function testResults(raw: Raw): { ok: boolean; results: TestResult[] } {
+  const results = list(raw.results).flatMap((r): TestResult[] => {
+    const name = serviceName(r.service);
+    if (!name) return [];
+    const status = r.status === 'ok' || r.status === 'skipped' ? r.status : 'failed';
+    return [{ service: name, status, ...problem(r), ...(typeof r.serverText === 'string' ? { serverText: r.serverText.slice(0, 200) } : {}) }];
+  });
+  return { ok: raw.ok === true, results };
+}
+
+function checkedServers(raw: Raw): { servers: CheckedServer[] } {
+  return {
+    servers: list(raw.servers).map((server) => ({
+      id: text(server.id),
+      services: list(server.services).flatMap((s) => {
+        const name = serviceName(s.service);
+        return name ? [{ service: name, reachable: s.reachable === true, ...problem(s) }] : [];
+      }),
+    })),
+  };
+}
+
 function refuse(status: number, error: MailProxyError): NextResponse {
   return NextResponse.json({ error }, {
     status,
@@ -59,9 +116,12 @@ function refuse(status: number, error: MailProxyError): NextResponse {
 
 const answer = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
-/** The proxy's answer for the browser; its errors keep their code and fields, not their texts. */
-function pass({ status, body, retryAfter }: ProxyAnswer): NextResponse {
-  if (status < 400) return answer(body ?? { ok: true }, status === 204 ? 200 : status);
+/** The proxy's answer for the browser, with what `known` takes from it; its errors keep their code and fields, not their texts. */
+function pass({ status, body, retryAfter }: ProxyAnswer, known: (body: Raw) => unknown): NextResponse {
+  if (status < 400) {
+    const shown = known(isObject(body) ? body : {});
+    return shown ? answer(shown, status === 204 ? 200 : status) : unavailable(new MailProxyUnavailable('no_answer'));
+  }
   const error = isObject(body) && isObject(body.error) ? body.error : {};
   const fields = Array.isArray(error.fields)
     ? error.fields.filter(isObject).map((f) => ({ field: text(f.field), code: text(f.code) }))
@@ -85,6 +145,7 @@ function unavailable(error: unknown): NextResponse {
 export async function mailProxyOverview(): Promise<MailProxyOverview> {
   try {
     const state = await callMailProxy('GET', '/state');
+    if (isObject(state.body) && typeof state.body.api === 'number' && state.body.api > MAIL_PROXY_API) throw new MailProxyUnavailable('too_new');
     const list = state.status === 200 ? await callMailProxy('GET', '/servers') : state;
     if (state.status !== 200 || list.status !== 200 || !isObject(state.body) || !isObject(list.body)) {
       throw new MailProxyUnavailable('no_answer');
@@ -132,14 +193,14 @@ export interface MailProxyChange {
  * `{ action: 'check' }`. `changed` hears of what was saved or removed.
  */
 export async function mailProxyAction(request: Request, changed?: (change: MailProxyChange) => Promise<void>): Promise<NextResponse> {
-  const body = await readJsonBody(request);
+  const body = await readJsonBodyCapped(request, MAX_MAIL_PROXY_BODY);
   const bad = () => refuse(400, { code: 'bad_request' });
   if (!isObject(body)) return bad();
   const id = typeof body.id === 'string' && /^[A-Za-z0-9_.-]{1,200}$/.test(body.id) ? body.id : null;
   try {
     switch (body.action) {
       case 'suggest':
-        return pass(await callMailProxy('POST', '/suggest', { body: { query: text(body.query).trim() }, kind: 'suggest' }));
+        return pass(await callMailProxy('POST', '/suggest', { body: { query: text(body.query).trim() }, kind: 'suggest' }), suggestion);
       case 'test': {
         const server = serverOf(body.server);
         const wanted = MAIL_SERVICES.find((s): s is MailService => s === body.service);
@@ -147,14 +208,14 @@ export async function mailProxyAction(request: Request, changed?: (change: MailP
         return pass(await callMailProxy('POST', '/test', {
           body: { server, username: text(body.username).trim(), password: text(body.password), services: [wanted] },
           kind: 'test',
-        }));
+        }), testResults);
       }
       case 'check':
-        return pass(await callMailProxy('POST', '/check', { body: {}, kind: 'check' }));
+        return pass(await callMailProxy('POST', '/check', { body: {}, kind: 'check' }), checkedServers);
       case 'preview': {
         const server = serverOf(body.server);
         if (!server || !id) return bad();
-        return pass(await callMailProxy('POST', `/servers/${encodeURIComponent(id)}/preview`, { body: server }));
+        return pass(await callMailProxy('POST', `/servers/${encodeURIComponent(id)}/preview`, { body: server }), (raw) => ({ signedOut: count(raw.signedOut) }));
       }
       case 'save': {
         const server = serverOf(body.server);
@@ -164,13 +225,13 @@ export async function mailProxyAction(request: Request, changed?: (change: MailP
           const saved = isObject(result.body) ? text(result.body.id) : id;
           await changed?.({ action: 'save', id: saved || id || '', imap: server.imap.host });
         }
-        return pass(result);
+        return pass(result, (raw) => ({ id: text(raw.id), signedOut: count(raw.signedOut) }));
       }
       case 'remove': {
         if (!id) return bad();
         const result = await callMailProxy('DELETE', `/servers/${encodeURIComponent(id)}`);
         if (result.status < 400) await changed?.({ action: 'remove', id });
-        return pass(result);
+        return pass(result, () => ({ ok: true }));
       }
       default:
         return bad();

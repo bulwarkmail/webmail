@@ -24,7 +24,8 @@ async function internalAddress(): Promise<string | null> {
  * server and says whether people can sign in to it, and if not, why
  * (lib/setup/jmap-probe.ts). The wizard then asks the browser the same.
  *
- * Body: { url: string }
+ * Body: { url: string }. With an internal address set, that one is tested and
+ * the answer names it in `internal`.
  */
 export async function POST(request: NextRequest) {
   const wizardRefused = await setupWizardRefusal();
@@ -48,5 +49,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ status: 'invalid_url', reason: 'scheme', message: 'URL must use http or https' });
   }
 
-  return NextResponse.json(await probeJmapServer((await internalAddress()) ?? raw));
+  const internal = await internalAddress();
+  return NextResponse.json({ ...(await probeJmapServer(internal ?? raw)), ...(internal ? { internal: new URL(internal).host } : {}) });
 }

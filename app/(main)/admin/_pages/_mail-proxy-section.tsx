@@ -9,7 +9,7 @@ import { useAdminFeedback } from '@/components/admin/feedback';
 import { MailServerEditor, ResultRow } from '@/components/mail-proxy/mail-server-editor';
 import { UseProxy } from '@/components/mail-proxy/use-proxy';
 import { Notice } from '../../setup/_wizard-ui';
-import { callMailProxyRoute, errorText, loadMailProxy, problemText } from '@/components/mail-proxy/api';
+import { callMailProxyRoute, errorText, loadMailProxy, missingText, problemText } from '@/components/mail-proxy/api';
 import type { CheckedServer, MailProxyOverview, SavedMailServer } from '@/lib/mail-proxy/types';
 
 const ROUTE = '/api/admin/mail-proxy';
@@ -59,7 +59,7 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
   if (!overview.connected) {
     return (
       <SettingsSection id="mail-proxy" title={t('section')}>
-        <p role="alert" className="py-3 text-sm text-destructive">{t(overview.reason === 'refused' ? 'missing_refused' : 'missing_no_answer')}</p>
+        <p role="alert" className="py-3 text-sm text-destructive">{t(missingText(overview.reason))}</p>
         <Button type="button" size="sm" variant="outline" onClick={() => void load()}>{t('check_again')}</Button>
       </SettingsSection>
     );
@@ -133,6 +133,7 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
             route={ROUTE}
             label={t('use')}
             start
+            replaces={overview.signIn}
             onSaved={() => {
               setMessage({ type: 'success', text: t('saved') });
               onServerChanged();

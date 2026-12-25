@@ -4165,7 +4165,7 @@
       "row_url_required": "Serwer nr {index}: adres URL jest wymagany",
       "row_url_scheme": "Serwer nr {index}: adres URL musi zaczynać się od http:// lub https://",
       "stalwart": "Włącz funkcje specyficzne dla Stalwart",
-      "stalwart_hint": "Dodaje stronę Bezpieczeństwo (hasło, uwierzytelnianie dwuskładnikowe i hasła aplikacji) oraz odzyskiwanie usuniętych elementów. Można bezpiecznie włączyć także na innych serwerach.",
+      "stalwart_hint": "Dodaje stronę „Hasło i logowanie” (hasło, uwierzytelnianie dwuskładnikowe i hasła aplikacji) oraz odzyskiwanie usuniętych elementów. Można bezpiecznie włączyć także na innych serwerach.",
       "kind": "Jaki masz serwer poczty?",
       "kind_stalwart_hint": "Lub inny serwer z JMAP",
       "kind_other": "Inny serwer poczty",
@@ -4175,6 +4175,7 @@
       "continue_anyway": "Kontynuuj mimo to, naprawię to później.",
       "server_unreachable_title": "Twoja przeglądarka łączy się z {host}, ale serwer Bulwark nie.",
       "server_unreachable_body": "Ustaw <code>{variable}</code> na adres, który stamtąd działa, na przykład <code>{example}</code>, i uruchom Bulwark ponownie.",
+      "internal_wrong": "Bulwark nie znajduje serwera poczty pod adresem {host} z <code>{variable}</code>. Popraw lub usuń to ustawienie, a potem uruchom Bulwark ponownie.",
       "login_front_title": "Serwer WWW prosi o hasło, zanim {host} odpowie.",
       "login_front_body": "Wyłącz to pytanie o hasło dla <code>{first}</code> i <code>{second}</code>. Serwer poczty sam sprawdza logowanie.",
       "too_old_title": "Ten Stalwart jest starszy niż 1.0.3. Nikt nie może się do niego zalogować przez Bulwark.",
@@ -5960,7 +5961,7 @@
     "feature_organize": "Etykiety, gwiazdki i foldery",
     "feature_shortcuts": "Skróty klawiszowe",
     "feature_privacy": "100% prywatna wersja demo",
-    "hint": "Kliknij dowolną wiadomość po lewej, aby zacząć, albo skorzystaj z przewodnika poniżej.",
+    "hint": "Kliknij dowolną wiadomość po lewej, aby zacząć, albo skorzystaj z przewodnika.",
     "install": "Zainstaluj Bulwark"
   },
   "files": {
@@ -11874,11 +11875,12 @@
     "service_sieve": "Filtry i odpowiedzi podczas nieobecności (ManageSieve)",
     "service_carddav": "Kontakty (CardDAV)",
     "service_caldav": "Kalendarze (CalDAV)",
-    "missing_compose": "Bulwark łączy się z serwerami IMAP przez małe proxy, które działa obok niego. Zapisz to jako <code>{file}</code> obok swojego pliku Compose:",
+    "missing_compose": "Bulwark łączy się z serwerami IMAP przez małe proxy, które działa obok niego. Przykład dla Docker Compose, zapisany jako <code>{file}</code> obok pliku Compose:",
     "missing_start": "Następnie je uruchom:",
     "missing_installer": "Bulwark łączy się z serwerami IMAP przez małe proxy, które działa obok niego. Wykonaj to na serwerze, aby je dodać:",
     "missing_no_answer": "Proxy poczty nie odpowiada. Sprawdź, czy działa. Jego log mówi, co jest nie tak.",
     "missing_refused": "Proxy poczty odrzuca token Bulwark. Oba potrzebują tego samego pliku z tokenem, a proxy wersji 1.2.0 lub nowszej.",
+    "missing_too_new": "Bulwark wymaga aktualizacji, aby używać tego proxy poczty.",
     "docs": "Jak działa proxy poczty",
     "check_again": "Sprawdź ponownie",
     "find_label": "Adres e-mail lub serwer poczty",
@@ -11962,6 +11964,8 @@
     "field_address_blocked": "Proxy nigdy nie łączy się z tym adresem.",
     "not_in_use": "Nikt jeszcze nie loguje się przez proxy poczty.",
     "use": "Użyj do logowania",
+    "use_body": "Wszyscy logują się teraz na {server}. Potem będą się logować przez proxy poczty.",
+    "use_off": "To wyłączy też: {features}.",
     "signs_out": "Konta, które zostaną wylogowane: {count}. Zachowają podpisy i kolejność folderów i zalogują się ponownie. Zapisz jeszcze raz, aby potwierdzić.",
     "settings_problem": "Proxy poczty nie może odczytać swojego pliku ustawień. Sprawdź jego wolumin danych, zanim uruchomisz je ponownie."
   }

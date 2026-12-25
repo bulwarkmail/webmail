@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { parseHttpUrl, withoutTrailingSlashes } from '@/lib/http-url';
 import { readTextCapped } from '@/lib/security/capped-body';
+import type { ProxyUnavailable } from './types';
 
 /**
  * Bulwark's server calling the legacy proxy's admin API. The address and the
@@ -15,7 +16,7 @@ const MIN_TOKEN = 32;
 const TIMEOUT_MS = { test: 45_000, suggest: 45_000, check: 15_000, other: 5_000 };
 
 export class MailProxyUnavailable extends Error {
-  constructor(readonly reason: 'not_set_up' | 'no_answer' | 'refused') {
+  constructor(readonly reason: ProxyUnavailable) {
     super(`the mail proxy can't be used: ${reason}`);
     this.name = 'MailProxyUnavailable';
   }

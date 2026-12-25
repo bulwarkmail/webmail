@@ -4168,7 +4168,7 @@
       "row_url_required": "Servidor nº {index}: a URL é obrigatória",
       "row_url_scheme": "Servidor nº {index}: a URL deve começar com http:// ou https://",
       "stalwart": "Ativar recursos específicos do Stalwart",
-      "stalwart_hint": "Adiciona a página Segurança (senha, verificação em duas etapas e senhas de app) e a recuperação de itens excluídos. Pode ser ativado com segurança em outros servidores.",
+      "stalwart_hint": "Adiciona a página \"Senha e login\" (senha, verificação em duas etapas e senhas de app) e a recuperação de itens excluídos. Pode ser ativado com segurança em outros servidores.",
       "kind": "Que servidor de e-mail tem?",
       "kind_stalwart_hint": "Ou outro servidor com JMAP",
       "kind_other": "Outro servidor de e-mail",
@@ -4178,6 +4178,7 @@
       "continue_anyway": "Continuar mesmo assim, corrijo isto mais tarde.",
       "server_unreachable_title": "O seu navegador chega a {host}, mas o servidor do Bulwark não.",
       "server_unreachable_body": "Defina <code>{variable}</code> com um endereço que funcione a partir dele, como <code>{example}</code>, e reinicie o Bulwark.",
+      "internal_wrong": "O Bulwark não encontra nenhum servidor de e-mail em {host}, o endereço em <code>{variable}</code>. Corrija ou remova essa definição e reinicie o Bulwark.",
       "login_front_title": "Um servidor web pede uma senha antes de {host} responder.",
       "login_front_body": "Desative esse pedido de senha para <code>{first}</code> e <code>{second}</code>. O servidor de e-mail verifica ele próprio o acesso.",
       "too_old_title": "Este Stalwart é anterior à versão 1.0.3. Ninguém consegue iniciar sessão nele com o Bulwark.",
@@ -5963,7 +5964,7 @@
     "feature_organize": "Etiquetas, estrelas e pastas",
     "feature_shortcuts": "Atalhos do teclado",
     "feature_privacy": "Demo 100% privada",
-    "hint": "Clique em um e-mail à esquerda para começar ou faça o tour abaixo.",
+    "hint": "Clique em um e-mail à esquerda para começar ou faça o tour.",
     "install": "Instalar o Bulwark"
   },
   "files": {
@@ -11877,11 +11878,12 @@
     "service_sieve": "Filtros e respostas de ausência (ManageSieve)",
     "service_carddav": "Contactos (CardDAV)",
     "service_caldav": "Calendários (CalDAV)",
-    "missing_compose": "O Bulwark acede a servidores IMAP através de um pequeno proxy que funciona ao lado dele. Guarde isto como <code>{file}</code> junto do seu ficheiro Compose:",
+    "missing_compose": "O Bulwark acede a servidores IMAP através de um pequeno proxy que funciona ao lado dele. Um exemplo para Docker Compose, guardado como <code>{file}</code> junto do ficheiro Compose:",
     "missing_start": "Depois, inicie-o:",
     "missing_installer": "O Bulwark acede a servidores IMAP através de um pequeno proxy que funciona ao lado dele. Execute isto no servidor para o adicionar:",
     "missing_no_answer": "O proxy de e-mail não responde. Verifique se está em execução. O registo dele indica o que está errado.",
     "missing_refused": "O proxy de e-mail recusa o token do Bulwark. Ambos precisam do mesmo ficheiro de token, e o proxy da versão 1.2.0 ou mais recente.",
+    "missing_too_new": "O Bulwark precisa de uma atualização para este proxy de e-mail.",
     "docs": "Como funciona o proxy de e-mail",
     "check_again": "Verificar novamente",
     "find_label": "Endereço de e-mail ou servidor de e-mail",
@@ -11965,6 +11967,8 @@
     "field_address_blocked": "O proxy nunca se liga a este endereço.",
     "not_in_use": "Ainda ninguém inicia sessão através do proxy de e-mail.",
     "use": "Usar para iniciar sessão",
+    "use_body": "Agora todos iniciam sessão em {server}. Depois passam a fazê-lo através do proxy de e-mail.",
+    "use_off": "Isto também desativa: {features}.",
     "signs_out": "Contas cuja sessão será terminada: {count}. Mantêm as assinaturas e a ordem das pastas e iniciam sessão novamente. Guarde outra vez para confirmar.",
     "settings_problem": "O proxy de e-mail não consegue ler o ficheiro de definições. Verifique o volume de dados antes de o reiniciar."
   }

@@ -4162,7 +4162,7 @@
       "row_url_required": "Server nr. {index}: URL-en er påkrevd",
       "row_url_scheme": "Server nr. {index}: URL-en må begynne med http:// eller https://",
       "stalwart": "Slå på Stalwart-spesifikke funksjoner",
-      "stalwart_hint": "Legger til siden Sikkerhet (passord, tofaktorautentisering og app-passord) og gjenoppretting av slettede elementer. Trygt å slå på også for andre servere.",
+      "stalwart_hint": "Legger til siden «Passord og pålogging» (passord, tofaktorautentisering og app-passord) og gjenoppretting av slettede elementer. Trygt å slå på også for andre servere.",
       "kind": "Hvilken e-postserver har du?",
       "kind_stalwart_hint": "Eller en annen server med JMAP",
       "kind_other": "En annen e-postserver",
@@ -4172,6 +4172,7 @@
       "continue_anyway": "Fortsett likevel, jeg ordner dette senere.",
       "server_unreachable_title": "Nettleseren din når {host}, men Bulwarks egen server gjør det ikke.",
       "server_unreachable_body": "Sett <code>{variable}</code> til en adresse som virker derfra, for eksempel <code>{example}</code>, og start Bulwark på nytt.",
+      "internal_wrong": "Bulwark finner ingen e-postserver på {host}, adressen i <code>{variable}</code>. Rett eller fjern innstillingen, og start Bulwark på nytt.",
       "login_front_title": "En webserver ber om et passord før {host} svarer.",
       "login_front_body": "Slå av passordspørsmålet for <code>{first}</code> og <code>{second}</code>. E-postserveren kontrollerer innloggingen selv.",
       "too_old_title": "Denne Stalwart er eldre enn 1.0.3. Ingen kan logge inn på den med Bulwark.",
@@ -6314,7 +6315,7 @@
     "feature_organize": "Etiketter, stjerner og mapper",
     "feature_shortcuts": "Tastatursnarveier",
     "feature_privacy": "100 % privat demo",
-    "hint": "Klikk på en av e-postene til venstre for å komme i gang, eller start omvisningen nedenfor.",
+    "hint": "Klikk på en av e-postene til venstre for å komme i gang, eller start omvisningen.",
     "install": "Installer Bulwark"
   },
   "files": {
@@ -11871,11 +11872,12 @@
     "service_sieve": "Filtre og fraværssvar (ManageSieve)",
     "service_carddav": "Kontakter (CardDAV)",
     "service_caldav": "Kalendere (CalDAV)",
-    "missing_compose": "Bulwark når IMAP-servere gjennom en liten proxy som kjører ved siden av. Lagre dette som <code>{file}</code> ved siden av Compose-filen din:",
+    "missing_compose": "Bulwark når IMAP-servere gjennom en liten proxy som kjører ved siden av. Et eksempel for Docker Compose, lagret som <code>{file}</code> ved siden av Compose-filen:",
     "missing_start": "Start den deretter:",
     "missing_installer": "Bulwark når IMAP-servere gjennom en liten proxy som kjører ved siden av. Kjør dette på serveren for å legge den til:",
     "missing_no_answer": "E-postproxyen svarer ikke. Sjekk at den kjører. Loggen dens viser hva som er galt.",
     "missing_refused": "E-postproxyen avviser tokenet til Bulwark. Begge trenger samme tokenfil, og proxyen må være versjon 1.2.0 eller nyere.",
+    "missing_too_new": "Bulwark må oppdateres for denne e-postproxyen.",
     "docs": "Slik fungerer e-postproxyen",
     "check_again": "Sjekk igjen",
     "find_label": "E-postadresse eller e-postserver",
@@ -11959,6 +11961,8 @@
     "field_address_blocked": "Proxyen kobler seg aldri til denne adressen.",
     "not_in_use": "Ingen logger inn gjennom e-postproxyen ennå.",
     "use": "Bruk den til innlogging",
+    "use_body": "Alle logger nå på hos {server}. Etterpå logger de på gjennom e-postproxyen i stedet.",
+    "use_off": "Dette slår også av: {features}.",
     "signs_out": "Kontoer som blir logget ut: {count}. De beholder signaturer og mapperekkefølge og logger inn igjen. Lagre en gang til for å bekrefte.",
     "settings_problem": "E-postproxyen kan ikke lese innstillingsfilen sin. Sjekk datavolumet før du starter den på nytt."
   }

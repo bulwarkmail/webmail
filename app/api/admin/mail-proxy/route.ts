@@ -3,7 +3,7 @@ import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { configManager } from '@/lib/admin/config-manager';
 import { mailProxyAction, mailProxyOverviewResponse } from '@/lib/mail-proxy/handler';
-import { signsInThroughMailProxy, switchSignInToMailProxy } from '@/lib/mail-proxy/use-for-sign-in';
+import { signInNow, signsInThroughMailProxy, switchSignInToMailProxy } from '@/lib/mail-proxy/use-for-sign-in';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
   if ('error' in auth) return auth.error;
   const response = await mailProxyOverviewResponse();
   if (!response.ok) return response;
-  return NextResponse.json({ ...(await response.json()), inUse: await signsInThroughMailProxy() }, { headers: { 'Cache-Control': 'no-store' } });
+  const inUse = await signsInThroughMailProxy();
+  return NextResponse.json({ ...(await response.json()), inUse, signIn: inUse ? null : signInNow() }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 /** POST /api/admin/mail-proxy - one action of the IMAP section (lib/mail-proxy/handler.ts). */
@@ -28,6 +29,8 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const auth = await requireAdminAuth(request);
   if ('error' in auth) return auth.error;
-  return switchSignInToMailProxy(request, (updates) =>
-    auditLog('config.update', { changes: Object.entries(updates).map(([key, value]) => ({ key, old: configManager.get(key), new: value })) }, getClientIP(request)));
+  return switchSignInToMailProxy(request, {
+    changed: (updates) =>
+      auditLog('config.update', { changes: Object.entries(updates).map(([key, value]) => ({ key, old: configManager.get(key), new: value })) }, getClientIP(request)),
+  });
 }

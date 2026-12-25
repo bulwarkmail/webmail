@@ -4164,7 +4164,7 @@
       "row_url_required": "伺服器 {index}：URL 為必填",
       "row_url_scheme": "伺服器 {index}：URL 必須以 http:// 或 https:// 開頭",
       "stalwart": "啟用 Stalwart 專屬功能",
-      "stalwart_hint": "新增「安全」頁面（密碼、雙重驗證與應用程式密碼）及復原已刪除項目。在其他伺服器上啟用也沒有問題。",
+      "stalwart_hint": "新增「密碼與登入」頁面（密碼、雙重驗證與應用程式密碼）及復原已刪除項目。在其他伺服器上啟用也沒有問題。",
       "kind": "您使用哪種郵件伺服器？",
       "kind_stalwart_hint": "或其他支援 JMAP 的伺服器",
       "kind_other": "其他郵件伺服器",
@@ -4174,6 +4174,7 @@
       "continue_anyway": "仍要繼續，我稍後再修正。",
       "server_unreachable_title": "您的瀏覽器可以連線到 {host}，但 Bulwark 的伺服器無法連線。",
       "server_unreachable_body": "請將 <code>{variable}</code> 設為從那裡可以連線的位址，例如 <code>{example}</code>，然後重新啟動 Bulwark。",
+      "internal_wrong": "Bulwark 在 <code>{variable}</code> 中的位址 {host} 上找不到郵件伺服器。請更正或刪除該設定，然後重新啟動 Bulwark。",
       "login_front_title": "在 {host} 回應之前，有一個網頁伺服器要求輸入密碼。",
       "login_front_body": "請對 <code>{first}</code> 和 <code>{second}</code> 關閉該密碼提示。郵件伺服器會自行驗證登入。",
       "too_old_title": "此 Stalwart 版本低於 1.0.3，任何人都無法透過 Bulwark 登入。",
@@ -6316,7 +6317,7 @@
     "feature_organize": "標籤、星號與信件匣",
     "feature_shortcuts": "鍵盤快速鍵",
     "feature_privacy": "100% 私密示範",
-    "hint": "點擊左側任一郵件即可開始，或進行下方的功能導覽。",
+    "hint": "點擊左側任一郵件即可開始，或進行功能導覽。",
     "install": "安裝 Bulwark"
   },
   "files": {
@@ -11873,11 +11874,12 @@
     "service_sieve": "篩選器和外出自動回覆 (ManageSieve)",
     "service_carddav": "聯絡人 (CardDAV)",
     "service_caldav": "行事曆 (CalDAV)",
-    "missing_compose": "Bulwark 透過在旁執行的小型代理存取 IMAP 伺服器。請將以下內容儲存為 <code>{file}</code>，放在您的 Compose 檔案旁：",
+    "missing_compose": "Bulwark 透過在旁執行的小型代理存取 IMAP 伺服器。Docker Compose 範例，儲存為 <code>{file}</code>，放在 Compose 檔案旁：",
     "missing_start": "然後啟動它：",
     "missing_installer": "Bulwark 透過在旁執行的小型代理存取 IMAP 伺服器。請在伺服器上執行以下命令來新增它：",
     "missing_no_answer": "郵件代理沒有回應。請檢查它是否正在執行。它的記錄會說明問題所在。",
     "missing_refused": "郵件代理拒絕了 Bulwark 的權杖。兩者需要使用同一個權杖檔案，且代理需要 1.2.0 或更新版本。",
+    "missing_too_new": "需要更新 Bulwark 才能使用此郵件代理。",
     "docs": "郵件代理的運作方式",
     "check_again": "重新檢查",
     "find_label": "電子郵件地址或郵件伺服器",
@@ -11961,6 +11963,8 @@
     "field_address_blocked": "代理從不連線到此位址。",
     "not_in_use": "目前還沒有人透過郵件代理登入。",
     "use": "用於登入",
+    "use_body": "目前大家透過 {server} 登入。此後將改為透過郵件代理登入。",
+    "use_off": "同時會關閉：{features}。",
     "signs_out": "將被登出的帳戶數：{count}。他們的簽名和資料夾順序會保留，需要重新登入。請再次儲存以確認。",
     "settings_problem": "郵件代理無法讀取其設定檔。重新啟動之前請檢查它的資料磁碟區。"
   }

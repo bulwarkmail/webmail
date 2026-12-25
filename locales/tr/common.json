@@ -4166,7 +4166,7 @@
       "row_url_required": "Sunucu {index}: URL gerekli",
       "row_url_scheme": "Sunucu {index}: URL http:// veya https:// ile başlamalı",
       "stalwart": "Stalwart’a özel özellikleri etkinleştir",
-      "stalwart_hint": "Güvenlik sayfasını (parola, iki adımlı doğrulama ve uygulama parolaları) ve silinen öğeleri kurtarmayı ekler. Diğer sunucularda da güvenle etkinleştirilebilir.",
+      "stalwart_hint": "“Parola ve oturum açma” sayfasını (parola, iki adımlı doğrulama ve uygulama parolaları) ve silinen öğeleri kurtarmayı ekler. Diğer sunucularda da güvenle etkinleştirilebilir.",
       "kind": "Hangi posta sunucunuz var?",
       "kind_stalwart_hint": "Veya JMAP destekleyen başka bir sunucu",
       "kind_other": "Başka bir posta sunucusu",
@@ -4176,6 +4176,7 @@
       "continue_anyway": "Yine de devam et, bunu sonra düzelteceğim.",
       "server_unreachable_title": "Tarayıcınız {host} adresine ulaşıyor, ancak Bulwark'ın kendi sunucusu ulaşamıyor.",
       "server_unreachable_body": "<code>{variable}</code> değişkenini oradan çalışan bir adrese, örneğin <code>{example}</code>, ayarlayın ve Bulwark'ı yeniden başlatın.",
+      "internal_wrong": "Bulwark, <code>{variable}</code> içindeki {host} adresinde bir posta sunucusu bulamıyor. Bu ayarı düzeltin veya kaldırın, sonra Bulwark'ı yeniden başlatın.",
       "login_front_title": "{host} yanıt vermeden önce bir web sunucusu parola istiyor.",
       "login_front_body": "<code>{first}</code> ve <code>{second}</code> için bu parola istemini kapatın. Oturum açmayı posta sunucusu kendisi denetler.",
       "too_old_title": "Bu Stalwart 1.0.3 sürümünden eski. Bulwark ile kimse oturum açamaz.",
@@ -6318,7 +6319,7 @@
     "feature_organize": "Etiketler, yıldızlar ve klasörler",
     "feature_shortcuts": "Klavye kısayolları",
     "feature_privacy": "%100 gizli demo",
-    "hint": "Başlamak için soldaki herhangi bir e-postaya tıklayın veya aşağıdaki turu yapın.",
+    "hint": "Başlamak için soldaki herhangi bir e-postaya tıklayın veya turu yapın.",
     "install": "Bulwark'ı yükle"
   },
   "files": {
@@ -11875,11 +11876,12 @@
     "service_sieve": "Filtreler ve tatil yanıtları (ManageSieve)",
     "service_carddav": "Kişiler (CardDAV)",
     "service_caldav": "Takvimler (CalDAV)",
-    "missing_compose": "Bulwark, IMAP sunucularına yanında çalışan küçük bir vekil sunucu üzerinden ulaşır. Bunu Compose dosyanızın yanına <code>{file}</code> adıyla kaydedin:",
+    "missing_compose": "Bulwark, IMAP sunucularına yanında çalışan küçük bir vekil sunucu üzerinden ulaşır. Docker Compose için bir örnek; Compose dosyasının yanına <code>{file}</code> adıyla kaydedilir:",
     "missing_start": "Ardından başlatın:",
     "missing_installer": "Bulwark, IMAP sunucularına yanında çalışan küçük bir vekil sunucu üzerinden ulaşır. Eklemek için sunucuda şunu çalıştırın:",
     "missing_no_answer": "Posta vekil sunucusu yanıt vermiyor. Çalıştığını kontrol edin. Sorunun ne olduğu günlüğünde yazar.",
     "missing_refused": "Posta vekil sunucusu Bulwark'ın belirtecini reddediyor. İkisinin de aynı belirteç dosyasına, vekil sunucunun da 1.2.0 veya daha yeni bir sürüme ihtiyacı var.",
+    "missing_too_new": "Bu posta vekil sunucusu için Bulwark güncellenmelidir.",
     "docs": "Posta vekil sunucusu nasıl çalışır",
     "check_again": "Yeniden kontrol et",
     "find_label": "E-posta adresi veya posta sunucusu",
@@ -11963,6 +11965,8 @@
     "field_address_blocked": "Vekil sunucu bu adrese hiçbir zaman bağlanmaz.",
     "not_in_use": "Posta vekil sunucusu üzerinden henüz kimse oturum açmıyor.",
     "use": "Oturum açmak için kullan",
+    "use_body": "Şu anda herkes {server} üzerinden oturum açıyor. Bundan sonra posta vekil sunucusu üzerinden oturum açacaklar.",
+    "use_off": "Bu, şunları da kapatır: {features}.",
     "signs_out": "Oturumu kapatılacak hesaplar: {count}. İmzaları ve klasör sıraları kalır, yeniden oturum açarlar. Onaylamak için bir kez daha kaydedin.",
     "settings_problem": "Posta vekil sunucusu ayar dosyasını okuyamıyor. Yeniden başlatmadan önce veri birimini kontrol edin."
   }

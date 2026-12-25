@@ -4167,7 +4167,7 @@
       "row_url_required": "Máy chủ #{index}: URL là bắt buộc",
       "row_url_scheme": "Máy chủ #{index}: URL phải bắt đầu bằng http:// hoặc https://",
       "stalwart": "Kích hoạt các tính năng dành riêng cho Stalwart",
-      "stalwart_hint": "Bổ sung trang Bảo mật (mật khẩu, xác thực hai yếu tố và mật khẩu ứng dụng) cùng tính năng khôi phục mục đã xóa. Có thể bật an toàn trên các máy chủ khác.",
+      "stalwart_hint": "Bổ sung trang “Mật khẩu và đăng nhập” (mật khẩu, xác thực hai yếu tố và mật khẩu ứng dụng) cùng tính năng khôi phục mục đã xóa. Có thể bật an toàn trên các máy chủ khác.",
       "kind": "Bạn có máy chủ thư nào?",
       "kind_stalwart_hint": "Hoặc máy chủ khác có JMAP",
       "kind_other": "Máy chủ thư khác",
@@ -4177,6 +4177,7 @@
       "continue_anyway": "Vẫn tiếp tục, tôi sẽ sửa sau.",
       "server_unreachable_title": "Trình duyệt của bạn truy cập được {host}, nhưng máy chủ của Bulwark thì không.",
       "server_unreachable_body": "Đặt <code>{variable}</code> thành một địa chỉ dùng được từ đó, chẳng hạn <code>{example}</code>, rồi khởi động lại Bulwark.",
+      "internal_wrong": "Bulwark không tìm thấy máy chủ thư tại {host}, địa chỉ trong <code>{variable}</code>. Hãy sửa hoặc xóa cài đặt đó rồi khởi động lại Bulwark.",
       "login_front_title": "Một máy chủ web đòi mật khẩu trước khi {host} trả lời.",
       "login_front_body": "Tắt yêu cầu mật khẩu đó cho <code>{first}</code> và <code>{second}</code>. Máy chủ thư tự kiểm tra đăng nhập.",
       "too_old_title": "Stalwart này cũ hơn 1.0.3. Không ai đăng nhập được vào đó bằng Bulwark.",
@@ -6319,7 +6320,7 @@
     "feature_organize": "Thẻ, dấu sao và thư mục",
     "feature_shortcuts": "Phím tắt",
     "feature_privacy": "Bản demo riêng tư 100%",
-    "hint": "Nhấp vào bất kỳ email nào ở bên trái để bắt đầu hoặc thực hiện chuyến tham quan bên dưới.",
+    "hint": "Nhấp vào bất kỳ email nào ở bên trái để bắt đầu hoặc thực hiện chuyến tham quan.",
     "install": "Cài đặt Bulwark"
   },
   "files": {
@@ -11876,11 +11877,12 @@
     "service_sieve": "Bộ lọc và trả lời khi vắng mặt (ManageSieve)",
     "service_carddav": "Danh bạ (CardDAV)",
     "service_caldav": "Lịch (CalDAV)",
-    "missing_compose": "Bulwark truy cập máy chủ IMAP qua một proxy nhỏ chạy bên cạnh. Lưu nội dung này thành <code>{file}</code> bên cạnh tệp Compose của bạn:",
+    "missing_compose": "Bulwark truy cập máy chủ IMAP qua một proxy nhỏ chạy bên cạnh. Ví dụ cho Docker Compose, được lưu thành <code>{file}</code> bên cạnh tệp Compose:",
     "missing_start": "Sau đó khởi động nó:",
     "missing_installer": "Bulwark truy cập máy chủ IMAP qua một proxy nhỏ chạy bên cạnh. Chạy lệnh này trên máy chủ để thêm nó:",
     "missing_no_answer": "Proxy thư không trả lời. Kiểm tra xem nó có đang chạy không. Nhật ký của nó cho biết lỗi gì.",
     "missing_refused": "Proxy thư từ chối mã thông báo của Bulwark. Cả hai cần cùng một tệp mã thông báo, và proxy cần phiên bản 1.2.0 trở lên.",
+    "missing_too_new": "Bulwark cần được cập nhật để dùng proxy thư này.",
     "docs": "Proxy thư hoạt động như thế nào",
     "check_again": "Kiểm tra lại",
     "find_label": "Địa chỉ email hoặc máy chủ thư",
@@ -11964,6 +11966,8 @@
     "field_address_blocked": "Proxy không bao giờ kết nối tới địa chỉ này.",
     "not_in_use": "Chưa có ai đăng nhập qua proxy thư.",
     "use": "Dùng để đăng nhập",
+    "use_body": "Hiện mọi người đăng nhập tại {server}. Sau đó họ sẽ đăng nhập qua proxy thư.",
+    "use_off": "Thao tác này cũng tắt: {features}.",
     "signs_out": "Số tài khoản sẽ bị đăng xuất: {count}. Chữ ký và thứ tự thư mục được giữ lại, họ cần đăng nhập lại. Lưu lần nữa để xác nhận.",
     "settings_problem": "Proxy thư không đọc được tệp cài đặt của nó. Kiểm tra ổ dữ liệu của nó trước khi khởi động lại."
   }

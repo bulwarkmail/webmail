@@ -4161,7 +4161,7 @@
       "row_url_required": "{index}. szerver: az URL kötelező",
       "row_url_scheme": "{index}. szerver: az URL-nek http:// vagy https:// előtaggal kell kezdődnie",
       "stalwart": "Stalwart-specifikus funkciók bekapcsolása",
-      "stalwart_hint": "Hozzáadja a Biztonság oldalt (jelszó, kétlépcsős azonosítás és alkalmazásjelszavak) és a törölt elemek visszaállítását. Más szervereken is nyugodtan bekapcsolható.",
+      "stalwart_hint": "Hozzáadja a „Jelszó és bejelentkezés” oldalt (jelszó, kétlépcsős azonosítás és alkalmazásjelszavak) és a törölt elemek visszaállítását. Más szervereken is nyugodtan bekapcsolható.",
       "kind": "Milyen levelezőszervere van?",
       "kind_stalwart_hint": "Vagy más, JMAP-ot tudó szerver",
       "kind_other": "Másik levelezőszerver",
@@ -4171,6 +4171,7 @@
       "continue_anyway": "Folytatás így is, később kijavítom.",
       "server_unreachable_title": "Az Ön böngészője eléri ezt: {host}, de a Bulwark szervere nem.",
       "server_unreachable_body": "Állítsa a(z) <code>{variable}</code> értékét egy onnan működő címre, például <code>{example}</code>, és indítsa újra a Bulwarkot.",
+      "internal_wrong": "A Bulwark nem talál levelezőszervert a(z) {host} címen, amely a <code>{variable}</code> értéke. Javítsa vagy törölje ezt a beállítást, majd indítsa újra a Bulwarkot.",
       "login_front_title": "Egy webszerver jelszót kér, mielőtt a(z) {host} válaszolna.",
       "login_front_body": "Kapcsolja ki ezt a jelszókérést ezekre: <code>{first}</code> és <code>{second}</code>. A levelezőszerver maga ellenőrzi a bejelentkezést.",
       "too_old_title": "Ez a Stalwart régebbi az 1.0.3-asnál. Bulwarkkal senki sem tud bejelentkezni rá.",
@@ -6313,7 +6314,7 @@
     "feature_organize": "Címkék, csillagok és mappák",
     "feature_shortcuts": "Billentyűparancsok",
     "feature_privacy": "100%-ban privát demó",
-    "hint": "Kattints bármely e-mailre a bal oldalon a kezdéshez, vagy nézd meg az alábbi bemutatót.",
+    "hint": "Kattints bármely e-mailre a bal oldalon a kezdéshez, vagy nézd meg a bemutatót.",
     "install": "A Bulwark telepítése"
   },
   "files": {
@@ -11870,11 +11871,12 @@
     "service_sieve": "Szűrők és távolléti válaszok (ManageSieve)",
     "service_carddav": "Névjegyek (CardDAV)",
     "service_caldav": "Naptárak (CalDAV)",
-    "missing_compose": "A Bulwark egy mellette futó kis proxyn át éri el az IMAP-szervereket. Mentse ezt <code>{file}</code> néven a Compose-fájl mellé:",
+    "missing_compose": "A Bulwark egy mellette futó kis proxyn át éri el az IMAP-szervereket. Példa Docker Compose-hoz, <code>{file}</code> néven a Compose-fájl mellé mentve:",
     "missing_start": "Ezután indítsa el:",
     "missing_installer": "A Bulwark egy mellette futó kis proxyn át éri el az IMAP-szervereket. Futtassa ezt a szerveren a hozzáadásához:",
     "missing_no_answer": "A levelezőproxy nem válaszol. Ellenőrizze, hogy fut-e. A naplója megmondja, mi a baj.",
     "missing_refused": "A levelezőproxy elutasítja a Bulwark tokenjét. Mindkettőnek ugyanaz a tokenfájl kell, a proxynak pedig 1.2.0-s vagy újabb verzió.",
+    "missing_too_new": "A Bulwarknak frissítésre van szüksége ehhez a levelezőproxyhoz.",
     "docs": "Hogyan működik a levelezőproxy",
     "check_again": "Ellenőrzés újra",
     "find_label": "E-mail-cím vagy levelezőszerver",
@@ -11958,6 +11960,8 @@
     "field_address_blocked": "A proxy soha nem csatlakozik ehhez a címhez.",
     "not_in_use": "A levelezőproxyn keresztül még senki sem jelentkezik be.",
     "use": "Használat bejelentkezéshez",
+    "use_body": "Most mindenki a(z) {server} címen jelentkezik be. Ezután a levelezőproxyn át jelentkeznek be.",
+    "use_off": "Ez ezt is kikapcsolja: {features}.",
     "signs_out": "Kijelentkeztetett fiókok: {count}. Az aláírások és a mappák sorrendje megmarad, újra be kell jelentkezniük. A megerősítéshez mentsen még egyszer.",
     "settings_problem": "A levelezőproxy nem tudja olvasni a beállításfájlját. Újraindítás előtt ellenőrizze az adatkötetét."
   }

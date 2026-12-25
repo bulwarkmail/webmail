@@ -4162,7 +4162,7 @@
       "row_url_required": "Server nr. {index}: URL’en er påkrævet",
       "row_url_scheme": "Server nr. {index}: URL’en skal starte med http:// eller https://",
       "stalwart": "Slå Stalwart-specifikke funktioner til",
-      "stalwart_hint": "Tilføjer siden Sikkerhed (adgangskode, totrinsbekræftelse og app-adgangskoder) og gendannelse af slettede elementer. Kan uden risiko slås til på andre servere.",
+      "stalwart_hint": "Tilføjer siden \"Adgangskode og login\" (adgangskode, totrinsbekræftelse og app-adgangskoder) og gendannelse af slettede elementer. Kan uden risiko slås til på andre servere.",
       "kind": "Hvilken mailserver har du?",
       "kind_stalwart_hint": "Eller en anden server med JMAP",
       "kind_other": "En anden mailserver",
@@ -4172,6 +4172,7 @@
       "continue_anyway": "Fortsæt alligevel, jeg retter det senere.",
       "server_unreachable_title": "Din browser kan nå {host}, men Bulwarks egen server kan ikke.",
       "server_unreachable_body": "Sæt <code>{variable}</code> til en adresse, der virker derfra, f.eks. <code>{example}</code>, og genstart Bulwark.",
+      "internal_wrong": "Bulwark finder ingen mailserver på {host}, adressen i <code>{variable}</code>. Ret eller fjern indstillingen, og genstart Bulwark.",
       "login_front_title": "En webserver beder om en adgangskode, før {host} svarer.",
       "login_front_body": "Slå den adgangskodeprompt fra for <code>{first}</code> og <code>{second}</code>. Mailserveren kontrollerer selv login.",
       "too_old_title": "Denne Stalwart er ældre end 1.0.3. Ingen kan logge ind på den med Bulwark.",
@@ -6314,7 +6315,7 @@
     "feature_organize": "Tags, stjerner & mapper",
     "feature_shortcuts": "Tastaturgenveje",
     "feature_privacy": "100% privat demo",
-    "hint": "Klik på en e-mail til venstre for at komme i gang, eller tag rundvisningen nedenfor.",
+    "hint": "Klik på en e-mail til venstre for at komme i gang, eller tag rundvisningen.",
     "install": "Installer Bulwark"
   },
   "files": {
@@ -11871,11 +11872,12 @@
     "service_sieve": "Filtre og fraværsbeskeder (ManageSieve)",
     "service_carddav": "Kontakter (CardDAV)",
     "service_caldav": "Kalendere (CalDAV)",
-    "missing_compose": "Bulwark når IMAP-servere gennem en lille proxy, der kører ved siden af. Gem dette som <code>{file}</code> ved siden af din Compose-fil:",
+    "missing_compose": "Bulwark når IMAP-servere gennem en lille proxy, der kører ved siden af. Et eksempel til Docker Compose, gemt som <code>{file}</code> ved siden af Compose-filen:",
     "missing_start": "Start den derefter:",
     "missing_installer": "Bulwark når IMAP-servere gennem en lille proxy, der kører ved siden af. Kør dette på serveren for at tilføje den:",
     "missing_no_answer": "Mailproxyen svarer ikke. Tjek, at den kører. Dens log viser, hvad der er galt.",
     "missing_refused": "Mailproxyen afviser Bulwarks token. Begge skal bruge samme tokenfil, og proxyen skal være version 1.2.0 eller nyere.",
+    "missing_too_new": "Bulwark skal opdateres til denne mailproxy.",
     "docs": "Sådan fungerer mailproxyen",
     "check_again": "Tjek igen",
     "find_label": "E-mailadresse eller mailserver",
@@ -11959,6 +11961,8 @@
     "field_address_blocked": "Proxyen forbinder aldrig til denne adresse.",
     "not_in_use": "Ingen logger ind gennem mailproxyen endnu.",
     "use": "Brug den til login",
+    "use_body": "Alle logger nu ind på {server}. Derefter logger de ind gennem mailproxyen i stedet.",
+    "use_off": "Det slår også dette fra: {features}.",
     "signs_out": "Konti, der bliver logget ud: {count}. De beholder signaturer og mapperækkefølge og logger ind igen. Gem igen for at bekræfte.",
     "settings_problem": "Mailproxyen kan ikke læse sin indstillingsfil. Tjek dens datavolumen, før du genstarter den."
   }

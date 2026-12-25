@@ -23,6 +23,8 @@ interface Answer {
   status: number;
   ok: boolean;
   type: string;
+  /** The server says how to sign in, as every JMAP server does with a 401 (RFC 9110). */
+  login: boolean;
   body: string;
 }
 
@@ -39,7 +41,7 @@ async function ask(url: string, method: 'GET' | 'HEAD'): Promise<Answer> {
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (!location) {
       const body = method === 'HEAD' ? '' : await readTextCapped(res, TYPED_SERVER_DOCUMENT_MAX_BYTES);
-      return { status: res.status, ok: res.ok, type: res.headers.get('content-type') ?? '', body };
+      return { status: res.status, ok: res.ok, type: res.headers.get('content-type') ?? '', login: res.headers.has('www-authenticate'), body };
     }
     const next = new URL(location, current);
     const sameHost = next.host === current.host && next.protocol === current.protocol;
@@ -90,13 +92,14 @@ export async function probeJmapServer(url: string): Promise<JmapProbe> {
       if (failed.status === 'unreachable' && failed.reason !== 'redirect' && failed.reason !== 'other') return failed;
       continue;
     }
-    // Without a login a JMAP server answers 401. A page of HTML with it is
-    // the prompt of the web server in front, which no mail login passes.
-    const asksForLogin = answer.status === 401;
-    if (asksForLogin && /html/i.test(answer.type)) {
+    // Without a login a JMAP server answers 401 and says how to sign in. A
+    // page of HTML with it is the prompt of the web server in front, which no
+    // mail login passes.
+    if (answer.status === 401 && /html/i.test(answer.type)) {
       loginPage = true;
       continue;
     }
+    const asksForLogin = answer.status === 401 && answer.login;
     if (asksForLogin || (answer.ok && looksLikeJmapSession(answer.body))) {
       if (await isTooOldStalwart(base)) return { status: 'too_old' };
       return { status: 'jmap_detected' };

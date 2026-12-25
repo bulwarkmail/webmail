@@ -4165,7 +4165,7 @@
       "row_url_required": "Serverul nr. {index}: URL-ul este obligatoriu",
       "row_url_scheme": "Serverul nr. {index}: URL-ul trebuie să înceapă cu http:// sau https://",
       "stalwart": "Activați funcțiile specifice Stalwart",
-      "stalwart_hint": "Adaugă pagina Securitate (parolă, autentificare în doi pași și parole pentru aplicații) și recuperarea elementelor șterse. Poate fi activat fără risc și pe alte servere.",
+      "stalwart_hint": "Adaugă pagina „Parolă și conectare” (parolă, autentificare în doi pași și parole pentru aplicații) și recuperarea elementelor șterse. Poate fi activat fără risc și pe alte servere.",
       "kind": "Ce server de e-mail aveți?",
       "kind_stalwart_hint": "Sau alt server cu JMAP",
       "kind_other": "Alt server de e-mail",
@@ -4175,6 +4175,7 @@
       "continue_anyway": "Continuă oricum, repar mai târziu.",
       "server_unreachable_title": "Browserul dvs. ajunge la {host}, dar serverul Bulwark nu.",
       "server_unreachable_body": "Setați <code>{variable}</code> la o adresă care funcționează de acolo, de exemplu <code>{example}</code>, și reporniți Bulwark.",
+      "internal_wrong": "Bulwark nu găsește niciun server de e-mail la {host}, adresa din <code>{variable}</code>. Corectați sau eliminați setarea, apoi reporniți Bulwark.",
       "login_front_title": "Un server web cere o parolă înainte ca {host} să răspundă.",
       "login_front_body": "Dezactivați acea cerere de parolă pentru <code>{first}</code> și <code>{second}</code>. Serverul de e-mail verifică singur conectarea.",
       "too_old_title": "Acest Stalwart este mai vechi decât 1.0.3. Nimeni nu se poate conecta la el cu Bulwark.",
@@ -6317,7 +6318,7 @@
     "feature_organize": "Etichete, stele și dosare",
     "feature_shortcuts": "Comenzi rapide de la tastatură",
     "feature_privacy": "Demo 100% privat",
-    "hint": "Faceți clic pe orice e-mail din partea stângă pentru a începe sau parcurgeți turul de mai jos.",
+    "hint": "Faceți clic pe orice e-mail din partea stângă pentru a începe sau parcurgeți turul.",
     "install": "Instalați Bulwark"
   },
   "files": {
@@ -11874,11 +11875,12 @@
     "service_sieve": "Filtre și răspunsuri de absență (ManageSieve)",
     "service_carddav": "Contacte (CardDAV)",
     "service_caldav": "Calendare (CalDAV)",
-    "missing_compose": "Bulwark ajunge la serverele IMAP printr-un mic proxy care rulează lângă el. Salvați acest text ca <code>{file}</code> lângă fișierul Compose:",
+    "missing_compose": "Bulwark ajunge la serverele IMAP printr-un mic proxy care rulează lângă el. Un exemplu pentru Docker Compose, salvat ca <code>{file}</code> lângă fișierul Compose:",
     "missing_start": "Apoi porniți-l:",
     "missing_installer": "Bulwark ajunge la serverele IMAP printr-un mic proxy care rulează lângă el. Rulați această comandă pe server pentru a-l adăuga:",
     "missing_no_answer": "Proxy-ul de e-mail nu răspunde. Verificați dacă rulează. Jurnalul lui spune ce nu este în regulă.",
     "missing_refused": "Proxy-ul de e-mail refuză tokenul Bulwark. Ambele au nevoie de același fișier cu token, iar proxy-ul de versiunea 1.2.0 sau mai nouă.",
+    "missing_too_new": "Bulwark are nevoie de o actualizare pentru acest proxy de e-mail.",
     "docs": "Cum funcționează proxy-ul de e-mail",
     "check_again": "Verificați din nou",
     "find_label": "Adresă de e-mail sau server de e-mail",
@@ -11962,6 +11964,8 @@
     "field_address_blocked": "Proxy-ul nu se conectează niciodată la această adresă.",
     "not_in_use": "Încă nimeni nu se conectează prin proxy-ul de e-mail.",
     "use": "Folosiți-l pentru conectare",
+    "use_body": "Acum toți se conectează la {server}. După aceea se conectează prin proxy-ul de e-mail.",
+    "use_off": "Se dezactivează și: {features}.",
     "signs_out": "Conturi care vor fi deconectate: {count}. Își păstrează semnăturile și ordinea dosarelor și se conectează din nou. Salvați încă o dată pentru confirmare.",
     "settings_problem": "Proxy-ul de e-mail nu își poate citi fișierul de setări. Verificați volumul lui de date înainte de a-l reporni."
   }

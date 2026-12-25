@@ -4165,7 +4165,7 @@
       "row_url_required": "Servidor núm. {index}: l’URL és obligatori",
       "row_url_scheme": "Servidor núm. {index}: l’URL ha de començar per http:// o https://",
       "stalwart": "Activa les funcions pròpies de Stalwart",
-      "stalwart_hint": "Afegeix la pàgina de Seguretat (contrasenya, autenticació en dos passos i contrasenyes d’aplicació) i la recuperació d’elements suprimits. Es pot activar sense risc en altres servidors.",
+      "stalwart_hint": "Afegeix la pàgina «Contrasenya i inici de sessió» (contrasenya, autenticació en dos passos i contrasenyes d’aplicació) i la recuperació d’elements suprimits. Es pot activar sense risc en altres servidors.",
       "kind": "Quin servidor de correu teniu?",
       "kind_stalwart_hint": "O un altre servidor amb JMAP",
       "kind_other": "Un altre servidor de correu",
@@ -4175,6 +4175,7 @@
       "continue_anyway": "Continua igualment, ho arreglaré més tard.",
       "server_unreachable_title": "El vostre navegador arriba a {host}, però el servidor de Bulwark no.",
       "server_unreachable_body": "Poseu a <code>{variable}</code> una adreça que funcioni des d’allà, com ara <code>{example}</code>, i reinicieu Bulwark.",
+      "internal_wrong": "Bulwark no troba cap servidor de correu a {host}, l’adreça de <code>{variable}</code>. Corregiu o elimineu aquest paràmetre i reinicieu Bulwark.",
       "login_front_title": "Un servidor web demana una contrasenya abans que {host} respongui.",
       "login_front_body": "Desactiveu aquesta petició de contrasenya per a <code>{first}</code> i <code>{second}</code>. El servidor de correu comprova l’accés ell mateix.",
       "too_old_title": "Aquest Stalwart és anterior a la versió 1.0.3. Ningú no hi pot iniciar la sessió amb Bulwark.",
@@ -6317,7 +6318,7 @@
     "feature_organize": "Etiquetes, estrelles i carpetes",
     "feature_shortcuts": "Dreceres de teclat",
     "feature_privacy": "Demo 100% privada",
-    "hint": "Feu clic a qualsevol correu de l'esquerra per començar, o feu la visita guiada de sota.",
+    "hint": "Feu clic a qualsevol correu de l'esquerra per començar, o feu la visita guiada.",
     "install": "Instal·la Bulwark"
   },
   "files": {
@@ -11874,11 +11875,12 @@
     "service_sieve": "Filtres i respostes d’absència (ManageSieve)",
     "service_carddav": "Contactes (CardDAV)",
     "service_caldav": "Calendaris (CalDAV)",
-    "missing_compose": "Bulwark accedeix als servidors IMAP mitjançant un petit proxy que funciona al seu costat. Deseu això com a <code>{file}</code> al costat del vostre fitxer Compose:",
+    "missing_compose": "Bulwark accedeix als servidors IMAP mitjançant un petit proxy que funciona al seu costat. Un exemple per a Docker Compose, desat com a <code>{file}</code> al costat del fitxer Compose:",
     "missing_start": "Després, inicieu-lo:",
     "missing_installer": "Bulwark accedeix als servidors IMAP mitjançant un petit proxy que funciona al seu costat. Executeu això al servidor per afegir-lo:",
     "missing_no_answer": "El proxy de correu no respon. Comproveu que està en marxa. El seu registre diu què falla.",
     "missing_refused": "El proxy de correu rebutja el testimoni de Bulwark. Tots dos necessiten el mateix fitxer de testimoni, i el proxy, la versió 1.2.0 o posterior.",
+    "missing_too_new": "Bulwark necessita una actualització per a aquest proxy de correu.",
     "docs": "Com funciona el proxy de correu",
     "check_again": "Torna-ho a comprovar",
     "find_label": "Adreça electrònica o servidor de correu",
@@ -11962,6 +11964,8 @@
     "field_address_blocked": "El proxy no es connecta mai a aquesta adreça.",
     "not_in_use": "Encara ningú no inicia la sessió a través del proxy de correu.",
     "use": "Fes-lo servir per iniciar la sessió",
+    "use_body": "Ara tothom inicia la sessió a {server}. Després ho farà mitjançant el proxy de correu.",
+    "use_off": "Això també desactiva: {features}.",
     "signs_out": "Comptes als quals es tancarà la sessió: {count}. Conserven les signatures i l’ordre de les carpetes i tornen a iniciar la sessió. Deseu de nou per confirmar-ho.",
     "settings_problem": "El proxy de correu no pot llegir el seu fitxer de configuració. Comproveu-ne el volum de dades abans de reiniciar-lo."
   }

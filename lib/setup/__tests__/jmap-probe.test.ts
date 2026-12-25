@@ -21,7 +21,7 @@ async function serve(answers: Record<string, (res: ServerResponse) => void>): Pr
   await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 }
-const unauthorized = (type: string) => (res: ServerResponse) => { res.writeHead(401, { 'content-type': type }).end('{}'); };
+const unauthorized = (type: string) => (res: ServerResponse) => { res.writeHead(401, { 'content-type': type, 'www-authenticate': 'Bearer' }).end('{}'); };
 const discovery = (scopes: string[]) => (res: ServerResponse) => {
   res.writeHead(200, { 'content-type': 'application/json' })
     .end(JSON.stringify({ issuer: 'https://m.example.com', token_endpoint: 'https://m.example.com/auth/token', scopes_supported: scopes }));
@@ -40,6 +40,12 @@ describe('probeJmapServer', () => {
     const page = unauthorized('text/html');
     const url = await serve({ '/.well-known/jmap': page, '/jmap/session': page, '/jmap': page });
     expect(await probeJmapServer(url)).toMatchObject({ status: 'login_in_front' });
+  });
+
+  it('does not take every refusal for a mail server', async () => {
+    const refused = (res: ServerResponse) => { res.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}'); };
+    const url = await serve({ '/.well-known/jmap': refused, '/jmap/session': refused, '/jmap': refused });
+    expect(await probeJmapServer(url)).toMatchObject({ status: 'reachable_no_jmap' });
   });
 
   it('names a Stalwart that sign-in refuses, before the sign-in', async () => {

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { MailServerEditor } from '@/components/mail-proxy/mail-server-editor';
-import { loadMailProxy, MailProxyCallError } from '@/components/mail-proxy/api';
+import { loadMailProxy, MailProxyCallError, missingText } from '@/components/mail-proxy/api';
 import { ServiceList, serviceSummary } from '@/components/mail-proxy/service-rows';
 import { UseProxy } from '@/components/mail-proxy/use-proxy';
 import { MAIL_SERVICES, type MailProxyOverview, type SavedMailServer } from '@/lib/mail-proxy/types';
@@ -139,8 +139,8 @@ function ProxyMissing({ overview }: { overview: Extract<MailProxyOverview, { con
   if (overview.reason !== 'not_set_up') {
     return (
       <>
-        <Notice tone="error" title={t(overview.reason === 'refused' ? 'missing_refused' : 'missing_no_answer')} />
-        <CopyLine text={overview.installer ? 'sudo docker logs bulwark-legacy-proxy' : 'docker compose logs legacy-proxy'} />
+        <Notice tone="error" title={t(missingText(overview.reason))} />
+        {overview.reason !== 'too_new' && <CopyLine text={overview.installer ? 'sudo docker logs bulwark-legacy-proxy' : 'docker compose logs legacy-proxy'} />}
       </>
     );
   }

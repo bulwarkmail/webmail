@@ -21,6 +21,8 @@ export interface Probe {
     | 'browser_unreachable';
   /** Why Bulwark's own server can't reach it. */
   reason?: string;
+  /** The host in JMAP_INTERNAL_SERVER_URL, when Bulwark's own server uses that address instead. */
+  internal?: string;
 }
 
 /** Findings that are certain: the wizard can't go on with this address. */
@@ -37,8 +39,8 @@ export async function probeServer(url: string): Promise<Probe> {
   } catch {
     // The server says what is wrong with it.
   }
-  const found = (finding: Probe['finding'], reason?: string): Probe => ({ url, host, finding, reason });
-  let data: { status?: string; reason?: string };
+  let data: { status?: string; reason?: string; internal?: string } = {};
+  const found = (finding: Probe['finding'], reason?: string): Probe => ({ url, host, finding, reason, internal: data.internal });
   try {
     const res = await apiFetch('/api/setup/test-jmap', {
       method: 'POST',
@@ -61,6 +63,7 @@ export async function probeServer(url: string): Promise<Probe> {
     }
     default: {
       // The name may only work outside Bulwark's own network (or container).
+      if (data.internal) return found('unreachable', data.reason);
       const browser = NO_WAY_THERE.has(data.reason ?? '') ? await reachFromBrowser(url) : null;
       return found(browser === 'ok' ? 'server_only_browser' : 'unreachable', data.reason);
     }
@@ -70,7 +73,7 @@ export async function probeServer(url: string): Promise<Probe> {
 /** Why the connection test failed and what to fix, from the probe's reason. */
 function unreachableText(probe: Probe, t: SetupT): string {
   const reason = UNREACHABLE.find((r) => r === probe.reason);
-  return reason ? t(`server.unreachable_${reason}`, { host: probe.host }) : t('server.probe_unreachable');
+  return reason ? t(`server.unreachable_${reason}`, { host: probe.internal ?? probe.host }) : t('server.probe_unreachable');
 }
 
 export function ProbeResult({ probe, confirmed, onConfirm }: { probe: Probe; confirmed: boolean; onConfirm: (confirmed: boolean) => void }) {
@@ -88,6 +91,11 @@ export function ProbeResult({ probe, confirmed, onConfirm }: { probe: Probe; con
       {confirm}
     </Notice>
   );
+  // These come from Bulwark's own server, which didn't use the typed address.
+  if (probe.internal && (finding === 'unreachable' || finding === 'not_jmap' || finding === 'login_in_front')) {
+    const title = t.rich('server.internal_wrong', { variable: 'JMAP_INTERNAL_SERVER_URL', host: probe.internal, code });
+    return finding === 'unreachable' ? <Notice tone="error" title={title}>{unreachableText(probe, t)}</Notice> : warning(title);
+  }
   switch (finding) {
     case 'ok':
       return <Notice tone="success" title={t('server.probe_ok')} />;

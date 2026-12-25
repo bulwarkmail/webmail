@@ -4169,7 +4169,7 @@
       "row_url_required": "Strežnik št. {index}: URL je obvezen",
       "row_url_scheme": "Strežnik št. {index}: URL se mora začeti s http:// ali https://",
       "stalwart": "Vklopi funkcije, specifične za Stalwart",
-      "stalwart_hint": "Doda stran Varnost (geslo, dvostopenjsko preverjanje pristnosti in gesla za aplikacije) ter obnovitev izbrisanih elementov. Varno za vklop tudi na drugih strežnikih.",
+      "stalwart_hint": "Doda stran »Geslo in prijava« (geslo, dvostopenjsko preverjanje pristnosti in gesla za aplikacije) ter obnovitev izbrisanih elementov. Varno za vklop tudi na drugih strežnikih.",
       "kind": "Kateri poštni strežnik imate?",
       "kind_stalwart_hint": "Ali drug strežnik z JMAP",
       "kind_other": "Drug poštni strežnik",
@@ -4179,6 +4179,7 @@
       "continue_anyway": "Vseeno nadaljuj, to bom popravil pozneje.",
       "server_unreachable_title": "Vaš brskalnik doseže {host}, strežnik Bulwarka pa ne.",
       "server_unreachable_body": "Nastavite <code>{variable}</code> na naslov, ki deluje od tam, na primer <code>{example}</code>, in znova zaženite Bulwark.",
+      "internal_wrong": "Bulwark na naslovu {host} iz <code>{variable}</code> ne najde poštnega strežnika. Popravite ali odstranite to nastavitev in znova zaženite Bulwark.",
       "login_front_title": "Spletni strežnik zahteva geslo, preden {host} odgovori.",
       "login_front_body": "Izklopite to zahtevo za geslo za <code>{first}</code> in <code>{second}</code>. Poštni strežnik sam preveri prijavo.",
       "too_old_title": "Ta Stalwart je starejši od 1.0.3. Z Bulwarkom se vanj ne more prijaviti nihče.",
@@ -6321,7 +6322,7 @@
     "feature_organize": "Oznake, zvezdice in mape",
     "feature_shortcuts": "Bližnjice na tipkovnici",
     "feature_privacy": "100 % zasebna predstavitev",
-    "hint": "Za začetek kliknite katero koli sporočilo na levi ali si oglejte spodnji vodič.",
+    "hint": "Za začetek kliknite katero koli sporočilo na levi ali si oglejte vodič.",
     "install": "Namesti Bulwark"
   },
   "files": {
@@ -11878,11 +11879,12 @@
     "service_sieve": "Filtri in odgovori ob odsotnosti (ManageSieve)",
     "service_carddav": "Stiki (CardDAV)",
     "service_caldav": "Koledarji (CalDAV)",
-    "missing_compose": "Bulwark dostopa do strežnikov IMAP prek majhnega posrednika, ki teče poleg njega. Shranite to kot <code>{file}</code> poleg svoje datoteke Compose:",
+    "missing_compose": "Bulwark dostopa do strežnikov IMAP prek majhnega posrednika, ki teče poleg njega. Primer za Docker Compose, shranjen kot <code>{file}</code> poleg datoteke Compose:",
     "missing_start": "Nato ga zaženite:",
     "missing_installer": "Bulwark dostopa do strežnikov IMAP prek majhnega posrednika, ki teče poleg njega. Dodate ga s tem ukazom na strežniku:",
     "missing_no_answer": "Poštni posrednik ne odgovarja. Preverite, ali teče. Kaj je narobe, pove njegov dnevnik.",
     "missing_refused": "Poštni posrednik zavrača žeton Bulwarka. Oba potrebujeta isto datoteko z žetonom, posrednik pa različico 1.2.0 ali novejšo.",
+    "missing_too_new": "Bulwark za tega poštnega posrednika potrebuje posodobitev.",
     "docs": "Kako deluje poštni posrednik",
     "check_again": "Preveri znova",
     "find_label": "E-poštni naslov ali poštni strežnik",
@@ -11966,6 +11968,8 @@
     "field_address_blocked": "Posrednik se s tem naslovom nikoli ne poveže.",
     "not_in_use": "Prek poštnega posrednika se še nihče ne prijavlja.",
     "use": "Uporabi za prijavo",
+    "use_body": "Vsi se zdaj prijavljajo na {server}. Nato se bodo prijavljali prek poštnega posrednika.",
+    "use_off": "S tem se izklopi tudi: {features}.",
     "signs_out": "Računi, ki bodo odjavljeni: {count}. Podpisi in vrstni red map ostanejo, prijaviti se morajo znova. Za potrditev shranite še enkrat.",
     "settings_problem": "Poštni posrednik ne more prebrati svoje datoteke z nastavitvami. Preden ga znova zaženete, preverite njegov podatkovni nosilec."
   }

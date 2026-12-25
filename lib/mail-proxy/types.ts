@@ -61,8 +61,18 @@ export interface CheckedServer {
   services: { service: MailService; reachable: boolean; code?: string; params?: ProblemParams }[];
 }
 
-/** Why the proxy can't be used: nothing is set up, it doesn't answer, or it refuses the token. */
-export type ProxyUnavailable = 'not_set_up' | 'no_answer' | 'refused';
+/** The version of the admin API in here; a proxy with a higher one needs a newer Bulwark. */
+export const MAIL_PROXY_API = 1;
+
+/** Why the proxy can't be used: nothing is set up, it doesn't answer, it refuses the token, or it is too new for this Bulwark. */
+export type ProxyUnavailable = 'not_set_up' | 'no_answer' | 'refused' | 'too_new';
+
+/** What people sign in to instead of the proxy, and what switching to it turns off. */
+export interface SignInNow {
+  server: string;
+  stalwartFeatures: boolean;
+  oauth: boolean;
+}
 
 /** The answer to GET. */
 export type MailProxyOverview =
@@ -78,6 +88,8 @@ export type MailProxyOverview =
     servers: SavedMailServer[];
     /** Sign-in goes through the proxy; only the admin route says so. */
     inUse?: boolean;
+    /** While it doesn't: the sign-in that using the proxy would replace. */
+    signIn?: SignInNow | null;
   };
 
 /** An error of a call, in the proxy's words; the pages have their own texts for `code`. */

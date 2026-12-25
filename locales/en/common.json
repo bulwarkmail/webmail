@@ -4167,7 +4167,7 @@
       "row_url_required": "Server #{index}: the URL is required",
       "row_url_scheme": "Server #{index}: the URL must start with http:// or https://",
       "stalwart": "Enable Stalwart-specific features",
-      "stalwart_hint": "Adds the Security page (password, two-factor authentication and app passwords) and recovering deleted items. Safe to enable on other servers.",
+      "stalwart_hint": "Adds the \"Password & sign-in\" page (password, two-factor authentication and app passwords) and recovering deleted items. Safe to enable on other servers.",
       "kind": "Which mail server do you have?",
       "kind_stalwart_hint": "Or another server with JMAP",
       "kind_other": "Another mail server",
@@ -4177,6 +4177,7 @@
       "continue_anyway": "Continue anyway, I'll fix this later.",
       "server_unreachable_title": "Your browser reaches {host}, but Bulwark's own server doesn't.",
       "server_unreachable_body": "Set <code>{variable}</code> to an address that works from there, such as <code>{example}</code>, and restart Bulwark.",
+      "internal_wrong": "Bulwark finds no mail server at {host}, the address in <code>{variable}</code>. Correct or remove that setting, then restart Bulwark.",
       "login_front_title": "A web server asks for a password before {host} answers.",
       "login_front_body": "Turn that password prompt off for <code>{first}</code> and <code>{second}</code>. The mail server checks the login itself.",
       "too_old_title": "This Stalwart is older than 1.0.3. Nobody can sign in to it with Bulwark.",
@@ -6319,7 +6320,7 @@
     "feature_organize": "Tags, stars & folders",
     "feature_shortcuts": "Keyboard shortcuts",
     "feature_privacy": "100% private demo",
-    "hint": "Click any email on the left to get started, or take the tour below.",
+    "hint": "Click any email on the left to get started, or take the tour.",
     "install": "Install Bulwark"
   },
   "files": {
@@ -11876,11 +11877,12 @@
     "service_sieve": "Filters and vacation replies (ManageSieve)",
     "service_carddav": "Contacts (CardDAV)",
     "service_caldav": "Calendars (CalDAV)",
-    "missing_compose": "Bulwark reaches IMAP servers through a small proxy that runs next to it. Save this as <code>{file}</code> next to your Compose file:",
+    "missing_compose": "Bulwark reaches IMAP servers through a small proxy that runs next to it. An example for Docker Compose, saved as <code>{file}</code> next to the Compose file:",
     "missing_start": "Then start it:",
     "missing_installer": "Bulwark reaches IMAP servers through a small proxy that runs next to it. Run this on the server to add it:",
     "missing_no_answer": "The mail proxy doesn't answer. Check that it is running. Its log says what is wrong.",
     "missing_refused": "The mail proxy refuses Bulwark's token. Both need the same token file, and the proxy needs version 1.2.0 or newer.",
+    "missing_too_new": "Bulwark needs an update for this mail proxy.",
     "docs": "How the mail proxy works",
     "check_again": "Check again",
     "find_label": "Email address or mail server",
@@ -11964,6 +11966,8 @@
     "field_address_blocked": "The proxy never connects to this address.",
     "not_in_use": "Nobody signs in through the mail proxy yet.",
     "use": "Use it for sign-in",
+    "use_body": "People now sign in at {server}. After this they sign in through the mail proxy instead.",
+    "use_off": "This also switches off: {features}.",
     "signs_out": "Accounts that will be signed out: {count}. They keep their signatures and folder order and sign in again. Save again to confirm.",
     "settings_problem": "The mail proxy can't read its settings file. Check its data volume before you restart it."
   }

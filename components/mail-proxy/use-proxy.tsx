@@ -6,13 +6,16 @@ import { Field, Input, Notice, PrimaryButton } from '@/app/(main)/setup/_wizard-
 import { CopyLine } from '@/app/(main)/setup/_copy-line';
 import { apiFetch } from '@/lib/browser-navigation';
 import { mailProxyReachable } from '@/lib/setup/browser-reach';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import type { SignInNow } from '@/lib/mail-proxy/types';
 import type { MailProxyRoute } from './api';
 
 /**
  * Makes the proxy the server people sign in to. First the last thing that
- * can stop a sign-in: the browser has to reach the proxy.
+ * can stop a sign-in: the browser has to reach the proxy. When that replaces
+ * another server, it asks before it saves.
  */
-export function UseProxy({ route, label, onSaved, atOnce, start }: {
+export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   route: MailProxyRoute;
   /** The button's text. */
   label: string;
@@ -21,20 +24,30 @@ export function UseProxy({ route, label, onSaved, atOnce, start }: {
   atOnce?: boolean;
   /** The button at the start, under what it is about; at the end as a wizard's next step without it. */
   start?: boolean;
+  /** What people sign in to now. */
+  replaces?: SignInNow | null;
 }) {
   const t = useTranslations('mail_proxy');
   const tSetup = useTranslations('setup');
+  const tCommon = useTranslations('common');
+  const tAdmin = useTranslations('admin.settings');
+  const [asking, setAsking] = useState(false);
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<'route' | 'address' | 'save' | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function use() {
+  async function use(confirmed = !replaces) {
     setBusy(true);
     try {
       const own = address.trim();
       const publicUrl = own || window.location.origin;
       if (!(await mailProxyReachable(publicUrl))) {
         setProblem(own ? 'address' : 'route');
+        return;
+      }
+      setProblem(null);
+      if (!confirmed) {
+        setAsking(true);
         return;
       }
       const res = await apiFetch(route, {
@@ -50,6 +63,11 @@ export function UseProxy({ route, label, onSaved, atOnce, start }: {
       setBusy(false);
     }
   }
+
+  const turnedOff = [
+    ...(replaces?.stalwartFeatures ? [tAdmin('stalwart_features')] : []),
+    ...(replaces?.oauth ? ['OAuth2 / OpenID Connect'] : []),
+  ];
 
   const started = useRef(false);
   useEffect(() => {
@@ -81,6 +99,20 @@ export function UseProxy({ route, label, onSaved, atOnce, start }: {
       <div className={start ? 'flex [&>button]:ms-0' : 'flex pt-4'}>
         <PrimaryButton type="submit" disabled={busy}>{busy ? tSetup('server.testing') : label}</PrimaryButton>
       </div>
+      {replaces && (
+        <ConfirmDialog
+          isOpen={asking}
+          onClose={() => setAsking(false)}
+          onConfirm={() => void use(true)}
+          title={label}
+          message={[
+            t('use_body', { server: replaces.server }),
+            turnedOff.length > 0 ? t('use_off', { features: turnedOff.join(', ') }) : '',
+          ].filter(Boolean).join(' ')}
+          confirmText={label}
+          cancelText={tCommon('cancel')}
+        />
+      )}
     </form>
   );
 }

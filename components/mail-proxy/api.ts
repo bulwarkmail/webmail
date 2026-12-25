@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
-import type { MailProxyError, MailProxyOverview, MailService, ProblemParams } from '@/lib/mail-proxy/types';
+import type { MailProxyError, MailProxyOverview, MailService, ProblemParams, ProxyUnavailable } from '@/lib/mail-proxy/types';
 
 /** The pages' side of the mail proxy: calls to Bulwark's own server and the texts for its answers. */
 
@@ -14,6 +14,11 @@ export class MailProxyCallError extends Error {
     super(error.code);
     this.name = 'MailProxyCallError';
   }
+}
+
+/** Why the proxy can't be used although one is set up. */
+export function missingText(reason: ProxyUnavailable) {
+  return reason === 'refused' ? 'missing_refused' : reason === 'too_new' ? 'missing_too_new' : 'missing_no_answer';
 }
 
 export async function loadMailProxy(route: MailProxyRoute): Promise<MailProxyOverview> {
