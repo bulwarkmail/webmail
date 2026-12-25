@@ -1,6 +1,7 @@
 import type { Email } from "@/lib/jmap/types";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { collectReferencedCids, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
+import { bodyTextState } from "@/lib/body-parts";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
@@ -27,9 +28,9 @@ interface ConversationPrintOptions extends Pick<MessagePrintSource, 'timeFormat'
 }
 
 function hasCompleteBody(email: Email): boolean {
-  const { bodyValues } = email;
-  return !!bodyValues && [email.htmlBody?.[0], email.textBody?.[0]].every(part =>
-    !part?.partId || (!!bodyValues[part.partId] && !bodyValues[part.partId].isTruncated));
+  if (!email.bodyValues) return false;
+  const { truncated, missing } = bodyTextState(email);
+  return !truncated && !missing;
 }
 
 async function inlineImages(html: string, email: Email, source: EmailBlobContext | null): Promise<string> {
