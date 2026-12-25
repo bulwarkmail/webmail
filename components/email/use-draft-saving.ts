@@ -594,7 +594,14 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
     // Only save if data has changed
     if (currentData === lastSavedDataRef.current) {
-      if (draftIdRef.current) savedVersionRef.current = versionAtStart;
+      if (draftIdRef.current) {
+        savedVersionRef.current = versionAtStart;
+        // A save that failed in between was undone: the server has this text.
+        if (saveFailedRef.current) {
+          saveFailedRef.current = false;
+          setSaveStatus('idle');
+        }
+      }
       return draftIdRef.current;
     }
 
