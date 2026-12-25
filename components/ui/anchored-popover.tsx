@@ -58,7 +58,8 @@ export function pointAnchorRect(x: number, y: number): PopoverAnchorRect | null 
   return { top: y, bottom: y + 4, left: x, right: x + 4, width: 4, height: 4 };
 }
 
-const PHONE_QUERY = "(max-width: 599px)";
+/** narrowerThan(PHONE_BELOW) of hooks/use-media-query: in rem, so it grows with the browser's text size as the layout does. */
+const PHONE_QUERY = "(width < 37.5rem)";
 const subscribePhoneViewport = (onChange: () => void) => {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
   const mql = window.matchMedia(PHONE_QUERY);
