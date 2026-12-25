@@ -12,14 +12,24 @@ import { useBottomControls } from "@/hooks/use-bottom-controls";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
 
+/** A form with unsaved changes, to open it again as it was. */
+export interface ContactGroupFormDraft {
+  name: string;
+  memberIds: string[];
+  /** The name and members it opened with. */
+  start: { name: string; members: string };
+}
+
 interface ContactGroupFormProps {
   group?: ContactCard | null;
   individuals: ContactCard[];
   currentMemberIds?: string[];
   onSave: (name: string, memberIds: string[]) => Promise<void>;
   onCancel: () => void;
-  /** Reports whether the form holds changes not yet saved. */
-  onDirtyChange?: (dirty: boolean) => void;
+  /** Opens the form with what a draft held instead of the group. */
+  restore?: ContactGroupFormDraft;
+  /** Reports what the form holds while it has changes not yet saved, else null. */
+  onDraftChange?: (draft: ContactGroupFormDraft | null) => void;
 }
 
 export function ContactGroupForm({
@@ -28,24 +38,30 @@ export function ContactGroupForm({
   currentMemberIds = [],
   onSave,
   onCancel,
-  onDirtyChange,
+  restore,
+  onDraftChange,
 }: ContactGroupFormProps) {
   const t = useTranslations("contacts");
   const isEditing = !!group;
 
   const [name, setName] = useState(
-    group ? getContactDisplayName(group) : ""
+    restore?.name ?? (group ? getContactDisplayName(group) : "")
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    new Set(currentMemberIds)
+    new Set(restore?.memberIds ?? currentMemberIds)
   );
   const [memberSearch, setMemberSearch] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [initial] = useState(() => ({ name, members: [...selectedIds].sort().join(",") }));
-  const dirty = name !== initial.name || [...selectedIds].sort().join(",") !== initial.members;
-  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  const members = [...selectedIds].sort().join(",");
+  const [start] = useState(() => restore?.start ?? { name, members });
+  const dirty = name !== start.name || members !== start.members;
+  const draft = useMemo<ContactGroupFormDraft | null>(
+    () => (dirty ? { name, memberIds: [...selectedIds], start } : null),
+    [dirty, name, selectedIds, start],
+  );
+  useEffect(() => { onDraftChange?.(draft); }, [draft, onDraftChange]);
   const footerRef = useBottomControls();
 
   const filteredIndividuals = useMemo(() => {
