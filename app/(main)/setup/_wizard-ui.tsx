@@ -3,11 +3,6 @@
 import { createContext, useContext, useId, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, AlertTriangle, AlertCircle } from '@/components/icons';
-import { SETUP_STEPS } from '@/lib/setup/steps';
-
-// The wizard follows the browser's language, like the login page; the
-// labels are setup.steps.<id>. The token comes before them and is no step.
-export const STEPS = SETUP_STEPS;
 
 export type SetupT = ReturnType<typeof useTranslations<'setup'>>;
 

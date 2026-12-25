@@ -94,7 +94,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledBuiltinThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -111,7 +110,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -125,7 +123,6 @@ export function ThemesPage() {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         defaultThemeId: themeId,
       },
@@ -136,7 +133,6 @@ export function ThemesPage() {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         ...patch,
       },

@@ -120,14 +120,6 @@ interface PreviewData {
   directoryUrl: string;
 }
 
-const RISKY_PERMISSIONS = new Set([
-  'mail:write',
-  'mail:delete',
-  'storage:write',
-  'network',
-  'admin',
-]);
-
 /** Whether this Bulwark can run a version, given what the directory says it needs. */
 function fits(v: { minAppVersion: string | null; maxAppVersion: string | null }): boolean {
   if (!isVersionSatisfied(CURRENT_APP_VERSION, v.minAppVersion)) return false;
@@ -769,7 +761,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
               <ul className="space-y-1.5">
                 {manifestPerms.map(perm => {
                   const text = permissionText.get(perm);
-                  const risky = text?.highRisk || RISKY_PERMISSIONS.has(perm) || HIGH_RISK_PERMISSIONS.has(perm);
+                  const risky = text?.highRisk || HIGH_RISK_PERMISSIONS.has(perm);
                   return (
                     <li
                       key={perm}

@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
 import { getPathPrefix } from '@/lib/browser-navigation';
-import { STEPS, CenteredCard } from './_wizard-ui';
+import { SETUP_STEPS } from '@/lib/setup/steps';
+import { CenteredCard } from './_wizard-ui';
 
 
 export function Header() {
@@ -16,7 +17,7 @@ export function ProgressBar({ stepIndex }: { stepIndex: number }) {
   const t = useTranslations('setup');
   return (
     <ol className="mt-5 grid grid-cols-3 gap-1.5 text-xs">
-      {STEPS.map((step, i) => (
+      {SETUP_STEPS.map((step, i) => (
         <li key={step.id} className="min-w-0" aria-current={i === stepIndex ? 'step' : undefined}>
           <div className={'h-1 rounded-full ' + (i < stepIndex ? 'bg-primary' : i === stepIndex ? 'bg-primary/60' : 'bg-muted')} />
           <div className={'mt-1.5 truncate ' + (i === stepIndex ? 'font-medium text-foreground' : 'text-muted-foreground')}>
@@ -57,10 +58,6 @@ export function CompletedScreen({ adminSignedIn }: { adminSignedIn: boolean }) {
 
 export function InsecureContextScreen({ onContinue }: { onContinue: () => void }) {
   const t = useTranslations('setup');
-  const httpsUrl =
-    typeof window !== 'undefined'
-      ? `https://${window.location.host}${window.location.pathname}${window.location.search}`
-      : '';
   return (
     <CenteredCard>
       <h1 className="flex items-start gap-2 text-xl font-semibold">
@@ -71,14 +68,12 @@ export function InsecureContextScreen({ onContinue }: { onContinue: () => void }
         {t('insecure.body')}
       </p>
       <div className="mt-6 space-y-2">
-        {httpsUrl && (
-          <a
-            href={httpsUrl}
-            className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
-          >
-            {t('insecure.try_https')}
-          </a>
-        )}
+        <a
+          href={`https://${window.location.host}${window.location.pathname}${window.location.search}`}
+          className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
+        >
+          {t('insecure.try_https')}
+        </a>
         <button
           type="button"
           onClick={onContinue}

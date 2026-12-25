@@ -12,6 +12,7 @@ import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
 import { generateUUID } from '@/lib/uuid';
+import { parseHttpUrl } from '@/lib/http-url';
 import { cn } from '@/lib/cn';
 import {
   DEFAULT_RELAY_BASE_URL,
@@ -84,16 +85,6 @@ const FEATURE_GATE_TEXT: Partial<Record<keyof FeatureGates, { label: string; des
 
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
-
-/** Mirrors the sanitizer's URL rule so the admin sees the drop before saving. */
-function isValidDefaultAppUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw.trim());
-    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !!parsed.host;
-  } catch {
-    return false;
-  }
-}
 
 export function PolicyPage() {
   const nav = useAdminNavText();
@@ -496,7 +487,7 @@ export function PolicyPage() {
 
             {defaultSidebarApps.map((app, index) => {
               const AppIcon = iconForName(app.icon);
-              const urlInvalid = app.url.trim().length > 0 && !isValidDefaultAppUrl(app.url);
+              const urlInvalid = app.url.trim().length > 0 && parseHttpUrl(app.url) === null;
               return (
                 <div key={app.id} className={cn(cardClass, 'space-y-2')}>
                   <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-12">

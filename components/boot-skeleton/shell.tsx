@@ -45,6 +45,10 @@ export interface PageSkeletonProps {
 /** Mountain View's content card on a desktop: the data-mv-card row of a page, inset 16px from the canvas. */
 export const MV_CARD_ROW = "desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background";
 
+export function railLabels(t: (key: string) => string): RailLabels {
+  return { mail: t("mail"), calendar: t("calendar"), contacts: t("contacts"), files: t("files"), settings: t("settings") };
+}
+
 const RAIL_BORDER = { borderRight: "1px solid rgba(128, 128, 128, 0.3)" } as const;
 const DIVIDER = { borderColor: "rgba(128, 128, 128, 0.3)" } as const;
 

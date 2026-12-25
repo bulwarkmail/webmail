@@ -86,7 +86,7 @@ export function useLoginLiteProbes(page: LoginShell & LoginTarget & LoginHandoff
   // With or without a server set up: a page that came here from the mail view
   // would otherwise keep that view's title ("Mail - Bulwark").
   useDocumentTitle(isAddAccountMode ? t("add_account_title") : t("sign_in"), { showAccount: false });
-  return { probeTarget, canRememberSession, showRememberMe, persistSession, persistProviderSession, liteOAuthByDomain, setLiteOAuthByDomain, liteOAuthFailed, setLiteOAuthFailed, liteDomain, liteAccount, liteSsoRequired, liteSsoOffered };
+  return { probeTarget, showRememberMe, persistSession, persistProviderSession, liteOAuthFailed, setLiteOAuthFailed, liteSsoRequired, liteSsoOffered };
 }
 
 export type LoginLiteProbes = ReturnType<typeof useLoginLiteProbes>;

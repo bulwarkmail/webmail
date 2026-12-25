@@ -77,9 +77,6 @@ import { TabsIntro } from "@/components/tour/tabs-intro";
 import { RailUnfoldButton } from "@/components/layout/navigation-rail/rail-fold";
 import { isDocumentRTL } from "@/i18n/direction";
 
-// Pro runs wherever the desktop layout does, the compact one included.
-const DESKTOP_MIN_WIDTH = PHONE_BELOW;
-
 /** How long leaving the shell waits for the open composers to save. */
 const LEAVE_FLUSH_MS = 5000;
 
@@ -276,13 +273,13 @@ export default function ProHome() {
       // The flags come from a store that a standard page may have left behind
       // from before the window widened: arriving here from there is no reason
       // to go straight back. The window itself says.
-      if (window.matchMedia(atLeast(DESKTOP_MIN_WIDTH)).matches) return;
+      if (window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
       // A narrower window (snapped to half a screen, say) is no reason to
       // reload: compose tabs live in memory, and they come back when the window
       // widens again. The one in front goes along to the standard composer.
       leave(() => {
         // Wide again meanwhile: nothing to leave for.
-        if (window.matchMedia(atLeast(DESKTOP_MIN_WIDTH)).matches) return;
+        if (window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
         if (kind === 'compose' && focusedId) handOffComposeTab(focusedId);
         else if (surface === '/' && kind !== 'mail' && focusedId) {
           const { selectedMailbox: folder, selectedEmail: open } = useEmailStore.getState();

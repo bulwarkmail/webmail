@@ -64,5 +64,5 @@ export function useLoginSsoTriggers(page: LoginTarget & LoginConfig & LoginServe
     if (!claimAutoSsoAttempt()) return;
     void startLiteOAuthRef.current(probeTarget);
   });
-  return { ssoForAccount, setSsoForAccount, handleOAuthLoginRef, ssoRequested, ssoRequestTriggered, startLiteOAuthRef, liteHintSsoTriggered };
+  return { setSsoForAccount, handleOAuthLoginRef, startLiteOAuthRef };
 }

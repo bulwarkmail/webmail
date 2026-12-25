@@ -35,9 +35,6 @@ import { rollbackVersion, withdrawnNote } from './marketplace';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import type { Translate } from '@/lib/admin/extension-grants';
 
-/** A setting of the plugin's `configSchema`: the same fields as its user settings (lib/plugin-setting-fields.ts). */
-export type ConfigField = PluginField;
-
 /** A plugin or theme as /api/admin/plugins and /api/admin/themes list it. */
 export interface ExtensionEntry {
   id: string;
@@ -67,7 +64,7 @@ export interface ExtensionEntry {
   previousWithdrawn?: Record<string, { reason: string | null } | 'unknown'>;
   /** Loaded from the dev plugins directory rather than installed. */
   dev?: boolean;
-  configSchema?: Record<string, ConfigField>;
+  configSchema?: Record<string, PluginField>;
   /** The plugin's own translations, for the labels of its settings. */
   locales?: Record<string, Record<string, string>>;
   /** Plugins: the accounts it lets users connect (manifest credentials). */

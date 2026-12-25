@@ -337,8 +337,11 @@ async function cachedDocument(url) {
  * belong in the new build's cache, not in its own.
  */
 function shellCacheFor(response) {
-  const build = response.headers.get("x-bulwark-build") || "";
-  return /^[\w.-]{1,80}$/.test(build) ? SHELL_CACHE_PREFIX + build : SHELL_CACHE;
+  return shellCacheOf(response.headers.get("x-bulwark-build"));
+}
+
+function shellCacheOf(build) {
+  return typeof build === "string" && /^[\w.-]{1,80}$/.test(build) ? SHELL_CACHE_PREFIX + build : SHELL_CACHE;
 }
 
 async function respondWithDocument(request) {
@@ -407,8 +410,7 @@ function offlineRoute(request) {
  */
 async function precacheShell(urls, buildId) {
   if (!Array.isArray(urls) || urls.length === 0) return;
-  const name = typeof buildId === "string" && /^[\w.-]{1,80}$/.test(buildId) ? SHELL_CACHE_PREFIX + buildId : SHELL_CACHE;
-  const cache = await caches.open(name);
+  const cache = await caches.open(shellCacheOf(buildId));
   const wanted = urls.filter((u) => typeof u === "string");
   for (let i = 0; i < wanted.length; i += 8) {
     await Promise.all(wanted.slice(i, i + 8).map(async (u) => {
@@ -817,13 +819,8 @@ self.addEventListener("message", (event) => {
   }
 
   if (data.type === "focus-existing-mailto-client") {
-    event.waitUntil(focusExistingWindowClient(event.source && event.source.id, true));
-    return;
+    event.waitUntil(focusExistingWindowClient(event.source && event.source.id));
   }
-
-  if (data.type !== "focus-existing-client") return;
-
-  event.waitUntil(focusExistingWindowClient(event.source && event.source.id));
 });
 
 async function handlePush(event) {
@@ -1682,13 +1679,15 @@ async function handleNotificationClick(event) {
   }
 }
 
+/** Sorts windows with the one in front first. */
+const frontRank = (client) => (client.focused ? 0 : client.visibilityState === "visible" ? 1 : 2);
+
 /**
  * The windows a click may take over, the one in front first. Not a frame inside
  * a page, and not a pop-out or a protocol page: navigating one of those would
  * lose what it shows and leave the message in a window without the app around it.
  */
 function windowsForClick(allClients) {
-  const score = (client) => (client.focused ? 0 : client.visibilityState === "visible" ? 1 : 2);
   return allClients
     .filter((client) => {
       if (client.frameType && client.frameType !== "top-level") return false;
@@ -1698,11 +1697,11 @@ function windowsForClick(allClients) {
         return true;
       }
     })
-    .sort((a, b) => score(a) - score(b));
+    .sort((a, b) => frontRank(a) - frontRank(b));
 }
 
-async function focusExistingWindowClient(sourceClientId, requireMailtoReady) {
-  const entry = await findReusableWindowClientEntry(sourceClientId, requireMailtoReady);
+async function focusExistingWindowClient(sourceClientId) {
+  const entry = await findReusableWindowClientEntry(sourceClientId);
   const client = entry && entry.client;
   if (client && "focus" in client) {
     return client.focus();
@@ -1710,7 +1709,7 @@ async function focusExistingWindowClient(sourceClientId, requireMailtoReady) {
 }
 
 async function handleMailtoFocusNotificationClick() {
-  const entry = await findReusableWindowClientEntry(null, true);
+  const entry = await findReusableWindowClientEntry(null);
   const client = entry && entry.client;
   if (client && "focus" in client) {
     try {
@@ -1728,7 +1727,7 @@ async function handleMailtoFocusNotificationClick() {
 async function handleOpenMailtoInClient(event) {
   const data = event.data || {};
   const responsePort = event.ports && event.ports[0];
-  const entry = await findReusableWindowClientEntry(event.source && event.source.id, true);
+  const entry = await findReusableWindowClientEntry(event.source && event.source.id);
   const client = entry && entry.client;
   const state = entry && entry.state;
 
@@ -1771,7 +1770,7 @@ async function showMailtoFocusNotification(state) {
   }
 }
 
-async function findReusableWindowClientEntry(sourceClientId, requireMailtoReady) {
+async function findReusableWindowClientEntry(sourceClientId) {
   const scopedPath = BASE_PATH ? `${BASE_PATH}/` : "/";
   const allClients = await self.clients.matchAll({
     type: "window",
@@ -1782,7 +1781,7 @@ async function findReusableWindowClientEntry(sourceClientId, requireMailtoReady)
   for (const client of allClients) {
     if (client.id === sourceClientId) continue;
     const state = MAILTO_CLIENTS.get(client.id);
-    if (requireMailtoReady && !state) continue;
+    if (!state) continue;
 
     try {
       const url = new URL(client.url);
@@ -1823,8 +1822,6 @@ function isMailSectionPath(path) {
 }
 
 function getReusableClientScore(state) {
-  if (!state) return 4;
-
   const isMailSection = isMailSectionPath(state.path);
   if (state.standalone && isMailSection) return 0;
   if (isMailSection) return 1;
@@ -1901,14 +1898,6 @@ const ACTION_ROUTE_DEADLINE_MS = 4_500;
 
 const OUTBOX_SYNC_TAG = "bulwark-outbox";
 
-function notificationActionPrefsKey() {
-  return `${self.location.origin}${BASE_PATH}/__push-state/actions`;
-}
-
-function pendingReplyKey() {
-  return `${self.location.origin}${BASE_PATH}/__push-state/pending-reply`;
-}
-
 function clientLoginsKey() {
   return `${self.location.origin}${BASE_PATH}/__push-state/client-logins`;
 }
@@ -1952,7 +1941,7 @@ async function readNotificationActionPrefs() {
   let stored = null;
   try {
     const cache = await caches.open(PUSH_STATE_CACHE);
-    const res = await cache.match(notificationActionPrefsKey());
+    const res = await cache.match(`${self.location.origin}${BASE_PATH}/__push-state/actions`);
     stored = res ? await res.json() : null;
   } catch (_) {
     stored = null;
@@ -2057,10 +2046,9 @@ function askClient(client, message, takeMs) {
 
 /** The first open tab that takes the action, the one in front first. */
 async function askOpenClients(message, allClients) {
-  const score = (client) => (client.focused ? 0 : client.visibilityState === "visible" ? 1 : 2);
   const ordered = allClients
     .filter((client) => !client.frameType || client.frameType === "top-level")
-    .sort((a, b) => score(a) - score(b));
+    .sort((a, b) => frontRank(a) - frontRank(b));
   const held = await readClientLogins();
   const holdsLogin = (client) => Array.isArray(held[client.id]) && held[client.id].includes(message.login);
   const giveUpAt = Date.now() + CLIENTS_TAKE_TOTAL_MS;
@@ -2087,7 +2075,7 @@ async function keepPendingReply(emailId, text, login) {
   try {
     const cache = await caches.open(PUSH_STATE_CACHE);
     await cache.put(
-      pendingReplyKey(),
+      `${self.location.origin}${BASE_PATH}/__push-state/pending-reply`,
       new Response(JSON.stringify({ emailId, text, login: typeof login === "string" ? login : undefined, at: Date.now() }), {
         headers: { "Content-Type": "application/json" },
       }),
