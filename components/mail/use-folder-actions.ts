@@ -60,14 +60,20 @@ export function useFolderActions({
   const folderOf = (mailboxId: string, fromFolderList: boolean) =>
     (fromFolderList ? emailStore.getState().mailboxes : mailboxes).find((mb) => mb.id === mailboxId);
 
+  /** The mail on screen is another login's than the one the folder list belongs to. */
+  const isOtherLoginShown = () => {
+    const { viewingAccountId } = emailStore.getState();
+    return !!viewingAccountId && viewingAccountId !== useAuthStore.getState().activeAccountId;
+  };
+
   /**
    * Before a change from the folder list's menu, which is the active login's: with
    * another login's folder open, the store would look the id up in that login's folders,
    * where the same id is another folder.
    */
   const toActiveLogin = (mailboxId?: string) => {
-    const { viewingAccountId, mailboxes: own } = emailStore.getState();
-    if (!viewingAccountId || viewingAccountId === useAuthStore.getState().activeAccountId) return;
+    const { mailboxes: own } = emailStore.getState();
+    if (!isOtherLoginShown()) return;
     const target = mailboxId ?? own.find((mb) => mb.role === 'inbox' && !mb.isShared)?.id;
     if (target) void openFolder(target).catch(() => {}); // the list says what went wrong
   };
@@ -183,7 +189,8 @@ export function useFolderActions({
     // "Empty Trash", with how many messages go (p2-14); any other folder
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
-    const onScreen = showsPlain(mailboxId);
+    // The other login's folder can have the same id, and another number of messages.
+    const onScreen = showsPlain(mailboxId) && !(fromFolderList && isOtherLoginShown());
     const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
     const storeState = emailStore.getState();
     const emptyCount = Math.max(
@@ -191,7 +198,7 @@ export function useFolderActions({
       onScreen ? storeState.totalEmails : 0,
       onScreen ? storeState.emails.length : 0,
     );
-    const opened = !fromFolderList || bringUp(mailboxId, onScreen && !storeState.viewingAccountId);
+    const opened = !fromFolderList || bringUp(mailboxId, onScreen);
     const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
     if (!isFullCatalogReady()) await waitForFullCatalog();
     // Another folder was opened meanwhile: the question went with this one.

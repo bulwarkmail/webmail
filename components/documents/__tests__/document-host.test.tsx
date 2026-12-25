@@ -278,6 +278,22 @@ describe('closing with something unsaved', () => {
     expect([store().documents, store().question]).toEqual([[], null]);
   });
 
+  it('lets go of the question about a document that is closed another way, so others can still close', async () => {
+    const minutes: OpenableDocument = { ...report, id: 'f2', name: 'minutes.docx' };
+    await open();
+    await open(minutes);
+    const stop = [report, minutes].map((doc) => registerDocumentHandle(documentKey(doc), { save: async () => 'failed', focus: () => {} }));
+    let first!: Promise<boolean>;
+    await act(async () => { first = requestCloseDocument(documentKey(report)); });
+    expect(store().question?.key).toBe(documentKey(report));
+    await act(async () => { store().close(documentKey(report)); });
+    await expect(first).resolves.toBe(true);
+    await act(async () => { void requestCloseDocument(documentKey(minutes)); });
+    expect(store().question?.key).toBe(documentKey(minutes));
+    await act(async () => { store().question!.answer(false); });
+    stop.forEach((off) => off());
+  });
+
   it('asks nothing for one nobody touched, or that is read-only', async () => {
     await open();
     expect(await requestCloseDocument(documentKey(report))).toBe(true);

@@ -29,6 +29,8 @@ export interface InlineNameFieldProps {
   selectBaseName?: boolean;
   /** Fixed text after the field (a file's extension). `onSave` gets the name without it. */
   suffix?: string;
+  /** False: a click elsewhere, or its list going away, cancels instead of saving. For a name that sets more off than itself. */
+  saveElsewhere?: boolean;
   /** Drawn before the field, as in the row it stands for. Not on phones, where the field needs the room. */
   icon?: ReactNode;
   /** Where the row's icon starts, as a CSS length: lines the field up with the list. Not on phones. */
@@ -50,7 +52,7 @@ export interface InlineNameFieldProps {
  * ```
  */
 export function InlineNameField({
-  label, defaultValue = "", placeholder, validate, onSave, onClose, selectBaseName = false, suffix = "",
+  label, defaultValue = "", placeholder, validate, onSave, onClose, selectBaseName = false, suffix = "", saveElsewhere = true,
   icon, indent, returnFocusTo, className, testId,
 }: InlineNameFieldProps) {
   const t = useTranslations("confirm_dialog");
@@ -69,9 +71,11 @@ export function InlineNameField({
   const invalid = name && !unchanged ? validate?.(name + suffix) ?? null : null;
   const error = invalid ?? (refused?.name === name ? refused.reason : null);
 
+  const closed = useRef(false);
   const close = () => {
-    if (done.current) return;
     done.current = true;
+    if (closed.current) return;
+    closed.current = true;
     onClose();
   };
   const save = async () => {
@@ -100,7 +104,7 @@ export function InlineNameField({
   // Its list went away with the field in it (a drawer closed by a press outside): that is
   // a click elsewhere too, so the name typed is not lost.
   const leave = () => {
-    if (busy.current || done.current || !name || unchanged || invalid || refused?.name === name) return;
+    if (!saveElsewhere || busy.current || done.current || !name || unchanged || invalid || refused?.name === name) return;
     done.current = true;
     void Promise.resolve(onSave(name)).then((reason) => { if (reason) toast.error(reason); });
   };
@@ -124,6 +128,9 @@ export function InlineNameField({
     return () => {
       mounted.current = false;
       ref.current.leave();
+      // Whoever asked for the name has to know that nobody types it any more. A tick later,
+      // as the field may only be drawn again.
+      setTimeout(() => { if (!mounted.current && !busy.current) ref.current.close(); }, 0);
       requestAnimationFrame(() => {
         const active = document.activeElement;
         if (active && active !== document.body) return;
@@ -172,7 +179,7 @@ export function InlineNameField({
     // Another window or tab came to the front: the field is still the one in use.
     if (!document.hasFocus()) return;
     if (busy.current) return;
-    if (invalid) close();
+    if (invalid || !saveElsewhere) close();
     // Refused as it is: it stays to be corrected instead of being sent again.
     else if (refused?.name !== name) void save();
   };

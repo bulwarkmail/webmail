@@ -131,6 +131,8 @@ export interface AskInPlace {
   place: (at: string, children: ReactNode, className?: string) => ReactNode;
   /** The `at` that asks right now, or null. */
   askingAt: string | null;
+  /** Answers no to what is asked right now. */
+  dismiss: () => void;
   /** Render it once: the dialog that asks when no `place()` for the question is on the page. */
   fallback: ReactNode;
 }
@@ -203,6 +205,7 @@ export function useAskInPlace(): AskInPlace {
     confirm,
     place,
     askingAt: request?.at ?? null,
+    dismiss: close,
     fallback: (
       <ConfirmDialog
         isOpen={unplaced && request !== null}

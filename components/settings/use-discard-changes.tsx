@@ -13,6 +13,22 @@ export const DIALOG_FOOTER_QUESTION = "-mx-6 -mb-6 w-[calc(100%+3rem)] rounded-b
 
 type RowQuestion = Pick<ConfirmOptions, "message" | "confirmText" | "cancelText" | "variant"> & { title?: string };
 
+/** The question while its row is on the page. The form can go with it (saved with Enter): that answers no. */
+function AskedInRow({ question, onAnswer, className }: { question: RowQuestion; onAnswer: (yes: boolean) => void; className?: string }) {
+  const shown = useRef(false);
+  const latest = useRef(onAnswer);
+  useLayoutEffect(() => { latest.current = onAnswer; });
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      // A tick later, as it may only be drawn again.
+      setTimeout(() => { if (!shown.current) latest.current(false); }, 0);
+    };
+  }, []);
+  return <InlineQuestion {...question} onAnswer={onAnswer} className={className} />;
+}
+
 /**
  * The questions of an editor, asked in its button row: closing it with unsaved input
  * (R5) asks Keep editing / Discard there, and `askInRow` asks what else has to be
@@ -96,7 +112,7 @@ export function useDiscardChanges(draft?: unknown) {
     <>
       {/* Hidden, not removed: what is chosen in the row stays. */}
       <div ref={rowRef} className={request ? "hidden" : "contents"}>{buttons}</div>
-      {request && <InlineQuestion {...request} onAnswer={settle} className={className} />}
+      {request && <AskedInRow question={request} onAnswer={settle} className={className} />}
     </>
   );
 

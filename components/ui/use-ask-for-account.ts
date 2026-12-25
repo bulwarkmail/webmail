@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useAskInPlace, type AskInPlace, type AskInPlaceOptions } from "@/components/ui/ask-in-place";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -17,7 +17,9 @@ export const ASKING_ROW = "border-b border-border last:border-b-0";
  */
 export function useAskForAccount(): AskInPlace {
   const account = useAuthStore((s) => s.activeAccountId) ?? "";
-  const { confirm: ask, place, askingAt, fallback } = useAskInPlace();
+  const { confirm: ask, place, askingAt, dismiss, fallback } = useAskInPlace();
+  // Also where the dialog asks, which no row takes along.
+  useEffect(() => dismiss, [account, dismiss]);
 
   const confirm = useCallback(async (input: AskInPlaceOptions | (() => AskInPlaceOptions)) => {
     const ok = await ask(() => {
@@ -30,6 +32,7 @@ export function useAskForAccount(): AskInPlace {
   return {
     confirm,
     place: (at, children, className) => place(`${account}|${at}`, children, className),
+    dismiss,
     askingAt: askingAt?.startsWith(`${account}|`) ? askingAt.slice(account.length + 1) : null,
     fallback,
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAskInPlace, type AskInPlace } from "@/components/ui/ask-in-place";
 import type { Email } from "@/lib/jmap/types";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
@@ -57,7 +57,7 @@ export const useMailAsk = () => useContext(MailAskContext);
  */
 export function useMailAskOwner(): { ask: MailAsk; fallback: ReactNode } {
   const emailStore = useEmailStoreApi();
-  const { confirm: open, place, askingAt: openAt, fallback } = useAskInPlace();
+  const { confirm: open, place, askingAt: openAt, dismiss, fallback } = useAskInPlace();
   const [asked, setAsked] = useState({ round: 0, login: "" });
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
@@ -67,7 +67,11 @@ export function useMailAskOwner(): { ask: MailAsk; fallback: ReactNode } {
     setAsked((before) => ({ round: before.round + 1, login }));
     return (await open(options)) && loginNow() === login;
   }, [open, emailStore]);
-  const askingAt = asked.login === loginKey(activeAccountId, viewingAccountId) ? openAt : null;
+  const login = loginKey(activeAccountId, viewingAccountId);
+  const askingAt = asked.login === login ? openAt : null;
+  // Also where the dialog asks, which no row takes along.
+  const askedFor = asked.login;
+  useEffect(() => { if (openAt !== null && askedFor !== login) dismiss(); }, [openAt, askedFor, login, dismiss]);
   // `place` is new on every render, but draws something else only once a question comes or goes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ask = useMemo<MailAsk>(() => ({ confirm, place: openAt === null || askingAt ? place : (_at, row) => row, askingAt }), [confirm, openAt, askingAt, asked]);

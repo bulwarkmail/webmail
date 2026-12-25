@@ -77,6 +77,23 @@ describe('a name typed in its list', () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
+  it('cancels on a click elsewhere where only Enter may save', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const onSave = vi.fn();
+    render(<List onSave={onSave} saveElsewhere={false} />);
+    type('Invoices');
+    clickElsewhere();
+    expect(await screen.findByText('closed')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('tells whoever asked for the name when its list goes away', async () => {
+    const onClose = vi.fn();
+    const { rerender } = render(<InlineNameField label="New folder in Archive" onSave={() => {}} onClose={onClose} />);
+    rerender(<p>another page</p>);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
   it('saves the name when its list goes away with it', () => {
     const onSave = vi.fn();
     const { unmount } = render(<List onSave={onSave} />);

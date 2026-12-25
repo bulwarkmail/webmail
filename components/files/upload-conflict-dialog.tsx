@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { ConflictAnswer, UploadConflict, UploadConflictChoice } from "@/lib/files-upload-conflicts";
+import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { useFileStore } from "@/stores/file-store";
 
 export interface UploadConflictQuestion {
@@ -25,15 +26,17 @@ export interface UploadConflictQuestion {
 export function UploadConflictFallback({ question }: { question: UploadConflictQuestion | null }) {
   const currentParentId = useFileStore((s) => s.currentParentId);
   const login = useFileStore((s) => s.currentAccountId);
+  // Behind another tab the list is still there, and nobody sees it ask.
+  const inFront = useIsTabInFront();
   const [unplaced, setUnplaced] = useState<UploadConflictQuestion | null>(null);
   useEffect(() => {
     if (!question) {
       setUnplaced(null);
       return;
     }
-    const frame = requestAnimationFrame(() => setUnplaced(question.placed.current ? null : question));
+    const frame = requestAnimationFrame(() => setUnplaced(question.placed.current && inFront ? null : question));
     return () => cancelAnimationFrame(frame);
-  }, [question, currentParentId, login]);
+  }, [question, currentParentId, login, inFront]);
   return <UploadConflictDialog question={unplaced === question ? question : null} />;
 }
 

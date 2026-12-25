@@ -43,6 +43,7 @@ import { offerToTurnOnPlugins, turnOnNote, type TurnOnOutcome } from './turn-on-
 import { pluginTypeLabel } from './plugin-type-label';
 import { connectedAccountsNote, type ExtensionEntry } from './extension-detail';
 import { useExtensionAsk } from './use-extension-ask';
+import { useRowAsk } from '@/components/ui/ask-in-place';
 import { useLatestRequest } from '@/hooks/use-latest-request';
 import { scrollBehavior } from '@/lib/reduced-motion';
 import { ChangelogBadges, ChangelogEntries, ChangelogNotes, type ChangelogFlags } from '@/components/admin/changelog';
@@ -141,6 +142,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   const back = { href: adminPath('marketplace'), label: nav.page('marketplace') };
   const { askAt, place, askingAt, dialogs } = useExtensionAsk();
   const pageRef = useRef<HTMLDivElement>(null);
+  useRowAsk({ place, askingAt }, (at) => pageRef.current?.querySelector<HTMLElement>(`[data-version-row="${CSS.escape(at)}"] button:not(:disabled)`));
 
   const [data, setData] = useState<PreviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -652,7 +654,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                   const key = `install:${v.version}`;
                   return (
                     <Fragment key={v.version}>
-                    <tr className={cn(isPreview && 'bg-muted/40', askingAt === versionPlace(v.version) && 'hidden')}>
+                    <tr data-version-row={versionPlace(v.version)} className={cn(isPreview && 'bg-muted/40', askingAt === versionPlace(v.version) && 'hidden')}>
                       <td className={tdClass}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <code className="font-mono text-xs text-foreground">v{v.version}</code>
@@ -717,7 +719,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                 })}
                 {extraHistory.map((h) => (
                   <Fragment key={`kept-${h.version}`}>
-                  <tr className={askingAt === versionPlace(h.version) ? 'hidden' : undefined}>
+                  <tr data-version-row={versionPlace(h.version)} className={askingAt === versionPlace(h.version) ? 'hidden' : undefined}>
                     <td className={tdClass}>
                       <code className="font-mono text-xs text-foreground">v{h.version}</code>
                       <p className="mt-0.5 text-xs text-muted-foreground">{t('no_longer_listed')}</p>

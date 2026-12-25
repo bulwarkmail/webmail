@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -166,6 +166,18 @@ describe('Sidebar favourite folders (#1965)', () => {
     fireEvent.click(screen.getByTestId('mailbox-reset-favorite-name'));
     expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
     expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});
+  });
+
+  it('never gives a name typed for one account to the folder with that id in another', async () => {
+    useSettingsStore.setState({ favoriteFolders: { 'a@h': ['inbox'], 'b@h': ['inbox'] }, favoriteFolderNames: {} } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    fireEvent.contextMenu(favoriteRow('inbox'));
+    fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
+    const favorites = within(screen.getByTestId('section-favorites'));
+    fireEvent.change(favorites.getByRole('textbox'), { target: { value: 'Mine' } });
+    act(() => { useAuthStore.setState({ activeAccountId: 'b@h' } as never); });
+    expect(favorites.queryByRole('textbox')).toBeNull();
+    expect(useSettingsStore.getState().favoriteFolderNames).not.toHaveProperty('b@h');
   });
 
   it('forgets the own name when the folder stops being a favourite', () => {

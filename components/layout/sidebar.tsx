@@ -247,11 +247,11 @@ function SidebarImpl({
     savedSearchMenu.closeContextMenu();
     if (!search) return;
     unfoldRail();
-    if (action === "rename") setShortcutNaming({ kind: "search", id: search.id });
+    if (action === "rename") setShortcutNaming({ kind: "search", id: search.id, login: activeAccountId });
     else onDeleteSavedSearch?.(search, savedSearchPlace(search.id));
   };
   // A favourite or a saved search being renamed: a name of the user's own, no folder's.
-  const [shortcutNaming, setShortcutNaming] = useState<{ kind: "favorite" | "search"; id: string } | null>(null);
+  const [shortcutNaming, setShortcutNaming] = useState<{ kind: "favorite" | "search"; id: string; login: string | null } | null>(null);
   const stopShortcutNaming = () => setShortcutNaming(null);
   const {
     isDrawer, sidebarCollapsed, toggleSidebarCollapsed, railHovered, setRailHovered, railFocused,
@@ -747,7 +747,7 @@ function SidebarImpl({
     },
     rename: (mailboxId: string) => {
       unfoldRail();
-      setShortcutNaming({ kind: 'favorite', id: mailboxId });
+      setShortcutNaming({ kind: 'favorite', id: mailboxId, login: activeAccountId });
     },
     hasOwnName: (mailboxId: string) => !!favoriteFolderName(favoriteFolderNames, activeAccountId, mailboxId),
     resetName: (mailboxId: string) => {
@@ -766,6 +766,8 @@ function SidebarImpl({
     // Its own name again: the favourite shows the folder's name.
     updateSetting('favoriteFolderNames', renameFavoriteFolder(current, activeAccountId, node.id, name === folderLabel(node) ? '' : name));
   };
+  // The same id is another folder in the next login.
+  const namedShortcut = shortcutNaming?.login === activeAccountId ? shortcutNaming : null;
   const favoriteLabel = (node: MailboxNode) => favoriteFolderName(favoriteFolderNames, activeAccountId, node.id) ?? folderLabel(node);
 
   const { notificationActions } = useMailboxNotificationActions();
@@ -1035,7 +1037,7 @@ function SidebarImpl({
               <div key={id} data-testid="favorite-folder" data-favorite-id={id}>
                 {renderScheduledRow(scheduledRows, `favorite:${id}`, { favorite: true })}
               </div>
-            ) : shortcutNaming?.kind === "favorite" && shortcutNaming.id === id && !isCollapsed ? (
+            ) : namedShortcut?.kind === "favorite" && namedShortcut.id === id && !isCollapsed ? (
               <InlineNameField
                 key={node.id}
                 label={tMenu("prompt_rename_favorite")}
@@ -1275,7 +1277,7 @@ function SidebarImpl({
         {!!savedSearches?.length && (
           <section aria-label={tSaved("title")}>
             {!isCollapsed && <h2 className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{tSaved("title")}</h2>}
-            {savedSearches.map((search) => shortcutNaming?.kind === "search" && shortcutNaming.id === search.id && !isCollapsed ? (
+            {savedSearches.map((search) => namedShortcut?.kind === "search" && namedShortcut.id === search.id && !isCollapsed ? (
               <InlineNameField
                 key={search.id}
                 label={tSaved("rename")}

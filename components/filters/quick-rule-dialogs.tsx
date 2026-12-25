@@ -10,11 +10,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { AnchoredPopover, useIsPhoneViewport } from "@/components/ui/anchored-popover";
 import { InlineNameField } from "@/components/ui/inline-name-field";
 import { Folder } from "@/components/icons";
+import { folderNameTaken } from "@/components/layout/sidebar/folder-naming";
 import { useQuickRuleText } from "@/components/email/rules-menu";
 import { useQuickRuleStore } from "@/stores/quick-rule-store";
 import { readAccountFilters } from "@/lib/filters/account-filters";
 import { forwardsAround, inRunOrder } from "@/lib/filters/forward-limit";
-import { createFolderAndRunPreset, saveEditorRule } from "@/lib/filters/quick-rule-flow";
+import { createFolderAndRunPreset, createPresetFolder, runPresetInFolder, saveEditorRule } from "@/lib/filters/quick-rule-flow";
 import { supportsPeriods } from "@/lib/sieve/period";
 import { supportsRegex } from "@/lib/sieve/regex";
 
@@ -105,9 +106,15 @@ export function QuickRuleDialogs() {
           <InlineNameField
             label={tFolderTitle("new_folder_title")}
             placeholder={tFolderMenu("placeholder_folder_name")}
-            onSave={(name) => {
-              closeNewFolder();
-              void createFolderAndRunPreset(newFolder, name, text);
+            // Saving makes the folder and runs the rule: only Enter does that.
+            saveElsewhere={false}
+            validate={(name) => (folderNameTaken(name, { kind: "create", accountId: newFolder.target.shared ? newFolder.target.accountId : undefined }, newFolder.target.mailboxes)
+              ? tFolderMenu("name_taken") : null)}
+            onSave={async (name) => {
+              const made = await createPresetFolder(newFolder, name, text);
+              if (typeof made === "string") return made;
+              if (made) void runPresetInFolder(newFolder, made, text);
+              return null;
             }}
             onClose={closeNewFolder}
             icon={<Folder className="size-4 text-foreground/80" />}

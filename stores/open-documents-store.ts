@@ -39,7 +39,7 @@ interface OpenDocumentsState {
   detach: (pane: HTMLElement) => void;
 }
 
-export const useOpenDocumentsStore = create<OpenDocumentsState>()((set) => ({
+export const useOpenDocumentsStore = create<OpenDocumentsState>()((set, get) => ({
   documents: [],
   question: null,
 
@@ -53,7 +53,12 @@ export const useOpenDocumentsStore = create<OpenDocumentsState>()((set) => ({
       return { documents: [...s.documents, { key, doc, place, closeOnBack, pane: null }] };
     }),
 
-  close: (key) => set((s) => ({ documents: s.documents.filter((entry) => entry.key !== key) })),
+  close: (key) => {
+    // The question about it goes with it. Left open, every later close would wait for it.
+    const { question } = get();
+    set((s) => ({ documents: s.documents.filter((entry) => entry.key !== key) }));
+    if (question?.key === key) question.answer(true);
+  },
 
   attach: (key, pane) => set((s) => ({ documents: s.documents.map((entry) => (entry.key === key && entry.pane !== pane ? { ...entry, pane } : entry)) })),
 
