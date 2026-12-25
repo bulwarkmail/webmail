@@ -17,6 +17,8 @@ import { promisify, withDb } from '@/lib/idb';
  * which is why those ask for a new key and file (`rekey`).
  */
 
+import { bytesToArrayBuffer } from '@/lib/decoded-attachment';
+
 import { randomHex, toHex } from '@/lib/hex';
 import { deleteDatabase } from '@/lib/idb';
 
@@ -80,10 +82,6 @@ async function wrapKey(db: IDBDatabase): Promise<CryptoKey> {
   return key;
 }
 
-function asBuffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-}
-
 export function newStoreFileName(): string {
   return `/a${randomHex(8)}.db`;
 }
@@ -132,7 +130,7 @@ export async function openAccountKey(account: string, layers: readonly WrapLayer
         if (!layer) throw new StoreKeyLayerMissingError(name);
         data = await layer.unwrap(data);
       }
-      const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: asBuffer(found.iv) }, wrapping, asBuffer(data)));
+      const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytesToArrayBuffer(found.iv) }, wrapping, bytesToArrayBuffer(data)));
       const keyHex = toHex(raw);
       raw.fill(0);
       if (sameLayers(found.layers, layers)) return { keyHex, record: found, fresh: false };

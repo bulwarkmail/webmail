@@ -9,7 +9,7 @@ import type { EmailBlobContext } from "@/stores/email/types";
 import type { AttachmentInfo, AttachmentPreview } from "@/lib/plugin-types";
 import { attachmentDownloadFilename, attachmentsBundleFilename, DEFAULT_ATTACHMENT_TEMPLATE, renamedAttachmentFilename } from "@/lib/download-filename";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
+import { bytesToArrayBuffer, getAttachmentContentBytes } from "@/lib/decoded-attachment";
 import { inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
 import { openPreviewInNewWindow } from "@/lib/standalone-display";
 import { downloadAllowed, saveBlobAs } from "@/lib/download-guard";
@@ -25,6 +25,13 @@ import type { InAppBlob } from "@/components/email/in-app-blob-preview";
 function attachmentCopyName(attachment: EffectiveAttachment): string {
   if (attachment.renamed && attachment.name) return renamedAttachmentFilename(attachment.name);
   return getAttachmentDisplayName(attachment.name, attachment.type);
+}
+
+/** The bytes of a part decoded in the browser: from winmail.dat, or of a decrypted or attached message; null when it has none. */
+function decodedBytes(attachment: EffectiveAttachment): Uint8Array | null {
+  if (attachment.tnefData) return attachment.tnefData;
+  const bytes = attachment.decryptedAttachment ? getAttachmentContentBytes(attachment.decryptedAttachment) : null;
+  return bytes?.byteLength ? bytes : null;
 }
 
 /** What plugins hear about an attachment. */
@@ -119,44 +126,11 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       return;
     }
 
-    // Handle TNEF-extracted attachments
-    if (attachment.tnefData) {
-      const buffer = attachment.tnefData.buffer.slice(
-        attachment.tnefData.byteOffset,
-        attachment.tnefData.byteOffset + attachment.tnefData.byteLength,
-      ) as ArrayBuffer;
-      // The MIME tag inside winmail.dat is free text: the Blob gets the
-      // inline-safe list's own type or octet-stream, never the tag itself.
-      const blob = new Blob([buffer], { type: inertBlobType(attachment.type) });
-
-      if (opensPreview) {
-        const objectUrl = URL.createObjectURL(blob);
-        const transformed = await emailHooks.onAttachmentPreview.transform({ previewUrl: objectUrl } as AttachmentPreview, info);
-        const previewUrl = transformed.previewUrl || objectUrl;
-        if (!openPreviewInNewWindow(previewUrl, email, previewUrl === objectUrl ? blob : undefined)) {
-          showInApp({ name: attachment.name || downloadName, downloadName, blob, contentType: blob.type });
-        }
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-      } else if (downloadAllowed('attachment', email)) {
-        emailHooks.onAttachmentDownload.emit(info);
-        // A download gets an object URL of its own (lib/download-guard.ts).
-        saveBlobAs(blob, downloadName, { kind: 'attachment', subject: email });
-      }
-      return;
-    }
-
-    if (!attachment.decryptedAttachment) {
-      return;
-    }
-
-    const bytes = getAttachmentContentBytes(attachment.decryptedAttachment);
-    if (!bytes || bytes.byteLength === 0) {
-      return;
-    }
-
-    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    // A part of an attached or decrypted message: its type is the sender's text.
-    const blob = new Blob([buffer], { type: inertBlobType(attachment.type) });
+    const bytes = decodedBytes(attachment);
+    if (!bytes) return;
+    // The type is the sender's text, also inside winmail.dat: the Blob gets the
+    // inline-safe list's own type or octet-stream, never the text itself.
+    const blob = new Blob([bytesToArrayBuffer(bytes)], { type: inertBlobType(attachment.type) });
 
     if (opensPreview) {
       const objectUrl = URL.createObjectURL(blob);
@@ -168,6 +142,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     } else if (downloadAllowed('attachment', email)) {
       emailHooks.onAttachmentDownload.emit(info);
+      // A download gets an object URL of its own (lib/download-guard.ts).
       saveBlobAs(blob, downloadName, { kind: 'attachment', subject: email });
     }
   }, [mailAttachmentAction, downloadsOff, onDownloadAttachment, email, resolveAttachmentName, showInApp]);
@@ -182,21 +157,9 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       return;
     }
 
-    if (attachment.tnefData) {
-      const buffer = attachment.tnefData.buffer.slice(
-        attachment.tnefData.byteOffset,
-        attachment.tnefData.byteOffset + attachment.tnefData.byteLength,
-      ) as ArrayBuffer;
-      const blob = new Blob([buffer], { type: attachment.type || 'application/octet-stream' });
-      saveBlobAs(blob, downloadName, { kind: 'attachment', subject: email });
-      return;
-    }
-
-    if (!attachment.decryptedAttachment) return;
-    const bytes = getAttachmentContentBytes(attachment.decryptedAttachment);
-    if (!bytes || bytes.byteLength === 0) return;
-    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    const blob = new Blob([buffer], { type: attachment.type || 'application/octet-stream' });
+    const bytes = decodedBytes(attachment);
+    if (!bytes) return;
+    const blob = new Blob([bytesToArrayBuffer(bytes)], { type: attachment.type || 'application/octet-stream' });
     saveBlobAs(blob, downloadName, { kind: 'attachment', subject: email });
   }, [onDownloadAttachment, email, resolveAttachmentName]);
 
@@ -207,12 +170,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     if (attachment.blobId && blobClient) {
       return blobClient.fetchBlob(attachment.blobId, attachment.name || name, attachment.type, blobAccountId);
     }
-    if (attachment.tnefData) return attachment.tnefData as Uint8Array<ArrayBuffer>;
-    if (attachment.decryptedAttachment) {
-      const bytes = getAttachmentContentBytes(attachment.decryptedAttachment);
-      if (bytes && bytes.byteLength > 0) return bytes as Uint8Array<ArrayBuffer>;
-    }
-    return null;
+    return decodedBytes(attachment) as Uint8Array<ArrayBuffer> | null;
   }, [blobClient, blobAccountId]);
 
   // Bundle every attachment of this email into a single .zip and download it.
