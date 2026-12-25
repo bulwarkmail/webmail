@@ -126,8 +126,22 @@ export function dismissAnnouncement(announcement: Announcement, accountId: strin
 
 /** Same link pattern as the plain-text reader (lib/email-text.ts plainTextToSafeHtml). */
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
-// A sentence ending right after a link keeps its full stop.
-const TRAILING_PUNCTUATION = /[.,;:!?)\]]+$/;
+/**
+ * The address without what belongs to the sentence around it: a sentence
+ * ending right after a link keeps its full stop. A closing bracket stays
+ * when the address holds the opening one (.../wiki/Foo_(bar)).
+ */
+function withoutTrailingPunctuation(address: string): string {
+  const count = (text: string, char: string) => text.split(char).length - 1;
+  let href = address;
+  while (/[.,;:!?)\]]$/.test(href)) {
+    const last = href[href.length - 1];
+    const open = last === ')' ? '(' : last === ']' ? '[' : null;
+    if (open && count(href, open) >= count(href, last)) break;
+    href = href.slice(0, -1);
+  }
+  return href;
+}
 
 export type AnnouncementPart = { kind: 'text'; text: string } | { kind: 'link'; href: string };
 
@@ -137,9 +151,7 @@ export function announcementParts(text: string): AnnouncementPart[] {
   let last = 0;
   for (const match of text.matchAll(URL_RE)) {
     const start = match.index ?? 0;
-    let href = match[0];
-    const trailing = href.match(TRAILING_PUNCTUATION)?.[0] ?? '';
-    if (trailing) href = href.slice(0, -trailing.length);
+    const href = withoutTrailingPunctuation(match[0]);
     if (start > last) parts.push({ kind: 'text', text: text.slice(last, start) });
     parts.push({ kind: 'link', href });
     last = start + href.length;
