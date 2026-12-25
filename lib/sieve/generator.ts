@@ -5,6 +5,7 @@ import { VACATION_FORWARD_MARKER, isValidVacationForward, normalizeVacationForwa
 import { isValidVacationAudience, normalizeVacationAudience } from '@/lib/sieve/vacation-audience';
 import { usesRegex } from '@/lib/sieve/regex';
 import { renderServerRules } from '@/lib/sieve/server-rules';
+import { singleLine } from '@/lib/sieve/strings';
 
 const HEADER_MAP: Record<string, string> = {
   from: 'From',
@@ -51,9 +52,9 @@ function toValueList(value: string | string[]): string[] {
 // so existing scripts and tests stay byte-identical.
 function formatStringArg(values: string[], transform: (s: string) => string = (s) => s): string {
   if (values.length === 1) {
-    return `"${escapeString(transform(values[0]))}"`;
+    return `"${escapeString(singleLine(transform(values[0])))}"`;
   }
-  return `[${values.map((v) => `"${escapeString(transform(v))}"`).join(', ')}]`;
+  return `[${values.map((v) => `"${escapeString(singleLine(transform(v)))}"`).join(', ')}]`;
 }
 
 function generateCondition(condition: FilterCondition): string {
@@ -164,10 +165,10 @@ function generateCondition(condition: FilterCondition): string {
 const FLAG_ACTIONS = new Set<FilterAction['type']>(['mark_read', 'star', 'add_label']);
 
 function fileintoTarget(action: FilterAction, useMailboxId: boolean): string {
-  const path = `"${escapeString(action.value || '')}"`;
+  const path = `"${escapeString(singleLine(action.value || ''))}"`;
   // RFC 9042: the path is the fallback when the id no longer exists.
   return useMailboxId && action.mailboxId
-    ? `:mailboxid "${escapeString(action.mailboxId)}" ${path}`
+    ? `:mailboxid "${escapeString(singleLine(action.mailboxId))}" ${path}`
     : path;
 }
 
@@ -185,13 +186,13 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
       case 'copy':
         return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
       case 'forward':
-        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeString(action.value || '')}";`;
+        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeString(singleLine(action.value || ''))}";`;
       case 'mark_read':
         return 'addflag "\\\\Seen";';
       case 'star':
         return 'addflag "\\\\Flagged";';
       case 'add_label':
-        return `addflag "$label:${escapeString(action.value || '')}";`;
+        return `addflag "$label:${escapeString(singleLine(action.value || ''))}";`;
       case 'discard':
         return 'discard;';
       case 'reject':
@@ -490,13 +491,13 @@ export function generateScript(
     lines.push('# Vacation auto-reply');
     // Stalwart 1.2 counts "managed" as included only through a literal name
     // without :global, as written here.
-    const include = `include :personal :optional "${escapeString(options.vacationScriptName ?? VACATION_SCRIPT_NAME)}";`;
+    const include = `include :personal :optional "${escapeString(singleLine(options.vacationScriptName ?? VACATION_SCRIPT_NAME))}";`;
     if (audience) {
       // Only senders from (or not from) the account's own domains. The reply
       // goes to the envelope sender, so that is the address to judge: a From
       // header can name a colleague on mail from anywhere, and the reply
       // meant for colleagues would go to whoever sent it.
-      const domains = audience.domains.map(d => `"${escapeString(d)}"`).join(', ');
+      const domains = audience.domains.map(d => `"${escapeString(singleLine(d))}"`).join(', ');
       const senders = `${audience.only === 'external' ? 'not ' : ''}envelope :domain :is "from" [${domains}]`;
       if (audiencePeriod?.length) {
         const during = audiencePeriod.length === 1 ? audiencePeriod[0] : `allof(${audiencePeriod.join(', ')})`;
@@ -516,7 +517,7 @@ export function generateScript(
     lines.push('# Vacation auto-reply');
     const vacationParts: string[] = [];
     if (vacation.subject) {
-      vacationParts.push(`:subject "${escapeString(vacation.subject)}"`);
+      vacationParts.push(`:subject "${escapeString(singleLine(vacation.subject))}"`);
     }
     vacationParts.push(`"${escapeString(vacation.textBody || '')}"`);
     lines.push(`vacation ${vacationParts.join(' ')};`);
@@ -529,7 +530,7 @@ export function generateScript(
     lines.push('');
     lines.push(VACATION_FORWARD_MARKER);
     lines.push(`if ${condition} {`);
-    lines.push(`    redirect ${forward.keepCopy ? ':copy ' : ''}"${escapeString(forward.to)}";`);
+    lines.push(`    redirect ${forward.keepCopy ? ':copy ' : ''}"${escapeString(singleLine(forward.to))}";`);
     // Without a copy kept here, no rule below may file it either.
     if (!forward.keepCopy) lines.push('    stop;');
     lines.push('}');

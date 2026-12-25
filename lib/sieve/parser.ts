@@ -14,6 +14,7 @@ import { isPeriodBoundary } from '@/lib/sieve/period';
 import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { extractServerRules } from '@/lib/sieve/server-rules';
+import { skipBlockComment, skipHashComment, skipStringLit, topLevelCommentLines } from '@/lib/sieve/scan';
 
 export interface ParseResult {
   rules: FilterRule[];
@@ -132,39 +133,6 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
 
 function unescapeSieveString(s: string): string {
   return s.replace(/\\(.)/g, '$1');
-}
-
-function skipStringLit(s: string, i: number): number {
-  i++;
-  while (i < s.length) {
-    if (s[i] === '\\') { i += 2; continue; }
-    if (s[i] === '"') return i + 1;
-    i++;
-  }
-  return i;
-}
-
-function skipHashComment(s: string, i: number): number {
-  while (i < s.length && s[i] !== '\n') i++;
-  return i;
-}
-
-function skipBlockComment(s: string, i: number): number {
-  const end = s.indexOf('*/', i + 2);
-  return end === -1 ? s.length : end + 2;
-}
-
-// Past a `text:` string: every line up to and including the lone ".".
-function skipMultiLineString(s: string, i: number): number {
-  let line = s.indexOf('\n', i) + 1;
-  if (line === 0) return s.length;
-  while (line < s.length) {
-    const nl = s.indexOf('\n', line);
-    const next = nl === -1 ? s.length : nl + 1;
-    if (s.slice(line, next).replace(/\r?\n$/, '') === '.') return next;
-    line = next;
-  }
-  return s.length;
 }
 
 function skipStatement(s: string, i: number): number {
@@ -753,23 +721,7 @@ function extractNextcloudRegions(content: string): {
   // Only a comment line counts. The same text inside a string (a rule's value,
   // an auto-reply) is data, and taken for a region it would be written back
   // as live Sieve.
-  const positions: number[] = [];
-  let i = 0;
-  while (i < content.length) {
-    const c = content[i];
-    if (c === '"') { i = skipStringLit(content, i); continue; }
-    if (c === '/' && content[i + 1] === '*') { i = skipBlockComment(content, i); continue; }
-    if (c === '#') {
-      if ((i === 0 || content[i - 1] === '\n') && content.startsWith(marker, i)) positions.push(i);
-      i = skipHashComment(content, i);
-      continue;
-    }
-    if (content.slice(i, i + 5).toLowerCase() === 'text:' && !/\w/.test(content[i - 1] ?? '')) {
-      i = skipMultiLineString(content, i);
-      continue;
-    }
-    i++;
-  }
+  const positions = topLevelCommentLines(content).filter((start) => content.startsWith(marker, start));
 
   if (positions.length < 2) {
     return { cleaned: content, rules: [], requires: [] };

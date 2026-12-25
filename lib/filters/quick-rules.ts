@@ -1,6 +1,7 @@
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
+import { singleLine } from '@/lib/sieve/strings';
 
 /**
  * Rules made from a message: "Always move messages from Anna to…", "Block
@@ -534,7 +535,9 @@ export function buildSuggestions(
     }
   }
 
-  const topic = stripSubjectPrefixes(anchor.subject);
+  // A subject can carry line breaks (an encoded word may hold any byte); the
+  // header the rule compares with has none.
+  const topic = stripSubjectPrefixes(singleLine(anchor.subject ?? ''));
   if (topic) {
     suggestions.push({
       id: 'subject',
