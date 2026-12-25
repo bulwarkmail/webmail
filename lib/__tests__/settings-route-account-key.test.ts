@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // A Bearer login may claim a bare local part ("john"). The settings route
 // keyed synced settings on the claim, so on a multi-domain server
@@ -30,14 +31,7 @@ vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
 }));
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
@@ -55,12 +49,7 @@ const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'content-type': 'applicat
 async function signIn(context: { username: string; accountName?: string }) {
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  const cookieStore = {
-    get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
-    set: (n: string, v: string) => { jar.set(n, v); },
-    delete: (n: string) => { jar.delete(n); },
-  };
-  setStalwartAuthContextInStore(cookieStore as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', ...context });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', ...context });
 }
 
 beforeEach(() => {

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Mailbox } from '../jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -12,16 +11,13 @@ vi.mock('@/stores/toast-store', () => ({
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { MAX_MAIL_QUERIES_PER_MINUTE } from '../plugin-sandbox/assistant/l';
+import { makePlugin } from './helpers/plugin';
 
 // api.email.query: the assistant's mail search. One page with the total,
 // paging, read state, stars, tags, a recipient in any field, a shared
 // account, folders left out, and a count mode.
 
-const READER = {
-  id: 'reader', name: 'Reader', version: '1.0.0', author: 'test', description: '',
-  type: 'hook', permissions: ['email:read'], grantedPermissions: ['email:read'], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-} as InstalledPlugin;
+const READER = makePlugin('reader', ['email:read']);
 const query = (options?: unknown, plugin = READER) => dispatchApiCall(plugin, 'email.query', [options]) as Promise<{ emails: { id: string; accountId?: string; keywords: string[] }[]; total: number; position: number; hasMore: boolean }>;
 
 const MAILBOXES = [

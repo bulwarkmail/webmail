@@ -50,38 +50,18 @@ import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { fetchJmapSession, postJmap } from '@/lib/stalwart/jmap-api';
 import { cookies } from 'next/headers';
 import { revokeWopiTokens } from '@/lib/wopi/revocation';
+import { ORIGIN, editorCall, params, request } from './helpers/wopi-request';
 
 // Revocations are kept in the state directory.
 process.env.ADMIN_STATE_DIR = mkdtempSync(path.join(tmpdir(), 'bw-wopi-'));
 
-const ORIGIN = 'https://webmail.example.com';
 const OFFICE = 'https://office.example.com/browser/abc/cool.html?';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-function request(url: string, init: { body?: unknown; bytes?: ArrayBuffer; headers?: Record<string, string> } = {}) {
-  const parsed = new URL(url, ORIGIN);
-  return {
-    nextUrl: parsed,
-    headers: new Headers(init.headers),
-    json: async () => init.body,
-    arrayBuffer: async () => init.bytes ?? new ArrayBuffer(0),
-  } as unknown as Parameters<typeof launch>[0];
-}
-
-const params = (id: string) => ({ params: Promise.resolve({ fileId: id }) });
 
 async function launchAttachment(body: Record<string, unknown>) {
   const res = await launch(request('/api/wopi/launch', { body }));
   const data = await res.json();
   return { status: res.status, data };
-}
-
-/** Pull the document id and token the editor would use out of a launch response. */
-function editorCall(data: { url: string; accessToken: string }) {
-  const wopiSrc = new URL(new URL(data.url).searchParams.get('WOPISrc')!);
-  const documentId = decodeURIComponent(wopiSrc.pathname.split('/').pop()!);
-  const token = `access_token=${encodeURIComponent(data.accessToken)}`;
-  return { documentId, wopiSrc, token };
 }
 
 beforeEach(() => {

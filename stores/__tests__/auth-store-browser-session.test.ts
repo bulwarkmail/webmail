@@ -19,28 +19,14 @@ vi.mock('@/hooks/use-config', async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username || 'token-user@x.test', ''); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || 'token-user@x.test'); }
     getAuthHeader() { return this.password ? 'Basic eA==' : 'Bearer at'; }
     updateBasicAuth(password: string) { this.password = password; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

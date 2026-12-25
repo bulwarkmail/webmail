@@ -478,6 +478,19 @@ describe('PopoutHost', () => {
       } as never;
     });
 
+    /** The opened window asks for its draft and has it on screen, as a real one does. Returns what it got. */
+    async function windowAsksForDraft() {
+      const handoffId = new URL(opened[0].url, 'https://x.test').searchParams.get('handoff')!;
+      const got: PopoutMessage[] = [];
+      const window2 = openPopoutChannel((message) => got.push(message))!;
+      window2.post({ type: 'handoff-request', handoffId });
+      await settle();
+      window2.post({ type: 'handoff-rendered', handoffId });
+      await settle();
+      window2.close();
+      return got.find((message) => message.type === 'handoff-answer') as Extract<PopoutMessage, { type: 'handoff-answer' }>;
+    }
+
     it('moves the draft to Trash now and asks the OS for "Draft discarded" with Undo; the toast here has none', async () => {
       render(<PopoutHost />);
       await settle();
@@ -510,18 +523,8 @@ describe('PopoutHost', () => {
       expect(opened).toHaveLength(1);
       expect(opened[0].url).toContain('/popout/compose?handoff=');
       expect(opened[0].options.quick).toBe(true);
-      // The new window asks for its draft, as a real one does.
-      const handoffId = new URL(opened[0].url, 'https://x.test').searchParams.get('handoff')!;
-      const got: PopoutMessage[] = [];
-      const window2 = openPopoutChannel((message) => got.push(message))!;
-      window2.post({ type: 'handoff-request', handoffId });
-      await settle();
-      const answer = got.find((message) => message.type === 'handoff-answer') as Extract<PopoutMessage, { type: 'handoff-answer' }>;
+      const answer = await windowAsksForDraft();
       expect(answer.payload?.initialData).toEqual(expect.objectContaining({ subject: 'Budget', body: '<p>Numbers</p>', draftId: null, unsaved: true, attachments: [{ blobId: 'b1', name: 'q3.pdf', size: 10 }] }));
-      // On screen: the opening side lets go, as with a real window.
-      window2.post({ type: 'handoff-rendered', handoffId });
-      await settle();
-      window2.close();
     });
 
     it('Undo after a save moves the draft back to Drafts and opens it, attachments and all', async () => {
@@ -533,18 +536,9 @@ describe('PopoutHost', () => {
       const token = JSON.parse((notify.mock.calls[0][0] as { context: string }).context).discardedDraft as string;
       await act(async () => { expect(await reopenDiscarded(token)).toBe(true); });
       expect(client.moveEmail).toHaveBeenLastCalledWith('d1', 'drafts-box', undefined);
-      const handoffId = new URL(opened[0].url, 'https://x.test').searchParams.get('handoff')!;
-      const got: PopoutMessage[] = [];
-      const window2 = openPopoutChannel((message) => got.push(message))!;
-      window2.post({ type: 'handoff-request', handoffId });
-      await settle();
-      const answer = got.find((message) => message.type === 'handoff-answer') as Extract<PopoutMessage, { type: 'handoff-answer' }>;
+      const answer = await windowAsksForDraft();
       expect(answer.payload?.initialData).toEqual(expect.objectContaining({ subject: 'Budget', draftId: 'd1', unsaved: true, attachments: [{ blobId: 'b1', name: 'q3.pdf', size: 10 }] }));
       expect(client.deleteEmail).not.toHaveBeenCalled();
-      // On screen: the opening side lets go, as with a real window.
-      window2.post({ type: 'handoff-rendered', handoffId });
-      await settle();
-      window2.close();
     });
 
     it('destroys the draft in Trash once Undo has run out, and leaves it there when the page goes first', async () => {

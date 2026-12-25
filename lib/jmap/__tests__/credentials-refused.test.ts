@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
+import { SERVER, echo, problem as problemDocument, session } from './helpers/login-server';
 
 // A 401 after a fresh try at signing in is the one signal a password login has
 // that its credentials are over. So what else looks like one must not count.
 
-const SERVER = 'https://mail.example.test';
-const problem = () => new Response(JSON.stringify({ type: 'about:blank', status: 401, title: 'Unauthorized', detail: 'You have to authenticate first.' }), { status: 401, headers: { 'Content-Type': 'application/problem+json' } });
+const problem = () => problemDocument({ type: 'about:blank', status: 401, title: 'Unauthorized', detail: 'You have to authenticate first.' }, 401);
 const html401 = () => new Response('<html>Sign in to the proxy</html>', { status: 401, headers: { 'Content-Type': 'text/html' } });
-const session = () => new Response(JSON.stringify({
-  apiUrl: `${SERVER}/jmap`, downloadUrl: `${SERVER}/d`, uploadUrl: `${SERVER}/u`, eventSourceUrl: '', username: 'alice',
-  capabilities: { 'urn:ietf:params:jmap:core': {} }, accounts: { a: { name: 'alice', isPersonal: true, accountCapabilities: {} } }, primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a' },
-}), { status: 200, headers: { 'Content-Type': 'application/json' } });
-const echo = () => new Response(JSON.stringify({ methodResponses: [['Core/echo', { ping: 'pong' }, '0']], sessionState: 's' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
 let answers: { api: () => Response; session: () => Response };
 

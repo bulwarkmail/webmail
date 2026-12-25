@@ -2,6 +2,7 @@ import { render, act, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import './helpers/noop-resize-observer';
 
 // How a received message is shown: the body frame's name and language, and
 // the reading settings that reach the body.
@@ -27,13 +28,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const darkPass = vi.hoisted(() => ({ calls: [] as Array<{ canvas?: unknown }> }));
 vi.mock('@/lib/email-dark-mode', async (importOriginal) => {
@@ -360,7 +354,7 @@ describe('centered reading width', () => {
   it('lets HTML mail fill the card', async () => {
     useSettingsStore.setState({ readingWidth: 'centered' } as never);
     const { container } = await show(message({ html: '<p>Some <b>formatted</b> text</p>' }));
-    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('body{max-width');
+    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('60ch');
   });
 
   it('lets plain text fill the card', async () => {

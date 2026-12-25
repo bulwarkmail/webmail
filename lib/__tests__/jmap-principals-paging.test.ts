@@ -65,12 +65,7 @@ describe('getPrincipals', () => {
   });
 
   function forbiddenClient() {
-    const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-    Object.assign(client, {
-      accountId: 'me',
-      capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInGet: 500 }, 'urn:ietf:params:jmap:principals': {} },
-    });
-    vi.spyOn(client as unknown as { supportsPrincipals: () => boolean }, 'supportsPrincipals').mockReturnValue(true);
+    const client = makeClient();
     vi.spyOn(client as unknown as { request: () => Promise<unknown> }, 'request').mockResolvedValue({
       methodResponses: [
         ['error', { type: 'forbidden', description: 'Directory queries are disabled' }, '0'],

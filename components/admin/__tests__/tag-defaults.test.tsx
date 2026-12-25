@@ -8,15 +8,7 @@ import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
 import { otherDefaultKeys } from '@/lib/admin/policy-settings';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // #1612: the tags new users start with, set on the admin Defaults page.
 

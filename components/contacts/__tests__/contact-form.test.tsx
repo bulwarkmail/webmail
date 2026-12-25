@@ -252,15 +252,7 @@ describe('ContactForm', () => {
     });
 
     it('puts a new photo under the old key as a data: URI, keeps the logo and names it for the upload', async () => {
-      // processImageFile draws the picked file onto a canvas.
-      vi.stubGlobal('Image', class {
-        width = 1024;
-        height = 768;
-        onload: (() => void) | null = null;
-        set src(_value: string) { setTimeout(() => this.onload?.(), 0); }
-      });
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
-      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,/9j/NEW');
+      stubImagePipeline();
       const onSave = vi.fn().mockResolvedValue(undefined);
       const { container } = render(
         <ContactForm contact={withMedia({ photo: photo1_0, logo: logo1_0 })} onSave={onSave} onCancel={vi.fn()} />,
@@ -284,14 +276,7 @@ describe('ContactForm', () => {
     });
 
     it('gives a first photo a key no other entry uses', async () => {
-      vi.stubGlobal('Image', class {
-        width = 10;
-        height = 10;
-        onload: (() => void) | null = null;
-        set src(_value: string) { setTimeout(() => this.onload?.(), 0); }
-      });
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
-      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,/9j/NEW');
+      stubImagePipeline();
       const onSave = vi.fn().mockResolvedValue(undefined);
       const { container } = render(
         <ContactForm contact={withMedia({ photo: logo1_0 })} onSave={onSave} onCancel={vi.fn()} />,

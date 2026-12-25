@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import type { CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -10,13 +10,7 @@ import { useTaskStore } from '@/stores/task-store';
 // columns to ~85 px at 1366x768. It now opens as a sheet over the grid from
 // the right, and the grid keeps its width.
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -28,31 +22,15 @@ vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmai
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { calendars, client } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
 
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
 const event = {
   id: 'e1', uid: 'u1', '@type': 'Event', title: 'Standup', description: '', start: '2026-10-12T10:00:00',
   duration: 'PT1H', timeZone: null, showWithoutTime: false, calendarIds: { cal: true },
   participants: null, alerts: null, recurrenceRules: null, isOrigin: true, status: 'confirmed',
 } as unknown as CalendarEvent;
-const client = {
-  getAccountId: () => 'acc',
-  getMaxParticipantsPerEvent: () => null,
-  supportsCalendars: () => true,
-  queryCalendarEvents: vi.fn().mockResolvedValue([]),
-  getCalendarEvent: vi.fn().mockResolvedValue(null),
-  getCalendarTasks: vi.fn().mockResolvedValue([]),
-};
 
 beforeEach(() => {
   useAuthStore.setState({ isAuthenticated: true, client: client as never, isLoading: false, activeAccountId: 'acc' });

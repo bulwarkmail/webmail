@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
 import {
   login,
@@ -7,6 +7,8 @@ import {
   openCalendar,
   calendarItem,
   calendarRows,
+  accountId,
+  switchToAccountId,
 } from './helpers/app';
 
 /**
@@ -22,33 +24,6 @@ import {
  * why the user saw this only in Calendar and Address Book.
  */
 const { alice, bob } = ACCOUNTS;
-
-const switcher = (page: Page) => page.locator('[data-testid="account-switcher"]').first();
-
-/** Read an account's id from the (stable, standard-shell) switcher popover. */
-async function accountId(page: Page, email: string): Promise<string> {
-  await switcher(page).click();
-  const id = await page
-    .locator(`[data-testid="account-option"][data-account-email="${email}"]`)
-    .first()
-    .getAttribute('data-account-id');
-  await page.keyboard.press('Escape');
-  if (!id) throw new Error(`no account id for ${email}`);
-  return id;
-}
-
-/**
- * Switch active account robustly in the Pro shell. The switcher popover is a
- * portalled, repositioning element, so a normal click can race its layout;
- * force the click and verify via the switcher's data-active-account-id.
- */
-async function switchTo(page: Page, id: string): Promise<void> {
-  await switcher(page).click();
-  await page.locator(`[data-testid="account-option"][data-account-id="${id}"]`).first().click({ force: true });
-  await expect
-    .poll(async () => switcher(page).getAttribute('data-active-account-id'), { timeout: 30000 })
-    .toBe(id);
-}
 
 test.describe('Multi-account calendar', () => {
   test('an account switch preserves the calendar visibility selection', async ({ page }) => {
@@ -78,7 +53,7 @@ test.describe('Multi-account calendar', () => {
     // deselected calendar belonged to the previously-active account, whose ids
     // flipped raw->namespaced on the switch, so the reconciler dropped the
     // selection and reset visibility to "all".
-    await switchTo(page, bobId);
+    await switchToAccountId(page, bobId);
     await openCalendar(page);
 
     // The deselection survived the switch (the calendar is still aggregated in

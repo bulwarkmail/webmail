@@ -44,10 +44,6 @@ describe('a redirected session request', () => {
       fetchSpy = vi.spyOn(globalThis, 'fetch');
     });
 
-    afterEach(() => {
-      fetchSpy.mockRestore();
-    });
-
     it('re-fetches the redirected session URL with credentials after a 401', async () => {
       fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
@@ -126,10 +122,6 @@ describe('the session object', () => {
       headers: { 'Content-Type': 'application/json' },
     })));
   }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
 
   describe('signing in with a session of the wrong shape', () => {
     it.each([

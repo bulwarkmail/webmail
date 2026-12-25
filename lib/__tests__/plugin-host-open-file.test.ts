@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { closePluginFilesOf, currentFileView, registerFileViewerHost, resetFileViews } from '../plugin-sandbox/file-viewer';
 import { bytesMatchType, viewerFileName } from '../plugin-sandbox/host-api-file-viewer';
+import { makePlugin } from './helpers/plugin';
 
 const policy = vi.hoisted(() => ({ print: true }));
 
@@ -20,12 +20,8 @@ const { dispatchApiCall } = await import('../plugin-sandbox/host-api');
 // the app's own file preview. Only PDF and raster images, by their bytes; never
 // HTML or SVG on the app's origin.
 
-const PLUGIN: InstalledPlugin = {
-  id: 'akte', name: 'Akte', version: '1.0.0', author: 'test', description: '',
-  // No permission at all: the user sees the file and decides what to do with it.
-  type: 'ui-extension', permissions: [], grantedPermissions: [], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+// No permission at all: the user sees the file and decides what to do with it.
+const PLUGIN = makePlugin('akte');
 const call = (method: string, ...args: unknown[]) => dispatchApiCall(PLUGIN, method, args);
 
 const text = (s: string) => new TextEncoder().encode(s);

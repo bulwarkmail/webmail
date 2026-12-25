@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { jsonResponse } from './helpers/jmap-server';
+import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 
 // Reading every account's calendars: what counts as a failure, and what as a
 // share without calendar access.
@@ -18,26 +20,13 @@ describe('failed accounts', () => {
   // the selection for good. getAllCalendarsWithFailures() lets it tell the two
   // apart.
 
-  function makeSession() {
-    return {
-      capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:calendars': {} },
-      accounts: {
-        'acct-1': { name: 'test', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
-        // Shared accounts are probed on suspicion because they are non-personal.
-        'team': { name: 'Team', isPersonal: false, accountCapabilities: {} },
-        'ev': { name: 'No access', isPersonal: false, accountCapabilities: {} },
-      },
-      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1', 'urn:ietf:params:jmap:calendars': 'acct-1' },
-      apiUrl: 'https://mail.example.com/jmap/api',
-      downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-      uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-      eventSourceUrl: '',
-    };
-  }
-
-  function jsonResponse(body: unknown): Response {
-    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  }
+  const session = stalwartCalendarSession('1.0', {
+    accounts: {
+      // Shared accounts are probed on suspicion because they are non-personal.
+      'team': { name: 'Team', isPersonal: false, accountCapabilities: {} },
+      'ev': { name: 'No access', isPersonal: false, accountCapabilities: {} },
+    },
+  });
 
   type Answer = 'ok' | 'serverFail' | 'network';
 
@@ -49,7 +38,7 @@ describe('failed accounts', () => {
 
     beforeEach(async () => {
       fetchSpy = vi.spyOn(globalThis, 'fetch');
-      fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
       client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
       await client.connect();
       fetchSpy.mockReset();
@@ -104,29 +93,13 @@ describe('accounts without access', () => {
   // That rejection must be remembered and the account skipped afterwards -
   // before, every calendar interaction re-probed it and logged a console error.
 
-  function makeSession() {
-    return {
-      capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:calendars': {} },
-      accounts: {
-        'acct-1': { name: 'test', isPersonal: true, accountCapabilities: {} },
-        // Shared account without calendar access: probed because it is
-        // non-personal, rejected by the server.
-        'ev': { name: 'shared', isPersonal: false, accountCapabilities: {} },
-      },
-      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-      apiUrl: 'https://mail.example.com/jmap/api',
-      downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-      uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-      eventSourceUrl: '',
-    };
-  }
-
-  function jsonResponse(body: unknown): Response {
-    return new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  const session = stalwartCalendarSession('1.0', {
+    accounts: {
+      // Shared account without calendar access: probed because it is
+      // non-personal, rejected by the server.
+      'ev': { name: 'shared', isPersonal: false, accountCapabilities: {} },
+    },
+  });
 
   // How a server turns away a calendar call to an account that only shared a
   // mail folder: Stalwart with accountNotSupportedByMethod (seen live), other
@@ -145,7 +118,7 @@ describe('accounts without access', () => {
     beforeEach(async () => {
       denial = { type: 'accountNotFound', description: 'You do not have access to account ev' };
       fetchSpy = vi.spyOn(globalThis, 'fetch');
-      fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
       client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
       await client.connect();
       fetchSpy.mockReset();
@@ -251,7 +224,7 @@ describe('accounts without access', () => {
     beforeEach(async () => {
       failing = {};
       fetchSpy = vi.spyOn(globalThis, 'fetch');
-      fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
       client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
       await client.connect();
       fetchSpy.mockReset();

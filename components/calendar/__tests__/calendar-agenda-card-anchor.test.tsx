@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CalendarAgendaView } from '../calendar-agenda-view';
 import type { CalendarEvent, Calendar } from '@/lib/jmap/types';
+import { SilentIntersectionObserver } from './helpers/intersection-observer';
 
 // #1715: an agenda row spans the whole list. The event's card opens beside
 // the rect it is given, and beside a full-width row there is no room on the
@@ -11,12 +12,6 @@ import type { CalendarEvent, Calendar } from '@/lib/jmap/types';
 vi.mock('@/hooks/use-display-date-formatter', () => ({
   useDisplayDateFormatter: () => ({ dateTime: (d: Date) => d.toISOString().slice(0, 10) }),
 }));
-
-class FakeIntersectionObserver {
-  observe() {}
-  disconnect() {}
-  unobserve() {}
-}
 
 const calendars = [{ id: 'cal-1', name: 'Work', color: '#123456' }] as unknown as Calendar[];
 const event = {
@@ -30,7 +25,7 @@ const ROW = { x: 250, y: 100, left: 250, top: 100, right: 1400, bottom: 140, wid
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 8, 9, 10, 0, 0));
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+  vi.stubGlobal('IntersectionObserver', SilentIntersectionObserver);
 });
 afterEach(() => {
   cleanup();

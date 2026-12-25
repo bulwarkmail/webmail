@@ -13,15 +13,9 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const WRITER = plugin('assistant', ['email:write']);
+const WRITER = makePlugin('assistant', ['email:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
@@ -138,8 +132,8 @@ describe('api.email.batch', () => {
 
   it('keeps the undo to the plugin that made it, and needs email:write', async () => {
     const { undoToken } = await call(WRITER, 'email.batch', { emailIds: ['m1'], action: 'archive' }) as { undoToken: string };
-    await expect(call(plugin('other', ['email:write']), 'email.undoBatch', undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['email:write']), 'email.undoBatch', undoToken)).rejects.toThrow(/can't be undone/);
     expect(store.undoMove).not.toHaveBeenCalled();
-    await expect(call(plugin('reader', ['email:read']), 'email.batch', { emailIds: ['m1'], action: 'read' })).rejects.toThrow(/lacks permission "email:write"/);
+    await expect(call(makePlugin('reader', ['email:read']), 'email.batch', { emailIds: ['m1'], action: 'read' })).rejects.toThrow(/lacks permission "email:write"/);
   });
 });

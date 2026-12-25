@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { addDays, format } from 'date-fns';
 import { contextOptions } from './helpers/ent';
+import { calendarObjects, destroyCalendarObjects } from './helpers/calendar-objects';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login, addAccount, activeAccountEmail, accountSwitcher } from './helpers/app';
 
 /**
  * Usability fixes pim-1, pim-8, pim-12 and pim-24 (cal), against a VM 106
@@ -37,45 +38,7 @@ async function calendars(c: JmapClient): Promise<Array<{ id: string; name: strin
 }
 
 /** Calendar objects whose title starts with `prefix`, with the properties the checks need. */
-async function objects(c: JmapClient, prefix: string): Promise<Obj[]> {
-  const r = await c.request([
-    ['CalendarEvent/query', { accountId: c.accountId, limit: 1000 }, 'q'],
-    ['CalendarEvent/get', {
-      accountId: c.accountId,
-      '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
-      properties: ['id', '@type', 'title', 'calendarIds', 'progress', 'due', 'start', 'participants', 'uid'],
-    }, 'g'],
-  ], [CORE, CAL]);
-  return (r.methodResponses[1][1].list as Obj[]).filter((o) => typeof o.title === 'string' && o.title.startsWith(prefix));
-}
-
-async function destroyAll(c: JmapClient, prefix: string): Promise<void> {
-  const ids = (await objects(c, prefix)).map((o) => o.id);
-  if (ids.length) await c.request([['CalendarEvent/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CAL]);
-}
-
-async function signIn(page: Page, email: string): Promise<void> {
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-}
-
-async function login(page: Page, email: string): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await signIn(page, email);
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-}
-
-async function activeEmail(page: Page): Promise<string | null> {
-  const id = await accountSwitcher(page).getAttribute('data-active-account-id');
-  if (!id) return null;
-  await accountSwitcher(page).click();
-  const email = await page.locator(`[data-testid="account-option"][data-account-id="${id}"]`).first().getAttribute('data-account-email');
-  await page.keyboard.press('Escape');
-  return email;
-}
+const objects = (c: JmapClient, prefix: string) => calendarObjects<Obj>(c, prefix, ['@type', 'calendarIds', 'progress', 'due', 'start', 'participants', 'uid']);
 
 test.describe('Tasks (pim-1, pim-8, pim-24)', () => {
   test.describe.configure({ mode: 'serial' });
@@ -83,7 +46,7 @@ test.describe('Tasks (pim-1, pim-8, pim-24)', () => {
 
   test.afterAll(async () => {
     const a = await JmapClient.connect(A, PASSWORD);
-    await destroyAll(a, prefix);
+    await destroyCalendarObjects(a, prefix);
   });
 
   test('tasks show without switching them on, and every move keeps the task on screen and on the server', async ({ browser }) => {
@@ -110,7 +73,7 @@ test.describe('Tasks (pim-1, pim-8, pim-24)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
 
     // pim-8: Tasks is in the sidebar without visiting Settings.
     await page.goto('/calendar');
@@ -186,10 +149,10 @@ test.describe('Two signed-in logins in one calendar (pim-12)', () => {
 
   test.afterAll(async () => {
     const b = await JmapClient.connect(B, PASSWORD);
-    await destroyAll(b, prefix);
+    await destroyCalendarObjects(b, prefix);
     if (ENT_PASSWORD) {
       const alice = await JmapClient.connect(ALICE, ENT_PASSWORD);
-      await destroyAll(alice, prefix);
+      await destroyCalendarObjects(alice, prefix);
     }
   });
 
@@ -203,15 +166,12 @@ test.describe('Two signed-in logins in one calendar (pim-12)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
-    await accountSwitcher(page).click();
-    await page.locator('[data-testid="add-account"]').click();
-    await signIn(page, B);
-    await expect.poll(() => activeEmail(page), { timeout: 60000 }).toBe(B);
+    await login(page, { email: A, password: PASSWORD });
+    await addAccount(page, { email: B, password: PASSWORD });
     // Back to A: B is the other login now.
     await accountSwitcher(page).click();
     await page.locator(`[data-testid="account-option"][data-account-email="${A}"]`).first().click();
-    await expect.poll(() => activeEmail(page), { timeout: 60000 }).toBe(A);
+    await expect.poll(() => activeAccountEmail(page), { timeout: 60000 }).toBe(A);
 
     await page.goto(`/calendar/month/${format(new Date(), 'yyyy-MM-dd')}`);
     // Both logins' calendars, each ticked.

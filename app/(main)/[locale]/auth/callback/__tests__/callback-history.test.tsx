@@ -12,10 +12,6 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: 'en' }),
   useSearchParams: () => new URLSearchParams(query),
 }));
-vi.mock('next-intl', () => {
-  const t = (key: string) => key;
-  return { useTranslations: () => t, useLocale: () => 'en' };
-});
 vi.mock('@/lib/lite', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/lite')>()),
   IS_LITE: true,

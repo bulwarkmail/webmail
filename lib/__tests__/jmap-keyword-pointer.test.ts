@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { JMAPClient } from '../jmap/client';
 import { keywordPointer, pointerToken, pointerTokenValue } from '../jmap/patch-pointer';
+import { createClient } from './helpers/jmap-client';
+import { jsonResponse } from './helpers/jmap-server';
 
 // A nested tag's id contains a slash (`work/clients`), so its keyword is
 // `$label:work/clients`. PatchObject keys are JSON Pointers (RFC 8620 section
@@ -9,20 +10,18 @@ import { keywordPointer, pointerToken, pointerTokenValue } from '../jmap/patch-p
 // keyword", which is not a boolean and is rejected or ignored. Nested tags can
 // therefore only be written with the slash escaped as `~1`.
 
-function createClient(): JMAPClient {
-  const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-  Object.assign(client, {
-    apiUrl: 'https://jmap.example.com/api',
-    accountId: 'primary-account',
-    username: 'user@example.com',
-  });
-  return client;
-}
-
 interface JMAPMethodCall {
   0: string;
   1: Record<string, unknown>;
   2: string;
+}
+
+/** Answers every method call of every request with what `answer` gives for it. */
+function answerCalls(answer: (call: JMAPMethodCall) => unknown) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    const { methodCalls } = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
+    return jsonResponse({ methodResponses: methodCalls.map(answer) });
+  });
 }
 
 /**
@@ -32,20 +31,12 @@ interface JMAPMethodCall {
 function mockJmap() {
   const captured: JMAPMethodCall[] = [];
   let queried = false;
-  const fetchSpy = vi.spyOn(globalThis, 'fetch');
-  fetchSpy.mockImplementation(async (_url, init) => {
-    const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-    captured.push(...body.methodCalls);
-    const methodResponses = body.methodCalls.map((call) => {
-      if (call[0] !== 'Email/query') return ['Email/set', { updated: { m1: null } }, call[2]];
-      const ids = queried ? [] : ['m1'];
-      queried = true;
-      return ['Email/query', { ids }, call[2]];
-    });
-    return new Response(JSON.stringify({ methodResponses }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
+  const fetchSpy = answerCalls((call) => {
+    captured.push(call);
+    if (call[0] !== 'Email/query') return ['Email/set', { updated: { m1: null } }, call[2]];
+    const ids = queried ? [] : ['m1'];
+    queried = true;
+    return ['Email/query', { ids }, call[2]];
   });
   return { captured, fetchSpy };
 }
@@ -124,26 +115,19 @@ describe('migrateKeyword reports a server that refused', () => {
     setResult: Record<string, unknown> | ['error', Record<string, unknown>] = { updated: {} },
   ) {
     let page = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-      const methodResponses = body.methodCalls.map((call) => {
-        if (call[0] === 'Email/query') {
-          const next = pages[Math.min(page, pages.length - 1)];
-          page++;
-          if (Array.isArray(next) && next[0] === 'error') {
-            return ['error', next[1] as Record<string, unknown>, call[2]];
-          }
-          return ['Email/query', { ids: next as string[] }, call[2]];
+    answerCalls((call) => {
+      if (call[0] === 'Email/query') {
+        const next = pages[Math.min(page, pages.length - 1)];
+        page++;
+        if (Array.isArray(next) && next[0] === 'error') {
+          return ['error', next[1] as Record<string, unknown>, call[2]];
         }
-        if (Array.isArray(setResult) && setResult[0] === 'error') {
-          return ['error', setResult[1] as Record<string, unknown>, call[2]];
-        }
-        return ['Email/set', setResult as Record<string, unknown>, call[2]];
-      });
-      return new Response(JSON.stringify({ methodResponses }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+        return ['Email/query', { ids: next as string[] }, call[2]];
+      }
+      if (Array.isArray(setResult) && setResult[0] === 'error') {
+        return ['error', setResult[1] as Record<string, unknown>, call[2]];
+      }
+      return ['Email/set', setResult as Record<string, unknown>, call[2]];
     });
   }
 
@@ -183,21 +167,14 @@ describe('migrateKeyword reports a server that refused', () => {
     const client = createClient();
     Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: 1 } } });
     let set = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-      const methodResponses = body.methodCalls.map((call) => {
-        if (call[0] === 'Email/query') {
-          return ['Email/query', { ids: set === 0 ? ['m1', 'm2'] : [], queryState: 's1' }, call[2]];
-        }
-        set++;
-        return set === 1
-          ? ['Email/set', { updated: { m1: null } }, call[2]]
-          : ['error', { type: 'serverFail', description: 'gave up' }, call[2]];
-      });
-      return new Response(JSON.stringify({ methodResponses }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+    answerCalls((call) => {
+      if (call[0] === 'Email/query') {
+        return ['Email/query', { ids: set === 0 ? ['m1', 'm2'] : [], queryState: 's1' }, call[2]];
+      }
+      set++;
+      return set === 1
+        ? ['Email/set', { updated: { m1: null } }, call[2]]
+        : ['error', { type: 'serverFail', description: 'gave up' }, call[2]];
     });
 
     await expect(client.migrateKeyword('$label:red', '$label:iso')).resolves.toEqual({
@@ -221,26 +198,19 @@ describe('migrateKeyword reports a server that refused', () => {
     const current = ['m1', 'm2'];
     let queries = 0;
     const touched: string[] = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-      const methodResponses = body.methodCalls.map((call) => {
-        if (call[0] === 'Email/query') {
-          queries++;
-          if (queries === 1) {
-            return ['Email/query', { ids: ['stale1', 'stale2'], queryState: 's1' }, call[2]];
-          }
-          const position = call[1].position as number;
-          const limit = call[1].limit as number;
-          return ['Email/query', { ids: current.slice(position, position + limit), queryState: 's2' }, call[2]];
+    answerCalls((call) => {
+      if (call[0] === 'Email/query') {
+        queries++;
+        if (queries === 1) {
+          return ['Email/query', { ids: ['stale1', 'stale2'], queryState: 's1' }, call[2]];
         }
-        const update = call[1].update as Record<string, unknown>;
-        touched.push(...Object.keys(update));
-        return ['Email/set', { updated: Object.fromEntries(Object.keys(update).map((id) => [id, null])) }, call[2]];
-      });
-      return new Response(JSON.stringify({ methodResponses }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+        const position = call[1].position as number;
+        const limit = call[1].limit as number;
+        return ['Email/query', { ids: current.slice(position, position + limit), queryState: 's2' }, call[2]];
+      }
+      const update = call[1].update as Record<string, unknown>;
+      touched.push(...Object.keys(update));
+      return ['Email/set', { updated: Object.fromEntries(Object.keys(update).map((id) => [id, null])) }, call[2]];
     });
 
     await expect(createClient().migrateKeyword('$label:red', '$label:iso')).resolves.toEqual({
@@ -257,24 +227,17 @@ describe('migrateKeyword reports a server that refused', () => {
     Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: 1 } } });
     const touched: string[] = [];
     let queried = false;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-      const methodResponses = body.methodCalls.map((call) => {
-        if (call[0] === 'Email/query') {
-          const ids = queried ? [] : ['m1', 'm2'];
-          queried = true;
-          return ['Email/query', { ids, queryState: 's1' }, call[2]];
-        }
-        const id = Object.keys(call[1].update as Record<string, unknown>)[0];
-        touched.push(id);
-        return id === 'm1'
-          ? ['Email/set', { notUpdated: { m1: { type: 'forbidden' } } }, call[2]]
-          : ['Email/set', { updated: { [id]: null } }, call[2]];
-      });
-      return new Response(JSON.stringify({ methodResponses }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+    answerCalls((call) => {
+      if (call[0] === 'Email/query') {
+        const ids = queried ? [] : ['m1', 'm2'];
+        queried = true;
+        return ['Email/query', { ids, queryState: 's1' }, call[2]];
+      }
+      const id = Object.keys(call[1].update as Record<string, unknown>)[0];
+      touched.push(id);
+      return id === 'm1'
+        ? ['Email/set', { notUpdated: { m1: { type: 'forbidden' } } }, call[2]]
+        : ['Email/set', { updated: { [id]: null } }, call[2]];
     });
 
     await expect(client.migrateKeyword('$label:red', '$label:iso')).resolves.toEqual({
@@ -289,20 +252,13 @@ describe('migrateKeyword reports a server that refused', () => {
     // Mixing them would retag mail the tag has since been taken off.
     let queries = 0;
     const sets: string[] = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-      const methodResponses = body.methodCalls.map((call) => {
-        if (call[0] === 'Email/query') {
-          queries++;
-          return ['Email/query', { ids: [`m${queries}`], queryState: `s${queries}` }, call[2]];
-        }
-        sets.push(call[2]);
-        return ['Email/set', { updated: {} }, call[2]];
-      });
-      return new Response(JSON.stringify({ methodResponses }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+    answerCalls((call) => {
+      if (call[0] === 'Email/query') {
+        queries++;
+        return ['Email/query', { ids: [`m${queries}`], queryState: `s${queries}` }, call[2]];
+      }
+      sets.push(call[2]);
+      return ['Email/set', { updated: {} }, call[2]];
     });
 
     await expect(createClient().migrateKeyword('$label:red', '$label:iso')).rejects.toThrow(
@@ -326,22 +282,15 @@ describe('migrateKeyword reports a server that refused', () => {
     // as the last one would silently migrate only the first page.
     const pages = [['m1', 'm2'], ['m3'], []];
     let query = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      const body = JSON.parse((init as { body: string }).body) as { methodCalls: JMAPMethodCall[] };
-      const methodResponses = body.methodCalls.map((call) => {
-        if (call[0] === 'Email/query') {
-          const ids = pages[Math.min(query, pages.length - 1)];
-          query++;
-          return ['Email/query', { ids }, call[2]];
-        }
-        const update = call[1].update as Record<string, unknown>;
-        const updated = Object.fromEntries(Object.keys(update).map((id) => [id, null]));
-        return ['Email/set', { updated }, call[2]];
-      });
-      return new Response(JSON.stringify({ methodResponses }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+    answerCalls((call) => {
+      if (call[0] === 'Email/query') {
+        const ids = pages[Math.min(query, pages.length - 1)];
+        query++;
+        return ['Email/query', { ids }, call[2]];
+      }
+      const update = call[1].update as Record<string, unknown>;
+      const updated = Object.fromEntries(Object.keys(update).map((id) => [id, null]));
+      return ['Email/set', { updated }, call[2]];
     });
 
     await expect(createClient().migrateKeyword('$label:red', '$label:iso')).resolves.toEqual({

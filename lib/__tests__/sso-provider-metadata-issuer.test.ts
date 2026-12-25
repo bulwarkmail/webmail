@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // A sign-in takes a provider's metadata only when it names the server it was
 // fetched from as its issuer (RFC 8414 section 3.3). Otherwise a listed server
@@ -37,14 +38,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 let jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty', 'content-type': 'application/json', origin: 'https://webmail.example' };
 const CALLBACK = 'https://webmail.example/en/auth/callback';

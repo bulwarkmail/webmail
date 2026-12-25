@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '@/lib/plugin-types';
+import { fakePlugin, offerPlugin } from './fake-plugin-offer';
 
 // The app-page slot: a plugin's page at /apps/<pluginId>/<pageId>, inside the
 // app's own frame.
@@ -37,21 +37,8 @@ const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
 const { clearSidePanel } = await import('@/lib/plugin-sandbox/side-panels');
 const { PluginSidePanel } = await import('../plugin-side-panels');
 
-function activate(id: string, slots: string[], fill = false) {
-  const permissions = ['ui:app-page', 'ui:sidebar-widget'];
-  const plugin: InstalledPlugin = {
-    id, name: 'Kanban', version: '1.0.0', author: '', description: '', type: 'ui-extension',
-    permissions, grantedPermissions: permissions, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-  registry.register({
-    plugin, code: '', tier: 'untrusted',
-    background: { evaluateShouldShow: vi.fn(async () => true) } as never,
-    slotOffers: slots.map((name) => ({ name: name as never, order: 100, hasShouldShow: false, fill })),
-    hookDisposables: [],
-  });
-  return plugin;
-}
+const activate = (id: string, slots: string[], fill = false) =>
+  offerPlugin(fakePlugin(id, 'Kanban', ['ui:app-page', 'ui:sidebar-widget']), slots, { fill: fill ? slots : [] });
 
 beforeEach(() => {
   createSlotInstance.mockClear();

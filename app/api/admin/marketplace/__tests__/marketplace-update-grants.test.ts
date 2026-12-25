@@ -9,9 +9,7 @@
  * resolveCredential where the secret goes.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
-import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
+import { bundle, directory, installRequest } from './helpers/directory';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
 
@@ -55,33 +53,7 @@ vi.mock('@/lib/plugin-secrets/vault', () => ({ getUserCredential: vi.fn(async ()
 import { POST } from '../route';
 import { resolveCredential } from '@/lib/plugin-secrets/proxy';
 
-async function bundleOf(text: string, code = 'module.exports = {};'): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('manifest.json', text);
-  zip.file('index.js', code);
-  const buf = await zip.generateAsync({ type: 'uint8array' });
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-}
-const bundle = (manifest: Record<string, unknown>) => bundleOf(JSON.stringify(manifest));
-
-function directory(bytes: ArrayBuffer, meta: Record<string, unknown> = {}) {
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: [], size: 0, sha256, yanked: null, downloadUrl: '', ...meta } });
-    }
-    return new Response(bytes);
-  }));
-}
-
-function install(body: Record<string, unknown>) {
-  return POST(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  }));
-}
+const install = (body: Record<string, unknown>) => POST(installRequest(body));
 
 const BASE = { name: 'Pretty Dates', version: '1.0.0', author: 'x', description: 'd', type: 'hook', entrypoint: 'index.js' };
 const INSTALLED = {
@@ -167,7 +139,7 @@ describe('wider entries', () => {
 describe('a manifest in a shape the reader does not expect grants nothing unseen', () => {
   async function raw(text: string) {
     registry.set('pretty-dates', { ...INSTALLED });
-    directory(await bundleOf(text));
+    directory(await bundle(text));
     const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
     return { status: res.status, body: await res.json(), saved: registry.get('pretty-dates')! };
   }

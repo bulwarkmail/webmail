@@ -16,39 +16,19 @@ import { flushQueue } from '../flush';
 import { holdFile, readQueue } from '../queue';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled, OFFLINE_ACCOUNTS_KEY } from '../state';
+import { setOnline } from './helpers/browser-online';
+import { signedInClient } from './helpers/signed-in-client';
 import type { JMAPClient } from '@/lib/jmap/client';
 
 let server: FakeJmapMail;
 let store: InProcessStore;
 
-function fakeClient(overrides: Record<string, unknown> = {}) {
-  return {
-    getServerUrl: () => 'https://mail.example.org',
-    getUsername: () => 'alice@example.org',
-    getAccountId: () => 'acc1',
-    isOfflineOnly: () => false,
-    getClientKind: () => 'server' as const, getSessionSnapshot: () => null,
-    getAuthHeader: () => 'Basic x',
-    keywordSortInverted: () => null,
-    sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
-    uploadBlob: vi.fn(async (file: File) => ({ blobId: `server-${file.name}`, size: file.size, type: file.type })),
-    requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
-    getMaxObjectsInGet: () => 500,
-    getMaxObjectsInSet: () => 500,
-    resolveSendAccountId: vi.fn(async () => 'acc1'),
-    submissionAccountFor: () => 'acc1',
-    pruneEmailSubmissions: vi.fn(async () => {}),
-    getMailboxes: vi.fn(async () => [{ id: 'sent', role: 'sent' }, { id: 'drafts', role: 'drafts' }]),
-    sendRawEmail: vi.fn(async () => ({ scheduled: false })),
-    submitRawEmail: vi.fn(async () => ({ scheduled: false })),
-    ...overrides,
-  };
-}
-
-function setOnline(online: boolean) {
-  Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });
-  window.dispatchEvent(new Event(online ? 'online' : 'offline'));
-}
+const fakeClient = (overrides: Record<string, unknown> = {}) => signedInClient(server, {
+  getMailboxes: vi.fn(async () => [{ id: 'sent', role: 'sent' }, { id: 'drafts', role: 'drafts' }]),
+  sendRawEmail: vi.fn(async () => ({ scheduled: false })),
+  submitRawEmail: vi.fn(async () => ({ scheduled: false })),
+  ...overrides,
+});
 
 let stop: () => void = () => {};
 

@@ -6,11 +6,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
 // Each banner reports the height given here, as the real frame does once it has drawn.
 const reported = vi.hoisted(() => ({ heights: {} as Record<string, number> }));
@@ -22,19 +18,9 @@ vi.mock('@/components/plugins/plugin-iframe-slot', () => ({
 }));
 
 import { PluginSlot } from '@/components/plugins/plugin-slot';
-import { register, deregister, type ActivePlugin } from '@/lib/plugin-sandbox/registry';
-import type { SlotName } from '@/lib/plugin-types';
+import { clearOffers, fakePlugin, offerPlugin } from './fake-plugin-offer';
 
-const registered: string[] = [];
-function offer(pluginId: string, slots: Array<{ name: SlotName; fill?: boolean }>) {
-  register({
-    plugin: { id: pluginId, name: `Plugin ${pluginId}` },
-    code: '', tier: 'untrusted', background: {},
-    slotOffers: slots.map((s) => ({ name: s.name, order: 100, hasShouldShow: false, ...(s.fill ? { fill: true } : {}) })),
-    hookDisposables: [],
-  } as unknown as ActivePlugin);
-  registered.push(pluginId);
-}
+const offer = (id: string, slots: string[], fill: string[] = []) => offerPlugin(fakePlugin(id, `Plugin ${id}`), slots, { fill });
 
 function banners(): string[] {
   return [...document.querySelectorAll('[data-plugin-iframe-slot$=":app-top-banner"]')].map((el) => el.getAttribute('data-plugin-iframe-slot')!.split(':')[0]);
@@ -46,13 +32,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  for (const id of registered.splice(0)) deregister(id);
+  clearOffers();
 });
 
 describe('the plugins\' top banners together', () => {
   it('take at most 30 % of the window and name the plugins of the rest', () => {
     for (const id of ['a', 'b', 'c', 'd', 'e']) {
-      offer(id, [{ name: 'app-top-banner' }]);
+      offer(id, ['app-top-banner']);
       reported.heights[id] = 120;
     }
     render(<PluginSlot name="app-top-banner" />);
@@ -70,8 +56,8 @@ describe('the plugins\' top banners together', () => {
 
   it('shows the first banner however small the window', () => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
-    offer('a', [{ name: 'app-top-banner' }]);
-    offer('b', [{ name: 'app-top-banner' }]);
+    offer('a', ['app-top-banner']);
+    offer('b', ['app-top-banner']);
     reported.heights = { a: 120, b: 40 };
     render(<PluginSlot name="app-top-banner" />);
     expect(banners()).toEqual(['a']);
@@ -80,7 +66,7 @@ describe('the plugins\' top banners together', () => {
 
   it('shows thin banners together without the control', () => {
     for (const id of ['a', 'b', 'c']) {
-      offer(id, [{ name: 'app-top-banner' }]);
+      offer(id, ['app-top-banner']);
       reported.heights[id] = 40;
     }
     render(<PluginSlot name="app-top-banner" />);
@@ -89,7 +75,7 @@ describe('the plugins\' top banners together', () => {
   });
 
   it('draws one banner frame per plugin, however often its offer is listed', () => {
-    act(() => offer('a', [{ name: 'app-top-banner' }, { name: 'app-top-banner' }, { name: 'app-top-banner' }]));
+    act(() => offer('a', ['app-top-banner', 'app-top-banner', 'app-top-banner']));
     render(<PluginSlot name="app-top-banner" />);
     expect(banners()).toEqual(['a']);
   });
@@ -97,7 +83,7 @@ describe('the plugins\' top banners together', () => {
 
 describe('a slot that isn\'t made to fill its panel', () => {
   it('doesn\'t fill it, whatever the registry holds', () => {
-    offer('a', [{ name: 'email-banner', fill: true }]);
+    offer('a', ['email-banner'], ['email-banner']);
     const { container } = render(<PluginSlot name="email-banner" />);
     expect(container.querySelector('[data-plugin-iframe-fill]')).toBeNull();
     expect(container.querySelector<HTMLElement>('[data-plugin-slot="email-banner"]')!.className).not.toMatch(/\bh-full\b/);
@@ -105,7 +91,7 @@ describe('a slot that isn\'t made to fill its panel', () => {
 
   // Control: a panel made to be filled still is.
   it('still fills a panel slot made for that', () => {
-    offer('a', [{ name: 'side-panel', fill: true }]);
+    offer('a', ['side-panel'], ['side-panel']);
     const { container } = render(<PluginSlot name="side-panel" />);
     expect(container.querySelector('[data-plugin-iframe-fill]')).not.toBeNull();
   });

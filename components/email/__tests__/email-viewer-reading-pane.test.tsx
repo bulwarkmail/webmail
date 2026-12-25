@@ -27,33 +27,33 @@ const { ExternalSenderChip } = await import('../external-sender-chip');
 const settingsAtStart = useSettingsStore.getState();
 afterEach(() => { useSettingsStore.setState(settingsAtStart, true); });
 
+const mailboxes = [
+  { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
+] as unknown as Mailbox[];
+
+function mail(n: number, overrides: Partial<Email> = {}): Email {
+  return {
+    id: `m${n}`, blobId: `b${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
+    from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }], to: [{ name: 'Me', email: 'me@example.com' }],
+    subject: 'Offsite agenda', receivedAt: `2026-01-0${n}T10:00:00Z`, sentAt: `2026-01-0${n}T10:00:00Z`, preview: `Preview ${n}`,
+    hasAttachment: false, size: 100, ...overrides,
+  } as unknown as Email;
+}
+function withBody(e: Email, text: string): Email {
+  return {
+    ...e, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [],
+    bodyValues: { '1': { value: text, isTruncated: false } },
+  } as unknown as Email;
+}
+
+const expandedIds = (c: HTMLElement) =>
+  [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
+
 describe('conversation headers', () => {
   // mail-p2-4: in the default layout's conversation every message has the same
   // header (sender, short date with the full one on hover, Reply, Reply all and
   // Forward), the subject line has no date of its own, and the newest message
   // is open, also when it is your own reply.
-
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`, blobId: `b${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }], to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Offsite agenda', receivedAt: `2026-01-0${n}T10:00:00Z`, sentAt: `2026-01-0${n}T10:00:00Z`, preview: `Preview ${n}`,
-      hasAttachment: false, size: 100, ...overrides,
-    } as unknown as Email;
-  }
-  function withBody(e: Email, text: string): Email {
-    return {
-      ...e, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [],
-      bodyValues: { '1': { value: text, isTruncated: false } },
-    } as unknown as Email;
-  }
-
-  const expandedIds = (c: HTMLElement) =>
-    [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
 
   describe('conversation headers in the default layout', () => {
     beforeEach(() => {
@@ -196,29 +196,8 @@ describe('the conversation pane', () => {
   // View does: the newest message open, the older ones folded to a line each
   // and unfolded in place. Without `conversationPane` it shows the message alone.
 
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`, blobId: `b${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }], to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Offsite agenda', receivedAt: `2026-01-0${n}T10:00:00Z`, preview: `Preview ${n}`,
-      hasAttachment: false, size: 100, ...overrides,
-    } as unknown as Email;
-  }
-  function withBody(e: Email, text: string): Email {
-    return {
-      ...e, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [],
-      bodyValues: { '1': { value: text, isTruncated: false } },
-    } as unknown as Email;
-  }
-
   const foldedIds = (c: HTMLElement) =>
     [...c.querySelectorAll('[data-mv-conversation-card]')].map((e) => e.getAttribute('data-email-id'));
-  const expandedIds = (c: HTMLElement) =>
-    [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
 
   function renderViewer(conversation: Email[], open: Email, props: Partial<Parameters<typeof EmailViewer>[0]> = {}) {
     return render(

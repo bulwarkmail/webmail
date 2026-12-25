@@ -980,16 +980,16 @@ describe('applyEmailDarkMode with bgcolor', () => {
   });
 });
 
+const blackLogo = (() => {
+  const data = new Uint8ClampedArray(40 * 20 * 4);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
+    if (x > 5 && x < 35 && y > 5 && y < 15) data.set([0, 0, 0, 255], (y * 40 + x) * 4);
+  }
+  return data;
+})();
+
 describe('image flips', () => {
   const surface = c('rgb(20, 22, 26)');
-  const blackLogo = (() => {
-    const data = new Uint8ClampedArray(40 * 20 * 4);
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
-      if (x > 5 && x < 35 && y > 5 && y < 15) data.set([0, 0, 0, 255], (y * 40 + x) * 4);
-    }
-    return data;
-  })();
-
   const setup = (readable: boolean, src = 'data:image/png;base64,AAAA', size: [number, number] = [40, 20]) => {
     const frame = document.createElement('iframe');
     document.body.appendChild(frame);
@@ -1258,16 +1258,12 @@ describe('one-colour picture backgrounds', () => {
   it('flips a logo on a card inside a one-colour picture once', async () => {
     const { doc, cell } = setup(flat([255, 255, 255]), '');
     const win = doc.defaultView as unknown as typeof globalThis;
-    const logo = new Uint8ClampedArray(40 * 20 * 4);
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
-      if (x > 5 && x < 35 && y > 5 && y < 15) logo.set([0, 0, 0, 255], (y * 40 + x) * 4);
-    }
     vi.spyOn(win.HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
       let drawn: HTMLImageElement | null = null;
       return {
         drawImage(source: HTMLImageElement) { drawn = source; },
         getImageData() {
-          return { data: drawn && drawn.id === 'logo' ? logo : flat([255, 255, 255]) };
+          return { data: drawn && drawn.id === 'logo' ? blackLogo : flat([255, 255, 255]) };
         },
       };
     }) as never);

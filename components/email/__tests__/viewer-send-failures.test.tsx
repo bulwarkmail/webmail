@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useUIStore } from '@/stores/ui-store';
 import { flushComposers, resetComposeFlushRegistry } from '@/lib/compose-flush-registry';
+import './helpers/noop-resize-observer';
 
 // Sending from the viewer - quick reply, "Send now" / "Reschedule" of a
 // scheduled message, and read receipts - used to fail silently or as an
@@ -39,13 +40,6 @@ vi.mock('@/components/plugins/plugin-slot', () => ({
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({
   usePluginSlotOffers: () => [],
 }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 
@@ -282,7 +276,6 @@ describe('viewer send failures', () => {
     });
 
     it('only retries an unconfirmed receipt by hand, scoped to the message account', async () => {
-      const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
       sendReadReceipt.mockRejectedValue(new SendUnconfirmedError());
       const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
       const viewer = (accountId: string) => <EmailViewer email={makeEmail({ headers: MDN_HEADERS })}
@@ -330,7 +323,6 @@ describe('viewer send failures', () => {
     // message, so a reload, another tab or device, or a new client object for
     // the login doesn't send a second one by itself.
     it('marks the message when its receipt is unconfirmed, and sends none by itself after that', async () => {
-      const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
       sendReadReceipt.mockRejectedValue(new SendUnconfirmedError());
       const markEmailKeyword = vi.fn().mockResolvedValue(undefined);
       useEmailStore.setState({ markEmailKeyword } as never);

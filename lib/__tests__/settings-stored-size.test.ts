@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { loadUserSettings, updateUserSettings } from '@/lib/settings-sync';
 import { MAX_SYNCED_SUBSCRIPTIONS, MAX_SYNCED_TEMPLATES, MAX_SYNCED_TOMBSTONES, SETTINGS_MAX_BYTES } from '@/lib/settings-sync-limits';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // A save is merged into the stored settings: the limits are on what the
 // account ends up with, and one that is over them already can still shrink.
@@ -24,13 +25,7 @@ vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
   storedCredentialLiveness: async () => 'valid',
 }));
 const jar = vi.hoisted(() => new Map<string, string>());
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SERVER = 'https://mail.example.org';
 const USER = 'user@example.org';

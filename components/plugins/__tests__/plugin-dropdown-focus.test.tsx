@@ -14,49 +14,24 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
-const plugins = new Map<string, InstalledPlugin>();
-vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin, code: '', tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [
-        { name: 'reader-header', hasShouldShow: false, order: 100 },
-        { name: 'app-top-banner', hasShouldShow: false, order: 100 },
-      ],
-    };
-  },
-}));
+vi.mock('@/lib/plugin-sandbox/registry', async () => (await import('./helpers/frame-rig')).registry());
 
 type DropdownMsg = Record<string, unknown>;
-type SlotOptions = { plugin: InstalledPlugin; slot: string; hostContainer: HTMLElement; onFloatingDropdown: (msg: DropdownMsg) => void; onResize: (h: number) => void };
-type FakeInstance = { sendFloatingDropdownEvent: ReturnType<typeof vi.fn> };
-const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  opts.hostContainer.appendChild(document.createElement('iframe'));
-  return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), sendFloatingDropdownEvent: vi.fn(), initPromise: Promise.resolve() };
-});
-vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({ createSlotInstance: (opts: SlotOptions) => createSlotInstance(opts) }));
+vi.mock('@/lib/plugin-sandbox/host-bridge', async () => (await import('./helpers/frame-rig')).hostBridge());
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { usePluginStore } from '@/stores/plugin-store';
+import { type Box, domRect } from './helpers/boxes';
+import { createSlotInstance, plugins, type FakeInstance } from './helpers/frame-rig';
 
-type Box = { left: number; top: number; right: number; bottom: number };
 const ZERO: Box = { left: 0, top: 0, right: 0, bottom: 0 };
 let frameBox: Box;
 // The menu beside a top banner (its chip and the menu under it, at the window's right edge).
 const CHIP: Box = { left: 904, top: 4, right: 1020, bottom: 29 };
 const MENU: Box = { left: 800, top: 33, right: 1020, bottom: 101 };
-function rect(b: Box): DOMRect {
-  return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
-}
 
 beforeEach(() => {
   createSlotInstance.mockClear();
@@ -65,10 +40,10 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    if (this.tagName === 'IFRAME' || this.matches('[data-plugin-iframe-slot]')) return rect(frameBox);
-    if (this.closest('[data-plugin-banner-source]')) return rect(CHIP);
-    if (this.closest('[role="menu"]')) return rect(MENU);
-    return rect(ZERO);
+    if (this.tagName === 'IFRAME' || this.matches('[data-plugin-iframe-slot]')) return domRect(frameBox);
+    if (this.closest('[data-plugin-banner-source]')) return domRect(CHIP);
+    if (this.closest('[role="menu"]')) return domRect(MENU);
+    return domRect(ZERO);
   });
 });
 afterEach(() => {

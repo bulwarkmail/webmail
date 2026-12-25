@@ -4,17 +4,7 @@
 // desktop with all official plugins (bench, perf-after.md).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: (...args: unknown[]) => mocks.apiFetch(...args),

@@ -2,9 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { pluginStorage } from '../plugin-storage';
 
-// Use unique keys per test to avoid shared state (avoiding deleteDatabase which
-// blocks on open connections that the module never closes).
-
 describe('pluginStorage', () => {
   describe('plugin code', () => {
     it('saves and retrieves code', async () => {

@@ -356,10 +356,6 @@ describe('pinned files', () => {
   });
 
   describe('a tightened scope, with no network', () => {
-    async function keptOffline(rig: Rig) {
-      rig.engine.setOnline(false);
-    }
-
     it('drops an opened file over the new size, not a pinned one', async () => {
       const server = new FakeFiles();
       const pinned = server.addFile('pinned', null, 60);
@@ -368,7 +364,7 @@ describe('pinned files', () => {
       await rig.engine.areaCall('files.pin', ref(pinned.id));
       await rig.engine.areaCall('files.noteOpened', ref(opened.id));
       await rig.engine.requestSync();
-      await keptOffline(rig);
+      rig.engine.setOnline(false);
       rig.engine.setScope({ ...DEFAULT_SCOPE, maxAttachmentBytes: 10 });
       await rig.engine.requestSync();
       expect(await readKept(rig.engine, opened)).toBeNull();
@@ -381,7 +377,7 @@ describe('pinned files', () => {
       const rig = await synced(server);
       await rig.engine.areaCall('files.pin', ref(pinned.id));
       await rig.engine.requestSync();
-      await keptOffline(rig);
+      rig.engine.setOnline(false);
       rig.engine.setScope({ ...DEFAULT_SCOPE, maxAttachmentBytes: 10, orgMaxFileBytes: null });
       await rig.engine.requestSync();
       expect(await readKept(rig.engine, pinned)).not.toBeNull();
@@ -411,7 +407,7 @@ describe('pinned files', () => {
       rig.clock.at += 1000;
       await rig.engine.areaCall('files.pin', ref(newer.id));
       await rig.engine.requestSync();
-      await keptOffline(rig);
+      rig.engine.setOnline(false);
       rig.engine.setScope({ ...DEFAULT_SCOPE, maxTotalBytes: 100 });
       await rig.engine.requestSync();
       expect(await readKept(rig.engine, older)).not.toBeNull();

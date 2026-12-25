@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,34 +28,14 @@ vi.mock('next-intl/middleware', async () => {
 
 import { configManager } from '../config-manager';
 import { adminConfigDocs } from '../admin-store';
-import { pluginDocs } from '../extension-store';
 import { setBootState, setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { INIT_EPOCH, markEpochsSeen, pollChanges, resetChangesForTests } from '@/lib/shared-store/changes';
 import { separateFakeStore } from './shared-store-fake';
-
-const PLUGIN = {
-  id: 'video-embed', name: 'Video', version: '1.0.0', author: 'a', description: '', type: 'hook',
-  permissions: [], entrypoint: 'index.js', enabled: true, installedAt: 'x', updatedAt: 'x',
-};
+import { writeInstalled } from './helpers/installed-plugin';
 
 let dir: string;
 let store: ReturnType<typeof separateFakeStore>;
-
-/**
- * What an install on a replica writes to the store: the bundle, its
- * signatures made with the deployment's keys (in the store), and the
- * registry entry. The CSP takes the frame origins only from a verified
- * statement (frameOriginsSigned), and the proxy's module copy runs that check.
- */
-async function installOnReplica(frameOrigins: string[]) {
-  const { signForInstall, storeSignatures } = await import('../plugin-bundle-signatures');
-  const code = `module.exports = ${JSON.stringify(frameOrigins)};`;
-  const entry = { ...PLUGIN, frameOrigins, bundleHash: createHash('sha256').update(code).digest('hex') };
-  await pluginDocs().put(`${PLUGIN.id}.js`, code);
-  await storeSignatures(PLUGIN.id, await signForInstall(entry, code));
-  await pluginDocs().put('registry.json', JSON.stringify({ plugins: [entry] }));
-}
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-csp-shared-'));
@@ -73,7 +52,7 @@ beforeEach(async () => {
   await store.epochs.bump(INIT_EPOCH);
   await adminConfigDocs().put('config.json', JSON.stringify({ setupComplete: true }));
   await adminConfigDocs().put('policy.json', JSON.stringify({ features: { pluginsEnabled: true } }));
-  await installOnReplica(['https://first.example.com']);
+  await writeInstalled(['https://first.example.com']);
   await markEpochsSeen();
   await configManager.load();
   setBootState('ready');
@@ -99,7 +78,7 @@ describe('plugin frame origins with a shared store', () => {
     expect(await frameSrc()).toContain('https://first.example.com');
 
     // Another replica installs: the store changes and the epoch moves.
-    await installOnReplica(['https://second.example.com']);
+    await writeInstalled(['https://second.example.com']);
     await store.epochs.bump('plugins');
     await pollChanges();
 

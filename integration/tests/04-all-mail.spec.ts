@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { sendToSelf } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
@@ -13,6 +13,7 @@ import {
   expectEmailVisible,
   emailItem,
   forceSync,
+  subj,
 } from './helpers/app';
 
 /**
@@ -22,11 +23,6 @@ import {
  */
 const { alice, bob } = ACCOUNTS;
 const ALL_MAIL = '__cross_all__';
-
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
-const send = (to: typeof alice, subject: string) =>
-  sendMail({ from: to.email, authPass: to.password, to: to.email, subject, body: 'x' });
 
 test.describe('All Mail — single account', () => {
   let jmap: JmapClient;
@@ -40,9 +36,9 @@ test.describe('All Mail — single account', () => {
     const inboxSubj = subj('am-inbox');
     const folderSubj = subj('am-folder');
     const junkSubj = subj('am-junk');
-    await send(alice, inboxSubj);
-    await send(alice, folderSubj);
-    await send(alice, junkSubj);
+    await sendToSelf(alice, inboxSubj);
+    await sendToSelf(alice, folderSubj);
+    await sendToSelf(alice, junkSubj);
 
     // File one into a custom folder and one into Junk (excluded from All Mail).
     const folderMail = await jmap.waitForEmail(folderSubj);
@@ -78,8 +74,8 @@ test.describe('All Mail — cross account', () => {
   test('merges mail from every logged-in account', async ({ page }) => {
     const aSubj = subj('am-a');
     const bSubj = subj('am-b');
-    await send(alice, aSubj);
-    await send(bob, bSubj);
+    await sendToSelf(alice, aSubj);
+    await sendToSelf(bob, bSubj);
 
     await seedAllMailSettings(page, { crossAccount: true });
     await login(page, alice);

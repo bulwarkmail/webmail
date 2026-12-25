@@ -4,7 +4,7 @@ import type { ComposerDraftData } from '@/components/email/email-composer';
 
 // One draft, one composer: two on the same one replace each other's version of it, and
 // the one left over after a send could send it again.
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => <div data-testid="composer" /> }));
 
 const { ProComposeTabBody } = await import('../pro-compose-tab-body');

@@ -193,3 +193,33 @@ describe('the server a domain signs in to (#2273)', () => {
     expect((await patch({ jmapServers: [ORG1] })).status).toBe(200);
   });
 });
+
+describe('saving adminGroups', () => {
+  // PATCH /api/admin/config checks `adminGroups` and `adminGroupsClaim`: a
+  // value that is not a list of names would be read as no groups at sign-in,
+  // so it is refused here, where the admin sees it.
+
+  beforeEach(async () => {
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ jmapServerUrl: 'https://mail.example.com' }));
+    await configManager.load();
+  });
+
+  it('stores the names trimmed, without empty ones or duplicates', async () => {
+    const res = await patch({ adminGroups: [' mail-admins ', '', 'ops', 'mail-admins'] });
+    expect(res.status).toBe(200);
+    expect(configManager.get('adminGroups')).toEqual(['mail-admins', 'ops']);
+  });
+
+  it('refuses a single name instead of a list', async () => {
+    const res = await patch({ adminGroups: 'mail-admins' });
+    expect(res.status).toBe(400);
+    expect(configManager.get('adminGroups')).toEqual([]);
+  });
+
+  it('stores the claim name trimmed and refuses one that is not text', async () => {
+    expect((await patch({ adminGroupsClaim: ' realm_access.roles ' })).status).toBe(200);
+    expect(configManager.get('adminGroupsClaim')).toBe('realm_access.roles');
+    expect((await patch({ adminGroupsClaim: ['groups'] })).status).toBe(400);
+    expect(configManager.get('adminGroupsClaim')).toBe('realm_access.roles');
+  });
+});

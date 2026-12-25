@@ -4,27 +4,15 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // The server refuses to restore a session older than the organisation's
 // maximum session length (lib/auth/session-age.ts). The login page then says
 // why the user has to sign in again.
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username, ''); }
-    async connect() {}
-    getAuthHeader() { return 'Basic x'; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    disconnect() {}
-    getUsername() { return this.username; }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username); }
     async getIdentities() { return []; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
     getSharedAccounts() { return []; }
     getAccountInfo() { return undefined; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 
 import * as nav from '@/lib/browser-navigation';

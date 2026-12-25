@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // more. The body now shows the app's spinner after a moment, at a height that
 // keeps the sheet from jumping, until the frame is there or has failed.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 const frame = vi.hoisted(() => ({ settle: null as null | ((shown: boolean) => void) }));
 vi.mock('../plugin-iframe-slot', () => ({
   PluginIframeSlot: ({ onShownChange }: { onShownChange?: (shown: boolean) => void }) => {

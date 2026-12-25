@@ -12,46 +12,13 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
 // A translator that shows the values it is given, so a name passed to a message is in the document.
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Webmail' }) }));
 
-const plugins = new Map<string, InstalledPlugin>();
-const NO_OFFERS: never[] = [];
-vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin,
-      code: '',
-      tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [
-        { name: 'plugin-dialog', hasShouldShow: false, order: 100, fill: true },
-        { name: 'app-top-banner', hasShouldShow: false, order: 100 },
-      ],
-    };
-  },
-  // The page's other slots (the dialog's frame is its own) and the phone
-  // panel views beside the dialogs offer nothing here.
-  offersForSlot: () => NO_OFFERS,
-  subscribe: () => () => {},
-}));
+vi.mock('@/lib/plugin-sandbox/registry', async () => (await import('./helpers/frame-rig')).registry());
 
 type DropdownMsg = Record<string, unknown>;
-type SlotOptions = { plugin: InstalledPlugin; slot: string; hostContainer: HTMLElement; onFloatingDropdown: (msg: DropdownMsg) => void };
-type FakeInstance = { sendFloatingDropdownEvent: ReturnType<typeof vi.fn> };
-const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  // The real instance puts its iframe into the container; the dropdown is placed from its rect.
-  opts.hostContainer.appendChild(document.createElement('iframe'));
-  return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), sendFloatingDropdownEvent: vi.fn(), initPromise: Promise.resolve() };
-});
-vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
-  createSlotInstance: (opts: SlotOptions) => createSlotInstance(opts),
-}));
+vi.mock('@/lib/plugin-sandbox/host-bridge', async () => (await import('./helpers/frame-rig')).hostBridge());
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginDialogHost } from '@/components/plugins/plugin-dialog-host';
@@ -62,6 +29,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { awaitCustomDialog, awaitDialog, awaitPrompt, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
 import { cancelConnectFor, requestConnect } from '@/lib/plugin-sandbox/connect-dialog';
 import { head as consentHead, requestConsent, resolveHead as resolveConsent } from '@/lib/plugin-sandbox/consent';
+import { createSlotInstance, plugins, type FakeInstance, type SlotOptions } from './helpers/frame-rig';
 
 function plugin(perms: string[], id = 'helper', name = 'Helpful plugin'): InstalledPlugin {
   const p: InstalledPlugin = {

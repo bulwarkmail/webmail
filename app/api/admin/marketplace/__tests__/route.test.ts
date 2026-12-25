@@ -2,9 +2,8 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
+import { bundle, directory as serveDirectory, installRequest } from './helpers/directory';
 
 // Read when the route module loads, so it has to be set before the import.
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.15.0'; });
@@ -38,42 +37,10 @@ vi.mock('@/lib/admin/csp-frame-origins', async (orig) => ({
 
 import { POST } from '../route';
 
-async function bundle(manifest: Record<string, unknown>, code = 'module.exports = {};'): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('manifest.json', JSON.stringify(manifest));
-  zip.file('index.js', code);
-  const buf = await zip.generateAsync({ type: 'uint8array' });
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-}
-
-/**
- * A directory that lists one version (1.0.0 unless `meta` says otherwise) and
- * serves `bytes` for it. The route asks about the version first, then
- * downloads the bundle; both answers come from here, routed by URL. The
- * listing names MANIFEST's permissions unless `meta` says otherwise.
- */
-function directory(bytes: ArrayBuffer | Uint8Array, meta: Record<string, unknown> = {}, opts: { missing?: boolean } = {}) {
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))).digest('hex');
-  const calls: string[] = [];
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    calls.push(u);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      if (opts.missing) return Response.json({ error: { message: 'Version not found', code: 'not_found' } }, { status: 404 });
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: ['email:read'], size: 0, sha256, yanked: null, downloadUrl: '', ...meta } });
-    }
-    return new Response(bytes instanceof Uint8Array ? (bytes.slice().buffer as ArrayBuffer) : bytes);
-  }));
-  return calls;
-}
-
-function install(body: Record<string, unknown>) {
-  return POST(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  }));
-}
+/** Lists MANIFEST's permissions unless `meta` says otherwise. */
+const directory = (bytes: ArrayBuffer | Uint8Array, meta: Record<string, unknown> = {}, opts: { missing?: boolean } = {}) =>
+  serveDirectory(bytes, { permissions: ['email:read'], ...meta }, opts);
+const install = (body: Record<string, unknown>) => POST(installRequest(body));
 
 const MANIFEST = {
   name: 'Pretty Dates', version: '1.0.0', author: 'x', description: 'd',

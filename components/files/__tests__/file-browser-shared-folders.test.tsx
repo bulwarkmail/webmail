@@ -7,6 +7,7 @@ import { useRegisteredCommandGroups, type CommandGroup } from '@/lib/command-reg
 import { DEFAULT_FILES_SETTINGS } from '@/lib/files-settings';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
+import { browserProps } from './helpers/file-browser';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 vi.mock('@/components/settings/share-collection-dialog', () => ({
@@ -83,37 +84,8 @@ function renderBrowser(opts: { resources?: FileResource[]; allFolders?: FileReso
   const noop = vi.fn(async () => {});
   render(
     <FileBrowser
-      currentPath="/"
+      {...browserProps(client)}
       resources={opts.resources ?? OWN.map(resource)}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
       sharingEnabled
       onShare={noop}
       {...handlers}

@@ -39,6 +39,14 @@ afterEach(() => {
   root.removeAttribute(DRAWER_RIGHT_ATTRIBUTE);
 });
 
+const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8');
+/** The stylesheet's rule for `selector`. */
+const rule = (selector: string) => {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, selector).toBeGreaterThan(-1);
+  return css.slice(at, css.indexOf('}', at));
+};
+
 describe('the menu bar in the desktop app', () => {
   type BarEvent = { visible: boolean; open?: string; pinned?: boolean };
   type Line = { key: string; id?: string; label: string; type: string; enabled: boolean; checked?: boolean; accelerator?: string; mnemonic?: number; items?: Line[] };
@@ -481,12 +489,6 @@ describe('the window controls over the app', () => {
     });
 
     it('the stylesheet: from the top with a band to drag by, below where marked, and the content inset under the traffic lights', () => {
-      const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8');
-      const rule = (selector: string) => {
-        const at = css.indexOf(`${selector} {`);
-        expect(at, selector).toBeGreaterThan(-1);
-        return css.slice(at, css.indexOf('}', at));
-      };
       expect(rule('html[data-window-controls]:not([data-menu-bar])')).toMatch(/--drawer-top:\s*var\(--app-top-inset\);\s*--drawer-band:\s*var\(--titlebar-row-height\)/);
       const below = rule('html[data-window-controls]:not([data-menu-bar])[dir="rtl"][data-right-drawer="below"]');
       expect(css).toContain('html[data-window-controls]:not([data-menu-bar]):not([dir="rtl"])[data-left-drawer="below"],');
@@ -670,7 +672,6 @@ describe('which rows hold the controls', () => {
 
 describe('the page roots and the stylesheet', () => {
   const root = process.cwd();
-  const css = readFileSync(join(root, 'app/globals.css'), 'utf8');
 
   it('keeps no row: the inset is 0, and the page roots are on the safe area alone', () => {
     expect(css).toMatch(/--titlebar-inset:\s*0px/);
@@ -718,11 +719,6 @@ describe('the page roots and the stylesheet', () => {
   });
 
   it('reserves the macOS top strip under html[data-window-controls-left] without double drawer/column padding', () => {
-    const rule = (selector: string) => {
-      const at = css.indexOf(`${selector} {`);
-      expect(at, selector).toBeGreaterThan(-1);
-      return css.slice(at, css.indexOf('}', at));
-    };
     const leftRoot = rule('html[data-window-controls-left]');
     expect(leftRoot).toMatch(/--app-top-inset:\s*calc\(env\(safe-area-inset-top, 0px\) \+ var\(--titlebar-row-height\)\);/);
     expect(leftRoot).toMatch(/--titlebar-inset:\s*var\(--titlebar-row-height\);/);

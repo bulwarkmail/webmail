@@ -1,11 +1,13 @@
 // @vitest-environment node
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
+import { cookieOptions, jar, swapJar } from './helpers/cookie-jar';
+import { SECRET, mintJwt } from './helpers/impersonation-token';
 
 // "Return to my account" puts the session from before an impersonation
 // hand-off back. A sign-in made with "Remember me" unticked had a cookie that
@@ -22,16 +24,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 
-let jar = new Map<string, string>();
-const options = new Map<string, { maxAge?: number }>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string, opts?: { maxAge?: number }) => { jar.set(name, value); options.set(name, opts ?? {}); },
-    delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', async () => (await import('./helpers/cookie-jar')).nextHeaders());
 
 const SERVER = 'https://mail.example.org';
 const policy = { maxHours: 0 };
@@ -43,16 +36,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 
-const SECRET = 'j'.repeat(40);
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
-
-function mintJwt(mailbox: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const b64url = (s: string) => Buffer.from(s).toString('base64url');
-  const h = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const p = b64url(JSON.stringify({ iss: 'platform-api/webmail', iat: now, exp: now + 60, jti: randomUUID(), mailbox }));
-  return `${h}.${p}.${createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url')}`;
-}
 
 function stalwart(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
@@ -102,8 +86,8 @@ describe('the session that comes back after an impersonation', () => {
     process.env.BULWARK_STALWART_MASTER_PASSWORD = 'made-up-master-password';
   });
   beforeEach(() => {
-    jar = new Map();
-    options.clear();
+    swapJar(new Map());
+    cookieOptions.clear();
     policy.maxHours = 0;
     resetLocalStoreForTests();
     vi.stubGlobal('fetch', vi.fn(stalwart));
@@ -116,13 +100,13 @@ describe('the session that comes back after an impersonation', () => {
   it('stays a browser-session cookie when the sign-in was not remembered', async () => {
     await signIn(false);
     const own = jar.get('jmap_session');
-    expect(options.get('jmap_session')?.maxAge).toBeUndefined();
+    expect(cookieOptions.get('jmap_session')?.maxAge).toBeUndefined();
 
     await impersonate();
     await returnToOwnAccount();
 
     expect(jar.get('jmap_session')).toBe(own);
-    expect(options.get('jmap_session')?.maxAge).toBeUndefined();
+    expect(cookieOptions.get('jmap_session')?.maxAge).toBeUndefined();
   });
 
   it('comes back as a browser-session cookie when it was parked before the lifetime was kept', async () => {
@@ -139,7 +123,7 @@ describe('the session that comes back after an impersonation', () => {
     await getStore().kv.set(key, encryptPayload({ r: record }, 'impersonation-restore'), { ttlMs: 60_000 });
 
     await returnToOwnAccount();
-    expect(options.get('jmap_session')?.maxAge).toBeUndefined();
+    expect(cookieOptions.get('jmap_session')?.maxAge).toBeUndefined();
   });
 
   it('still ends at the maximum session length counted from the sign-in', async () => {

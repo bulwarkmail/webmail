@@ -303,7 +303,7 @@ func TestFirstbootResumes(t *testing.T) {
 		t.Fatalf("%+v %v", again, err)
 	}
 	var b FirstbootAnswers
-	if err := jsonUnmarshal(again.Answers, &b); err != nil || b.Hostname != "webmail.example.com" {
+	if err := json.Unmarshal(again.Answers, &b); err != nil || b.Hostname != "webmail.example.com" {
 		t.Fatalf("answers not kept: %s", again.Answers)
 	}
 	ran = nil
@@ -341,8 +341,6 @@ func TestFirstbootPreflightSkipDNS(t *testing.T) {
 		t.Fatalf("%v", s.asked)
 	}
 }
-
-func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 
 // Without a console the first boot reads a firstboot.json that is written
 // while it waits.

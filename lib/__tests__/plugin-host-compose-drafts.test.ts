@@ -13,14 +13,9 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[], id = 'cloud'): InstalledPlugin {
-  return {
-    id, name: 'Cloud', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[], id = 'cloud') => makePlugin(id, perms);
 
 const COMPOSER = plugin(['compose:open']);
 const DRAFTER = plugin(['email:write']);

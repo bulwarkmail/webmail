@@ -11,24 +11,17 @@ import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { ReaderAttachments, type ReaderAttachmentItem } from '@/components/email/reader-attachments';
 import { DevicePolicyHost, NO_PRINT_ATTRIBUTE } from '@/components/device/device-policy-host';
 import { FilePreviewModal } from '@/components/files/file-preview-modal';
-import { DEFAULT_POLICY } from '@/lib/admin/types';
-import { DEFAULT_ORGANISATION_POLICY, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { saveBlobAs } from '@/lib/download-guard';
 import { printDocument } from '@/lib/plugin-sandbox/host-api-print';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useMailTransferStore, openMailExport, openMailImport } from '@/stores/mail-transfer-store';
 import { requestPrint, usePrintStore } from '@/stores/print-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { setDevices } from './helpers/device-policy';
 
 // The device policies through the components that hold them
 // (Organisation > Devices). One account is signed in here, so its policy
 // is also the strictest.
-
-type Devices = OrganisationPolicy['devices'];
-function setDevices(devices: Partial<Devices>) {
-  const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, ...devices } } };
-  usePolicyStore.setState({ policy, rawPolicy: policy, subject: null, loaded: true });
-}
 
 const initialPolicy = usePolicyStore.getState();
 const initialAuth = useAuthStore.getState();

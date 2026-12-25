@@ -9,9 +9,6 @@ const hoisted = vi.hoisted(() => ({
   noDownloads: false,
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
 vi.mock('@/lib/print-pdf', () => ({ printPdfUrl: hoisted.printPdfUrl }));
 vi.mock('@/lib/print-file', async (original) => ({ ...(await original<typeof import('@/lib/print-file')>()), printFile: hoisted.printFile }));
 vi.mock('@/components/email/message-print-window', () => ({ printMessageInWindow: hoisted.printMessageInWindow }));

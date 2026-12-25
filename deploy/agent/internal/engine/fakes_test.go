@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,8 +50,7 @@ type behaviour struct {
 
 type fakeContainer struct {
 	docker.Container
-	digest  string
-	started time.Time
+	digest string
 }
 
 type fakeDocker struct {
@@ -73,18 +73,13 @@ func newFakeDocker(c *fakeClock) *fakeDocker {
 }
 
 func digestOf(ref string) string {
-	for i := len(ref) - 1; i >= 0; i-- {
-		if ref[i] == '@' {
-			return ref[i+1:]
-		}
-	}
-	return ref
+	return ref[strings.LastIndexByte(ref, '@')+1:]
 }
 
 // tick applies dieAfter.
 func (d *fakeDocker) tick(c *fakeContainer) {
 	b := d.images[c.digest]
-	if c.Running && b.dieAfter > 0 && d.clock.Now().Sub(c.started) >= b.dieAfter {
+	if c.Running && b.dieAfter > 0 && d.clock.Now().Sub(c.StartedAt) >= b.dieAfter {
 		c.Running = false
 		c.Status = "exited"
 	}
@@ -110,8 +105,7 @@ func (d *fakeDocker) Pull(ctx context.Context, ref string) error {
 
 func (d *fakeDocker) start(c *fakeContainer) {
 	c.Running, c.Status = true, "running"
-	c.started = d.clock.Now()
-	c.StartedAt = c.started
+	c.StartedAt = d.clock.Now()
 	if w := d.images[c.digest].write; w != "" {
 		d.volumes["bulwark-data"]["settings/user.json"] = w
 	}
@@ -285,7 +279,7 @@ func (p fakeProber) Ready(ctx context.Context, port int) (bool, string) {
 		return false, ""
 	}
 	b := p.d.images[c.digest]
-	if b.readyAfter > 0 && p.d.clock.Now().Sub(c.started) >= b.readyAfter {
+	if b.readyAfter > 0 && p.d.clock.Now().Sub(c.StartedAt) >= b.readyAfter {
 		return true, ""
 	}
 	return false, b.state

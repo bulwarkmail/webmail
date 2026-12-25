@@ -16,34 +16,21 @@ let connectGate: Promise<void> = Promise.resolve();
 /** Whether the slot's context holds a token the mail server takes. */
 let contextRenewed = false;
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     offlineOnly = false;
-    constructor(public serverUrl: string, public username: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username); }
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username); }
     static fromOfflineSession(serverUrl: string, username: string) {
-      const client = new JMAPClient(serverUrl, username);
+      const client = new this(serverUrl, username);
       client.offlineOnly = true;
       return client;
     }
     isOfflineOnly() { return this.offlineOnly; }
     async connect() { await connectGate; }
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
     getAuthHeader() { return 'Bearer renewed'; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

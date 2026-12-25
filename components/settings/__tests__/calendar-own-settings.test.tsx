@@ -8,6 +8,20 @@ import type { Calendar, CalendarEventAlert } from '@/lib/jmap/types';
 // The user's own calendars in Settings > Calendar management: their order and
 // their default reminders.
 
+function makeCalendar(overrides: Partial<Calendar>): Calendar {
+  return {
+    id: 'cal-1',
+    name: 'Work',
+    color: '#3b82f6',
+    isDefault: true,
+    isShared: false,
+    shareWith: null,
+    myRights: { mayWriteAll: true, mayWriteOwn: true, mayShare: true, mayDelete: true },
+    defaultAlertsWithTime: null,
+    defaultAlertsWithoutTime: null,
+    ...overrides,
+  } as unknown as Calendar;
+}
 
 describe('default reminders', () => {
   // #1209: each calendar the user owns gets editable default reminders for
@@ -20,21 +34,6 @@ describe('default reminders', () => {
     acknowledged: null,
     relatedTo: null,
   };
-
-  function makeCalendar(overrides: Partial<Calendar>): Calendar {
-    return {
-      id: 'cal-1',
-      name: 'Work',
-      color: '#3b82f6',
-      isDefault: true,
-      isShared: false,
-      shareWith: null,
-      myRights: { mayWriteAll: true, mayWriteOwn: true, mayShare: true, mayDelete: true },
-      defaultAlertsWithTime: null,
-      defaultAlertsWithoutTime: null,
-      ...overrides,
-    } as unknown as Calendar;
-  }
 
   const client = { getAccountId: () => 'acct' };
   let updateCalendar: ReturnType<typeof vi.fn>;
@@ -142,20 +141,6 @@ describe('default reminders', () => {
 });
 
 describe('calendar order', () => {
-  function makeCalendar(overrides: Partial<Calendar>): Calendar {
-    return {
-      id: 'cal-1',
-      name: 'Work',
-      color: '#3b82f6',
-      sortOrder: 0,
-      isDefault: false,
-      isShared: false,
-      shareWith: null,
-      myRights: { mayWriteAll: true, mayWriteOwn: true, mayShare: true, mayDelete: true },
-      ...overrides,
-    } as unknown as Calendar;
-  }
-
   const client = { getAccountId: () => 'acct', getPrincipals: vi.fn().mockResolvedValue([]) };
   let reorderCalendars: ReturnType<typeof vi.fn>;
 
@@ -164,10 +149,10 @@ describe('calendar order', () => {
     useAuthStore.setState({ client: client as never, serverUrl: null as never, username: null as never });
     useCalendarStore.setState({
       calendars: [
-        makeCalendar({ id: 'work', name: 'Work', sortOrder: 1 }),
-        makeCalendar({ id: 'home', name: 'Home', sortOrder: 2 }),
-        makeCalendar({ id: 'holidays', name: 'Holidays', sortOrder: 3 }),
-        makeCalendar({ id: 'x:team', name: 'Team', isShared: true, accountId: 'x' }),
+        makeCalendar({ id: 'work', name: 'Work', sortOrder: 1, isDefault: false }),
+        makeCalendar({ id: 'home', name: 'Home', sortOrder: 2, isDefault: false }),
+        makeCalendar({ id: 'holidays', name: 'Holidays', sortOrder: 3, isDefault: false }),
+        makeCalendar({ id: 'x:team', name: 'Team', isShared: true, accountId: 'x', isDefault: false }),
       ],
       icalSubscriptions: [],
       reorderCalendars,

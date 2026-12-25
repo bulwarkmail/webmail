@@ -6,30 +6,14 @@ import { emailKeyFor } from '@/lib/thread-utils';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
+import { makeEmail } from './helpers/mail-rows';
 
-function makeEmail(id: string, threadId = `thread-${id}`) {
-  return {
-    id,
-    threadId,
-    mailboxIds: { inbox: true },
-    keywords: {},
-    size: 100,
-    receivedAt: new Date().toISOString(),
-    from: [{ name: 'Test', email: 'test@example.com' }],
-    to: [{ name: 'User', email: 'user@example.com' }],
-    subject: `Email ${id}`,
-    preview: 'preview',
-    hasAttachment: false,
-    textBody: [],
-    htmlBody: [],
-    bodyValues: {},
-  };
-}
+const row = (id: string, threadId = `thread-${id}`) => makeEmail({ id, threadId });
 
 describe('email-store selection', () => {
   beforeEach(() => {
     useEmailStore.setState({
-      emails: [makeEmail('a'), makeEmail('b'), makeEmail('c'), makeEmail('d'), makeEmail('e')],
+      emails: [row('a'), row('b'), row('c'), row('d'), row('e')],
       selectedEmailKeys: new Set(),
       lastSelectedEmailKey: null,
       selectedEmail: null,
@@ -186,7 +170,7 @@ describe('email-store selection', () => {
 
     beforeEach(() => {
       useEmailStore.setState({
-        emails: flat.map((id) => makeEmail(id, id.startsWith('t') ? 'thread-t' : `thread-${id}`)),
+        emails: flat.map((id) => row(id, id.startsWith('t') ? 'thread-t' : `thread-${id}`)),
         listRows: rows,
       });
     });
@@ -265,7 +249,7 @@ describe('email-store selection', () => {
 
     it('walks list rows, taking a whole thread with its row', () => {
       useEmailStore.setState({
-        emails: ['t2', 'x', 't1', 'y'].map((id) => makeEmail(id, id.startsWith('t') ? 'thread-t' : `thread-${id}`)),
+        emails: ['t2', 'x', 't1', 'y'].map((id) => row(id, id.startsWith('t') ? 'thread-t' : `thread-${id}`)),
         listRows: [
           { key: 'x', members: ['x'] },
           { key: 't2', members: ['t2', 't1'] },

@@ -1,6 +1,6 @@
-import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { test, expect, type BrowserContext } from '@playwright/test';
 import { JMAP_URL } from './helpers/config';
-import { neutralizeDevOverlay, accountSwitcher, emailItem, openComposer, closeComposer } from './helpers/app';
+import { login, emailItem, openComposer, closeComposer } from './helpers/app';
 import { JmapClient } from './helpers/jmap';
 import { readFileSync, existsSync } from 'node:fs';
 import { ORG, ORG_PASSWORD, adminContext, contextOptions, getPolicy, putPolicy, requireOrgEnv, shot } from './helpers/org';
@@ -37,15 +37,6 @@ function recordRequests(context: BrowserContext): string[] {
 function outside(urls: string[]): string[] {
   const allowed = allowedHosts();
   return [...new Set(urls.filter((url) => !allowed.has(new URL(url).host)))];
-}
-
-async function signIn(page: Page, email: string): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.fill('#username', email);
-  await page.fill('#password', ORG_PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -101,7 +92,7 @@ test('signing in, reading, composing and settings reach no outside host', async 
   const context = await browser.newContext(contextOptions());
   const urls = recordRequests(context);
   const page = await context.newPage();
-  await signIn(page, ORG.alice);
+  await login(page, { email: ORG.alice, password: ORG_PASSWORD });
 
   const row = emailItem(page, SUBJECT).first();
   await expect(row).toBeVisible({ timeout: 30000 });
@@ -195,7 +186,7 @@ test('the admin section and the user settings work at phone width', async ({ bro
   const context = await browser.newContext(contextOptions(true));
   const urls = recordRequests(context);
   const user = await context.newPage();
-  await signIn(user, ORG.alice);
+  await login(user, { email: ORG.alice, password: ORG_PASSWORD });
   await user.goto('/settings/notifications');
   await user.getByRole('button', { name: 'Notifications' }).or(user.getByRole('link', { name: 'Notifications' })).first().click();
   const pushNote = user.getByText(/Push notifications need a push relay run by your organisation/);
@@ -229,7 +220,7 @@ test('the Gravatar plugin runs but nothing reaches gravatar.com', async ({ brows
     const context = await browser.newContext(contextOptions());
     const urls = recordRequests(context);
     const page = await context.newPage();
-    await signIn(page, ORG.alice);
+    await login(page, { email: ORG.alice, password: ORG_PASSWORD });
     await expect(emailItem(page, SUBJECT).first()).toBeVisible({ timeout: 30000 });
     // The plugin is running in this browser. The zip's fallback style is
     // "identicon", so it returns a gravatar.com URL for every sender without

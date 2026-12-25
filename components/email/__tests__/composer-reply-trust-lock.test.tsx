@@ -22,89 +22,25 @@ vi.mock('@/components/templates/template-picker', () => ({ TemplatePicker: () =>
 vi.mock('@/components/templates/template-form', () => ({ TemplateForm: () => null }));
 vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () => null }));
 vi.mock('@/hooks/use-focus-trap', () => ({ useFocusTrap: () => ({ current: null }) }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
+vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore({ identities: [{ id: 'id-me', email: 'me@example.com', name: 'Me' }] }));
+vi.mock('@/stores/identity-store', async () => (await import('./helpers/composer-mocks')).identityStore());
+vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-mocks')).accountStore());
+vi.mock('@/stores/email-store', async () => (await import('./helpers/composer-mocks')).emailStore());
+vi.mock('@/stores/settings-store', async () => (await import('./helpers/composer-mocks')).settingsStore({
+  signaturePosition: 'below_quote', signatureSeparatorEnabled: true,
+  externalContentPolicy: 'block', addTrustedSender: trust.addTrustedSender, isSenderTrusted: () => false,
 }));
-
-function storeMock<T extends object>(state: T) {
-  const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
-  hook.getState = () => state;
-  hook.setState = (p: Partial<T>) => Object.assign(state, p);
-  return hook;
-}
-
-vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: storeMock({
-    client: null, identities: [{ id: 'id-me', email: 'me@example.com', name: 'Me' }], primaryIdentity: null,
-    isAuthenticated: false, isDemoMode: false, activeAccountId: null, connectionLost: false,
-    getClientForAccount: () => undefined, getAllConnectedClients: () => new Map(),
-    syncIdentities: () => {}, refreshIdentities: async () => {},
-  }),
-}));
-vi.mock('@/stores/identity-store', () => ({
-  useIdentityStore: storeMock({ identities: [{ id: 'id-me', email: 'me@example.com', name: 'Me' }], defaultIdentityId: 'id-me' }),
-}));
-vi.mock('@/stores/account-store', () => ({ useAccountStore: storeMock({ accounts: [], getAccountById: () => undefined }) }));
-vi.mock('@/stores/email-store', () => ({ useEmailStore: storeMock({ draftSaveEnabled: false, sendRawEmail: async () => ({ sent: true }) }) }));
-vi.mock('@/stores/settings-store', () => ({
-  useSettingsStore: storeMock({
-    timeFormat: '24h', plainTextMode: false, subAddressDelimiter: '+', autoSelectReplyIdentity: true,
-    attachmentReminderEnabled: false, attachmentReminderKeywords: [], emptySubjectWarningEnabled: true,
-    sendDelaySeconds: 0, signaturePosition: 'below_quote', signatureSeparatorEnabled: true,
-    requestReadReceiptDefault: false, externalContentPolicy: 'block',
-    addTrustedSender: trust.addTrustedSender, isSenderTrusted: () => false,
-    trustedSendersAddressBook: null, updateSetting: () => {},
-  }),
-}));
-vi.mock('@/stores/contact-store', () => ({
-  useContactStore: storeMock({
-    contacts: [], addressBooks: [], trustedSendersBookId: null, getAutocomplete: async () => [],
-    addToTrustedSendersBook: trust.addToTrustedSendersBook,
-  }),
-}));
-vi.mock('@/stores/template-store', () => ({ useTemplateStore: storeMock({ templates: [], addTemplate: async () => {} }) }));
+vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore({ addressBooks: [], trustedSendersBookId: null, addToTrustedSendersBook: trust.addToTrustedSendersBook }));
+vi.mock('@/stores/template-store', async () => (await import('./helpers/composer-mocks')).templateStore());
 vi.mock('@/stores/toast-store', () => ({ toast: { info: () => {}, error: () => {}, success: () => {} } }));
-vi.mock('@/lib/plugin-hooks', () => ({
-  identityHooks: {
-    onSignatureRender: { size: 0, transform: async (value: unknown) => value },
-    onIdentitySelect: { size: 0, emit: async () => {} },
-    onSelectReplyIdentity: { size: 0 },
-  },
-  templateHooks: {
-    onTemplateRender: { size: 0, transform: async (value: unknown) => value },
-    onTemplateApply: { size: 0, emit: async () => {} },
-  },
-  emailHooks: {
-    onComposerOpen: { call: async () => [] },
-    onRecipientChange: { call: async () => [] },
-    getRecipientSuggestions: { call: async () => [] },
-    onRecipientChipsChange: { transform: async (chips: unknown) => chips },
-    onDraftChange: { emit: () => {} },
-    onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
-    onComposeSend: { takeOver: async () => 'default' },
-    onTransformOutgoingEmail: { transform: async (email: unknown) => email },
-  },
-  contactHooks: {
-    search: { call: async () => [] },
-    onProvideRecipientSuggestions: { transform: async (initial: unknown) => initial },
-  },
-}));
-vi.mock('@/lib/email-sanitization', () => ({
-  sanitizeSignatureHtml: (v: string) => v,
-  sanitizeSignatureHtmlForDisplay: (v: string) => v,
-  sanitizeEmailHtml: (v: string) => v,
-  sanitizePluginBodyHtml: (v: string) => v,
-}));
-vi.mock('@/lib/html-escape', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/html-escape')>()),
-  escapeHtml: (v: string) => v,
-}));
+vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks());
+vi.mock('@/lib/email-sanitization', async () => (await import('./helpers/composer-mocks')).noSanitizing());
+vi.mock('@/lib/html-escape', async (original) => (await import('./helpers/composer-mocks')).noEscaping(await original()));
 vi.mock('@/lib/email-threading', () => ({ computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }) }));
 vi.mock('@/lib/sub-addressing', () => ({ generateSubAddress: () => '' }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
-vi.mock('@/components/email/quoted-html', () => ({ buildQuotedHtmlBlock: () => '', serializeEditorContent: () => '' }));
+vi.mock('@/components/email/quoted-html', async () => (await import('./helpers/composer-mocks')).noQuotedHtml());
 vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => s }));
 
 const DRAFT = {

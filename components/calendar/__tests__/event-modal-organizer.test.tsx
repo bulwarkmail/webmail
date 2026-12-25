@@ -5,20 +5,13 @@ import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/ty
 import { AUTO_TIME_ZONE } from '@/lib/timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 import { getEventStartDate } from '@/lib/calendar-utils';
-
-// Show as, status, visibility, colour, invitations and files sit under More options.
-function openMoreOptions() {
-  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
-  if (more) fireEvent.click(more);
-}
-
+import { openMoreOptions } from './helpers/event-editor';
 
 // The editor rewrote the organizer on every save of an event with attendees,
 // to the user's first address, and put every attendee back to needs-action.
 // An invitation the user saved in their own calendar became the user's, and
 // their answer was gone. It now keeps the event's organizer and the answers
 // of attendees who stay.
-
 
 const calendars = [{
   id: 'cal', name: 'Personal', color: '#123456', isDefault: true,

@@ -5,12 +5,12 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
 import { resetSendPipeline } from '@/lib/outgoing/send-pipeline';
 import { registerOrgOutgoing } from '@/lib/org/outgoing';
-import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
-import { DEFAULT_ORGANISATION_POLICY, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import type { Identity } from '@/lib/jmap/types';
+import { setOrganisation } from './helpers/set-organisation';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 
@@ -19,15 +19,6 @@ vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: (
 
 const ME = { id: 'id-me', name: 'Me', email: 'me@example.org', mayDelete: false, htmlSignature: '<b>Mine</b>', textSignature: 'Mine' } as Identity;
 const TEAM = { id: 'id-team', name: 'Team', email: 'team@example.org', mayDelete: false } as Identity;
-
-function setOrganisation(organisation: Partial<OrganisationPolicy>, locked = false) {
-  const policy: SettingsPolicy = {
-    ...DEFAULT_POLICY,
-    restrictions: locked ? { signature: { locked: true } } : {},
-    organisation: { ...DEFAULT_ORGANISATION_POLICY, ...organisation },
-  };
-  usePolicyStore.setState({ policy, rawPolicy: policy, subject: null });
-}
 
 const reply = (sendingIdentity: Identity, signatureIdentity: Identity) => prepareQuickReply({
   body: 'Thanks',

@@ -477,9 +477,6 @@ describe('Combobox floating dropdown bridge', () => {
     });
 
     expect(onChange).toHaveBeenCalledWith('banana');
-
-    // Tear down bridge for following tests
-    bridge.initFloatingDropdownBridge(null as any, () => false);
   });
 
   it('supports multiselect toggling and updates host with selected values', async () => {
@@ -506,9 +503,6 @@ describe('Combobox floating dropdown bridge', () => {
     });
 
     expect(onChange).toHaveBeenCalledWith(['apple', 'banana']);
-
-    // Tear down bridge
-    bridge.initFloatingDropdownBridge(null as any, () => false);
   });
 });
 

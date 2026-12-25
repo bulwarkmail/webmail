@@ -64,6 +64,8 @@ describe('onSenderResolve', () => {
     avatarHooks.onSenderResolve.register('quiet', () => { asked++; return undefined; });
     const { result } = renderHook(() => usePluginSender(aliasMail));
     await waitFor(() => expect(asked).toBe(1));
+    // Let the answer reach the hook: it is null before that anyway.
+    await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
     expect(result.current).toBeNull();
   });
 

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { useCalendarAlerts } from '../use-calendar-alerts';
-import { ToastContainer } from '@/components/ui/toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
@@ -10,6 +9,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { calendarHooks, clearAllHooks } from '@/lib/plugin-hooks';
 import { useTaskStore } from '@/stores/task-store';
 import type { CalendarEvent, CalendarTask } from '@/lib/jmap/types';
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
 
 const sounds = vi.hoisted(() => ({ play: vi.fn(), title: vi.fn() }));
 vi.mock('@/lib/notification-sound', () => ({ playNotificationSound: sounds.play }));
@@ -49,12 +49,6 @@ const task = {
     'follow-up': { '@type': 'Alert', action: 'display', trigger: { '@type': 'AbsoluteTrigger', when: fireTime } },
   },
 } as unknown as CalendarTask;
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
 
 beforeEach(() => {
   clearAllHooks();

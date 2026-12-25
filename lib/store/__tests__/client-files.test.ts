@@ -4,41 +4,15 @@
  * what a node is, plus what it does with a write.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { JMAPClient } from '@/lib/jmap/client';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
-import { type OfflineHooks } from '@/lib/jmap/offline-hooks';
-import { DEFAULT_SCOPE } from '../area';
-import { AccountEngine } from '../engine/account-engine';
 import { filesArea } from '../files';
+import { clientOverStore } from './helpers/client-over-store';
 import { FakeFiles, FILES_SESSION, SHARED_FILES_ACCOUNT } from './helpers/fake-files';
-import { openMemoryStore } from './helpers/node-adapter';
 
 afterEach(() => setOfflineHooks(null));
 
-async function offlineClient(server: FakeFiles): Promise<JMAPClient> {
-  const engine = new AccountEngine({
-    account: 'a@fake.test',
-    db: openMemoryStore(),
-    session: FILES_SESSION,
-    transport: server,
-    areas: [filesArea],
-    scope: DEFAULT_SCOPE,
-    sleep: async () => {},
-  });
-  await engine.requestSync();
-  engine.setOnline(false);
-  setOfflineHooks({
-    skipNetwork: () => true,
-    answer: (_client, calls) => engine.answer(calls),
-    record: () => {},
-    noteNetwork: () => {},
-  } as Partial<OfflineHooks> as OfflineHooks);
-  return JMAPClient.fromOfflineSession('https://fake.test', 'a@example.org', {
-    ...FILES_SESSION,
-    capabilities: { ...FILES_SESSION.capabilities, 'urn:ietf:params:jmap:core': { maxObjectsInGet: 500 } },
-  });
-}
+const offlineClient = async (server: FakeFiles) => (await clientOverStore(server, filesArea, FILES_SESSION, 500)).client;
 
 describe('file listing offline', () => {
   it('tells folders from files by @type', async () => {

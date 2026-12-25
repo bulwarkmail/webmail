@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // Admin password login allows 50 attempts across all clients per 15 minutes,
 // because a client without a proxy in front can make up its X-Forwarded-For
@@ -14,13 +15,7 @@ vi.mock('next/server', () => ({
 
 // One cookie jar per browser; `current` is the browser making the request.
 const browsers = { current: new Map<string, string>() };
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (browsers.current.has(name) ? { name, value: browsers.current.get(name)! } : undefined),
-    set: (name: string, value: string) => { browsers.current.set(name, value); },
-    delete: (name: string) => { browsers.current.delete(name); },
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(browsers.current) }));
 
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn() }));

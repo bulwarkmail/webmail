@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAccountRecord, openAccountKey, rewrapAccountKey, StoreKeyLayerMissingError } from '@/lib/store/client/keys';
 import { importLockKey, keyFromPin, lockLayer, mainProof, open, PBKDF2_ITERATIONS, pinIsObvious, pinLongEnough } from '../crypto';
 import { addVaultHello, rotateVaultKey, createVault, deleteVault, FREE_FAILURES, LONGEST_WAIT_MS, openVaultWithHello, openVaultWithPin, PinBlockedError, pinBlockedUntil, readVault, removeVaultHello, waitAfter, WrongPinError } from '../vault';
+import { realShell, shell } from './helpers/desktop-shell';
 
 // PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
 vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
@@ -79,17 +80,6 @@ describe('the PIN', () => {
 });
 
 describe('in the desktop app, with main\'s safeStorage', () => {
-  function shell(overrides: Record<string, unknown> = {}) {
-    const appLock = {
-      status: vi.fn(async () => ({ locked: false, enrolled: false, os: null, osEnrolled: false, wrap: true })),
-      wrap: vi.fn(async (data: Uint8Array) => Uint8Array.from([9, ...data])),
-      unwrap: vi.fn(async (data: Uint8Array) => (data[0] === 9 ? data.slice(1) : null)),
-      ...overrides,
-    };
-    (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = { version: 1, platform: 'win32', appLock };
-    return appLock;
-  }
-
   afterEach(() => {
     delete (window as unknown as { bulwarkDesktop?: unknown }).bulwarkDesktop;
   });
@@ -126,35 +116,6 @@ describe('in the desktop app, with main\'s safeStorage', () => {
   });
 
   describe('with the calls handed out once, and each guess through main', () => {
-    /** What the real preload does: wrap, unwrap and a PIN step only for whoever claims first. */
-    function realShell(answer: (data: Uint8Array) => PinAnswer = stepWithSecret) {
-      let claimed = false;
-      const step = vi.fn(async (data: Uint8Array) => answer(data));
-      const appLock = {
-        status: vi.fn(async () => ({ locked: false, enrolled: false, os: null, osEnrolled: false, wrap: true })),
-        prove: vi.fn(async () => true),
-        claim: vi.fn(() => {
-          if (claimed) return null;
-          claimed = true;
-          return {
-            lock: () => {},
-            osUnlock: async () => ({ ok: false }),
-            wrap: async (data: Uint8Array) => Uint8Array.from([9, ...data]),
-            unwrap: async (data: Uint8Array) => (data[0] === 9 ? data.slice(1) : null),
-            pinStep: step,
-          };
-        }),
-      };
-      (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = { version: 1, platform: 'win32', appLock };
-      return { appLock, step };
-    }
-
-    type PinAnswer = { ok: true; bytes: Uint8Array } | { ok: false; blockedUntil?: number };
-    /** Main's secret mixed in: the same guess gives the same bytes, and only main can make them. */
-    function stepWithSecret(data: Uint8Array): PinAnswer {
-      return { ok: true, bytes: data.map((byte) => byte ^ 0x5a) };
-    }
-
     it('nothing on the bridge unwraps: a frame reaching it gets nothing', async () => {
       realShell();
       await createVault(PIN);

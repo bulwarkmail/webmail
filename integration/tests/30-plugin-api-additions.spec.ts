@@ -4,7 +4,6 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { adminContext, contextOptions, getPolicy, putPolicy, requireEntEnv, shot } from './helpers/ent';
 import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
-import { JMAP_URL } from './helpers/config';
 import { JmapClient } from './helpers/jmap';
 
 /**
@@ -59,12 +58,6 @@ async function install(admin: BrowserContext): Promise<void> {
   expect(res.ok(), await res.text()).toBe(true);
   const on = await admin.request.patch('/api/admin/plugins', { data: { id: ID, enabled: true, forceEnabled: true } });
   expect(on.ok(), await on.text()).toBe(true);
-}
-
-async function mailboxId(role: string): Promise<string> {
-  const client = await account();
-  const r = await client.request([['Mailbox/get', { accountId: client.accountId, properties: ['id', 'role'] }, '0']]);
-  return (r.methodResponses[0][1].list as Array<{ id: string; role: string | null }>).find((m) => m.role === role)!.id;
 }
 
 /** Messages of this run, with their folders and keywords. */
@@ -124,15 +117,7 @@ test.beforeAll(async ({ browser }) => {
   // A message in the inbox to read.
   const client = await account();
   const raw = `From: Kanzlei <${OTHER}>\r\nTo: ${USER}\r\nSubject: ${INBOX_SUBJECT}\r\nDate: ${new Date().toUTCString()}\r\nMessage-ID: <${RUN}@example.org>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBody of ${INBOX_SUBJECT}\r\n`;
-  const up = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
-    method: 'POST',
-    headers: { Authorization: 'Basic ' + Buffer.from(`${USER}:${PASSWORD}`).toString('base64'), 'Content-Type': 'message/rfc822' },
-    body: raw,
-  });
-  expect(up.ok).toBe(true);
-  const { blobId } = await up.json();
-  const res = await client.request([['Email/import', { accountId: client.accountId, emails: { e: { blobId, mailboxIds: { [await mailboxId('inbox')]: true }, keywords: {} } } }, '0']]);
-  expect(res.methodResponses[0][1].created?.e?.id, JSON.stringify(res.methodResponses[0][1])).toBeTruthy();
+  await client.importRaw(raw);
 
   page = await login(browser);
 });
@@ -178,7 +163,7 @@ test('the send hooks get the composer id, and the Sent copy carries the keywords
   // The bottom bar's Send (the header has one of its own on phones).
   await page.locator('[data-testid="composer-send"]:visible').first().click();
 
-  const sent = await mailboxId('sent');
+  const sent = (await (await account()).mailboxByRole('sent'))!.id;
   await expect.poll(async () => (await messages(`Akte 01/2026: Mahnung ${RUN}`)).find((m) => m.mailboxIds[sent])?.keywords ?? null, { timeout: 90_000 })
     .toMatchObject({ 'akte-01-2026': true, $flagged: true, $seen: true });
   const copy = (await messages(`Akte 01/2026: Mahnung ${RUN}`)).find((m) => m.mailboxIds[sent])!;

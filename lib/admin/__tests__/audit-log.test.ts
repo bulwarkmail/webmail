@@ -22,10 +22,7 @@ import { separateFakeStore } from './shared-store-fake';
 let dir: string;
 const statePath = (file: string) => path.join(dir, 'state', file);
 /** The shared log as another replica reads it. */
-const sharedLines = () => getStore().log('audit', {
-  local: { path: () => statePath('audit.log'), maxBytes: 10 * 1024 * 1024, rotations: 3 },
-  maxEntries: 50_000,
-}).readAll();
+const sharedLines = () => getStore().log('audit', AUDIT_LOG_OPTIONS).readAll();
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-audit-'));

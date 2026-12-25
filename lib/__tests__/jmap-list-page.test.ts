@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
 
 // What a folder page and a conversation bring along in the same request.
 
@@ -10,24 +11,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+type MethodCall = [string, Record<string, unknown>, string];
+
+const session = jmapSession({ 'urn:ietf:params:jmap:mail': {} });
+
 describe('thread counts', () => {
   // A folder page brings its conversation sizes along: Thread/get rides on the
   // list request through a wildcard back-reference (/list/*/threadId), so the
   // list does not need a second round trip (and a second render) for them.
 
-  type MethodCall = [string, Record<string, unknown>, string];
-
-  const session = {
-    capabilities: { 'urn:ietf:params:jmap:core': {} },
-    accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-
-  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const page = [
     { id: 'e1', threadId: 't1', keywords: {}, receivedAt: '2026-01-02T00:00:00Z', mailboxIds: {}, size: 1, hasAttachment: false },
     { id: 'e2', threadId: 't2', keywords: {}, receivedAt: '2026-01-01T00:00:00Z', mailboxIds: {}, size: 1, hasAttachment: false },
@@ -45,7 +37,7 @@ describe('thread counts', () => {
     afterEach(() => vi.restoreAllMocks());
 
     async function client(threadAnswer: unknown) {
-      fetchSpy.mockResolvedValueOnce(json(session));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
       const c = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com');
       await c.connect();
       fetchSpy.mockReset();
@@ -53,9 +45,9 @@ describe('thread counts', () => {
         const calls = JSON.parse(init.body as string).methodCalls as MethodCall[];
         sent.push(calls);
         if (calls[0][2] === 'asc') {
-          return json({ methodResponses: [['Email/query', { ids: [] }, 'asc'], ['Email/query', { ids: [] }, 'desc'], ['Email/get', { list: [] }, 'get']] });
+          return jsonResponse({ methodResponses: [['Email/query', { ids: [] }, 'asc'], ['Email/query', { ids: [] }, 'desc'], ['Email/get', { list: [] }, 'get']] });
         }
-        return json({ methodResponses: [['Email/query', { ids: ['e1', 'e2'], total: 2 }, '0'], ['Email/get', { state: 's1', list: page }, '1'], threadAnswer] });
+        return jsonResponse({ methodResponses: [['Email/query', { ids: ['e1', 'e2'], total: 2 }, '0'], ['Email/get', { state: 's1', list: page }, '1'], threadAnswer] });
       }) as never);
       return c;
     }
@@ -87,19 +79,6 @@ describe('draft conversations', () => {
   // along, for the rows' "Draft" marker: one keyword query chained onto the
   // list request, not a request per row.
 
-  type MethodCall = [string, Record<string, unknown>, string];
-
-  const session = {
-    capabilities: { 'urn:ietf:params:jmap:core': {} },
-    accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-
-  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const page = [
     { id: 'e1', threadId: 't1', keywords: {}, receivedAt: '2026-01-02T00:00:00Z', mailboxIds: {}, size: 1, hasAttachment: false },
   ];
@@ -116,7 +95,7 @@ describe('draft conversations', () => {
     afterEach(() => vi.restoreAllMocks());
 
     async function client(draftAnswer: unknown, trashAnswer: unknown = ['Mailbox/query', { ids: [] }, 'draftTrash']) {
-      fetchSpy.mockResolvedValueOnce(json(session));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
       const c = JMAPClient.withBearer('https://mail.example.com', 'token', 'user@test.com');
       await c.connect();
       fetchSpy.mockReset();
@@ -124,12 +103,12 @@ describe('draft conversations', () => {
         const calls = JSON.parse(init.body as string).methodCalls as MethodCall[];
         sent.push(calls);
         if (calls[0][2] === 'asc') {
-          return json({ methodResponses: [['Email/query', { ids: [] }, 'asc'], ['Email/query', { ids: [] }, 'desc'], ['Email/get', { list: [] }, 'get']] });
+          return jsonResponse({ methodResponses: [['Email/query', { ids: [] }, 'asc'], ['Email/query', { ids: [] }, 'desc'], ['Email/get', { list: [] }, 'get']] });
         }
         if (calls[0][2] === 'draftIds') {
-          return json({ methodResponses: [['Email/query', { ids: ['d1'] }, 'draftIds'], draftAnswer, trashAnswer] });
+          return jsonResponse({ methodResponses: [['Email/query', { ids: ['d1'] }, 'draftIds'], draftAnswer, trashAnswer] });
         }
-        return json({ methodResponses: [
+        return jsonResponse({ methodResponses: [
           ['Email/query', { ids: ['e1'], total: 1 }, '0'],
           ['Email/get', { state: 's1', list: page }, '1'],
           ['Thread/get', { list: [{ id: 't1', emailIds: ['e1', 'd1'] }] }, '2'],
@@ -208,36 +187,22 @@ describe('newest messages of a thread', () => {
   // getThreadEmails with `newest`: Thread/get first, then Email/get only for
   // the newest messages, so a thread of thousands never loads all its bodies.
 
-  function mockFetchResponse(status: number, body?: unknown): Response {
-    return new Response(body ? JSON.stringify(body) : null, { status, headers: { 'Content-Type': 'application/json' } });
-  }
-
-  const session = {
-    capabilities: { 'urn:ietf:params:jmap:core': {} },
-    accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: {} } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-
   describe('JMAPClient.getThreadEmails newest', () => {
     let fetchSpy: ReturnType<typeof vi.spyOn>;
     beforeEach(() => { fetchSpy = vi.spyOn(globalThis, 'fetch'); });
     afterEach(() => { fetchSpy.mockRestore(); });
 
     async function threadOf(ids: string[], options?: { newest?: number }): Promise<string[][]> {
-      fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, session));
+      fetchSpy.mockResolvedValueOnce(jsonResponse(jmapSession()));
       const client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
       await client.connect();
       fetchSpy.mockReset();
       const asked: string[][] = [];
       fetchSpy.mockImplementation(async (_input: unknown, init?: RequestInit) => {
         const [name, args] = JSON.parse((init as RequestInit).body as string).methodCalls[0];
-        if (name === 'Thread/get') return mockFetchResponse(200, { methodResponses: [['Thread/get', { list: [{ id: 't', emailIds: ids }] }, '0']] });
+        if (name === 'Thread/get') return jsonResponse({ methodResponses: [['Thread/get', { list: [{ id: 't', emailIds: ids }] }, '0']] });
         asked.push(args.ids);
-        return mockFetchResponse(200, { methodResponses: [['Email/get', { list: [] }, '0']] });
+        return jsonResponse({ methodResponses: [['Email/get', { list: [] }, '0']] });
       });
       await client.getThreadEmails('t', undefined, options);
       return asked;

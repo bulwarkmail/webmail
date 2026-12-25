@@ -1,68 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCOPE, type StoreEvent } from '../area';
-import { calendarArea } from '../calendar';
+import { DEFAULT_SCOPE } from '../area';
 import { listUpcomingAlerts } from '../calendar/reminders';
-import { AccountEngine } from '../engine/account-engine';
-import { TransportError, type MethodCall } from '../engine/transport';
-import type { CalendarConflict } from '../calendar/writes';
-import { CAL, CALENDAR_SESSION, FakeCalendarJmap, type StalwartVersion } from './helpers/fake-calendar';
+import { TransportError, type MethodCall, type StoreSession } from '../engine/transport';
+import { calendarStore, call, conflicts, flush, getOne, queryIds, setCalls, setEvent, type CalendarStore } from './helpers/calendar-store';
+import { CAL, CALENDAR_SESSION, FakeCalendarJmap, WEEKLY, type StalwartVersion } from './helpers/fake-calendar';
 import { JMAP_ACCOUNT } from './helpers/fake-jmap';
-import { openMemoryStore } from './helpers/node-adapter';
 
-const NOW = Date.UTC(2026, 10, 3, 12);
-const WEEKLY = { '@type': 'RecurrenceRule', frequency: 'weekly' };
-
-function setup(version: StalwartVersion = '1.0', server = new FakeCalendarJmap(version), session = CALENDAR_SESSION) {
-  const db = openMemoryStore();
-  const events: StoreEvent[] = [];
-  const engine = new AccountEngine({
-    account: 'a@fake.test',
-    db,
-    session,
-    transport: server,
-    areas: [calendarArea],
-    scope: { ...DEFAULT_SCOPE, days: null },
-    emit: (event) => events.push(event),
-    now: () => NOW,
-    sleep: async () => {},
-  });
-  return { server, db, engine, events };
-}
-
-type Setup = ReturnType<typeof setup>;
-
-async function call(s: Setup, name: string, args: Record<string, unknown>) {
-  // A companion call: the engine answers null when nothing at all could be answered.
-  const response = await s.engine.answer([
-    [name, { accountId: JMAP_ACCOUNT, ...args }, 'x'],
-    ['CalendarEventNotification/get', { accountId: JMAP_ACCOUNT, ids: [] }, 'y'],
-  ]);
-  return response!.methodResponses[0];
-}
-
-async function queryIds(s: Setup, args: Record<string, unknown>): Promise<string[]> {
-  const [name, result] = await call(s, 'CalendarEvent/query', args);
-  expect(name, JSON.stringify(result)).toBe('CalendarEvent/query');
-  return result.ids;
-}
-
-async function getOne(s: Setup, id: string, properties?: string[], timeZone?: string): Promise<Record<string, unknown> | undefined> {
-  const [, result] = await call(s, 'CalendarEvent/get', { ids: [id], ...(properties ? { properties } : {}), ...(timeZone ? { timeZone } : {}) });
-  return result.list[0];
-}
-
-async function setEvent(s: Setup, args: Record<string, unknown>) {
-  const [name, result] = await call(s, 'CalendarEvent/set', args);
-  expect(name).toBe('CalendarEvent/set');
-  return result;
-}
-
-const flush = (s: Setup) => s.engine.areaCall('calendar.flush', undefined) as Promise<{ sent: number; conflicts: number; pending: number }>;
-const conflicts = (s: Setup) => s.engine.areaCall('calendar.conflicts', undefined) as Promise<CalendarConflict[]>;
-const pendingRows = (s: Setup) => s.db.all<{ kind: string; patch: string; record_id: string }>('SELECT kind, patch, record_id FROM calendar_pending');
-const setCalls = (server: FakeCalendarJmap): MethodCall[] => server.calls.filter(([name]) => name === 'CalendarEvent/set')
-  .filter(([, args]) => !(args.update && 'h333333' in (args.update as object)));
+const setup = (version?: StalwartVersion, session?: StoreSession) => calendarStore(version, session, { ...DEFAULT_SCOPE, days: null });
+const pendingRows = (s: CalendarStore) => s.db.all<{ kind: string; patch: string; record_id: string }>('SELECT kind, patch, record_id FROM calendar_pending');
 
 describe('calendar sync', () => {
   it('keeps a recurring event as its master across sync, with its overrides', async () => {
@@ -150,7 +96,7 @@ describe('calendar sync', () => {
   });
 
   it('keeps ids of two JMAP accounts apart', async () => {
-    const s = setup('1.0', undefined, {
+    const s = setup('1.0', {
       ...CALENDAR_SESSION,
       accounts: { ...CALENDAR_SESSION.accounts, other: { name: 'other', isPersonal: false, accountCapabilities: { [CAL]: {} } } },
     });
@@ -205,7 +151,7 @@ describe('queries from the store', () => {
     return s;
   }
 
-  const ids = async (s: Setup, filter: unknown, extra: Record<string, unknown> = {}) => (await queryIds(s, { filter, ...extra })).sort();
+  const ids = async (s: CalendarStore, filter: unknown, extra: Record<string, unknown> = {}) => (await queryIds(s, { filter, ...extra })).sort();
 
   it('answers each filter the client can send', async () => {
     const s = await seeded();

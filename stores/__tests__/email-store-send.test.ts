@@ -6,27 +6,14 @@ import { RescheduleDroppedError } from '@/lib/jmap/reschedule-error';
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import { annotateScheduledEmail, annotateScheduledEmails } from '@/stores/email/scheduled';
 import { SendCancelledCleanupError } from '@/lib/send-failure-message';
-import { useSettingsStore } from '@/stores/settings-store';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { clearAllHooks } from '@/lib/plugin-hooks';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox, Email, ScheduledEmail } from '@/lib/jmap/types';
+import { freshStores } from './helpers/fresh-stores';
 
 // Sending, scheduled sends and Undo send in the email store.
 
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
+function mailbox(id: string, role: string, totalEmails = 0): Mailbox {
+  return { id, name: role, role, sortOrder: 0, totalEmails, unreadEmails: 0, totalThreads: totalEmails, unreadThreads: 0, isSubscribed: true } as Mailbox;
 }
 
 describe('held send counts', () => {
@@ -34,10 +21,6 @@ describe('held send counts', () => {
 
   // mail-p2-8: a send in its Undo window keeps what Sent and Scheduled counted
   // before it, so the sidebar can show those counts until the message goes.
-
-  function mailbox(id: string, role: string, totalEmails: number): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails, unreadEmails: 0, totalThreads: totalEmails, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
 
   describe('the counts before a held send', () => {
     let client: IJMAPClient;
@@ -337,10 +320,6 @@ describe('send folder counts', () => {
   // send itself, not the push that arrives some time later: until then Drafts
   // still counted the draft that was just sent (#1412).
 
-  function mailbox(id: string, role: string, totalEmails: number): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails, unreadEmails: 0, totalThreads: totalEmails, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
-
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   describe('folder counts after a send', () => {
@@ -450,10 +429,6 @@ describe('submission prune', () => {
   // be cancelled are pruned whenever they pile up or turn prunable: at startup
   // and on EmailSubmission changes (both refresh the scheduled metadata), after
   // sends, and after undo. The prune is background work - nothing waits for it.
-
-  function mailbox(id: string, role: string): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
 
   describe('pruning submission records from the store', () => {
     let prune: ReturnType<typeof vi.fn>;
@@ -587,10 +562,6 @@ describe('undo send', () => {
   // message back in Drafts (or remove an S/MIME copy). Only a failed cancel may
   // read as "undo failed": after a cancel that went through, the mail no longer
   // goes out, whatever fails next.
-
-  function mailbox(id: string, role: string): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
 
   const pending = {
     submissionId: 'sub-1',

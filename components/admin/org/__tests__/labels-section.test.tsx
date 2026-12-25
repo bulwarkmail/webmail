@@ -2,41 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Organisation > Classification: presets, the list editor, default and
 // required, the extra header, the VS-NfD warning, and a scope that has its
 // own scheme as a whole (labels merge as one section).
 
-const puts: Array<Record<string, unknown>> = [];
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body));
-      puts.push(body);
-      stored = body;
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer());
 
 import { LabelsSection } from '../sections/labels-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { puts, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -45,13 +24,7 @@ const POLICY = {
   scopes: [{ id: 'gov', label: 'Gov', match: { domains: ['gov.example'] }, policy: {} }],
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <LabelsSection draft={draft} />;
-}
+const Harness = harness(LabelsSection);
 
 async function renderSection() {
   render(<Harness />);
@@ -59,10 +32,8 @@ async function renderSection() {
 }
 
 beforeEach(() => {
-  puts.length = 0;
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Classification section', () => {
@@ -107,7 +78,7 @@ describe('Classification section', () => {
   });
 
   it('clears the default and the requirement with the last label', async () => {
-    stored = { ...POLICY, organisation: { labels: { list: [{ id: 'a', name: 'A', color: '#000000' }], defaultId: 'a', required: true } } };
+    storePolicy({ ...POLICY, organisation: { labels: { list: [{ id: 'a', name: 'A', color: '#000000' }], defaultId: 'a', required: true } } });
     await renderSection();
     fireEvent.click(screen.getByRole('button', { name: 'Remove A' }));
     expect(latest!.orgValue('labels', 'defaultId').value).toBe('');
@@ -130,7 +101,7 @@ describe('Classification section', () => {
   });
 
   it('gives a scope its own scheme as a whole, and back', async () => {
-    stored = { ...POLICY, organisation: { labels: { list: [{ id: 'a', name: 'A', color: '#000000' }], defaultId: 'a', required: true, extraHeader: 'X-Class' } } };
+    storePolicy({ ...POLICY, organisation: { labels: { list: [{ id: 'a', name: 'A', color: '#000000' }], defaultId: 'a', required: true, extraHeader: 'X-Class' } } });
     await renderSection();
     act(() => latest!.setScopeId('gov'));
     expect(screen.getByTestId('org-labels-inherited').textContent).toContain('A');

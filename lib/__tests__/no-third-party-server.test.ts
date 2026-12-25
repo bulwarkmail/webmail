@@ -64,7 +64,7 @@ afterAll(() => {
   delete process.env.VERSION_CHECK_DATA_DIR;
 });
 beforeEach(() => {
-  fetchMock.mockClear();
+  fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
   delete process.env.NO_THIRD_PARTY_TRAFFIC;
   registryPlugins.length = 0;
@@ -72,6 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.NO_THIRD_PARTY_TRAFFIC;
+  delete process.env.LIBRETRANSLATE_URL;
 });
 
 describe('the switch', () => {
@@ -149,14 +150,9 @@ describe('translation', () => {
   it('uses the admin\'s LibreTranslate with the mode on, also for a plugin that names MyMemory', async () => {
     fetchMock.mockImplementation(async () => Response.json({ translatedText: 'Hello world' }));
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    try {
-      await setMode(true);
-      await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'mymemory' });
-      expect(calledHosts()).toEqual(['translate.corp.example']);
-    } finally {
-      delete process.env.LIBRETRANSLATE_URL;
-      fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(1), { headers: { 'content-type': 'image/png' } }));
-    }
+    await setMode(true);
+    await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'mymemory' });
+    expect(calledHosts()).toEqual(['translate.corp.example']);
   });
 });
 
@@ -188,17 +184,13 @@ describe('version check', () => {
   it('asks the version endpoint only with the mode off', async () => {
     const { checkOnce } = await import('@/lib/version-check');
     fetchMock.mockImplementation(async () => Response.json({ latest: '1.18.0', severity: 'none' }));
-    try {
-      await setMode(true);
-      expect(await checkOnce()).toMatchObject({ ok: false, error: 'off: no third-party traffic' });
-      expect(fetchMock).not.toHaveBeenCalled();
+    await setMode(true);
+    expect(await checkOnce()).toMatchObject({ ok: false, error: 'off: no third-party traffic' });
+    expect(fetchMock).not.toHaveBeenCalled();
 
-      await setMode(false);
-      await checkOnce();
-      expect(calledHosts()).toEqual(['version.telemetry.bulwarkmail.org']);
-    } finally {
-      fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(1), { headers: { 'content-type': 'image/png' } }));
-    }
+    await setMode(false);
+    await checkOnce();
+    expect(calledHosts()).toEqual(['version.telemetry.bulwarkmail.org']);
   });
 });
 
@@ -337,7 +329,6 @@ describe('review follow-ups', () => {
       expect(calledHosts()).toEqual(['version.telemetry.bulwarkmail.org']);
     } finally {
       await stopScheduler();
-      fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(1), { headers: { 'content-type': 'image/png' } }));
     }
   });
 

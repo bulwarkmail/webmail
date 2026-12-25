@@ -3,20 +3,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 
 // We test the raw store by directly invoking Zustand
 // Mock the external dependencies the store imports
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    saveThemeCSS: vi.fn().mockResolvedValue(undefined),
-    getThemeCSS: vi.fn().mockResolvedValue(null),
-    deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 
 vi.mock('@/lib/plugin-validator', () => ({
   extractPlugin: vi.fn(),
@@ -107,6 +94,25 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+/** What the admin allows the user's own plugins. */
+async function setFeatures(features: Record<string, boolean>) {
+  const { usePolicyStore } = await import('@/stores/policy-store');
+  const { DEFAULT_POLICY } = await import('@/lib/admin/types');
+  usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, ...features } } });
+}
+
+/** Answers every consent dialog, and keeps which permissions each asked for. */
+const answerConsent = (answer: boolean) => {
+  const seen: string[][] = [];
+  const stop = subscribeConsent(() => {
+    const request = consentHead();
+    if (!request) return;
+    seen.push(request.permissions);
+    queueMicrotask(() => resolveConsent(answer));
+  });
+  return { seen, stop };
+};
+
 describe('usePluginStore', () => {
   describe('updatePluginSettings', () => {
     it('merges settings', () => {
@@ -150,9 +156,7 @@ describe('usePluginStore', () => {
     });
 
     it('starts a plugin the user turned off once, so its onUninstall can clean up', async () => {
-      const { usePolicyStore } = await import('@/stores/policy-store');
-      const { DEFAULT_POLICY } = await import('@/lib/admin/types');
-      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, pluginsUploadEnabled: true, requirePluginApproval: false } } });
+      await setFeatures({ pluginsUploadEnabled: true, requirePluginApproval: false });
       const { loadPlugin } = await import('@/lib/plugin-loader');
       vi.mocked(loadPlugin).mockClear();
       const order: string[] = [];
@@ -486,9 +490,7 @@ describe('usePluginStore', () => {
 describe('installPlugin', () => {
   it('keeps the translations a plugin ships', async () => {
     // Uploads are off unless the admin allows them.
-    const { usePolicyStore } = await import('@/stores/policy-store');
-    const { DEFAULT_POLICY } = await import('@/lib/admin/types');
-    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, pluginsUploadEnabled: true } } });
+    await setFeatures({ pluginsUploadEnabled: true });
     const { extractPlugin } = await import('@/lib/plugin-validator');
     vi.mocked(extractPlugin).mockResolvedValueOnce({
       valid: true, errors: [], warnings: [], code: 'module.exports = {}',
@@ -510,12 +512,6 @@ describe('plugins the user installs', () => {
     id: 'mine', name: 'Mine', version: '1.0.0', author: 'a', description: '', type: 'hook' as const,
     permissions: [], entrypoint: 'index.js',
   };
-
-  async function setFeatures(features: Record<string, boolean>) {
-    const { usePolicyStore } = await import('@/stores/policy-store');
-    const { DEFAULT_POLICY } = await import('@/lib/admin/types');
-    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, ...features } } });
-  }
 
   async function mockExtract() {
     const { extractPlugin } = await import('@/lib/plugin-validator');
@@ -867,16 +863,6 @@ describe('a plugin an admin installed, and the certificates on this computer', (
     id: 'smime', name: 'S/MIME', version: '1.5.0', tier: 'privileged', managed: true, enabled: true, status: 'enabled', adminApproved: true, bundleHash: 'h',
     permissions: ['crypto:full', 'keystore'], ...overrides,
   });
-  const answerConsent = (answer: boolean) => {
-    const seen: string[][] = [];
-    const stop = subscribeConsent(() => {
-      const request = consentHead();
-      if (!request) return;
-      seen.push(request.permissions);
-      queueMicrotask(() => resolveConsent(answer));
-    });
-    return { seen, stop };
-  };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
   beforeEach(() => {
@@ -990,16 +976,6 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     id: 'calls', name: 'Calls', tier: 'privileged', managed: true, enabled: true, status: 'running', permissions: ['crypto:full', ...MEDIA], ...overrides,
   });
   const record = () => usePluginStore.getState().plugins[0];
-  const answer = (yes: boolean) => {
-    const seen: string[][] = [];
-    const stop = subscribeConsent(() => {
-      const request = consentHead();
-      if (!request) return;
-      seen.push(request.permissions);
-      queueMicrotask(() => resolveConsent(yes));
-    });
-    return { seen, stop };
-  };
   const loads = async () => vi.mocked((await import('@/lib/plugin-loader')).loadPlugin);
 
   beforeEach(() => localStorage.clear());
@@ -1007,7 +983,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
   it('asks in one question, and not in the desktop app', async () => {
     usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
-    const yes = answer(true);
+    const yes = answerConsent(true);
     await usePluginStore.getState().enablePlugin('calls');
     yes.stop();
     expect(yes.seen).toEqual([MEDIA]);
@@ -1015,7 +991,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
     usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
-    const desktop = answer(true);
+    const desktop = answerConsent(true);
     await usePluginStore.getState().enablePlugin('calls');
     desktop.stop();
     expect(desktop.seen).toEqual([]);
@@ -1027,7 +1003,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     const loadPlugin = await loads();
     // The runtime is there once a plugin has started.
     usePluginStore.setState({ plugins: [local({ enabled: false })] });
-    const { stop } = answer(true);
+    const { stop } = answerConsent(true);
     await usePluginStore.getState().enablePlugin('calls');
     stop();
     vi.clearAllMocks();
@@ -1042,12 +1018,12 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
   it('asks before giving one, and a no changes nothing', async () => {
     usePluginStore.setState({ plugins: [local({ declinedPermissions: MEDIA })] });
-    const no = answer(false);
+    const no = answerConsent(false);
     await usePluginStore.getState().setUserPermission('calls', 'media:camera', true);
     no.stop();
     expect(no.seen).toEqual([['media:camera']]);
     expect(record().grantedPermissions ?? []).toEqual([]);
-    const yes = answer(true);
+    const yes = answerConsent(true);
     await usePluginStore.getState().setUserPermission('calls', 'media:camera', true);
     yes.stop();
     expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
@@ -1055,7 +1031,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
   it('gives nothing the user is not asked about', async () => {
     usePluginStore.setState({ plugins: [local()] });
-    const { seen, stop } = answer(true);
+    const { seen, stop } = answerConsent(true);
     await usePluginStore.getState().setUserPermission('calls', 'media:screen', true);
     await usePluginStore.getState().setUserPermission('calls', 'email:read', true);
     stop();

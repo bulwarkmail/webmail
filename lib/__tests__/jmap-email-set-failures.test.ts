@@ -2,29 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { RequestTimeoutError } from '../jmap/core/errors';
 import { jmapErrorFailedIds } from '../jmap/core/errors';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
 
 // #956: Email/set failures were swallowed by the delete/move helpers because
 // request() only rejects on HTTP errors. Method-level errors and per-id
 // notUpdated/notDestroyed entries must reject so the store keeps the rows.
-
-function makeSession() {
-  return {
-    capabilities: { 'urn:ietf:params:jmap:core': {} },
-    accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: {} } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 const notUpdated = () =>
   jsonResponse({
@@ -58,8 +40,8 @@ describe('JMAPClient Email/set failure surfacing (#956)', () => {
     fetchSpy.mockRestore();
   });
 
-  async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+  async function connectedClient(core = {}): Promise<JMAPClient> {
+    fetchSpy.mockResolvedValueOnce(jsonResponse(jmapSession({}, { capabilities: { 'urn:ietf:params:jmap:core': core } })));
     const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
     await client.connect();
     fetchSpy.mockReset();
@@ -93,13 +75,6 @@ describe('JMAPClient Email/set failure surfacing (#956)', () => {
   // Stalwart takes up to maxObjectsInSet ids per Email/set (500 by default
   // on 0.16 and 1.0); a larger move goes out in batches.
   describe('a move sent in batches', () => {
-    async function clientWithBatchesOf(size: number): Promise<JMAPClient> {
-      fetchSpy.mockResolvedValueOnce(jsonResponse({ ...makeSession(), capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: size } } }));
-      const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-      await client.connect();
-      fetchSpy.mockReset();
-      return client;
-    }
     const moved = (ids: string[], refused: Record<string, unknown> = {}) => jsonResponse({
       methodResponses: [['Email/set', {
         updated: Object.fromEntries(ids.filter((id) => !(id in refused)).map((id) => [id, null])),
@@ -108,7 +83,7 @@ describe('JMAPClient Email/set failure surfacing (#956)', () => {
     });
 
     it('moves the batches after a refused one and names only what was left where it was', async () => {
-      const client = await clientWithBatchesOf(2);
+      const client = await connectedClient({ maxObjectsInSet: 2 });
       fetchSpy
         .mockResolvedValueOnce(moved(['e1', 'e2']))
         .mockResolvedValueOnce(moved(['e3', 'e4'], { e3: { type: 'forbidden', description: 'No permission' } }))
@@ -122,7 +97,7 @@ describe('JMAPClient Email/set failure surfacing (#956)', () => {
     });
 
     it('names every message from the batch whose answer never came on', async () => {
-      const client = await clientWithBatchesOf(2);
+      const client = await connectedClient({ maxObjectsInSet: 2 });
       fetchSpy
         .mockResolvedValueOnce(moved(['e1', 'e2']))
         .mockRejectedValueOnce(new RequestTimeoutError(30_000));

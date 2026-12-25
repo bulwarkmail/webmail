@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { contextOptions } from './helpers/ent';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login } from './helpers/app';
 
 /**
  * Usability fix pim-4: saving a contact never rewrites an address the user
@@ -47,16 +47,6 @@ async function cards(c: JmapClient): Promise<Card[]> {
 async function getCard(c: JmapClient, id: string): Promise<Card> {
   const r = await c.request([['ContactCard/get', { accountId: c.accountId, ids: [id] }, '0']], [CORE, CONTACTS]);
   return r.methodResponses[0][1].list[0] as Card;
-}
-
-async function login(page: Page): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', A);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
 }
 
 test.describe('Saving a contact keeps its address (pim-4)', () => {
@@ -109,7 +99,7 @@ test.describe('Saving a contact keeps its address (pim-4)', () => {
 
     const context = await browser.newContext(contextOptions());
     const page = await context.newPage();
-    await login(page);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto('/contacts');
     await page.getByPlaceholder('Search contacts...').fill(RUN);
     await page.locator('[data-contact-id]', { hasText: surname }).first().click();

@@ -3,6 +3,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { registerComposer, resetComposers, type ComposerHandle } from '../plugin-sandbox/composer-registry';
 import { plainOwnRange, replaceInputText, replaceTextareaRange } from '../plugin-sandbox/composer-edit';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
+import { makePlugin } from './helpers/plugin';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
@@ -11,13 +12,7 @@ const { dispatchApiCall } = await import('../plugin-sandbox/host-api');
 // api.composer on the host: which permission each call needs, what it
 // accepts, and that a plugin reaches only a composer whose id it was given.
 
-function plugin(perms: string[]): InstalledPlugin {
-  return {
-    id: 'text-tools', name: 'Text tools', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('text-tools', perms);
 
 function fakeHandle(): ComposerHandle & { calls: unknown[][] } {
   const calls: unknown[][] = [];

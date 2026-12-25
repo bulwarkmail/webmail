@@ -9,13 +9,12 @@ import { SessionConnection } from '@/lib/jmap/core/session';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import { DEFAULT_SCOPE } from '../area';
-import type { DraftGhost, PendingDraft } from '../drafts/calls';
 import { flushDrafts } from '../drafts/flush';
 import { AccountEngine } from '../engine/account-engine';
-import { TransportError, type MethodCall } from '../engine/transport';
+import type { MethodCall } from '../engine/transport';
 import { mailArea } from '../mail';
 import { outboxArea } from '../outbox';
-import { flushPatches, type PatchOutcome, type PendingPatch } from '../outbox/flush-patches';
+import { draftFlushIo, flushPending } from './helpers/draft-flush';
 import { FakeJmapDrafts } from './helpers/fake-drafts';
 import { JMAP_ACCOUNT } from './helpers/fake-jmap';
 import { openMemoryStore } from './helpers/node-adapter';
@@ -124,28 +123,8 @@ const saveDraft = (text: string, previous?: string, attachments?: Array<{ blobId
   client.createDraft(['b@example.org'], 'Subject', text, undefined, undefined, undefined, 'a@example.org', previous, attachments);
 
 async function flushAll(): Promise<void> {
-  await flushDrafts({
-    store: {
-      read: () => engine.areaCall('drafts.read', { before: NOW - 60_000 }) as Promise<{ rows: PendingDraft[]; ghosts: DraftGhost[] }>,
-      claim: (localId) => engine.areaCall('drafts.claim', { localId }) as Promise<boolean>,
-      failed: async (localId, status, error, neverSent) => { await engine.areaCall('drafts.failed', { localId, status, error, neverSent }); },
-      created: (result) => engine.areaCall('drafts.created', result) as Promise<{ conflicts: string[] }>,
-      ghostsLooked: async (jmap, messageIds, found) => { await engine.areaCall('drafts.ghostsLooked', { jmap, messageIds, found }); },
-    },
-    request: (calls) => server.request(calls),
-    upload: async (jmap, blobId) => {
-      const held = await engine.areaCall('outbox.heldFile', { blobId }) as { blob: Blob } | null;
-      return held ? (await server.upload(jmap, new Uint8Array(await held.blob.arrayBuffer()))).blobId : null;
-    },
-    isRefusal: (error) => error instanceof TransportError && error.kind === 'http',
-    onRefused: () => {},
-    onConflict: () => {},
-    onSent: () => {},
-  });
-  const pending = await engine.areaCall('outbox.pendingPatches', {}) as PendingPatch[];
-  await flushPatches({ request: (calls) => server.request(calls) }, pending, async (outcomes: PatchOutcome[]) => {
-    await engine.areaCall('outbox.patchResults', { outcomes });
-  });
+  await flushDrafts(draftFlushIo(engine, server, NOW, { onRefused: () => {}, onConflict: () => {}, onSent: () => {} }));
+  await flushPending(engine, server);
 }
 
 describe('createDraft offline', () => {

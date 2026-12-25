@@ -44,6 +44,24 @@ function setDevices(devices: Partial<typeof DEFAULT_ORGANISATION_POLICY.devices>
 
 const ids = (account = 'acc') => store.dbs.get(account)!.all<{ id: string }>('SELECT id FROM email ORDER BY id').map((row) => row.id);
 
+/** Offline mail off for everyone but a group. */
+const forbiddenExceptGroup = {
+  ...usePolicyStore.getState().rawPolicy,
+  organisation: { devices: { noOffline: true } },
+  scopes: [{ id: 'allowed', label: 'Allowed', match: { groups: ['team@example.org'] }, policy: { organisation: { devices: { noOffline: false } } } }],
+};
+
+/** Both messages kept on the device, from any time. */
+async function kept(): Promise<void> {
+  server.addEmail({ id: 'old', receivedAt: iso(100) });
+  server.addEmail({ id: 'new', receivedAt: iso(5) });
+  writeEnabled(['acc']);
+  useOfflineStore.setState({ choices: { acc: { on: true, days: null } } });
+  await store.setScope('acc', scopeForAccount('acc').scope);
+  await store.sync('acc');
+  expect(ids()).toEqual(['new', 'old']);
+}
+
 beforeEach(() => {
   localStorage.clear();
   server = new FakeJmap();
@@ -94,12 +112,6 @@ describe('OfflineEnabled from the desktop app\'s OS policy', () => {
 });
 
 describe('at page load, before the subject is known', () => {
-  const forbiddenExceptGroup = {
-    ...usePolicyStore.getState().rawPolicy,
-    organisation: { devices: { noOffline: true } },
-    scopes: [{ id: 'allowed', label: 'Allowed', match: { groups: ['team@example.org'] }, policy: { organisation: { devices: { noOffline: false } } } }],
-  };
-
   function loading(): void {
     useOfflineStore.setState({ enabled: ['acc'] });
     usePolicyStore.setState({ rawPolicy: forbiddenExceptGroup, loaded: true, source: 'server', partial: false, subjectPending: false, subject: null } as never);
@@ -165,12 +177,7 @@ describe('the public part of the policy', () => {
 
 describe('an account dropped by the app', () => {
   it('is judged by what applies to anyone, not by the groups of whoever is signed in', async () => {
-    const policy = {
-      ...usePolicyStore.getState().rawPolicy,
-      organisation: { devices: { noOffline: true } },
-      scopes: [{ id: 'allowed', label: 'Allowed', match: { groups: ['team@example.org'] }, policy: { organisation: { devices: { noOffline: false } } } }],
-    };
-    usePolicyStore.setState({ rawPolicy: policy, loaded: true, source: 'server', partial: false, subjectPending: false, subject: null } as never);
+    usePolicyStore.setState({ rawPolicy: forbiddenExceptGroup, loaded: true, source: 'server', partial: false, subjectPending: false, subject: null } as never);
     useAuthStore.setState({ activeAccountId: 'other', isLoading: false, client: null });
     useAccountStore.setState({ accounts: [{ id: 'other', label: 'other', serverUrl: 'https://mail.example.org', username: 'other@example.org' } as never] });
     usePolicyStore.getState().setPolicySubject({ email: 'other@example.org', groups: ['team@example.org'] });
@@ -186,16 +193,6 @@ describe('an account dropped by the app', () => {
 });
 
 describe('a policy fetch', () => {
-  async function kept(): Promise<void> {
-    server.addEmail({ id: 'old', receivedAt: iso(100) });
-    server.addEmail({ id: 'new', receivedAt: iso(5) });
-    writeEnabled(['acc']);
-    useOfflineStore.setState({ choices: { acc: { on: true, days: null } } });
-    await store.setScope('acc', scopeForAccount('acc').scope);
-    await store.sync('acc');
-    expect(ids()).toEqual(['new', 'old']);
-  }
-
   it('with a lower cap prunes what is kept, without fetching what stays', async () => {
     await kept();
     server.calls.length = 0;
@@ -227,12 +224,7 @@ describe('a policy fetch', () => {
 
 describe('the user picking what to keep', () => {
   it('goes to the store and prunes', async () => {
-    server.addEmail({ id: 'old', receivedAt: iso(100) });
-    server.addEmail({ id: 'new', receivedAt: iso(5) });
-    writeEnabled(['acc']);
-    useOfflineStore.setState({ choices: { acc: { on: true, days: null } } });
-    await store.setScope('acc', scopeForAccount('acc').scope);
-    await store.sync('acc');
+    await kept();
     // The choice settles on a timer first; the store keeps its real setImmediate.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

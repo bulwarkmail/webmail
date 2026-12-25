@@ -1,8 +1,8 @@
 /**
  * Self-written fixtures, modelled on Google's markup reference and on the
  * kinds of broken input KItinerary's tests cover (written from scratch, not
- * copied). Booking references and names are made up. `expected` lives in
- * structured-mail-fixtures.test.ts.
+ * copied). Booking references and names are made up. The expected cards
+ * are in expected-cards.json.
  */
 
 export interface MailFixture {

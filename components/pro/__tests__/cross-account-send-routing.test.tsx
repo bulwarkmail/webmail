@@ -29,10 +29,6 @@ vi.mock('@/components/error', () => ({
   ComposerErrorFallback: () => null,
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
 vi.mock('@/lib/debug', () => ({
   debug: { log: () => {}, warn: () => {}, error: () => {} },
 }));

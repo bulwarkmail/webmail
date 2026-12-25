@@ -12,37 +12,14 @@ import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { DEFAULT_SCOPE } from '../area';
 import { contactsArea } from '../contacts';
 import { AccountEngine } from '../engine/account-engine';
+import { clientOverStore } from './helpers/client-over-store';
 import { JMAP_ACCOUNT } from './helpers/fake-jmap';
 import { CONTACTS_SESSION, FakeContacts, SHARED_ACCOUNT } from './helpers/fake-contacts';
 import { openMemoryStore } from './helpers/node-adapter';
 
 afterEach(() => setOfflineHooks(null));
 
-async function offlineClient(server: FakeContacts): Promise<{ client: JMAPClient; engine: AccountEngine }> {
-  const engine = new AccountEngine({
-    account: 'a@fake.test',
-    db: openMemoryStore(),
-    session: CONTACTS_SESSION,
-    transport: server,
-    areas: [contactsArea],
-    scope: DEFAULT_SCOPE,
-    sleep: async () => {},
-  });
-  await engine.requestSync();
-  engine.setOnline(false);
-  const hooks: Partial<OfflineHooks> = {
-    skipNetwork: () => true,
-    answer: (_client, calls) => engine.answer(calls),
-    record: () => {},
-    noteNetwork: () => {},
-  };
-  setOfflineHooks(hooks as OfflineHooks);
-  const client = JMAPClient.fromOfflineSession('https://fake.test', 'a@example.org', {
-    ...CONTACTS_SESSION,
-    capabilities: { ...CONTACTS_SESSION.capabilities, 'urn:ietf:params:jmap:core': { maxObjectsInGet: 2 } },
-  });
-  return { client, engine };
-}
+const offlineClient = (server: FakeContacts) => clientOverStore(server, contactsArea, CONTACTS_SESSION, 2);
 
 function seeded(): FakeContacts {
   const server = new FakeContacts();

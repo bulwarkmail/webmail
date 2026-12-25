@@ -153,7 +153,6 @@ if [ "${DIRECT:-}" = "1" ]; then
 	[ "${GITHUB_ACTIONS:-}" = "true" ] || die "DIRECT=1 changes this machine; it only runs on a CI runner"
 	g() { bash -c "$*"; }
 	gput() { cp "$1" "$2"; }
-	guest_ip=127.0.0.1
 else
 	base="$WORK/images/$(basename "$image_url")"
 	if [ ! -s "$base" ]; then
@@ -218,7 +217,6 @@ EOF
 		die "the guest did not come up"
 	}
 	g 'sudo cloud-init status --wait >/dev/null 2>&1 || true'
-	guest_ip=127.0.0.1
 fi
 
 start=$(date +%s)
@@ -236,7 +234,7 @@ fi
 g 'sudo systemd-run --unit bw-fake-jmap --quiet python3 /tmp/bw/fake-jmap.py 127.0.0.1 8080 &&
    sudo systemd-run --unit bw-dist --quiet python3 -m http.server --bind 127.0.0.1 --directory /tmp/bw/dist 8081 >/dev/null && sleep 1'
 
-jmap="http://$guest_ip:8080"
+jmap="http://127.0.0.1:8080"
 # On a CI runner the firewall stays as it is, unless the leg asks for it.
 fw=""
 [ "${DIRECT:-}" = "1" ] && [ "${DIRECT_FIREWALL:-}" != "1" ] && fw="--skip-firewall"
@@ -244,6 +242,8 @@ installer() {
 	# The pipe path: curl | sh -s -- flags, no terminal.
 	g "curl -fsSL http://127.0.0.1:8081/install.sh | sudo BULWARK_DOWNLOAD_BASE=http://127.0.0.1:8081 sh -s -- $fw $*"
 }
+# The id of the run whose --json output is in $1.
+run_id() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$1"; }
 check() {
 	local what=$1
 	shift
@@ -577,7 +577,7 @@ EOF
 	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; assert d["result"]=="rolled-back" and d["reason"]=="not-ready" and "dataRestored" not in d, d' "$run/quiet.json" ||
 		{ cat "$run/quiet.json" >&2; die "99.0.1 (writes nothing) did not roll back without a restore"; }
 	printf 'ok    99.0.1 (never ready, writes nothing) rolled back and kept the data\n' >&2
-	id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$run/quiet.json")
+	id=$(run_id "$run/quiet.json")
 	check "its log says the data stays" "sudo bulwark logs --run $id | grep -q 'wrote nothing, so the data stays'"
 	check "the sentinel is untouched" "sudo grep -qx sentinel-$$ '$mp/bulwark-test-sentinel'"
 
@@ -591,7 +591,7 @@ EOF
 	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; r=d.get("dataRestored") or {}; assert d["result"]=="rolled-back" and d["reason"]=="not-ready" and r.get("backup") and r["from"]<=r["until"], d' "$run/migrates.json" ||
 		{ cat "$run/migrates.json" >&2; die "99.0.2 (changes the data) did not restore the backup"; }
 	printf 'ok    99.0.2 (never ready, changes the data) rolled back and restored the backup\n' >&2
-	id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$run/migrates.json")
+	id=$(run_id "$run/migrates.json")
 	g "sudo bulwark logs --run $id" >"$run/migrates.log"
 	if ! grep -q 'bulwark-test-meanwhile' "$run/migrates.log" || ! grep -q 'changes saved between' "$run/migrates.log"; then
 		cat "$run/migrates.log" >&2
@@ -657,7 +657,7 @@ EOF
 	python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; assert d["result"]=="rolled-back" and d["reason"]=="config-unreadable" and "dataRestored" not in d, d' "$run/unreadable.json" ||
 		{ cat "$run/unreadable.json" >&2; die "99.0.1 (can't read the admin config) did not roll back with config-unreadable"; }
 	printf 'ok    99.0.1 rolled back: config-unreadable\n' >&2
-	id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$run/unreadable.json")
+	id=$(run_id "$run/unreadable.json")
 	check "the log names the file and the reason" "sudo bulwark logs --run $id | grep -q 'config.json: EACCES'"
 	check "the log says the data stays" "sudo bulwark logs --run $id | grep -q 'wrote nothing, so the data stays'"
 	check "$version runs" "sudo bulwark status --json | python3 -c 'import json,sys; d=json.load(sys.stdin)[\"data\"]; assert d[\"current\"][\"version\"]==\"$version\", d'"
@@ -694,8 +694,6 @@ done
 EOF
 	gput "$run/seven.sh" /tmp/bw/seven.sh
 	seven() { g "sudo sh /tmp/bw/seven.sh $*"; }
-	# The id of the run whose --json output is in $1.
-	run_id() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["id"])' "$1"; }
 	restored_all() { [ "$(grep -c 'restored bulwark_bulwark-' "$1")" = 7 ]; }
 
 	seven set adopted

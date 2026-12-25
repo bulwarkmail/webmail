@@ -15,13 +15,9 @@ import { createBackgroundInstance, createSlotInstance, SHOULD_SHOW_ANSWER_MS, ty
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { FRAME_ESCAPE_EVENT } from '../plugin-sandbox/frame-escape';
 import { onFrameActivity } from '../session-policy/frame-activity';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(): InstalledPlugin {
-  return {
-    id: 'p1', name: 'P', version: '1.0.0', author: '', description: '', type: 'hook',
-    permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = () => makePlugin('p1');
 
 function postFrom(source: Window | null, origin: string, data: unknown) {
   window.dispatchEvent(new MessageEvent('message', { data, origin, source }));
@@ -834,11 +830,7 @@ describe('a parked slot frame', () => {
 // 9999px wider on the left, with blank space to scroll into.
 describe('the background frame', () => {
   it('sits in the page, invisible and out of the way, without a far-off position', () => {
-    const plugin = {
-      id: 'p1', name: 'P', version: '1.0.0', author: '', description: '', type: 'hook',
-      permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-    } as InstalledPlugin;
-    const inst = createBackgroundInstance({ plugin, code: '', locale: 'en', tier: 'untrusted' });
+    const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
     instances.push(inst);
     const { style } = inst.iframe;
     expect(style.position).toBe('fixed');

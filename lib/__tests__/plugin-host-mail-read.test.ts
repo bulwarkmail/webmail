@@ -11,14 +11,9 @@ vi.mock('@/stores/toast-store', () => ({
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { MAX_PLUGIN_FETCH_BYTES } from '../plugin-sandbox/host-api-input';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[]): InstalledPlugin {
-  return {
-    id: 'reader', name: 'Reader', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('reader', perms);
 
 const READER = plugin(['email:read']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);

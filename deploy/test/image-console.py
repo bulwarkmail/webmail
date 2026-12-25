@@ -162,6 +162,11 @@ def quiet_console(log):
 
 
 def checks(con, run, ssh_port):
+    def as_admin(command):
+        return subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
+                               "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",
+                               "admin@127.0.0.1", command], capture_output=True, text=True, timeout=t(60))
+
     con.expect(r"Bulwark Webmail [0-9.]+ runs at https://webmail\.example\.test \(this machine: 10\.0\.2\.15\)", timeout=t(300))
     con.expect(r"/setup#token=[0-9a-f]{64}", timeout=t(30))
     con.expect(r"login: ", timeout=t(120))
@@ -173,29 +178,20 @@ def checks(con, run, ssh_port):
         con.expect_exact("Login incorrect", timeout=t(60))
         con.expect(r"login: ", timeout=t(60))
     print("ok    root, admin and debian don't log in without a password")
-    out = subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
-                          "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",
-                          "admin@127.0.0.1", "id -un; ip -4 -o addr show scope global; cat /etc/systemd/network/10-bulwark.network; sudo -n true 2>&1 || echo no-sudo-without-password"],
-                         capture_output=True, text=True, timeout=t(60))
+    out = as_admin("id -un; ip -4 -o addr show scope global; cat /etc/systemd/network/10-bulwark.network; sudo -n true 2>&1 || echo no-sudo-without-password")
     if out.returncode != 0 or not out.stdout.startswith("admin"):
         raise SystemExit(f"FAILED: ssh with the key: {out.stderr}")
     if "10.0.2.15/24" not in out.stdout or "Gateway=10.0.2.2" not in out.stdout:
         raise SystemExit(f"FAILED: static address: {out.stdout}")
     print("ok    SSH with the key as admin; the static address is in place")
-    issue = subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
-                            "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",
-                            "admin@127.0.0.1", "stat -c %a /etc/issue.d/bulwark.issue; cat /etc/issue.d/bulwark.issue 2>/dev/null; true"],
-                           capture_output=True, text=True, timeout=t(60))
+    issue = as_admin("stat -c %a /etc/issue.d/bulwark.issue; cat /etc/issue.d/bulwark.issue 2>/dev/null; true")
     if issue.stdout.strip() != "600":
         raise SystemExit(f"FAILED: a user without root rights reads the setup link: {issue.stdout} {issue.stderr}")
     print("ok    only root reads the banner with the setup link")
     # Caddy can't get a certificate in a guest; ask the webmail behind it.
-    web = subprocess.run(["ssh", "-i", os.path.join(run, "key"), "-p", str(ssh_port), "-o", "StrictHostKeyChecking=no",
-                          "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=10",
-                          "admin@127.0.0.1", "up=$(sed -n 's/^# live //p' /etc/caddy/bulwark-upstream.caddy); "
-                          "echo \"upstream $up\"; curl -fsS -o /dev/null http://$up/api/ready && "
-                          "curl -fsS -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:3000/api/ready"],
-                         capture_output=True, text=True, timeout=t(60))
+    web = as_admin("up=$(sed -n 's/^# live //p' /etc/caddy/bulwark-upstream.caddy); "
+                   "echo \"upstream $up\"; curl -fsS -o /dev/null http://$up/api/ready && "
+                   "curl -fsS -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:3000/api/ready")
     if web.returncode != 0 or not web.stdout.strip().endswith("200"):
         raise SystemExit(f"FAILED: the webmail behind Caddy: {web.stdout} {web.stderr}")
     print(f"ok    the webmail answers /api/ready behind Caddy ({web.stdout.splitlines()[0]})")

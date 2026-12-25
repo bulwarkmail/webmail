@@ -19,8 +19,6 @@ import { getStructuredMailTrust } from '@/lib/structured-mail/trust';
 import { useSenderWarning } from '@/hooks/use-sender-warning';
 import type { CalendarEvent, Email } from '@/lib/jmap/types';
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 type Header = { name: string; value: string };
 type Call = [string, Record<string, unknown>, string];
 

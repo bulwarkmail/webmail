@@ -191,7 +191,8 @@ describe('formattingFoldCount', () => {
   });
 
   it('makes room for the text direction button', () => {
-    const width = 700;
-    expect(formattingFoldCount(width, { ...sizes, directionButton: true })).toBeGreaterThanOrEqual(formattingFoldCount(width, sizes));
+    // A row that holds every group, but not the direction button as well.
+    expect(formattingFoldCount(760, sizes)).toBe(0);
+    expect(formattingFoldCount(760, { ...sizes, directionButton: true })).toBe(1);
   });
 });

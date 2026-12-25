@@ -4,9 +4,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
   ENT,
   adminContext,
+  compose,
   deliver,
   getPolicy,
   jmapAs,
+  messages,
+  openMessage,
   putPolicy,
   requireEntEnv,
   shot,
@@ -190,15 +193,6 @@ test.afterAll(async ({ browser }) => {
 
 // ─── Helpers ─────────────────────────────────────────────────
 
-async function messages(account: string, needle: string): Promise<{ id: string; subject: string }[]> {
-  const client = await jmapAs(account);
-  const r = await client.request([
-    ['Email/query', { accountId: client.accountId, filter: { text: needle }, limit: 50 }, '0'],
-    ['Email/get', { accountId: client.accountId, '#ids': { resultOf: '0', name: 'Email/query', path: '/ids' }, properties: ['id', 'subject'] }, '1'],
-  ]);
-  return r.methodResponses[1][1].list;
-}
-
 async function waitForMessage(account: string, subject: string, timeoutMs = 60_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!(await messages(account, RUN)).some((m) => m.subject === subject)) {
@@ -234,13 +228,6 @@ async function clearBody(page: Page): Promise<void> {
   await page.keyboard.press('Delete');
 }
 
-async function openMessage(page: Page, subject: string): Promise<void> {
-  const row = page.locator('[data-testid="email-list-item"], [data-thread-keys]', { hasText: subject }).first();
-  await expect(row).toBeVisible({ timeout: 60_000 });
-  await row.click();
-  await expect(page.getByRole('heading', { name: subject }).first()).toBeVisible({ timeout: 20_000 });
-}
-
 const linkDialog = (page: Page) => page.locator(`[data-plugin-dialog="${LINK}"]`);
 const sendDialog = (page: Page) => page.locator(`[data-plugin-dialog="${SEND}"]`);
 // The message body: the reader's iframe carries the mail in srcdoc (plugin frames load a URL).
@@ -264,21 +251,6 @@ async function deliverLinks(subject: string): Promise<void> {
     ].join(''),
   });
   await waitForMessage(ENT.alice, subject);
-}
-
-async function compose(page: Page, to: string[], subject: string, text: string): Promise<void> {
-  await page.keyboard.press('c');
-  const composer = page.locator('[data-testid="email-composer"]');
-  await composer.waitFor({ state: 'visible', timeout: 15_000 });
-  const input = page.locator('[data-testid="composer-to"] input').first();
-  for (const address of to) {
-    await input.click();
-    await input.fill(address);
-    await input.press('Enter');
-  }
-  await page.locator('[data-testid="composer-subject"]').first().fill(subject);
-  await composer.locator('[contenteditable="true"]').first().click();
-  await page.keyboard.type(text);
 }
 
 async function pressSend(page: Page): Promise<void> {

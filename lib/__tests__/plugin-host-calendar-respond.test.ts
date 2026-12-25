@@ -12,15 +12,9 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const ASSISTANT = plugin('assistant', ['calendar:respond', 'calendar:write']);
+const ASSISTANT = makePlugin('assistant', ['calendar:respond', 'calendar:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const alice = { email: 'alice@example.org', name: 'Alice', roles: { owner: true } };
@@ -105,7 +99,7 @@ describe('api.calendar.respond', () => {
     useAuthStore.setState({ getClientForAccount: () => client } as never);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/other accounts/);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'delegated')).rejects.toThrow(/status must be/);
-    await expect(call(plugin('cal', ['calendar:write']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/lacks permission "calendar:respond"/);
+    await expect(call(makePlugin('cal', ['calendar:write']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/lacks permission "calendar:respond"/);
     expect(store.rsvpEvent).not.toHaveBeenCalled();
   });
 });
@@ -115,7 +109,7 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
     vi.mocked(client.getCalendarEvent).mockResolvedValue({ id: 'e1', uid: 'u9', title: 'Dentist', start: '2026-11-03T10:00:00', calendarIds: { cal1: true }, utcStart: 'x' } as never);
     const { undoToken } = await call(ASSISTANT, 'calendar.deleteEvent', 'e1') as { undoToken: string };
     expect(store.deleteEvent).toHaveBeenCalledWith(client, 'e1', false);
-    await expect(call(plugin('other', ['calendar:write']), 'calendar.undoDelete', undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['calendar:write']), 'calendar.undoDelete', undoToken)).rejects.toThrow(/can't be undone/);
     expect(await call(ASSISTANT, 'calendar.undoDelete', undoToken)).toEqual({ id: 'again' });
     expect(store.createEvent).toHaveBeenCalledWith(client, { uid: 'u9', title: 'Dentist', start: '2026-11-03T10:00:00', calendarIds: { cal1: true } }, false);
   });
@@ -133,11 +127,7 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
 // read. A plugin's location goes out with its name, and an existing
 // location keeps its other members.
 
-const WRITER: InstalledPlugin = {
-  id: 'writer', name: 'writer', version: '1.0.0', author: 'test', description: '',
-  type: 'hook', permissions: ['calendar:write'], grantedPermissions: ['calendar:write'], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+const WRITER = makePlugin('writer', ['calendar:write']);
 
 describe('api.calendar.updateEvent location', () => {
   const updateEvent = vi.fn(async () => true);

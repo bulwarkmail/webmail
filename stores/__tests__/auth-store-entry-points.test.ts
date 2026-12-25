@@ -7,22 +7,17 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // the browser storage keys. Values that are credentials are never recorded,
 // only the names of the fields that changed.
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    authHeader: string;
-    constructor(public serverUrl: string, public username: string, password: string) {
-      this.authHeader = `Basic ${password ? 'x' : ''}`;
-    }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    authHeader = `Basic ${this.password ? 'x' : ''}`;
     // The test's token is the account's address.
     static withBearer(serverUrl: string, token: string) {
-      const client = new JMAPClient(serverUrl, token, '');
+      const client = new this(serverUrl, token);
       client.authHeader = 'Bearer x';
       return client;
     }
-    static withSharedAuth(serverUrl: string, username: string) { return new JMAPClient(serverUrl, username, ''); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
+    static withSharedAuth(serverUrl: string, username: string) { return new this(serverUrl, username); }
     async getIdentities() {
       return [
         { id: `${this.username}-alias`, email: `alias.${this.username}`, name: 'Alias', mayDelete: true },
@@ -30,20 +25,10 @@ vi.mock('@/lib/jmap/client', () => {
       ];
     }
     getAuthHeader() { return this.authHeader; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
     updateAccessToken() {}
     isOfflineOnly() { return false; }
-    getAccountId() { return `acct-${this.username}`; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 vi.mock('@/lib/web-push', () => ({ endWebPushForSignOut: async () => {}, dropAllWebPushRegistrations: async () => {} }));

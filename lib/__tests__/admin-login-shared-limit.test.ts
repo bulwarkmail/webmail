@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // Behind a load balancer every replica answers admin logins (#1066). The
 // login limits (5 per address, 50 overall, 5 per known device) have to
@@ -22,13 +23,7 @@ vi.mock('next/server', () => ({
   },
 }));
 const browser = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (browser.has(name) ? { name, value: browser.get(name)! } : undefined),
-    set: (name: string, value: string) => { browser.set(name, value); },
-    delete: (name: string) => { browser.delete(name); },
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(browser) }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn() }));
 vi.mock('@/lib/security/same-origin', () => ({ isSameOriginRequest: () => true }));

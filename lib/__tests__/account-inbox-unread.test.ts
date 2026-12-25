@@ -1,30 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { inboxUnread, totalInboxUnread } from '../account-inbox-unread';
-import type { Mailbox } from '../jmap/types';
-
-const makeMailbox = (overrides: Partial<Mailbox> = {}): Mailbox => ({
-  id: 'mb-1',
-  name: 'Inbox',
-  role: 'inbox',
-  sortOrder: 0,
-  totalEmails: 10,
-  unreadEmails: 3,
-  totalThreads: 10,
-  unreadThreads: 3,
-  isSubscribed: true,
-  myRights: {
-    mayReadItems: true,
-    mayAddItems: true,
-    mayRemoveItems: true,
-    maySetSeen: true,
-    maySetKeywords: true,
-    mayCreateChild: true,
-    mayRename: true,
-    mayDelete: true,
-    maySubmit: true,
-  },
-  ...overrides,
-});
+import { makeMailbox } from './helpers/factories';
 
 describe('inboxUnread', () => {
   it('reads the unread count off the account\'s own inbox', () => {

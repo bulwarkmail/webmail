@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,9 +30,7 @@ func (r *rig) log(action string) *runlog.Log {
 }
 
 func (r *rig) update(version string) control.Run {
-	l := r.log("update")
-	defer l.Close()
-	return r.e.Update(context.Background(), target(version), l)
+	return r.run(target(version))
 }
 
 // installed brings the rig to 1.23.0 live in slot a.
@@ -68,12 +67,7 @@ func (r *rig) assertLive(version string) {
 }
 
 func skipped(r *rig, v string) bool {
-	for _, s := range r.e.State.Get().Skipped {
-		if s == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(r.e.State.Get().Skipped, v)
 }
 
 func TestUpdateSwapsWithoutRestore(t *testing.T) {

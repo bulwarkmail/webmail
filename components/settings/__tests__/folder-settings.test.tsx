@@ -231,10 +231,7 @@ describe('FolderSettings row actions menu', () => {
 // #1398: Settings > Folders hides unsubscribed folders on request, and shows
 // or hides each folder by its subscription on the server.
 
-const folder = (id: string, extra: Partial<Mailbox> = {}): Mailbox => ({
-  id, name: id, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-  myRights: rights, isSubscribed: true, isShared: false, ...extra,
-} as Mailbox);
+const folder = (id: string, extra: Partial<Mailbox> = {}) => makeMailbox({ id, name: id, ...extra });
 
 const updateMailbox = vi.fn(async () => {});
 

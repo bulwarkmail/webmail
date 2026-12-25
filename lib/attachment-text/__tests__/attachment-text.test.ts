@@ -1,17 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { strToU8, zipSync, type Zippable } from 'fflate';
 import { extractText, textFormatOf } from '@/lib/attachment-text';
-import { setPdfLoader, type PdfLib } from '@/lib/attachment-text/pdf';
+import { setPdfLoader } from '@/lib/attachment-text/pdf';
 import { officeText } from '@/lib/attachment-text/office';
+import { fakePdf } from './helpers/fake-pdf';
+import { zip } from './helpers/zip';
 
 // Office files are ZIPs of XML: the fixtures are built here, as small as a
 // real file of each kind can be while still holding the parts read.
-
-const zip = (files: Record<string, string | Uint8Array>): Uint8Array => {
-  const entries: Zippable = {};
-  for (const [name, value] of Object.entries(files)) entries[name] = typeof value === 'string' ? strToU8(value) : value;
-  return zipSync(entries, { level: 6 });
-};
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const DOCX = zip({
@@ -188,18 +183,6 @@ describe('Office files', () => {
 });
 
 describe('PDF', () => {
-  const fakePdf = (pages: string[][], error?: Error): PdfLib => ({
-    getDocument: () => ({
-      promise: error ? Promise.reject(error) : Promise.resolve({
-        numPages: pages.length,
-        getPage: async (n: number) => ({
-          getTextContent: async () => ({ items: pages[n - 1].map((str, i, all) => ({ str, hasEOL: i < all.length - 1 })) }),
-        }),
-      }),
-      destroy: async () => {},
-    }),
-  });
-
   it('reads the text of each page', async () => {
     setPdfLoader(async () => fakePdf([['Workshop agenda', '09:30 Launch plan (codeword PELICAN)'], ['11:00 Budget and the rest of the day']]));
     const out = await extractText(text('%PDF-1.4'), { name: 'agenda.pdf' });
@@ -218,9 +201,9 @@ describe('PDF', () => {
   it('says a scan has no text, and a protected PDF is encrypted', async () => {
     setPdfLoader(async () => fakePdf([[''], ['3'], ['']]));
     expect(await extractText(text('%PDF'), { name: 'scan.pdf' })).toMatchObject({ status: 'no_text', pages: 3, text: '' });
-    setPdfLoader(async () => fakePdf([], Object.assign(new Error('No password given'), { name: 'PasswordException' })));
+    setPdfLoader(async () => fakePdf([], { error: Object.assign(new Error('No password given'), { name: 'PasswordException' }) }));
     expect((await extractText(text('%PDF'), { name: 'locked.pdf' })).status).toBe('encrypted');
-    setPdfLoader(async () => fakePdf([], new Error('Invalid PDF structure')));
+    setPdfLoader(async () => fakePdf([], { error: new Error('Invalid PDF structure') }));
     expect((await extractText(text('%PDF'), { name: 'broken.pdf' })).status).toBe('failed');
   });
 });

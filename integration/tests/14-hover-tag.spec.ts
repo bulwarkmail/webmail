@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { sendToSelf } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
-import { login, seedSettings, emailItem, expectEmailVisible } from './helpers/app';
+import { login, seedSettings, emailItem, expectEmailVisible, subj } from './helpers/app';
 
 /**
  * The Labels quick-action on a list row (Settings -> Appearance & layout ->
@@ -12,10 +12,6 @@ import { login, seedSettings, emailItem, expectEmailVisible } from './helpers/ap
  * pane use.
  */
 const alice = ACCOUNTS.alice;
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
-const send = (subject: string) =>
-  sendMail({ from: alice.email, authPass: alice.password, to: alice.email, subject, body: 'x' });
 
 /** The row's tag button, made visible by hovering the row. */
 async function openHoverTagPicker(page: import('@playwright/test').Page, subject: string) {
@@ -40,7 +36,7 @@ test.describe('Labels hover quick-action', () => {
 
   test('opens the tag picker and applies the tag to the message', async ({ page }) => {
     const s = subj('hover-tag');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);
@@ -65,7 +61,7 @@ test.describe('Labels hover quick-action', () => {
 
   test('clicking the same tag again removes it', async ({ page }) => {
     const s = subj('hover-untag');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);
@@ -88,7 +84,7 @@ test.describe('Labels hover quick-action', () => {
 
   test('stays open when the pointer leaves the row, and closes on Escape', async ({ page }) => {
     const s = subj('hover-tag-open');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);
@@ -106,7 +102,7 @@ test.describe('Labels hover quick-action', () => {
 
   test('clicking the tag button does not open the email', async ({ page }) => {
     const s = subj('hover-tag-noopen');
-    await send(s);
+    await sendToSelf(alice, s);
     await jmap.waitForEmail(s);
 
     await login(page, alice);

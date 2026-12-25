@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient } from '../jmap/client';
+import type { JMAPClient } from '../jmap/client';
 import { RecipientsRejectedError, rejectedRecipients } from '../jmap/email-submission';
 import type { DeliveryStatus } from '../jmap/types';
+import { createClient } from './helpers/jmap-client';
 
 // #1123: Stalwart runs RCPT TO while creating the EmailSubmission. A refused
 // recipient does not fail the create; it is recorded on the submission as
@@ -10,16 +11,6 @@ import type { DeliveryStatus } from '../jmap/types';
 type MethodCall = [string, Record<string, unknown>, string];
 
 const MAILBOX_GONE = '550 5.1.2 Mailbox does not exist.';
-
-function createClient(): JMAPClient {
-  const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-  Object.assign(client, {
-    apiUrl: 'https://jmap.example.com/api',
-    accountId: 'account-1',
-    username: 'user@example.com',
-  });
-  return client;
-}
 
 const IDENTITIES = [
   { id: 'identity-1', email: 'user@example.com', mayDelete: false },
@@ -150,17 +141,17 @@ describe('JMAPClient.sendEmail refused recipients (#1123)', () => {
   });
 });
 
+function rawClient(): JMAPClient {
+  const client = createClient();
+  vi.spyOn(client, 'uploadBlob').mockResolvedValue({ blobId: 'blob-1', size: 10, type: 'message/rfc822' } as never);
+  vi.spyOn(client, 'getIdentities').mockResolvedValue(IDENTITIES as never);
+  return client;
+}
+
 describe('JMAPClient raw sends refused recipients (#1123)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
-
-  function rawClient(): JMAPClient {
-    const client = createClient();
-    vi.spyOn(client, 'uploadBlob').mockResolvedValue({ blobId: 'blob-1', size: 10, type: 'message/rfc822' } as never);
-    vi.spyOn(client, 'getIdentities').mockResolvedValue(IDENTITIES as never);
-    return client;
-  }
 
   it('sendRawEmail returns the refused recipients', async () => {
     mockServer({
@@ -209,13 +200,6 @@ describe('JMAPClient raw sends envelope recipients (#1206)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
-
-  function rawClient(): JMAPClient {
-    const client = createClient();
-    vi.spyOn(client, 'uploadBlob').mockResolvedValue({ blobId: 'blob-1', size: 10, type: 'message/rfc822' } as never);
-    vi.spyOn(client, 'getIdentities').mockResolvedValue(IDENTITIES as never);
-    return client;
-  }
 
   function submissionCreate(requests: MethodCall[][]): Record<string, unknown> {
     const call = requests.flat().find(([name]) => name === 'EmailSubmission/set')!;

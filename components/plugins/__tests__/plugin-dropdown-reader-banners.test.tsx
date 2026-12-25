@@ -10,52 +10,27 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
-const plugins = new Map<string, InstalledPlugin>();
-vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin, code: '', tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [
-        { name: 'email-banner', hasShouldShow: false, order: 100 },
-        { name: 'reader-header', hasShouldShow: false, order: 100 },
-      ],
-    };
-  },
-}));
+vi.mock('@/lib/plugin-sandbox/registry', async () => (await import('./helpers/frame-rig')).registry());
 const offers = vi.hoisted(() => ({ list: [] as Array<{ pluginId: string; order: number; hasShouldShow: boolean }> }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => offers.list }));
 
-type SlotOptions = { plugin: InstalledPlugin; slot: string; hostContainer: HTMLElement; onFloatingDropdown: (msg: Record<string, unknown>) => void; onResize: (h: number) => void };
-type FakeInstance = { sendFloatingDropdownEvent: ReturnType<typeof vi.fn> };
-const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  opts.hostContainer.appendChild(document.createElement('iframe'));
-  return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), sendFloatingDropdownEvent: vi.fn(), initPromise: Promise.resolve() };
-});
-vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({ createSlotInstance: (opts: SlotOptions) => createSlotInstance(opts) }));
+vi.mock('@/lib/plugin-sandbox/host-bridge', async () => (await import('./helpers/frame-rig')).hostBridge());
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginSlot } from '@/components/plugins/plugin-slot';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { usePluginStore } from '@/stores/plugin-store';
+import { type Box, domRect, listBox, overlaps } from './helpers/boxes';
+import { createSlotInstance, plugins, type FakeInstance } from './helpers/frame-rig';
 
 /** The one attribute that marks a part of the app as never covered. */
 const AVOID = 'data-plugin-list-avoid';
-type Box = { left: number; top: number; right: number; bottom: number };
 const VIEW = { width: 1400, height: 900 };
 const ZERO: Box = { left: 0, top: 0, right: 0, bottom: 0 };
 let boxes = new Map<string, Box>();
 
-function overlaps(a: Box, b: Box): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-}
 function plugin(id: string): InstalledPlugin {
   const p: InstalledPlugin = {
     id, name: `Plugin ${id}`, version: '1.0.0', author: '', description: '', type: 'ui-extension',
@@ -77,7 +52,7 @@ beforeEach(() => {
     const host = this.tagName === 'IFRAME' ? this.parentElement : this;
     const key = (host as HTMLElement | null)?.dataset?.pluginIframeSlot ?? (host as HTMLElement | null)?.dataset?.box ?? (host as HTMLElement | null)?.dataset?.pluginSlot;
     const b = (key && boxes.get(key)) || ZERO;
-    return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
+    return domRect(b);
   });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -103,14 +78,9 @@ function askFrom(frames: Awaited<ReturnType<typeof framesOf>>, id: string, slot:
   }));
 }
 
-function listBox(): Box | null {
-  const l = document.querySelector<HTMLElement>('[role="listbox"][id^="plugin-dropdown-"]');
-  if (!l) return null;
-  const s = l.style;
-  const left = parseFloat(s.left);
-  const maxHeight = parseFloat(s.maxHeight);
-  const top = s.top ? parseFloat(s.top) : VIEW.height - parseFloat(s.bottom) - maxHeight;
-  return { left, top, right: left + parseFloat(s.width), bottom: top + maxHeight };
+function drawnBox(): Box | null {
+  const list = document.querySelector<HTMLElement>('[role="listbox"][id^="plugin-dropdown-"]');
+  return list && listBox(list, VIEW.height);
 }
 
 describe('the banners plugins draw in the reader', () => {
@@ -139,7 +109,7 @@ describe('the banners plugins draw in the reader', () => {
     act(() => { frames.get('alpha')!.opts.onResize(40); frames.get('beta')!.opts.onResize(60); });
     askFrom(frames, 'alpha', 'email-banner', { left: 0, top: 38, bottom: 40, width: 704, height: 2 });
     // Neither below (beta's banner) nor above (the sender): no list, and the frame hears it.
-    expect(listBox()).toBeNull();
+    expect(drawnBox()).toBeNull();
     expect(frames.get('alpha')!.instance.sendFloatingDropdownEvent).toHaveBeenCalledWith({ type: 'floating-dropdown-dismiss', id: 'alpha-list' });
   });
 
@@ -155,7 +125,7 @@ describe('the banners plugins draw in the reader', () => {
     const frames = await framesOf(2);
     act(() => { frames.get('alpha')!.opts.onResize(320); frames.get('beta')!.opts.onResize(60); });
     askFrom(frames, 'alpha', 'email-banner', { left: 16, top: 10, bottom: 40, width: 300, height: 30 });
-    const box = listBox();
+    const box = drawnBox();
     expect(box).not.toBeNull();
     expect(overlaps(box!, boxes.get('beta:email-banner')!)).toBe(false);
   });
@@ -179,6 +149,6 @@ describe('the banners plugins draw in the reader', () => {
     const frames = await framesOf(2);
     act(() => { frames.get('alpha')!.opts.onResize(34); frames.get('beta')!.opts.onResize(60); });
     askFrom(frames, 'alpha', 'reader-header', { left: 0, top: 32, bottom: 34, width: 704, height: 2 });
-    expect(listBox()).toBeNull();
+    expect(drawnBox()).toBeNull();
   });
 });

@@ -40,6 +40,7 @@ import { resetSealingCodeForTests } from '../sealing-code';
 import { setVaultPauseForTests } from '../vault';
 import { setVaultLockDeadlineForTests } from '../vault-lock';
 import { installFakeLocks } from './fake-locks';
+import { FakeChannel } from '@/lib/store/__tests__/helpers/fake-channel';
 
 /** The X-Wing code didn't load in time for whoever waits for it (a PIN change). */
 const codeMissing = vi.hoisted(() => ({ on: false }));
@@ -52,22 +53,6 @@ const PIN = 'correct-pin';
 
 // PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
 vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
-
-class FakeChannel {
-  static open = new Set<FakeChannel>();
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  constructor(readonly name: string) {
-    FakeChannel.open.add(this);
-  }
-  postMessage(data: unknown): void {
-    for (const channel of FakeChannel.open) {
-      if (channel !== this && channel.name === this.name) channel.onmessage?.({ data } as MessageEvent);
-    }
-  }
-  close(): void {
-    FakeChannel.open.delete(this);
-  }
-}
 
 class FakeWorker {
   static all: FakeWorker[] = [];
@@ -312,22 +297,22 @@ describe('while locked', () => {
   });
 });
 
-describe('a vault from before the X-Wing sealing key', () => {
-  function vaultStore<T>(store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>, name = VAULT_DB): Promise<T> {
-    return new Promise((resolve, reject) => {
-      const opened = indexedDB.open(name);
-      opened.onerror = () => reject(opened.error);
-      opened.onsuccess = () => {
-        const request = run(opened.result.transaction(store, mode).objectStore(store));
-        request.onsuccess = () => {
-          opened.result.close();
-          resolve(request.result);
-        };
-        request.onerror = () => reject(request.error);
+function vaultStore<T>(store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>, name = VAULT_DB): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const opened = indexedDB.open(name);
+    opened.onerror = () => reject(opened.error);
+    opened.onsuccess = () => {
+      const request = run(opened.result.transaction(store, mode).objectStore(store));
+      request.onsuccess = () => {
+        opened.result.close();
+        resolve(request.result);
       };
-    });
-  }
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
 
+describe('a vault from before the X-Wing sealing key', () => {
   /** The record as createVault wrote it before X-Wing: a P-256 key only. */
   async function asBeforeXWing(): Promise<void> {
     const lockKey = await importLockKey(await openVaultWithPin(PIN));
@@ -881,21 +866,6 @@ describe('the desktop app\'s safeStorage on the store\'s key', () => {
   });
 });
 
-function vaultStoreRecords(run: (objects: IDBObjectStore) => IDBRequest): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const opened = indexedDB.open(VAULT_DB);
-    opened.onerror = () => reject(opened.error);
-    opened.onsuccess = () => {
-      const request = run(opened.result.transaction('records', 'readwrite').objectStore('records'));
-      request.onsuccess = () => {
-        opened.result.close();
-        resolve();
-      };
-      request.onerror = () => reject(request.error);
-    };
-  });
-}
-
 describe('changing the PIN', () => {
   it('makes a new lock key, so what an old copy of the PIN record opens opens nothing now', async () => {
     await openAccountKey('acc');
@@ -933,7 +903,7 @@ describe('changing the PIN', () => {
     const oldProof = await mainProof(await openVaultWithPin(PIN));
     // A P-256 key that doesn't open under the lock key: the rotation stops before writing anything.
     const vault = (await readVault())!;
-    await vaultStoreRecords((store) => store.put({ ...vault, sealing: { ...vault.sealing!, privateKey: { iv: vault.sealing!.privateKey.iv, data: new Uint8Array(40) } } }));
+    await vaultStore('records', 'readwrite', (store) => store.put({ ...vault, sealing: { ...vault.sealing!, privateKey: { iv: vault.sealing!.privateKey.iv, data: new Uint8Array(40) } } }));
     appLock.enroll.mockClear();
     await expect(changeAppLockPin(PIN, 'next-pin-5521')).rejects.toBeDefined();
     const last = appLock.enroll.mock.calls.at(-1)?.[0 as never] as unknown as Uint8Array;

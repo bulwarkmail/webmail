@@ -75,15 +75,16 @@ describe('settings search index (English messages)', () => {
   });
 });
 
+/** Every row of every page that the query finds, as "page: label". `shown` gets a row's `when`. */
+const everywhere = (query: string, shown: (when: string | undefined) => boolean = () => true) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
+  settingsSubResults(en, tab, 'Bulwark', (entry) => shown(entry.when))
+    .filter((r) => matchesSubResult(r, query))
+    .map((r) => `${tab}: ${r.label}`));
+const inBrowser = (query: string) => everywhere(query, (when) => !when?.startsWith('desktop'));
+
 // settings-8 (2026-11-04): "offline", "autoreply" and "logout" found nothing,
 // and "lock" found "Time format" (clock) and "Send Checks" (block).
 describe('settings search: words, word starts and synonyms', () => {
-  /** Every row of every page that the query finds, as "page: label". */
-  const everywhere = (query: string) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-    settingsSubResults(en, tab, 'Bulwark')
-      .filter((r) => matchesSubResult(r, query))
-      .map((r) => `${tab}: ${r.label}`));
-
   it('matches whole words and the start of words, not the inside of a word', () => {
     expect(matchesAllWords('App lock', 'lock')).toBe(true);
     expect(matchesAllWords('Clock format', 'lock')).toBe(false);
@@ -170,12 +171,6 @@ describe('{appName} in the index (#1314)', () => {
 // settings-p2-14 (2026-11-04): words people type that found nothing or the
 // wrong row, and short words that matched a dozen descriptions.
 describe('settings search: more words people use', () => {
-  const everywhere = (query: string, shown?: (when: string | undefined) => boolean) =>
-    (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-      settingsSubResults(en, tab, 'Bulwark', (entry) => (shown ? shown(entry.when) : !entry.when?.startsWith('desktop')))
-        .filter((r) => matchesSubResult(r, query))
-        .map((r) => `${tab}: ${r.label}`));
-
   it.each([
     ['threads', 'message_list: Group messages by conversation'],
     // "Pictures from the internet" in the plain English the app shows.
@@ -188,12 +183,12 @@ describe('settings search: more words people use', () => {
     // settings-p3-6: Do not disturb moved to Notifications as "Pause notifications".
     ['quiet hours', 'notifications: Pause notifications'],
   ])('finds "%s"', (query, row) => {
-    expect(everywhere(query)).toContain(row);
+    expect(inBrowser(query)).toContain(row);
   });
 
   it('looks for one short word in names and synonyms only, not in descriptions', () => {
     // "about" starts a word in many descriptions ("how you hear about new mail").
-    expect(everywhere('about')).toEqual(['about: About Bulwark']);
+    expect(inBrowser('about')).toEqual(['about: About Bulwark']);
     const row = { label: 'Sound', description: 'Plays a chime about new mail when it arrives' };
     expect(matchesSubResult(row, 'about')).toBe(false);
     expect(matchesSubResult(row, 'chime')).toBe(false);
@@ -218,14 +213,7 @@ describe('settings search in the desktop app', () => {
     if (when === 'desktopNotMac' || when === 'desktopMenuBar') return !mac;
     return when !== 'touch' && when !== 'mountainView' && when !== 'multiAccount';
   };
-  const inAppResults = (query: string, mac = false) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-    settingsSubResults(en, tab, 'Bulwark', (entry) => inApp(entry.when, mac))
-      .filter((r) => matchesSubResult(r, query))
-      .map((r) => `${tab}: ${r.label}`));
-  const inBrowser = (query: string) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-    settingsSubResults(en, tab, 'Bulwark', (entry) => !entry.when?.startsWith('desktop'))
-      .filter((r) => matchesSubResult(r, query))
-      .map((r) => `${tab}: ${r.label}`));
+  const inAppResults = (query: string, mac = false) => everywhere(query, (when) => inApp(when, mac));
 
   it.each([
     ['tray', 'desktop: Keep running in the tray when closed'],

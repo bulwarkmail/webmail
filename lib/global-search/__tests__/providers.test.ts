@@ -11,6 +11,7 @@ import {
   occurrenceObjects,
   stalwartCalendarSession,
 } from '../../__tests__/helpers/stalwart-calendar';
+import { storeHook } from './helpers/store-hook';
 
 // ---------------------------------------------------------------------------
 // Store mocks. Providers read caches via `useXStore.getState()` and resolve
@@ -33,14 +34,6 @@ const fileState: Record<string, unknown> = { lastAction: null, uploadProgress: n
 const authState = { activeAccountId: 'login-a', client: null as unknown, getClientForAccount: () => undefined };
 
 const buildUnifiedAccountClients = vi.fn(async (_opts?: unknown) => [] as unknown[]);
-
-function storeHook(state: object) {
-  const hook = (selector?: (s: object) => unknown) => (typeof selector === 'function' ? selector(state) : state);
-  hook.getState = () => state;
-  hook.setState = (patch: object) => Object.assign(state, patch);
-  hook.subscribe = () => () => {};
-  return hook;
-}
 
 vi.mock('@/stores/email-store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/stores/email-store')>()),

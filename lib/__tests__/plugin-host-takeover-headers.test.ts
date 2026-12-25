@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import type { IJMAPClient } from '../jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -19,12 +18,9 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock('@/stores/toast-store', () => ({ toast }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-const SMIME: InstalledPlugin = {
-  id: 'smime', name: 'smime', version: '1.0.0', author: 'test', description: '',
-  type: 'ui-extension', permissions: ['email:raw-send'], grantedPermissions: ['email:raw-send'], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+const SMIME = makePlugin('smime', ['email:raw-send']);
 const RAW = 'From: ann@example.com\r\nTo: bob@example.org\r\nSubject: Hi\r\nContent-Type: application/pkcs7-mime; smime-type=enveloped-data\r\n\r\nMIIB\r\n';
 const bytes = () => new TextEncoder().encode(RAW);
 const OPTIONS = { replyTo: [{ name: 'Team', email: 'team@example.org' }], readReceiptTo: 'ann@example.com', priority: 'high' as const };

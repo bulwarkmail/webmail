@@ -1,12 +1,6 @@
-import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MailListRowsSkeleton, MailSkeleton } from '../mail-skeleton';
-
-function html(element: React.ReactElement): HTMLElement {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(element);
-  return container;
-}
+import { html } from './helpers/server-html';
 
 describe('mail skeleton', () => {
   // The app hides its bottom bar while a message is open on a phone; the
@@ -27,7 +21,7 @@ describe('mail skeleton', () => {
     expect(region.className).toContain('h-full');
     expect(region.className).not.toContain('h-dvh');
     expect(pane.querySelector('.boot-out\\:block')).toBeNull();
-    expect(pane.querySelector('.lg\\:mv\\:hidden.border-b')).toBeNull();
+    expect(pane.querySelector('.desk\\:mv\\:hidden.border-b')).toBeNull();
   });
 
   // Regular rows have a one-line preview, comfortable ones two (mail-15).
