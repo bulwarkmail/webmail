@@ -149,7 +149,7 @@ describe('settings with a shared store', () => {
     expect((await (await fetchSettings()).json()).settings).toEqual({ theme: 'light' });
 
     // In the store, not on this replica's disk.
-    const aside = readdirSync(path.join(store.root, 'settings')).filter((f) => f.startsWith(`${id}.unreadable-`));
+    const aside = readdirSync(path.join(store.root, 'docs', 'settings')).filter((f) => f.startsWith(`${id}.unreadable-`));
     expect(aside).toHaveLength(1);
     const asideId = aside[0].slice(0, -'.enc'.length);
     expect((await store.collection('settings', SETTINGS_COLLECTION).get(asideId))?.data.equals(garbage)).toBe(true);

@@ -193,10 +193,10 @@ describe('the scheduled send limit', () => {
 describe('bulk deletion', () => {
   const refused = { type: 'invalidProperties', properties: ['id'], description: 'Synthetic refusal' };
   const response = (result: object) => new Response(JSON.stringify({ methodResponses: [['Email/set', result, '0']] }));
-  function setup(replies: Array<Response | Error>, size = 2) {
+  function setup(replies: Array<Response | Error>) {
     const client = JMAPClient.withBearer('https://delete.example.invalid', 'synthetic-delete', 'test@example.invalid');
     Object.assign(client, { accountId: 'owner', apiUrl: 'https://delete.example.invalid/jmap',
-      capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: size } } });
+      capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: 2 } } });
     const requests: string[][] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://delete.example.invalid/jmap');

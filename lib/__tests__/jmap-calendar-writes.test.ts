@@ -18,24 +18,25 @@ afterEach(() => {
 describe('scheduling', () => {
   type Call = [string, Record<string, unknown>, string];
 
-  // Stalwart 0.16.21+ fails the whole CalendarEvent/set with `forbidden` when
-  // the account may not send iTIP messages; the UI can then save without them.
-  function clientRefusing(type: string) {
+  function clientAnswering(setError: Record<string, unknown>) {
     const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
     Object.assign(client, { accountId: 'me' });
     vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
     vi.spyOn(client as unknown as { request: (c: Call[]) => Promise<unknown> }, 'request')
       .mockImplementation(async (calls: Call[]) => {
-        const [, args, id] = calls[0];
-        const error = { type, description: 'Scheduling is not allowed for this account' };
-        return {
-          methodResponses: [['CalendarEvent/set', args.create
-            ? { notCreated: { 'new-event': error } }
-            : { notUpdated: Object.fromEntries(Object.keys(args.update as object).map((k) => [k, error])) }, id]],
-        };
+        const [method, args, id] = calls[0];
+        if (method === 'CalendarEvent/get') return { methodResponses: [['CalendarEvent/get', { list: [] }, id]] };
+        if (args.create) {
+          return { methodResponses: [['CalendarEvent/set', { notCreated: { 'new-event': setError } }, id]] };
+        }
+        return { methodResponses: [['CalendarEvent/set', { notUpdated: { e1: setError } }, id]] };
       });
     return client;
   }
+
+  // Stalwart 0.16.21+ fails the whole CalendarEvent/set with `forbidden` when
+  // the account may not send iTIP messages; the UI can then save without them.
+  const clientRefusing = (type: string) => clientAnswering({ type, description: 'Scheduling is not allowed for this account' });
 
   describe('calendar scheduling refusals', () => {
     it('reports a refused invitation as SchedulingDeniedError', async () => {
@@ -58,21 +59,6 @@ describe('scheduling', () => {
   //   participants." (jmap/src/calendar_event/set.rs, assert_participants_limit)
   // 0.16 advertises the same capability value and accepts any number.
   describe('the participant limit', () => {
-    function clientAnswering(setError: Record<string, unknown>) {
-      const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-      Object.assign(client, { accountId: 'me' });
-      vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
-      vi.spyOn(client as unknown as { request: (c: Call[]) => Promise<unknown> }, 'request')
-        .mockImplementation(async (calls: Call[]) => {
-          const [method, args, id] = calls[0];
-          if (method === 'CalendarEvent/get') return { methodResponses: [['CalendarEvent/get', { list: [] }, id]] };
-          if (args.create) {
-            return { methodResponses: [['CalendarEvent/set', { notCreated: { 'new-event': setError } }, id]] };
-          }
-          return { methodResponses: [['CalendarEvent/set', { notUpdated: { e1: setError } }, id]] };
-        });
-      return client;
-    }
     const refusal = {
       type: 'invalidProperties',
       properties: ['participants'],

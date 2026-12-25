@@ -62,7 +62,8 @@ describe('push relays', () => {
 });
 
 describe('push registrations made before the mode', () => {
-  it('are removed from the mail server when no relay of the organisation is left', async () => {
+  /** A browser with a push registration, and the client of its account. */
+  function registeredBeforeTheMode(): IJMAPClient {
     vi.stubGlobal('PushManager', class {});
     vi.stubGlobal('Notification', { permission: 'granted' });
     Object.defineProperty(navigator, 'serviceWorker', {
@@ -70,11 +71,15 @@ describe('push registrations made before the mode', () => {
       value: { getRegistration: async () => undefined },
     });
     localStorage.setItem('bulwark.push.subscriptionId.v1.acc1', 'ps1');
-    const client = {
+    return {
       getAccountId: () => 'acc1',
       destroyPushSubscription: vi.fn(async () => {}),
       listPushSubscriptions: vi.fn(async () => []),
     } as unknown as IJMAPClient;
+  }
+
+  it('are removed from the mail server when no relay of the organisation is left', async () => {
+    const client = registeredBeforeTheMode();
     try {
       setNoThirdPartyTraffic(true);
       await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false });
@@ -91,18 +96,7 @@ describe('push registrations made before the mode', () => {
     ['public partial policy', { loaded: true, partial: true, source: 'server' as const }],
     ['fallback policy after failed fetch', { loaded: true, partial: false, source: 'fallback' as const }],
   ])('are kept intact when called with an empty relay under a %s (#2128)', async (_label, policyState) => {
-    vi.stubGlobal('PushManager', class {});
-    vi.stubGlobal('Notification', { permission: 'granted' });
-    Object.defineProperty(navigator, 'serviceWorker', {
-      configurable: true,
-      value: { getRegistration: async () => undefined },
-    });
-    localStorage.setItem('bulwark.push.subscriptionId.v1.acc1', 'ps1');
-    const client = {
-      getAccountId: () => 'acc1',
-      destroyPushSubscription: vi.fn(async () => {}),
-      listPushSubscriptions: vi.fn(async () => []),
-    } as unknown as IJMAPClient;
+    const client = registeredBeforeTheMode();
     const prev = usePolicyStore.getState();
     try {
       setNoThirdPartyTraffic(true);

@@ -164,12 +164,7 @@ describe('across a page load', () => {
   // A sign-in through SSO leaves the page. A new module state stands in for
   // the new page: the queue is emptied, sessionStorage and the cache stay.
   async function newPage() {
-    pendingHandoffs();
-    while (takeHandoffQuietly()) { /* the old page's memory goes */ }
-  }
-  function takeHandoffQuietly() {
-    const list = pendingHandoffs() as unknown as unknown[];
-    return list.length > 0 ? list.splice(0, list.length) : null;
+    (pendingHandoffs() as unknown[]).length = 0;
   }
 
   it('brings back a file that waited for a sign-in, with its name and type', async () => {
