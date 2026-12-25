@@ -19,7 +19,7 @@ import { clearSlotCredentials, keepsUntickedSignInNow, waitForCredentialCleanup,
 import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
-import { scheduleRefresh } from './refresh-schedule';
+import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
 import { buildServerIdentifiers, signInTarget, slotHolder, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
@@ -263,6 +263,10 @@ export async function activateSession(
   const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token } = session;
   const accountStore = useAccountStore.getState();
 
+  // The account may have run on renewed tokens until now. The server drops
+  // its refresh token with this sign-in, so a renewal would only be refused.
+  if (!token) clearRefreshTimer(accountId);
+
   // Before anything is loaded for the new account, or it would be snapshotted
   // as the previous account's.
   const prevAccountId = get().activeAccountId;
@@ -289,6 +293,7 @@ export async function activateSession(
   // Only once the sign-in may go ahead: the identity store never holds this
   // account's identities while another account is named active.
   const { primaryIdentity } = storeIdentities(identities);
+  const replacedClient = clients.get(accountId);
   holdClient(accountId, client);
   bindClientStatusHandlers(client, set, get, accountId);
 
@@ -348,6 +353,8 @@ export async function activateSession(
     accessToken: token?.accessToken ?? null,
     tokenExpiresAt: token ? Date.now() + token.expiresIn * 1000 : null,
   });
+
+  if (replacedClient !== client) replacedClient?.disconnect();
 
   if (token) {
     scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);

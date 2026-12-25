@@ -131,7 +131,7 @@ export function bindClientStatusHandlers(
 }
 
 /** How long an expired session waits for the open composers to save. */
-const EXPIRY_DRAFT_FLUSH_MS = 3000;
+export const EXPIRY_DRAFT_FLUSH_MS = 3000;
 
 /**
  * The server refused to renew the session. The access token in hand usually

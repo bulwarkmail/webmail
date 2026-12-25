@@ -127,7 +127,7 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
-type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>;
+type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'> & Partial<Pick<AccountEntry, 'authMode'>>;
 
 /**
  * The account list as stored, which every tab writes and no tab reads back
@@ -146,6 +146,16 @@ function storedAccounts(): SlotHolder[] | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Another tab signed the account in again with a password or a pasted token.
+ * Its slot has no refresh token any more, which says nothing against that
+ * sign-in; this tab's entry still says otherwise.
+ */
+export function signedInWithoutRenewalElsewhere(accountId: string): boolean {
+  const authMode = storedAccounts()?.find((account) => account.id === accountId)?.authMode;
+  return authMode === 'basic' || authMode === 'token';
 }
 
 /** Who has `slot` other than `targetId`, in this tab's list or in the stored one. */

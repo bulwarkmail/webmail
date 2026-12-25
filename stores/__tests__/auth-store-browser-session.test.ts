@@ -19,10 +19,12 @@ vi.mock('@/hooks/use-config', async (importOriginal) => {
   };
 });
 
+/** Whose token the server takes a pasted one for. */
+const tokenUser = vi.hoisted(() => ({ name: 'token-user@x.test' }));
 vi.mock('@/lib/jmap/client', async () => {
   const { JMAPClient } = await import('./helpers/login-client');
   class Client extends JMAPClient {
-    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || 'token-user@x.test'); }
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || tokenUser.name); }
     getAuthHeader() { return this.password ? 'Basic eA==' : 'Bearer at'; }
     updateBasicAuth(password: string) { this.password = password; }
   }
@@ -76,6 +78,7 @@ beforeEach(() => {
   USER = `bob${run}@x.test`;
   ID = `${USER}@mail.x.test`;
   calls.length = 0;
+  tokenUser.name = 'token-user@x.test';
   setting.on = false;
   setting.cached = true;
   cookies.session = true;
@@ -149,6 +152,35 @@ describe('signing in with the box unticked', () => {
     await useAuthStore.getState().updateBasicPassword('new-pw');
     expect(sessionWrites()).toHaveLength(2);
     expect(sessionWrites()[1].body).toMatchObject({ password: 'new-pw', remember: false });
+  });
+});
+
+describe('signing in again to an account that ran on renewed tokens', () => {
+  it.each([
+    ['its password', () => useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)],
+    ['a pasted token', () => useAuthStore.getState().loginWithToken(SERVER, 'tok', true)],
+  ])('with %s asks for no renewal any more and keeps the new sign-in', async (_name, signIn) => {
+    tokenUser.name = USER;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await reload(account({ authMode: 'oauth', rememberMe: true }));
+      const before = useAuthStore.getState().getClientForAccount(ID)!;
+      const disconnect = vi.spyOn(before, 'disconnect');
+      expect(await signIn()).toBe(true);
+      // The server dropped the refresh token with the new sign-in.
+      cookies.refreshToken = false;
+      calls.length = 0;
+
+      await vi.advanceTimersByTimeAsync(3600_000);
+      expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBeNull();
+
+      expect(restores('/api/auth/token')).toEqual([]);
+      expect(calls.filter((c) => c.method === 'DELETE')).toEqual([]);
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, activeAccountId: ID });
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

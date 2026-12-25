@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 // Another tab removes account T and gives its cookie slot to account B while
@@ -18,12 +18,14 @@ const T = 't@example.com';
 const B = 'b@example.com';
 let requests: string[] = [];
 let onContextRequest: (() => void) | null = null;
+let renewal: () => Response = () => new Response('{}', { status: 200 });
 
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   requests = [];
   onContextRequest = null;
+  renewal = () => new Response('{}', { status: 200 });
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
@@ -32,6 +34,7 @@ beforeEach(() => {
     const url = String(input);
     if (!url.includes('/api/config')) requests.push(`${init?.method ?? 'GET'} ${url}`);
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
+    if (url.startsWith('/api/auth/token') && init?.method === 'PUT') return renewal();
     if (url === '/api/auth/stalwart-context') onContextRequest?.();
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });
@@ -83,4 +86,41 @@ it('goes by its own list when the stored one cannot be read', async () => {
   localStorage.setItem('account-registry', '{not json');
 
   expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, tId)).toBe(true);
+});
+
+describe('an account on renewed tokens that another tab signs in to with its password', () => {
+  /** T signed in here on tokens. */
+  async function signedInOnTokens(): Promise<string> {
+    renewal = () => new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 });
+    const id = useAccountStore.getState().addAccount({
+      label: T, serverUrl: SERVER, username: T, authMode: 'oauth', rememberMe: true,
+      displayName: T, email: T, lastLoginAt: 1, isConnected: false, hasError: false, isDefault: true,
+    });
+    await useAuthStore.getState().checkAuth();
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    requests = [];
+    renewal = () => new Response(JSON.stringify({ error: 'No refresh token' }), { status: 401 });
+    return id;
+  }
+
+  it('is loaded again once its renewal is refused, and its new sign-in stays', async () => {
+    const id = await signedInOnTokens();
+    const stored = JSON.parse(localStorage.getItem('account-registry')!);
+    stored.state.accounts[0].authMode = 'basic';
+    localStorage.setItem('account-registry', JSON.stringify(stored));
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+    expect(nav.replaceWindowLocation).toHaveBeenCalledExactlyOnceWith(window.location.pathname + window.location.search);
+    expect(requests.filter((r) => r.startsWith('DELETE'))).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('account-registry')!)).toEqual(stored);
+    expect(sessionStorage.getItem('session_expired')).toBeNull();
+  });
+
+  it('still ends here when the renewal is refused and no other tab signed in to it', async () => {
+    const id = await signedInOnTokens();
+    await useAuthStore.getState().refreshAccessToken({ accountId: id });
+    await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/token?slot=0'));
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
 });

@@ -1,5 +1,7 @@
 import { useAccountStore } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { replaceWindowLocation } from '@/lib/browser-navigation';
+import { flushComposers } from '@/lib/compose-flush-registry';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { authHooks } from '@/lib/plugin-hooks';
 import { requestWindowSession } from '@/lib/popout/channel';
@@ -8,11 +10,11 @@ import type { AuthState, AuthSet, AuthGet } from './types';
 import { forcedSignOutOf } from './login-errors';
 import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken } from './slot-credentials';
 import { clients } from './connected-clients';
-import { noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
+import { EXPIRY_DRAFT_FLUSH_MS, noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
 import { requireAccountSignIn } from './account-eviction';
 import { markSessionExpired } from './login-redirect';
 import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh } from './refresh-schedule';
-import { signInGenerations } from './session-ownership';
+import { signedInWithoutRenewalElsewhere, signInGenerations } from './session-ownership';
 
 /** Renewing an account's access token. */
 
@@ -74,6 +76,12 @@ function shouldRetryRefresh(get: AuthGet, slot: number, accountId?: string): boo
   if (closingSlots.has(slot)) return false;
   if (accountId) return !!useAccountStore.getState().getAccountById(accountId);
   return get().isAuthenticated;
+}
+
+/** This page runs on tokens another tab replaced: it starts again on the sign-in the slot holds now. */
+async function reloadOnNewSignIn(): Promise<void> {
+  await flushComposers(EXPIRY_DRAFT_FLUSH_MS).catch(() => {});
+  replaceWindowLocation(window.location.pathname + window.location.search);
 }
 
 /** The server refused to renew the login's session: it signs out, the data waits. */
@@ -154,6 +162,8 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
       // Not in the list yet, or no more: slot 0 below would be someone else's.
       if (options?.accountId && !account) return null;
       if (account?.awaitingSignIn) return null;
+      // Signed in with a password or a pasted token: there is nothing to renew.
+      if (account && account.authMode !== 'oauth') return null;
       const accountGeneration = account ? signInGenerations.get(account.id) ?? 0 : 0;
       const slot = account?.cookieSlot ?? 0;
       // The account is being signed out: a renewal now would only undo that.
@@ -171,7 +181,7 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
           // or an account gone by now says nothing about any session, and a
           // refusal mustn't sign out whichever account is active by now.
           const current = account ? useAccountStore.getState().getAccountById(account.id) : null;
-          if (closingSlots.has(slot) || (account && (!current || current.awaitingSignIn
+          if (closingSlots.has(slot) || (account && (!current || current.awaitingSignIn || current.authMode !== 'oauth'
             || (signInGenerations.get(account.id) ?? 0) !== accountGeneration))) return null;
           const isActive = !accountId || accountId === get().activeAccountId;
 
@@ -180,7 +190,8 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
             // while the server restarts, proxy errors) is an outage - keep
             // the session and retry shortly so "stay signed in" survives
             // maintenance windows and offline spells.
-            if (res.status === 401) await endRefusedSession(get, res, accountId, slot);
+            if (res.status === 401 && account && signedInWithoutRenewalElsewhere(account.id)) await reloadOnNewSignIn();
+            else if (res.status === 401) await endRefusedSession(get, res, accountId, slot);
             else await retryFailedRenewal(get, res.status, accountId, slot);
             return null;
           }
