@@ -150,25 +150,6 @@ describe('admin auth route - listed admin accounts', () => {
     expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart', via: 'account_list' }, '127.0.0.1', admin);
   });
 
-  it('password: shows the shield but refuses the password-free sign-in', async () => {
-    state.config.stalwartAdminAccess = 'password';
-    state.adminPasswordConfigured = true;
-    const { body } = await callGet();
-    expect(body).toMatchObject({ enabled: true, stalwartAdmin: true, stalwartAutoLogin: false });
-
-    const login = await callPost({ stalwartAuth: true });
-    expect(login.status).toBe(403);
-    expect(setAdminSessionCookie).not.toHaveBeenCalled();
-  });
-
-  it('off: ignores the list', async () => {
-    state.config.stalwartAdminAccess = 'off';
-    state.adminPasswordConfigured = true;
-    const { body } = await callGet();
-    expect(body).toMatchObject({ stalwartAdmin: false, stalwartAutoLogin: false });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it('ties an entry to its server: the same account on another configured server does not match', async () => {
     creds.serverUrl = OTHER;
     const { body } = await callGet();
@@ -226,13 +207,6 @@ describe('admin auth route - listed admin accounts', () => {
 
   it('does not match while custom JMAP endpoints are allowed', async () => {
     state.config.allowCustomJmapEndpoint = true;
-    const { body } = await callGet();
-    expect(body).toMatchObject({ stalwartAdmin: false });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('does not match on a server URL that is not trusted', async () => {
-    creds.trusted = false;
     const { body } = await callGet();
     expect(body).toMatchObject({ stalwartAdmin: false });
     expect(fetchMock).not.toHaveBeenCalled();

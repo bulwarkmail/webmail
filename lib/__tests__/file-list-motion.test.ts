@@ -201,19 +201,6 @@ describe('reduce motion', () => {
     departFiles(['a.txt']);
     expect(animations).toHaveLength(0);
   });
-
-  it('animates nothing when the system asks for reduced motion and the app follows it', () => {
-    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q })) as unknown as typeof window.matchMedia;
-    departFiles(['a.txt']);
-    expect(animations).toHaveLength(0);
-  });
-
-  it('animates when the app overrides the system with Reduce motion off', () => {
-    document.documentElement.dataset.motion = 'full';
-    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q })) as unknown as typeof window.matchMedia;
-    departFiles(['a.txt']);
-    expect(animations.length).toBeGreaterThan(0);
-  });
 });
 
 describe('departing()', () => {

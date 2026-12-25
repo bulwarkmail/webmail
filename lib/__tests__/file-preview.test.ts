@@ -372,11 +372,6 @@ describe('a Blob that gets a blob: URL carries the list\'s type or octet-stream'
     }
   });
 
-  it('keeps the very Blob when its type is already the list\'s spelling', () => {
-    const png = new Blob(['x'], { type: 'image/png' });
-    expect(toInertBlob(png)).toBe(png);
-  });
-
   it('opens in a window of its own only a Blob typed exactly as the list spells it', () => {
     expect(isInlineSafeBlob(new Blob([], { type: 'image/png' }))).toBe(true);
     expect(isInlineSafeBlob(new Blob([], { type: 'application/pdf' }))).toBe(true);

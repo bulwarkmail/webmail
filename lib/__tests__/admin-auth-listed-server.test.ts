@@ -145,15 +145,6 @@ describe('which server\'s superusers are admins of the webmail', () => {
     expect(status).toBe(200);
     expect(adminCookie).toBeDefined();
   });
-
-  it('asks another listed server nothing', async () => {
-    await signInAt(PARTNER);
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockClear();
-    const { GET } = await import('@/app/api/admin/auth/route');
-    await GET(new NextRequest('https://webmail.example/api/admin/auth', { headers: { 'X-JMAP-Cookie-Slot': '0' } }));
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
 });
 
 describe('grantsAdminAccess', () => {

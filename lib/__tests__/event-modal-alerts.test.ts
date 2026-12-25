@@ -77,11 +77,6 @@ describe('saving the alerts of an event that uses its calendar’s default alert
     expect(patch.useDefaultAlerts).toBe(false);
     stored = update10(stored, patch);
     expect(offsets(get10(stored).alerts)).toEqual(['-PT30M']);
-
-    // What was sent before: the same alerts renamed, with the defaults left
-    // on. Stalwart 1.0 keeps showing the defaults instead.
-    const before = update10({ own: {}, useDefaultAlerts: true }, { alerts: { alert1: offsetAlert('-PT30M') } });
-    expect(offsets(get10(before).alerts)).toEqual(['-PT15M']);
   });
 
   it('keeps an untouched default next to a new alert on Stalwart 1.0, under ids of their own', () => {

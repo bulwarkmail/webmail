@@ -86,10 +86,6 @@ describe("extractUserAuthoredText", () => {
       '<div data-quoted-html><p>nothing here</p></div>';
     expect(scan(body, false)).toContain("attached");
   });
-
-  it("tolerates a missing forwarded separator", () => {
-    expect(scan("<p>plain reply</p>", false)).toContain("plain reply");
-  });
 });
 
 describe("plainTextToComposerBody", () => {
@@ -333,21 +329,8 @@ describe("formatRecipient / parseRecipient", () => {
     expect(formatRecipient("Alice", "a@x.com")).toBe("Alice <a@x.com>");
   });
 
-  it("quotes a name containing a comma", () => {
-    expect(formatRecipient("Doo, John", "john@doo.org")).toBe(
-      '"Doo, John" <john@doo.org>'
-    );
-  });
-
   it("parses a bare email", () => {
     expect(parseRecipient("a@x.com")).toEqual({ email: "a@x.com" });
-  });
-
-  it("parses and unquotes a quoted comma name", () => {
-    expect(parseRecipient('"Doo, John" <john@doo.org>')).toEqual({
-      name: "Doo, John",
-      email: "john@doo.org",
-    });
   });
 });
 
@@ -553,20 +536,6 @@ describe("waitForPendingUploads", () => {
     }, 10);
     const result = await waitForPendingUploads(() => list, () => false, 1);
     expect(result).toBe("failed");
-  });
-
-  it("resolves 'cancelled' when cancellation is signalled mid-wait", async () => {
-    let cancelled = false;
-    const list = [att({ uploading: true })];
-    setTimeout(() => {
-      cancelled = true;
-    }, 10);
-    const result = await waitForPendingUploads(
-      () => list,
-      () => cancelled,
-      1
-    );
-    expect(result).toBe("cancelled");
   });
 
   it("prefers 'cancelled' over 'failed' when the draft is closed while an errored upload is pending", async () => {

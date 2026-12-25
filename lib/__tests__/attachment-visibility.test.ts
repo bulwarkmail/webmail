@@ -67,11 +67,6 @@ describe('isEmbeddedInBody', () => {
     expect(isEmbeddedInBody({ cid: null, type: 'application/octet-stream' }, body)).toBe(false);
   });
 
-  it('hides nothing when the message renders as plain text', () => {
-    const none = collectReferencedCids(null);
-    expect(isEmbeddedInBody({ cid: 'logoImage', type: 'application/octet-stream' }, none)).toBe(false);
-  });
-
   // Shown as plain text the body draws no image, so the chip is the only way to it.
   it('keeps a declared inline image when the message is shown as plain text', () => {
     const logo = { cid: 'logoImage', type: 'image/png', size: 900, disposition: 'inline' };

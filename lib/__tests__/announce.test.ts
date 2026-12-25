@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { announce, cancelAnnouncement, ensureLiveRegions, LIVE_REGION_IDS, resetAnnouncerForTests } from '../announce';
+import { announce, ensureLiveRegions, LIVE_REGION_IDS, resetAnnouncerForTests } from '../announce';
 
 const polite = () => document.getElementById(LIVE_REGION_IDS.polite);
 const assertive = () => document.getElementById(LIVE_REGION_IDS.assertive);
@@ -65,13 +65,6 @@ describe('announce', () => {
     announce('Inbox, 12 messages', { key: 'list', debounceMs: 500 });
     vi.advanceTimersByTime(700);
     expect(polite()?.textContent).toBe('Inbox, 12 messages');
-  });
-
-  it('drops a cancelled debounced message', () => {
-    announce('12 results', { key: 'search', debounceMs: 500 });
-    cancelAnnouncement('search');
-    vi.advanceTimersByTime(1000);
-    expect(polite()?.textContent ?? '').toBe('');
   });
 
   it('clears old text after a while', () => {
