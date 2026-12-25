@@ -18,8 +18,9 @@ export function MissingAccountsNotice({ errors, mailboxes, onRetry }: {
   const accounts = useAccountStore((state) => state.accounts);
   const folders = mailboxes.flat();
   const names = [...errors.keys()].map((id) => {
-    const login = accounts.find((account) => account.id === id);
-    return login?.label || login?.email || folders.find((mb) => mb.accountId === id && mb.accountName)?.accountName || id;
+    const shared = folders.find((mb) => mb.accountName && mb.accountId && (id === mb.accountId || id.endsWith(`/${mb.accountId}`)));
+    const login = accounts.find((account) => id === account.id || id.startsWith(`${account.id}/`));
+    return (id !== login?.id && shared?.accountName) || login?.label || login?.email || id;
   });
 
   return (

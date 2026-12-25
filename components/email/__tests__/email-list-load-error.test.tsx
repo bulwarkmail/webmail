@@ -106,7 +106,7 @@ describe('EmailList load error state (#2104)', () => {
       mailboxes: [mailbox('inbox', 'Inbox', 'inbox'), { ...mailbox('team:inbox', 'Inbox', 'inbox'), isShared: true, accountId: 'team', accountName: 'Support' }],
       isUnifiedView: true,
       unifiedRole: 'inbox',
-      unifiedErrors: new Map([['login-b', 'Timeout'], ['team', 'Timeout']]),
+      unifiedErrors: new Map([['login-b', 'Timeout'], ['login-b/team', 'Timeout']]),
     });
 
     const { rerender } = render(<EmailList emails={[sampleEmail]} onRetry={onRetry} />);
