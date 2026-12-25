@@ -57,6 +57,8 @@ describe('the upload conflict question (pim-10)', () => {
     const answer = vi.fn();
     const { rerender } = render(<UploadConflictDialog question={ask({ answer })} />);
     expect(screen.getByRole('alertdialog', { name: 'conflict_title' })).toBeInTheDocument();
+    // As in the list: a stray Enter replaces nothing.
+    expect(screen.getByRole('button', { name: 'skip' })).toHaveFocus();
     expect(screen.queryByRole('checkbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'keep_both' }));
     expect(answer).toHaveBeenLastCalledWith({ choice: 'keep', applyToAll: false });

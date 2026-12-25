@@ -54,7 +54,7 @@ export function UploadConflictDialog({ question }: { question: UploadConflictQue
   const tConfirm = useTranslations("confirm_dialog");
   const [applyToAll, setApplyToAll] = useState(false);
   const checkboxId = useId();
-  const replaceRef = useRef<HTMLButtonElement>(null);
+  const skipRef = useRef<HTMLButtonElement>(null);
   // The account only where another one is on screen by now.
   const loginOnScreen = useFileStore((s) => s.currentAccountId);
   const elsewhere = question && question.login !== loginOnScreen ? question.login : null;
@@ -84,14 +84,14 @@ export function UploadConflictDialog({ question }: { question: UploadConflictQue
         </>
       }
       showClose={false}
-      initialFocus={replaceRef}
+      initialFocus={skipRef}
       testId="upload-conflict-dialog"
       footer={
         <>
           <Button variant="ghost" onClick={() => answer(null)} className="sm:me-auto">{tConfirm("cancel")}</Button>
-          <Button variant="outline" onClick={() => choose("skip")}>{t("skip")}</Button>
-          <Button variant="outline" onClick={() => choose("keep")}>{t("keep_both")}</Button>
-          <Button ref={replaceRef} onClick={() => choose("replace")}>{t("replace")}</Button>
+          <Button ref={skipRef} variant="outline" onClick={() => choose("skip")}>{t("skip")}</Button>
+          <Button variant="outline" onClick={() => choose("replace")}>{t("replace")}</Button>
+          <Button onClick={() => choose("keep")}>{t("keep_both")}</Button>
         </>
       }
     >
