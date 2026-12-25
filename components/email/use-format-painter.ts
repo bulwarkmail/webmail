@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/react";
 
 /**
  * What the format painter copies: the four marks the toolbar toggles and
- * the three textStyle attributes. Block formatting stays out: painting a
+ * the four textStyle attributes. Block formatting stays out: painting a
  * word out of a heading would turn its whole paragraph into one, and a
  * heading painted onto a list item lifts it out of its list.
  */
@@ -17,6 +17,7 @@ type PaintedFormat = {
   color: string | null;
   backgroundColor: string | null;
   fontSize: string | null;
+  fontFamily: string | null;
 };
 
 /** The painter while armed: the copied format, the selection it came from
@@ -64,6 +65,7 @@ export function useFormatPainter(editor: Editor | null) {
         color: style.color || null,
         backgroundColor: style.backgroundColor || null,
         fontSize: style.fontSize || null,
+        fontFamily: style.fontFamily || null,
       },
       from: editor.state.selection.from,
       to: editor.state.selection.to,
@@ -100,10 +102,10 @@ export function useFormatPainter(editor: Editor | null) {
         ["underline", format.underline], ["strike", format.strike],
       ];
       for (const [name, on] of toggles) chain = on ? chain.setMark(name) : chain.unsetMark(name);
-      const { color, backgroundColor, fontSize } = format;
-      if (color ?? backgroundColor ?? fontSize) {
+      const { color, backgroundColor, fontSize, fontFamily } = format;
+      if (color ?? backgroundColor ?? fontSize ?? fontFamily) {
         // A null attribute clears just that one (how the extensions unsets work).
-        chain = chain.setMark("textStyle", { color, backgroundColor, fontSize }).removeEmptyTextStyle();
+        chain = chain.setMark("textStyle", { color, backgroundColor, fontSize, fontFamily }).removeEmptyTextStyle();
       } else {
         chain = chain.unsetMark("textStyle");
       }

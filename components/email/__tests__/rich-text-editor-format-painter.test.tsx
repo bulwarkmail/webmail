@@ -241,4 +241,22 @@ describe('the format painter', () => {
 
     expect(editor.getHTML()).toMatch(/<span style="background-color: yellow[^"]*">plain<\/span>/);
   });
+
+  it('copies the font, and takes it off where the source has none', async () => {
+    // "serif" is 1-6, " plain" is 6-12, " big" is 12-16.
+    const { editor, button, select, pointerUp } = await setup(
+      '<p><span style="font-family: Georgia, serif">serif</span> plain<span style="font-size: 20px"> big</span></p>');
+
+    select(1, 6);
+    fireEvent.click(button());
+    select(7, 12);
+    pointerUp();
+    expect(editor.getHTML()).toMatch(/<span style="font-family: Georgia, serif[^"]*">plain<\/span>/);
+
+    select(13, 16);
+    fireEvent.click(button());
+    select(1, 6);
+    pointerUp();
+    expect(editor.getHTML()).toMatch(/<span style="font-size: 20px;?">serif<\/span>/);
+  });
 });
