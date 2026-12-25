@@ -1020,6 +1020,8 @@ function undoDelete(key: string, note: NoteEntry): Promise<boolean> {
 
 const SEEN_WRITE_GAP_MS = 60_000;
 const seenLogins = new Map<string, { client: IJMAPClient; loading: Promise<void> | null; lastWrite: number; timer: ReturnType<typeof setTimeout> | null }>();
+/** Saves of logins left meanwhile, still on their way: the next read waits for them. */
+const seenSaves = new Map<string, Promise<void>>();
 const seenStorageKey = (loginId: string) => `bulwark-team-seen:${loginId}`;
 
 function hasOwnSeenStore(client: IJMAPClient): boolean {
@@ -1031,11 +1033,13 @@ function ensureSeenLoaded(ref: TeamRef, client: IJMAPClient): Promise<void> {
   const known = seenLogins.get(ref.loginId);
   if (known && known.client === client) return known.loading ?? Promise.resolve();
   // Signed in again: the new client reads and writes from now on.
+  const unsaved = !!known?.timer;
   if (known?.timer) clearTimeout(known.timer);
   const entry = { client, loading: null as Promise<void> | null, lastWrite: 0, timer: null as ReturnType<typeof setTimeout> | null };
   seenLogins.set(ref.loginId, entry);
   entry.loading = (async () => {
     let map: SeenMap = {};
+    await seenSaves.get(ref.loginId);
     try {
       if (hasOwnSeenStore(client)) {
         const entries = await client.getBulwarkMetadata!(undefined, { private: true });
@@ -1047,6 +1051,7 @@ function ensureSeenLoaded(ref: TeamRef, client: IJMAPClient): Promise<void> {
       debug.warn('team-mailboxes', 'Reading seen notes failed:', error);
     }
     useTeamMailboxStore.setState((s) => ({ seen: { ...s.seen, [ref.loginId]: { ...map, ...(s.seen[ref.loginId] ?? {}) } } }));
+    if (unsaved && seenLogins.get(ref.loginId) === entry) scheduleSeenWrite(ref.loginId);
   })().finally(() => { entry.loading = null; });
   return entry.loading;
 }
@@ -1146,7 +1151,13 @@ export function resetTeamMailboxStore(): void {
   runtimes.clear();
   registering.clear();
   arrivalListeners.clear();
-  for (const entry of seenLogins.values()) if (entry.timer) clearTimeout(entry.timer);
+  // What was seen and still waits for its write goes out now.
+  for (const [loginId, entry] of seenLogins) {
+    if (!entry.timer) continue;
+    clearTimeout(entry.timer);
+    const saved: Promise<void> = flushSeen(loginId).finally(() => { if (seenSaves.get(loginId) === saved) seenSaves.delete(loginId); });
+    seenSaves.set(loginId, saved);
+  }
   seenLogins.clear();
   unsubscribePush?.();
   unsubscribePush = null;
