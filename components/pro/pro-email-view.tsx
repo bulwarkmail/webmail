@@ -51,7 +51,7 @@ import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-repl
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import { canExport } from '@/lib/device-policy';
-import { useEmailExport, useSourceRequestStore } from '@/hooks/use-message-file-actions';
+import { savedEmailFilenameOptions, useEmailExport, useSourceRequestStore } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
 import { senderCheckFailed } from '@/lib/sender-doubt';
 import { useOpenEmailInWindow } from '@/hooks/use-popouts-available';
@@ -616,20 +616,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   // wiring rather than falling out of the page.tsx fix automatically.
   const handleForwardAsAttachment = useCallback(() => {
     if (!email) return;
-    const {
-      emailDownloadTemplate,
-      filenameSpaceReplacement,
-      filenameLowercase,
-      filenameStripDiacritics,
-      filenameCollapseSeparators,
-    } = useSettingsStore.getState();
-    const payload = buildForwardAsAttachmentPayload(email, t('email_composer.prefix.forward'), {
-      template: emailDownloadTemplate,
-      spaceReplacement: filenameSpaceReplacement,
-      lowercase: filenameLowercase,
-      stripDiacritics: filenameStripDiacritics,
-      collapseSeparators: filenameCollapseSeparators,
-    });
+    const payload = buildForwardAsAttachmentPayload(email, t('email_composer.prefix.forward'), savedEmailFilenameOptions());
     if (!payload) return;
 
     openComposeTab({

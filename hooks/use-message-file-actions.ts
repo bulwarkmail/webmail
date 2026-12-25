@@ -10,7 +10,7 @@ import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
-import { emailExportFilename, DEFAULT_EMAIL_TEMPLATE } from "@/lib/download-filename";
+import { emailExportFilename, DEFAULT_EMAIL_TEMPLATE, type EmailFilenameOptions } from "@/lib/download-filename";
 import { runBatchEmailAction } from "@/lib/email-action-toast";
 import type { Email } from "@/lib/jmap/types";
 import type { CopyTargetAccount } from "@/components/email/email-context-menu";
@@ -29,17 +29,19 @@ export interface ExportFollowUp {
   archiveEnabled?: boolean;
 }
 
-/** The .eml name of a message, by the user's file name settings. */
-function exportName(email: Email): string {
+/** The user's file name settings for messages saved or attached as .eml. */
+export function savedEmailFilenameOptions(): EmailFilenameOptions {
   const s = useSettingsStore.getState();
-  return emailExportFilename(email, {
+  return {
     template: s.emailDownloadTemplate || DEFAULT_EMAIL_TEMPLATE,
     spaceReplacement: s.filenameSpaceReplacement,
     lowercase: s.filenameLowercase,
     stripDiacritics: s.filenameStripDiacritics,
     collapseSeparators: s.filenameCollapseSeparators,
-  });
+  };
 }
+
+const exportName = (email: Email) => emailExportFilename(email, savedEmailFilenameOptions());
 
 /**
  * Saves messages as .eml files: in the desktop app through the OS's Save dialog (one
