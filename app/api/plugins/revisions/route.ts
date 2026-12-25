@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
+import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-details';
 import { configManager } from '@/lib/admin/config-manager';
 import { listedPlugins } from '@/lib/admin/listed-plugins';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
@@ -45,7 +45,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
   }
   try {
     await configManager.ensureLoaded();
-    const [listed, registry, dev] = await Promise.all([listedPlugins(), getPluginRegistry(), listDevPlugins()]);
+    const [listed, registry, dev] = await Promise.all([listedPlugins(() => signedInIdentity(request)), getPluginRegistry(), listDevPlugins()]);
     const installed = new Set([...registry.plugins.map((p) => p.id), ...dev.map((e) => e.plugin.id)]);
     const known = (request.nextUrl.searchParams.get('known') ?? '').split(',').filter((id) => EXTENSION_ID_RE.test(id)).slice(0, MAX_KNOWN);
     const gone = [...new Set(known)].filter((id) => !installed.has(id));

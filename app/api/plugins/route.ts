@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
+import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-details';
 import { getThemeRegistry } from '@/lib/admin/plugin-registry';
 import { pluginListing } from '@/lib/admin/listed-plugins';
 import { configManager } from '@/lib/admin/config-manager';
@@ -26,7 +26,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
     const policy = configManager.getPolicy();
     const policyForceEnabledIds = new Set(policy.forceEnabledPlugins || []);
 
-    const [{ listed, stopped }, themeRegistry] = await Promise.all([pluginListing(), getThemeRegistry()]);
+    const [{ listed, stopped }, themeRegistry] = await Promise.all([pluginListing(() => signedInIdentity(request)), getThemeRegistry()]);
 
     const plugins: Record<string, unknown>[] = listed.map(p => ({
       id: p.id,

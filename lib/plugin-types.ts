@@ -293,6 +293,9 @@ export interface InstalledTheme {
   layout?: ThemeLayout;
 }
 
+/** The directory's S/MIME plugin, which the policy's S/MIME switch turns off. */
+export const SMIME_PLUGIN_ID = 'smime';
+
 /** Error codes on a stopped admin's plugin, shown through plugins.settings.error_* (plugins-settings.tsx). */
 export const PLUGIN_SERVER_REFUSED_ERROR = 'server-refused';
 /** The administrator turned the plugin off; Settings doesn't list it (stoppedByServer). */
