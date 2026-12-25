@@ -47,6 +47,10 @@ const MISSING_FAVICON_HEADERS = {
   'Cache-Control': 'private, max-age=86400', // 1 day
   'X-Bulwark-Favicon': 'missing',
 };
+// The icon service is out of reach or refuses for now: asked again soon.
+const OUTAGE_HEADERS = { ...MISSING_FAVICON_HEADERS, 'Cache-Control': 'private, max-age=300' }; // 5 min
+/** Answers of the icon service that say there is no icon; any other error is an outage. */
+const NO_ICON_STATUSES = new Set([400, 404, 410]);
 // Nothing was fetched yet (busy, or this caller's budget or running fetches
 // are used up): the next request asks again.
 const NOT_YET_HEADERS = { ...MISSING_FAVICON_HEADERS, ...NO_STORE };
@@ -142,6 +146,7 @@ export async function GET(request: NextRequest) {
       { signal: AbortSignal.timeout(5000), redirect: 'error' }
     );
 
+    if (!upstream.ok && !NO_ICON_STATUSES.has(upstream.status)) throw new Error(`HTTP ${upstream.status}`);
     if (!upstream.ok) {
       evictNegativeOldest();
       negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
@@ -176,14 +181,11 @@ export async function GET(request: NextRequest) {
       headers: faviconHeaders(contentType),
     });
   } catch {
-    // A refresh that can't reach upstream keeps showing the icon we have.
+    // A refresh the icon service doesn't answer keeps showing the icon we have.
     if (cached) {
       return new NextResponse(cached.data, { headers: faviconHeaders(cached.contentType) });
     }
-    return new NextResponse(null, {
-      status: 502,
-      headers: { 'Cache-Control': 'private, max-age=300' }, // 5 min
-    });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: OUTAGE_HEADERS });
   } finally {
     upstreamInFlight--;
     await lease.release();

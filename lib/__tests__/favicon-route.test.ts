@@ -91,14 +91,13 @@ describe('favicon route refresh', () => {
   const T0 = Date.UTC(2026, 9, 1);
   let now = T0;
   let icon = 1;
-  const fetchMock = vi.fn(async () =>
-    new Response(new Uint8Array(64).fill(icon), { headers: { 'content-type': 'image/png' } }),
-  );
+  const fetchMock = vi.fn<() => Promise<Response>>();
 
   beforeEach(() => {
     now = T0;
     icon = 1;
-    fetchMock.mockClear();
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(icon), { headers: { 'content-type': 'image/png' } }));
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -139,5 +138,25 @@ describe('favicon route refresh', () => {
     now = T0 + 60 * 60 * 1000;
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     expect(await get(`domain=example.cz&v=${now}`)).toBe(1);
+  });
+
+  it.each([429, 503])('keeps a cached icon through a %i, and asks again soon for one it has not', async (status) => {
+    expect(await get('domain=example.cz')).toBe(1);
+    now = T0 + 60 * 60 * 1000;
+    fetchMock.mockImplementation(async () => new Response(null, { status }));
+    expect(await get(`domain=example.cz&v=${now}`)).toBe(1);
+
+    const { GET } = await import('@/app/api/favicon/route');
+    const other = () => GET(new NextRequest('https://webmail.example/api/favicon?domain=other.example'));
+    expect((await other()).headers.get('cache-control')).toBe('private, max-age=300');
+    fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(7), { headers: { 'content-type': 'image/png' } }));
+    expect(new Uint8Array(await (await other()).arrayBuffer())[0]).toBe(7);
+  });
+
+  it('remembers for a day that a domain has no icon', async () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 404 }));
+    await get('domain=example.cz');
+    await get('domain=example.cz');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
