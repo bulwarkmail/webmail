@@ -9,7 +9,6 @@ import { useAttachmentActions } from '../use-attachment-actions';
 // on one message showed the next message's button as busy until the first
 // zip was done.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/stores/toast-store', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
 
 const email = (id: string) => ({ id, subject: id, receivedAt: '2026-12-01T10:00:00Z' }) as unknown as Email;

@@ -27,7 +27,6 @@ vi.mock('@/components/error', () => ({
   ComposerErrorFallback: () => null,
 }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 const { toastWarning } = vi.hoisted(() => ({ toastWarning: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {}, warning: toastWarning } }));

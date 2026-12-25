@@ -6,11 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
 const plugins = new Map<string, InstalledPlugin>();
 vi.mock('@/lib/plugin-sandbox/registry', () => ({

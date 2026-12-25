@@ -22,8 +22,6 @@ vi.mock('@/components/error', () => ({
   EmailViewerErrorFallback: () => null,
 }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 vi.mock('@/lib/popout/window-role', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/popout/window-role')>(),
   isPopoutWindow: () => true,

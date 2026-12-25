@@ -5,11 +5,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, Principal } from '@/lib/jmap/types';
 
 // Show interpolated values, so the tests can read whom a calendar is shared with.
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
 function cal(overrides: Partial<Calendar>): Calendar {
   return {

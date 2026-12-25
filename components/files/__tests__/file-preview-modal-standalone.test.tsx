@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
 import { FilePreviewModal } from '../file-preview-modal';
 
 // In an installed app (PWA) "open in new tab" hands the blob: URL to the

@@ -7,8 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // entries for the selection had no way in. Once a selection has settled and
 // plugins have entries, a Selection actions button opens the same menu.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchBodySelection, BODY_SELECTION_DELAY_MS } from '../reader-selection-menu';
 import { resetActions, setPluginActions } from '@/lib/plugin-sandbox/actions';
 

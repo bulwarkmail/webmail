@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { createTranslator } from 'use-intl/core';
 import messages from '@/locales/en/common.json';
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
-
 import { connectedAccountsNote } from '../_pages/extension-detail';
 
 // The helpers take the page's translator: here the English one of admin.extension.

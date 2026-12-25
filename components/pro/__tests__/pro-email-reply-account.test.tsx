@@ -22,7 +22,7 @@ vi.mock('@/components/error', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
   EmailViewerErrorFallback: () => null,
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {} } }));
 vi.mock('@/hooks/use-pro-multi-account-identities', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/hooks/use-pro-multi-account-identities')>(),

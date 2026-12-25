@@ -15,7 +15,7 @@ const route = vi.hoisted(() => ({ segment: null as string | null }));
 vi.mock('next/navigation', () => ({ useSelectedLayoutSegment: () => route.segment }));
 const device = vi.hoisted(() => ({ desktop: true }));
 vi.mock('@/hooks/use-media-query', () => ({ useIsDesktop: () => device.desktop }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/stores/settings-store', () => ({
   useSettingsStore: (selector: (s: { proInterface: boolean }) => unknown) => selector({ proInterface: true }),
 }));

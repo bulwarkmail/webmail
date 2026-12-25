@@ -25,8 +25,6 @@ vi.mock('@/components/error', () => ({
   EmailViewerErrorFallback: () => null,
 }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 // A message window: the Message menu's Move to… opens the folder list there.
 const popout = vi.hoisted(() => ({ value: false }));
 vi.mock('@/lib/popout/window-role', async (importOriginal) => ({

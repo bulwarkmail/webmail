@@ -8,11 +8,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
 const CODE = 'module.exports = { slots: {} }';
 const HASH = createHash('sha256').update(CODE, 'utf-8').digest('hex');

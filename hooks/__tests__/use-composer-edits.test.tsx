@@ -6,7 +6,6 @@ const policy = vi.hoisted(() => ({ allowed: true }));
 const toastError = vi.hoisted(() => vi.fn());
 const forbidden = vi.hoisted(() => new Set<string>());
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/stores/toast-store', () => ({ toast: { error: toastError, success: vi.fn() } }));
 vi.mock('@/hooks/use-device-policy', () => ({
   useDevicePolicy: () => ({ noDownloads: !policy.allowed, noExport: false }),

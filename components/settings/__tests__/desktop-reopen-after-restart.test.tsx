@@ -2,9 +2,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DesktopOsSettings as Settings } from '@/lib/desktop/types';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
 
 const { DesktopOsSettings } = await import('../desktop-os-settings');

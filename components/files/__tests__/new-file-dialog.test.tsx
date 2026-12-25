@@ -4,8 +4,6 @@ import { NewFileDialog, withExtension } from '@/components/files/new-file-dialog
 
 // #1393: with a document editor, "New file" offers its formats next to .txt.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 afterEach(cleanup);
 
 const nameField = () => screen.getByLabelText('file_name') as HTMLInputElement;
