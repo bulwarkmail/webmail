@@ -132,7 +132,7 @@ function buildReadView(email: Email, accountId: string | undefined): EmailReadVi
   // (nothing is sent anywhere), so a translator can skip mail already in the
   // reader's language. Absent (undefined) when there is none.
   defineLazy(view, 'language', () => {
-    const htmlPart = email.htmlBody?.[0];
+    const htmlPart = email.htmlBody?.find((part) => part.type?.toLowerCase() === 'text/html') ?? email.htmlBody?.[0];
     return mailLanguage(email, htmlPart ? email.bodyValues?.[htmlPart.partId]?.value : null) || undefined;
   });
   defineLazy(view, 'detectedLanguage', () => {

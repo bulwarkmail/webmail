@@ -1,5 +1,5 @@
 import type { Email } from '@/lib/jmap/types';
-import { getRenderableHtmlBody } from '@/lib/email-body-selection';
+import { getRenderableHtmlBody, getShownText } from '@/lib/email-body-selection';
 import { htmlToPlainText } from '@/lib/html-to-text';
 
 /**
@@ -355,6 +355,5 @@ export function verificationCodeBodyText(email: Pick<Email, 'htmlBody' | 'textBo
     if (!htmlMayNameACode(markup)) return '';
     return htmlToPlainText(markup).slice(0, MAX_BODY_TEXT);
   }
-  const textPart = email.textBody?.[0]?.partId;
-  return ((textPart && email.bodyValues?.[textPart]?.value) || '').slice(0, MAX_BODY_TEXT);
+  return (getShownText(email) ?? '').slice(0, MAX_BODY_TEXT);
 }

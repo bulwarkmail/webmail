@@ -197,8 +197,9 @@ function stripBlocks(html: string): string {
 export function bodyText(email: Record<string, unknown>): string {
   const values = (email.bodyValues ?? {}) as Record<string, { value?: string }>;
   const parts = (key: string) => ((email[key] ?? []) as Array<{ partId?: string; type?: string }>);
-  const text = parts('textBody')
-    .filter((part) => part.type !== 'text/html')
+  // HTML with a plain-text part after it (a list's footer): both lists hold both, read below.
+  const mixed = parts('textBody').some((part) => part.type === 'text/html');
+  const text = (mixed ? [] : parts('textBody'))
     .map((part) => values[part.partId ?? '']?.value ?? '')
     .join('\n')
     .slice(0, RAW_BODY_CHARS);

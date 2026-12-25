@@ -5,6 +5,7 @@
 
 import type { CalendarEvent, CalendarParticipant, Email } from '@/lib/jmap/types';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
+import { joinedBody } from '@/lib/email-body-selection';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { consumePending, savePending } from '@/lib/pending-handoff';
 
@@ -16,6 +17,8 @@ export const MAX_PARTICIPANTS = 50;
 
 /** The message's text: its plain-text body, else its HTML as text, else the preview. */
 export function mailText(email: Pick<Email, 'textBody' | 'htmlBody' | 'bodyValues' | 'preview'>): string {
+  const joined = joinedBody(email);
+  if (joined) return (joined.text ?? htmlToPlainText(joined.html ?? '')).trim() || (email.preview ?? '').trim();
   const values = email.bodyValues ?? {};
   const text = (email.textBody ?? [])
     .filter((part) => part.type === 'text/plain')
