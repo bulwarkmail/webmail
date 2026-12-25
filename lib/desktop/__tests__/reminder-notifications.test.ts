@@ -22,6 +22,7 @@ let activeAccountId: string | null = ACCOUNT;
 vi.mock('@/stores/account-store', () => ({ useAccountStore: { getState: () => ({ accounts }) } }));
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: { getState: () => ({ activeAccountId }), subscribe: () => () => {} } }));
 vi.mock('@/stores/policy-store', () => ({ usePolicyStore: { getState: () => ({ loaded: true }), subscribe: () => () => {} } }));
+vi.mock('@/stores/theme-store', () => ({ useThemeStore: { getState: () => ({}), subscribe: () => () => {} } }));
 
 const policy = vi.hoisted(() => ({ pushWithoutContent: false }));
 vi.mock('@/lib/device-policy', () => ({ devicesForAccount: () => ({ pushWithoutContent: policy.pushWithoutContent }) }));

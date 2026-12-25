@@ -428,6 +428,24 @@ describe('the theme on the sign-in page', () => {
       expect(theme().themeChoiceMade).toBe(false);
     });
 
+    it('applies the theme when the policy arrived before this store was loaded (#2326)', async () => {
+      vi.resetModules();
+      const { usePolicyStore: earlyPolicy } = await import('../policy-store');
+      earlyPolicy.setState({
+        policy: {
+          ...DEFAULT_POLICY,
+          themePolicy: { ...DEFAULT_THEME_POLICY, defaultThemeId: 'corp', defaultColorMode: 'dark' },
+          signInTheme: CORP,
+        },
+        loaded: true,
+      });
+      const { useThemeStore: lateTheme } = await import('../theme-store');
+
+      await vi.waitFor(() => expect(lateTheme.getState().activeThemeId).toBe('corp'));
+      expect(apiFetch).toHaveBeenCalledWith('/api/admin/themes/corp/css?v=abc');
+      expect(lateTheme.getState().theme).toBe('dark');
+    });
+
     it('applies the theme switched on for everyone over a theme the visitor picked', async () => {
       theme().activateTheme('builtin-nord');
       loadVisitorPolicy({ ...CORP, forceEnabled: true });
