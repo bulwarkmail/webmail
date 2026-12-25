@@ -69,12 +69,13 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
     expect(() => endComposeTakeover(token)).toThrow(expect.objectContaining({ name: 'SendUnconfirmedError', keepsCopy }));
   });
 
-  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('refuses the %s of a takeover the composer gave up on', async method => {
+  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('refuses every %s while the plugin may still work on a message the composer gave up on', async method => {
+    let finish = () => {};
     const send = () => dispatchApiCall(SMIME, method, [bytes(), 'id-a', {}], { privileged: true });
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      emailHooks.onComposeSend.register('smime', () => new Promise(() => {}));
+      emailHooks.onComposeSend.register('smime', () => new Promise((resolve) => { finish = () => resolve(false); }));
       const token = beginComposeTakeover('id-a', { requireTls: true });
       const taken = emailHooks.onComposeSend.takeOver({ identityId: 'id-a' } as never);
       await vi.advanceTimersByTimeAsync(10 * 60_000 + 100);
@@ -83,10 +84,14 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
     } finally {
       vi.useRealTimers();
     }
+    // Nothing tells the late message from the next one, so neither goes.
+    await expect(send()).rejects.toThrow('Not sent');
     await expect(send()).rejects.toThrow('Not sent');
     expect(sendRawEmail).not.toHaveBeenCalled();
     expect(submitRawEmail).not.toHaveBeenCalled();
-    // Not for good: the next one goes.
+    // Not for good: once the handler is done, the next one goes.
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await expect(send()).resolves.toBeDefined();
   });
 
