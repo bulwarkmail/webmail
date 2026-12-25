@@ -1,7 +1,8 @@
 import type { EmailAddress } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
-import { unfoldHeader, valueList } from './quick-rules';
+import { valueList } from '@/lib/sieve/strings';
+import { unfoldHeader } from './quick-rules';
 import { asciiLower } from '@/lib/file-name-rules';
 
 /**

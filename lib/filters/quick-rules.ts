@@ -1,7 +1,7 @@
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
-import { singleLine } from '@/lib/sieve/strings';
+import { singleLine, valueList } from '@/lib/sieve/strings';
 import { subjectPrefixStripper } from '@/lib/subject-prefix';
 import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
@@ -379,10 +379,6 @@ export function replaceOrInsertRule(rules: FilterRule[], rule: FilterRule): Filt
   return rules.some(r => r.id === rule.id)
     ? rules.map(r => (r.id === rule.id ? rule : r))
     : insertRuleAtTop(rules, rule);
-}
-
-export function valueList(value: string | string[]): string[] {
-  return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
 }
 
 function sameConditionKind(a: FilterCondition, b: FilterCondition): boolean {
