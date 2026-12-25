@@ -96,9 +96,9 @@ export const REMEMBERED_BADGES_GRACE_MS = 15_000;
 function put(pluginId: string, badges: KeywordBadge[]): void {
   // An icon outside the curated set waits for the whole set: start it now.
   preloadIcons(badges.map((b) => b.icon));
-  watchRunning();
   if (badges.length === 0) registry.delete(pluginId);
   else registry.set(pluginId, badges.map((b) => ({ ...b, pluginId, key: `${pluginId}:${b.keyword}` })));
+  watchRunning();
   changed();
 }
 
@@ -168,9 +168,10 @@ let watching = false;
  */
 const seenRunning = new Set<string>();
 function watchRunning(): void {
+  // A plugin can give its first badges long after its start.
+  for (const id of registry.keys()) if (getActive(id)) seenRunning.add(id);
   if (watching) return;
   watching = true;
-  for (const id of registry.keys()) pluginGone(id, !!getActive(id), seenRunning);
   subscribeActive(() => {
     // Badges given in activate(), before the plugin counts as running, stay.
     for (const id of [...registry.keys()]) if (!rememberedOnly.has(id) && pluginGone(id, !!getActive(id), seenRunning)) clearKeywordBadges(id);

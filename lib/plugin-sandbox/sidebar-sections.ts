@@ -214,8 +214,8 @@ export function setSidebarSection(plugin: PluginKey, value: unknown): void {
   clearTimeout(graceTimers.get(plugin.id));
   graceTimers.delete(plugin.id);
   if (section) {
-    watchRunning();
     sections.set(plugin.id, { ...section, pluginId: plugin.id, remembered: false });
+    watchRunning();
     preloadSectionIcons(section);
   } else sections.delete(plugin.id);
   remember(plugin, section);
@@ -288,9 +288,10 @@ const seenRunning = new Set<string>();
  * does not reach into the registry.
  */
 function watchRunning(): void {
+  // A plugin can give its first section long after its start.
+  for (const id of sections.keys()) if (getActive(id)) seenRunning.add(id);
   if (watching) return;
   watching = true;
-  for (const id of sections.keys()) pluginGone(id, !!getActive(id), seenRunning);
   subscribeActive(() => {
     for (const [id, section] of sections) if (!section.remembered && pluginGone(id, !!getActive(id), seenRunning)) clearSidebarSection(id);
   });

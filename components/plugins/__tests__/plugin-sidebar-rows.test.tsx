@@ -151,6 +151,20 @@ describe('sidebar section rows', () => {
 });
 
 describe('sidebar rows given in activate()', () => {
+  it('go when a plugin stops that gave its first rows long after its start', async () => {
+    const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
+    const p = plugin('agenda5');
+    setKnownPlugins([p]);
+    try {
+      activate(p);
+      sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
+      registry.deregister('agenda5');
+      expect(sections.sidebarSectionOf('agenda5')).toBeUndefined();
+    } finally {
+      setKnownPlugins([]);
+    }
+  });
+
   it('stay while the plugin is still starting and go once it stops', async () => {
     const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
     const p = { ...plugin('agenda4'), status: 'enabled' as const };
