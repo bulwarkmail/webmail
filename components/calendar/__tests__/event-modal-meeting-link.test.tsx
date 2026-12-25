@@ -17,7 +17,7 @@ vi.mock('@/components/plugins/plugin-iframe-slot', () => ({
 }));
 
 import { EventModal } from '../event-modal';
-import { clearSlotOffers, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
+import { clearOffers, offerSlots } from '@/components/plugins/__tests__/fake-plugin-offer';
 
 const calendars = [
   { id: 'cal-1', name: 'Work', color: '#123456', isDefault: true, myRights: { mayWriteAll: true, mayWriteOwn: true } },
@@ -25,7 +25,7 @@ const calendars = [
 
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
   handed.props = {};
 });
 

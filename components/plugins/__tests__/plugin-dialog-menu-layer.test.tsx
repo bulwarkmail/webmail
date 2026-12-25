@@ -15,53 +15,17 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Webmail' }) }));
 
-const plugins = new Map<string, InstalledPlugin>();
-vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  // The phone panel views beside the dialogs ask which plugins offer panels: none here.
-  subscribe: () => () => {},
-  offersForSlot: ((none: never[]) => () => none)([]),
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin, code: '', tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [{ name: 'plugin-dialog', hasShouldShow: false, order: 100 }],
-    };
-  },
-}));
+vi.mock('@/lib/plugin-sandbox/registry', async () => (await import('./helpers/frame-rig')).registry());
 
-type SlotOptions = { plugin: InstalledPlugin; slot: string; hostContainer: HTMLElement; onFloatingDropdown: (msg: Record<string, unknown>) => void; onResize: (h: number) => void };
-const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  opts.hostContainer.appendChild(document.createElement('iframe'));
-  return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), sendFloatingDropdownEvent: vi.fn(), initPromise: Promise.resolve() };
-});
-vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({ createSlotInstance: (opts: SlotOptions) => createSlotInstance(opts) }));
+vi.mock('@/lib/plugin-sandbox/host-bridge', async () => (await import('./helpers/frame-rig')).hostBridge());
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginDialogHost } from '@/components/plugins/plugin-dialog-host';
 import { usePluginStore } from '@/stores/plugin-store';
 import { awaitCustomDialog, awaitPrompt, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
-
-/** The z-index an element itself sets: inline, else the app's z-50 / z-[100000] class. */
-function ownZ(el: Element): number | null {
-  const inline = (el as HTMLElement).style?.zIndex;
-  if (inline) return Number(inline);
-  for (const c of el.classList) {
-    const m = /^z-(?:\[(\d+)\]|(\d+))$/.exec(c);
-    if (m) return Number(m[1] ?? m[2]);
-  }
-  return null;
-}
-
-/** The z-index the element is painted at in the page's root stacking context. */
-function paintedZ(el: Element): number {
-  let z = 0;
-  for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
-    const own = ownZ(n);
-    if (own !== null) z = own;
-  }
-  return z;
-}
+import { domRect } from './helpers/boxes';
+import { createSlotInstance, plugins } from './helpers/frame-rig';
+import { paintedZ } from './helpers/painted-z';
 
 const disablePlugin = vi.fn();
 
@@ -82,7 +46,7 @@ beforeEach(() => {
   // The dialog's frame shows (so a list may be drawn for it); everything else is 0 x 0, as in jsdom.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const b = this.tagName === 'IFRAME' || this.matches('[data-plugin-iframe-slot]') ? { left: 262, top: 140, right: 762, bottom: 400 } : { left: 0, top: 0, right: 0, bottom: 0 };
-    return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
+    return domRect(b);
   });
 });
 afterEach(() => vi.restoreAllMocks());

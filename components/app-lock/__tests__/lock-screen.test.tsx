@@ -258,31 +258,33 @@ describe('the lock screen', () => {
   });
 });
 
-function setMinimum(value: number, locked = true): void {
+function setMinimum(value: number): void {
   (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
     version: 1,
     platform: 'win32',
-    policy: { get: () => ({ AppLockPinMinLength: { value, locked, source: locked ? 'forced-machine' : 'default' } }), onChange: () => () => {} },
+    policy: { get: () => ({ AppLockPinMinLength: { value, locked: true, source: 'forced-machine' } }), onChange: () => () => {} },
   };
+}
+
+/** Opens the settings' change dialog and types the current PIN and a new one, 48291. */
+async function fillChangeDialog(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
+  fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
+  fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
+  fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
 }
 
 describe('the PIN hint', () => {
   it('the settings\' change dialog takes 5 characters without a policy, and only 8 with one', async () => {
     writeAppLockFile({ on: true, locked: false });
     const { unmount } = render(<AppLockSettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
-    fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
-    fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
-    fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
+    await fillChangeDialog();
     expect(screen.getByText('pin_hint')).toBeInTheDocument();
     expect(screen.getByTestId('app-lock-dialog-save')).toBeEnabled();
     unmount();
     setMinimum(8);
     render(<AppLockSettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
-    fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
-    fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
-    fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
+    await fillChangeDialog();
     expect(screen.getByText('pin_hint_policy')).toBeInTheDocument();
     expect(screen.getByTestId('app-lock-dialog-save')).toBeDisabled();
   });
@@ -294,10 +296,7 @@ describe('the settings', () => {
     changeAppLockPin.mockRejectedValue(new SealingCodeMissingError());
     writeAppLockFile({ on: true, locked: false });
     render(<AppLockSettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
-    fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
-    fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
-    fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
+    await fillChangeDialog();
     fireEvent.click(screen.getByTestId('app-lock-dialog-save'));
     expect(await screen.findByText('pin_change_code_missing')).toBeInTheDocument();
     expect(changeAppLockPin).toHaveBeenCalledWith('correct-pin', '48291');
@@ -309,10 +308,7 @@ describe('the settings', () => {
     changeAppLockPin.mockRejectedValue(new VaultBusyError());
     writeAppLockFile({ on: true, locked: false });
     render(<AppLockSettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'change_pin' }));
-    fireEvent.change(await screen.findByTestId('app-lock-current-pin'), { target: { value: 'correct-pin' } });
-    fireEvent.change(screen.getByTestId('app-lock-new-pin'), { target: { value: '48291' } });
-    fireEvent.change(screen.getByTestId('app-lock-repeat-pin'), { target: { value: '48291' } });
+    await fillChangeDialog();
     fireEvent.click(screen.getByTestId('app-lock-dialog-save'));
     expect(await screen.findByText('vault_busy')).toBeInTheDocument();
     expect(screen.getByTestId('app-lock-current-pin')).toBeInTheDocument();

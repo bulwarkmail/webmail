@@ -1,12 +1,13 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
+import { clearOffers, slotProps, offerSlots } from '@/components/plugins/__tests__/fake-plugin-offer';
+import type { Calendar } from '@/lib/jmap/types';
 
 // The plugin side panel (app-side-panel) in Calendar: its button at the end
 // of the toolbar row, the panel last in the row under it, and the event the
 // user opened in its context.
 
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 const media = vi.hoisted(() => ({ mobile: false, desktop: true }));
 vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize(media));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
@@ -31,9 +32,9 @@ beforeEach(() => {
   localStorage.clear();
   setUp();
 });
-afterEach(() => clearSlotOffers());
+afterEach(() => clearOffers());
 
-const frame = () => screen.queryByTestId('plugin-frame-app-side-panel');
+const frame = () => screen.queryByTestId('slot-app-side-panel');
 
 describe('Calendar side panel', () => {
   it('has no button and no panel without a plugin', () => {
@@ -57,11 +58,11 @@ describe('Calendar side panel', () => {
     const panel = document.querySelector<HTMLElement>('[data-app-side-panel]')!;
     expect(panel.parentElement!.lastElementChild).toBe(panel);
     expect(panel.parentElement!.getAttribute('data-tour')).toBe('calendar-view');
-    expect(framePropsOf(frame()!)).toEqual({ view: 'calendar', context: {}, focusRequest: 0 });
+    expect(slotProps(frame()!)).toEqual({ view: 'calendar', context: {}, focusRequest: 0 });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
     await screen.findByRole('dialog', { name: 'Standup' });
-    await waitFor(() => expect((framePropsOf(frame()!).context as { event?: { title: string } }).event?.title).toBe('Standup'));
+    await waitFor(() => expect((slotProps(frame()!).context as { event?: { title: string } }).event?.title).toBe('Standup'));
 
     fireEvent.click(toggle);
     expect(frame()).toBeNull();

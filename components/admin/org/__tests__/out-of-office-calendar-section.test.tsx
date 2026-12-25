@@ -7,21 +7,11 @@ vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-int
 // Organisation > Calendars > Out-of-office: the vacationBlockCalendar lock,
 // with the value users get.
 
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      stored = JSON.parse(String(init.body));
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer());
 
 import { OutOfOfficeCalendarSection } from '../sections/out-of-office-calendar-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { stored, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -29,18 +19,11 @@ const POLICY = {
   organisation: {},
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <OutOfOfficeCalendarSection draft={draft} />;
-}
+const Harness = harness(OutOfOfficeCalendarSection);
 
 beforeEach(() => {
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Out-of-office calendar section', () => {

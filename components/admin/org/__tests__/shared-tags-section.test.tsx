@@ -7,25 +7,12 @@ vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-int
 // Organisation > Sharing > Shared tags: one sentence and the lock for the
 // `sharedTags` restriction, written at the scope chosen in the scope bar.
 
-const puts: Array<Record<string, unknown>> = [];
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body));
-      puts.push(body);
-      stored = body;
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer());
 
 import { SharedTagsSection } from '../sections/shared-tags-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { puts, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -33,19 +20,11 @@ const POLICY = {
   scopes: [{ id: 'leads', label: 'Leads', match: { groups: ['leads@example.org'] }, policy: {} }],
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <SharedTagsSection draft={draft} />;
-}
+const Harness = harness(SharedTagsSection);
 
 beforeEach(() => {
-  puts.length = 0;
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Shared tags section', () => {

@@ -1,20 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { renderToString } from 'react-dom/server';
 import { AppShellSkeleton } from '../shell';
 import { ProSkeleton } from '../pro-skeleton';
+import { html } from './helpers/server-html';
 
 // The Pro interface takes a standard page over on a desktop (redirect to
 // /pro after mount). The page's skeleton has to be the Pro frame from the
 // first paint, or the hop moves everything. The swap is CSS on attributes the
 // boot script sets; these tests pin the markup the CSS works on.
-
-function html(element: React.ReactElement) {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(element);
-  return container;
-}
 
 const classes = (el: Element | null | undefined) => (el?.getAttribute('class') ?? '').split(/\s+/);
 

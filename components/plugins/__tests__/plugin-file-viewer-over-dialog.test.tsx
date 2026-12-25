@@ -19,17 +19,9 @@ vi.mock('@/lib/standalone-display', () => ({ canOpenUrlInNewWindow: () => false 
 const printPdfUrl = vi.fn(async () => {});
 vi.mock('@/lib/print-pdf', () => ({ printPdfUrl: (...args: unknown[]) => printPdfUrl(...(args as [])) }));
 
-const plugins = new Map<string, InstalledPlugin>();
 vi.mock('@/lib/plugin-sandbox/registry', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/plugin-sandbox/registry')>()),
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin, code: '', tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [{ name: 'plugin-dialog', hasShouldShow: false, order: 100 }],
-    };
-  },
+  get: (await import('./helpers/frame-rig')).registry().get,
 }));
 
 const destroy = vi.fn();
@@ -46,27 +38,8 @@ import { PreviewShell, BACKDROP_GRACE_MS } from '@/components/files/preview-shel
 import { closePluginFile, currentFileView, showPluginFile } from '@/lib/plugin-sandbox/file-viewer';
 import { awaitCustomDialog, awaitPrompt, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
 import { usePluginStore } from '@/stores/plugin-store';
-
-/** The z-index an element itself sets: inline, else the app's z-50 / z-[100000] class. */
-function ownZ(el: Element): number | null {
-  const inline = (el as HTMLElement).style?.zIndex;
-  if (inline) return Number(inline);
-  for (const c of el.classList) {
-    const m = /^z-(?:\[(\d+)\]|(\d+))$/.exec(c);
-    if (m) return Number(m[1] ?? m[2]);
-  }
-  return null;
-}
-
-/** The z-index the element is painted at in the page's root stacking context. */
-function paintedZ(el: Element): number {
-  let z = 0;
-  for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
-    const own = ownZ(n);
-    if (own !== null) z = own;
-  }
-  return z;
-}
+import { plugins } from './helpers/frame-rig';
+import { ownZ, paintedZ } from './helpers/painted-z';
 
 /** `a` is painted over `b`: a higher z-index, or the same one and later in the document. */
 function paintedOver(a: Element, b: Element): boolean {

@@ -1,12 +1,6 @@
-import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MailListRowsSkeleton, MailSkeleton } from '../mail-skeleton';
-
-function html(element: React.ReactElement): HTMLElement {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(element);
-  return container;
-}
+import { html } from './helpers/server-html';
 
 describe('mail skeleton', () => {
   // The app hides its bottom bar while a message is open on a phone; the

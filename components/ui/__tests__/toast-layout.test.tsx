@@ -1,15 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastContainer } from '../toast';
 import { toast, useToastStore } from '@/stores/toast-store';
 import { useBottomControls } from '@/hooks/use-bottom-controls';
 import { ContextMenu, ContextMenuItem } from '../context-menu';
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
 
 const toastContainer = () => document.querySelector('[data-toast-container]') as HTMLElement;
 const card = (title: string) => screen.getByText(title).closest('.toast-item') as HTMLElement;

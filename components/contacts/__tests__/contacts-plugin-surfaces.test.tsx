@@ -5,13 +5,13 @@ import { ContactList } from '../contact-list';
 import { ContactSelectionView, contactAsPerson } from '../contact-selection-view';
 import { PluginActions } from '@/components/plugins/plugin-actions';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
+import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
 import type { ContactCard } from '@/lib/jmap/types';
 
 // Plugin surfaces in contacts: a section in a contact's details and rows in
 // the selection pane.
 
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 
 const alice: ContactCard = {
   id: '1',
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
   resetActions();
   setActionDispatcher(null);
 });
@@ -46,8 +46,8 @@ describe('contact-detail-section', () => {
     offerSlots('p1', ['contact-detail-section']);
     render(<ContactDetail contact={alice} onEdit={vi.fn()} onDelete={vi.fn()} />);
 
-    const frame = screen.getByTestId('plugin-frame-contact-detail-section');
-    expect(framePropsOf(frame).contact).toMatchObject({
+    const frame = screen.getByTestId('slot-contact-detail-section');
+    expect(slotProps(frame).contact).toMatchObject({
       id: '1', uid: 'uid-alice', addressBookId: 'ab1', firstName: 'Alice', lastName: 'Smith', emails: ['alice@example.com'],
     });
     // Below the contact's own fields.
