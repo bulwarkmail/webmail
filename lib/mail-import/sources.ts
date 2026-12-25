@@ -238,6 +238,8 @@ async function* mboxFromChunks(
   onIndex: (next: number) => void,
   /** Called with each message's offset in the stream, for a progress that moves message by message. */
   onOffset?: (offset: number) => void,
+  /** The stream broke off: the message it broke off in is not whole, so it is left out. */
+  brokeOff: () => boolean = () => false,
 ): ItemSource {
   const splitter = new MboxSplitter({ maxMessageBytes: options.maxMessageBytes });
   let index = startIndex;
@@ -252,7 +254,7 @@ async function* mboxFromChunks(
     throwIfAborted(options.signal);
     yield* emit(splitter.push(chunk));
   }
-  yield* emit(splitter.end());
+  if (!brokeOff()) yield* emit(splitter.end());
   onIndex(index);
 }
 
@@ -385,7 +387,7 @@ export async function* zipSource(file: File, options: SourceOptions): ItemSource
           damaged = true;
         }
       })();
-      yield* mboxFromChunks(chunks, zipFolder(entry.name, true), options, index, (next) => { index = next; });
+      yield* mboxFromChunks(chunks, zipFolder(entry.name, true), options, index, (next) => { index = next; }, undefined, () => damaged);
       if (damaged) {
         const i = index++;
         yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "failed", index: i, label: emlLabel(entry.name), reason: UNREADABLE_FILE, permanent: true };

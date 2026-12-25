@@ -379,6 +379,21 @@ describe('runImport', () => {
     expect(result.retryable).toBeUndefined();
   });
 
+  it('leaves out the message a damaged mbox of a ZIP breaks off in', async () => {
+    const { zipSync } = await import('fflate');
+    // The last message is long and hardly packs, so the entry breaks off in the middle of it.
+    let seed = 7;
+    const noise = Array.from({ length: 6000 }, () => (seed = (seed * 48271) % 2147483647).toString(36).repeat(3)).join('\n');
+    const zip = zipSync({ 'cut.mbox': new TextEncoder().encode(`${mbox(3)}${noise}\n`) });
+    const view = new DataView(zip.buffer, zip.byteOffset);
+    const central = [...zip.keys()].find((at) => at + 4 <= zip.length && view.getUint32(at, true) === 0x02014b50)!;
+    view.setUint32(central + 20, Math.floor(view.getUint32(central + 20, true) * 0.6), true);
+    const fake = fakeClient();
+    fake.client.getMaxSizeUpload = () => 10_000_000;
+    const result = await runImport(options(fake.client, [new File([zip as BlobPart], 'mail.zip')]));
+    expect(result).toMatchObject({ imported: 2, failed: 1, failures: [{ label: 'cut.mbox', reason: UNREADABLE_FILE }] });
+  });
+
   it('puts everything into the target when folders are not kept', async () => {
     const { ZipWriter } = await import('@/lib/mail-export/zip-writer');
     const parts: Uint8Array[] = [];
