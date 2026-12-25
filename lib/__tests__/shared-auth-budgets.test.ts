@@ -329,7 +329,7 @@ describe('the pairing store with a shared store', () => {
    * Another replica: a fresh module copy and none of the process state the
    * pairing store pins on globalThis. Only the shared store is common.
    */
-  async function replica(disposer?: (grant: PairingGrant) => void) {
+  async function replica(disposer?: (grant: PairingGrant) => unknown) {
     vi.resetModules();
     const pinned = (globalThis as unknown as Record<string, { sweepTimer?: ReturnType<typeof setInterval> } | undefined>).__bulwarkPairingStore;
     if (pinned?.sweepTimer) clearInterval(pinned.sweepTimer);
@@ -529,6 +529,39 @@ describe('the pairing store with a shared store', () => {
       await vi.advanceTimersByTimeAsync(7 * 60_000);
       expect(disposed).toEqual([APP_GRANT]);
       desktop.resetPairingStoreForTests();
+    });
+
+    it('deletes an app password later when the mail server was down, on whichever replica sweeps then', async () => {
+      const tried: string[] = [];
+      let mailServerUp = false;
+      const disposer = (name: string) => async () => { tried.push(name); return mailServerUp; };
+      const a = await replica(disposer('a'));
+      const id = await a.stashGrant(APP_GRANT, OWNER);
+      await a.discardGrant(id);
+      await vi.waitFor(() => expect(tried).toEqual(['a']));
+      // Not again at once, by nobody.
+      later(20_000);
+      await (await replica(disposer('b'))).getPairingStatus('0'.repeat(32));
+      expect(tried).toEqual(['a']);
+
+      mailServerUp = true;
+      later(60_000);
+      await (await replica(disposer('b'))).getPairingStatus('0'.repeat(32));
+      await vi.waitFor(async () => expect(await getStore().kv.get('pairing:disposals')).toBeNull());
+      expect(tried).toEqual(['a', 'b']);
+    });
+
+    it('gives up on an app password that cannot be deleted, after a few tries', async () => {
+      let tries = 0;
+      const desktop = await replica(async () => { tries += 1; return false; });
+      await desktop.stashGrant(APP_GRANT, OWNER);
+      for (let hour = 0; hour < 9 * 24; hour++) {
+        later(60 * 60_000);
+        await desktop.getPairingStatus('0'.repeat(32));
+      }
+      await vi.waitFor(async () => expect(await getStore().kv.get('pairing:disposals')).toBeNull());
+      expect(tries).toBeGreaterThan(3);
+      expect(tries).toBeLessThan(15);
     });
 
     it('keeps an unreadable disposal list and refuses to stash an app password it could not list', async () => {

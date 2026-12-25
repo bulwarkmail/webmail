@@ -392,4 +392,37 @@ describe('an app password no phone picks up, in one process', () => {
       chmodSync(stateDir, 0o700);
     }
   });
+
+  it('is cleaned up when the old process of an update made it after the new one started', async () => {
+    const { cpSync } = await import('node:fs');
+    // The old process notes a link; the note is set aside until the new one runs.
+    await stashGrant(APP_GRANT, OWNER);
+    const aside = path.join(stateDir, 'aside');
+    cpSync(folder(), aside, { recursive: true });
+    rmSync(folder(), { recursive: true });
+    restart();
+    await resumePairingCleanup();
+    cpSync(aside, folder(), { recursive: true });
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 5 * MINUTE);
+    await vi.waitFor(() => expect(disposed).toEqual([APP_GRANT]));
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is not tried more often because the notes are listed twice', async () => {
+    let tries = 0;
+    registerGrantDisposer(async () => { tries += 1; return false; });
+    await stashGrant(APP_GRANT, OWNER);
+    restart();
+    await resumePairingCleanup();
+    await stashGrant({ ...APP_GRANT, appPasswordId: 'ap-2' }, OWNER);
+    // Each at its expiry, then after one, ten and sixty minutes.
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      // The notes are read from the disk, which takes real time.
+      for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => { setImmediate(resolve); });
+    }
+    await vi.waitFor(() => expect(tries).toBeGreaterThanOrEqual(3));
+    await vi.advanceTimersByTimeAsync(100 * MINUTE);
+    expect(tries).toBe(8);
+  });
 });

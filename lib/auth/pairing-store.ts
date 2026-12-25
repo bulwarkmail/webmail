@@ -116,6 +116,8 @@ interface Store {
   sweepTimer?: ReturnType<typeof setInterval>;
   /** Shared mode: grants a sign-out couldn't discard (store down), until they'd expire anyway. */
   pendingDiscards?: Map<string, number>;
+  /** One process: the clean-up notes of other processes this one took on. */
+  resumed?: Set<string>;
 }
 
 const STORE_KEY = '__bulwarkPairingStore';
@@ -167,10 +169,14 @@ const localDisposals = () => getStore().collection('pairing-disposals', DISPOSAL
  * server may count each try with a password that is gone as a failed sign-in.
  */
 const DISPOSAL_RETRY_MS = [60 * 1000, 10 * 60 * 1000, 60 * 60 * 1000];
+/** With a shared store: the wait between the tries after those. */
+const DISPOSAL_LATE_RETRY_MS = 24 * 60 * 60 * 1000;
 /** A clean-up that keeps failing is given up this long after the grant expired. */
 const DISPOSAL_GIVE_UP_MS = 7 * 24 * 60 * 60 * 1000;
 /** Clean-ups found at the start wait this much longer: during an update the old process may still redeem the grant. */
 const RESUME_GRACE_MS = 60 * 1000;
+/** When the start looks for clean-ups once more: the old process of an update may have added some since. */
+const RESUME_AGAIN_MS = 5 * 60 * 1000;
 
 function runLater(run: () => void, ms: number): void {
   const timer = setTimeout(run, Math.max(ms, 0) + 1);
@@ -219,12 +225,24 @@ async function disposeLocal(entry: DisposalEntry, attempt = 0): Promise<void> {
 
 /**
  * Pick up the clean-ups a restart interrupted. Called once at the start,
- * after the session secret is there. With a shared store the disposal list
- * is swept instead.
+ * after the session secret is there; looks once more a few minutes later.
+ * With a shared store the disposal list is swept instead.
  */
 export async function resumePairingCleanup(): Promise<void> {
   if (isSharedMode()) return;
+  runLater(() => {
+    resumeNoted().catch((error) => logger.warn('Pairing: could not look for interrupted clean-ups again', { error: errorMessage(error) }));
+  }, RESUME_AGAIN_MS);
+  await resumeNoted();
+}
+
+async function resumeNoted(): Promise<void> {
+  const { grants } = store();
+  const resumed = (store().resumed ??= new Set());
   for (const grantId of await localDisposals().list()) {
+    // This process cleans up its own grants, and each note it found once.
+    if (grants.has(grantId) || resumed.has(grantId)) continue;
+    resumed.add(grantId);
     const entry = await readDisposal(grantId);
     if (!entry) {
       logger.warn('Pairing: a clean-up note is unreadable (another session secret?); left as it is', { file: `${grantId}.enc` });
@@ -390,8 +408,9 @@ function getPairingStatusLocal(statusId: string, now: number): PairingStatus {
 // sealed disposal list, with everything the disposer needs, and the list
 // never expires. The process that registered the disposer (the one that
 // mints grants) sweeps it every minute, and every pairing request sweeps it
-// too: an expired entry whose grant was neither redeemed nor discarded is
-// disposed of, and the entry is removed only once that succeeded. Grant
+// too: an expired entry whose grant was not redeemed is claimed by one
+// replica and disposed of, and the entry is removed only once that succeeded
+// or was given up; until then it is tried again (DISPOSAL_RETRY_MS). Grant
 // records of app-password grants are kept a day after they are forgotten,
 // so the sweep can still tell a redeemed grant from an abandoned one.
 
@@ -419,6 +438,9 @@ interface DisposalEntry {
   expiresAt: number;
   /** What the disposer needs, in case the grant record is gone by then. */
   grant: PairingGrant;
+  /** Shared mode: how often the clean-up was tried, and when to try it again. */
+  tries?: number;
+  retryAt?: number;
 }
 
 /** The store's TTL only cleans up; every record carries its own expiry. */
@@ -473,11 +495,8 @@ async function readCode(codeHash: string, now: number): Promise<SharedCodeRecord
 
 type WipeOutcome = 'wiped' | 'redeemed' | 'gone' | 'missing';
 
-/**
- * Take the secret out of a grant record and hand it to the disposer, once
- * across replicas: the one update that finds the secret disposes of it.
- */
-async function wipeShared(grantId: string): Promise<WipeOutcome> {
+/** Take the secret out of a grant record: the one update that finds it gets it. */
+async function wipeShared(grantId: string): Promise<{ outcome: WipeOutcome; grant: PairingGrant | null }> {
   const out: { grant: PairingGrant | null; outcome: WipeOutcome } = { grant: null, outcome: 'missing' };
   await getStore().kv.update(grantKey(grantId), (current) => {
     out.grant = null;
@@ -494,8 +513,7 @@ async function wipeShared(grantId: string): Promise<WipeOutcome> {
     out.outcome = 'wiped';
     return seal({ ...record, grant: null, current: null, disposed: true });
   });
-  if (out.grant) void dispose(out.grant);
-  return out.outcome;
+  return out;
 }
 
 /** Read the disposal list; null when it exists but can't be read (kept as it is). */
@@ -526,6 +544,54 @@ async function removeDisposal(grantId: string): Promise<boolean> {
   return out.removed;
 }
 
+/**
+ * Take on one clean-up for this process, unless another replica did: the
+ * entry stays in the list with the time of the next try, which counts when
+ * this one fails or the process ends before it is through.
+ */
+async function claimDisposal(grantId: string, now: number): Promise<DisposalEntry | null> {
+  const out: { claimed: DisposalEntry | null } = { claimed: null };
+  await getStore().kv.update(DISPOSALS_KEY, (current) => {
+    out.claimed = null;
+    const entries = openDisposals(current);
+    const entry = entries?.find((e) => e.grantId === grantId);
+    if (!entries || !entry || (entry.retryAt ?? 0) > now) return undefined;
+    const tries = (entry.tries ?? 0) + 1;
+    const claimed = { ...entry, tries, retryAt: now + (DISPOSAL_RETRY_MS[tries - 1] ?? DISPOSAL_LATE_RETRY_MS) };
+    out.claimed = claimed;
+    return seal(entries.map((e) => (e === entry ? claimed : e)));
+  });
+  return out.claimed;
+}
+
+/** Clean up after a listed grant. The entry goes once that worked, or after the last try. */
+async function disposeShared(entry: DisposalEntry, now: number): Promise<void> {
+  try {
+    if (!(await dispose(entry.grant))) {
+      if (now < entry.expiresAt + DISPOSAL_GIVE_UP_MS) return;
+      logger.warn('Pairing: gave up deleting an app password no phone picked up; the user can delete it in their account security settings');
+    }
+    await removeDisposal(entry.grantId);
+  } catch (error) {
+    logger.warn('Pairing: a finished clean-up could not be taken off the disposal list', { error: errorMessage(error) });
+  }
+}
+
+/** Wipe a grant nobody may redeem any more and start its clean-up; the caller doesn't wait for the mail server. */
+async function discardShared(grantId: string, now: number): Promise<void> {
+  const { outcome, grant } = await wipeShared(grantId);
+  if (outcome === 'redeemed') await removeDisposal(grantId).catch(() => false);
+  // Without the disposer the entry is left for a replica that has it.
+  if (!grant || !needsDisposal(grant) || !store().disposer) return;
+  try {
+    const claimed = await claimDisposal(grantId, now);
+    if (claimed) void disposeShared(claimed, now);
+  } catch (error) {
+    // Still listed: the sweep takes it once the grant would have expired.
+    logger.warn('Pairing: discarded grant not disposed of yet', { error: errorMessage(error) });
+  }
+}
+
 /** Retry discards a sign-out couldn't write while the store was down. */
 async function flushPendingDiscards(now: number): Promise<void> {
   const pending = store().pendingDiscards;
@@ -536,8 +602,7 @@ async function flushPendingDiscards(now: number): Promise<void> {
       pending.delete(grantId);
       continue;
     }
-    await wipeShared(grantId);
-    await removeDisposal(grantId).catch(() => false);
+    await discardShared(grantId, now);
     pending.delete(grantId);
   }
 }
@@ -555,13 +620,16 @@ async function sweepShared(now: number): Promise<void> {
     logUnreadableDisposals();
     return;
   }
-  for (const entry of entries.filter((e) => e.expiresAt <= now)) {
+  for (const entry of entries.filter((e) => (e.retryAt ?? e.expiresAt) <= now)) {
     try {
-      const outcome = await wipeShared(entry.grantId);
-      // Without its record (it outlived even the extra day) the entry
-      // decides: whoever removes it disposes of the grant.
-      const removed = await removeDisposal(entry.grantId);
-      if (outcome === 'missing' && removed) void dispose(entry.grant);
+      const { outcome } = await wipeShared(entry.grantId);
+      if (outcome === 'redeemed') {
+        await removeDisposal(entry.grantId);
+        continue;
+      }
+      // Not waited for: a mail server that is down would hold up the request that swept.
+      const claimed = await claimDisposal(entry.grantId, now);
+      if (claimed) void disposeShared(claimed, now);
     } catch (error) {
       // Left in the list for the next sweep.
       logger.warn('Pairing: expired grant not disposed of yet', {
@@ -616,8 +684,8 @@ async function stashGrantShared(grant: PairingGrant, owner: string, now: number)
     await getStore().kv.set(grantKey(id), seal(record), { ttlMs: keepFor });
   } catch (error) {
     // Not kept, so no phone can redeem it: an app password minted for it
-    // must not stay behind on the mail server.
-    void dispose(grant);
+    // must not stay behind on the mail server. Listed already, it stays so until that worked.
+    void dispose(grant).then((done) => (done && disposable ? removeDisposal(id) : false)).catch(() => false);
     throw error;
   }
   return id;
@@ -717,7 +785,7 @@ async function getPairingStatusShared(statusId: string, now: number): Promise<Pa
 async function discardGrantShared(grantId: string, now: number): Promise<void> {
   try {
     await sweepShared(now);
-    await wipeShared(grantId);
+    await discardShared(grantId, now);
   } catch (error) {
     if (isStoreUnavailableError(error)) {
       // Retried by the next sweep once the store is back, so a QR left on
@@ -728,7 +796,6 @@ async function discardGrantShared(grantId: string, now: number): Promise<void> {
     }
     throw error;
   }
-  await removeDisposal(grantId).catch(() => false);
 }
 
 // ─── API ───────────────────────────────────────────────────────────────────
@@ -790,4 +857,5 @@ export function resetPairingStoreForTests(): void {
   if (s.sweepTimer) clearInterval(s.sweepTimer);
   s.sweepTimer = undefined;
   s.pendingDiscards = undefined;
+  s.resumed = undefined;
 }
