@@ -1599,7 +1599,8 @@ export const useFileStore = create<FileState>((set, get) => ({
     const resource = resources.find(r => r.name === name);
     if (!resource?.blobId) return;
 
-    await client.downloadBlob(resource.blobId, resource.name, resource.contentType, undefined, { kind: 'file' });
+    // A file of a drive shared with the user is fetched from its owner's account.
+    await client.downloadBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId, { kind: 'file' });
     void fileHooks.onFileDownload.emit(resourceToView(resource, currentPath));
   },
 
@@ -1659,7 +1660,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const resource = resources.find(r => r.name === name);
     if (!resource?.blobId) throw new Error('No blob');
 
-    return imageBlobUrl(await client.fetchBlob(resource.blobId, resource.name, resource.contentType), resource.contentType);
+    return imageBlobUrl(await client.fetchBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId), resource.contentType);
   },
 
   getFileContent: async (name: string) => {
@@ -1670,7 +1671,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!resource?.blobId) throw new Error('No blob');
 
     // Through the client, like getImageUrl: the demo has no download URL to fetch.
-    const blob = await client.fetchBlob(resource.blobId, resource.name, resource.contentType);
+    const blob = await client.fetchBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId);
     return { blob, contentType: resource.contentType || 'application/octet-stream' };
   },
 
@@ -2219,7 +2220,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       : await client.listAllFileNodes();
     const node = nodes.find(n => n.id === id);
     if (!node?.blobId) throw new Error('File not found');
-    await client.downloadBlob(node.blobId, node.name, node.type, undefined, { kind: 'file' });
+    await client.downloadBlob(node.blobId, node.name, node.type, node.accountId, { kind: 'file' });
     const folders = nodes.filter(isFolder).map(nodeToResource);
     void fileHooks.onFileDownload.emit(fileToView(node, parentPath(folders, node.parentId)));
   },

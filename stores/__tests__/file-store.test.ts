@@ -739,6 +739,20 @@ describe('file-store "Shared with me"', () => {
     expect(await open('owner:plan')).toEqual({ opened: true, parent: 'owner:*', path: '/Files from Owner', listed: ['plan.pdf'] });
   });
 
+  it('reads and downloads a file from its owner\'s account', async () => {
+    const client = withSharedDrive([shared('x', 'Project X', null), shared('r', 'report.txt', 'x', 'b1')]);
+    const fetchBlob = vi.fn(async (..._args: unknown[]) => new Blob(['x']));
+    const downloadBlob = vi.fn(async (..._args: unknown[]) => {});
+    Object.assign(client, { fetchBlob, downloadBlob });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate('owner:x', 'Project X');
+    await useFileStore.getState().getImageUrl('report.txt');
+    await useFileStore.getState().getFileContent('report.txt');
+    await useFileStore.getState().downloadResource('report.txt');
+    await useFileStore.getState().downloadNode('owner:r');
+    expect([...fetchBlob.mock.calls, ...downloadBlob.mock.calls].map((call) => call[3])).toEqual(['owner', 'owner', 'owner', 'owner']);
+  });
+
   it('reveals a file shared on its own on its owner\'s page, under the name it is listed by', async () => {
     const client = withSharedDrive([shared('p1', 'plan.pdf', 'a', 'b1'), shared('p2', 'plan.pdf', 'b', 'b2')]);
     // One of the same name at the top of the own drive.
