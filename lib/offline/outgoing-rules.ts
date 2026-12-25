@@ -13,8 +13,7 @@
 
 import { hash64 } from '@/lib/error-reporting/fingerprint';
 import { labelHeaderProperties } from '@/lib/classification/labels';
-import { activeExternalMailContext, addressDomain, contactAddresses, contextInternalDomains, domainMatches, isOtherAccount } from '@/lib/external-mail';
-import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
+import { addressDomain, contactAddresses, contextInternalDomains, domainMatches, loadedExternalMailContext } from '@/lib/external-mail';
 import { htmlToReadableText } from '@/lib/html-to-readable-text';
 import { isSignatureEnforced, signatureRestriction } from '@/lib/org-signature';
 import { evaluateProtection, type ProtectionRule } from '@/lib/org/data-protection';
@@ -71,14 +70,6 @@ export function rulesInForce(account: string, item: SendItem): NotedRules {
   };
 }
 
-function externalContext(account: string) {
-  if (!isOtherAccount(account)) return activeExternalMailContext();
-  return {
-    policy: policyFor(account, undefined).organisation!.externalMail,
-    identityEmails: (cachedIdentitiesForAccount(account) ?? []).map((identity) => identity.email),
-  };
-}
-
 /** Whether a rule came since `noted` that this finished message would have met. */
 export function rulesGotStricter(account: string, item: SendItem, noted: NotedRules | undefined): boolean {
   const now = rulesInForce(account, item);
@@ -95,12 +86,12 @@ export function rulesGotStricter(account: string, item: SendItem, noted: NotedRu
   const message = messageOf(item);
   const recipients = [...message.to, ...message.cc, ...message.bcc];
   if (asksNow) {
-    const context = externalContext(account);
+    const context = loadedExternalMailContext(account);
     const trusted = context.policy.trustContacts ? contactAddresses() : undefined;
     if (recipientsForWarning({ ...message, surface: 'composer', sender: { name: '', email: message.sender ?? '' } }, context, trusted).length > 0) return true;
   }
   if (fresh.length > 0) {
-    const internal = contextInternalDomains(externalContext(account));
+    const internal = contextInternalDomains(loadedExternalMailContext(account));
     const own = addressDomain(message.sender);
     if (own) internal.push(own);
     // The entry keeps its label's headers, not the id: a rule for one label counts for any.

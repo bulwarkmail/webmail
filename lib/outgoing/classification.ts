@@ -22,8 +22,7 @@ import type { ClassificationLabel } from '@/lib/admin/organisation-policy';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { subjectForAccount } from '@/lib/org/account-subjects';
 import { policyForSender } from '@/lib/org/signature-state';
-import { activeExternalMailContext, contextInternalDomains, externalSenders, isOtherAccount } from '@/lib/external-mail';
-import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
+import { contextInternalDomains, externalSenders, loadedExternalMailContext } from '@/lib/external-mail';
 import { usePolicyStore } from '@/stores/policy-store';
 import { withoutLabelHeaders } from './custom-headers';
 import {
@@ -78,14 +77,7 @@ export function senderIsInternal(
   accountId?: string | null,
 ): boolean {
   if (!from || from.length === 0) return false;
-  const context = isOtherAccount(accountId)
-    ? {
-        policy: (usePolicyStore.getState().resolveFor(subjectForAccount(accountId)).organisation
-          ?? DEFAULT_ORGANISATION_POLICY).externalMail,
-        identityEmails: (cachedIdentitiesForAccount(accountId) ?? []).map((identity) => identity.email),
-      }
-    : activeExternalMailContext();
-  const internal = contextInternalDomains(context);
+  const internal = contextInternalDomains(loadedExternalMailContext(accountId));
   return internal.length > 0 && externalSenders(from, internal).length === 0;
 }
 
