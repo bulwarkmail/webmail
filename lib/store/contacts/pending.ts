@@ -118,7 +118,7 @@ export function queueCreate(ctx: StoreContext, jmap: string, card: JsonObject): 
   }
   const id = `${STAND_IN_PREFIX}${crypto.randomUUID()}`;
   const uid = typeof card.uid === 'string' && card.uid ? card.uid : `urn:uuid:${crypto.randomUUID()}`;
-  const payload = JSON.stringify({ ...card, uid });
+  const payload = JSON.stringify({ '@type': 'Card', version: '1.0', ...card, uid });
   if (payload.length > maxRecordBytes(ctx)) return TOO_LARGE_ERROR;
   savePending(ctx.db, ctx, { jmap, id, op: 'create', uid, payload, base: null });
   writeCard(ctx.db, jmap, { '@type': 'Card', version: '1.0', ...card, uid, id });
