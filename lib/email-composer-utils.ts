@@ -516,8 +516,11 @@ export function invalidRecipientAddresses(recipients: Recipient[]): string[] {
  * because pasted lists also use `;` and line breaks as separators.
  */
 function splitPasteEntries(value: string): string[] {
-  return splitRecipients(value, ',;\n\r');
+  return splitRecipients(value.replace(HEADER_LABEL, ''), ',;\n\r');
 }
+
+/** The label of a copied header line ("To:", "Cc:", "An:", "mailto:"): a word and a colon ahead of an address. */
+const HEADER_LABEL = /^[ \t]*[\p{L}\p{M}-]+[ \t\u00a0]*:(?=[^\n\r]*@)/gmu;
 
 /** True when a whitespace/semicolon token of `value` is an address in its own right. */
 function carriesAddress(value: string): boolean {
@@ -584,8 +587,8 @@ export function splitPastedRecipients(
 
     // 3. Fallback: a bare-address run (`a@x.com b@y.com`) or a
     //    `John Doe <j@x.com>` fragment where only the <addr> is valid.
-    //    Whitespace/semicolon-tokenize; leftover tokens stay behind.
-    for (const token of entry.split(/[\s;]+/).map((t) => t.trim()).filter(Boolean)) {
+    //    Tokenize at whitespace and separators; leftover tokens stay behind.
+    for (const token of entry.split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean)) {
       if (!tryAdd({ email: token.replace(/^<|>$/g, '') })) invalid.push(token);
     }
   }
