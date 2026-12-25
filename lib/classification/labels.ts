@@ -22,10 +22,10 @@
  */
 
 import type { ClassificationLabel, OrganisationPolicy } from '@/lib/admin/organisation-policy';
-import { getLuminance } from '@/lib/color-transform';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
 import { escapeRegExp } from '@/lib/escape-regexp';
 import { firstHeaderValue, type HeaderRecord } from '@/lib/header-value';
+import { blackOrWhiteOn } from '@/lib/color-transform';
 
 export type LabelsPolicy = OrganisationPolicy['labels'];
 
@@ -38,14 +38,6 @@ export const NO_LABEL = 'none';
 /** The marking a label writes: its own, else its name. */
 export function labelMarking(label: Pick<ClassificationLabel, 'marking' | 'name'>): string {
   return (label.marking || label.name).trim();
-}
-
-/** Black or white, whichever reads better on `bg` (#rrggbb). */
-export function textColorOn(bg: string): '#000000' | '#ffffff' {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(bg);
-  if (!m) return '#ffffff';
-  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16));
-  return getLuminance(r, g, b) > 0.179 ? '#000000' : '#ffffff';
 }
 
 // RFC 2231 attribute-char: anything but specials, space, controls, *, ' and %.
@@ -85,7 +77,7 @@ function markingParameters(marking: string): string[] {
 
 /** The SIO-Label value after "SIO-Label:", folded (leading space included). */
 export function sioLabelValue(label: Pick<ClassificationLabel, 'marking' | 'name' | 'color'>): string {
-  const params = [...markingParameters(labelMarking(label)), `fgcolor=${textColorOn(label.color)}`, `bgcolor=${label.color}`];
+  const params = [...markingParameters(labelMarking(label)), `fgcolor=${blackOrWhiteOn(label.color)}`, `bgcolor=${label.color}`];
   // "SIO-Label: " is 11 characters; fold between parameters past 78.
   let line = 11;
   let out = '';

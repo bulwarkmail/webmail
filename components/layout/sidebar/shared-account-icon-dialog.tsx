@@ -20,7 +20,6 @@ import {
 import {
   SHARED_ICON_COLORS,
   findContactInBookByEmail,
-  iconForegroundColor,
   removeSharedAccountContactPhoto,
   resolveSharedAccountContactEmail,
   resolveSharedAccountContactName,
@@ -31,6 +30,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { hasContactPhoto, useContactStore } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
+import { blackOrWhiteOn } from "@/lib/color-transform";
 
 const DEFAULT_ICON = "tabler:users";
 
@@ -163,7 +163,7 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
   const existingHasPhoto = !!(existingContact && hasContactPhoto(existingContact));
 
   const SelectedIcon = useMemo(() => iconForName(selectedIcon), [selectedIcon]);
-  const fgColor = iconForegroundColor(backgroundColor);
+  const fgColor = blackOrWhiteOn(backgroundColor);
   const selectedIsPreset = (SHARED_ICON_COLORS as readonly string[]).includes(backgroundColor.toLowerCase());
 
   const isDirty = mode === "icon"
