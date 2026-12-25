@@ -347,9 +347,12 @@ export async function setAdminDeviceCookie(request?: Request): Promise<void> {
  * cookie stops working too. Resolves to true when a session that was still
  * signed in was signed out; false when there was none, or only one that had
  * expired or was signed out before (nothing for the audit log).
+ *
+ * A shared store that can't take the sign-out throws and leaves the cookie:
+ * trying again needs it to sign the session out.
  */
 export async function clearAdminSessionCookie(): Promise<boolean> {
-  return endAdminSession(() => true);
+  return endAdminSession(() => true, { keepUntilStored: true });
 }
 
 /**
@@ -357,21 +360,28 @@ export async function clearAdminSessionCookie(): Promise<boolean> {
  * when the webmail signs that login out: the dashboard came with the login,
  * so it ends with it (#1718). A session opened with the admin password, or
  * by a login in another slot, is left alone. Resolves like
- * clearAdminSessionCookie.
+ * clearAdminSessionCookie, but the cookie goes in any case: the login it came
+ * with is gone from this browser, and nobody tries again.
  */
 export async function endAdminSessionOfSlots(slots: readonly number[]): Promise<boolean> {
-  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot));
+  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot), { keepUntilStored: false });
 }
 
-async function endAdminSession(applies: (payload: AdminSessionPayload) => boolean): Promise<boolean> {
+async function endAdminSession(
+  applies: (payload: AdminSessionPayload) => boolean,
+  { keepUntilStored }: { keepUntilStored: boolean },
+): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value ?? '';
   const payload = decodeSession(token, true);
   if (payload && !applies(payload)) return false;
-  cookieStore.delete(ADMIN_SESSION_COOKIE);
+  if (!payload || !keepUntilStored) cookieStore.delete(ADMIN_SESSION_COOKIE);
   if (!payload) return false;
   try {
-    if (!(await verifySignedInAdminSession(token, true))) return false;
+    if (!(await verifySignedInAdminSession(token, true))) {
+      cookieStore.delete(ADMIN_SESSION_COOKIE);
+      return false;
+    }
   } catch (error) {
     // Can't tell whether it was signed out before: sign it out (again) below.
     if (!isStoreUnavailableError(error)) throw error;
@@ -387,6 +397,7 @@ async function endAdminSession(applies: (payload: AdminSessionPayload) => boolea
     // the cookie would work again until it expires, so the caller is told.
     if (isStoreUnavailableError(error)) throw error;
   }
+  cookieStore.delete(ADMIN_SESSION_COOKIE);
   return true;
 }
 
