@@ -30,6 +30,29 @@ export function captureEmailListView(get: StoreGet): () => boolean {
 const emailListRequests = new WeakMap<StoreGet, number>();
 const listRequestOf = (get: StoreGet) => emailListRequests.get(get) ?? 0;
 
+/**
+ * What opening another folder or tag drops of the list left. It leaves any
+ * unified view, so a pending unified fetch or refresh can't take the new list
+ * over (#1102).
+ */
+export function withoutListLeft(state: EmailStore) {
+  return {
+    isLoadingMore: false,
+    listError: null,
+    selectedEmail: null,
+    selectedEmailKeys: new Set<string>(),
+    expandedThreadIds: new Set<string>(),
+    threadEmailsCache: new Map(),
+    threadEmailCounts: new Map(),
+    draftThreads: new Map(),
+    isLoadingThread: null,
+    viewToken: state.viewToken + 1,
+    isUnifiedView: false,
+    unifiedRole: null,
+    crossView: null,
+  } satisfies Partial<EmailStore>;
+}
+
 export function captureEmailListRequest(get: StoreGet): () => boolean {
   const request = listRequestOf(get);
   const isCurrentView = captureEmailListView(get);

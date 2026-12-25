@@ -10,7 +10,7 @@ import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/
 import { runBatchSpamAction } from "@/stores/email/batch-writes";
 import { applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
 import { captureViewToken } from "@/stores/email/list-requests";
-import { isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxes, stampedClient } from "@/stores/email/routing";
+import { isAggregateListView, mailboxesInView, resolveActionClient, resolveEmailActionContext, sourceMailboxes, stampedClient } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -157,7 +157,7 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         return false;
       }
       const { selectedMailbox } = get();
-      const mailboxes = resolveActionMailboxes(get);
+      const mailboxes = mailboxesInView(get());
 
       const recordKey = emailKey ?? emailId;
       const record = get().spamUndoCache.get(recordKey);

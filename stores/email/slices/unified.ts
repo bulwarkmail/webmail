@@ -1,5 +1,4 @@
-import { setForThisLogin } from "@/stores/email/list-requests";
-import { captureEmailListQuery } from "@/stores/email/list-requests";
+import { beginEmailListRequest, captureEmailListQuery, setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
@@ -8,7 +7,6 @@ import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-stor
 import { emailHooks } from "@/lib/plugin-hooks";
 import { positionsByAccount, fetchUnifiedEmails, fetchCrossViewEmails, resolveJmapTarget, unifiedEmptyTargets, type UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
-import { beginEmailListRequest } from "@/stores/email/list-requests";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -110,9 +108,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const order = getMessageListOrderFor(role);
         const teamFilter = unifiedTeamFilterFor();
-        const result = teamFilter
-          ? await fetchUnifiedEmails(accounts, role, emailsPerPage, 0, order, teamFilter)
-          : await fetchUnifiedEmails(accounts, role, emailsPerPage, 0, order);
+        const result = await fetchUnifiedEmails(accounts, role, emailsPerPage, 0, order, teamFilter);
         const emails = await prepareFetchedRows(result.emails, get);
         // The user may have navigated to a different mailbox/keyword/unified view
         // while this was in flight — don't let a stale response overwrite it.
@@ -154,9 +150,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         const position = positionsByAccount(emails);
         const order = getMessageListOrderFor(unifiedRole);
         const teamFilter = unifiedTeamFilterFor();
-        const result = teamFilter
-          ? await fetchUnifiedEmails(accounts, unifiedRole, emailsPerPage, position, order, teamFilter)
-          : await fetchUnifiedEmails(accounts, unifiedRole, emailsPerPage, position, order);
+        const result = await fetchUnifiedEmails(accounts, unifiedRole, emailsPerPage, position, order, teamFilter);
 
         // By row key: ids repeat across accounts, and another account's
         // message with a listed id is a row of its own.
@@ -270,9 +264,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const teamFilter = unifiedTeamFilterFor();
-        const result = teamFilter
-          ? await fetchCrossViewEmails(accounts, view, emailsPerPage, 0, teamFilter)
-          : await fetchCrossViewEmails(accounts, view, emailsPerPage, 0);
+        const result = await fetchCrossViewEmails(accounts, view, emailsPerPage, 0, teamFilter);
         const emails = await prepareFetchedRows(result.emails, get);
         // The user may have navigated to a different mailbox/keyword/unified view
         // while this was in flight — don't let a stale response overwrite it.

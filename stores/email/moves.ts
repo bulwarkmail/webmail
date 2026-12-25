@@ -10,13 +10,12 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, arrivalCounts, countOut, knownMessages, movedCounts, shiftCounts } from "@/stores/email/counters";
-import { captureEmailListView } from "@/stores/email/list-requests";
-import { mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveViewAccountId } from "@/stores/email/routing";
+import { mailboxesInView, resolveActionClient, resolveViewAccountId } from "@/stores/email/routing";
 import { withoutRows } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch, SourceStamped} from "@/stores/email/source-batches";
 import { groupBySource, isOneOfRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import { setEmailState } from "@/stores/email/store-handle";
-import type { CrossAccountMoveReceipt, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { CrossAccountMoveReceipt, EmailStore, StoreGet } from "@/stores/email/types";
 
 /** A folder that messages of an aggregate list are moved to (resolveMoveDestination). */
 interface MoveDestination {
@@ -63,7 +62,7 @@ export function resolveMoveDestination(get: StoreGet, passedClient: IJMAPClient,
 export function otherAccountFolder(get: StoreGet, passedClient: IJMAPClient, toMailboxId: string): {
   login: string; mailboxId: string; destJmapAccountId?: string; sourceJmapAccountId?: string;
 } | null {
-  const destination = resolveActionMailboxes(get).find((mb) => mb.id === toMailboxId);
+  const destination = mailboxesInView(get()).find((mb) => mb.id === toMailboxId);
   if (!destination) return null;
   let own: string;
   try {
@@ -257,47 +256,6 @@ export function movedEmailState(
   const mailboxPatch = applyMailboxCounterUpdate(state, email, movedCounts([email], () => destinationMailboxId, () => arrivesUnread, undefined, knownMessages(state)));
 
   return { ...withoutRows(state, isTarget), ...mailboxPatch };
-}
-
-/**
- * Preserve the existing global-list move completion only for a message
- * already listed in this login and owner account. This never dispatches a
- * mutation or hooks; the folder owns those, and its Undo, exactly once.
- */
-export function captureListedMove(
-  get: StoreGet, set: StoreSet, emailId: string,
-  source: { client: IJMAPClient; clientAccountId?: string; accountId: string },
-  destinationMailboxId: string,
-  arrivesRead = false,
-): () => void {
-  const isCurrentView = captureEmailListView(get);
-  const matchesSource = (email: Email) => {
-    if (email.id !== emailId || !source.clientAccountId) return false;
-    const state = get();
-    const login = email.sourceClientAccountId ?? state.viewingAccountId ?? useAuthStore.getState().activeAccountId;
-    if (login !== source.clientAccountId) return false;
-    try {
-      const context = resolveEmailActionContext(get, email, source.client);
-      return context.client === source.client
-        && (!email.sourceAccountId || email.sourceAccountId === source.accountId)
-        && (context.accountId ?? context.client.getAccountId()) === source.accountId;
-    } catch {
-      return false;
-    }
-  };
-  const listed = get().emails.find(matchesSource);
-  if (!listed) return () => {};
-  const key = emailKeyFor(listed);
-  const isTarget = (email: Email) => emailKeyFor(email) === key && matchesSource(email);
-  return () => {
-    if (!isCurrentView()) return;
-    set((state) => {
-      const current = state.emails.find(isTarget);
-      if (!current) return state;
-      // Use current fields/counters after any same-view refresh or read.
-      return movedEmailState(state, { ...current, sourceClientAccountId: source.clientAccountId }, destinationMailboxId, isTarget, arrivesRead);
-    });
-  };
 }
 
 /**

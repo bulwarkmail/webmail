@@ -269,7 +269,7 @@ describe('bulk reader', () => {
       // method argument alone cannot establish ownership of this unstamped copy.
       useAuthStore.setState({ activeAccountId: 'other-login', client: otherClient as unknown as IJMAPClient });
       const bReader = { ...mail('a', !read), subject: 'B namesake' };
-      useEmailStore.getState().setEmails([bReader]); useEmailStore.getState().selectEmail(bReader);
+      useEmailStore.setState({ emails: [bReader] }); useEmailStore.getState().selectEmail(bReader);
       service.resolve(); await running;
       expect(useEmailStore.getState().selectedEmail).toBe(bReader);
     });
@@ -278,12 +278,12 @@ describe('bulk reader', () => {
       const { a, rich } = seed(read);
       const sharedRow = { ...a, mailboxIds: { inbox: true, archive: true } };
       const full = { ...rich, mailboxIds: sharedRow.mailboxIds };
-      useEmailStore.getState().setEmails([sharedRow]);
+      useEmailStore.setState({ emails: [sharedRow] });
       const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const epoch = currentStoreEpoch();
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
       useEmailStore.getState().selectMailbox('archive');
-      useEmailStore.getState().setEmails([sharedRow]); useEmailStore.getState().selectEmail(full);
+      useEmailStore.setState({ emails: [sharedRow] }); useEmailStore.getState().selectEmail(full);
       expect(currentStoreEpoch()).toBe(epoch);
       service.resolve(); await running;
       expect(useEmailStore.getState().selectedEmail).toEqual({ ...full, keywords: { ...full.keywords, $seen: read } });
@@ -399,7 +399,7 @@ describe('read state', () => {
           expect(counts()).toEqual(before);
           // Model a loaded folder after returning; use actual selection actions.
           useEmailStore.getState().selectMailbox('inbox');
-          useEmailStore.getState().setEmails([first, second]);
+          useEmailStore.setState({ emails: [first, second] });
           useEmailStore.getState().selectEmail(second);
           const retry = pending(client);
           const retried = act(second, read);

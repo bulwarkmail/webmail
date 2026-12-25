@@ -644,12 +644,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       );
       const settled = await Promise.allSettled(writes);
       const writtenEmails = settled.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-      const results = settled.map(result => result.status === 'fulfilled'
-        ? { status: 'fulfilled' as const, value: result.value.map(emailKeyFor) }
-        : result);
-
       // Only the accounts whose write went through are patched locally.
-      const written = new Set(results.flatMap(result => result.status === 'fulfilled' ? result.value : []));
+      const written = new Set(writtenEmails.map(emailKeyFor));
       const retag = (keywords: Record<string, boolean> | undefined) => {
         const next = { ...keywords };
         if (add) next[tagKeys[0]] = true;
@@ -668,7 +664,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         refillAfterKeywordChange(get, client, changedKeys);
       }
 
-      const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+      const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failed) throw failed.reason;
       return true;
     },

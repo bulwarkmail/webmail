@@ -479,7 +479,7 @@ describe('multi account', () => {
 
     it('selectAccountMailbox drops a search scope belonging to the account being left', () => {
       // The scope names a folder of the previous account and resolves against
-      // resolveActionMailboxes(), which now returns the new account's list. Kept,
+      // mailboxesInView(), which now returns the new account's list. Kept,
       // it would query that foreign folder id against the wrong account and come
       // back empty, while the dropdown has no matching option and reads "All
       // folders". (#1082)
@@ -514,7 +514,7 @@ describe('multi account', () => {
     });
 
     it('fetchAccountMailboxes leaves the cache untouched when the client throws', async () => {
-      useEmailStore.getState().setAccountMailboxes('account-a', [makeMailbox({ id: 'a-inbox' })]);
+      useEmailStore.setState({ accountMailboxes: { 'account-a': [makeMailbox({ id: 'a-inbox' })] } });
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const client = {
@@ -2854,7 +2854,7 @@ describe('chained fetch switch', () => {
     });
 
     it('scheduled send cancelled: A’s scheduled list is not read into B', async () => {
-      const before = await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmail(a, 'sub-1'));
+      const before = await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmailForEdit(a, { ...row('x'), emailSubmissionId: 'sub-1' }));
       expect(mk(a).getScheduledEmails.mock.calls.length).toBe(before.scheduled);
     });
 
@@ -2895,7 +2895,7 @@ describe('chained fetch switch', () => {
 
     it('a cancel that answers after a switch ends the Undo of the cancelled send', async () => {
       useEmailStore.setState({ pendingUndoSend: pending });
-      await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmail(a, 's1'));
+      await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmailForEdit(a, { ...row('x'), emailSubmissionId: 's1' }));
       expect(useEmailStore.getState().pendingUndoSend).toBeNull();
     });
 
@@ -3059,7 +3059,7 @@ describe('rename context', () => {
       const run = useEmailStore.getState().renameMailbox(asClient(a), 'folder', 'Renamed');
       if (change === 'client') useAuthStore.setState({ client: asClient(client('jmap-a')) });
       if (change === 'viewing') useEmailStore.getState().selectAccountMailbox('login-b', 'folder');
-      if (change === 'owner') useEmailStore.getState().setMailboxes([mailbox('other-owner', 'Refreshed')]);
+      if (change === 'owner') useEmailStore.setState({ mailboxes: [mailbox('other-owner', 'Refreshed')] });
       if (change === 'owner-client') useAuthStore.setState({ getAllConnectedClients: () => new Map([['replacement', asClient(client('jmap-b'))]]) } as never);
       const before = useEmailStore.getState();
       pending.resolve();
@@ -3073,8 +3073,8 @@ describe('rename context', () => {
       const rejected = expect(run).rejects.toThrow('Refused');
       if (change === 'client') useAuthStore.setState({ client: asClient(client('jmap-a')) });
       if (change === 'viewing') useEmailStore.getState().selectAccountMailbox('login-b', 'folder');
-      if (change === 'owner') useEmailStore.getState().setMailboxes([mailbox('other-owner', 'Refreshed')]);
-      useEmailStore.getState().setError('Current error');
+      if (change === 'owner') useEmailStore.setState({ mailboxes: [mailbox('other-owner', 'Refreshed')] });
+      useEmailStore.setState({ error: 'Current error' });
       pending.reject(new Error('Refused')); await rejected;
       expect(useEmailStore.getState().error).toBe('Current error');
     });

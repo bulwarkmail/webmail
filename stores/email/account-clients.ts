@@ -7,7 +7,7 @@ import { dedupeUnifiedAccounts, unifiedServerKey, type UnifiedAccountClient } fr
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { loginClient, resolveActionClient, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
+import { loginClient, mailboxesInView, resolveActionClient, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
 
@@ -117,20 +117,13 @@ export async function loadAccountMailboxes(
 /** Seeds the per-client unified mailbox cache from a full Mailbox/get fetch. */
 export function seedUnifiedMailboxes(client: IJMAPClient, mailboxes: Mailbox[]): void {
   if (mailboxes.length === 0) return;
-  let perClient = unifiedMailboxCache.get(client);
-  if (!perClient) {
-    perClient = new Map();
-    unifiedMailboxCache.set(client, perClient);
-  }
   const now = Date.now();
   const state = client.getKnownState?.('Mailbox');
-  perClient.set(true, { at: now, generation: unifiedMailboxGeneration, state, promise: Promise.resolve(mailboxes) });
-  perClient.set(false, {
-    at: now,
-    generation: unifiedMailboxGeneration,
-    state,
-    promise: Promise.resolve(mailboxes.filter((m) => !m.isShared)),
-  });
+  const entry = { at: now, generation: unifiedMailboxGeneration, state };
+  unifiedMailboxCache.set(client, new Map([
+    [true, { ...entry, promise: Promise.resolve(mailboxes) }],
+    [false, { ...entry, promise: Promise.resolve(mailboxes.filter((m) => !m.isShared)) }],
+  ]));
 }
 
 /** Whether the unified mailbox cache for `client` still matches the given live `Mailbox` state token. */
@@ -250,59 +243,55 @@ export async function buildUnifiedAccountClients(
     const publish = (key: string, list: Mailbox[]) => {
       if (fresh || !emailState().accountMailboxes[key]) fetchedMailboxes[key] = list;
     };
-    try {
-      const ownMailboxes = includeGroup
-        ? mailboxes.filter((m) => !m.isShared)
-        : mailboxes.slice();
-      // Primary JMAP account id of this login. Stamped onto personal emails as
-      // `sourceAccountId`; equals the client's primary so passing it to JMAP is a
-      // no-op (no namespacing) — keeps personal behavior identical while making
-      // resolution branch-free against shared sources.
-      const primaryJmapId = c.getAccountId();
-      built.push({ accountId: a.id, accountLabel: a.label || a.email, client: c, mailboxes: ownMailboxes, clientAccountId: a.id, jmapAccountId: primaryJmapId, isShared: false, crossIncludedMailboxIds: resolveCrossIncludedMailboxIds(a.id, ownMailboxes),
-        customFolders: useSettingsStore.getState().enableUnifiedMailbox && usePolicyStore.getState().isFeatureEnabled('crossAllViewEnabled')
-          ? useSettingsStore.getState().customUnifiedFolders?.[a.id] : undefined });
-      publish(a.id, ownMailboxes);
-      // Also cache under the JMAP id so `accountMailboxes[email.sourceAccountId]`
-      // resolves uniformly for personal and shared sources alike, and under
-      // login plus JMAP id, which stays apart when another login's server uses
-      // the same account id (sourceMailboxes).
-      publish(primaryJmapId, ownMailboxes);
-      publish(sourceMailboxesKey(a.id, primaryJmapId), ownMailboxes);
+    const ownMailboxes = includeGroup
+      ? mailboxes.filter((m) => !m.isShared)
+      : mailboxes.slice();
+    // Primary JMAP account id of this login. Stamped onto personal emails as
+    // `sourceAccountId`; equals the client's primary so passing it to JMAP is a
+    // no-op (no namespacing) — keeps personal behavior identical while making
+    // resolution branch-free against shared sources.
+    const primaryJmapId = c.getAccountId();
+    built.push({ accountId: a.id, accountLabel: a.label || a.email, client: c, mailboxes: ownMailboxes, clientAccountId: a.id, jmapAccountId: primaryJmapId, isShared: false, crossIncludedMailboxIds: resolveCrossIncludedMailboxIds(a.id, ownMailboxes),
+      customFolders: useSettingsStore.getState().enableUnifiedMailbox && usePolicyStore.getState().isFeatureEnabled('crossAllViewEnabled')
+        ? useSettingsStore.getState().customUnifiedFolders?.[a.id] : undefined });
+    publish(a.id, ownMailboxes);
+    // Also cache under the JMAP id so `accountMailboxes[email.sourceAccountId]`
+    // resolves uniformly for personal and shared sources alike, and under
+    // login plus JMAP id, which stays apart when another login's server uses
+    // the same account id (sourceMailboxes).
+    publish(primaryJmapId, ownMailboxes);
+    publish(sourceMailboxesKey(a.id, primaryJmapId), ownMailboxes);
 
-      if (includeGroup) {
-        const sharedByOwner = new Map<string, Mailbox[]>();
-        for (const m of mailboxes) {
-          if (!m.isShared || !m.accountId || m.accountId === a.id) continue;
-          const list = sharedByOwner.get(m.accountId) ?? [];
-          list.push(m);
-          sharedByOwner.set(m.accountId, list);
-        }
-        const excluded = hiddenSharedMailIds(useSettingsStore.getState().unifiedExcludedSharedAccounts, a.id);
-        for (const [ownerId, ownerMailboxes] of sharedByOwner) {
-          const label = ownerMailboxes.find((m) => m.accountName)?.accountName || ownerId;
-          // Left out of the unified mailbox one by one (#962). Its folders
-          // are still listed for actions below, only the merged views skip it.
-          if (!excluded.includes(ownerId)) built.push({
-            accountId: ownerId,
-            accountLabel: label,
-            client: c,
-            mailboxes: ownerMailboxes,
-            clientAccountId: a.id,
-            jmapAccountId: ownerId,
-            isShared: true,
-          });
-          // Cache the owner's mailbox list keyed by its JMAP id so single-email
-          // and batch actions can resolve role-based destinations (trash/archive)
-          // in the owner account instead of falling back to the active account.
-          // When the owner is logged in too, its own (un-namespaced) list wins:
-          // dedupeUnifiedAccounts routes that folder through the owner's login.
-          if (!ownLoginJmapIds.has(`${unifiedServerKey(c)} ${ownerId}`)) publish(ownerId, ownerMailboxes);
-          publish(sourceMailboxesKey(a.id, ownerId), ownerMailboxes);
-        }
+    if (includeGroup) {
+      const sharedByOwner = new Map<string, Mailbox[]>();
+      for (const m of mailboxes) {
+        if (!m.isShared || !m.accountId) continue;
+        const list = sharedByOwner.get(m.accountId) ?? [];
+        list.push(m);
+        sharedByOwner.set(m.accountId, list);
       }
-    } catch {
-      /* skip account on mailbox fetch failure */
+      const excluded = hiddenSharedMailIds(useSettingsStore.getState().unifiedExcludedSharedAccounts, a.id);
+      for (const [ownerId, ownerMailboxes] of sharedByOwner) {
+        const label = ownerMailboxes.find((m) => m.accountName)?.accountName || ownerId;
+        // Left out of the unified mailbox one by one (#962). Its folders
+        // are still listed for actions below, only the merged views skip it.
+        if (!excluded.includes(ownerId)) built.push({
+          accountId: ownerId,
+          accountLabel: label,
+          client: c,
+          mailboxes: ownerMailboxes,
+          clientAccountId: a.id,
+          jmapAccountId: ownerId,
+          isShared: true,
+        });
+        // Cache the owner's mailbox list keyed by its JMAP id so single-email
+        // and batch actions can resolve role-based destinations (trash/archive)
+        // in the owner account instead of falling back to the active account.
+        // When the owner is logged in too, its own (un-namespaced) list wins:
+        // dedupeUnifiedAccounts routes that folder through the owner's login.
+        if (!ownLoginJmapIds.has(`${unifiedServerKey(c)} ${ownerId}`)) publish(ownerId, ownerMailboxes);
+        publish(sourceMailboxesKey(a.id, ownerId), ownerMailboxes);
+      }
     }
   }
   if (Object.keys(fetchedMailboxes).length > 0) {
@@ -326,7 +315,7 @@ export async function buildUnifiedAccountClients(
  */
 export function buildTagViewAccountClients(get: StoreGet, passedClient: IJMAPClient): UnifiedAccountClient[] {
   const client = resolveActionClient(get, passedClient);
-  const mailboxes = resolveActionMailboxes(get);
+  const mailboxes = mailboxesInView(get());
   const state = get();
   const auth = useAuthStore.getState();
   // AccountEntry.id of the login this client belongs to (`getClientForAccount`

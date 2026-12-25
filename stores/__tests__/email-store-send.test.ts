@@ -187,7 +187,6 @@ describe('scheduled annotation', () => {
         emails: [makeEmail('email-1'), makeEmail('email-scheduled')],
         selectedEmail: null,
         scheduledSubmissionByEmailId: metadataMap,
-        scheduledEmailIds: new Set(['email-scheduled']),
       });
     });
 
@@ -861,49 +860,15 @@ describe('undo shared submission', () => {
   // through the login's primary account, so they acted on whatever primary
   // message had the same id - or on nothing, leaving the unsent mail in Sent.
 
-  function mailbox(id: string, role: string, overrides: Partial<Mailbox> = {}): Mailbox {
-    return { id, name: id, role, isShared: false, ...overrides } as Mailbox;
-  }
-
   const PRIMARY = 'acc-me';
   const GROUP = 'acc-team';
 
   function makeClient(): IJMAPClient {
     return {
       getAccountId: () => PRIMARY,
-      cancelEmailSubmission: vi.fn().mockResolvedValue(undefined),
-      restoreEmailToDraft: vi.fn().mockResolvedValue(undefined),
-      getEmail: vi.fn().mockResolvedValue({ id: 'e1' }),
-      deleteEmail: vi.fn().mockResolvedValue(undefined),
-      getMailboxes: vi.fn(async (accountId?: string) =>
-        accountId === GROUP
-          ? [mailbox('team-drafts', 'drafts'), mailbox('team-sent', 'sent')]
-          : [mailbox('my-drafts', 'drafts'), mailbox('my-sent', 'sent')]),
       getScheduledEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0, totalByAccount: {}, nextPosition: 0 }),
     } as unknown as IJMAPClient;
   }
-
-  describe('undo and edit of a group-identity submission', () => {
-    beforeEach(() => {
-      useEmailStore.setState({
-        mailboxes: [mailbox('my-drafts', 'drafts'), mailbox('my-sent', 'sent')],
-        scheduledEmails: [],
-        pendingUndoSend: null,
-      });
-    });
-
-    it('cancelling a scheduled message deletes it in the group account', async () => {
-      const client = makeClient();
-      useEmailStore.setState({
-        fetchScheduledEmails: vi.fn().mockResolvedValue(undefined),
-        scheduledEmails: [{ id: 'e1', emailSubmissionId: 's1', scheduledAccountId: GROUP } as ScheduledEmail],
-      });
-
-      await useEmailStore.getState().cancelScheduledEmail(client, 's1', 'e1');
-
-      expect(client.deleteEmail).toHaveBeenCalledWith('e1', GROUP);
-    });
-  });
 
   // Submission and email ids repeat across accounts: live, the member's own
   // scheduled mail and the group's were both submission "f" of "maaaaad".
