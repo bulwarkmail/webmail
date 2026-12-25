@@ -12,7 +12,6 @@ vi.mock('@/lib/lite', async (importOriginal) => {
 
 import {
   buildMkCalendarBody,
-  escapeXml,
   mkCalendarCollection,
   newCalendarCollectionName,
   parseCalendarCollectionComponents,
@@ -44,7 +43,6 @@ describe('buildMkCalendarBody (#760)', () => {
     expect(buildMkCalendarBody('R&D <2026> "beta"', ['VEVENT'])).toContain(
       '<D:displayname>R&amp;D &lt;2026&gt; &quot;beta&quot;</D:displayname>',
     );
-    expect(escapeXml('a&b')).toBe('a&amp;b');
   });
 });
 

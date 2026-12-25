@@ -14,6 +14,7 @@
  * and the browser's dialog.
  */
 
+import { escapeHtml } from '@/lib/html-escape';
 import { getDesktopBridge } from './bridge';
 import { readDialogTheme } from './dialog-window';
 import type { DesktopPrintBridge, DesktopPrintPreviewOutcome, DesktopPrintPreviewRequest } from './types';
@@ -77,10 +78,6 @@ export async function previewDesktopPdf(pdf: string | Blob, title?: string): Pro
   return preview(bridge, { source: 'pdf', data, ...(title ? { title } : {}) });
 }
 
-function escapeText(text: string): string {
-  return text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
-}
-
 const SHADOW_MARK = 'data-print-shadow';
 
 /**
@@ -115,7 +112,7 @@ export function writePrintCopy(win: Window, title: string): void {
   const attributes = ['lang', 'dir', 'class', 'style']
     .map((name) => [name, root.getAttribute(name)] as const)
     .filter(([, value]) => value !== null)
-    .map(([name, value]) => ` ${name}="${escapeText(value!)}"`)
+    .map(([name, value]) => ` ${name}="${escapeHtml(value!)}"`)
     .join('');
   const shadows: string[] = [];
   const styles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style'), (element) => markupOf(element, shadows)).join('');
@@ -125,7 +122,7 @@ export function writePrintCopy(win: Window, title: string): void {
   win.document.open();
   win.document.write(`<!DOCTYPE html><html${attributes}><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">`
-    + `<title>${escapeText(title)}</title>${styles}</head><body>${body}</body></html>`);
+    + `<title>${escapeHtml(title)}</title>${styles}</head><body>${body}</body></html>`);
   win.document.close();
   // The shadow roots, put back from here: the window itself runs nothing.
   win.document.querySelectorAll(`[${SHADOW_MARK}]`).forEach((host) => {
