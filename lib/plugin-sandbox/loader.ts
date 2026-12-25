@@ -57,6 +57,7 @@ import { thrownText } from '../error-message';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
 import { markPluginStart } from './perf-marks';
 import { displayName } from './plugin-display';
+import { withTimeout } from '@/lib/timeout';
 
 // ─── Hook-bus lookup (one flat map for name → bus) ────────────
 
@@ -246,18 +247,6 @@ const INIT_TIMEOUT_MS = 30_000;
 
 class InitTimeoutError extends Error {}
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new InitTimeoutError(`${label} timed out after ${ms}ms`));
-    }, ms);
-    promise.then(
-      (v) => { clearTimeout(timer); resolve(v); },
-      (e) => { clearTimeout(timer); reject(e); },
-    );
-  });
-}
-
 const loading = new Map<string, Promise<void>>();
 /** Turned off while starting: a start that timed out doesn't try again. */
 const startsCancelled = new Set<string>();
@@ -410,7 +399,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     const info = await withTimeout(
       bg.initPromise,
       INIT_TIMEOUT_MS,
-      `[plugin-sandbox] "${plugin.id}" init`,
+      () => new InitTimeoutError(`[plugin-sandbox] "${plugin.id}" init timed out after ${INIT_TIMEOUT_MS}ms`),
     );
     markPluginStart(`init-done:${plugin.id}`);
     if (startsCancelled.has(plugin.id)) {

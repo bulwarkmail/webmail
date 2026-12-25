@@ -12,6 +12,7 @@ import {
 } from '@/lib/auth/stalwart-login-request';
 import { browserStorage, readStoredJson } from '@/lib/stored-record';
 import { promisify, transactionDone } from '@/lib/idb';
+import { withTimeout } from '@/lib/timeout';
 
 /**
  * Cookie-free sessions for the static Lite build.
@@ -268,23 +269,12 @@ function canSeal(): boolean {
   }
 }
 
-/** `work`, or a KeyDbUnavailableError once it has taken longer than the key database may. */
-function withinKeyDbTime<T>(work: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new KeyDbUnavailableError('timeout')), KEY_DB_TIMEOUT_MS);
-    work.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
-  });
-}
-
 // One step at a time, so deleting the key never overtakes a seal or an unseal
 // that came first. Every step has a time limit, so none can hold up the rest.
 let keyQueue: Promise<unknown> = Promise.resolve();
 
 function inKeyQueue<T>(work: () => Promise<T>): Promise<T> {
-  const step = () => withinKeyDbTime(Promise.resolve().then(work));
+  const step = () => withTimeout(Promise.resolve().then(work), KEY_DB_TIMEOUT_MS, () => new KeyDbUnavailableError('timeout'));
   const run = keyQueue.then(step, step);
   keyQueue = run.catch(() => undefined);
   return run;

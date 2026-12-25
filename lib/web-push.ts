@@ -26,6 +26,7 @@ import {
   mailboxOverridesForAccount,
   type NotificationMutes,
 } from '@/lib/notification-mutes';
+import { withTimeout } from '@/lib/timeout';
 
 // Per-account keys: a single browser may be signed in to multiple accounts,
 // each with its own JMAP PushSubscription and its own relay record. Scoping
@@ -673,7 +674,8 @@ async function refreshSubscriptionExpires(
 // verifying. Tabs take turns, in every browser that has Web Locks. Whoever comes
 // second finds the first one's work and only refreshes it.
 function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
-  const limited = () => withinPushSetupLimit(run);
+  const limited = () => withTimeout(run(), PUSH_SETUP_LIMIT_MS,
+    () => new WebPushStepError('verification-timeout', 'Push setup took too long'));
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   return locks ? locks.request('bulwark-web-push', limited) as Promise<T> : limited();
 }
@@ -681,14 +683,6 @@ function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
 // A worker that never gets ready or a subscribe() that never answers would hold up
 // every tab and every login, for good. Verification alone can take 80 s.
 const PUSH_SETUP_LIMIT_MS = 120_000;
-
-function withinPushSetupLimit<T>(run: () => Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new WebPushStepError('verification-timeout', 'Push setup took too long')), PUSH_SETUP_LIMIT_MS);
-  });
-  return Promise.race([run(), limit]).finally(() => clearTimeout(timer));
-}
 
 export async function enableWebPush(
   params: EnableWebPushParams,

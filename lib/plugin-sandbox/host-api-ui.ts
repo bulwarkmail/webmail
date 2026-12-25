@@ -39,6 +39,7 @@ import { doUiPrint } from './host-api-print';
 import { doUiOpenFile } from './host-api-file-viewer';
 import { doNotificationsShow } from './host-api-notify';
 import { displayName } from './plugin-display';
+import { withTimeout } from '@/lib/timeout';
 
 // ─── Files the plugin made (not the user's files or attachments) ─────
 
@@ -202,13 +203,8 @@ function promptDialog(plugin: InstalledPlugin, args: unknown[], context?: ApiCal
   const target = context?.hookTarget;
   const validate = handler && target
     ? async (values: Record<string, string>): Promise<PromptVerdict> => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), PROMPT_VALIDATE_TIMEOUT_MS); });
-        try {
-          return readVerdict(await Promise.race([target.invokeHook(handler, [{ ...values }]), timeout]));
-        } finally {
-          clearTimeout(timer);
-        }
+        const answer = target.invokeHook(handler, [{ ...values }]);
+        return readVerdict(await withTimeout(answer, PROMPT_VALIDATE_TIMEOUT_MS, () => new Error('timeout')));
       }
     : undefined;
   // A field needs a name; only the known parts of it are kept.

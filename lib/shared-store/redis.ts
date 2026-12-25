@@ -21,6 +21,7 @@ import {
   type SharedStore,
   type StoredDoc,
 } from './types';
+import { withTimeout } from '@/lib/timeout';
 
 /**
  * The shared store on a Redis-protocol server. Every check-then-write is a
@@ -439,17 +440,7 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
     epochs,
     replicas,
     async ping(timeoutMs = 1000) {
-      let timer: NodeJS.Timeout | undefined;
-      try {
-        await Promise.race([
-          call(() => client.ping()),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new StoreUnavailableError('The shared store did not answer in time')), timeoutMs);
-          }),
-        ]);
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
+      await withTimeout(call(() => client.ping()), timeoutMs, () => new StoreUnavailableError('The shared store did not answer in time'));
     },
     status() {
       return { mode: 'redis', location: redactStoreUrl(options.url), connected: client.status === 'ready' };

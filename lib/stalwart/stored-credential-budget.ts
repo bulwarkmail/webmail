@@ -4,6 +4,7 @@ import { getSessionSecret } from '@/lib/auth/session-secret';
 import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
 import { setBounded } from '@/lib/bounded-map';
+import { withTimeout } from '@/lib/timeout';
 
 /**
  * Failure budget for the credentials the context cookies hold (extends
@@ -226,17 +227,12 @@ async function recordShared(key: string, status: number, now: number): Promise<v
   if (s.unsynced.size > 0) await flushUnsynced(now);
 }
 
-function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new Error('The shared store did not answer in time');
-      error.name = 'StoreUnavailableError';
-      reject(error);
-    }, ms);
-    timer.unref?.();
+function withDeadline<T>(promise: Promise<T>): Promise<T> {
+  return withTimeout(promise, CHECK_DEADLINE_MS, () => {
+    const error = new Error('The shared store did not answer in time');
+    error.name = 'StoreUnavailableError';
+    return error;
   });
-  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
 // ─── API ───────────────────────────────────────────────────────────────────
@@ -247,7 +243,7 @@ export async function isStoredCredentialRefused(authHeader: string, now: number 
   if (!credential) return false;
   if (!isSharedMode() || !credential.shareable) return isRefusedLocally(credential.key, now);
   try {
-    return await withDeadline(isRefusedShared(credential.key, now), CHECK_DEADLINE_MS);
+    return await withDeadline(isRefusedShared(credential.key, now));
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
     return isRefusedLocally(credential.key, now);
@@ -270,7 +266,7 @@ export async function storedCredentialRefusedLately(authHeader: string, now: num
   // Not written there yet.
   if ((unsynced.get(credential.key) ?? 0) > now) return true;
   try {
-    return Number(await withDeadline(getStore().kv.get(refusedKey(credential.key)), CHECK_DEADLINE_MS)) > now;
+    return Number(await withDeadline(getStore().kv.get(refusedKey(credential.key)))) > now;
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
     return refusedHere();
@@ -309,7 +305,7 @@ export async function storedCredentialWorkedLately(authHeader: string, now: numb
   if (local !== undefined && now - local <= WINDOW_MS) return true;
   if (!isSharedMode() || !credential.shareable) return false;
   try {
-    const shared = Number(await withDeadline(getStore().kv.get(succeededKey(credential.key)), CHECK_DEADLINE_MS));
+    const shared = Number(await withDeadline(getStore().kv.get(succeededKey(credential.key))));
     return shared > 0 && now - shared <= WINDOW_MS;
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
