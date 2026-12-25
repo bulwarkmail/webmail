@@ -1286,6 +1286,15 @@ describe('vCard import of less common properties', () => {
     expect(Object.values(cardWith('SOCIALPROFILE;TYPE=work:https://example.org/anna').onlineServices ?? {})[0].service).toBeUndefined();
   });
 
+  it('keeps an inline PGP key with its type through an export', () => {
+    for (const line of ['KEY;ENCODING=b;TYPE=PGP:mQENBF+/AAA=', 'KEY;PGP;ENCODING=BASE64:mQENBF+/AAA=']) {
+      const parsed = cardWith(line);
+      const key = { uri: 'data:application/pgp-keys;base64,mQENBF+/AAA=', mediaType: 'application/pgp-keys', contexts: undefined };
+      expect(parsed.cryptoKeys).toEqual({ k0: key });
+      expect(parseVCard(generateVCard([parsed]))[0].cryptoKeys).toEqual({ k0: key });
+    }
+  });
+
   it('reads keys with their media type and categories as keywords', () => {
     const parsed = cardWith('KEY;MEDIATYPE=application/pgp-keys:https://example.org/anna.asc', 'CATEGORIES:Friends, Climbing,,');
     expect(parsed.cryptoKeys).toEqual({ k0: { uri: 'https://example.org/anna.asc', mediaType: 'application/pgp-keys', contexts: undefined } });

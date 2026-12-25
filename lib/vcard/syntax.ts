@@ -218,7 +218,7 @@ export function parseParams(paramStr: string): Record<string, string> {
       const upper = part.toUpperCase();
       if (upper === "QUOTED-PRINTABLE" || upper === "BASE64") {
         params.ENCODING = upper;
-      } else if (["WORK", "HOME", "CELL", "FAX", "VOICE", "PREF", "PAGER", "VIDEO", "TEXT", "TEXTPHONE"].includes(upper)) {
+      } else if (["WORK", "HOME", "CELL", "FAX", "VOICE", "PREF", "PAGER", "VIDEO", "TEXT", "TEXTPHONE", "PGP", "X509"].includes(upper)) {
         params.TYPE = params.TYPE ? `${params.TYPE},${upper}` : upper;
       }
     }

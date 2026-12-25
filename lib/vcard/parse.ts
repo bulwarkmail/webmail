@@ -199,6 +199,12 @@ function addMedia(
   }
 }
 
+/** The key formats vCard 2.1/3.0 name in TYPE, as MIME types. */
+const KEY_FORMATS: Record<string, string | undefined> = {
+  PGP: "application/pgp-keys",
+  X509: "application/pkix-cert",
+};
+
 const NAME_PROPERTIES: Record<string, PropertyHandler> = {
   FN: ({ card }, { val }) => {
     // Keep the verbatim FN in `full` (RFC 9553): it feeds the mandatory
@@ -323,14 +329,19 @@ const CONTACT_PROPERTIES: Record<string, PropertyHandler> = {
       pref,
     };
   },
-  KEY: ({ card }, { val, params }) => {
+  KEY: ({ card }, { val, rawValue, params }) => {
     const type = ownTypes(params.TYPE);
+    const mediaType = params.MEDIATYPE || (type?.includes("/") ? type : KEY_FORMATS[type?.toUpperCase() ?? ""]);
+    const encoding = params.ENCODING?.toUpperCase();
     if (!card.cryptoKeys) card.cryptoKeys = {};
     const key = nextValueKey(card.cryptoKeys, "k");
     if (!key) return;
     card.cryptoKeys[key] = {
-      uri: val,
-      mediaType: params.MEDIATYPE || (type?.includes("/") ? type : undefined),
+      // Inline base64 (vCard 2.1/3.0) becomes a data: URI, as for pictures.
+      uri: encoding === "B" || encoding === "BASE64"
+        ? `data:${mediaType ?? "application/octet-stream"};base64,${rawValue.replace(/\s/g, "")}`
+        : val,
+      mediaType,
       contexts: typeToContext(params.TYPE),
     };
   },
