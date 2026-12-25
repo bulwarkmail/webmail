@@ -8666,7 +8666,8 @@
       "quota": "Lo spazio di archiviazione in File è pieno",
       "not_found": "Non esiste più",
       "policy": "La tua organizzazione non lo consente",
-      "failed": "Qualcosa è andato storto"
+      "failed": "Qualcosa è andato storto",
+      "shortcut": "È un collegamento a un altro computer, quindi non viene salvato su questo"
     },
     "item": {
       "label": "Su questo computer",

@@ -39,10 +39,12 @@ export interface RootRecord {
   items: BaseItem[];
   /** Local files over the server's upload limit, as they were when that was found. */
   tooLarge: Record<string, TooLarge>;
+  /** Files main wouldn't put under a name here, by node id: the versions (blob and name) that were refused. */
+  heldBack: Record<string, string[]>;
 }
 
 export function emptyRecord(remoteId: string | null): RootRecord {
-  return { v: 1, remoteId, items: [], tooLarge: {} };
+  return { v: 1, remoteId, items: [], tooLarge: {}, heldBack: {} };
 }
 
 function validItem(value: unknown): value is BaseItem {
@@ -72,7 +74,12 @@ export function parseRecord(raw: string | null, remoteId: string | null): RootRe
     for (const [path, entry] of Object.entries(parsed.tooLarge ?? {})) {
       if (entry && Number.isFinite(entry.size) && Number.isFinite(entry.mtimeMs)) tooLarge[path] = { size: entry.size, mtimeMs: entry.mtimeMs };
     }
-    return { v: 1, remoteId, items: parsed.items.filter(validItem), tooLarge };
+    // Absent in a record written before it.
+    const heldBack: Record<string, string[]> = {};
+    for (const [id, versions] of Object.entries(parsed.heldBack ?? {})) {
+      if (Array.isArray(versions) && versions.every((version) => typeof version === 'string')) heldBack[id] = versions;
+    }
+    return { v: 1, remoteId, items: parsed.items.filter(validItem), tooLarge, heldBack };
   } catch {
     return emptyRecord(remoteId);
   }

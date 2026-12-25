@@ -8665,7 +8665,8 @@
       "quota": "Dosyalar'daki depolama alanınız dolu",
       "not_found": "Artık mevcut değil",
       "policy": "Kuruluşunuz buna izin vermiyor",
-      "failed": "Bir sorun oluştu"
+      "failed": "Bir sorun oluştu",
+      "shortcut": "Bu, başka bir bilgisayara giden bir kısayol olduğundan bu bilgisayara kaydedilmez"
     },
     "item": {
       "label": "Bu bilgisayarda",

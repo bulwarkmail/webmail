@@ -8661,7 +8661,8 @@
       "quota": "Sinu salvestusruum Failides on täis",
       "not_found": "Seda pole enam olemas",
       "policy": "Sinu organisatsioon ei luba seda",
-      "failed": "Midagi läks valesti"
+      "failed": "Midagi läks valesti",
+      "shortcut": "See on otsetee teise arvutisse, seepärast seda siia arvutisse ei panda"
     },
     "item": {
       "label": "Selles arvutis",

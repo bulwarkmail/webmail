@@ -8661,7 +8661,8 @@
       "quota": "Lagringsplassen din i Filer er full",
       "not_found": "Den finnes ikke lenger",
       "policy": "Organisasjonen din tillater ikke dette",
-      "failed": "Noe gikk galt"
+      "failed": "Noe gikk galt",
+      "shortcut": "Det er en snarvei til en annen datamaskin, så den legges ikke på denne"
     },
     "item": {
       "label": "På denne datamaskinen",

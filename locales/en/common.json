@@ -8666,7 +8666,8 @@
       "quota": "Your storage in Files is full",
       "not_found": "It's no longer there",
       "policy": "Your organisation doesn't allow this",
-      "failed": "Something went wrong"
+      "failed": "Something went wrong",
+      "shortcut": "It is a shortcut to another computer, so it isn't put on this one"
     },
     "item": {
       "label": "On this computer",

@@ -8669,7 +8669,8 @@
       "quota": "Ditt lagringsutrymme i Filer är fullt",
       "not_found": "Den finns inte längre",
       "policy": "Din organisation tillåter inte detta",
-      "failed": "Något gick fel"
+      "failed": "Något gick fel",
+      "shortcut": "Det är en genväg till en annan dator, så den läggs inte på den här"
     },
     "item": {
       "label": "På den här datorn",

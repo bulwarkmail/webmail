@@ -26,6 +26,8 @@
  *   stop the root and ask. No: what was deleted comes back from the other side.
  * - A file over the server's upload limit stays on this computer, said once, and isn't tried
  *   again until it changes.
+ * - A shortcut to another computer that main keeps off the disk: the same, by node, content
+ *   and name.
  * - The server out of reach: nothing is lost, the record isn't moved on, and the pass runs
  *   again later. That is the offline queue.
  */
@@ -107,6 +109,11 @@ interface PendingDelete {
   deletedOn: MassDeleteOrigin;
   /** Base ids whose deletion waits for the answer. */
   ids: string[];
+}
+
+/** What main refused: this content under this name. Another content or another name is tried again. */
+function versionOf(blobId: string | null | undefined, path: string): string {
+  return `${blobId ?? ''}/${baseName(path)}`;
 }
 
 class Stop extends Error {
@@ -462,6 +469,8 @@ export class RootSync {
     const here = new Set(entries.map((entry) => entry.path));
     for (const path of Object.keys(this.record_.tooLarge)) if (!here.has(path)) delete this.record_.tooLarge[path];
 
+    for (const id of Object.keys(this.record_.heldBack)) if (!view.has(id)) delete this.record_.heldBack[id];
+
     const round = new Round(this, entries, view);
     round.match();
     let did = 0;
@@ -555,6 +564,17 @@ export class RootSync {
   }
   /** @internal */ noteError(id: string): void {
     this.failed.add(id);
+  }
+  /** @internal */ isHeldBack(id: string, version: string): boolean {
+    return !!this.record_.heldBack[id]?.includes(version);
+  }
+  /** @internal Main keeps it off this computer: said once per version. Its path isn't skipped, so an edit made here still goes up. */
+  noteHeldBack(id: string, version: string, path: string, direction: 'up' | 'down' | null): void {
+    this.failed.add(id);
+    if (this.isHeldBack(id, version)) return;
+    // Two: a refused rename of what's here, and a refused new content.
+    this.record_.heldBack[id] = [...(this.record_.heldBack[id] ?? []), version].slice(-2);
+    this.logFailure(path, 'shortcut', direction);
   }
   /** @internal */ isSkipped(path: string): boolean {
     return this.skipPaths.has(path);
@@ -724,6 +744,11 @@ class Round {
     return { ...item, name: node.name, parentId: node.parentId, blobId: node.blobId, size: node.size, modifiedMs: node.modifiedMs };
   }
 
+  /** Only the content: a rename or move in Files that didn't happen here yet stays to be done. */
+  private adoptContent(item: BaseItem, node: RemoteNode): BaseItem {
+    return { ...item, blobId: node.blobId, size: node.size, modifiedMs: node.modifiedMs };
+  }
+
   private itemOf(node: RemoteNode, entry: FilesLocalEntry | null, path: string): BaseItem {
     return {
       id: node.id,
@@ -740,8 +765,11 @@ class Round {
     };
   }
 
-  /** Runs one step. An error on one item is said and the item waits; offline and the like stop the pass. */
-  private async step(id: string | null, path: string, direction: 'up' | 'down' | null, work: () => Promise<boolean>): Promise<number> {
+  /**
+   * Runs one step. An error on one item is said and the item waits; offline and the like stop the pass.
+   * `version`: what it puts on the disk, in case main keeps it off.
+   */
+  private async step(id: string | null, path: string, direction: 'up' | 'down' | null, work: () => Promise<boolean>, version?: string): Promise<number> {
     if (this.sync.isSkipped(path)) return 0;
     try {
       if (id) this.sync.setBusy(id, true);
@@ -755,6 +783,10 @@ class Round {
       // Changed meanwhile: the next round looks again. Not an error anyone has to see.
       if (local === 'changed' || local === 'exists' || local === 'missing') {
         this.sync.markRetry(path);
+        return 0;
+      }
+      if (local === 'shortcut' && id) {
+        this.sync.noteHeldBack(id, version ?? versionOf(this.view.get(id)?.blobId, path), path, direction);
         return 0;
       }
       const name = local ? localErrorName(local) : remoteErrorName(error);
@@ -814,6 +846,11 @@ class Round {
         this.remember({ ...this.adoptRemote(item, node), path: entry.path });
         continue;
       }
+      const version = versionOf(item.blobId, target);
+      if (this.sync.isHeldBack(item.id, version)) {
+        this.sync.noteError(item.id);
+        continue;
+      }
       did += await this.step(item.id, entry.path, 'down', async () => {
         const moved = unwrap(await this.host.controls.move(this.root.id, entry.path, target, expectOf(entry)));
         const changed = this.local.move(entry.path, target, moved);
@@ -826,7 +863,7 @@ class Round {
         this.sync.logActivity(folder !== parentPath(entry.path) ? 'moved' : 'renamed', 'down', target, { detail: entry.path });
         if (wanted !== node.name) this.sync.logDiskName(folder, node.name, wanted);
         return true;
-      });
+      }, version);
     }
     return did;
   }
@@ -855,6 +892,8 @@ class Round {
       }
       if (localChanged && !remoteChanged) {
         did += await this.step(item.id, entry.path, 'up', () => this.uploadOver(item, entry, node));
+      } else if (!localChanged && this.sync.isHeldBack(item.id, versionOf(node.blobId, entry.path))) {
+        this.sync.noteError(item.id);
       } else if (!localChanged && remoteChanged) {
         did += await this.step(item.id, entry.path, 'down', () => this.downloadOver(item, entry, node));
       } else {
@@ -927,7 +966,7 @@ class Round {
     this.tree.put(updated);
     this.view.set(updated.id, updated);
     const local = await this.markDrive(entry.path, item.id, bytes.read);
-    this.remember(this.adoptLocal(this.adoptRemote(item, updated), local));
+    this.remember(this.adoptLocal(this.adoptContent(item, updated), local));
     this.sync.logActivity('uploaded', 'up', entry.path);
     return true;
   }
@@ -993,13 +1032,13 @@ class Round {
         return false;
       }
       const updated = unwrap(result);
-      this.remember(this.adoptLocal(this.adoptRemote(item, node), updated));
+      this.remember(this.adoptLocal(this.adoptContent(item, node), updated));
       return true;
     }
     const written = await this.write(entry.path, node, expectOf(entry));
     this.local.add(written);
     this.matched.set(item.id, written);
-    this.remember(this.adoptLocal(this.adoptRemote(item, node), written));
+    this.remember(this.adoptLocal(this.adoptContent(item, node), written));
     this.sync.logActivity('downloaded', 'down', entry.path);
     return true;
   }
@@ -1037,7 +1076,7 @@ class Round {
    */
   private async conflict(item: BaseItem, entry: FilesLocalEntry, node: RemoteNode): Promise<boolean> {
     if (await this.sameContent(entry, node)) {
-      this.remember(this.adoptLocal(this.adoptRemote(item, node), entry));
+      this.remember(this.adoptLocal(this.adoptContent(item, node), entry));
       return true;
     }
     if (this.drive && entry.placeholder && !entry.placeholder.hydrated) return false;
@@ -1100,6 +1139,10 @@ class Round {
         this.remember(this.itemOf(node, null, path));
         places.push({ node, path });
         if (name !== node.name) this.sync.logDiskName(folder, node.name, name);
+        continue;
+      }
+      if (this.sync.isHeldBack(node.id, versionOf(node.blobId, path))) {
+        this.sync.noteError(node.id);
         continue;
       }
       did += await this.step(node.id, path, 'down', async () => {

@@ -66,6 +66,9 @@ export class FakeDisk implements FilesControls {
   private readonly writes = new Map<string, { rootId: string; path: string; expect: FilesExpect | null; mtimeMs: number; size: number; parts: Uint8Array[] }>();
   /** Called when a read URL is fetched, before the bytes go: to change the file meanwhile. */
   onRead: ((rootId: string, path: string) => void) | null = null;
+  /** What main calls a shortcut to another computer, by path and content: kept off the disk. */
+  isShortcut: ((path: string, content: string) => boolean) | null = null;
+  readonly heldBackListeners = new Set<(event: { rootId: string; path: string }) => void>();
   /** Bytes supplied per fetch. */
   readonly supplied = new Map<string, { offset: number; length: number; parts: Uint8Array[] }>();
   readonly fetchFailed = new Map<string, string>();
@@ -340,6 +343,7 @@ export class FakeDisk implements FilesControls {
     const old = stored ? tree.get(stored) : undefined;
     if (!this.matches(old, write.expect)) return fail(write.expect ? 'changed' : 'exists');
     const data = concatBytes(...write.parts);
+    if (this.isShortcut?.(write.path, str(data))) return fail('shortcut');
     const node: DiskNode = { kind: 'file', data, size, fileId: `f${fileIds++}`, mtimeMs: write.mtimeMs };
     tree.set(stored ?? write.path, node);
     return ok(this.entry(stored ?? write.path, node));
@@ -376,6 +380,7 @@ export class FakeDisk implements FilesControls {
     const target = this.find(rootId, to);
     if (target && this.key(target) !== this.key(source)) return fail('exists');
     if (!this.parentOk(rootId, to)) return fail('missing');
+    if (this.isShortcut?.(to, str(node.data))) return fail('shortcut');
     const moved = this.moveTree(rootId, source, to);
     return moved ? ok(this.entry(to, moved)) : fail('failed');
   }
@@ -443,6 +448,10 @@ export class FakeDisk implements FilesControls {
     return {
       state: async () => state(),
       onStateChange: () => () => {},
+      onHeldBack: (listener) => {
+        disk.heldBackListeners.add(listener);
+        return () => disk.heldBackListeners.delete(listener);
+      },
       status: (account, status) => {
         disk.driveStatuses.push({ account, status });
       },

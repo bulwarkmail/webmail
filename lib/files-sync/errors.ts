@@ -17,6 +17,7 @@ export type FilesSyncErrorName =
   | 'quota'
   | 'not_found'
   | 'policy'
+  | 'shortcut'
   | 'failed';
 
 /** The key in the `files_sync` namespace. */
@@ -46,6 +47,8 @@ export function localErrorName(error: FilesError): FilesSyncErrorName {
       return 'name_invalid';
     case 'policy':
       return 'policy';
+    case 'shortcut':
+      return 'shortcut';
     case 'missing':
       return 'not_found';
     default:

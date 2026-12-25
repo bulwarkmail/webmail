@@ -8668,7 +8668,8 @@
       "quota": "Votre espace de stockage dans Fichiers est plein",
       "not_found": "Il n'existe plus",
       "policy": "Votre organisation ne l'autorise pas",
-      "failed": "Une erreur s'est produite"
+      "failed": "Une erreur s'est produite",
+      "shortcut": "C'est un raccourci vers un autre ordinateur, il n'est donc pas placé sur celui-ci"
     },
     "item": {
       "label": "Sur cet ordinateur",

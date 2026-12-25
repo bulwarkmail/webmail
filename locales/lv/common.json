@@ -8663,7 +8663,8 @@
       "quota": "Jūsu krātuve Failos ir pilna",
       "not_found": "Tas vairs nepastāv",
       "policy": "Jūsu organizācija to neatļauj",
-      "failed": "Radās kļūda"
+      "failed": "Radās kļūda",
+      "shortcut": "Tā ir saīsne uz citu datoru, tāpēc šajā datorā tā netiek saglabāta"
     },
     "item": {
       "label": "Šajā datorā",

@@ -8667,7 +8667,8 @@
       "quota": "Seu armazenamento em Arquivos está cheio",
       "not_found": "Não existe mais",
       "policy": "Sua organização não permite isso",
-      "failed": "Algo deu errado"
+      "failed": "Algo deu errado",
+      "shortcut": "É um atalho para outro computador, por isso não é salvo neste"
     },
     "item": {
       "label": "Neste computador",

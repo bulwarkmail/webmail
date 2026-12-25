@@ -8666,7 +8666,8 @@
       "quota": "Dung lượng lưu trữ của bạn trong Tệp đã đầy",
       "not_found": "Không còn ở đó nữa",
       "policy": "Tổ chức của bạn không cho phép việc này",
-      "failed": "Đã xảy ra lỗi"
+      "failed": "Đã xảy ra lỗi",
+      "shortcut": "Đây là lối tắt đến một máy tính khác nên không được lưu trên máy này"
     },
     "item": {
       "label": "Trên máy tính này",

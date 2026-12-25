@@ -8662,7 +8662,8 @@
       "quota": "Lagringa di i Filer er full",
       "not_found": "Det er ikkje lenger der",
       "policy": "Organisasjonen din tillèt ikkje dette",
-      "failed": "Noko gjekk galt"
+      "failed": "Noko gjekk galt",
+      "shortcut": "Det er ein snarveg til ei anna datamaskin, så han blir ikkje lagd på denne"
     },
     "item": {
       "label": "På denne datamaskina",

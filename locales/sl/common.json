@@ -8668,7 +8668,8 @@
       "quota": "Vaš prostor v Datotekah je poln",
       "not_found": "Ni je več tam",
       "policy": "Vaša organizacija tega ne dovoli",
-      "failed": "Nekaj je šlo narobe"
+      "failed": "Nekaj je šlo narobe",
+      "shortcut": "To je bližnjica do drugega računalnika, zato se ne shrani v tega"
     },
     "item": {
       "label": "V tem računalniku",

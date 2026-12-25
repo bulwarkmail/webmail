@@ -8664,7 +8664,8 @@
       "quota": "Spațiul dvs. de stocare din Fișiere este plin",
       "not_found": "Nu mai există",
       "policy": "Organizația dvs. nu permite acest lucru",
-      "failed": "Ceva nu a mers bine"
+      "failed": "Ceva nu a mers bine",
+      "shortcut": "Este o scurtătură către alt computer, de aceea nu este pusă pe acesta"
     },
     "item": {
       "label": "Pe acest computer",

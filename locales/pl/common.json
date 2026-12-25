@@ -8664,7 +8664,8 @@
       "quota": "Twoje miejsce w Plikach jest pełne",
       "not_found": "Już nie istnieje",
       "policy": "Twoja organizacja na to nie pozwala",
-      "failed": "Coś poszło nie tak"
+      "failed": "Coś poszło nie tak",
+      "shortcut": "To skrót do innego komputera, dlatego nie jest zapisywany na tym"
     },
     "item": {
       "label": "Na tym komputerze",

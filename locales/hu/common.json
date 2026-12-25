@@ -8660,7 +8660,8 @@
       "quota": "Megtelt a tárhelyed a Fájlokban",
       "not_found": "Már nem létezik",
       "policy": "A szervezeted ezt nem engedélyezi",
-      "failed": "Hiba történt"
+      "failed": "Hiba történt",
+      "shortcut": "Ez egy másik számítógépre mutató parancsikon, ezért erre a gépre nem kerül"
     },
     "item": {
       "label": "Ezen a számítógépen",

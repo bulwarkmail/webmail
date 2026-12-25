@@ -8661,7 +8661,8 @@
       "quota": "Din lagerplads i Filer er fuld",
       "not_found": "Den findes ikke længere",
       "policy": "Din organisation tillader ikke dette",
-      "failed": "Noget gik galt"
+      "failed": "Noget gik galt",
+      "shortcut": "Det er en genvej til en anden computer, så den lægges ikke på denne"
     },
     "item": {
       "label": "På denne computer",

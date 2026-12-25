@@ -8664,7 +8664,8 @@
       "quota": "L'emmagatzematge de Fitxers és ple",
       "not_found": "Ja no hi és",
       "policy": "La vostra organització no ho permet",
-      "failed": "Alguna cosa ha anat malament"
+      "failed": "Alguna cosa ha anat malament",
+      "shortcut": "És una drecera a un altre ordinador i per això no es desa en aquest"
     },
     "item": {
       "label": "En aquest ordinador",

@@ -1128,6 +1128,8 @@ export type FilesError =
   /** The root is paused, gone, or the app is locked. */
   | 'inactive'
   | 'unsupported'
+  /** A shortcut that points to another computer: main keeps it off this one. From commitWrite and move. */
+  | 'shortcut'
   | 'failed';
 
 export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError };
@@ -1287,6 +1289,8 @@ export interface FilesDriveControls {
   /** Bytes for a fetch, in order from `offset`. False when Windows no longer wants them. */
   supply: (fetchId: string, offset: number, data: Uint8Array) => Promise<boolean>;
   fail: (fetchId: string, error: 'offline' | 'missing' | 'failed') => void;
+  /** Main didn't put a file someone opened on the disk: it's a shortcut to another computer. Absent in older shells. */
+  onHeldBack?: (listener: (event: { rootId: string; path: string }) => void) => () => void;
   setLetter: (letter: string | null) => Promise<FilesResult<FilesDriveLetterState>>;
   /** What Explorer shows for the account's drive. Absent in shells before it. */
   status?: (account: string, status: FilesDriveStatus) => void;

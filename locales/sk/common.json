@@ -8663,7 +8663,8 @@
       "quota": "Vaše úložisko v Súboroch je plné",
       "not_found": "Už neexistuje",
       "policy": "Vaša organizácia to nepovoľuje",
-      "failed": "Niečo sa pokazilo"
+      "failed": "Niečo sa pokazilo",
+      "shortcut": "Je to odkaz na iný počítač, preto sa do tohto neukladá"
     },
     "item": {
       "label": "V tomto počítači",

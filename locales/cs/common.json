@@ -8664,7 +8664,8 @@
       "quota": "Vaše úložiště v Souborech je plné",
       "not_found": "Už neexistuje",
       "policy": "Vaše organizace to nepovoluje",
-      "failed": "Něco se pokazilo"
+      "failed": "Něco se pokazilo",
+      "shortcut": "Je to zástupce odkazující na jiný počítač, proto se do tohoto neukládá"
     },
     "item": {
       "label": "V tomto počítači",

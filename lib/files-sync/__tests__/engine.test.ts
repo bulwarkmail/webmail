@@ -395,6 +395,57 @@ describe('reading and uploading', () => {
     expect(s.engine.status().r1.cantSync).toEqual([]);
   });
 
+  it('keeps a shortcut to another computer in Files, says so once, and tries a new version', async () => {
+    const s = await setup();
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    const node = s.server.file('share.lnk', s.server.find('Sync')!.id, 'remote 1');
+    const said = () => s.engine.activity.filter((entry) => entry.messageKey === 'errors.shortcut');
+    await s.sync();
+    await s.sync();
+    expect(said()).toEqual([expect.objectContaining({ kind: 'error', direction: 'down', path: 'share.lnk' })]);
+    expect(s.server.downloads).toHaveLength(1);
+    expect(s.disk.listing('r1')).toEqual([]);
+    expect(remoteUnder(s.server)).toEqual(['share.lnk']);
+    s.server.edit(node.id, 'local');
+    await s.sync();
+    expect(s.disk.read('r1', 'share.lnk')).toBe('local');
+    // Replaced by one again: what's here stays, and the new content is asked for once.
+    s.server.edit(node.id, 'remote 2');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.read('r1', 'share.lnk')).toBe('local');
+    expect(s.server.downloads).toHaveLength(3);
+    expect(said()).toHaveLength(2);
+  });
+
+  it('still syncs what is in a file whose rename to a shortcut was held back', async () => {
+    const s = await setup({ seed: (server) => server.file('note.txt', server.find('Sync')!.id, 'remote') });
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    const id = s.server.find('Sync/note.txt')!.id;
+    s.server.rename(id, 'note.lnk');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['note.txt']);
+    expect(s.engine.activity.filter((entry) => entry.messageKey === 'errors.shortcut')).toHaveLength(1);
+    // An edit here goes up, and the name that then fits is taken over.
+    s.disk.write('r1', 'note.txt', 'edited here');
+    await s.sync();
+    expect(s.server.content(id)).toBe('edited here');
+    expect(remoteUnder(s.server)).toEqual(['note.lnk']);
+    expect(s.disk.listing('r1')).toEqual(['note.lnk']);
+  });
+
+  it('says once per file that the drive held one back, until the engine stops', async () => {
+    const s = await setup({ drive: true });
+    const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
+    emit('a.lnk');
+    emit('a.lnk');
+    emit('b.lnk');
+    expect(s.engine.activity.map((entry) => [entry.path, entry.messageKey, entry.account])).toEqual([['b.lnk', 'errors.shortcut', 'a1'], ['a.lnk', 'errors.shortcut', 'a1']]);
+    s.engine.stop();
+    expect(s.disk.heldBackListeners.size).toBe(0);
+  });
+
   it("forgets a file it couldn't upload once it's gone from here", async () => {
     const s = await setup({ server: { maxSizeUpload: 10 } });
     s.disk.write('r1', 'huge.bin', 'x'.repeat(20));

@@ -8664,7 +8664,8 @@
       "quota": "Je opslag in Bestanden is vol",
       "not_found": "Het bestaat niet meer",
       "policy": "Je organisatie staat dit niet toe",
-      "failed": "Er ging iets mis"
+      "failed": "Er ging iets mis",
+      "shortcut": "Dit is een snelkoppeling naar een andere computer en wordt daarom niet op deze gezet"
     },
     "item": {
       "label": "Op deze computer",
