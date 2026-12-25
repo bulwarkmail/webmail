@@ -103,7 +103,9 @@ describe('EmailList load error state (#2104)', () => {
     useAccountStore.setState({ accounts: [{ id: 'login-b', label: 'Work', email: 'b@example.org' }] as never });
     useEmailStore.setState({
       emails: [sampleEmail],
-      mailboxes: [mailbox('inbox', 'Inbox', 'inbox'), { ...mailbox('team:inbox', 'Inbox', 'inbox'), isShared: true, accountId: 'team', accountName: 'Support' }],
+      // Another server's account with the same id as the shared mailbox.
+      mailboxes: [{ ...mailbox('inbox', 'Inbox', 'inbox'), accountId: 'team', accountName: 'Mine' }],
+      accountSharedMailboxes: { 'login-b': [{ ...mailbox('team:inbox', 'Inbox', 'inbox'), isShared: true, accountId: 'team', accountName: 'Support' }] },
       isUnifiedView: true,
       unifiedRole: 'inbox',
       unifiedErrors: new Map([['login-b', 'Timeout'], ['login-b/team', 'Timeout']]),

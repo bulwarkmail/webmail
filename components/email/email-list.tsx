@@ -9,6 +9,7 @@ import { TableHeader, gridStyle } from "./list-rows/table-header";
 import { useListboxFocus, ROW_KEY_ATTR } from "./list-a11y";
 import { useListHeadHint } from "./use-list-head-hint";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
+import { sourceMailboxes } from "@/stores/email/routing";
 import { MissingAccountsNotice } from "./missing-accounts-notice";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
@@ -522,14 +523,14 @@ export const EmailList = memo(function EmailList({
   const paged = useSettingsStore(usesPagedList);
   // A list loaded with the Unread section holds only part of the unread mail:
   // load it again without the section once the list is paged.
-  const loadedWithSection = useEmailStore((state) => !!state.unreadSection && state.unreadSection.mailboxId === state.selectedMailbox
-    && !state.searchQuery && isFilterEmpty(state.searchFilters) && !state.selectedKeyword && !state.isUnifiedView && !state.isScheduledView);
+  const plainList = useEmailStore((state) => !state.searchQuery && isFilterEmpty(state.searchFilters) && !state.selectedKeyword && !state.isUnifiedView && !state.isScheduledView);
+  const loadedWithSection = useEmailStore((state) => !!state.unreadSection && state.unreadSection.mailboxId === state.selectedMailbox);
   // And with it again once the list is no longer paged, which can be a visit to Settings later.
   useEffect(() => {
     if (paged) shownPaged.add(emailStore);
-    const reload = paged ? loadedWithSection : shownPaged.delete(emailStore);
-    if (reload && client) void emailStore.getState().fetchEmails(client, selectedMailbox, { background: true });
-  }, [paged, loadedWithSection, client, emailStore, selectedMailbox]);
+    if (!plainList || !client) return;
+    if (paged ? loadedWithSection : shownPaged.delete(emailStore)) void emailStore.getState().fetchEmails(client, selectedMailbox, { background: true });
+  }, [paged, plainList, loadedWithSection, client, emailStore, selectedMailbox]);
   const timeZoneSetting = useSettingsStore((state) => state.timeZone);
   const dateLocale = useSettingsStore((state) => state.dateLocale);
   const listOrder = searchQuery || crossView || !isFilterEmpty(searchFilters) ? NO_ORDER : fetchedListOrder;
@@ -1682,7 +1683,7 @@ export const EmailList = memo(function EmailList({
       )}
 
       {missesAccounts && (
-        <MissingAccountsNotice errors={unifiedErrors} mailboxes={[mailboxes, ...Object.values(accountMailboxes)]} onRetry={handleRetry} />
+        <MissingAccountsNotice errors={unifiedErrors} mailboxes={[mailboxes, ...Object.values(accountMailboxes)]} foldersOf={(login, owner) => { const s = emailStore.getState(); return [...sourceMailboxes(s, login, owner), ...(s.accountSharedMailboxes[login] ?? [])]; }} onRetry={handleRetry} />
       )}
 
       {/* Email List */}

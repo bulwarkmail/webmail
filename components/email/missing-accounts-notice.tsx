@@ -7,10 +7,12 @@ import type { Mailbox } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 
 /** The line above a list of several accounts that names those it lacks (unifiedErrors). */
-export function MissingAccountsNotice({ errors, mailboxes, onRetry }: {
+export function MissingAccountsNotice({ errors, mailboxes, foldersOf, onRetry }: {
   errors: Map<string, string>;
   /** Folder lists that name the shared accounts. */
   mailboxes: Mailbox[][];
+  /** The folders of one account as a login lists them. */
+  foldersOf: (loginId: string, accountId: string) => Mailbox[];
   onRetry: () => void;
 }) {
   const t = useTranslations();
@@ -18,9 +20,12 @@ export function MissingAccountsNotice({ errors, mailboxes, onRetry }: {
   const accounts = useAccountStore((state) => state.accounts);
   const folders = mailboxes.flat();
   const names = [...errors.keys()].map((id) => {
-    const shared = folders.find((mb) => mb.accountName && mb.accountId && (id === mb.accountId || id.endsWith(`/${mb.accountId}`)));
     const login = accounts.find((account) => id === account.id || id.startsWith(`${account.id}/`));
-    return (id !== login?.id && shared?.accountName) || login?.label || login?.email || id;
+    // "<login>/<account>": an account id is only unique on its server, so the name comes from that login's folders.
+    const owner = login ? id.slice(login.id.length + 1) : id;
+    const list = login ? foldersOf(login.id, owner) : folders;
+    const shared = owner ? list.find((mb) => mb.isShared && mb.accountId === owner && mb.accountName) : undefined;
+    return shared?.accountName || login?.label || login?.email || id;
   });
 
   return (

@@ -129,12 +129,12 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
     useAccountStore.setState({ activeAccountId: 'acc-1' });
     writeAccountRecord('gone', 'sidebar-rows', JSON.stringify({ hash: HASH, section: { rows: [{ id: 'a', label: 'Ada' }] } }));
     writeAccountRecord('gone', 'keyword-badges', JSON.stringify({ hash: HASH, badges: [{ keyword: '$a', label: 'A' }] }));
-    writeAccountRecord('gone', 'actions', JSON.stringify({ hash: HASH, surfaces: { 'email-toolbar': [{ id: 'go', label: 'Go' }] } }));
+    writeAccountRecord('gone', 'actions', JSON.stringify({ hash: HASH, surfaces: { 'reader-actions': [{ id: 'go', label: 'Go' }] } }));
     const gone = [record({ id: 'gone' })];
     showRememberedSidebarSectionsOf(gone);
     showRememberedKeywordBadgesOf(gone);
     restoreRememberedActions('gone', 'Gone', HASH);
-    const drawn = () => [sidebarSectionOf('gone') !== undefined, allKeywordBadges().length, actionsFor('email-toolbar').length];
+    const drawn = () => [sidebarSectionOf('gone') !== undefined, allKeywordBadges().length, actionsFor('reader-actions').length];
     expect(drawn()).toEqual([true, 1, 1]);
     localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['notes', 'gone']));
     // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
