@@ -14,10 +14,12 @@ const call = (method: string, ...args: unknown[]) => dispatchApiCall(PLUGIN, met
 
 describe('api.ui.print', () => {
   let printed: string[];
+  const focusFrame = vi.fn();
 
   beforeEach(() => {
     resetPluginRateLimits();
     printed = [];
+    focusFrame.mockReset();
     document.querySelectorAll('iframe').forEach((f) => f.remove());
     // jsdom neither loads srcdoc nor prints: load the frame when it is
     // attached and record what its print() would have printed.
@@ -26,6 +28,7 @@ describe('api.ui.print', () => {
       if (node instanceof HTMLIFrameElement) {
         const srcdoc = node.srcdoc;
         node.contentWindow!.print = () => { printed.push(srcdoc); };
+        node.contentWindow!.focus = focusFrame;
         queueMicrotask(() => node.dispatchEvent(new Event('load')));
       }
       return node;
@@ -48,6 +51,12 @@ describe('api.ui.print', () => {
     expect(page).toMatch(/default-src 'none'; img-src data: blob:;/);
     const frame = document.querySelector('iframe')!;
     expect(frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+  });
+
+  it('leaves the keyboard where it was, so Escape still closes what is open', async () => {
+    expect(await call('ui.print', { html: '<p>x</p>' })).toBe(true);
+    expect(printed).toHaveLength(1);
+    expect(focusFrame).not.toHaveBeenCalled();
   });
 
   it('escapes the title and refuses bad input', async () => {
