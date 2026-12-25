@@ -24,7 +24,7 @@ import {
 } from "@/components/icons";
 import { CALENDAR_VIEWS } from "@/lib/boot-skeleton/surfaces";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
+import { Bar, Block, Circle, Line, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, MV_CARD_ROW, type RailLabels } from "./shell";
 import { PhoneActionsSkeleton, PhoneIcon, ToolbarIcon } from "./toolbar-skeleton";
 
@@ -117,15 +117,6 @@ function OutlineButton({ className, children }: { className?: string; children?:
 /** A word when the caller has it, else a placeholder as wide as a short one. */
 function Word({ text, w }: { text?: string; w: string }) {
   return text ? <span className="whitespace-nowrap">{text}</span> : <Bar className="h-2.5" w={w} />;
-}
-
-/** A placeholder bar in a line box of the given height class. */
-function Line({ className, bar, w }: { className: string; bar: string; w: string }) {
-  return (
-    <span className={cn("flex items-center", className)}>
-      <Bar className={bar} w={w} />
-    </span>
-  );
 }
 
 /** The toolbar's title: a date range (a placeholder), or "Tasks" in the tasks view. */
