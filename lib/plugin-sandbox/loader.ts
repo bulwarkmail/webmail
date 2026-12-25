@@ -266,13 +266,16 @@ export function loadSandboxedPlugin(plugin: InstalledPlugin): Promise<void> {
         return next && loadSandboxedPlugin(next);
       });
     }
-    startsCancelled.delete(plugin.id);
+    // Turned on again: what failed before that doesn't count.
+    if (startsCancelled.delete(plugin.id)) pluginErrorTracker.reset(plugin.id);
     return pending;
   }
   const existing = getActive(plugin.id);
   if (existing && !existing.failed) return Promise.resolve();
   // Failed last time: its slots only said so. Start it again.
   if (existing) deregisterActive(plugin.id);
+  // Calls of the frame before that ended with it don't count against this one.
+  pluginErrorTracker.reset(plugin.id);
   startingWith.set(plugin.id, userGrantsKey(plugin));
   const run = startSandboxedPlugin(plugin).finally(() => {
     loading.delete(plugin.id);
@@ -667,6 +670,7 @@ export async function runUninstallHook(pluginId: string, reason: 'user' | 'admin
 export function unloadSandboxedPlugin(pluginId: string): void {
   if (loading.has(pluginId)) startsCancelled.add(pluginId);
   startAfter.delete(pluginId);
+  pluginErrorTracker.reset(pluginId);
   const entry = deregisterActive(pluginId);
   if (!entry) return;
   for (const d of entry.hookDisposables) {
@@ -693,7 +697,6 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   cancelConnectFor(pluginId);
   try { entry.background.destroy(); } catch { /* ignore */ }
   cancelForPlugin(pluginId);
-  pluginErrorTracker.reset(pluginId);
   forgetGivenUpTakeOvers(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
@@ -705,6 +708,14 @@ export function setupSandboxAutoDisable(): void {
   setHookDialogGate({ hasOpenDialog: hasDialogFor, whenDialogsClosed: whenNoDialogFor });
   setConfirmGatherer(gatherConfirms);
   pluginErrorTracker.setAutoDisableCallback((pluginId) => {
+    const entry = getActive(pluginId);
+    const on = entry ? !entry.failed : loading.has(pluginId) && !startsCancelled.has(pluginId);
+    // Off already: the calls that were waiting when its frame went away fail
+    // too, which says nothing about the plugin.
+    if (!on) {
+      pluginErrorTracker.reset(pluginId);
+      return;
+    }
     unloadSandboxedPlugin(pluginId);
     if (storeAccessor?.markAutoDisabled) storeAccessor.markAutoDisabled(pluginId);
     else storeAccessor?.setPluginStatus(pluginId, 'error', 'auto-disabled');
