@@ -60,6 +60,11 @@ function query(params: Record<string, string | null | undefined>): string {
   return text ? `?${text}` : '';
 }
 
+/** What a window holds, for its name. An id says nothing without the login and the account it is in. */
+function nameOf(id: string, localAccountId?: string | null, ownerAccountId?: string | null): string {
+  return [id, localAccountId ?? '', ownerAccountId ?? ''].map((part) => part.replace(/\W/g, '_')).join('-').replace(/-+$/, '');
+}
+
 export interface MessageWindowTarget {
   emailId: string;
   /** The login the message is read through. */
@@ -75,7 +80,7 @@ export function messagePopoutUrl(target: MessageWindowTarget): string {
 
 /** The same message twice focuses the same window, without loading it again. */
 export function openMessageWindow(target: MessageWindowTarget): boolean {
-  return focused(openWindow(messagePopoutUrl(target), `bulwark-message-${target.emailId.replace(/\W/g, '_')}`, 'message'));
+  return focused(openWindow(messagePopoutUrl(target), `bulwark-message-${nameOf(target.emailId, target.localAccountId, target.ownerAccountId)}`, 'message'));
 }
 
 /**
@@ -89,7 +94,7 @@ export function savedMessagePopoutUrl(target: { blobId: string; name?: string; l
 
 /** The same file twice focuses the same window. */
 export function openSavedMessageWindow(target: { blobId: string; name?: string; localAccountId?: string | null }): boolean {
-  return focused(openWindow(savedMessagePopoutUrl(target), `bulwark-message-file-${target.blobId.replace(/\W/g, '_')}`, 'message'));
+  return focused(openWindow(savedMessagePopoutUrl(target), `bulwark-message-file-${nameOf(target.blobId, target.localAccountId)}`, 'message'));
 }
 
 /**
@@ -118,7 +123,7 @@ export function openNewComposerWindow(localAccountId?: string | null): boolean {
 /** A saved draft in a composer window of its own. The same draft twice focuses the same window. */
 export function openDraftWindow(target: { draftId: string; localAccountId?: string | null; ownerAccountId?: string | null }): boolean {
   const url = appPath('/popout/compose') + query({ draft: target.draftId, account: target.localAccountId, owner: target.ownerAccountId });
-  return focused(openWindow(url, `bulwark-compose-draft-${target.draftId.replace(/\W/g, '_')}`, 'compose'));
+  return focused(openWindow(url, `bulwark-compose-draft-${nameOf(target.draftId, target.localAccountId, target.ownerAccountId)}`, 'compose'));
 }
 
 export interface ComposerWindow {
