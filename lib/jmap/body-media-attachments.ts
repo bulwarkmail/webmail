@@ -5,6 +5,16 @@ import type { Attachment, EmailBodyPart } from './types';
 const INLINE_MEDIA = /^(image|audio|video)\//i;
 
 /**
+ * Whether only the HTML can say what a picture of the body is: a file, or
+ * part of the text by its Content-ID. False once the text is loaded.
+ */
+export function needsHtmlForPictures(email: BodyLists): boolean {
+  if (email.bodyValues || !hasSeveralBodyParts(email)) return false;
+  const parts = [...(email.htmlBody ?? []), ...(email.textBody ?? [])];
+  return parts.some((part) => !!part.cid && /^image\//i.test(part.type || '')) && parts.some((part) => bodyPartKind(part, 'html') === 'html');
+}
+
+/**
  * Lists inline images, audio and video from the body as attachments.
  *
  * Apple Mail sends a picture as an inline part between text parts of a
@@ -70,7 +80,7 @@ export function addBodyMediaToAttachments<T extends BodyLists>(email: T): T {
     }
     if (!joins || isLinked(part) || !/^image\//i.test(part.type || '')) continue;
     // A list row is read without its text, which may refer to a Content-ID.
-    if (part.cid && !email.bodyValues) continue;
+    if (part.cid && needsHtmlForPictures(email)) continue;
     const { disposition: _declared, ...listed } = attachments[at];
     if (apart.has(part) || !canStandInBody(part)) {
       attachments[at] = listed;

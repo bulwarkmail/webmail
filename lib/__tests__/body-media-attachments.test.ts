@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { addBodyMediaToAttachments } from '../jmap/body-media-attachments';
+import { realAttachments } from '@/components/email/attachment-chips';
 import { JMAPClient } from '../jmap/client';
 import type { EmailBodyPart } from '../jmap/types';
 
@@ -117,5 +118,20 @@ describe('JMAPClient lists Apple Mail pictures as attachments (#1478)', () => {
     const sent = JSON.parse(String((fetchSpy.mock.calls[0][1] as RequestInit).body));
     expect(sent.methodCalls[0][1].properties).toEqual(expect.arrayContaining(['attachments', 'textBody', 'htmlBody']));
     expect(map.get('m1')?.map((a) => a.name)).toEqual(['photo.webp']);
+  });
+
+  it('getEmailAttachments reads the HTML only where it decides whether a picture with a Content-ID is a file', async () => {
+    const c = await client();
+    const picture = part('2', 'image/jpeg', { disposition: 'inline', name: 'IMG_1.jpeg', cid: 'photo@x' });
+    const mail = (id: string, type: string) => ({ id, attachments: [], htmlBody: [part('1', type), picture], textBody: [part('1', type), picture] });
+    const answer = (list: unknown[]) => json({ methodResponses: [['Email/get', { list }, '0']] });
+    fetchSpy.mockResolvedValueOnce(answer([mail('text', 'text/plain'), mail('photo', 'text/html'), mail('logo', 'text/html')]));
+    fetchSpy.mockResolvedValueOnce(answer([
+      { id: 'photo', bodyValues: { 1: { value: '<p>Look</p>' } } }, { id: 'logo', bodyValues: { 1: { value: '<img src="cid:photo@x">' } } },
+    ]));
+    const map = await c.getEmailAttachments(['text', 'photo', 'logo']);
+    const asked = JSON.parse(String((fetchSpy.mock.calls[1][1] as RequestInit).body)).methodCalls[0][1];
+    expect(asked.ids).toEqual(['photo', 'logo']);
+    expect(['text', 'photo', 'logo'].map((id) => realAttachments(map.get(id)).length)).toEqual([1, 1, 0]);
   });
 });

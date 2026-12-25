@@ -15,7 +15,7 @@ import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, requ
 import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type KeywordSortPolarity, type SortLevel } from "@/lib/message-list-order";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
 import { bodyTextState, hasSeveralBodyParts } from "@/lib/body-parts";
-import { addBodyMediaToAttachments } from "./body-media-attachments";
+import { addBodyMediaToAttachments, needsHtmlForPictures } from "./body-media-attachments";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
 /**
@@ -88,9 +88,29 @@ export class MailListSteps {
         bodyProperties: [...LIST_ATTACHMENT_BODY_PROPERTIES],
       }, { onError: 'throw', message: "Email/get for list attachments failed" });
       const list = getResult.list || [];
+      await this.#readHtmlForPictures(list, targetAccountId);
       for (const email of list) result.set(email.id, addBodyMediaToAttachments(email).attachments ?? []);
     }
     return result;
+  }
+  /** Adds the HTML of the few messages where it decides which pictures are files. Without it those are left out. */
+  async #readHtmlForPictures(list: Array<Pick<Email, "id" | "textBody" | "htmlBody" | "bodyValues">>, accountId: string): Promise<void> {
+    const open = new Map(list.filter(needsHtmlForPictures).map((email) => [email.id, email]));
+    if (open.size === 0) return;
+    try {
+      const answer = await mail.getEmailObjects<Pick<Email, "id" | "bodyValues">, null>(this.c.transport, accountId, [...open.keys()], {
+        properties: ["id", "bodyValues"],
+        fetchHTMLBodyValues: true,
+        maxBodyValueBytes: 256000,
+      }, { onError: 'empty', empty: null });
+      for (const { id, bodyValues } of answer?.list ?? []) {
+        // A reference may stand in what was cut off.
+        const email = open.get(id);
+        if (email && bodyValues && !Object.values(bodyValues).some((value) => value.isTruncated)) email.bodyValues = bodyValues;
+      }
+    } catch (error) {
+      debug.warn('email', 'Could not read the HTML of messages with pictures:', error);
+    }
   }
   /** Whether this server reads keyword sort the other way. Null until the client has probed it. */
   keywordSortInverted(accountId?: string): boolean | null {
