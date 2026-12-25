@@ -1,4 +1,5 @@
 import type { CalendarEvent, CalendarLink } from '@/lib/jmap/types';
+import { decodeSegment } from '@/lib/decode-segment';
 import { generateUUID } from '@/lib/uuid';
 
 /**
@@ -33,12 +34,7 @@ function httpUrl(href: string | undefined): URL | null {
 
 function fileNameOf(url: URL | null): string | null {
   const match = url?.pathname.match(FILE_NAME);
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
+  return match ? decodeSegment(match[1]) : null;
 }
 
 /**

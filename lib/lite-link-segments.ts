@@ -1,4 +1,5 @@
 import { locales } from '@/i18n/routing';
+import { decodeSegment } from '@/lib/decode-segment';
 import { LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import type { AppSurface } from '@/lib/deep-links';
 
@@ -27,14 +28,6 @@ function stripPrefix(pathname: string, prefix: string): string {
   return pathname;
 }
 
-function decodeOnce(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
 /** Splits a browser pathname into locale, surface and the remaining segments. */
 export function parseLitePath(
   pathname: string,
@@ -50,7 +43,7 @@ export function parseLitePath(
   const head = parts[0];
   if (!head) return { locale, surface: 'mail', segments: [] };
   if ((SURFACES as readonly string[]).includes(head)) {
-    return { locale, surface: head as AppSurface, segments: parts.slice(1).map(decodeOnce) };
+    return { locale, surface: head as AppSurface, segments: parts.slice(1).map(decodeSegment) };
   }
   return { locale, surface: null, segments: [] };
 }
