@@ -40,6 +40,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'files-recent-files',
   'files-favorites-by-login',
   'files-recent-files-by-login',
+  'files-migrated-by-login',
   // Files on this computer's Recent activity (lib/files-sync/activity-store.ts): file names.
   'bulwark-files-activity',
   // Where messages were before they went to Trash (lib/trash-origin.ts): ids.

@@ -6,6 +6,7 @@ import { jmapError } from '@/lib/jmap/core/errors';
 import { fileErrorKind } from '@/lib/file-errors';
 import { TRASH_LOCATION, parseTrashBatchName, trashBatchName } from '@/lib/files-trash';
 import type { FolderHandle } from '@/lib/attachments/save-to-folder';
+import { MIGRATED_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
 import { setDownloadGuard } from '@/lib/download-guard';
 import { fileHooks, clearAllHooks } from '@/lib/plugin-hooks';
 import type { UploadConflict, UploadConflictChoice } from '@/lib/files-upload-conflicts';
@@ -130,6 +131,7 @@ describe('after a start from the local copy', () => {
 
 describe('file-store hierarchy (issue #379)', () => {
   beforeEach(() => {
+    localStorage.removeItem(MIGRATED_BY_LOGIN_KEY);
     useFileStore.setState({
       client: null,
       currentParentId: null,
@@ -409,6 +411,20 @@ describe('file-store hierarchy (issue #379)', () => {
     const docs = nodes.find(n => n.name === 'Docs' && n.parentId === null);
     expect(docs?.blobId).toBeNull();
     expect(nodes.find(n => n.id === 'a')).toMatchObject({ name: 'a.txt', parentId: docs!.id });
+  });
+
+  it('leaves names with a slash of the user alone, and does not run again once it is done', async () => {
+    const client = makeMockClient([file('wide', 'AC／DC.mp3', null), file('fraction', '1⁄2.txt', null)]);
+    useFileStore.getState().initClient(client, 'migrated-login');
+    try {
+      expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(false);
+      await client.createFileNode('3∕4.txt', 'b', 'text/plain', 1, null);
+      expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(false);
+      expect(client._nodes().map(n => [n.name, n.parentId])).toEqual([['AC／DC.mp3', null], ['1⁄2.txt', null], ['3∕4.txt', null]]);
+    } finally {
+      forgetFileLists('migrated-login');
+      useFileStore.setState({ currentAccountId: null });
+    }
   });
 
   it('migration is a no-op when no legacy nodes exist', async () => {

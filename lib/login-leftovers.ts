@@ -1,4 +1,4 @@
-import { FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
+import { FAVORITES_BY_LOGIN_KEY, MIGRATED_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
 import { forgetMailSnapshot } from '@/lib/offline/state';
 import { TRASH_ORIGINS_KEY, forgetTrashOrigins } from '@/lib/trash-origin';
 
@@ -6,7 +6,7 @@ import { TRASH_ORIGINS_KEY, forgetTrashOrigins } from '@/lib/trash-origin';
  * What browser storage holds under these keys names the login each entry is
  * of: a sign-out or a wipe of one login takes its own and leaves the others'.
  */
-export const KEYS_BY_LOGIN = [FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, TRASH_ORIGINS_KEY];
+export const KEYS_BY_LOGIN = [FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, MIGRATED_BY_LOGIN_KEY, TRASH_ORIGINS_KEY];
 
 /** Takes a login's entries out of them, and the list kept for the next start if it is this login's. */
 export function forgetLoginLeftovers(accountId: string): void {

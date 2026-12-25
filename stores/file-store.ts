@@ -23,7 +23,7 @@ import {
 import { buildZip, planZip, saveBlob, type ZipProgress } from '@/lib/files-zip';
 import { saveFilesToFolder, type FolderHandle, type FolderSaveResult } from '@/lib/attachments/save-to-folder';
 import { downloadAllowed } from '@/lib/download-guard';
-import { keepFavorites, keepRecentFiles, readFileLists, takeOldLists, type RecentFile } from '@/lib/files-login-lists';
+import { isFilesMigrated, keepFavorites, keepFilesMigrated, keepRecentFiles, readFileLists, takeOldLists, type RecentFile } from '@/lib/files-login-lists';
 import { onAccountRemoved, useAccountStore } from '@/stores/account-store';
 import {
   findUploadConflicts, type UploadConflict, type UploadConflictChoice, type UploadConflictResolver,
@@ -1085,9 +1085,12 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   migrateLegacyFlatNodes: async () => {
-    const { client } = get();
-    if (!client) return false;
-    return migrateLegacyFlatNodes(client, (migrationProgress) => set({ migrationProgress }));
+    const { client, currentAccountId: login } = get();
+    // Once done it is not run again: a slash in a newer file's name is the user's.
+    if (!client || (login !== null && isFilesMigrated(login))) return false;
+    const { changed, complete } = await migrateLegacyFlatNodes(client, (migrationProgress) => set({ migrationProgress }));
+    if (complete && login !== null) keepFilesMigrated(login);
+    return changed;
   },
 
   navigate: async (parentId: string | null, name?: string) => {

@@ -11,12 +11,11 @@ import { errorMessage } from '@/lib/error-message';
 
 const DIRECTORY_TYPES = new Set(['d', 'application/x-directory', 'text/directory', 'httpd/unix-directory', 'inode/directory']);
 
-// Legacy builds encoded the folder hierarchy into flat node names using a path
-// separator. Depending on the build / how the data was created (folder upload,
-// WebDAV) this is either a plain "/" or the Unicode DIVISION SLASH (U+2215) that
-// older webmail used to dodge Stalwart's "/" rejection. We accept both so the
-// one-time migration into the real parentId hierarchy can't miss data (#379).
-const LEGACY_PATH_SEPS = ['∕', '/', '⁄', '／'];
+// The path separators older builds wrote into flat node names, depending on the
+// build and how the data was created (folder upload, WebDAV): a plain "/", or
+// the DIVISION SLASH (U+2215) that dodged Stalwart's "/" rejection (#379).
+// Other slashes (U+2044, U+FF0F) are part of a name the user chose.
+const LEGACY_PATH_SEPS = ['∕', '/'];
 
 function lastLegacySepIndex(name: string): number {
   let idx = -1;
@@ -224,25 +223,32 @@ async function applyMoves(
   return { migrated, firstError };
 }
 
+export interface LegacyMigrationResult {
+  /** Whether anything changed on the server. */
+  changed: boolean;
+  /** Whether nothing is left to migrate. False: try again on the next visit. */
+  complete: boolean;
+}
+
 /**
- * Rebuilds the hierarchy of legacy flat nodes and folder markers. Returns
- * whether anything changed; `onProgress` follows the batched moves (null
- * when done). Nothing is deleted unless the real folders are in place.
+ * Rebuilds the hierarchy of legacy flat nodes and folder markers.
+ * `onProgress` follows the batched moves (null when done). Nothing is deleted
+ * unless the real folders are in place.
  */
 export async function migrateLegacyFlatNodes(
   client: IJMAPClient,
   onProgress: (progress: { current: number; total: number } | null) => void,
-): Promise<boolean> {
+): Promise<LegacyMigrationResult> {
   let allNodes: FileNode[];
   try {
     allNodes = await client.listAllFileNodes();
   } catch {
-    return false;
+    return { changed: false, complete: false };
   }
 
   const legacy = allNodes.filter(n => lastLegacySepIndex(n.name) >= 0);
   const markers = allNodes.filter(isLegacyDirMarker);
-  if (legacy.length === 0 && markers.length === 0) return false;
+  if (legacy.length === 0 && markers.length === 0) return { changed: false, complete: true };
 
   const pathOf = fullPaths(allNodes);
   const plan = new FolderPlan(client, allNodes, pathOf);
@@ -273,7 +279,7 @@ export async function migrateLegacyFlatNodes(
       try { await client.updateFileNode(m.id, { name: m.name }); } catch { /* best effort */ }
     }
     onProgress(null);
-    return false;
+    return { changed: false, complete: false };
   }
 
   const { migrated, firstError } = await applyMoves(client, plan.updates, onProgress);
@@ -300,5 +306,8 @@ export async function migrateLegacyFlatNodes(
     console.info(`[Files] migration reparented ${migrated} file(s), created ${createdDirs} folder(s), ` +
       `removed ${removedMarkers} legacy marker(s) (skipped ${skipped}).`);
   }
-  return didWork;
+  return {
+    changed: didWork,
+    complete: skipped === 0 && migrated === Object.keys(plan.updates).length && removedMarkers === markers.length,
+  };
 }
