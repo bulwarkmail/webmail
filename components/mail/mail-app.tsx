@@ -1928,6 +1928,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const showListHeader = listHeader && !isMobile && !mvShell;
   const shouldHideViewerPane = !isMobile && !hasViewerContent && isFocusedMailLayout;
   const shouldHideHorizontalViewerPane = isHorizontalMailLayout && !hasViewerContent && !emptyPane;
+  // "Continue draft" is over the message, or over the list where that pane is hidden.
+  const readerHidden = isMobile ? (paneMobile ? activeView : mobileView) !== 'viewer' : shouldHideViewerPane || shouldHideHorizontalViewerPane;
   const continueDraftBanner = renderContinueDraftBanner({
     handleDiscardDraft, offerDraft, pendingDraft, revealComposer, setPendingDraft, showComposer, t, tComposeUx,
   });
@@ -2336,6 +2338,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               )}
             />
 
+            {readerHidden && continueDraftBanner}
+
             {showListHeader && (
               <ListHeader
                 name={currentMailboxName}
@@ -2491,7 +2495,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 Pro tab (see the effect below), so we never render it inline. */}
             {(showComposer && !isEmbedded && !floatingComposer && !mvInlineReply && !dockedReply) ? composerNode : (
             <>
-            {continueDraftBanner}
+            {!readerHidden && continueDraftBanner}
             {/* Mobile Conversation View - shown when thread is selected on mobile */}
             {isMobile && !conversationThread && deepLinkPane === 'thread' ? (
               // A linked conversation on a phone, still loading: the shape the

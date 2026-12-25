@@ -408,6 +408,23 @@ describe('text waiting under Continue draft', () => {
     expect(within(await bar()).getByText('Of nobody else')).toBeInTheDocument();
     expect(takeRescuedDraft()).toMatchObject({ subject: 'Of the other account' });
   });
+
+  it.each([
+    ['full width', { interfaceLayout: 'mountain-view' }, 1200, 'list'],
+    ['focused list', { interfaceLayout: 'default', mailLayout: 'focus' }, 1200, 'list'],
+    ['on a phone', { interfaceLayout: 'default' }, 500, 'list'],
+    ['beside the list', { interfaceLayout: 'default', mailLayout: 'split' }, 1200, 'reader'],
+  ])('shows where the user is: %s', async (_name, settings, width, pane) => {
+    useSettingsStore.setState(settings as never);
+    useUIStore.setState({ activeView: 'list' });
+    viewportWidth = width;
+    render(<MailApp />);
+    waiting('First');
+    const reader = document.querySelector('[data-pane="reader"]')!;
+    expect(reader.contains(await bar())).toBe(pane === 'reader');
+    await goOn();
+    await waitFor(() => expect(subject()).toHaveValue('First'), { timeout: 5000 });
+  });
 });
 
 it('preserves current-session edits when a recovered phone composer deliberately returns to Pro', async () => {
