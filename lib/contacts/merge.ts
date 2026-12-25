@@ -237,7 +237,8 @@ export function memberKeys(card: ContactCard): string[] {
   return [...keys];
 }
 
-const bareUid = (key: string) => (key.startsWith('urn:uuid:') ? key.slice(9) : key);
+/** A member key without the `urn:uuid:` some clients put in front of a uid. */
+export const bareUid = (key: string) => (key.startsWith('urn:uuid:') ? key.slice(9) : key);
 
 /**
  * A group's member keys name cards of its own account and login. Cards of

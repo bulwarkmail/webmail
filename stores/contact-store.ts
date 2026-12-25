@@ -26,7 +26,7 @@ import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@/lib/jmap/partial-accounts';
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
-import { membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -1276,29 +1276,12 @@ export const useContactStore = create<ContactStore>()(
         const newMembers = { ...group.members };
         const removed: string[] = [];
         memberIds.forEach(id => {
-          // Try direct id match first
-          if (newMembers[id] !== undefined) {
-            delete newMembers[id];
-            removed.push(id);
-            return;
-          }
-          // Try uid-based match
           const contact = contacts.find(c => c.id === id);
-          if (contact?.uid && newMembers[contact.uid] !== undefined) {
-            delete newMembers[contact.uid];
-            removed.push(id);
-          } else {
-            // Try stripping urn:uuid: prefix matching
-            for (const key of Object.keys(newMembers)) {
-              const bareKey = key.startsWith('urn:uuid:') ? key.slice(9) : key;
-              const bareUid = contact?.uid?.startsWith('urn:uuid:') ? contact.uid.slice(9) : contact?.uid;
-              if (bareKey === id || bareKey === bareUid) {
-                delete newMembers[key];
-                removed.push(id);
-                break;
-              }
-            }
-          }
+          const keys = new Set([id, ...(contact ? memberKeys(contact) : [])].map(bareUid));
+          const listed = Object.keys(newMembers).filter(key => keys.has(bareUid(key)));
+          if (listed.length === 0) return;
+          listed.forEach(key => { delete newMembers[key]; });
+          removed.push(id);
         });
 
         await saveGroupMembers(client, group, newMembers, [], removed);
