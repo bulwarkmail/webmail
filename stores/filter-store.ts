@@ -137,6 +137,54 @@ export function assertFiltersLoaded(client: IJMAPClient): void {
   throw new FiltersNotLoadedError({ stillReading: isLoading });
 }
 
+/** How long a change waits for a running read of the filters. */
+const READ_WAIT_MS = 10_000;
+
+/**
+ * Waits for a running read of the filters on screen, so that a change can be
+ * made to what it brings: null when they are loaded and nothing has to wait.
+ * Throws or rejects with FiltersNotLoadedError when no read is running, it
+ * fails, takes too long, or another account comes on screen.
+ */
+export function filtersReady(client: IJMAPClient): Promise<void> | null {
+  const isLoaded = () => {
+    try {
+      assertFiltersLoaded(client);
+      return true;
+    } catch (error) {
+      if (error instanceof FiltersNotLoadedError && error.stillReading) return false;
+      throw error;
+    }
+  };
+  if (isLoaded()) return null;
+  const isOnScreen = watchFilters();
+  return new Promise((resolve, reject) => {
+    const end = (settle: () => void) => {
+      clearTimeout(timer);
+      unsubscribe();
+      settle();
+    };
+    const timer = setTimeout(() => end(() => reject(new FiltersNotLoadedError({ stillReading: true }))), READ_WAIT_MS);
+    const unsubscribe = useFilterStore.subscribe(() => {
+      try {
+        if (!isOnScreen()) throw new FiltersNotLoadedError();
+        if (isLoaded()) end(resolve);
+      } catch (error) {
+        end(() => reject(error));
+      }
+    });
+  });
+}
+
+/**
+ * Whether no read of the filters began since this was called. After a save
+ * that failed, only then is the change still in the store to be taken back.
+ */
+export function watchFilterReads(): () => boolean {
+  const generation = fetchGeneration;
+  return () => generation === fetchGeneration;
+}
+
 /** What the filter view holds for a parsed script, on load and after a raw save. */
 function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive: boolean) {
   if (result.isOpaque) {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { useFilterStore } from '../filter-store';
+import { filtersReady, useFilterStore } from '../filter-store';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -908,5 +908,31 @@ describe('a save when the filters were not read', () => {
 
     await vi.waitFor(() => expect(store().isLoading).toBe(false));
     expect(store().rules.map((r) => r.name)).toEqual(['Receipts', 'News']);
+  });
+  it('waits for a running read, ten seconds at most, and not for one of another account', async () => {
+    const server = account();
+    await store().fetchFilters(server.client, 'a');
+    expect(filtersReady(server.client)).toBeNull();
+
+    const letGo = holdDownload(server, SCRIPT);
+    const reading = store().fetchFilters(server.client, 'a');
+    const waited = filtersReady(server.client);
+    await vi.waitFor(() => expect(server.client.getSieveScriptContent).toHaveBeenCalledTimes(2));
+    letGo();
+    await Promise.all([reading, waited]);
+
+    holdDownload(server, SCRIPT);
+    vi.useFakeTimers();
+    try {
+      void store().fetchFilters(server.client, 'a');
+      const tooLong = expect(filtersReady(server.client)).rejects.toMatchObject({ stillReading: true });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await tooLong;
+      const left = expect(filtersReady(server.client)).rejects.toBeInstanceOf(FiltersNotLoadedError);
+      useFilterStore.setState({ selectedAccountId: 'shared' });
+      await left;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

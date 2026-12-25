@@ -7,6 +7,9 @@ import { getBrowserTimeZone } from '@/lib/timezone';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useFilterStore } from '@/stores/filter-store';
+import { mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
+import { generateScript } from '@/lib/sieve/generator';
+import { parseScript } from '@/lib/sieve/parser';
 import { useSettingsStore } from '@/stores/settings-store';
 import { FilterSettings } from '../filter-settings';
 
@@ -250,5 +253,161 @@ describe('a rule saved while the filters are not read', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'fetch_error'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(updateSieveScript).not.toHaveBeenCalled();
+  });
+});
+
+describe('a change made while the filters are read again', () => {
+  const script = (...rules: FilterRule[]) => generateScript(rules, undefined, { extensions: CAPABILITIES.sieveExtensions });
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => rule({ id, name: `Rule ${id}` }));
+  let server: ReturnType<typeof mockStalwartAccount>;
+  const stored = () => parseScript(server.content()).rules.map((r) => r.name);
+
+  async function openPage() {
+    useSettingsStore.setState({ showAdvancedSettings: true });
+    server = mockStalwartAccount('primary', [{ name: 'filters', content: script(a, b), isActive: true }], CAPABILITIES.sieveExtensions);
+    useAuthStore.setState({ client: server.client });
+    useFilterStore.setState({ isSupported: true });
+    render(<FilterSettings />);
+    await screen.findByText('Rule a');
+  }
+
+  /** The read the server's push starts; it ends with the script the server has then. */
+  async function startRead(outcome: 'answer' | 'fail' = 'answer') {
+    let letGo = () => {};
+    const gate = new Promise<void>((resolve) => { letGo = resolve; });
+    const download = server.client.getSieveScriptContent.getMockImplementation()!;
+    server.client.getSieveScriptContent.mockImplementationOnce(async (...args) => {
+      await gate;
+      if (outcome === 'fail') throw new Error('offline');
+      return download(...args);
+    });
+    const calls = server.client.getSieveScriptContent.mock.calls.length;
+    act(() => { void useFilterStore.getState().fetchFilters(server.client, 'primary', { background: true }); });
+    await waitFor(() => expect(server.client.getSieveScriptContent.mock.calls.length).toBe(calls + 1));
+    return () => act(async () => letGo());
+  }
+
+  async function deleteRuleB() {
+    fireEvent.click(screen.getByText('Rule b'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('delete_rule'));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('filters_deleted', expect.anything()));
+    expect(stored()).toEqual(['Rule a']);
+    return () => act(async () => { toastSuccess.mock.calls[0][1].action.onClick(); });
+  }
+
+  function rename(from: string, to: string) {
+    fireEvent.click(screen.getByText(from));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('rule_name'), { target: { value: to } });
+    return () => fireEvent.click(dialog.getByText('save'));
+  }
+
+  it('takes Undo right after the deletion was saved', async () => {
+    await openPage();
+    const undo = await deleteRuleB();
+    const endRead = await startRead();
+    await undo();
+    await endRead();
+
+    await waitFor(() => expect(stored()).toEqual(['Rule a', 'Rule b']));
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('puts the rule back among those another device saved meanwhile', async () => {
+    await openPage();
+    const undo = await deleteRuleB();
+    server.put('filters', script(a, c));
+    const endRead = await startRead();
+    await undo();
+    await endRead();
+
+    await waitFor(() => expect(stored()).toEqual(['Rule a', 'Rule b', 'Rule c']));
+  });
+
+  it('says why Undo did not happen: the script is written by hand now, or cannot be read', async () => {
+    await openPage();
+    const undo = await deleteRuleB();
+    const byHand = '/* @metadata:begin\n{corrupt\n@metadata:end */';
+    server.put('filters', byHand);
+    const endRead = await startRead();
+    await undo();
+    await endRead();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'rule_undo_conflict'));
+    expect(server.content()).toBe(byHand);
+
+    const endFailing = await startRead('fail');
+    await undo();
+    await endFailing();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'fetch_error'));
+    expect(server.content()).toBe(byHand);
+  });
+
+  it('saves an edited rule from its dialog, once, next to rules from another device', async () => {
+    await openPage();
+    const save = rename('Rule b', 'Bills');
+    server.put('filters', script(a, b, c));
+    const endRead = await startRead();
+    save();
+    save();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await endRead();
+
+    await waitFor(() => expect(stored()).toEqual(['Rule a', 'Bills', 'Rule c']));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.client.updateSieveScript).toHaveBeenCalledTimes(1);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('drops the save when the dialog is closed before the read is done', async () => {
+    await openPage();
+    const save = rename('Rule b', 'Rule b');
+    const endRead = await startRead();
+    save();
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('cancel'));
+    await endRead();
+
+    await waitFor(() => expect(useFilterStore.getState().isLoading).toBe(false));
+    await act(async () => {});
+    expect(server.writes()).toBe(0);
+  });
+
+  it('leaves a rule another device edited or removed, and what was typed', async () => {
+    await openPage();
+    const save = rename('Rule b', 'Bills');
+    for (const elsewhere of [script(a, { ...b, name: 'Theirs' }), script(a)]) {
+      toastError.mockClear();
+      server.put('filters', elsewhere);
+      const endRead = await startRead();
+      save();
+      await endRead();
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'changed'));
+      expect(server.content()).toBe(elsewhere);
+      expect(screen.getByLabelText('rule_name')).toHaveValue('Bills');
+    }
+  });
+
+  it('saves the raw script over the one it was opened with, never over another', async () => {
+    await openPage();
+    const typed = `${script(a, b)}\n# mine\n`;
+    const saveTyped = () => {
+      fireEvent.change(screen.getByLabelText('script_content'), { target: { value: typed } });
+      fireEvent.click(within(screen.getByRole('dialog')).getByText('save'));
+    };
+    fireEvent.click(screen.getByTestId('filter-raw-editor'));
+    const elsewhere = script(a, b, c);
+    const opened = server.content();
+    server.put('filters', elsewhere);
+    let endRead = await startRead();
+    saveTyped();
+    await endRead();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'changed'));
+    expect(server.content()).toBe(elsewhere);
+    expect(screen.getByLabelText('script_content')).toHaveValue(typed);
+
+    server.put('filters', opened);
+    endRead = await startRead();
+    saveTyped();
+    await endRead();
+    await waitFor(() => expect(server.content()).toBe(typed));
   });
 });
