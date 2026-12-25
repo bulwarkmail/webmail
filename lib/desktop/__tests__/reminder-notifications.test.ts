@@ -122,6 +122,13 @@ describe('what a reminder says', () => {
     expect(hidden.actions).toHaveLength(4);
   });
 
+  it('keeps the host of the meeting off as well', async () => {
+    policy.pushWithoutContent = true;
+    const hidden = await buildReminderNotification(ACCOUNT, alert({ joinUrl: 'https://calls.example.org/x', joinHost: 'calls.example.org' }), labels, false);
+    expect(hidden.actions![0]).toEqual({ id: 'join', label: 'Join' });
+    expect(JSON.stringify(hidden)).not.toContain('calls.example.org');
+  });
+
   it('gets a new id when it comes back from a snooze, since main drops a repeat', async () => {
     const first = await buildReminderNotification(ACCOUNT, alert(), labels, false);
     const back = await buildReminderNotification(ACCOUNT, alert({ snoozedUntil: FIRE + 5 * MIN }), labels, false);
