@@ -2291,6 +2291,16 @@
         "delay_5s": "5초 후",
         "never": "표시하지 않음"
       },
+      "return_to_list_after_action": {
+        "label": "삭제, 보관, 이동 또는 읽지 않음으로 표시 후 목록으로 돌아가기"
+      },
+      "after_action": {
+        "label": "삭제, 보관, 이동 또는 읽지 않음으로 표시 후",
+        "automatic": "자동",
+        "automatic_description": "목록이 계속 표시되면 다음 메시지를 열고, 그렇지 않으면 목록으로 돌아갑니다.",
+        "list": "목록으로 돌아가기",
+        "next": "다음 메시지 열기"
+      },
       "delete_action": {
         "label": "삭제 동작",
         "description": "메일을 삭제할 때의 동작을 선택해 주세요",
@@ -2579,10 +2589,6 @@
         "description": "목록에서 메시지를 두 번 클릭했을 때의 동작이에요.",
         "reading_pane": "읽기 창에서 열기",
         "new_window": "새 창에서 열기"
-      },
-      "return_to_list_after_action": {
-        "label": "삭제, 보관, 이동 또는 읽지 않음으로 표시 후 목록으로 돌아가기",
-        "description": "열려 있는 메시지를 삭제하거나 보관하거나 이동하거나 스팸으로 신고하거나 읽지 않음으로 표시한 후 다음 메시지를 열지 않고 메시지 목록으로 돌아갑니다."
       },
       "swipe_right_action": {
         "label": "오른쪽으로 스와이프 동작 (모바일)",
@@ -4527,8 +4533,7 @@
     "collapse_named": "대화 접기: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {이전 메시지 #개 보기}}",
-    "return_to_list_follows_layout": "변경하기 전까지는 레이아웃을 따릅니다. 목록과 메시지가 나란히 있으면 꺼지고, 그 밖에는 켜집니다."
+    "show_older": "{count, plural, other {이전 메시지 #개 보기}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "폴더 위에 계정 전환기를 표시합니다. 끄면 내비게이션 바의 아바타로 계정을 전환합니다."

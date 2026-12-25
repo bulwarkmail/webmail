@@ -2293,6 +2293,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Návrat do seznamu po smazání, archivaci, přesunutí nebo označení jako nepřečtené"
+      },
+      "after_action": {
+        "label": "Po smazání, archivaci, přesunutí nebo označení jako nepřečtené",
+        "automatic": "Automaticky",
+        "automatic_description": "Další zpráva, když seznam zůstává viditelný, jinak návrat do seznamu.",
+        "list": "Vrátit se do seznamu",
+        "next": "Otevřít další zprávu"
+      },
       "delete_action": {
         "label": "Akce odstranění",
         "description": "Co se má stát po odstranění e-mailu",
@@ -2581,10 +2591,6 @@
         "description": "Co udělá dvojklik na zprávu v seznamu.",
         "reading_pane": "Otevřít v podokně čtení",
         "new_window": "Otevřít v novém okně"
-      },
-      "return_to_list_after_action": {
-        "label": "Návrat do seznamu po smazání, archivaci, přesunutí nebo označení jako nepřečtené",
-        "description": "Po smazání, archivaci, přesunutí, nahlášení jako spam nebo označení otevřené zprávy jako nepřečtené se vrátit do seznamu zpráv místo otevření následující zprávy."
       },
       "swipe_right_action": {
         "label": "Akce při přejetí doprava (mobil)",
@@ -4529,8 +4535,7 @@
     "collapse_named": "Sbalit konverzaci: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobrazit # starší zprávu} few {Zobrazit # starší zprávy} many {Zobrazit # starší zprávy} other {Zobrazit # starších zpráv}}",
-    "return_to_list_follows_layout": "Dokud to nezměníte, řídí se to rozvržením: vypnuto, když jsou seznam a zpráva vedle sebe, jinak zapnuto."
+    "show_older": "{count, plural, one {Zobrazit # starší zprávu} few {Zobrazit # starší zprávy} many {Zobrazit # starší zprávy} other {Zobrazit # starších zpráv}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí přepínač účtů nad složkami. Po vypnutí přepínáte účty avatarem v navigačním panelu."

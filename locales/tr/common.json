@@ -2294,6 +2294,16 @@
         "delay_5s": "5 saniye sonra",
         "never": "Hiçbir zaman"
       },
+      "return_to_list_after_action": {
+        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra listeye dön"
+      },
+      "after_action": {
+        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra",
+        "automatic": "Otomatik",
+        "automatic_description": "Liste görünür kalıyorsa sonraki ileti, değilse listeye dön.",
+        "list": "Listeye dön",
+        "next": "Sonraki iletiyi aç"
+      },
       "delete_action": {
         "label": "Silme İşlemi",
         "description": "Bir e-postayı sildiğinizde ne olacağı",
@@ -2582,10 +2592,6 @@
         "description": "Listedeki bir iletiye çift tıklamanın ne yapacağı.",
         "reading_pane": "Okuma bölmesinde aç",
         "new_window": "Yeni pencerede aç"
-      },
-      "return_to_list_after_action": {
-        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra listeye dön",
-        "description": "Açık iletiyi sildikten, arşivledikten, taşıdıktan, spam olarak bildirdikten veya okunmadı olarak işaretledikten sonra, sonraki iletiyi açmak yerine ileti listesine dön."
       },
       "swipe_right_action": {
         "label": "Sağa kaydırma eylemi (mobil)",
@@ -4530,8 +4536,7 @@
     "collapse_named": "Konuşmayı daralt: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# eski iletiyi göster} other {# eski iletiyi göster}}",
-    "return_to_list_follows_layout": "Siz değiştirene kadar bu ayar düzene göre belirlenir: liste ve ileti yan yanaysa kapalı, değilse açık."
+    "show_older": "{count, plural, one {# eski iletiyi göster} other {# eski iletiyi göster}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Hesap değiştiriciyi klasörlerin üstünde gösterir. Kapatırsanız hesabı gezinme çubuğundaki avatarınızla değiştirirsiniz."

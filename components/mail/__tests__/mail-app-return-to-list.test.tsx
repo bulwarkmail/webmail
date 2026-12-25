@@ -11,6 +11,9 @@ import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { emailKeyFor } from '@/lib/thread-utils';
+import { usePhishingReportStore } from '@/stores/phishing-report-store';
+import { useRegisteredCommandGroups } from '@/lib/command-registry';
 
 // Settings > "Return to list after delete, archive or mark unread": taking
 // the open message out of the folder goes back to the list, in Mountain View
@@ -25,10 +28,12 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
 type ViewerProps = {
   onArchive?: () => void; onDelete?: () => void; onMoveToMailbox?: (mailboxId: string) => void;
   onMarkAsSpam?: () => void; onUndoSpam?: () => void; onRemoveFromFolder?: () => void;
+  onMarkAsRead?: (emailId: string, read: boolean) => void; email?: { id: string } | null;
 };
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onArchive, onDelete, onMoveToMailbox, onMarkAsSpam, onUndoSpam, onRemoveFromFolder }: ViewerProps) => (
+  EmailViewer: ({ onArchive, onDelete, onMoveToMailbox, onMarkAsSpam, onUndoSpam, onRemoveFromFolder, onMarkAsRead, email }: ViewerProps) => (
     <>
+      <button onClick={() => { if (email) onMarkAsRead?.(email.id, false); }}>stub mark unread</button>
       <button onClick={() => onArchive?.()}>stub archive</button>
       <button onClick={() => onDelete?.()}>stub delete</button>
       <button onClick={() => onMoveToMailbox?.('work')}>stub move</button>
@@ -38,7 +43,7 @@ vi.mock('@/components/email/email-viewer', () => ({
     </>
   ),
 }));
-vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
+vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => <div>stub composer</div> }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
@@ -122,7 +127,7 @@ beforeEach(() => {
   useSettingsStore.setState({
     enableUnifiedMailbox: false, interfaceLayout: 'default', mailLayout: 'focus', archiveMode: 'single',
     deleteAction: 'trash', returnToListAfterAction: true, confirmArchive: false, confirmDelete: false,
-    singleKeyShortcuts: true,
+    singleKeyShortcuts: true, explicitSettings: [],
   } as never);
   // The reader's own body fetch (rethrow) gets the message it has open; other callers get nothing, as before.
   fetchEmailContent = vi.fn(async (_client: unknown, id: string, _owner?: string, options?: { rethrow?: boolean }) => { if (!options?.rethrow) return undefined; const { emails, selectedEmail } = useEmailStore.getState(); const known = emails.find((e) => e.id === id) ?? (selectedEmail?.id === id ? selectedEmail : undefined); return known ? { ...known, bodyValues: {} } : null; });
@@ -401,5 +406,179 @@ describe('The e shortcut in Mountain View', () => {
     await waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'm3']));
     expect(selectedId()).toBeNull();
     expect(opened).not.toContain('m2');
+  });
+});
+
+describe('Mark unread on the open message', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ interfaceLayout: 'default', mailLayout: 'split', explicitSettings: [], keySet: 'bulwark' } as never);
+    useEmailStore.setState({ listRows: null } as never);
+  });
+
+  const markUnread = async () => {
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub mark unread', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalledWith('m1', false, undefined));
+  };
+  const keptUnread = () => expect(useEmailStore.getState().emails.find((e) => e.id === 'm1')?.keywords?.$seen).toBeFalsy();
+
+  it('opens the next message and keeps the unread one in the list beside the reading pane', async () => {
+    await markUnread();
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+    keptUnread();
+  });
+
+  it('opens the next message after Open the next message was picked', async () => {
+    useSettingsStore.setState({ mailLayout: 'focus', returnToListAfterAction: false, explicitSettings: ['returnToListAfterAction'] } as never);
+    await markUnread();
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+    keptUnread();
+  });
+
+  it('opens the one above when it was the last message', async () => {
+    const rows = inbox();
+    useEmailStore.setState({ selectedEmail: rows[2] } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub mark unread', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalledWith('m3', false, undefined));
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+  });
+
+  it('opens the next message after the u shortcut', async () => {
+    render(<MailApp />);
+    await screen.findByText('stub mark unread', {}, { timeout: 5000 });
+    act(() => { fireEvent.keyDown(window, { key: 'u' }); });
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalledWith('m1', false, undefined));
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+    keptUnread();
+  });
+
+  it('stays on the message after the toggle-read key, so a second press turns it back', async () => {
+    useSettingsStore.setState({ keySet: 'thunderbird', returnToListAfterAction: false, explicitSettings: ['returnToListAfterAction'] } as never);
+    render(<MailApp />);
+    await screen.findByText('stub mark unread', {}, { timeout: 5000 });
+    act(() => { fireEvent.keyDown(window, { key: 'm' }); });
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalledWith('m1', false, undefined));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(selectedId()).toBe('m1');
+    keptUnread();
+  });
+
+  it('stays on a message opened while the server was still answering', async () => {
+    let answer: () => void = () => {};
+    client.markAsRead = vi.fn(() => new Promise<void>((resolve) => { answer = resolve; }));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub mark unread', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalled());
+    act(() => { useEmailStore.setState({ selectedEmail: useEmailStore.getState().emails[2] } as never); });
+    await act(async () => { answer(); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(selectedId()).toBe('m3');
+    expect(opened).not.toContain('m2');
+  });
+
+  it('unchecks the message it leaves, so the next one shows', async () => {
+    useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(inbox()[0])]) } as never);
+    await markUnread();
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+  });
+
+  it('opens the next message after Mark unread from the command palette', async () => {
+    let groups: ReturnType<typeof useRegisteredCommandGroups> = [];
+    function Palette() {
+      groups = useRegisteredCommandGroups();
+      return null;
+    }
+    render(<><MailApp /><Palette /></>);
+    await screen.findByText('stub mark unread', {}, { timeout: 5000 });
+    const command = groups.flatMap((group) => group.commands).find((c) => c.id === 'mark-unread');
+    expect(command).toBeDefined();
+    act(() => { command!.run(); });
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalledWith('m1', false, undefined));
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+    keptUnread();
+  });
+
+  it('goes back to the list after the u shortcut once the window narrowed to one pane', async () => {
+    render(<MailApp />);
+    await screen.findByText('stub mark unread', {}, { timeout: 5000 });
+    act(() => { useSettingsStore.setState({ mailLayout: 'focus' } as never); });
+    act(() => { fireEvent.keyDown(window, { key: 'u' }); });
+    await waitFor(() => expect(client.markAsRead).toHaveBeenCalledWith('m1', false, undefined));
+    await waitFor(() => expect(selectedId()).toBeNull());
+    expect(opened).not.toContain('m2');
+  });
+
+  it('unchecks every message of the conversation it leaves, so the next one shows', async () => {
+    const rows = [row('m1', 30), row('m1b', 25), row('m2', 20), row('m3', 10)];
+    const [m1, m1b] = rows;
+    useEmailStore.setState({
+      emails: rows, selectedEmail: m1,
+      listRows: [
+        { key: emailKeyFor(m1), members: [emailKeyFor(m1), emailKeyFor(m1b)] },
+        { key: emailKeyFor(rows[2]), members: [emailKeyFor(rows[2])] },
+        { key: emailKeyFor(rows[3]), members: [emailKeyFor(rows[3])] },
+      ],
+      selectedEmailKeys: new Set([emailKeyFor(m1), emailKeyFor(m1b)]),
+    } as never);
+    await markUnread();
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+  });
+
+  it('goes back to the list after Go back to the list was picked', async () => {
+    useSettingsStore.setState({ returnToListAfterAction: true, explicitSettings: ['returnToListAfterAction'] } as never);
+    await markUnread();
+    await waitFor(() => expect(selectedId()).toBeNull());
+    expect(opened).not.toContain('m2');
+  });
+});
+
+describe('Report phishing on the open message', () => {
+  beforeEach(() => usePhishingReportStore.setState({ reported: {} }));
+
+  const report = async () => {
+    render(<MailApp />);
+    await screen.findByText('stub archive', {}, { timeout: 5000 });
+    const open = useEmailStore.getState().selectedEmail!;
+    await act(async () => {
+      usePhishingReportStore.getState().markReported([emailKeyFor(open)], true);
+      await useEmailStore.getState().markAsSpam(client as never, open.id, emailKeyFor(open), { keywords: ['$phishing'], markRead: true });
+    });
+    await waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'm3']));
+  };
+
+  it('goes back to the list after Go back to the list was picked', async () => {
+    useSettingsStore.setState({ mailLayout: 'split', returnToListAfterAction: true, explicitSettings: ['returnToListAfterAction'] } as never);
+    await report();
+    expect(selectedId()).toBeNull();
+    expect(opened).not.toContain('m2');
+  });
+
+  it('goes back to the list on a layout without the list beside it while untouched', async () => {
+    await report();
+    expect(selectedId()).toBeNull();
+    expect(opened).not.toContain('m2');
+  });
+
+  it('opens the next message after Open the next message was picked', async () => {
+    useSettingsStore.setState({ returnToListAfterAction: false, explicitSettings: ['returnToListAfterAction'] } as never);
+    await report();
+    await waitFor(() => expect(selectedId()).toBe('m2'));
+  });
+  it.each([['Go back to the list', true], ['Open the next message', false]])('leaves a message being written alone when the message behind it is reported, with %s', async (_name, value) => {
+    useSettingsStore.setState({ mailLayout: 'split', showConversationInReader: true, returnToListAfterAction: value, explicitSettings: ['returnToListAfterAction'] } as never);
+    render(<MailApp />);
+    await screen.findByText('stub archive', {}, { timeout: 5000 });
+    act(() => { fireEvent.keyDown(window, { key: 'c' }); });
+    await screen.findByText('stub composer');
+    const open = useEmailStore.getState().selectedEmail!;
+    await act(async () => {
+      usePhishingReportStore.getState().markReported([emailKeyFor(open)], true);
+      await useEmailStore.getState().markAsSpam(client as never, open.id, emailKeyFor(open), { keywords: ['$phishing'], markRead: true });
+    });
+    await waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'm3']));
+    expect(screen.getByText('stub composer')).toBeInTheDocument();
   });
 });

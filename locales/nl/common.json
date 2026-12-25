@@ -2293,6 +2293,16 @@
         "delay_5s": "Na 5 seconden",
         "never": "Nooit"
       },
+      "return_to_list_after_action": {
+        "label": "Terug naar lijst na verwijderen, archiveren, verplaatsen of markeren als ongelezen"
+      },
+      "after_action": {
+        "label": "Na verwijderen, archiveren, verplaatsen of markeren als ongelezen",
+        "automatic": "Automatisch",
+        "automatic_description": "Volgende bericht wanneer de lijst zichtbaar blijft, anders terug naar de lijst.",
+        "list": "Terug naar de lijst",
+        "next": "Volgende bericht openen"
+      },
       "delete_action": {
         "label": "Verwijderactie",
         "description": "Wat er gebeurt wanneer je een e-mail verwijdert",
@@ -2581,10 +2591,6 @@
         "description": "Wat dubbelklikken op een bericht in de lijst doet.",
         "reading_pane": "Openen in het leesvenster",
         "new_window": "Openen in een nieuw venster"
-      },
-      "return_to_list_after_action": {
-        "label": "Terug naar lijst na verwijderen, archiveren, verplaatsen of markeren als ongelezen",
-        "description": "Na het verwijderen, archiveren, verplaatsen, als spam melden of als ongelezen markeren van het geopende bericht terugkeren naar de berichtenlijst in plaats van het volgende bericht te openen."
       },
       "swipe_right_action": {
         "label": "Actie bij naar rechts vegen (mobiel)",
@@ -4529,8 +4535,7 @@
     "collapse_named": "Gesprek inklappen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# ouder bericht tonen} other {# oudere berichten tonen}}",
-    "return_to_list_follows_layout": "Zolang je het niet wijzigt, volgt dit de indeling: uit als de lijst en het bericht naast elkaar staan, anders aan."
+    "show_older": "{count, plural, one {# ouder bericht tonen} other {# oudere berichten tonen}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Toont de accountwisselaar boven de mappen. Zet dit uit om van account te wisselen met je avatar in de navigatiebalk."

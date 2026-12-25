@@ -2296,6 +2296,16 @@
         "delay_5s": "Após 5 segundos",
         "never": "Nunca"
       },
+      "return_to_list_after_action": {
+        "label": "Voltar à lista após excluir, arquivar, mover ou marcar como não lida"
+      },
+      "after_action": {
+        "label": "Após excluir, arquivar, mover ou marcar como não lida",
+        "automatic": "Automático",
+        "automatic_description": "Próxima mensagem quando a lista permanece visível; caso contrário, voltar à lista.",
+        "list": "Voltar à lista",
+        "next": "Abrir a próxima mensagem"
+      },
       "delete_action": {
         "label": "Ação de exclusão",
         "description": "O que acontece quando você exclui um e-mail",
@@ -2584,10 +2594,6 @@
         "description": "O que um clique duplo em uma mensagem da lista faz.",
         "reading_pane": "Abrir no painel de leitura",
         "new_window": "Abrir em uma nova janela"
-      },
-      "return_to_list_after_action": {
-        "label": "Voltar à lista após excluir, arquivar, mover ou marcar como não lida",
-        "description": "Depois de excluir, arquivar, mover, denunciar como spam ou marcar como não lida a mensagem aberta, voltar à lista de mensagens em vez de abrir a próxima mensagem."
       },
       "swipe_right_action": {
         "label": "Ação ao deslizar para a direita (celular)",
@@ -4532,8 +4538,7 @@
     "collapse_named": "Recolher conversa: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostrar # mensagem anterior} other {Mostrar # mensagens anteriores}}",
-    "return_to_list_follows_layout": "Enquanto você não alterar, isso segue o layout: desativado quando a lista e a mensagem estão lado a lado, ativado nos outros casos."
+    "show_older": "{count, plural, one {Mostrar # mensagem anterior} other {Mostrar # mensagens anteriores}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra o seletor de contas acima das pastas. Desative para alternar entre contas pelo seu avatar na barra de navegação."

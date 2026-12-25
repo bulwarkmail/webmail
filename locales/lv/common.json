@@ -2292,6 +2292,16 @@
         "delay_5s": "Pēc 5 sekundēm",
         "never": "Nekad"
       },
+      "return_to_list_after_action": {
+        "label": "Atgriezties sarakstā pēc dzēšanas, arhivēšanas, pārvietošanas vai atzīmēšanas kā nelasītu"
+      },
+      "after_action": {
+        "label": "Pēc dzēšanas, arhivēšanas, pārvietošanas vai atzīmēšanas kā nelasītu",
+        "automatic": "Automātiski",
+        "automatic_description": "Nākamais ziņojums, ja saraksts paliek redzams, citādi atgriezties sarakstā.",
+        "list": "Atgriezties sarakstā",
+        "next": "Atvērt nākamo ziņojumu"
+      },
       "delete_action": {
         "label": "Darbība dzēšot",
         "description": "Kas notiek, izdzēšot vēstuli",
@@ -2580,10 +2590,6 @@
         "description": "Ko dara dubultklikšķis uz vēstules sarakstā.",
         "reading_pane": "Atvērt lasīšanas rūtī",
         "new_window": "Atvērt jaunā logā"
-      },
-      "return_to_list_after_action": {
-        "label": "Atgriezties sarakstā pēc dzēšanas, arhivēšanas, pārvietošanas vai atzīmēšanas kā nelasītu",
-        "description": "Pēc atvērtā ziņojuma dzēšanas, arhivēšanas, pārvietošanas, atzīmēšanas kā mēstules vai atzīmēšanas kā nelasīta atgriezieties ziņojumu sarakstā, nevis atveriet nākamo ziņojumu."
       },
       "swipe_right_action": {
         "label": "Darbība, velkot pa labi (mobilajā ierīcē)",
@@ -4528,8 +4534,7 @@
     "collapse_named": "Sairt sarunu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, zero {Rādīt # vecākas ziņas} one {Rādīt # vecāku ziņu} other {Rādīt # vecākas ziņas}}",
-    "return_to_list_follows_layout": "Kamēr to nemaināt, tas seko izkārtojumam: izslēgts, ja saraksts un ziņa ir blakus, citādi ieslēgts."
+    "show_older": "{count, plural, zero {Rādīt # vecākas ziņas} one {Rādīt # vecāku ziņu} other {Rādīt # vecākas ziņas}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Rāda kontu pārslēdzēju virs mapēm. Izslēdziet, lai kontu pārslēgtu ar savu avataru navigācijas joslā."

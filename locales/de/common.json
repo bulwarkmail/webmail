@@ -2584,8 +2584,14 @@
         "new_window": "In neuem Fenster öffnen"
       },
       "return_to_list_after_action": {
-        "label": "Nach Löschen, Archivieren, Verschieben oder Ungelesen-Markieren zur Liste zurückkehren",
-        "description": "Nach dem Löschen, Archivieren, Verschieben, Als-Spam-Melden oder Als-ungelesen-Markieren der geöffneten E-Mail zurück zur Liste, statt die nächste E-Mail zu öffnen."
+        "label": "Nach Löschen, Archivieren, Verschieben oder Ungelesen-Markieren zur Liste zurückkehren"
+      },
+      "after_action": {
+        "label": "Nach Löschen, Archivieren, Verschieben oder Ungelesen-Markieren",
+        "automatic": "Automatisch",
+        "automatic_description": "Nächste Nachricht, wenn die Liste sichtbar bleibt, sonst zurück zur Liste.",
+        "list": "Zur Liste zurückkehren",
+        "next": "Nächste Nachricht öffnen"
       },
       "swipe_right_action": {
         "label": "Aktion beim Wischen nach rechts (mobil)",
@@ -4530,8 +4536,7 @@
     "collapse_named": "Konversation zuklappen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# ältere Nachricht anzeigen} other {# ältere Nachrichten anzeigen}}",
-    "return_to_list_follows_layout": "Solange Sie es nicht ändern, richtet sich das nach dem Layout: aus, wenn Liste und Nachricht nebeneinander stehen, sonst an."
+    "show_older": "{count, plural, one {# ältere Nachricht anzeigen} other {# ältere Nachrichten anzeigen}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zeigt den Kontoumschalter über den Ordnern. Ausgeschaltet wechseln Sie das Konto über Ihr Bild in der Navigationsleiste."

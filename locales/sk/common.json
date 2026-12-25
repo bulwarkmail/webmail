@@ -2295,6 +2295,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané"
+      },
+      "after_action": {
+        "label": "Po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
+        "automatic": "Automaticky",
+        "automatic_description": "Ďalšia správa, keď zoznam zostáva viditeľný, inak návrat na zoznam.",
+        "list": "Vrátiť sa na zoznam",
+        "next": "Otvoriť ďalšiu správu"
+      },
       "delete_action": {
         "label": "Akcia odstránenia",
         "description": "Čo sa stane po odstránení e-mailu",
@@ -2583,10 +2593,6 @@
         "description": "Čo urobí dvojklik na správu v zozname.",
         "reading_pane": "Otvoriť na table čítania",
         "new_window": "Otvoriť v novom okne"
-      },
-      "return_to_list_after_action": {
-        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
-        "description": "Po odstránení, archivovaní, presunutí, nahlásení ako spam alebo označení otvorenej správy ako neprečítanej sa vrátiť na zoznam správ."
       },
       "swipe_right_action": {
         "label": "Akcia pri potiahnutí doprava (mobil)",
@@ -4528,8 +4534,7 @@
     "collapse_named": "Zbaliť konverzáciu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}",
-    "return_to_list_follows_layout": "Kým to nezmeníte, riadi sa to rozložením: vypnuté, keď sú zoznam a správa vedľa seba, inak zapnuté."
+    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí prepínač účtov nad priečinkami. Po vypnutí prepínate účty avatarom na navigačnej lište."

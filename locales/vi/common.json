@@ -2298,6 +2298,16 @@
         "delay_5s": "Sau 5 giây",
         "never": "Không bao giờ"
       },
+      "return_to_list_after_action": {
+        "label": "Quay lại danh sách sau khi xóa hoặc đánh dấu chưa đọc"
+      },
+      "after_action": {
+        "label": "Sau khi xóa, lưu trữ, di chuyển hoặc đánh dấu chưa đọc",
+        "automatic": "Tự động",
+        "automatic_description": "Mở thư tiếp theo khi danh sách vẫn hiển thị, ngược lại quay lại danh sách.",
+        "list": "Quay lại danh sách",
+        "next": "Mở thư tiếp theo"
+      },
       "delete_action": {
         "label": "Thao tác xóa",
         "description": "Điều gì xảy ra khi bạn xóa thư",
@@ -2586,10 +2596,6 @@
         "description": "Điều xảy ra khi nhấp đúp vào một thư trong danh sách.",
         "reading_pane": "Mở trong ngăn đọc",
         "new_window": "Mở trong cửa sổ mới"
-      },
-      "return_to_list_after_action": {
-        "label": "Quay lại danh sách sau khi xóa hoặc đánh dấu chưa đọc",
-        "description": "Sau khi xóa thư đang mở hoặc đánh dấu thư là chưa đọc, quay lại danh sách thư thay vì mở thư tiếp theo."
       },
       "swipe_right_action": {
         "label": "Thao tác vuốt sang phải (di động)",
@@ -4531,8 +4537,7 @@
     "collapse_named": "Thu gọn cuộc trò chuyện: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {Hiện # thư cũ hơn}}",
-    "return_to_list_follows_layout": "Cho đến khi bạn thay đổi, cài đặt này theo bố cục: tắt khi danh sách và thư nằm cạnh nhau, bật trong các trường hợp khác."
+    "show_older": "{count, plural, other {Hiện # thư cũ hơn}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Hiển thị bộ chuyển tài khoản phía trên các thư mục. Tắt để chuyển tài khoản bằng ảnh đại diện trên thanh điều hướng."

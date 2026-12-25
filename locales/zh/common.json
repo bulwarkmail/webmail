@@ -2292,6 +2292,16 @@
         "delay_5s": "5 秒后",
         "never": "从不"
       },
+      "return_to_list_after_action": {
+        "label": "删除、归档、移动或标记为未读后返回列表"
+      },
+      "after_action": {
+        "label": "删除、归档、移动或标记为未读后",
+        "automatic": "自动",
+        "automatic_description": "列表保持可见时打开下一封邮件，否则返回列表。",
+        "list": "返回列表",
+        "next": "打开下一封邮件"
+      },
       "delete_action": {
         "label": "删除操作",
         "description": "删除邮件后的行为",
@@ -2580,10 +2590,6 @@
         "description": "在列表中双击邮件时的操作。",
         "reading_pane": "在阅读窗格中打开",
         "new_window": "在新窗口中打开"
-      },
-      "return_to_list_after_action": {
-        "label": "删除、归档、移动或标记为未读后返回列表",
-        "description": "删除、归档、移动打开的邮件、举报为垃圾邮件或将其标记为未读后，返回邮件列表而不是打开下一封邮件。"
       },
       "swipe_right_action": {
         "label": "右滑操作（移动端）",
@@ -4528,8 +4534,7 @@
     "collapse_named": "折叠会话: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {显示 # 封较早的邮件}}",
-    "return_to_list_follows_layout": "在你更改之前，此项随布局而定：列表和邮件并排显示时关闭，其他情况下开启。"
+    "show_older": "{count, plural, other {显示 # 封较早的邮件}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "在文件夹上方显示账户切换器。关闭后，用导航栏上的头像切换账户。"

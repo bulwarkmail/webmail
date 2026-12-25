@@ -2296,6 +2296,16 @@
         "delay_5s": "Després de 5 segons",
         "never": "Mai"
       },
+      "return_to_list_after_action": {
+        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit"
+      },
+      "after_action": {
+        "label": "Després de suprimir, arxivar, moure o marcar com a no llegit",
+        "automatic": "Automàtic",
+        "automatic_description": "Missatge següent quan la llista continua visible; en cas contrari, torna a la llista.",
+        "list": "Torna a la llista",
+        "next": "Obre el missatge següent"
+      },
       "delete_action": {
         "label": "Acció de supressió",
         "description": "Què passa quan suprimiu un correu",
@@ -2584,10 +2594,6 @@
         "description": "Què fa un doble clic en un missatge de la llista.",
         "reading_pane": "Obre al panell de lectura",
         "new_window": "Obre en una finestra nova"
-      },
-      "return_to_list_after_action": {
-        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit",
-        "description": "Després de suprimir, arxivar, moure, denunciar com a brossa o marcar com a no llegit el missatge obert, torna a la llista de missatges en lloc d'obrir el següent."
       },
       "swipe_right_action": {
         "label": "Acció en lliscar a la dreta (mòbil)",
@@ -4529,8 +4535,7 @@
     "collapse_named": "Replega la conversa: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}",
-    "return_to_list_follows_layout": "Mentre no ho canviïs, segueix el disseny: desactivat quan la llista i el missatge són l'un al costat de l'altre, activat en els altres casos."
+    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra el selector de comptes sobre les carpetes. Desactiva-ho per canviar de compte amb el teu avatar a la barra de navegació."

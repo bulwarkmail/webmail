@@ -2293,6 +2293,16 @@
         "delay_5s": "Po 5 sekundach",
         "never": "Nigdy"
       },
+      "return_to_list_after_action": {
+        "label": "Powrót do listy po usunięciu, zarchiwizowaniu, przeniesieniu lub oznaczeniu jako nieprzeczytane"
+      },
+      "after_action": {
+        "label": "Po usunięciu, zarchiwizowaniu, przeniesieniu lub oznaczeniu jako nieprzeczytane",
+        "automatic": "Automatycznie",
+        "automatic_description": "Następna wiadomość, gdy lista pozostaje widoczna, w przeciwnym razie powrót do listy.",
+        "list": "Wróć do listy",
+        "next": "Otwórz następną wiadomość"
+      },
       "delete_action": {
         "label": "Akcja usuwania",
         "description": "Co ma się stać po usunięciu wiadomości e-mail",
@@ -2581,10 +2591,6 @@
         "description": "Co robi dwukrotne kliknięcie wiadomości na liście.",
         "reading_pane": "Otwórz w okienku odczytu",
         "new_window": "Otwórz w nowym oknie"
-      },
-      "return_to_list_after_action": {
-        "label": "Powrót do listy po usunięciu, zarchiwizowaniu, przeniesieniu lub oznaczeniu jako nieprzeczytane",
-        "description": "Po usunięciu, zarchiwizowaniu, przeniesieniu, zgłoszeniu jako spam lub oznaczeniu otwartej wiadomości jako nieprzeczytanej wróć do listy wiadomości zamiast otwierać następną."
       },
       "swipe_right_action": {
         "label": "Akcja przy przesunięciu w prawo (mobilne)",
@@ -4529,8 +4535,7 @@
     "collapse_named": "Zwiń konwersację: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Pokaż # starszą wiadomość} few {Pokaż # starsze wiadomości} many {Pokaż # starszych wiadomości} other {Pokaż # starszej wiadomości}}",
-    "return_to_list_follows_layout": "Dopóki tego nie zmienisz, ustawienie zależy od układu: wyłączone, gdy lista i wiadomość są obok siebie, w innych przypadkach włączone."
+    "show_older": "{count, plural, one {Pokaż # starszą wiadomość} few {Pokaż # starsze wiadomości} many {Pokaż # starszych wiadomości} other {Pokaż # starszej wiadomości}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Pokazuje przełącznik kont nad folderami. Wyłącz, aby zmieniać konto awatarem na pasku nawigacyjnym."

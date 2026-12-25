@@ -13,7 +13,8 @@ import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { useEmailStore } from '@/stores/email-store';
 import { OrgLockedNote } from './org-locked-note';
 import { usePolicyStore } from '@/stores/policy-store';
-import { useReturnToListAfterAction } from '@/hooks/use-return-to-list';
+import { useReturnToListChoice } from '@/hooks/use-return-to-list';
+import { chooseReturnToList, type ReturnToListChoice } from '@/lib/return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
 import { hasDesktopWindows } from '@/lib/popout/support';
 import { useIsDesktopApp } from '@/hooks/use-is-desktop-app';
@@ -28,9 +29,7 @@ import { ALL_ATTACHMENT_ACTIONS, type AttachmentAction, type MessageDoubleClick 
 export function ReadingSettings() {
   const t = useTranslations('settings.email_behavior');
   const tPage = useTranslations('settings.reading_page');
-  const tPane = useTranslations('conversation_pane');
-  // As it applies in this layout: left alone, it follows the layout.
-  const returnToList = useReturnToListAfterAction();
+  const returnToList = useReturnToListChoice();
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
   const attachmentActionsLocked = isSettingLocked('attachmentActions');
   // With each of its rows hidden by the admin, the section has nothing to show.
@@ -104,15 +103,14 @@ export function ReadingSettings() {
 
         {!isSettingHidden('returnToListAfterAction') && (
         <SettingItem
-          label={t('return_to_list_after_action.label')}
-          description={returnToList.followsLayout
-            ? `${t('return_to_list_after_action.description')} ${tPane('return_to_list_follows_layout')}`
-            : t('return_to_list_after_action.description')}
+          label={t('after_action.label')}
+          description={returnToList.choice === 'automatic' ? t('after_action.automatic_description') : undefined}
           locked={isSettingLocked('returnToListAfterAction')}
         >
-          <ToggleSwitch
-            checked={returnToList.checked}
-            onChange={(checked) => updateSetting('returnToListAfterAction', checked)}
+          <Select
+            value={returnToList.choice}
+            onChange={(value) => chooseReturnToList(value as ReturnToListChoice)}
+            options={returnToList.choices.map((choice) => ({ value: choice, label: t(`after_action.${choice}`) }))}
           />
         </SettingItem>
         )}
