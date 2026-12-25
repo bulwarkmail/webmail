@@ -3,15 +3,10 @@ import { mboxEntry, envelopeLine } from '@/lib/mail-export/mbox-writer';
 import { MboxSplitter } from '@/lib/mail-import/mbox';
 import { mboxState, withoutStateHeaders } from '@/lib/mail-import/mbox-status';
 import { readHeaderBlock } from '@/lib/mail-import/mbox';
+import { join } from '@/lib/__tests__/helpers/join-bytes';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const join = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-};
 
 function reread(mbox: Uint8Array) {
   const s = new MboxSplitter();

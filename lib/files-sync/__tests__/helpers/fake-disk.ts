@@ -16,6 +16,7 @@ import type {
   FilesDriveControls,
   FilesDriveState,
   FilesDriveStatus,
+  FilesError,
   FilesExpect,
   FilesFetchRequest,
   FilesLocalEntry,
@@ -24,6 +25,7 @@ import type {
   FilesResult,
   FilesRoot,
 } from '@/lib/desktop/types';
+import { concatBytes } from '@/lib/pqc/bytes';
 
 interface DiskNode {
   kind: 'file' | 'directory';
@@ -36,10 +38,7 @@ interface DiskNode {
 }
 
 const ok = <T>(value: T): FilesResult<T> => ({ ok: true, value });
-const fail = <T = never>(error: Parameters<typeof failOf>[0]): FilesResult<T> => failOf(error) as FilesResult<T>;
-function failOf(error: Exclude<FilesResult<never>, { ok: true }>['error']) {
-  return { ok: false as const, error };
-}
+const fail = <T = never>(error: FilesError): FilesResult<T> => ({ ok: false, error });
 
 export const text = (value: string) => new TextEncoder().encode(value);
 export const str = (value: Uint8Array | null | undefined) => (value ? new TextDecoder().decode(value) : '');
@@ -139,10 +138,8 @@ export class FakeDisk implements FilesControls {
     const stored = this.find(rootId, path);
     const old = stored ? tree.get(stored) : undefined;
     const node: DiskNode = { kind: 'file', data, size: data.length, fileId: old?.fileId ?? `f${fileIds++}`, mtimeMs: this.tick() };
-    if (old?.placeholder) {
+    if (this.isDrive(rootId)) {
       // Saved over with a plain write: no longer a placeholder.
-      node.placeholder = { identity: null, inSync: false, hydrated: true, pin: 'unspecified' };
-    } else if (this.isDrive(rootId)) {
       node.placeholder = { identity: null, inSync: false, hydrated: true, pin: 'unspecified' };
     }
     tree.set(stored ?? path, node);
@@ -336,12 +333,7 @@ export class FakeDisk implements FilesControls {
     const tree = this.tree(write.rootId);
     const old = stored ? tree.get(stored) : undefined;
     if (!this.matches(old, write.expect)) return fail(write.expect ? 'changed' : 'exists');
-    const data = new Uint8Array(size);
-    let at = 0;
-    for (const part of write.parts) {
-      data.set(part, at);
-      at += part.length;
-    }
+    const data = concatBytes(...write.parts);
     const node: DiskNode = { kind: 'file', data, size, fileId: `f${fileIds++}`, mtimeMs: write.mtimeMs };
     tree.set(stored ?? write.path, node);
     return ok(this.entry(stored ?? write.path, node));
@@ -429,14 +421,7 @@ export class FakeDisk implements FilesControls {
 
   /** Everything supplied for a fetch, in one piece. */
   suppliedBytes(fetchId: string): Uint8Array {
-    const got = this.supplied.get(fetchId);
-    const out = new Uint8Array(got?.length ?? 0);
-    let at = 0;
-    for (const part of got?.parts ?? []) {
-      out.set(part, at);
-      at += part.length;
-    }
-    return out;
+    return concatBytes(...(this.supplied.get(fetchId)?.parts ?? []));
   }
 
   cancelFetch(fetchId: string): void {

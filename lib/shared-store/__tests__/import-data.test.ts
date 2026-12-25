@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { setStoreForTests } from '../index';
 import { resetLocalStoreForTests } from '../local';
 import { separateDiskStore, type SeparateDiskStore } from '@/lib/__tests__/helpers/separate-disk-store';
 import { steps } from '../import/data';
+import { snapshot } from './helpers/snapshot';
 import { SETTINGS_COLLECTION } from '@/lib/settings-sync';
 import { VAULT_COLLECTION } from '@/lib/plugin-secrets/vault';
 import { ARCHIVE_COLLECTION } from '@/lib/account-archive-storage';
@@ -25,19 +26,6 @@ let data: string;
 let store: SeparateDiskStore;
 
 const hash = (c: string) => c.repeat(64);
-
-function snapshot(dir: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const full = path.join(d, name);
-      if (statSync(full).isDirectory()) walk(full);
-      else out[path.relative(dir, full)] = readFileSync(full).toString('base64');
-    }
-  };
-  walk(dir);
-  return out;
-}
 
 beforeEach(() => {
   data = mkdtempSync(path.join(tmpdir(), 'bw-import-data-'));

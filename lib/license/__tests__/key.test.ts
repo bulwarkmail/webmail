@@ -10,6 +10,8 @@ import {
 } from './helpers';
 
 const signer = makeSigner();
+const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const setUnusedBit = (part: string) => part.slice(0, -1) + BASE64URL.charAt(BASE64URL.indexOf(part.at(-1) as string) | 1);
 const builtIn = { builtIn: [signer.key], extra: [] };
 
 describe('verifyLicense', () => {
@@ -33,10 +35,9 @@ describe('verifyLicense', () => {
   });
 
   it('refuses a BWL1 signature that is not canonical base64url', async () => {
-    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     const text = signLicense(signer);
     // 64 bytes leave 2 unused bits in the last character: setting one keeps the bytes.
-    const loose = text.slice(0, -1) + ALPHABET.charAt(ALPHABET.indexOf(text.at(-1) as string) | 1);
+    const loose = setUnusedBit(text);
     expect(Buffer.from(loose.split('.')[3], 'base64url')).toEqual(Buffer.from(text.split('.')[3], 'base64url'));
     expect(await verifyLicense(text, builtIn)).toMatchObject({ ok: true });
     expect(await verifyLicense(loose, builtIn)).toEqual({ ok: false, reason: 'signature' });
@@ -190,9 +191,7 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
   });
 
   it('refuses parts that are not canonical base64url', async () => {
-    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     // 3373 bytes leave 4 unused bits in the last character: setting one keeps the bytes and changes the text.
-    const setUnusedBit = (part: string) => part.slice(0, -1) + ALPHABET.charAt(ALPHABET.indexOf(part.at(-1) as string) | 1);
     const text = await signLicenseV2(hybrid);
     const parts = text.split('.');
     const loose = [...parts.slice(0, 3), setUnusedBit(parts[3])].join('.');

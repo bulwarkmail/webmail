@@ -3,15 +3,10 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { ZipWriter } from '@/lib/mail-export/zip-writer';
 import { crc32 } from '@/lib/mail-export/crc32';
 import { listZipEntries, readZipEntry, streamZipEntry } from '@/lib/mail-import/zip-reader';
+import { join } from '@/lib/__tests__/helpers/join-bytes';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const join = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-};
 
 describe('crc32', () => {
   it('matches the reference value and streams', () => {
