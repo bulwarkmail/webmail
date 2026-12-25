@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2, Wand } from '@/components/icons';
 import { useConfigEditor } from './use-config-editor';
-import { apiFetch } from '@/lib/browser-navigation';
+import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_OAUTH_SCOPES } from '@/lib/oauth/scopes';
@@ -352,7 +352,7 @@ export function AuthPage() {
               {!configReadOnly && setupSignIn?.signedIn === false && (
                 <p className="max-w-xs text-xs text-muted-foreground sm:text-end">
                   {t.rich('not_signed_in', {
-                    link: (chunks) => <a href="/" target="_blank" rel="noopener" className="text-primary hover:underline">{chunks}</a>,
+                    link: (chunks) => <a href={withBasePath('/')} target="_blank" rel="noopener" className="text-primary hover:underline">{chunks}</a>,
                   })}
                 </p>
               )}
