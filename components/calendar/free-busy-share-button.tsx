@@ -23,8 +23,7 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
   const client = useAuthStore((s) => s.client);
   const adminGroup = usePolicyStore((s) => s.policy.organisation?.calendars?.freeBusyGroup ?? "");
   const groups = useMemo(() => freeBusyShareGroups(client, adminGroup), [client, adminGroup]);
-  const [picked, setPicked] = useState("");
-  const group = groups.includes(picked) ? picked : groups[0] ?? "";
+  const [group, setGroup] = useState(groups[0] ?? "");
   // The answers belong to the account they were asked for.
   const [answers, setAnswers] = useState<{ client: typeof client; shared: Record<string, boolean | null> }>({ client, shared: {} });
   const shared = answers.client === client ? answers.shared : NOTHING_ASKED;
@@ -34,6 +33,10 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
   })), []);
   const [saving, setSaving] = useState(false);
   const selectId = useId();
+
+  useEffect(() => {
+    if (!groups.includes(group)) setGroup(groups[0] ?? "");
+  }, [groups, group]);
 
   useEffect(() => {
     if (!client || !group || group in shared) return;
@@ -72,7 +75,7 @@ export function FreeBusyShareButton({ className }: { className?: string }) {
           <select
             id={selectId}
             value={group}
-            onChange={(e) => setPicked(e.target.value)}
+            onChange={(e) => setGroup(e.target.value)}
             className="h-8 max-w-full rounded-md border border-border bg-background px-2 text-xs text-foreground"
           >
             {groups.map((g) => <option key={g} value={g}>{g}</option>)}

@@ -487,7 +487,7 @@ export function PolicyPage() {
 
             {defaultSidebarApps.map((app, index) => {
               const AppIcon = iconForName(app.icon);
-              const urlInvalid = app.url.trim().length > 0 && parseHttpUrl(app.url) === null;
+              const urlInvalid = app.url.trim().length > 0 && parseHttpUrl(app.url.trim()) === null;
               return (
                 <div key={app.id} className={cn(cardClass, 'space-y-2')}>
                   <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-12">

@@ -45,9 +45,7 @@ type SettingsSyncActions = Pick<
 
 // Use console directly to avoid circular dependency with lib/debug.ts
 // (debug.ts imports useSettingsStore for debugMode check)
-const syncLog = (...args: unknown[]) => {
-  if (settingsStore?.getState().debugMode) console.log('[SETTINGS_SYNC]', ...args);
-};
+const syncLog = (...args: unknown[]) => console.log('[SETTINGS_SYNC]', ...args);
 const syncWarn = (...args: unknown[]) => console.warn('[SETTINGS_SYNC]', ...args);
 const syncError = (...args: unknown[]) => console.error('[SETTINGS_SYNC]', ...args);
 
