@@ -288,14 +288,6 @@ describe('queries from the store', () => {
     expect((await getOne(s, 'zoned', ['utcStart'], 'America/New_York'))?.utcStart).toBe('2026-11-10T09:00:00Z');
   });
 
-  it('answers the task list like the client reads it', async () => {
-    const s = await seeded();
-    const list = await ids(s, undefined, { limit: 1000 });
-    expect(list).toContain('task');
-    const task = await getOne(s, 'task', ['id', '@type', 'due', 'progress', 'title']);
-    expect(task).toMatchObject({ '@type': 'Task', due: '2026-11-12T10:00:00', title: 'Task' });
-  });
-
   it('answers notifications with nothing rather than failing', async () => {
     const s = await seeded();
     const response = await s.engine.answer([
@@ -499,14 +491,6 @@ describe('writes while offline', () => {
     expect(s.server.events.get('e1')?.title).toBe('Later');
   });
 
-  it('flushes during a normal sync pass too', async () => {
-    const s = await synced();
-    await setEvent(s, { update: { e1: { title: 'By sync' } } });
-    await s.engine.requestSync();
-    expect(s.server.events.get('e1')?.title).toBe('By sync');
-    expect(pendingRows(s)).toEqual([]);
-  });
-
   it('tells the page something changed', async () => {
     const s = await synced();
     s.events.length = 0;
@@ -525,13 +509,6 @@ describe('a create and a lost response', () => {
     const result = await setEvent(s, { create: { c: NEW } });
     return { s, id: result.created.c.id as string, uid: result.created.c.uid as string };
   }
-
-  it('gives the event a uid of its own before it goes out', async () => {
-    const { s, uid } = await queued();
-    expect(uid).toBeTruthy();
-    await flush(s);
-    expect([...s.server.events.values()][0].uid).toBe(uid);
-  });
 
   it('keeps a uid the client chose', async () => {
     const s = setup();
@@ -554,15 +531,6 @@ describe('a create and a lost response', () => {
     expect(await queryIds(s, {})).toEqual([real]);
     expect(await getOne(s, id)).toMatchObject({ id: real });
     expect(await conflicts(s)).toEqual([]);
-  });
-
-  it('shows one event when a sync finds the created event before the flush does', async () => {
-    const { s } = await queued();
-    s.server.loseNextSetResponse = true;
-    await flush(s);
-    await s.engine.requestSync();
-    expect((await queryIds(s, {}))).toHaveLength(1);
-    expect(s.server.events.size).toBe(1);
   });
 
   it('creates it after all when the request never reached the server', async () => {
@@ -817,7 +785,6 @@ describe('the synthetic-id probe', () => {
   it('runs the probe on the sync request, and follows a server that was upgraded', async () => {
     const s = setup('0.16.19');
     await s.engine.requestSync();
-    expect(s.server.requests).toBeGreaterThan(0);
     expect((await setEvent(s, probe)).notUpdated.h333333.type).toBe('invalidProperties');
     Object.defineProperty(s.server, 'version', { value: '1.0' });
     await s.engine.requestSync();

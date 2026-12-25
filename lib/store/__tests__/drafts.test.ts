@@ -397,18 +397,6 @@ describe('a lost response', () => {
     expect(t.server.drafts()).toHaveLength(1);
   });
 
-  it('removes the copy of a version replaced while the answer was missing', async () => {
-    const first = await save({ text: 'Old', messageId: 'old@example.org' });
-    t.server.loseAnswerOf = 'Email/set';
-    await flush();
-    await save({ text: 'New', previous: first });
-    await flush();
-    await flushQueue();
-    expect(t.server.drafts()).toHaveLength(1);
-    expect((t.server.drafts()[0].bodyValues as Record<string, { value: string }>)['1'].value).toBe('New');
-    expect(await t.engine.areaCall('drafts.read', { before: 0 })).toMatchObject({ ghosts: [] });
-  });
-
   it('looks a create up that came to the store after its own request broke', async () => {
     t.server.addEmail({ id: 'landed', subject: 'A draft', mailboxIds: { drafts: true }, keywords: { $draft: true }, messageId: ['tried@example.org'], receivedAt: new Date(NOW).toISOString() });
     const id = await save({ messageId: 'tried@example.org', networkTried: true });

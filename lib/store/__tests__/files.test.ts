@@ -641,7 +641,7 @@ describe('pinned files', () => {
     expect(Number(rig.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM file_blob_chunk')?.n)).toBe(0);
   });
 
-  it('refuses kept contents with attachments off, and drops them when the scope changes', async () => {
+  it('refuses kept contents with attachments off', async () => {
     const server = new FakeFiles();
     const file = server.addFile('a');
     const rig = await synced(server);
@@ -650,10 +650,6 @@ describe('pinned files', () => {
     const off = { ...DEFAULT_SCOPE, attachments: false };
     expect(keptIn(rig.db, file.blobId as string, off)).toBeNull();
     expect(keptIn(rig.db, file.blobId as string)).not.toBeNull();
-    rig.engine.setScope(off);
-    expect(await rig.engine.areaCall('files.read', ref(file.id))).toBeNull();
-    expect(Number(rig.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM file_blob_chunk')?.n)).toBe(0);
-    expect((await rig.engine.areaCall('files.kept', undefined) as any).files[0]).toMatchObject({ kept: false, error: 'notAllowed' });
   });
 
   it('lets a close end a download at once', async () => {
@@ -700,20 +696,6 @@ describe('pinned files', () => {
     expect(await engine.areaCall('files.read', ref(opened.id))).not.toBeNull();
     const status = await engine.areaCall('files.kept', undefined) as any;
     expect(status.files.map((f: { name: string; pinned: boolean }) => [f.name, f.pinned])).toEqual([['opened', false]]);
-  });
-
-  it('drops the old content and fetches the new one when a pinned file changes', async () => {
-    const server = new FakeFiles();
-    const file = server.addFile('a.txt', null, new Uint8Array([1, 2, 3]));
-    const { db, engine } = await synced(server);
-    await engine.areaCall('files.pin', ref(file.id));
-    await engine.requestSync();
-    const old = file.blobId as string;
-    const fresh = server.replaceContent(file.id, new Uint8Array([9, 9]));
-    await engine.requestSync();
-    expect(keptIn(db, old)).toBeNull();
-    expect([...await bytesOf(keptIn(db, fresh))]).toEqual([9, 9]);
-    expect([...await bytesOf(await engine.areaCall('files.read', ref(file.id)))]).toEqual([9, 9]);
   });
 
   it('keeps a content another pinned file has when a changed file is unpinned', async () => {

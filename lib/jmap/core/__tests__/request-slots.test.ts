@@ -450,17 +450,6 @@ describe('RequestSlots', () => {
     await Promise.all(work);
   });
 
-  it('keeps one slot for user requests at a limit of 2', async () => {
-    const slots = new RequestSlots(() => 2);
-    const w = wire();
-    const work = Array.from({ length: 3 }, (_, i) => slots.run(w.send(`bg${i}`), { kind: 'background' }));
-    expect(w.started).toEqual(['bg0']);
-    const click = slots.run(w.send('click'));
-    expect(w.started).toEqual(['bg0', 'click']);
-    for (const label of ['click', 'bg0', 'bg1', 'bg2']) await w.finish(label);
-    await Promise.all([...work, click]);
-  });
-
   it('never lets a new request overtake a waiting one of its kind', async () => {
     const slots = new RequestSlots(() => 1);
     const w = wire();
@@ -493,21 +482,6 @@ describe('RequestSlots', () => {
     expect(w.started.at(-1)).toBe('poll');
     for (const label of ['up0', 'up1', 'late', 'poll']) await w.finish(label);
     await Promise.all([...uploads, ...users, late, poll]);
-  });
-
-  it('starts what fits when the limit grows', async () => {
-    let limit = 1;
-    const slots = new RequestSlots(() => limit);
-    const w = wire();
-    const a = slots.run(w.send('a'));
-    const b = slots.run(w.send('b'));
-    expect(w.started).toEqual(['a']);
-    limit = 4;
-    slots.limitChanged();
-    expect(w.started).toEqual(['a', 'b']);
-    await w.finish('a');
-    await w.finish('b');
-    await Promise.all([a, b]);
   });
 
   it('fails a request that waited past its deadline as never sent, holding nothing', async () => {

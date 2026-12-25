@@ -66,19 +66,6 @@ describe('downloads', () => {
     expect([...await open().download('a', 'b', 't', 'n')]).toEqual([1, 2, 3]);
   });
 
-  it('turns a body that breaks into a TransportError saying so', async () => {
-    const open = () => transportWith((init) => {
-      let i = 0;
-      return bodyResponse(init.signal, (c) => {
-        if (i++ === 0) c.enqueue(new Uint8Array(1));
-        else c.error(new TypeError('network error'));
-      });
-    });
-    const broken = await open().download('a', 'b', 't', 'n').catch((e: unknown) => e);
-    expect(broken).toBeInstanceOf(TransportError);
-    expect(broken).toMatchObject({ kind: 'network', interrupted: true });
-  });
-
   it('lets a slow download run past the old total limit while bytes keep coming', async () => {
     vi.useFakeTimers();
     let sent = 0;

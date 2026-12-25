@@ -248,13 +248,11 @@ export class FakeContacts extends FakeJmap {
   }
 
   override async request(calls: MethodCall[], using?: string[]): Promise<JmapResponse> {
-    // The real server fails the whole request for a capability it doesn't list.
-    void using;
     if (this.offlineBeforeSet && calls.some(([name]) => name === 'ContactCard/set')) {
       this.offlineBeforeSet = false;
       throw new TransportError('network', 'Failed to fetch');
     }
-    const response = await super.request(calls);
+    const response = await super.request(calls, using);
     if (this.offlineAfterSet && calls.some(([name]) => name === 'ContactCard/set')) {
       this.offlineAfterSet = false;
       this.offline = true;

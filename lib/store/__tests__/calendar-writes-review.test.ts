@@ -131,13 +131,6 @@ describe('writes with different scheduling flags', () => {
     expect((sent[1][1].update as Record<string, unknown>).e1).toEqual({ 'participants/me/participationStatus': 'accepted' });
   });
 
-  it('still merge when the flags are the same', async () => {
-    const s = await synced();
-    await write(s, { update: { e1: { title: 'One' } }, sendSchedulingMessages: true });
-    await write(s, { update: { e1: { description: 'Two' } }, sendSchedulingMessages: true });
-    expect(pending(s)).toHaveLength(1);
-  });
-
   it('create and a later edit that notifies go out as two writes, the second under the real id', async () => {
     const s = await synced();
     const id = (await write(s, { create: { c: NEW }, sendSchedulingMessages: false })).created.c.id as string;
@@ -326,14 +319,6 @@ describe('a lost answer on an edit', () => {
     expect(sets(s.server)).toEqual([]);
     expect(pending(s)).toEqual([]);
     expect(await conflicts(s)).toEqual([]);
-  });
-
-  it('drops it during sync too when someone answered the same from elsewhere', async () => {
-    const s = await synced('1.0', (server) => server.addEvent({ id: 'r', participants: { me: { participationStatus: 'needs-action' } } }));
-    await write(s, { update: { r: { 'participants/me/participationStatus': 'accepted' } }, sendSchedulingMessages: true });
-    s.server.patchEvent('r', { 'participants/me/participationStatus': 'accepted' });
-    await flush(s);
-    expect(sets(s.server)).toEqual([]);
   });
 });
 

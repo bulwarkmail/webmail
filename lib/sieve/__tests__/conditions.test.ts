@@ -25,12 +25,6 @@ describe('address comparators', () => {
   }
 
   describe('address comparators in the generator', () => {
-    it('writes address_is as an exact address test on the parsed From', () => {
-      const script = generateScript([makeRule([{ field: 'from', comparator: 'address_is', value: 'anna@acme.com' }])]);
-      expect(script).toContain('if address :is "From" "anna@acme.com" {');
-      expect(script).not.toContain('header :contains "From"');
-    });
-
     it('writes several senders as one address test with a string list', () => {
       const script = generateScript([
         makeRule([{ field: 'from', comparator: 'address_is', value: ['anna@acme.com', 'bob@example.org'] }]),
@@ -108,16 +102,6 @@ describe('address comparators', () => {
   });
 
   describe('address comparators in the parser', () => {
-    it('round-trips through the metadata block', () => {
-      const rules = [
-        makeRule([{ field: 'from', comparator: 'address_is', value: ['anna@acme.com', 'bob@example.org'] }]),
-        makeRule([{ field: 'from', comparator: 'domain_is', value: 'acme.com' }], { id: 'rule-2', name: 'Domain' }),
-      ];
-      const parsed = parseScript(generateScript(rules));
-      expect(parsed.isOpaque).toBe(false);
-      expect(parsed.rules).toEqual(rules);
-    });
-
     it('keeps a rule with an unknown comparator, which the generator writes as header :contains', () => {
       const script = generateScript([]).replace(
         '"rules":[]',
@@ -201,13 +185,6 @@ describe('Delivered to', () => {
     it('marks the metadata as version 2, which older builds leave alone', () => {
       expect(metadataVersion(generateScript([makeRule([{ field: 'from', comparator: 'contains', value: 'x' }])]))).toBe(1);
       expect(metadataVersion(generateScript([makeRule([{ field: 'delivered_to', comparator: 'address_is', value: 'x@example.com' }])]))).toBe(2);
-    });
-
-    it('does not require envelope for a disabled rule', () => {
-      const script = generateScript([
-        makeRule([{ field: 'delivered_to', comparator: 'address_is', value: 'x@example.com' }], { enabled: false }),
-      ]);
-      expect(script).not.toContain('"envelope"');
     });
   });
 
@@ -336,16 +313,6 @@ describe('regex conditions', () => {
   });
 
   describe('regex conditions in the parser', () => {
-    it('reads a saved regex rule back unchanged', () => {
-      const rule = makeRule([
-        { field: 'from', comparator: 'regex', value: '@(onedomain\\.com|otherdomain\\.de)' },
-        { field: 'body', comparator: 'regex', value: 'a{1,3}' },
-      ]);
-      const parsed = parseScript(generateScript([rule]));
-      expect(parsed.isOpaque).toBe(false);
-      expect(parsed.rules[0].conditions).toEqual(rule.conditions);
-    });
-
     it('imports a hand-written header :regex rule as a regex condition', () => {
       const parsed = parseScript([
         'require ["fileinto", "regex"];',

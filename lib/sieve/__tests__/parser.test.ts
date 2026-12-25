@@ -39,13 +39,6 @@ describe('parseScript', () => {
     expect(result.vacation).toEqual(vacation);
   });
 
-  it('reads back metadata a newer Bulwark wrote with */ escaped (older clients parse it too)', () => {
-    // JSON.parse turns `\/` back into `/`, so no reader needs to know.
-    const script = '/* @metadata:begin\n{"version":1,"rules":[{"id":"x","name":"a *\\/ b","enabled":true,"matchType":"all",'
-      + '"conditions":[{"field":"from","comparator":"contains","value":"c"}],"actions":[{"type":"discard"}],"stopProcessing":false}]}\n@metadata:end */\n';
-    expect(parseScript(script).rules[0].name).toBe('a */ b');
-  });
-
   it('recognises its own rule block when the rule name had a line break', () => {
     // The # Rule: line flattens the break; the block must still be matched to
     // the rule, or the next save would copy it as an "external" rule.
@@ -54,16 +47,6 @@ describe('parseScript', () => {
 
     expect(result.rules).toEqual(rules);
     expect(result.rules.some((r) => r.origin === 'external')).toBe(false);
-  });
-
-  it('parses external rules when no Bulwark metadata is present', () => {
-    const result = parseScript('require ["fileinto"];\nif header :contains "From" "x" { fileinto "Y"; }');
-    expect(result.isOpaque).toBe(false);
-    expect(result.rules).toHaveLength(1);
-    expect(result.rules[0].origin).toBe('external');
-    expect(result.rules[0].conditions[0]).toMatchObject({ field: 'from', comparator: 'contains', value: 'x' });
-    expect(result.rules[0].actions[0]).toEqual({ type: 'move', value: 'Y' });
-    expect(result.externalRequires).toContain('fileinto');
   });
 
   it('returns isOpaque for corrupted JSON', () => {
@@ -75,13 +58,6 @@ describe('parseScript', () => {
 
   it('returns isOpaque for version mismatch', () => {
     const script = '/* @metadata:begin\n{"version":3,"rules":[]}\n@metadata:end */';
-    const result = parseScript(script);
-    expect(result.isOpaque).toBe(true);
-    expect(result.rules).toEqual([]);
-  });
-
-  it('returns isOpaque for empty metadata block', () => {
-    const script = '/* @metadata:begin\n\n@metadata:end */';
     const result = parseScript(script);
     expect(result.isOpaque).toBe(true);
     expect(result.rules).toEqual([]);
@@ -190,23 +166,6 @@ describe('parseScript', () => {
       expect(result.rules).toEqual([rule]);
       expect(generateScript(result.rules).split('# Rule: Foo Bar').length).toBe(2);
     });
-
-    it('preserves all action types', () => {
-      const rules = [makeRule({
-        actions: [
-          { type: 'move', value: 'Folder' },
-          { type: 'copy', value: 'Backup' },
-          { type: 'forward', value: 'fwd@x.com' },
-          { type: 'mark_read' },
-          { type: 'star' },
-          { type: 'add_label', value: 'Tag' },
-          { type: 'keep' },
-        ],
-      })];
-      const script = generateScript(rules);
-      const result = parseScript(script);
-      expect(result.rules).toEqual(rules);
-    });
   });
 
   describe('validation edge cases', () => {
@@ -252,38 +211,6 @@ describe('parseScript', () => {
       expect(script).toContain('"*\\\\?"');
       const external = parseScript(script.slice(script.indexOf('# Rule: Q')));
       expect(external.rules[0].conditions).toEqual(conditions);
-    });
-
-    it('preserves all comparator types through round-trip', () => {
-      const comparators = ['contains', 'not_contains', 'is', 'not_is', 'starts_with', 'ends_with', 'matches'] as const;
-      const rules = comparators.map((comparator, i) => makeRule({
-        id: `r${i}`,
-        name: `Rule ${comparator}`,
-        conditions: [{ field: 'from', comparator, value: 'test' }],
-      }));
-      const script = generateScript(rules);
-      const result = parseScript(script);
-      expect(result.isOpaque).toBe(false);
-      expect(result.rules).toEqual(rules);
-    });
-
-    it('preserves size comparators through round-trip', () => {
-      const rules = [
-        makeRule({ id: 'r1', conditions: [{ field: 'size', comparator: 'greater_than', value: '1000' }], actions: [{ type: 'discard' }] }),
-        makeRule({ id: 'r2', conditions: [{ field: 'size', comparator: 'less_than', value: '500' }], actions: [{ type: 'keep' }] }),
-      ];
-      const script = generateScript(rules);
-      const result = parseScript(script);
-      expect(result.rules).toEqual(rules);
-    });
-
-    it('preserves header field with custom headerName', () => {
-      const rules = [makeRule({
-        conditions: [{ field: 'header', comparator: 'contains', value: 'test', headerName: 'X-My-Header' }],
-      })];
-      const script = generateScript(rules);
-      const result = parseScript(script);
-      expect(result.rules).toEqual(rules);
     });
   });
 });

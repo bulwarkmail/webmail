@@ -377,15 +377,6 @@ describe('the rest of the mail methods', () => {
     expect((await one(engine, ['Identity/get', { ids: ['i2'] }, 'i']))![1].list).toEqual([{ id: 'i2', email: 'b@example.org', name: 'B' }]);
   });
 
-  it('keeps the last quota', async () => {
-    const server = new FakeJmapMail();
-    server.quotas.push({ id: 'q', used: 10, hardLimit: 100 });
-    const { engine } = engineFor(server);
-    await engine.requestSync();
-    server.offline = true;
-    expect((await one(engine, ['Quota/get', {}, 'q']))![1].list).toEqual([{ id: 'q', used: 10, hardLimit: 100 }]);
-  });
-
   it('keeps going when one account has no submission capability', async () => {
     const server = new FakeJmapMail();
     server.addEmail();

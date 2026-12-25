@@ -285,7 +285,7 @@ describe('a failed write', () => {
     const event = (e: unknown) => worker.onmessage?.({ data: { kind: 'event', event: e } } as MessageEvent);
     event({ type: 'error', account: 'acc', area: 'storage', message: 'SQLITE_FULL' });
     event({ type: 'error', account: 'acc', area: 'storage', message: 'SQLITE_FULL' });
-    expect(notices.filter((n) => n.kind === 'storage-failed').length).toBeLessThanOrEqual(1);
+    expect(notices.filter((n) => n.kind === 'storage-failed')).toHaveLength(1);
     expect(useOfflineStore.getState().storageFull.acc).toBeGreaterThan(0);
     event({ type: 'synced', account: 'acc', at: 123 });
     expect(useOfflineStore.getState().storageFull.acc).toBeUndefined();
