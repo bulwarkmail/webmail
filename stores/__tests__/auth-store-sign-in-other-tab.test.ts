@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 // Another tab removes account T and gives its cookie slot to account B while
@@ -158,8 +158,61 @@ describe('an account on renewed tokens that another tab signs in to with its pas
     error.mockRestore();
   });
 
+  const PASSWORD_SESSION = () => new Response(JSON.stringify({ serverUrl: SERVER, username: T, password: 'fake-password' }), { status: 200 });
+
+  describe('while another account is on screen', () => {
+    let error: ReturnType<typeof vi.spyOn>;
+    beforeEach(async () => {
+      error = vi.spyOn((await import('@/stores/toast-store')).toast, 'error');
+      error.mockClear();
+    });
+    afterEach(() => error.mockRestore());
+
+    /** T in the background on tokens another tab's sign-in ended, B on screen. */
+    async function inBackground(listed: boolean): Promise<{ id: string; ended: ReturnType<typeof vi.spyOn> }> {
+      expect(await useAuthStore.getState().login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+      const id = await signedInOnTokens();
+      useAuthStore.setState({ activeAccountId: `${B}@mail.example.com` });
+      if (listed) {
+        const stored = JSON.parse(localStorage.getItem('account-registry')!);
+        stored.state.accounts.find((account: { id: string }) => account.id === id).authMode = 'basic';
+        localStorage.setItem('account-registry', JSON.stringify(stored));
+      }
+      return { id, ended: vi.spyOn(clients.get(id)!, 'disconnect') };
+    }
+
+    it.each([['the list names', true], ['only its slot holds', false]])('is connected again with the sign-in %s', async (_name, listed) => {
+      const { id, ended } = await inBackground(listed);
+      const old = clients.get(id);
+      session = PASSWORD_SESSION;
+
+      expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+      expect(ended).toHaveBeenCalled();
+      expect(clients.get(id)).toMatchObject({ password: 'fake-password' });
+      expect(clients.get(id)).not.toBe(old);
+      expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ authMode: 'basic', isConnected: true });
+      expect(nav.replaceWindowLocation).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('is left for the next switch to it when the server cannot give the sign-in now', async () => {
+      const { id, ended } = await inBackground(true);
+      session = () => new Response('{}', { status: 503 });
+
+      expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+      expect(ended).toHaveBeenCalled();
+      expect(clients.has(id)).toBe(false);
+      expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ authMode: 'basic', isConnected: false });
+
+      session = PASSWORD_SESSION;
+      await useAuthStore.getState().switchAccount(id);
+      expect(useAuthStore.getState()).toMatchObject({ activeAccountId: id, isAuthenticated: true, client: { password: 'fake-password' } });
+    });
+  });
+
   describe('when this tab wrote its own view of the list since', () => {
-    const PASSWORD_SESSION = () => new Response(JSON.stringify({ serverUrl: SERVER, username: T, password: 'fake-password' }), { status: 200 });
 
     it('is loaded again on the password its slot holds, and its new sign-in stays', async () => {
       const id = await signedInOnTokens();

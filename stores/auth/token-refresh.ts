@@ -8,13 +8,14 @@ import { requestWindowSession } from '@/lib/popout/channel';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { forcedSignOutOf } from './login-errors';
-import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken, sessionInsteadOfTokens, goOnWithSession, SLOT_OF_OTHER_ACCOUNT } from './slot-credentials';
+import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken, sessionInsteadOfTokens, goOnWithSession, readSlotCredential, SLOT_OF_OTHER_ACCOUNT } from './slot-credentials';
 import { clients } from './connected-clients';
 import { EXPIRY_DRAFT_FLUSH_MS, noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
-import { requireAccountSignIn } from './account-eviction';
+import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
 import { markSessionExpired } from './login-redirect';
 import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh, clearRefreshTimer } from './refresh-schedule';
 import { signInElsewhere, signInGenerations } from './session-ownership';
+import { connectSlotClient } from './slot-restore';
 
 /** Renewing an account's access token. */
 
@@ -88,6 +89,42 @@ async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void
   // Nothing of it writes this page's list any more.
   clients.get(account.id)?.disconnect();
   replaceWindowLocation(window.location.pathname + window.location.search);
+}
+
+/**
+ * Another tab signed the account in again, with a password or a pasted token:
+ * its client here has no token to renew any more. On screen, the page starts
+ * again. In the background, a new client takes over from it; when that fails,
+ * the account has none, and the next switch to it tries again.
+ */
+async function takeUpNewSignIn(set: AuthSet, get: AuthGet, { id }: AccountEntry): Promise<void> {
+  const { getAccountById, updateAccount } = useAccountStore.getState();
+  const account = getAccountById(id);
+  if (!account) return;
+  if (get().activeAccountId === id) return startPageAgain(get, account);
+  clearRefreshTimer(id);
+  clients.get(id)?.disconnect();
+  clients.delete(id);
+  updateAccount(id, { isConnected: false });
+  let refused = false;
+  try {
+    const read = await readSlotCredential(account);
+    const current = getAccountById(id);
+    // Signed out, or connected by a switch to it meanwhile.
+    if (!current || current.awaitingSignIn || clients.has(id)) return;
+    if (read.credential) {
+      await connectSlotClient(set, get, current, read.credential);
+      updateAccount(id, { isConnected: true, hasError: false, errorMessage: undefined });
+      set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
+      return;
+    }
+    refused = read.answer.status < 500 && read.answer.status !== 429;
+  } catch (error) {
+    debug.error(`Could not connect ${id} with its new sign-in:`, error);
+  }
+  if (clients.has(id)) return;
+  if (get().activeAccountId !== id) forgetLoginRows(set, id, get().client);
+  if (refused) notifySignInAgain();
 }
 
 /**
@@ -231,12 +268,12 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
             useAccountStore.getState().updateAccount(account.id, elsewhere);
             // Its tokens are in another slot now: the next renewal asks there.
             if (elsewhere.authMode === 'oauth') scheduleRefresh(0, () => get().refreshAccessToken({ accountId: account.id }), account.id);
-            else await startPageAgain(get, account);
+            else await takeUpNewSignIn(set, get, account);
             return null;
           }
           if (account && session?.ok) {
             await goOnWithSession(account, session);
-            await startPageAgain(get, account);
+            await takeUpNewSignIn(set, get, account);
             return null;
           }
 
