@@ -21,9 +21,10 @@ export const AdminLink = forwardRef<HTMLAnchorElement, AdminLinkProps>(function 
   ref,
 ) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    // The browser opens a new tab or window itself; the caller's handler moves this one.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     onClick?.(event);
     if (event.defaultPrevented) return;
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (target && target !== '_self') return;
     event.preventDefault();
     navigateAdmin(href, { replace });

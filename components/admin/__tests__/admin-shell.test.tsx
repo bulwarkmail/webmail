@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -284,5 +284,17 @@ describe('AdminShell', () => {
       adminActive: true,
       showAccountSwitcher: false,
     });
+  });
+
+  it('leaves a click with a modifier key to the browser, which opens a new tab', () => {
+    pathname = '/admin/logs';
+    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
+    const entry = screen.getByTestId('admin-page-policy');
+    for (const key of ['ctrlKey', 'metaKey', 'shiftKey'] as const) {
+      expect(fireEvent.click(entry, { [key]: true })).toBe(true);
+    }
+    expect(navigateAdmin).not.toHaveBeenCalled();
+    expect(fireEvent.click(entry)).toBe(false);
+    expect(navigateAdmin).toHaveBeenCalledTimes(1);
   });
 });
