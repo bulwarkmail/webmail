@@ -17,7 +17,7 @@ import type { MessagePrintFields } from "./message-print";
 import { conversationVisibleAttachments } from "./thread-conversation-view";
 import { conversationPrintSource } from "./conversation-print";
 
-interface ConversationPrintOptions extends Pick<MessagePrintSource, 'timeFormat' | 'noSubject' | 'unknownSender'> {
+interface ConversationPrintOptions extends Pick<MessagePrintSource, 'timeFormat' | 'noSubject' | 'unknownSender' | 'partlySigned'> {
   messages: readonly Email[];
   openMessage: Email;
   openFields: MessagePrintFields;
@@ -73,7 +73,7 @@ async function inlineImages(html: string, email: Email, source: EmailBlobContext
  * longer than the server is asked for prints with a note that it is cut short.
  */
 export async function prepareConversationPrint(options: ConversationPrintOptions): Promise<MessagePrintFields[]> {
-  const { messages, openMessage, openFields, source, plainView, externalBlocked, remoteProxyBase, timeFormat, noSubject, unknownSender } = options;
+  const { messages, openMessage, openFields, source, plainView, externalBlocked, remoteProxyBase, timeFormat, noSubject, unknownSender, partlySigned } = options;
   const members = messages.map(email => email.id === openMessage.id ? openMessage : email);
   const needBodies = members.some(email => !hasCompleteBody(email));
   const fetched = needBodies
@@ -114,7 +114,7 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
     const printed = buildMessagePrintFields({
       email, html, isHtml,
       attachments: decoded ? decoded.attachments : conversationVisibleAttachments(email, options.hideInlineImages, plainView),
-      timeFormat, remoteProxyBase, noSubject, unknownSender, invitation: shown?.fields.invitation,
+      timeFormat, remoteProxyBase, noSubject, unknownSender, partlySigned, invitation: shown?.fields.invitation,
     });
     fields.push(decoded ? printed : { ...printed, bodyHtml: withCutNote(printed.bodyHtml, body, options.cutShortText) });
   }

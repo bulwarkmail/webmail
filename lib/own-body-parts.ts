@@ -33,8 +33,12 @@ export function dropForeignMarks(node: Element): void {
 }
 
 const TEXT = 'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;font-size:14px;line-height:1.6;color:#1a1a1a;background:#fff';
-/** In px and with a background of their own: the mail may size its root, or colour its page, as it likes. */
-const BOX = 'display:block;position:relative;z-index:2147483647;clear:both;flex:0 0 100%;grid-column:1/-1;column-span:all;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start';
+/**
+ * In px and with a background of their own: the mail may size its root, or
+ * colour its page, as it likes. `all` leaves the writing direction alone, so
+ * it is taken from the text.
+ */
+const BOX = 'display:block;position:relative;z-index:2147483647;clear:both;flex:0 0 100%;grid-column:1/-1;column-span:all;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext';
 
 const important = (declarations: string) => declarations.split(';').filter(Boolean).map((declaration) => `${declaration}!important`).join(';');
 
@@ -58,8 +62,8 @@ export function protectOwnParts(html: string, { padding, text = `${TEXT}` }: Own
   if (!html.includes(mark)) return { html, css: '' };
   const style = escapeHtml(important(`all:initial;${BOX};padding:${padding};${text}`));
   const own = `section[${mark}]`;
-  const visible = 'visibility:visible;opacity:1;position:static;float:none;transform:none;translate:none;scale:none;rotate:none;filter:none;clip:auto;clip-path:none;mask:none;margin:0;content-visibility:visible';
-  const plain = 'color:inherit;background:none;font:inherit;letter-spacing:inherit;word-spacing:inherit;text-indent:0;text-transform:none;text-shadow:none;-webkit-text-fill-color:currentcolor;max-width:none;max-height:none;overflow:visible;zoom:1';
+  const visible = 'visibility:visible;opacity:1;position:static;float:none;transform:none;translate:none;scale:none;rotate:none;filter:none;clip:auto;clip-path:none;mask:none;margin:0;vertical-align:baseline;pointer-events:auto;content-visibility:visible';
+  const plain = 'color:inherit;background:none;font:inherit;letter-spacing:inherit;word-spacing:inherit;text-indent:0;text-transform:none;text-shadow:none;-webkit-text-fill-color:currentcolor;max-width:none;max-height:none;overflow:visible;zoom:1;unicode-bidi:plaintext';
   const quote = `${own} [${BODY_QUOTE_ATTR}]`;
   const rules = [
     // A page laid out as a row keeps its columns, and these go below them.

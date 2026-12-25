@@ -223,7 +223,7 @@ describe('printing the whole conversation', () => {
       hideInlineImages: true,
       timeFormat: '24h',
       noSubject: 'no subject',
-      unknownSender: 'unknown',
+      unknownSender: 'unknown', partlySigned: '',
       linksOffText: { title: 'off', note: 'off' },
       cutShortText: (size) => `cut at ${size}`,
     });
@@ -241,7 +241,7 @@ describe('printing the whole conversation', () => {
       openFields: { subject: 's', sender: '', to: '', cc: '', date: '', attachments: '', bodyHtml: '<p>Open one</p>', plain: false },
       source: { client: { ...client, getThreadEmails: async () => thread }, accountId: 'me' } as never,
       externalBlocked: true, remoteProxyBase: null, plainView: false, hideInlineImages: true, timeFormat: '24h',
-      noSubject: '', unknownSender: '', linksOffText: { title: 'off', note: 'off' }, cutShortText: (size) => `cut at ${size}`,
+      noSubject: '', unknownSender: '', partlySigned: '', linksOffText: { title: 'off', note: 'off' }, cutShortText: (size) => `cut at ${size}`,
     });
     const [first, second] = await print([open, other]);
     expect(first.bodyHtml).toMatch(/Open one[\s\S]*cut at/);

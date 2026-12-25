@@ -1402,7 +1402,7 @@ export function EmailViewer({
 
   // What a printout of the message shows, for the Print action's window and
   // for the page's print copy (Ctrl+P). Text fields are unescaped.
-  const printFieldOptions = () => ({ timeFormat, noSubject: t('no_subject'), unknownSender: t('unknown_sender') });
+  const printFieldOptions = () => ({ timeFormat, noSubject: t('no_subject'), unknownSender: t('unknown_sender'), partlySigned: t('partly_signed') });
   const messagePrintFields = (email: Email): MessagePrintFields => buildMessagePrintFields({
     email,
     html: effectiveEmailContent.html,

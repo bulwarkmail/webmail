@@ -7,6 +7,9 @@ import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { formatDateTime } from "@/lib/date-format";
 import { formatFileSize } from "@/lib/file-size";
 import { shownSender } from "@/lib/sender-name";
+import { allPartsShown } from "@/lib/all-parts-shown";
+import { leavesTextOut } from "@/lib/body-parts";
+import { escapeHtml } from "@/lib/html-escape";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import type { MessagePrintFields } from "./message-print";
 import { formatAddressList } from "@/lib/quote-header";
@@ -25,6 +28,8 @@ export interface MessagePrintSource {
   /** The reader's words for a message without a subject or a sender. */
   noSubject: string;
   unknownSender: string;
+  /** What the reader says above a message whose body leaves out text its signature doesn't cover. */
+  partlySigned: string;
 }
 
 /**
@@ -48,6 +53,8 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
   const sender = shownSender(email.from?.[0]);
   // Plain text prints its trailing quote opened instead of behind the toggle.
   const plain = !source.isHtml;
+  const bodyHtml = plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase);
+  const note = leavesTextOut(email) && !allPartsShown(email) ? `<div style="margin-bottom:1em;font-style:italic">${escapeHtml(source.partlySigned)}</div>` : '';
   return {
     subject: displayText(email.subject) || source.noSubject,
     sender: sender?.name && sender.name !== sender.email ? `${sender.name} <${sender.email}>` : sender?.email || source.unknownSender,
@@ -58,7 +65,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
     attachments: source.attachments
       .map((a) => `${getAttachmentDisplayName(a.name ?? undefined, a.type ?? undefined)} (${formatFileSize(a.size ?? 0)})`)
       .join(', '),
-    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase),
+    bodyHtml: note + bodyHtml,
     plain,
     invitation: source.invitation ?? null,
   };

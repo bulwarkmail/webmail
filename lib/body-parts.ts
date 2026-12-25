@@ -123,8 +123,8 @@ export function partsInBody(email: BodyLists, all = false): PartsInBody {
   return {
     html: html.filter(together),
     text: text.filter(together),
-    // Of text and HTML as alternatives, the HTML.
-    apart: [...html, ...(html.some((part) => isText(part) && !together(part)) ? text.filter((part) => !isText(part)) : text)]
+    // Of text and HTML as alternatives, the HTML, unless that is blank.
+    apart: [...html, ...(html.some((part) => hasText(part, email.bodyValues) && !together(part)) ? text.filter((part) => !isText(part)) : text)]
       .filter((part) => !together(part)),
   };
 }
