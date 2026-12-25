@@ -2,7 +2,6 @@
 image tests: the image keeps SSH off, so the tests talk to the guest the
 way a hypervisor does.
 
-    python3 qga.py <socket> ping
     python3 qga.py <socket> exec '<shell command>' [timeout seconds]
     python3 qga.py <socket> wait [timeout seconds]
 
@@ -87,9 +86,6 @@ def main():
         print(f"the guest agent did not answer within {limit:.0f} s", file=sys.stderr)
         return 1
     a = Agent(path)
-    if what == "ping":
-        a.call("guest-ping")
-        return 0
     if what == "exec":
         timeout = float(sys.argv[4]) if len(sys.argv) > 4 else 600
         code, out, err = a.exec(sys.argv[3], timeout)
