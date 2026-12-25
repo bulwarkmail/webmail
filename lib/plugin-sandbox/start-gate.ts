@@ -13,6 +13,7 @@
 // never loads doesn't keep the plugins off.
 
 import { locales } from '@/i18n/routing';
+import { whenIdle } from '@/lib/when-idle';
 
 /** The longest the plugins wait for the mail page's content. */
 export const MAX_WAIT_MS = 10_000;
@@ -54,11 +55,7 @@ export function noteMailContentPainted(): void {
 
 /** Run `fn` once the page has painted and is idle, at most `timeout` ms after the paint. */
 export function afterPaintAndIdle(fn: () => void, timeout: number): void {
-  const idle = () => {
-    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(fn, { timeout });
-    else setTimeout(fn, 0);
-  };
+  const idle = () => { whenIdle(fn, { timeout, otherwise: 0 }); };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(idle, 0));
   else setTimeout(idle, 0);
 }
