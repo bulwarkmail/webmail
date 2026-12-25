@@ -68,3 +68,24 @@ test('the footer a mailing list adds shows below an HTML message, and stays outs
   expect(await footer.evaluate((element) => getComputedStyle(element).fontWeight)).toBe('400');
   await info.attach('reader', { body: await page.screenshot(), contentType: 'image/png' });
 });
+
+test('text a signature does not cover is announced above the message, and shows on request', async ({ page }, info) => {
+  const subject = `IT signed ${Date.now()}`;
+  const body = await open(page, subject, message(subject, 'multipart/mixed', [
+    ['Content-Type: text/plain; charset=utf-8', '', 'Please move the meeting to Friday and bring the contract.', ''],
+    ['Content-Type: multipart/signed; micalg=pgp-sha256; protocol="application/pgp-signature"; boundary="signed"', '',
+      '--signed', 'Content-Type: text/plain; charset=utf-8', '', 'OK. Anna', '',
+      '--signed', 'Content-Type: application/pgp-signature; name="signature.asc"', '', '-----BEGIN PGP SIGNATURE-----', '', 'ZmFrZQ==', '-----END PGP SIGNATURE-----', '',
+      '--signed--', ''],
+  ]));
+
+  await expect(body.getByText('OK. Anna')).toBeVisible();
+  await expect(body.getByText('Please move the meeting')).toHaveCount(0);
+  await expect(page.getByText("Part of this message isn't covered by its signature.")).toBeVisible();
+  await info.attach('signed part only', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await page.getByRole('button', { name: 'Show all', exact: true }).click();
+  await expect(body.getByText('Please move the meeting to Friday and bring the contract.')).toBeVisible();
+  await expect(body.getByText('OK. Anna')).toBeVisible();
+  await info.attach('everything', { body: await page.screenshot(), contentType: 'image/png' });
+});
