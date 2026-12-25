@@ -6,8 +6,9 @@ import { useAccountStore } from '@/stores/account-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
 import { useIdentityStore } from '@/stores/identity-store';
 import { cachedIdentitiesForAccount, cachedRemoteIdentities } from '@/hooks/use-pro-multi-account-identities';
-import { extractListId, headerValue, isSpamBypassedStatus, normalizeAddress, unfoldHeader } from './quick-rules';
+import { extractListId, headerValue, isSpamBypassedStatus, unfoldHeader } from './quick-rules';
 import type { StoreGet } from '@/stores/email/types';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 /** The account a rule made from a message goes into. */
 export interface QuickRuleTarget {
@@ -268,7 +269,7 @@ export function getRuleAccountAddresses(target: Pick<QuickRuleTarget, 'clientAcc
   const own = new Set<string>();
   const main = new Set<string>();
   const add = (set: Set<string>, value: string | null | undefined) => {
-    const address = normalizeAddress(value);
+    const address = comparableAddress(value);
     if (address.includes('@')) set.add(address);
   };
   const auth = useAuthStore.getState();
@@ -295,7 +296,7 @@ export function getRuleAccountAddresses(target: Pick<QuickRuleTarget, 'clientAcc
 export function getOwnAddresses(): Set<string> {
   const addresses = new Set<string>();
   const add = (value: string | null | undefined) => {
-    const address = normalizeAddress(value);
+    const address = comparableAddress(value);
     if (address.includes('@')) addresses.add(address);
   };
   for (const identity of useAuthStore.getState().identities ?? []) add(identity.email);

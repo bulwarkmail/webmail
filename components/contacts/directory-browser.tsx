@@ -14,13 +14,13 @@ import {
   departmentPathOf,
   inDepartment,
   matchesDirectorySearch,
-  profileKey,
   type DirectoryProfile,
 } from "@/lib/contacts/employee-directory";
 import { useAddressMenu } from "@/components/email/address-context-menu";
 import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
 import { useContactStore, type DirectoryEntry } from "@/stores/contact-store";
 import { DirectoryListPrint } from "./contact-print-views";
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 export const DIRECTORY_PAGE_SIZE = 50;
 
@@ -40,7 +40,7 @@ export function filterDirectory(
   profiles?: ReadonlyMap<string, DirectoryProfile>,
 ): DirectoryEntry[] {
   const matched = query.trim()
-    ? entries.filter((e) => matchesDirectorySearch(e, profiles?.get(profileKey(e.email)), query))
+    ? entries.filter((e) => matchesDirectorySearch(e, profiles?.get(comparableAddress(e.email)), query))
     : entries;
   const collator = new Intl.Collator(locale, { sensitivity: "base" });
   return [...matched].sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.email, b.email));
@@ -176,7 +176,7 @@ export function DirectoryBrowser({
   const filtered = useMemo(() => {
     const byType = filterDirectoryByType(entries, activeType);
     const inScope = activeDepartment
-      ? byType.filter((e) => inDepartment(profiles.get(profileKey(e.email)), activeDepartment))
+      ? byType.filter((e) => inDepartment(profiles.get(comparableAddress(e.email)), activeDepartment))
       : byType;
     return filterDirectory(inScope, query, locale, profiles);
   }, [entries, activeType, activeDepartment, profiles, query, locale]);
@@ -325,7 +325,7 @@ export function DirectoryBrowser({
           const key = directoryKey(entry);
           const checked = selected.has(key);
           // A person's job title says more in a list than the address the name came from.
-          const jobTitle = profiles.get(profileKey(entry.email))?.titles[0];
+          const jobTitle = profiles.get(comparableAddress(entry.email))?.titles[0];
           const secondLine = jobTitle ?? (entry.name !== entry.email ? entry.email : null);
           return (
             <div

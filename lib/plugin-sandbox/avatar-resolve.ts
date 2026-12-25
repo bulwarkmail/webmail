@@ -25,6 +25,7 @@ import { AVATARS_PREFIX } from './host-keys';
 import { onForgetPluginAccount } from './storage-scope';
 import { listenerSet } from './listener-set';
 import { setBounded } from '@/lib/bounded-map';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -122,10 +123,6 @@ function keyOf(account: string, email: string): string {
   return `${account}\u0000${email}`;
 }
 
-function normal(email: string): string {
-  return email.trim().toLowerCase();
-}
-
 /** A picture kept across page loads: a web address (a blob: link dies with the page, a data: image is too big). */
 function keepable(url: unknown): url is string {
   return typeof url === 'string' && url.length <= 2048 && /^https?:\/\//i.test(url);
@@ -210,7 +207,7 @@ export function pluginAvatarFor(account: string, email: string | undefined): str
   if (!email || !knownPluginsRead()) return null;
   const rec = load(account);
   if (!rec) return null;
-  return rec.entries.get(normal(email))?.url ?? null;
+  return rec.entries.get(comparableAddress(email))?.url ?? null;
 }
 
 function due(rec: AccountRecord | null, email: string, now: number): boolean {
@@ -256,7 +253,7 @@ function ask(account: string, email: string, name: string | undefined): void {
  * remembered. Returns the call that says it is gone.
  */
 export function watchAvatar(account: string, email: string, name?: string): () => void {
-  const address = normal(email);
+  const address = comparableAddress(email);
   const key = keyOf(account, address);
   const w = watched.get(key);
   if (w) w.count += 1;

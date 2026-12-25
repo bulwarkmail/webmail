@@ -11,8 +11,8 @@
  */
 
 /** An address as two addresses compare: trimmed and lowercased. */
-export function comparableAddress(email: string): string {
-  return email.trim().toLowerCase();
+export function comparableAddress(email: string | null | undefined): string {
+  return (email ?? '').trim().toLowerCase();
 }
 
 /**
