@@ -278,7 +278,7 @@ async function restoreInParallel(set: AuthSet, get: AuthGet, accounts: AccountEn
  * Make a restored account the active one. Its identities load in the
  * background; the returned promise settles once they are in.
  */
-function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, client: JMAPClient, localCopy: boolean): Promise<void> {
+function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, client: JMAPClient): Promise<void> {
   useAccountStore.getState().setActiveAccount(account.id);
   initializeFeatureStores(client);
 
@@ -287,8 +287,9 @@ function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, 
   // spending a serial round trip before the UI unblocks.
   const identitiesLoaded = client.getIdentities()
     .then((raw) => {
-      // The real client took over meanwhile, and asks for itself.
-      if (localCopy && get().client !== null && get().client !== client) return;
+      // Another account, or the real client in place of the local copy, took
+      // over meanwhile, and asks for itself.
+      if (get().client !== client) return;
       const { identities, primaryIdentity } = loadIdentities(raw, account.username);
       set({ identities, primaryIdentity });
     })
@@ -342,7 +343,7 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   const targetClient = clients.get(targetId);
   const targetAccount = accountStore.getAccountById(targetId);
   if (targetClient && targetAccount) {
-    const identitiesLoaded = showRestoredAccount(set, get, targetAccount, targetClient, !!localCopy);
+    const identitiesLoaded = showRestoredAccount(set, get, targetAccount, targetClient);
     const settingsLoaded = resumeSettingsSync(set, targetAccount, identitiesLoaded);
     if (localCopy && targetEntry) void swapInRealClient(set, get, targetEntry, localCopy, tally, settingsLoaded);
     return;

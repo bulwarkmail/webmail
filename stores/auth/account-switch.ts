@@ -248,20 +248,23 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
       if (!restored) {
         // Fetch fresh data
         try {
-          const { identities, primaryIdentity } = loadIdentities(await targetClient.getIdentities(), targetAccount.username);
+          const rawIdentities = await targetClient.getIdentities();
           // Switched on again while these loaded: they belong to this
           // account, not the one now active.
           if (superseded()) return;
+          const { identities, primaryIdentity } = loadIdentities(rawIdentities, targetAccount.username);
           set({ identities, primaryIdentity });
           initializeFeatureStores(targetClient);
         } catch (err) {
           debug.error(`Failed to load data for ${accountId}:`, err);
         }
       }
+      // A snapshot taken before the addresses had loaded holds none.
+      const identitiesLoaded = restored && get().identities.length === 0 ? get().refreshIdentities() : undefined;
       void syncAccountDisplayName(accountId, targetClient, get().primaryIdentity?.name);
 
       // Sync settings
-      void resumeSettingsSync(set, targetAccount);
+      void resumeSettingsSync(set, targetAccount, identitiesLoaded);
     },
   };
 }

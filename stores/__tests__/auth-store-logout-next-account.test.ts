@@ -1,5 +1,13 @@
-import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
+
+// Logins whose addresses are still loading.
+const { slow } = vi.hoisted(() => ({ slow: new Map<string, Promise<void>>() }));
+function holdAddresses(username: string): () => void {
+  let release = () => {};
+  slow.set(username, new Promise<void>((resolve) => { release = resolve; }));
+  return release;
+}
 
 // Signing out of the active account when the next registered account has no
 // client on this page.
@@ -10,7 +18,7 @@ vi.mock('@/lib/jmap/client', () => {
     async connect() {}
     getSessionUsername() { return this.username; }
     getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
+    async getIdentities() { await slow.get(this.username); return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
     getAuthHeader() { return 'Basic eA=='; }
     onConnectionChange() {}
     onRateLimit() {}
@@ -30,6 +38,8 @@ vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async ()
 import * as nav from '@/lib/browser-navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
+import { useIdentityStore } from '@/stores/identity-store';
+import { clearAllStores, evictAll } from '@/lib/account-state-manager';
 
 import { clients as connectedClients } from '@/stores/auth/connected-clients';
 
@@ -63,6 +73,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  slow.clear();
   jar.clear();
   jar.set(0, { serverUrl: B.serverUrl, username: B.username, password: 'bob-secret' });
   jar.set(1, { serverUrl: A.serverUrl, username: A.username, password: 'alice-secret' });
@@ -107,4 +118,48 @@ it('leaves no other account resumable when the next one could not be restored', 
   const s = useAuthStore.getState();
   expect(s.isAuthenticated).toBe(false);
   expect(s.activeAccountId).toBeNull();
+});
+
+describe('addresses that arrive after another account was picked', () => {
+  const C = acct('carol@x.test', 'mail.x.test', 2);
+  const addresses = () => useIdentityStore.getState().identities.map((i) => i.email);
+
+  // A page load with bob's account on screen and the others connected.
+  beforeEach(async () => {
+    jar.set(2, { serverUrl: C.serverUrl, username: C.username, password: 'carol-secret' });
+    connectedClients.clear();
+    clearAllStores();
+    evictAll();
+    useAccountStore.setState({ accounts: [B, A, C] as never, activeAccountId: B.id, defaultAccountId: B.id });
+    useAuthStore.setState({ isAuthenticated: false, activeAccountId: B.id, client: null });
+  });
+  const loaded = async () => {
+    await useAuthStore.getState().checkAuth();
+    await vi.waitFor(() => expect(connectedClients.size).toBe(3));
+  };
+
+  it('are dropped after a reload, and loaded again when the account is back', async () => {
+    const release = holdAddresses(B.username);
+    await loaded();
+    await useAuthStore.getState().switchAccount(A.id);
+    expect(addresses()).toEqual([A.username]);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(addresses()).toEqual([A.username]);
+    expect(useAuthStore.getState().identities.map((i) => i.email)).toEqual([A.username]);
+
+    await useAuthStore.getState().switchAccount(B.id);
+    await vi.waitFor(() => expect(addresses()).toEqual([B.username]));
+  });
+
+  it('are dropped after a sign-out showed the next account', async () => {
+    await loaded();
+    const release = holdAddresses(A.username);
+    await useAuthStore.getState().logout();
+    expect(useAuthStore.getState().activeAccountId).toBe(A.id);
+    await useAuthStore.getState().switchAccount(C.id);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(addresses()).toEqual([C.username]);
+  });
 });

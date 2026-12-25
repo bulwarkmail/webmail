@@ -27,7 +27,7 @@ import { closingSlots, clearSlotCredentials, clearAllCredentials, shouldEndProvi
 import { clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, forgetCalendarSubscriptions } from './account-eviction';
-import { loadIdentities, resumeSettingsSync, identityFields } from './identities';
+import { resumeSettingsSync, identityFields } from './identities';
 import { finishSignOut } from './login-redirect';
 import { clearRefreshTimer, clearAllRefreshTimers } from './refresh-schedule';
 import { initializeFeatureStores, signedInState } from './session-activation';
@@ -155,24 +155,20 @@ function letGoOfActiveLogin(
 }
 
 /** Sign-out of one account with another still connected: that one is shown instead. */
-function showNextAccount(set: AuthSet, nextAccount: AccountEntry, nextClient: JMAPClient): void {
+function showNextAccount(set: AuthSet, get: AuthGet, nextAccount: AccountEntry, nextClient: JMAPClient): void {
   const restored = restoreAccount(nextAccount.id);
   useAccountStore.getState().setActiveAccount(nextAccount.id);
 
   // Without a snapshot the stores were cleared, and they load below.
   set({ ...signedInState(nextAccount, nextClient), ...identityFields() });
 
-  if (!restored) {
-    initializeFeatureStores(nextClient);
-    nextClient.getIdentities().then((rawIds) => {
-      const { identities, primaryIdentity } = loadIdentities(rawIds, nextAccount.username);
-      set({ identities, primaryIdentity });
-    }).catch((err) => debug.error('Failed to load identities after switch:', err));
-  }
+  if (!restored) initializeFeatureStores(nextClient);
+  // A snapshot taken before the addresses had loaded holds none.
+  const identitiesLoaded = get().identities.length === 0 ? get().refreshIdentities() : undefined;
 
   // Sync was switched off for the signed-out account; the account staying
   // signed in needs it back.
-  void resumeSettingsSync(set, nextAccount);
+  void resumeSettingsSync(set, nextAccount, identitiesLoaded);
 }
 
 /**
@@ -254,7 +250,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
         const nextClient = clients.get(nextAccount.id);
         if (nextClient) {
-          showNextAccount(set, nextAccount, nextClient);
+          showNextAccount(set, get, nextAccount, nextClient);
           // The provider session is left alone: visiting its logout page
           // would take the user away from the accounts still signed in
           // here, which may share that session. Revoking the token ends
