@@ -805,7 +805,15 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       const inPlace = batches
         .map((batch) => ({ ...batch, points: batch.points.filter((point) => !across(batch, point.id)) }))
         .filter((batch) => batch.points.length > 0);
-      for (const batch of inPlace) await batch.client.restoreEmails(batch.points, batch.accountId);
+      // What can't be put back is reported once the rest is back.
+      const failures: unknown[] = [];
+      for (const batch of inPlace) {
+        try {
+          await batch.client.restoreEmails(batch.points, batch.accountId);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
 
       // The others move back the way they came, into their first folder, then
       // get all their folders and read state back. A message whose folders
@@ -828,25 +836,39 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         const back: CrossAccountMoveReceipt[] = [];
         const sourceClient = auth.getClientForAccount(receipt.sourceLogin);
         const destClient = auth.getClientForAccount(receipt.destLogin);
-        if (!sourceClient || !destClient) throw new Error('Account is not connected');
-        await get().crossAccountMoveEmails(
-          new Map([[receipt.destLogin, items.map((item) => item.receipt.destEmailId)]]),
-          receipt.sourceLogin,
-          folder,
-          receipt.sourceJmapAccountId === sourceClient.getAccountId() ? undefined : receipt.sourceJmapAccountId,
-          receipt.destJmapAccountId === destClient.getAccountId() ? undefined : receipt.destJmapAccountId,
-          { receipts: back },
-        );
+        if (!sourceClient || !destClient) {
+          failures.push(new Error('Account is not connected'));
+          continue;
+        }
+        const sourceJmapAccountId = receipt.sourceJmapAccountId === sourceClient.getAccountId() ? undefined : receipt.sourceJmapAccountId;
+        try {
+          await get().crossAccountMoveEmails(
+            new Map([[receipt.destLogin, items.map((item) => item.receipt.destEmailId)]]),
+            receipt.sourceLogin,
+            folder,
+            sourceJmapAccountId,
+            receipt.destJmapAccountId === destClient.getAccountId() ? undefined : receipt.destJmapAccountId,
+            { receipts: back },
+          );
+        } catch (error) {
+          // `back` names those that did move.
+          failures.push(error);
+        }
         const points = back.flatMap((moved) => {
           const item = items.find((candidate) => candidate.receipt.destEmailId === moved.sourceEmailId);
           return item ? [{ ...item.point, id: moved.destEmailId }] : [];
         });
         if (points.length > 0) {
-          await sourceClient.restoreEmails(points, receipt.sourceJmapAccountId === sourceClient.getAccountId() ? undefined : receipt.sourceJmapAccountId);
+          try {
+            await sourceClient.restoreEmails(points, sourceJmapAccountId);
+          } catch (error) {
+            failures.push(error);
+          }
         }
       }
       await get().refreshCurrentMailbox(client);
       void get().fetchMailboxes(client);
+      if (failures.length > 0) throw failures[0];
       if (unknown > 0) throw new Error(`${unknown} message(s) could not be put back`);
     },
 

@@ -1298,6 +1298,32 @@ describe('cross account undo', () => {
       expect(source.restoreEmails).not.toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'e1' })]), undefined);
     });
 
+    it('puts back all others when one message fails to move back, then reports it', async () => {
+      const receipt = (id: string, copy: string): CrossAccountMoveReceipt => ({
+        sourceLogin: 'login-A', sourceJmapAccountId: 'acct-A', sourceEmailId: id,
+        destLogin: 'login-B', destJmapAccountId: 'acct-B', destEmailId: copy,
+      });
+      const point = (id: string, folder: string) => ({ id, mailboxIds: { [folder]: true, 'srv-work-A': true }, seen: false });
+      dest.getEmail.mockImplementation(async (id: string) => {
+        if (id === 'copy-1') throw new Error('gone');
+        return { id, blobId: `blob-${id}`, keywords: {}, receivedAt: '2026-10-01T08:00:00Z' };
+      });
+      source.importRawEmail.mockResolvedValueOnce('back-2').mockResolvedValueOnce('back-3');
+      const refresh = useEmailStore.getState().refreshCurrentMailbox;
+
+      await expect(useEmailStore.getState().undoMove(
+        {} as IJMAPClient,
+        [{ client: source as unknown as IJMAPClient, points: [point('e1', 'srv-inbox-A'), point('e2', 'srv-inbox-A'), point('e3', 'srv-other-A')] }],
+        [receipt('e1', 'copy-1'), receipt('e2', 'copy-2'), receipt('e3', 'copy-3')],
+      )).rejects.toThrow('gone');
+
+      expect(source.restoreEmails.mock.calls.map(([points]) => points)).toEqual([
+        [{ ...point('e2', 'srv-inbox-A'), id: 'back-2' }],
+        [{ ...point('e3', 'srv-other-A'), id: 'back-3' }],
+      ]);
+      expect(refresh).toHaveBeenCalled();
+    });
+
     it('does not take an id of another account for the moved message', async () => {
       // Account B's own `e1` stayed put; only account A's `e1` moved.
       const receipts: CrossAccountMoveReceipt[] = [{
