@@ -52,4 +52,12 @@ describe('calendar files', () => {
     ].join('\r\n');
     expect((await extractText(text(ics), { name: 'a.ics' })).text).toBe('event: Dentist, 2026-11-05 09:00 UTC, Main street 1');
   });
+
+  it('reads an organiser whose name has a semicolon', async () => {
+    const ics = [
+      'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:Dentist', 'DTSTART:20261105T090000Z',
+      'ORGANIZER;CN="Smith; Bob";ROLE=CHAIR:mailto:bob@example.org', 'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+    expect((await extractText(text(ics), { name: 'a.ics' })).text).toContain('organiser Smith; Bob');
+  });
 });
