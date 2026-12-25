@@ -204,6 +204,7 @@ export function ReaderSelectionMenu({ menu }: { menu: ReturnType<typeof useReade
   const t = useTranslations("email_viewer");
   const tLink = useTranslations("deep_link");
   const tFiles = useTranslations("files");
+  const tCopy = useTranslations("contacts.detail");
   const { contextMenu, closeContextMenu, menuRef } = menu;
   const touch = useTouchSelection();
   const latest = useIsLatestSelectionMenu(!!touch && menu.enabled);
@@ -218,7 +219,7 @@ export function ReaderSelectionMenu({ menu }: { menu: ReturnType<typeof useReade
   const link = target?.link;
   const copy = () => {
     closeContextMenu();
-    void navigator.clipboard?.writeText(target?.text ?? "").catch(() => {});
+    void copyWithToast(target?.text ?? "", { copied: tCopy("copied"), failed: tCopy("copy_failed") });
   };
   return (
     <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
