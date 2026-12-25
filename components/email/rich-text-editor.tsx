@@ -38,6 +38,7 @@ import { QuotedHtml, restoreCaretAfterContentSync, serializeEditorContent } from
 import { boundNesting } from "@/lib/html-nesting";
 import { keepLoadedParagraphSpacing, paragraphStyleWithoutSpacing, trailingParagraphBreakRule } from "@/components/email/paragraph-breaks";
 import { SignatureBlock } from "@/components/email/signature-block";
+import { LinkedFiles } from "@/components/email/linked-files-node";
 import { styledBlockAttributes } from "@/components/email/styled-block-attributes";
 import { StyledLists } from "@/components/email/styled-lists";
 import { RecipientMention, RecipientMentionList, type RecipientMentionListHandle } from "@/components/email/recipient-mention";
@@ -515,6 +516,7 @@ export function RichTextEditor({
       // in the sent mail (see signature-block.ts). Double-click unlocks it
       // into editable content (#822).
       SignatureBlock.configure({ editHint: tComposer('signature_edit_hint') }),
+      LinkedFiles.configure({ removeLabel: (name: string) => `${tComposer('recipient_remove')} ${name}` }),
       TextDirection,
       ImeComposition,
       PlainTextPaste,

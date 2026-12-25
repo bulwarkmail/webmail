@@ -7,6 +7,7 @@ import { EmailComposer, type ComposerDraftData } from '../email-composer';
 import { stubEditorLayout } from './helpers/editor-layout';
 import { buildSignatureBlock } from '../signature-markers';
 import { buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
+import { fileLinksHtml } from '@/lib/compose/file-links';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -131,6 +132,46 @@ describe('plugins editing the message being written', () => {
     expect(handle.readMetadata?.()).toMatchObject({ subject: 'Re: Photo', to: ['Bob Builder <bob@example.com>'], cc: ['cc@example.com'], bcc: ['bcc@example.com'], attachments: [], pending: false });
     fireEvent.change(screen.getByDisplayValue('Re: Photo'), { target: { value: 'Updated subject' } });
     expect(handle.readMetadata?.().subject).toBe('Updated subject');
+  });
+
+  it('puts linked files in one block between the signature and the quote, an undo step each', async () => {
+    const { editor, handle } = await renderComposer();
+    const before = html(editor);
+    const caret = editor.state.selection.from;
+    act(() => { handle.addFileLinks!([{ name: 'film.mp4', url: 'https://cloud.example/s/a/download', details: '1.2 GB' }]); });
+    act(() => { handle.addFileLinks!([{ name: 'plans.zip', url: 'https://cloud.example/s/b/download' }]); });
+    const out = html(editor);
+    expect(out.match(/data-file-links/g)).toHaveLength(1);
+    const order = ['ACME Ltd.', 'film.mp4', 'plans.zip', 'On Monday, Bob wrote:', 'Can you send the photo?'].map((s) => out.indexOf(s));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+    expect(editor.state.selection.from).toBe(caret);
+    // Not the user's text: a plugin rewriting that leaves the files alone.
+    expect(handle.readBody().html).not.toContain('film.mp4');
+    act(() => { editor.commands.undo(); });
+    expect(html(editor)).toContain('film.mp4');
+    expect(html(editor)).not.toContain('plans.zip');
+    act(() => { editor.commands.undo(); });
+    expect(html(editor)).toBe(before);
+  });
+
+  it('takes a linked file out with its button, and the block with the last one', async () => {
+    const { editor, handle } = await renderComposer();
+    const before = html(editor);
+    act(() => { handle.addFileLinks!([{ name: 'a.zip', url: 'https://cloud.example/a' }, { name: 'b.zip', url: 'https://cloud.example/b' }]); });
+    fireEvent.click(screen.getByRole('button', { name: /a\.zip$/ }));
+    expect(html(editor)).not.toContain('a.zip');
+    expect(html(editor)).toContain('b.zip');
+    fireEvent.click(screen.getByRole('button', { name: /b\.zip$/ }));
+    expect(html(editor)).toBe(before);
+  });
+
+  it('keeps the block of a re-opened draft, and adds to it', async () => {
+    const block = fileLinksHtml([{ name: 'film.mp4', url: 'https://cloud.example/a', details: '1.2 GB' }], 'Herunterladen');
+    const { editor, handle } = await renderComposer(`<p>Hello Bob,</p>${block}`);
+    expect(html(editor)).toContain(block);
+    act(() => { handle.addFileLinks!([{ name: 'plans.zip', url: 'https://cloud.example/b' }]); });
+    expect(html(editor).match(/>Herunterladen</g)).toHaveLength(2);
   });
 
   it('sets the subject as the user typing it would, and the draft changes with it', async () => {

@@ -35,6 +35,8 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
   if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'email:blob-read') && args[0]) {
     args = [withoutTextExcerpts(args[0] as OutgoingEmail), ...args.slice(1)];
   }
+  // The file's name and the others added with it are for plugins that may read them.
+  if (hookName === 'onBeforeBlobUpload' && !pluginHasPermission(plugin, 'email:blob-read')) args = args.slice(0, 1);
   // Only a plugin that may change the draft's subject may replace it at send.
   if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'compose:write') && isRecord(args[0]) && 'canReplaceSubject' in args[0]) {
     const { canReplaceSubject: _omit, ...email } = args[0];

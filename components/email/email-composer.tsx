@@ -112,7 +112,8 @@ import {
   replacePlainTextSignature,
   replacePlainTextSignatureAboveQuote,
 } from "@/components/email/compose-format";
-import { emailHooks, isExternalAttachmentResult } from "@/lib/plugin-hooks";
+import { emailHooks, isExternalAttachmentResult, type BlobUploadContext } from "@/lib/plugin-hooks";
+import { hasFileLinks, readFileLinks, type FileLink } from "@/lib/compose/file-links";
 import { onUploadProgress } from "@/lib/upload-progress";
 import type { PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
@@ -2458,6 +2459,8 @@ export function EmailComposer({
     return () => window.removeEventListener('keydown', handleTemplateKey);
   }, [ownsKeyboard, templatesEnabled, openTemplatePicker]);
 
+  // Set by the plugin bridge below.
+  const addFileLinksRef = useRef<(links: FileLink[]) => boolean>(() => false);
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
     // Files go to the account the message is written from. While its login
@@ -2482,22 +2485,34 @@ export function EmailComposer({
     if (allowedFiles.length === 0) return;
     files = allowedFiles;
 
-    // Refuse what the server would refuse after the upload (maxSizeUpload per
-    // blob, maxSizeAttachmentsPerEmail per message) instead of failing late.
+    // What the server would refuse after the upload (maxSizeUpload per blob,
+    // maxSizeAttachmentsPerEmail per message) is refused here instead of
+    // failing late, unless a plugin puts it somewhere else (Nextcloud).
     const uploadClient = composerClientRef.current;
     const maxUpload = uploadClient.getMaxSizeUpload?.() ?? 0;
-    const oversized = maxUpload > 0 ? files.find(f => f.size > maxUpload) : undefined;
-    if (oversized) {
-      toast.error(t('attachment_too_large', { name: oversized.name, max: formatFileSize(maxUpload) }));
-      files = files.filter(f => f.size <= maxUpload);
-    }
     const maxTotal = uploadClient.getMaxSizeAttachmentsPerEmail?.() ?? 0;
-    const fitting = fitWithinTotal(files, attachmentsRef.current, maxTotal);
-    if (fitting.length < files.length) {
-      toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
+    const tooLarge = new Map<File, 'file' | 'total'>();
+    for (const file of files) if (maxUpload > 0 && file.size > maxUpload) tooLarge.set(file, 'file');
+    const mailable = files.filter(file => !tooLarge.has(file));
+    const fitting = new Set(fitWithinTotal(mailable, attachmentsRef.current, maxTotal));
+    for (const file of mailable) if (!fitting.has(file)) tooLarge.set(file, 'total');
+    const refuse = (refused: File[]) => {
+      const oversized = refused.find(file => tooLarge.get(file) === 'file');
+      if (oversized) toast.error(t('attachment_too_large', { name: oversized.name, max: formatFileSize(maxUpload) }));
+      if (refused.some(file => tooLarge.get(file) === 'total')) {
+        toast.error(t('attachments_total_too_large', { max: formatFileSize(maxTotal) }));
+      }
+    };
+    if (tooLarge.size > 0 && !(emailHooks.onBeforeBlobUpload.size > 0)) {
+      refuse([...tooLarge.keys()]);
+      files = files.filter(file => !tooLarge.has(file));
     }
-    files = fitting;
     if (files.length === 0) return;
+    const batch = {
+      id: generateUUID(),
+      files: files.map(file => ({ name: file.name, size: file.size, tooLarge: tooLarge.get(file) ?? null })),
+    };
+    const unclaimed: File[] = [];
 
     const newAttachments: ComposerAttachment[] = files.map(file => {
       const controller = new AbortController();
@@ -2509,6 +2524,7 @@ export function EmailComposer({
         size: file.size,
         uploading: true,
         abortController: controller,
+        ...(tooLarge.has(file) ? { tooLarge: tooLarge.get(file) } : {}),
       };
     });
     // Files handed in are where the composer starts, not an edit.
@@ -2524,7 +2540,9 @@ export function EmailComposer({
         const fileId = generateUUID();
         // A copy for plugins to work on. WebKit keeps no files in a private
         // window: the file then goes up as it is, but never past a plugin.
-        const staged = await fileStorage.saveFile(fileId, file).then(() => true, (error: unknown) => {
+        const overLimit = tooLarge.get(file) ?? null;
+        if (overLimit) fileStorage.holdFile(fileId, file);
+        const staged = overLimit !== null || await fileStorage.saveFile(fileId, file).then(() => true, (error: unknown) => {
           if (emailHooks.onBeforeBlobUpload.size > 0) throw error;
           debug.warn('email', 'Could not keep a copy of the file for plugins:', error);
           return false;
@@ -2532,14 +2550,19 @@ export function EmailComposer({
 
         // Byte progress for the chip, from whichever transport moves the
         // bytes: the JMAP client below reports directly, a plugin offloading
-        // via `api.http.post` reports through the staged-file-id registry
-        // (it echoes `fileId` as `progressFileId`, see doHttpPost).
-        const reportProgress = (loaded: number, total: number) => {
-          if (total <= 0 || controller?.signal.aborted) return;
-          const pct = Math.min(100, Math.floor((loaded / total) * 100));
+        // via `api.http.post` (it echoes `fileId` as `progressFileId`, see
+        // doHttpPost) or `api.upfiles.progress` reports through the
+        // staged-file-id registry. False once the user removed the file.
+        let shownPercent = -1;
+        const reportProgress = (loaded: number, total: number): boolean => {
+          if (controller?.signal.aborted) return false;
+          const pct = total > 0 ? Math.min(100, Math.floor((loaded / total) * 100)) : shownPercent;
+          if (pct === shownPercent) return true;
+          shownPercent = pct;
           setAttachments(prev =>
             prev.map(att => (att.file === file ? { ...att, progress: pct } : att))
           );
+          return true;
         };
         const stopProgress = onUploadProgress(fileId, reportProgress);
 
@@ -2548,7 +2571,15 @@ export function EmailComposer({
           // (Nextcloud's offer for a large file) may open its dialog, which
           // covers the whole screen on a phone. Not for files handed in.
           if (staged && !opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
-          const transformed = staged ? await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId) : fileId;
+          const context: BlobUploadContext = {
+            name: file.name,
+            type: file.type || 'application/octet-stream',
+            size: file.size,
+            tooLarge: overLimit,
+            limit: overLimit === 'file' ? maxUpload : overLimit === 'total' ? maxTotal : 0,
+            batch,
+          };
+          const transformed = staged ? await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId, context) : fileId;
 
           // A handler can offload the file elsewhere and hand back replacement
           // content instead of a file id. Drop the binary attachment and put the
@@ -2560,7 +2591,13 @@ export function EmailComposer({
             // The user may have removed the attachment while the handler was
             // offloading it - don't drop a link for a file they cancelled.
             if (controller?.signal.aborted) continue;
+            // Before the chip goes: a Send waiting for it takes the message
+            // as it is then.
+            if (transformed.links && !addFileLinksRef.current(readFileLinks(transformed.links, 'onBeforeBlobUpload: links'))) {
+              throw new Error('The composer took no link');
+            }
             setAttachments(prev => prev.filter(att => att.file !== file));
+            if (transformed.links) continue;
             // The ref, not the closure: the user may have switched format
             // while the handler was offloading the file.
             if (plainTextModeRef.current) {
@@ -2579,6 +2616,14 @@ export function EmailComposer({
                 setBody(previous => previous + html);
               }
             }
+            continue;
+          }
+
+          // No plugin took it, and the mail server won't.
+          if (overLimit) {
+            if (controller?.signal.aborted) continue;
+            setAttachments(prev => prev.filter(att => att.file !== file));
+            unclaimed.push(file);
             continue;
           }
 
@@ -2621,6 +2666,7 @@ export function EmailComposer({
           });
         } finally {
           stopProgress();
+          if (overLimit) await fileStorage.deleteFile(fileId);
         }
       } catch (error) {
         if (controller?.signal.aborted) continue;
@@ -2642,6 +2688,7 @@ export function EmailComposer({
         );
       }
     }
+    refuse(unclaimed);
   }, [client, t, tNotifications, tDeviceStorage, uploadRateLimitText]);
 
   useEffect(() => {
@@ -2982,11 +3029,12 @@ export function EmailComposer({
     const active = document.activeElement;
     if (previous?.isConnected && (!active || active === document.body)) previous.focus({ preventScroll: true });
   }, [sendLocked]);
-  const { pluginInsertText, pluginSelectedText, pluginEditOptsRef } = useComposerPluginBridge({
+  const { pluginInsertText, pluginSelectedText, pluginEditOptsRef, addFileLinks, plainFileLinksRef } = useComposerPluginBridge({
     mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
     setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
-    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, lockedRef: sendLockedRef,
+    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, setBody, lockedRef: sendLockedRef,
   });
+  addFileLinksRef.current = addFileLinks;
 
   // The selected text of the message, for the plugin frames around it and
   // the panels beside it (an assistant works on what the user highlights).
@@ -3327,7 +3375,8 @@ export function EmailComposer({
     }
 
     const checkMissingAttachment = attachmentReminderEnabled
-      && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
+      && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error)
+      && !(plainTextMode ? plainFileLinksRef.current : hasFileLinks(body));
     const bodyText = placeholderWarningEnabled || checkMissingAttachment ? authoredText() : '';
 
     // Unfilled placeholders: template fields left as {{name}}, fill-ins like

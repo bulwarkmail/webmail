@@ -189,7 +189,7 @@ export function collectInlineImageCids(html: string): Set<string> {
  * Scanning the whole body triggered false positives whenever the quoted message
  * mentioned an attachment - common, since the original often did carry one, and
  * the default keyword list is broad and multilingual (#570). We strip:
- *   - HTML mode: the QuotedHtml island ([data-quoted-html]) and any <blockquote>
+ *   - HTML mode: the block of linked files (file names), the QuotedHtml island ([data-quoted-html]) and any <blockquote>
  *     (the wrapper used when the original had no HTML part), then convert to text.
  *   - Plain-text mode: quote lines (isPlainQuoteLine), the reply quote.
  *   - Both modes: everything from the "Forwarded message" separator onward, which
@@ -214,7 +214,7 @@ export function extractUserAuthoredText(
   } else {
     const doc = parseHtmlSafely(`<body>${body}</body>`);
     doc
-      .querySelectorAll("[data-quoted-html], blockquote")
+      .querySelectorAll("[data-quoted-html], blockquote, [data-file-links]")
       .forEach((el) => el.remove());
     text = htmlToPlainText(doc.body.innerHTML, { paragraphSpacing: true });
   }

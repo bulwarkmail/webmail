@@ -45,7 +45,7 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { info: () => {}, error: hoisted.toastError, success: () => {} },
 }));
 
-vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks({ emailHooks: { onBeforeAttachmentUpload: { intercept: hoisted.beforeAttachmentUpload } } }));
+vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks({ emailHooks: { onBeforeAttachmentUpload: { intercept: hoisted.beforeAttachmentUpload }, onBeforeBlobUpload: { size: 0 } } }));
 vi.mock('@/lib/email-sanitization', async () => (await import('./helpers/composer-mocks')).noSanitizing());
 
 vi.mock('@/lib/email-threading', () => ({

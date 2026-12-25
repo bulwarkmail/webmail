@@ -11,11 +11,13 @@ import { getPlainTextSignature } from '@/lib/signature-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { whenPluginsStarted } from '@/stores/plugin-store';
 import { deliverLinkParams } from '@/lib/plugin-composer-hooks';
+import { insertFileLinks } from './linked-files-node';
 import type { ComposerAttachment } from './composer-attachments';
-import type { SignatureIdentityLike } from './compose-format';
+import { QUOTE_START, type SignatureIdentityLike } from './compose-format';
 import type { ComposerDraftData } from './email-composer';
 import { asPluginWrite, registerComposer } from "@/lib/plugin-sandbox/composer-registry";
 import { MAX_PLUGIN_FETCH_BYTES } from "@/lib/plugin-sandbox/host-api-input";
+import { fileLinksText, addFileLinksToHtml, type FileLink } from "@/lib/compose/file-links";
 import { plainOwnRange, readOwnContent, readSelection as readEditorSelection, replaceOwnContent, replaceSelection as replaceEditorSelection, replaceInputText, replaceTextareaRange, textToEditorHtml, type OwnTextOptions } from "@/lib/plugin-sandbox/composer-edit";
 
 /** Longest text a plugin may insert into the message at once. */
@@ -40,6 +42,7 @@ interface Bridge {
   insertIntoTextarea: (textarea: HTMLTextAreaElement, value: string) => void;
   handlePluginAttachmentAdd: (raw: PluginAttachmentUpload, sourceAccountId?: string) => Promise<boolean>;
   setSubject: (text: string) => void;
+  setBody: (change: (body: string) => string) => void;
   /** True while a plugin sends the message: no writes go in then. */
   lockedRef: RefObject<boolean>;
 }
@@ -47,9 +50,10 @@ interface Bridge {
 export function useComposerPluginBridge({
   mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
   setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
-  draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, lockedRef,
+  draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, setBody, lockedRef,
 }: Bridge) {
   const tQuote = useTranslations('quote_header');
+  const tViewer = useTranslations('email_viewer');
   // Plugins write into the message through these (slot props, gated by the
   // catalogue): plain text at the caret, replacing the selection, so a
   // rewrite of a selected paragraph is one call and Ctrl+Z takes it back in
@@ -97,6 +101,33 @@ export function useComposerPluginBridge({
     forwardedSeparator: tQuote('forwarded_separator'),
     signature: getPlainTextSignature(signatureIdentity),
   };
+  // The files the message links to go at its end, in the format it has now:
+  // the block with Download buttons, or lines of text under the user's own.
+  // Whether lines for a file went into the plain text, which can't tell.
+  const plainFileLinksRef = useRef(false);
+  const addFileLinks = (links: FileLink[]): boolean => {
+    if (lockedRef.current) return false;
+    const label = tViewer('download');
+    return asPluginWrite(() => {
+      if (!plainTextModeRef.current) {
+        const editor = editorRef.current;
+        if (editor) return insertFileLinks(editor, links, label, pluginEditOptsRef.current);
+        setBody((html) => addFileLinksToHtml(html, links, label, QUOTE_START));
+        return true;
+      }
+      const textarea = bodyRef.current;
+      if (!textarea) return false;
+      const at = plainOwnRange(textarea.value, pluginEditOptsRef.current).to;
+      // Not through the editing command: it needs the focus, and an upload
+      // can finish while the user types elsewhere.
+      textarea.setRangeText(`${at > 0 ? '\n\n' : ''}${fileLinksText(links)}`, at, at, 'preserve');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      plainFileLinksRef.current = true;
+      return true;
+    });
+  };
+  const addFileLinksRef = useRef(addFileLinks);
+  addFileLinksRef.current = addFileLinks;
   const pluginAttachRef = useRef(handlePluginAttachmentAdd);
   pluginAttachRef.current = handlePluginAttachmentAdd;
   const pluginAttachmentIdsRef = useRef(new WeakMap<ComposerAttachment, string>());
@@ -198,6 +229,7 @@ export function useComposerPluginBridge({
         }
         return true;
       }),
+      addFileLinks: (links) => addFileLinksRef.current(links),
       attach: async (file) => !lockedRef.current && pluginAttachRef.current(file as PluginAttachmentUpload),
       attachFile: async ({ sourceAccountId, ...file }) => !lockedRef.current && pluginAttachRef.current(file as PluginAttachmentUpload, sourceAccountId),
     });
@@ -217,5 +249,5 @@ export function useComposerPluginBridge({
     void deliverLinkParams(pluginComposerId, params, whenPluginsStarted);
   }, [pluginComposerId]);
 
-  return { pluginInsertText, pluginSelectedText, pluginEditOptsRef };
+  return { pluginInsertText, pluginSelectedText, pluginEditOptsRef, addFileLinks, plainFileLinksRef };
 }

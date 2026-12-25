@@ -33,6 +33,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { isOfflineNow, useOfflineStore } from "@/lib/offline/state";
 import { isPopoutPath } from "@/lib/popout/window-role";
+import { emailHooks } from "@/lib/plugin-hooks";
 import { formatFileSize } from "@/lib/file-size";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -96,6 +97,7 @@ function currentPlace(pathname: string, translate: (key: string) => string, pane
     keepsOffline: !!auth.activeAccountId && useOfflineStore.getState().enabled.includes(auth.activeAccountId),
     maxUploadBytes: client?.getMaxSizeUpload?.() ?? 0,
     maxMessageBytes: client?.getMaxSizeAttachmentsPerEmail?.() ?? 0,
+    largeFilesElsewhere: emailHooks.onBeforeBlobUpload.size > 0,
   };
   return { place, folder };
 }

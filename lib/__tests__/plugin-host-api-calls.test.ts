@@ -753,7 +753,7 @@ describe('api.http.post upload progress', () => {
 
     it('reports byte progress into the registry keyed by progressFileId', async () => {
       const seen: Array<[number, number]> = [];
-      const off = onUploadProgress('staged-1', (loaded, total) => seen.push([loaded, total]));
+      const off = onUploadProgress('staged-1', (loaded, total) => { seen.push([loaded, total]); });
 
       const call = dispatchApiCall(plugin(), 'http.post', [
         '/api/upload',

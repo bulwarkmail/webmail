@@ -2,6 +2,7 @@
 // files the user just attached. All but uploadBlob and upfiles.get are for
 // the privileged tier only.
 
+import type { InstalledPlugin } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { labelRawSend } from '@/lib/outgoing/classification-raw';
@@ -15,8 +16,9 @@ import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-i
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { IMPORTED_KEYWORD } from '../email-headers';
 import { fileStorage } from '../plugin-storage';
+import { noteUploadReport, reportUploadProgress } from '../upload-progress';
 import { generateUUID } from '../uuid';
-import { readFileName, readMediaType, sessionClient } from './host-api-input';
+import { readFileName, readId, readMediaType, sessionClient } from './host-api-input';
 
 /**
  * Fetch the raw bytes of a blob by id, using the host's authenticated JMAP
@@ -272,6 +274,17 @@ async function saveFile(formerFileID:string, file: File): Promise<string> {
   return fileId;
 }
 
+function doUploadProgress(plugin: InstalledPlugin, id: unknown, loaded: unknown, total: unknown): boolean {
+  const method = 'upfiles.progress';
+  const fileId = readId(id, method, 'fileId');
+  if (typeof loaded !== 'number' || typeof total !== 'number' || !(loaded >= 0) || !(total >= 0)) {
+    throw new Error(`${method}: loaded and total must be numbers of bytes`);
+  }
+  const wanted = reportUploadProgress(fileId, loaded, total);
+  if (wanted) noteUploadReport(plugin.id);
+  return wanted;
+}
+
 export const RAW_MAIL_METHODS: ApiMethods = {
   'jmap.fetchBlob': {
     permission: 'email:blob-read',
@@ -320,6 +333,8 @@ export const RAW_MAIL_METHODS: ApiMethods = {
   // file the user attaches. That grant is what the consent dialog for
   // email:blob-read says out loud.
   'upfiles.get': { permission: 'email:blob-read', run: (_plugin, args) => getFile(args[0] as string) },
+  // How far a plugin is with moving the file elsewhere (lib/upload-progress.ts).
+  'upfiles.progress': { permission: 'email:blob-write', run: (plugin, args) => doUploadProgress(plugin, args[0], args[1], args[2]) },
   // Replacing the bytes of a file the user is about to send is strictly more
   // dangerous than reading them, so the write stays privileged-only.
   'upfiles.save': { permission: 'email:blob-write', privileged: true, run: (_plugin, args) => saveFile(args[0] as string, args[1] as File) },

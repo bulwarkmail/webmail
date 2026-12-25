@@ -205,7 +205,8 @@
 }
 
 .tiptap a.mention.ProseMirror-selectednode,
-.tiptap .signature-block-island.ProseMirror-selectednode {
+.tiptap .signature-block-island.ProseMirror-selectednode,
+.tiptap .linked-files.ProseMirror-selectednode {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }
@@ -221,6 +222,65 @@
 .tiptap img {
   max-width: 100%;
   height: auto;
+}
+
+/* The files the message links to, as they go out (lib/compose/file-links.ts), with a remove button. */
+.tiptap .linked-files {
+  margin-top: 24px;
+  max-width: 600px;
+  user-select: none;
+}
+
+.tiptap .linked-files-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.tiptap .linked-files-file {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tiptap .linked-files-name {
+  font-weight: 600;
+}
+
+.tiptap .linked-files-details {
+  font-size: 13px;
+  color: var(--color-muted-foreground);
+}
+
+.tiptap a.linked-files-download {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background-color: #185aea;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tiptap .linked-files-remove {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: -8px;
+  border-radius: 6px;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+
+.tiptap .linked-files-remove:hover {
+  color: var(--color-destructive);
 }
 
 /*

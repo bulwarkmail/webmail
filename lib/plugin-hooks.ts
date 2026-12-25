@@ -8,6 +8,8 @@ import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
 import { avatarHandlersChanged } from './plugin-sandbox/avatar-resolve';
 import { linkChecksChanged } from './link-check-changes';
 import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
+import { sinceUploadReport } from './upload-progress';
+import type { FileLink } from './compose/file-links';
 
 /** The open message renders again with the render hooks there now (use-plugin-rendered-body). */
 function renderHandlersChanged(): void {
@@ -20,7 +22,8 @@ function renderHandlersChanged(): void {
 // to an external store before handing back a link (see
 // ExternalAttachmentResult): a real upload of a file too big to mail, which
 // takes minutes on a slow line. Two minutes cut off large offloads and
-// counted them toward auto-disable.
+// counted them toward auto-disable. A handler that reports its progress
+// (upfiles.progress) has this long from its last report.
 const BLOB_UPLOAD_TIMEOUT_MS = 15 * 60_000;
 
 // A plugin that takes the send over may wait on a passphrase prompt first.
@@ -51,12 +54,38 @@ export interface ExternalAttachmentResult {
   /** Appended to the body when the composer is in plain-text mode. */
   text: string;
   /**
+   * The file as a link, for the block of files at the end of the message
+   * (as api.composer.addFileLinks). `html` and `text` are not used then.
+   */
+  links?: FileLink[];
+  /**
    * Id of the staged file to discard, when the handler re-saved it through
    * `upfiles.save` (which stores the new copy under a fresh id and deletes the
    * old one). Defaults to the id the hook was called with. Without this the
    * re-saved copy would be stranded in IndexedDB, since it is never uploaded.
    */
   fileId?: string;
+}
+
+/**
+ * Second argument of `onBeforeBlobUpload`: the file, and what it was added
+ * with, so a handler can ask once for all of them. Only for plugins that may
+ * read attachments (hook-payload.ts).
+ */
+export interface BlobUploadContext {
+  name: string;
+  type: string;
+  size: number;
+  /**
+   * Set when the mail server won't take the file: 'file' for one over its
+   * limit per file, 'total' for one that no longer fits in the message. The
+   * composer refuses it unless a handler puts it somewhere else.
+   */
+  tooLarge: 'file' | 'total' | null;
+  /** The limit `tooLarge` is about, in bytes; 0 otherwise. */
+  limit: number;
+  /** All files added in the same go, this one included, in order. */
+  batch: { id: string; files: { name: string; size: number; tooLarge: 'file' | 'total' | null }[] };
 }
 
 export function isExternalAttachmentResult(value: unknown): value is ExternalAttachmentResult {
@@ -165,9 +194,10 @@ export const emailHooks = {
   // attachment. Handler receives AttachmentInfo (size/type/name only - the
   // raw file is not exposed). Return false to refuse the upload.
   onBeforeAttachmentUpload: new HookBus(),
-  // Fired after onBeforeAttachmentUpload, with the real file, which a
-  // handler may modify or replace.
-  onBeforeBlobUpload: new HookBus(BLOB_UPLOAD_TIMEOUT_MS),
+  // Fired after onBeforeAttachmentUpload, with the staged file's id, which a
+  // handler may modify or replace, and a BlobUploadContext. Also for a file
+  // too large to mail: the last chance to put it somewhere else.
+  onBeforeBlobUpload: new HookBus(BLOB_UPLOAD_TIMEOUT_MS, { sinceSign: sinceUploadReport }),
   // Observer fired after an attachment has been uploaded and its blobId is
   // available. Handler receives AttachmentInfo with `blobId` populated.
   onAfterAttachmentUpload: new HookBus(),

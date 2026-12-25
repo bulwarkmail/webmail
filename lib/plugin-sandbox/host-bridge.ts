@@ -41,6 +41,7 @@ import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import { thrownText } from '../error-message';
+import { UPLOAD_HOOK, sinceUploadReport } from '../upload-progress';
 import { rectIn, sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
@@ -795,14 +796,22 @@ export class SandboxInstance {
     const p = new Promise<unknown>((resolve, reject) => {
       // The bus gives up on a slow handler, but the entry used to stay here
       // until the iframe answered, which a hung plugin never does.
-      const timer = setTimeout(() => {
+      const uploads = hookName === UPLOAD_HOOK;
+      const ttl = uploads ? UPLOAD_HOOK_TTL_MS : HOOK_INVOKE_TTL_MS;
+      const giveUp = () => {
+        const quiet = uploads ? sinceUploadReport(this.pluginId) : Infinity;
+        if (quiet < ttl) {
+          timer = setTimeout(giveUp, ttl - quiet);
+          return;
+        }
         if (!this.pendingHookInvokes.delete(id)) return;
         // A composer send may still go out: whoever gave up on it hears when it can't any more.
         const answered = hookName !== 'onComposeSend' ? undefined : new Promise<void>((done) => {
           this.pendingHookInvokes.set(id, { resolve: () => done(), reject: () => done() });
         });
         reject(new HookNoAnswerError(hookName, answered));
-      }, HOOK_INVOKE_TTL_MS);
+      };
+      let timer = setTimeout(giveUp, ttl);
       this.pendingHookInvokes.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
         reject: (e) => { clearTimeout(timer); reject(e); },
@@ -1088,8 +1097,10 @@ export const SHOULD_SHOW_ANSWER_MS = 5000;
 
 export class ShouldShowTimeoutError extends Error { readonly code = 'should-show-timeout'; }
 
-/** How long the host waits for a hook answer; longer than any bus budget. */
+/** How long the host waits for a hook answer; longer than any bus budget but the upload hook's. */
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
+/** The same for onBeforeBlobUpload, whose budget is 15 minutes from the last progress report. */
+const UPLOAD_HOOK_TTL_MS = 16 * 60_000;
 /** How long a frame on the plugin origin has, after its document loaded, to say it is ready. */
 const FRAME_START_GRACE_MS = 20_000;
 
