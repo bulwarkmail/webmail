@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
+  hasForwardPrefix,
   stripSubjectPrefixes,
   buildReplySubject,
   buildForwardSubject,
@@ -53,6 +55,15 @@ describe('buildReplySubject / buildForwardSubject', () => {
   it('prepends to a clean subject and returns the bare prefix for empty input', () => {
     expect(buildReplySubject('foo', 'AW:')).toBe('AW: foo');
     expect(buildReplySubject('', 'AW:')).toBe('AW:');
+  });
+});
+
+describe("every language's own prefixes", () => {
+  it.each(readdirSync('locales'))('%s: a reply or forward again adds no second one', (locale) => {
+    const { reply, forward } = JSON.parse(readFileSync(`locales/${locale}/common.json`, 'utf8')).email_composer.prefix;
+    expect(buildReplySubject(`${reply} foo`, reply)).toBe(`${reply} foo`);
+    expect(buildForwardSubject(`${forward} foo`, forward)).toBe(`${forward} foo`);
+    expect(hasForwardPrefix(`${forward} foo`)).toBe(true);
   });
 });
 

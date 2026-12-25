@@ -1316,7 +1316,7 @@
     "subject_label": "Гэдэв:",
     "file_size_kb": "КБ",
     "prefix": {
-      "forward": "Дахин:",
+      "forward": "Дамжуулсан:",
       "reply": "Дахин:"
     },
     "forward_batch_count": "{count, plural, one {1 имэйл} other {# имэйл}}",

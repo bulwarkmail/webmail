@@ -23,6 +23,9 @@ const REPLY_TOKENS = [
   "Ответ",   // Russian
   "Resp",    // Spanish/Portuguese variant
   "Vá",      // Hungarian
+  "Válasz",  // Hungarian verbose
+  "رد",      // Arabic
+  "Дахин",   // Mongolian
   "回复",    // Chinese
   "回覆",    // Chinese traditional
   "답장",    // Korean
@@ -46,6 +49,11 @@ const FORWARD_TOKENS = [
   // NB: deliberately no bare "I" token — see the REPLY_TOKENS note above.
   "PD",      // Polish (Przekazane Dalej)
   "PR",      // Czech (Preposlat)
+  "Reenv.",  // Catalan (Reenviar)
+  "Redirecționare", // Romanian
+  "Továbbítás", // Hungarian
+  "إعادة توجيه", // Arabic
+  "Дамжуулсан", // Mongolian
   "İlt",     // Turkish (Ilet)
   "Ilt",     // Turkish ASCII
   "Пересл",  // Russian (Peresylka)
@@ -59,7 +67,7 @@ const FORWARD_TOKENS = [
 // + colon + whitespace. Case-insensitive. The non-capturing groups keep the
 // regex composable for stripping multiple prefixes in a row.
 function buildPrefixRegex(tokens: string[]): RegExp {
-  // Escape regex specials in tokens (none currently, but be defensive)
+  // Escape regex specials in tokens (the dot of "Reenv.")
   const escaped = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   // Sort by length DESC so longer tokens (e.g. "Пересл") win over their
   // shorter prefixes (e.g. "Пер") during alternation matching.
