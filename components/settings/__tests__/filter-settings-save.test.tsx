@@ -222,3 +222,20 @@ describe('undo of a deleted rule', () => {
     expect(useFilterStore.getState().rules.map((r) => [r.id, r.enabled])).toEqual([['a', true], ['b', true], ['c', false]]);
   });
 });
+
+describe('a script from the raw editor the server refuses', () => {
+  it('keeps the rules listed, and what was typed in the editor', async () => {
+    useSettingsStore.setState({ showAdvancedSettings: true });
+    showSettings(rule());
+    act(() => useFilterStore.setState({ rawScript: '# stored' }));
+    updateSieveScript.mockRejectedValue(new Error('invalid script'));
+    fireEvent.click(screen.getByTestId('filter-raw-editor'));
+    fireEvent.change(screen.getByDisplayValue('# stored'), { target: { value: 'broken {' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('save'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed'));
+
+    expect(screen.getByDisplayValue('broken {')).toBeInTheDocument();
+    expect(useFilterStore.getState()).toMatchObject({ isOpaque: false, rawScript: '# stored', error: null });
+    expect(screen.getByText('ZRTEST')).toBeInTheDocument();
+  });
+});

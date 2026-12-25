@@ -338,10 +338,9 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       debug.log('filters', 'Filters saved successfully');
     } catch (error) {
       debug.error('Failed to save filters:', error);
-      setHere({
-        isSaving: false,
-        error: error instanceof Error ? error.message : 'Failed to save filters',
-      });
+      // Not `error`: that one says the filters could not be loaded. The caller
+      // reports this one and puts its change back.
+      setHere({ isSaving: false });
       throw error;
     }
   },

@@ -480,6 +480,8 @@ export function FilterSettings() {
 
   const handleSaveSieve = useCallback(
     async (content: string) => {
+      const isOnScreen = watchFilters();
+      const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore } = useFilterStore.getState();
       setRawScript(content);
       useFilterStore.setState({ isOpaque: true, rules: [] });
       if (client) {
@@ -488,6 +490,8 @@ export function FilterSettings() {
           toast.success(tNotifications("filters_saved"));
           setShowSieveEditor(false);
         } catch {
+          // Nothing changed on the server. The editor keeps what was typed.
+          if (isOnScreen()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore });
           toast.error(tNotifications("filters_save_failed"));
         }
       }
@@ -506,12 +510,14 @@ export function FilterSettings() {
       variant: "destructive",
     });
     if (!ok || !isOnScreen()) return;
+    const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore, externalRequires } = useFilterStore.getState();
     resetToVisualBuilder();
     if (client) {
       try {
         await saveFilters(client);
         toast.success(tNotifications("filters_saved"));
       } catch {
+        if (isOnScreen()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore, externalRequires });
         toast.error(tNotifications("filters_save_failed"));
       }
     }
