@@ -124,13 +124,13 @@ function PageSkeleton({ page }: { page: CalendarPage }) {
   const tasksText = tasksSurface ? tasksSkeletonText(t, tSidebar) : undefined;
   return tasksSurface ? (isEmbedded ? (
     <SkeletonRegion surface="tasks" label={skeletonLabels.label} className="flex flex-col h-full">
-      <TasksSkeletonBody embedded text={tasksText} />
+      <TasksSkeletonBody text={tasksText} />
     </SkeletonRegion>
   ) : (
     <TasksSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} text={tasksText} />
   )) : isEmbedded ? (
     <SkeletonRegion surface="calendar" label={skeletonLabels.label} className="flex flex-col h-full">
-      <CalendarSkeletonBody embedded text={skeletonText} />
+      <CalendarSkeletonBody text={skeletonText} />
     </SkeletonRegion>
   ) : (
     <CalendarSkeleton label={skeletonLabels.label} labels={skeletonLabels.labels} text={skeletonText} />

@@ -3,7 +3,6 @@ import { Cloud, Menu, Search, X } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { BootSurface } from "@/lib/boot-skeleton/surfaces";
 import { Bar, Block, SkeletonRegion, repeat, textWidth } from "./kit";
-import { MailSkeletonBody } from "./mail-skeleton";
 import { RailSkeleton } from "./shell";
 
 export interface ProSkeletonProps {
@@ -128,7 +127,7 @@ function PaneSkeleton({
         {bodies.map((surface) => (
           <div key={surface} data-sk-pro-body={surface} className="absolute inset-0 overflow-hidden">
             <div className="flex h-full min-h-0 overflow-hidden">
-              {renderBody ? renderBody(surface) : <MailSkeletonBody embedded />}
+              {renderBody?.(surface)}
             </div>
           </div>
         ))}

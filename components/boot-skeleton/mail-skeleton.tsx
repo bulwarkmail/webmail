@@ -34,15 +34,9 @@ import { cn } from "@/lib/cn";
 import { ServerMarkup } from "./server-markup";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { Bar, Block, Circle, SkeletonRegion, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { AppShellSkeleton, type PageSkeletonProps } from "./shell";
+import { PhoneActionsSkeleton } from "./toolbar-skeleton";
 import { SIDEBAR_SHAPE_ROWS } from "@/lib/boot-skeleton/hints";
-
-export interface MailSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
 
 /** Folder row indent: the row's own start padding and the expand chevron's slot (sidebar.tsx). */
 export const FOLDER_ROW_PX_BASE = 8;
@@ -469,25 +463,13 @@ function MobileHeaderSkeleton() {
         <Search className="h-4 w-4 flex-shrink-0" />
         <TextLine className="flex-1 text-sm" w="7rem" />
       </span>
-      <span className="flex items-center gap-1 flex-shrink-0">
-        <span className="flex items-center justify-center h-11 w-11">
-          <MoreVertical className="h-5 w-5" />
-        </span>
-        <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">
-          <Circle className="w-8 h-8" />
-        </span>
-      </span>
+      <PhoneActionsSkeleton className="flex" />
     </div>
   );
 }
 
 // --- Reading pane --------------------------------------------------------------
 
-/**
- * The viewer while a message loads (EmailViewer's loading state draws this
- * same component): the toolbar, the subject block and the sender block of the
- * default reader, then the message body's tinted sheet.
- */
 /**
  * The reader's top toolbar while a message loads. The loaded reader lifts its
  * toolbar above the message row on a tablet or desktop (EmailViewer's
@@ -535,6 +517,11 @@ export function MailMessageToolbarSkeleton({ end }: { end?: ReactNode } = {}) {
   );
 }
 
+/**
+ * The viewer while a message loads (EmailViewer's loading state draws this
+ * same component): the toolbar, the subject block and the sender block of the
+ * default reader, then the message body's tinted sheet.
+ */
 export function MailMessageSkeleton({ className, toolbar = true }: { className?: string; toolbar?: boolean }) {
   return (
     <div aria-hidden="true" className={cn("flex-1 min-w-0 flex flex-col h-full bg-background overflow-hidden", className)}>
@@ -795,7 +782,7 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
  * Skeleton of the mail page. `embedded`: the mail app inside a Pro pane, which
  * draws only its body at the pane's height.
  */
-export function MailSkeleton({ label, labels, embedded = false }: MailSkeletonProps & { embedded?: boolean }) {
+export function MailSkeleton({ label, labels, embedded = false }: PageSkeletonProps & { embedded?: boolean }) {
   if (embedded) {
     return (
       <ServerMarkup>
