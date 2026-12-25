@@ -17,10 +17,12 @@ vi.mock('next-intl', async () => {
 
 const calls: Array<{ url: string; method: string; body: Record<string, unknown> }> = [];
 const routes: Record<string, unknown> = {};
+const failing = new Set<string>();
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ url, method, body: JSON.parse(String(init?.body ?? '{}')) });
+    if (failing.has(url)) return new Response('{"error":"Internal server error"}', { status: 500 });
     const data = method === 'GET' ? routes[url.split('?')[0]] ?? {} : { ok: true };
     return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
   }),
@@ -37,6 +39,7 @@ const saves = () => calls.filter((c) => c.method !== 'GET');
 
 beforeEach(() => {
   calls.length = 0;
+  failing.clear();
   for (const key of Object.keys(routes)) delete routes[key];
 });
 afterEach(() => {
@@ -314,4 +317,18 @@ it('keeps saved required secrets blank through edits and replacement', async () 
   await waitFor(() => expect(token).toHaveValue(''));
   expect(saves().at(-1)?.body).toEqual({ key: 'token', value: 'replacement' });
   expect(token).toHaveAttribute('placeholder', 'Saved. Type to replace');
+});
+
+describe('a plugin that could not be loaded', () => {
+  it.each(['/api/admin/plugins', '/api/admin/plugins/notes/config'])('is not called missing when %s fails, and can be tried again', async (url) => {
+    routes['/api/admin/plugins'] = [{ id: 'notes', name: 'Notes', version: '1.0.0', enabled: true, author: 'x', description: '', permissions: [] }];
+    failing.add(url);
+    render(<ExtensionDetailPage kind="plugin" id="notes" />);
+    expect(await screen.findByText('Could not load the extension')).toBeInTheDocument();
+    expect(screen.queryByText('Plugin not found')).toBeNull();
+
+    failing.clear();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Notes')).toBeInTheDocument();
+  });
 });

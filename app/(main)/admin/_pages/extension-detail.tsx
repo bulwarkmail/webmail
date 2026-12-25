@@ -14,6 +14,7 @@ import { SettingsSection, SettingItem, ToggleSwitch, Select } from '@/components
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminLink } from '@/components/admin/admin-link';
+import { EmptyState } from '@/components/admin/empty-state';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
@@ -126,6 +127,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const t = useTranslations('admin.extension');
   const tAdminCommon = useTranslations('admin.common');
   const tOrg = useTranslations('admin.org');
+  const tMarketplace = useTranslations('admin.marketplace');
   const tCommon = useTranslations('common');
   const nav = useAdminNavText();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
@@ -133,6 +135,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const listHref = adminPath(kind === 'plugin' ? 'plugins' : 'themes');
   const [entry, setEntry] = useState<ExtensionEntry | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [config, setConfig] = useState<Record<string, unknown>>({});
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   // After a Save with a problem, every field shows its own.
@@ -151,17 +154,24 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     const current = beginLoad(`${kind}:${id}`);
     // Asked from a screen that is gone (an action's follow-up): nothing to show.
     if (!current()) return;
-    const [listRes, configRes] = await Promise.all([
-      apiFetch(listEndpoint),
-      kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),
-    ]);
-    if (listRes.ok) {
-      const entries: ExtensionEntry[] = await listRes.json();
-      if (current()) setEntry(entries.find((e) => e.id === id) ?? null);
-    }
-    if (configRes?.ok) {
-      const loaded = await configRes.json();
-      if (current()) setConfig(loaded);
+    try {
+      const [listRes, configRes] = await Promise.all([
+        apiFetch(listEndpoint),
+        kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),
+      ]);
+      if (!listRes.ok) throw new Error(`HTTP ${listRes.status}`);
+      const found = ((await listRes.json()) as ExtensionEntry[]).find((e) => e.id === id) ?? null;
+      // An entry that isn't installed has no settings to miss.
+      if (found && configRes && !configRes.ok) throw new Error(`HTTP ${configRes.status}`);
+      const loaded = found && configRes ? await configRes.json() : null;
+      if (!current()) return;
+      setEntry(found);
+      if (loaded) setConfig(loaded);
+      setLoadFailed(false);
+    } catch {
+      if (!current()) return;
+      setEntry(null);
+      setLoadFailed(true);
     }
   }, [id, kind, listEndpoint, beginLoad]);
 
@@ -410,6 +420,22 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
           <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
         </div>
+      </div>
+    );
+  }
+
+  if (!entry && loadFailed) {
+    return (
+      <div>
+        <AdminPageHeader back={back} title={id} />
+        <EmptyState
+          title={tMarketplace('load_failed')}
+          action={(
+            <Button type="button" size="sm" onClick={() => { setLoading(true); void load().finally(() => setLoading(false)); }}>
+              {tAdminCommon('retry')}
+            </Button>
+          )}
+        />
       </div>
     );
   }
