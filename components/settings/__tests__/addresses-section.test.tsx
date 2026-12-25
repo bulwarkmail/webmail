@@ -336,7 +336,7 @@ describe('adding an address', () => {
     fireEvent.click(screen.getByTestId('address-add'));
     await act(async () => { fireEvent.submit(screen.getByTestId('address-new')); });
     expect(createIdentity).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toMatch(/required/i);
+    expect(screen.getByRole('alert')).toHaveTextContent('email_invalid');
   });
 
   // R5: a half-filled address is only dropped once the user says so.

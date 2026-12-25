@@ -20,7 +20,7 @@ import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
-import { getEmailValidationError, validateEmailList } from '@/lib/validation';
+import { isValidEmail, validateEmailList } from '@/lib/validation';
 import { toUnicodeEmail } from '@/lib/idn';
 import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
@@ -558,6 +558,7 @@ function NewAddressForm({ onDone, onDirtyChange }: {
 }) {
   const t = useTranslations('uxs2_ident.addresses');
   const tForm = useTranslations('identities.form');
+  const tContact = useTranslations('contacts.form');
   const tName = useTranslations('uxs2_ident.your_name');
   const client = useAuthStore((s) => s.client);
   const [email, setEmail] = useState('');
@@ -573,8 +574,7 @@ function NewAddressForm({ onDone, onDirtyChange }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = getEmailValidationError(email.trim());
-    if (problem) { setError(problem); return; }
+    if (!isValidEmail(email.trim())) { setError(tContact('email_invalid')); return; }
     if (!client) return;
     setBusy(true);
     try {

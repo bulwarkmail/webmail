@@ -358,6 +358,7 @@ function parseIpList(raw: string): string[] {
 }
 
 function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppPasswordInfo | ApiKeyInfo; onRemove: (id: string) => void; isSaving: boolean; deleteLabel: string }) {
+  const tPush = useTranslations('settings.notifications.push');
   return (
     <div className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
       <div className="flex flex-col min-w-0 flex-1">
@@ -365,7 +366,7 @@ function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppP
         {entry.createdAt && (
           <span className="text-xs text-muted-foreground">
             {new Date(entry.createdAt).toLocaleDateString()}
-            {entry.expiresAt ? ` · expires ${toDisplayDate(new Date(entry.expiresAt)).toLocaleDateString()}` : ''}
+            {entry.expiresAt ? ` · ${tPush('device_expires', { date: toDisplayDate(new Date(entry.expiresAt)).toLocaleDateString() })}` : ''}
           </span>
         )}
         {entry.allowedIps.length > 0 && (

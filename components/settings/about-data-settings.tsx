@@ -29,6 +29,7 @@ const GIT_COMMIT = process.env.NEXT_PUBLIC_GIT_COMMIT || "unknown";
 const UPSTREAM_SOURCE_URL = "https://github.com/bulwarkmail/webmail";
 
 function VersionUpdateTag() {
+  const t = useTranslations('admin.version');
   const status = useUpdateStore((s) => s.status);
   const startPolling = useUpdateStore((s) => s.startPolling);
 
@@ -41,9 +42,10 @@ function VersionUpdateTag() {
 
   const important = status.severity === 'security' || status.severity === 'deprecated';
   const label =
-    status.severity === 'security' ? 'security'
-    : status.severity === 'deprecated' ? 'deprecated'
-    : status.latest ?? 'update';
+    status.severity === 'security' ? t('severity_security')
+    : status.severity === 'deprecated' ? t('severity_deprecated')
+    : status.latest ? `${t('severity_normal')}: ${status.latest}`
+    : t('severity_normal');
 
   return (
     <span
@@ -54,7 +56,7 @@ function VersionUpdateTag() {
           : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
       )}
     >
-      {important ? label : `update: ${label}`}
+      {label}
     </span>
   );
 }

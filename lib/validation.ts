@@ -58,25 +58,6 @@ export function validateEmailList(csv: string): {
 }
 
 /**
- * Get user-friendly validation error message
- */
-export function getEmailValidationError(email: string): string | null {
-  if (!email?.trim()) return 'Email address is required';
-
-  if (email.length > 254) return 'Email address is too long (max 254 characters)';
-
-  if (/[\r\n\0<>]/.test(email)) {
-    return 'Email address contains invalid characters';
-  }
-
-  if (!isValidEmail(email)) {
-    return 'Please enter a valid email address';
-  }
-
-  return null;
-}
-
-/**
  * Validate unsubscribe URL (RFC 2369 List-Unsubscribe)
  * Only allows safe protocols: http, https, mailto
  * @param url - URL to validate
