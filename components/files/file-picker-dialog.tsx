@@ -7,6 +7,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { Button } from "@/components/ui/button";
 import { debug } from "@/lib/debug";
+import { findTrashFolder, trashSubtreeIds } from "@/lib/files-trash";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { getFileIconByName } from "@/components/files/file-icons";
@@ -31,6 +32,13 @@ interface FilePickerDialogProps {
 // A FileNode is a folder iff it has no content blob (see isFolder in the file store).
 function isFolder(node: FileNode): boolean {
   return node.blobId == null;
+}
+
+// As in the Files app: nothing from the trash, and not the owner's folders
+// above a shared one, which the user can only see the names of.
+function pickable(nodes: FileNode[]): FileNode[] {
+  const inTrash = trashSubtreeIds(nodes, findTrashFolder(nodes)?.id);
+  return nodes.filter((n) => !n.discoverableOnly && !inTrash.has(n.id));
 }
 
 function byFolderThenName(a: FileNode, b: FileNode): number {
@@ -61,7 +69,7 @@ export function FilePickerDialog({ client, onClose, onPick }: FilePickerDialogPr
     let cancelled = false;
     client.listAllFileNodesAcrossAccounts().then(
       (list) => {
-        if (!cancelled) setNodes(list);
+        if (!cancelled) setNodes(pickable(list));
       },
       (error) => {
         debug.error("Failed to list files for the picker:", error);
