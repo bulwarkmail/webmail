@@ -1,4 +1,5 @@
 import type { FilterRule } from '@/lib/jmap/sieve-types';
+import { fromWallClock, parseLocalDateTime, toLocalDateTime } from '@/lib/timezone-core';
 
 /**
  * Time periods for filter rules: "only act on mail that arrives from ...
@@ -24,6 +25,25 @@ export function isPeriodBoundary(value: unknown): value is string {
   // In UTC the zone can push it past year 9999 ("9999-12-31T23:59-01:00"),
   // which the four-digit year of Sieve's "date" part cannot hold.
   return !Number.isNaN(time) && /^\d{4}-/.test(new Date(time).toISOString());
+}
+
+/** A stored moment as a date field shows it: the wall clock in `timeZone`, to the minute. */
+export function momentField(moment: string, timeZone: string): string {
+  return toLocalDateTime(moment, timeZone).slice(0, 16);
+}
+
+/**
+ * The moment a date field holds, null when it is none that can be stored (a
+ * five-digit year). A field left as it was loaded keeps `stored` exactly.
+ */
+export function fieldMoment(field: string, stored: string | null, timeZone: string): string | null {
+  if (stored && field === momentField(stored, timeZone)) return stored;
+  const wall = parseLocalDateTime(field);
+  if (!wall) return null;
+  const moment = fromWallClock(wall, timeZone);
+  if (Number.isNaN(moment.getTime())) return null;
+  const iso = moment.toISOString();
+  return isPeriodBoundary(iso) ? iso : null;
 }
 
 export function hasPeriod(rule: Pick<FilterRule, 'activeFrom' | 'activeUntil'>): boolean {

@@ -22,9 +22,9 @@ import { cn } from "@/lib/cn";
 import { sameCondition, type RuleSuggestion } from "@/lib/filters/quick-rules";
 import { appliesToExisting, includesJunk, type ApplyScope } from "@/lib/filters/rule-scope";
 import { ruleForwards, ruleStops } from "@/lib/filters/forward-limit";
-import { hasPeriod, isPeriodBoundary } from "@/lib/sieve/period";
+import { fieldMoment, hasPeriod, isPeriodBoundary, momentField } from "@/lib/sieve/period";
 import { singleLine } from "@/lib/sieve/strings";
-import { fromWallClock, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 import {
   blockedActions,
   checklistFromActions,
@@ -172,22 +172,12 @@ function regexInvalid(c: FilterCondition): boolean {
 }
 
 function toPeriodInput(boundary: string | undefined): string {
-  if (!isPeriodBoundary(boundary)) return "";
-  const w = getWallClock(new Date(boundary), getEffectiveTimeZone());
-  const pad = (n: number, len = 2) => String(n).padStart(len, "0");
-  return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
+  return isPeriodBoundary(boundary) ? momentField(boundary, getEffectiveTimeZone()) : "";
 }
 
 function fromPeriodInput(value: string, saved: string | undefined): string | null | undefined {
   if (!value) return undefined;
-  if (saved !== undefined && value === toPeriodInput(saved)) return saved;
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
-  if (!m) return null;
-  const [year, month, day, hour, minute, second] = m.slice(1).map((part) => Number(part ?? 0));
-  const moment = fromWallClock({ year, month, day, hour, minute, second }, getEffectiveTimeZone());
-  if (Number.isNaN(moment.getTime())) return null;
-  const boundary = moment.toISOString();
-  return isPeriodBoundary(boundary) ? boundary : null;
+  return fieldMoment(value, isPeriodBoundary(saved) ? saved : null, getEffectiveTimeZone());
 }
 
 const fieldClass =

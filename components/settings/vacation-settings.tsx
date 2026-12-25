@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useManagedAccountStore } from '@/stores/managed-account-store';
 import type { VacationForward } from '@/lib/jmap/sieve-types';
-import { isPeriodBoundary, periodStatus } from '@/lib/sieve/period';
+import { fieldMoment, momentField, periodStatus } from '@/lib/sieve/period';
 import { ownDomains } from '@/lib/sieve/vacation-audience';
 import { sanitizeEmailHtml, sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
@@ -26,7 +26,7 @@ import type { FilledVacationTemplate } from '@/lib/vacation-templates';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { companyName } from '@/lib/org/signature-state';
-import { fromWallClock, getWallClock, parseLocalDateTime, resolveTimeZone } from '@/lib/timezone';
+import { fromWallClock, getWallClock, resolveTimeZone } from '@/lib/timezone';
 import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
 import { useGatedPageLinks } from '@/hooks/use-gated-page-links';
 import { usePeriodStatus } from '@/hooks/use-period-status';
@@ -99,30 +99,7 @@ function hasEnded(from: string | null | undefined, until: string | null | undefi
   return periodStatus({ activeFrom: from || undefined, activeUntil: until || undefined }) === 'expired';
 }
 
-/** A stored moment as the date field shows it: the wall clock in the user's time zone (Settings > Language and region). */
-function utcToLocalDatetime(utcIso: string, timeZone: string): string {
-  const w = getWallClock(new Date(utcIso), timeZone);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${w.year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
-}
-
 const DATE_FIELD = 'bg-muted border-border transition-colors duration-150 hover:border-muted-foreground';
-
-/**
- * The moment a date field holds: '' when it is empty, null when it holds none
- * that can be stored (a five-digit year). A field left as it was loaded keeps
- * the stored value exactly.
- */
-function fieldMoment(input: string, stored: string | null, timeZone: string): string | null {
-  if (!input) return '';
-  if (stored && input === utcToLocalDatetime(stored, timeZone)) return stored;
-  const wall = parseLocalDateTime(input);
-  if (!wall) return null;
-  const moment = fromWallClock(wall, timeZone);
-  if (Number.isNaN(moment.getTime())) return null;
-  const iso = moment.toISOString();
-  return isPeriodBoundary(iso) ? iso : null;
-}
 
 function sameForward(a: VacationForwardSettings | null, b: VacationForward | null): boolean {
   if (!a || !b) return a === b;
@@ -167,8 +144,8 @@ export function VacationSettings() {
 
   const [localEnabled, setLocalEnabled] = useState(() => isEnabled && !hasEnded(fromDate, toDate));
   // The date fields as typed ("yyyy-mm-ddThh:mm" on the browser's clock).
-  const [fromInput, setFromInput] = useState(() => (fromDate ? utcToLocalDatetime(fromDate, timeZone) : ''));
-  const [toInput, setToInput] = useState(() => (toDate ? utcToLocalDatetime(toDate, timeZone) : ''));
+  const [fromInput, setFromInput] = useState(() => (fromDate ? momentField(fromDate, timeZone) : ''));
+  const [toInput, setToInput] = useState(() => (toDate ? momentField(toDate, timeZone) : ''));
   // The zone the fields' wall-clock text is in. The time zone setting can
   // arrive or change after the fields were filled (settings sync): the text
   // is read in the zone it was written in, then rewritten for the new zone.
@@ -176,13 +153,14 @@ export function VacationSettings() {
   // A time without its date, or text that is no date: told apart from an
   // empty field, which leaves that end of the period open.
   const [halfFilled, setHalfFilled] = useState({ from: false, to: false });
-  const localFromDate = fieldMoment(fromInput, fromDate, inputZone);
-  const localToDate = fieldMoment(toInput, toDate, inputZone);
+  // '' when the field is empty, null when it holds nothing that can be stored.
+  const localFromDate = fromInput && fieldMoment(fromInput, fromDate, inputZone);
+  const localToDate = toInput && fieldMoment(toInput, toDate, inputZone);
   useEffect(() => {
     if (timeZone === inputZone) return;
     // The same moments, shown on the new zone's clock; nothing is saved for it.
-    if (localFromDate) setFromInput(utcToLocalDatetime(localFromDate, timeZone));
-    if (localToDate) setToInput(utcToLocalDatetime(localToDate, timeZone));
+    if (localFromDate) setFromInput(momentField(localFromDate, timeZone));
+    if (localToDate) setToInput(momentField(localToDate, timeZone));
     setInputZone(timeZone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeZone]);
@@ -259,8 +237,8 @@ export function VacationSettings() {
     if (fresh) {
       touched.current = false;
       setLocalEnabled(stored.isEnabled && !ended);
-      setFromInput(stored.fromDate ? utcToLocalDatetime(stored.fromDate, timeZone) : '');
-      setToInput(stored.toDate ? utcToLocalDatetime(stored.toDate, timeZone) : '');
+      setFromInput(stored.fromDate ? momentField(stored.fromDate, timeZone) : '');
+      setToInput(stored.toDate ? momentField(stored.toDate, timeZone) : '');
       setInputZone(timeZone);
       setHalfFilled({ from: false, to: false });
       setNeedMessage(false);
