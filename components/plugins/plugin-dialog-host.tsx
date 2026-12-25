@@ -344,7 +344,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     doc.addEventListener('keydown', onKey, true);
     return () => doc.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, canSubmit, values, surfaceDoc, checked]);
+  }, [current, layer, canSubmit, values, surfaceDoc, checked]);
 
   // Tab stays in the dialog and the focus goes back to what opened it. The
   // first field of a prompt takes the focus, a confirm's safe button (Cancel

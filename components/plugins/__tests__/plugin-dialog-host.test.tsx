@@ -181,4 +181,14 @@ describe('a question on top of a plugin dialog', () => {
     act(() => resolveHead(null));
     await expect(custom!).resolves.toBeNull();
   });
+
+  it('leaves Escape to the question alone', async () => {
+    render(<PluginDialogHost />);
+    let question: Promise<boolean>;
+    act(() => { void awaitCustomDialog({ pluginId: 'ai', title: 'Assistant', message: '', slot: 'plugin-dialog' }); });
+    act(() => { question = awaitDialog({ pluginId: 'ai', kind: 'confirm', title: 'Discard the text?', message: '' }); });
+    await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
+    await expect(question!).resolves.toBe(false);
+    expect(screen.getByTestId('custom-frame')).toBeInTheDocument();
+  });
 });
