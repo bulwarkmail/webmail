@@ -333,7 +333,7 @@ describe('bodyText', () => {
 
   it('reads the HTML of a message with a plain-text footer after it', () => {
     const parts = [{ partId: '1', type: 'text/html' }, { partId: '2', type: 'text/plain' }];
-    expect(bodyText({ textBody: parts, htmlBody: parts, bodyValues: { 1: { value: '<p>Hello</p>' }, 2: { value: 'footer' } } }).trim()).toBe('Hello footer');
+    expect(bodyText({ textBody: parts, htmlBody: parts, bodyValues: { 1: { value: '<p>Hello</p>' }, 2: { value: 'Anna <anna@example.com> &amp; list' } } }).trim()).toMatch(/^Hello\s+Anna <anna@example\.com> &amp; list$/);
   });
 
   it('caps what it reads', () => {
