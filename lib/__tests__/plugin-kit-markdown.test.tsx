@@ -32,6 +32,20 @@ describe('the kit\'s Markdown', () => {
     ]);
   });
 
+  it('keeps everything under a list item, in order', () => {
+    expect(parseBlocks('- a\n  - b\n  1. c\n  ```\n  if x:\n\n      y\n  ```\n- d\n\nend')).toEqual([
+      { type: 'list', ordered: false, start: 1, items: [
+        { text: 'a', children: [
+          { type: 'list', ordered: false, start: 1, items: [{ text: 'b' }] },
+          { type: 'list', ordered: true, start: 1, items: [{ text: 'c' }] },
+          { type: 'code', text: 'if x:\n\n    y' },
+        ] },
+        { text: 'd' },
+      ] },
+      { type: 'p', text: 'end' },
+    ]);
+  });
+
   it('shows text nested deeper than it draws', () => {
     const { container } = render(<MarkdownImpl text={`${'> '.repeat(3000)}deep`} />);
     expect(container.textContent).toContain('deep');

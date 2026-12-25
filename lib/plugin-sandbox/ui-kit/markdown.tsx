@@ -22,7 +22,7 @@ type Block =
   | { type: 'h'; level: number; text: string }
   | { type: 'code'; text: string; lang?: string }
   | { type: 'quote'; blocks: Block[] }
-  | { type: 'list'; ordered: boolean; start: number; items: { text: string; children?: Block }[] }
+  | { type: 'list'; ordered: boolean; start: number; items: { text: string; children?: Block[] }[] }
   | { type: 'hr' };
 
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
@@ -73,16 +73,25 @@ export function parseBlocks(source: string, depth = 0): Block[] {
       const ordered = /\d/.test(first[2]);
       const baseIndent = first[1].length;
       const items: { text: string; nested: string[] }[] = [];
+      // The code block open under an item: its lines keep their own indentation, and empty ones belong to it.
+      let code: { mark: string; indent: RegExp } | null = null;
       while (i < lines.length) {
         const m = LIST_ITEM.exec(lines[i]);
-        if (m && m[1].length <= baseIndent + 1 && /\d/.test(m[2]) === ordered) {
+        if (code) {
+          const text = lines[i++].replace(code.indent, '');
+          items[items.length - 1].nested.push(text);
+          if (text.trim() === code.mark) code = null;
+        } else if (m && m[1].length <= baseIndent + 1 && /\d/.test(m[2]) === ordered) {
           items.push({ text: m[3], nested: [] });
           i++;
         } else if (items.length && lines[i].trim() && /^\s+/.test(lines[i])) {
           // Indented: a nested list or the item's next line.
           const last = items[items.length - 1];
-          if (LIST_ITEM.test(lines[i]) || last.nested.length) last.nested.push(lines[i].replace(/^\s{1,4}/, ''));
-          else last.text += '\n' + lines[i].trim();
+          if (LIST_ITEM.test(lines[i]) || last.nested.length) {
+            last.nested.push(lines[i].replace(/^\s{1,4}/, ''));
+            const opens = /^(```|~~~)\s*[\w+-]*$/.exec(lines[i].trim());
+            if (opens) code = { mark: opens[1], indent: new RegExp(`^\\s{0,${Math.min(4, lines[i].search(/\S/))}}`) };
+          } else last.text += '\n' + lines[i].trim();
           i++;
         } else break;
       }
@@ -93,8 +102,7 @@ export function parseBlocks(source: string, depth = 0): Block[] {
         items: items.map((it) => {
           if (it.nested.length === 0) return { text: it.text };
           if (depth >= MAX_NESTING) return { text: [it.text, ...it.nested].join('\n') };
-          const nested = parseBlocks(it.nested.join('\n'), depth + 1).find((b) => b.type === 'list');
-          return nested ? { text: it.text, children: nested } : { text: it.text };
+          return { text: it.text, children: parseBlocks(it.nested.join('\n'), depth + 1) };
         }),
       });
       continue;
@@ -174,7 +182,7 @@ function BlockView({ block, k }: { block: Block; k: string }) {
           {block.items.map((item, i) => (
             <li key={i} className="break-words">
               {renderInline(item.text, `${k}-${i}`)}
-              {item.children && <div className="mt-1"><BlockView block={item.children} k={`${k}-${i}-c`} /></div>}
+              {item.children && <div className="mt-1 space-y-1">{item.children.map((child, c) => <BlockView key={c} block={child} k={`${k}-${i}-c${c}`} />)}</div>}
             </li>
           ))}
         </Tag>
