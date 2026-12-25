@@ -438,7 +438,8 @@ draw_progress_bar() {
 spinner() {
     local pid=$1
     local message="${2:-Working...}"
-    local frames=('|' '/' '-' '\')
+    # Two backslashes: echo -e would join one with the colour code after it.
+    local frames=('|' '/' '-' '\\')
     local i=0
     local status=0
 
