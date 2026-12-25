@@ -58,7 +58,7 @@ function showConnectedAccount(set: AuthSet, accountId: string, error: string | n
   const client = clients.get(accountId);
   const account = accountStore.getAccountById(accountId);
   if (!client || !account) return false;
-  restoreAccount(accountId);
+  restoreAccount(accountId, client);
   storesClearedForSwitch = false;
   accountStore.setActiveAccount(accountId);
   set({ ...signedInState(account, client), error });

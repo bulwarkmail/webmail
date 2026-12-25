@@ -17,7 +17,8 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 export type StoreSnapshot = Record<string, any>;
 
 export interface AccountStoreAdapter {
-  snapshot?: () => StoreSnapshot;
+  /** Undefined when there is nothing worth keeping yet: `initFeature` loads it then. */
+  snapshot?: () => StoreSnapshot | undefined;
   restore?: (snapshot: StoreSnapshot) => void;
   clear: () => void;
   forgetLogin?: (localAccountId: string) => void;
@@ -52,7 +53,8 @@ export function snapshotAccount(accountId: string): void {
   const registered: Record<string, StoreSnapshot> = {};
   for (const [key, adapter] of registeredStores) {
     if (adapter.snapshot) {
-      registered[key] = adapter.snapshot();
+      const saved = adapter.snapshot();
+      if (saved) registered[key] = saved;
     }
   }
 

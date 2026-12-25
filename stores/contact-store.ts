@@ -2106,10 +2106,17 @@ export type { ContactName };
 registerAccountStore('contact', {
   snapshot: () => {
     const s = useContactStore.getState();
+    // Left before its contacts or directory were in: their answer is dropped,
+    // so the account loads them again (initFeature) when it is back.
+    if (s.supportsSync && (!s.contactsLoaded || s.directoryStatus === 'loading')) return undefined;
     return {
       contacts: [...s.contacts],
+      contactsLoaded: s.contactsLoaded,
       addressBooks: [...s.addressBooks],
       supportsSync: s.supportsSync,
+      directoryPrincipals: [...s.directoryPrincipals],
+      directoryLoaded: s.directoryLoaded,
+      directoryStatus: s.directoryStatus,
     };
   },
   restore: (snapshot) => useContactStore.setState(snapshot),

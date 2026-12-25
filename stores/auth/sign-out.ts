@@ -156,7 +156,7 @@ function letGoOfActiveLogin(
 
 /** Sign-out of one account with another still connected: that one is shown instead. */
 function showNextAccount(set: AuthSet, get: AuthGet, nextAccount: AccountEntry, nextClient: JMAPClient): void {
-  const restored = restoreAccount(nextAccount.id);
+  const restored = restoreAccount(nextAccount.id, nextClient);
   useAccountStore.getState().setActiveAccount(nextAccount.id);
 
   // Without a snapshot the stores were cleared, and they load below.

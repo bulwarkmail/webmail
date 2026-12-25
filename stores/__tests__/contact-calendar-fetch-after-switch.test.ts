@@ -123,6 +123,35 @@ describe('contact and calendar fetches that outlive an account switch', () => {
 });
 
 describe('switching away and back', () => {
+  it('keeps the directory for the composer, and the contacts count as loaded', () => {
+    const colleague = { id: 'p1', name: 'Carol', email: 'carol@a.example' };
+    useContactStore.setState({
+      supportsSync: true, contactsLoaded: true, directoryPrincipals: [colleague], directoryLoaded: true, directoryStatus: 'ready',
+    } as never);
+    snapshotAccount('acct-A');
+    clearAllStores();
+
+    restoreAccount('acct-A');
+
+    expect(useContactStore.getState().getAutocomplete('car').map((r) => r.email)).toEqual(['carol@a.example']);
+    expect(useContactStore.getState().contactsLoaded).toBe(true);
+  });
+
+  it('loads the directory again when it was still loading', async () => {
+    useContactStore.setState({ supportsSync: true, contactsLoaded: true, directoryStatus: 'loading' });
+    snapshotAccount('acct-A');
+    clearAllStores();
+    const client = {
+      supportsContacts: () => true, supportsPrincipals: () => true, supportsCalendars: () => false,
+      getAllContacts: vi.fn(async () => []), getAllAddressBooks: async () => [], getPrincipals: vi.fn(async () => []),
+    };
+
+    restoreAccount('acct-A', client as never);
+
+    expect(client.getAllContacts).toHaveBeenCalled();
+    expect(useContactStore.getState().directoryStatus).toBe('loading');
+  });
+
   it('keeps the task lists the account hid', () => {
     useCalendarStore.setState({ hiddenTaskListIds: ['list-chores'] });
     snapshotAccount('acct-A');
