@@ -216,7 +216,7 @@ export function link(value: unknown): Link | undefined {
 
 /**
  * A price as a dot-decimal string: numbers, "29.99", "14.9700", and German
- * "399,00 €" / "1.299,00 EUR". Ambiguous values ("1,299") give undefined.
+ * "399,00 €" / "1.299,00 EUR". Ambiguous values ("1,299", "1.299 €") give undefined.
  */
 export function amount(value: unknown): string | undefined {
   for (const v of all(value)) {
@@ -225,7 +225,7 @@ export function amount(value: unknown): string | undefined {
     const s = v.replace(/[^\d.,]/g, '');
     if (!s) continue;
     let normalised: string | undefined;
-    if (/^\d+(\.\d+)?$/.test(s)) normalised = s;
+    if (/^\d+(\.\d+)?$/.test(s) && !/^[1-9]\d{0,2}\.\d{3}$/.test(s)) normalised = s;
     else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s) || /^\d+,\d{1,2}$/.test(s)) normalised = s.replace(/\./g, '').replace(',', '.');
     else if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(s)) normalised = s.replace(/,/g, '');
     if (normalised === undefined) continue;
