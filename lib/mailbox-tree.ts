@@ -123,15 +123,6 @@ function recalculateDepths(nodes: MailboxNode[], baseDepth: number): void {
   }
 }
 
-function maxDepth(nodes: MailboxNode[]): number {
-  let max = 0;
-  for (const node of nodes) {
-    max = Math.max(max, node.depth);
-    if (node.children.length > 0) max = Math.max(max, maxDepth(node.children));
-  }
-  return max;
-}
-
 /**
  * A virtual top-level node for one shared account, holding that account's
  * mailboxes. This places shared accounts as peers of the primary account's
@@ -246,7 +237,6 @@ export function buildMailboxTree(mailboxes: Mailbox[]): MailboxNode[] {
   recalculateDepths(rootMailboxes, 0);
 
   debug.log('jmap', `[Mailbox Tree] Built tree: ${rootMailboxes.length} root nodes, ` +
-    `max depth: ${maxDepth(rootMailboxes)}, ` +
     `total own: ${ownMailboxes.length}, shared: ${sharedMailboxes.length}`
   );
 

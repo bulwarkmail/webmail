@@ -5,7 +5,6 @@ import { useLocale } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
 import {
   toJalali,
-  jalaliMonthLength,
   startOfJalaliMonth,
   endOfJalaliMonth,
   eachDayOfJalaliMonth,

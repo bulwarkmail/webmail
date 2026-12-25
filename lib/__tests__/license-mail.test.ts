@@ -156,14 +156,10 @@ describe('parseLicensePreview', () => {
       comments: ['# Bulwark licence', '# Customer copy'],
     });
     expect(parseLicensePreview(bwl1)).toEqual({
-      format: 'BWL1',
       id: VALID_PAYLOAD.id,
       customer: VALID_PAYLOAD.customer,
       plan: VALID_PAYLOAD.plan,
-      seats: VALID_PAYLOAD.seats,
-      hosts: VALID_PAYLOAD.hosts,
       issuedAt: VALID_PAYLOAD.issuedAt,
-      validUntil: VALID_PAYLOAD.validUntil,
     });
 
     const bwl2 = makeLicenseText(
@@ -171,27 +167,19 @@ describe('parseLicensePreview', () => {
       { prefix: 'BWL2', kid: '2027-1' },
     );
     expect(parseLicensePreview(bwl2)).toEqual({
-      format: 'BWL2',
       id: VALID_PAYLOAD.id,
       customer: 'Gr\u00fc\u00dfe GmbH (Test)',
       plan: 'standard',
-      seats: null,
-      hosts: ['mail.deinejpn.de'],
       issuedAt: VALID_PAYLOAD.issuedAt,
-      validUntil: VALID_PAYLOAD.validUntil,
     });
   });
 
-  it('returns format-only preview for future BWL formats', () => {
+  it('returns an empty preview for future BWL formats', () => {
     expect(parseLicensePreview('BWL3.2030-1.payload.sig')).toEqual({
-      format: 'BWL3',
       id: null,
       customer: null,
       plan: null,
-      seats: null,
-      hosts: [],
       issuedAt: null,
-      validUntil: null,
     });
   });
 

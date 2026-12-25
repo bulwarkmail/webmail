@@ -35,14 +35,10 @@ function getLevel(): number {
   return configured && configured in LEVELS ? LEVELS[configured] : LEVELS.info;
 }
 
-function isJson(): boolean {
-  const configured = (g[SETTINGS_KEY]?.format ?? process.env.LOG_FORMAT)?.toLowerCase() as LogFormat | undefined;
-  return configured === 'json';
-}
-
 /** Whether log lines go out as JSON (LOG_FORMAT=json or the admin setting). */
 export function isJsonLogFormat(): boolean {
-  return isJson();
+  const configured = (g[SETTINGS_KEY]?.format ?? process.env.LOG_FORMAT)?.toLowerCase() as LogFormat | undefined;
+  return configured === 'json';
 }
 
 /**
@@ -74,7 +70,7 @@ function log(level: LogLevel, message: string, extra?: Record<string, unknown>):
   }
   if (LEVELS[level] > getLevel()) return;
 
-  if (isJson()) {
+  if (isJsonLogFormat()) {
     const entry: Record<string, unknown> = {
       timestamp: new Date().toISOString(),
       level,
@@ -109,6 +105,4 @@ export const logger = {
   warn: (message: string, extra?: Record<string, unknown>) => log('warn', message, extra),
   info: (message: string, extra?: Record<string, unknown>) => log('info', message, extra),
   debug: (message: string, extra?: Record<string, unknown>) => log('debug', message, extra),
-  request: (method: string, path: string, status: number, durationMs: number) =>
-    log('info', `${method} ${path} ${status}`, { method, path, status, durationMs }),
 };

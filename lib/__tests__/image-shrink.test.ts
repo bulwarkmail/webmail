@@ -101,9 +101,6 @@ describe('shrinkImage', () => {
     expect(await shrinkImage(picture({ w: 100, h: 100 }))).toMatchObject({ status: 'tiny' });
     expect(decodes).toEqual([]);
     expect(await shrinkImage(picture({ w: 130, h: 130 }))).toMatchObject({ status: 'ok' });
-    // Asked for on purpose: small ones too, but never a tracker.
-    expect(await shrinkImage(picture({ w: 40, h: 40 }), { small: true })).toMatchObject({ status: 'ok', width: 40 });
-    expect(await shrinkImage(picture({ w: 1, h: 2 }), { small: true })).toMatchObject({ status: 'tracker' });
   });
 
   it('refuses an image that declares more than 50 megapixels without decoding it', async () => {

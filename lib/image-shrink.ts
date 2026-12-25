@@ -88,12 +88,11 @@ async function decode(blob: Blob, resizeWidth: number | null): Promise<ImageBitm
  * The image in `blob`, at most `maxSide` on its long edge and
  * MAX_SHRUNK_IMAGE_BYTES in size. JPEG at quality 0.85, then 0.7, then
  * smaller by a quarter per step until it fits; PNG when transparent.
- * `small`: also shrink images below the "tiny" limits (still not trackers).
  * The size comes from the file's header before anything is decoded: a
  * format whose header isn't read here is unsupported, more than
  * MAX_IMAGE_PIXELS too_big, trackers and tiny images are never decoded.
  */
-export async function shrinkImage(blob: Blob, { maxSide = DEFAULT_IMAGE_SIDE, small = false }: { maxSide?: number; small?: boolean } = {}): Promise<ShrinkResult> {
+export async function shrinkImage(blob: Blob, { maxSide = DEFAULT_IMAGE_SIDE }: { maxSide?: number } = {}): Promise<ShrinkResult> {
   if (typeof createImageBitmap !== 'function') return { status: 'unsupported' };
   const declared = imageDimensions(new Uint8Array(await blob.slice(0, IMAGE_HEADER_BYTES).arrayBuffer()));
   // HEIC, TIFF, SVG, a damaged file: no size to check, nothing to decode.
@@ -101,7 +100,7 @@ export async function shrinkImage(blob: Blob, { maxSide = DEFAULT_IMAGE_SIDE, sm
   const { width: w, height: h } = declared;
   if (w * h > MAX_IMAGE_PIXELS) return { status: 'too_big', width: w, height: h };
   if (w <= TRACKER_SIDE && h <= TRACKER_SIDE) return { status: 'tracker', width: w, height: h };
-  if (!small && (Math.min(w, h) < TINY_SIDE || w * h < TINY_AREA)) return { status: 'tiny', width: w, height: h };
+  if (Math.min(w, h) < TINY_SIDE || w * h < TINY_AREA) return { status: 'tiny', width: w, height: h };
   const side = Math.max(MIN_IMAGE_SIDE, Math.min(MAX_IMAGE_SIDE, Math.round(maxSide)));
   const target = fitSize(w, h, side);
   let bitmap: ImageBitmap;

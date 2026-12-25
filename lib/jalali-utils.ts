@@ -8,10 +8,6 @@
  */
 import * as jalaali from 'jalaali-js';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 /** A Jalali date represented as year, month (1-12), day (1-31). */
 export interface JalaliDate {
   /** Jalali year (e.g. 1405) */
@@ -21,10 +17,6 @@ export interface JalaliDate {
   /** Jalali day of month (1-31) */
   jd: number;
 }
-
-// ---------------------------------------------------------------------------
-// Gregorian ↔ Jalali conversion
-// ---------------------------------------------------------------------------
 
 /** Convert a Gregorian Date to its Jalali equivalent. */
 export function toJalali(date: Date): JalaliDate {
@@ -37,10 +29,6 @@ export function toGregorian(jy: number, jm: number, jd: number): Date {
   const { gy, gm, gd } = jalaali.toGregorian(jy, jm, jd);
   return new Date(gy, gm - 1, gd);
 }
-
-// ---------------------------------------------------------------------------
-// Jalali month / day info
-// ---------------------------------------------------------------------------
 
 /** Full Persian month names (Farvardin … Esfand). */
 export const JALALI_MONTHS: readonly string[] = [
@@ -57,11 +45,6 @@ export const JALALI_MONTHS: readonly string[] = [
   'بهمن',
   'اسفند',
 ];
-
-/** Number of days in a Jalali month (handles leap years). */
-export function jalaliMonthLength(jy: number, jm: number): number {
-  return jalaali.jalaaliMonthLength(jy, jm);
-}
 
 // ---------------------------------------------------------------------------
 // Calendar grid helpers (analogous to date-fns startOfWeek / eachDayOfInterval)
@@ -94,7 +77,7 @@ export function endOfJalaliMonth(
   jm: number,
   weekStartsOn: number = 6,
 ): Date {
-  const lastDay = toGregorian(jy, jm, jalaliMonthLength(jy, jm));
+  const lastDay = toGregorian(jy, jm, jalaali.jalaaliMonthLength(jy, jm));
   const dayOfWeek = lastDay.getDay();
   const offset = (weekStartsOn - dayOfWeek + 6) % 7;
   const result = new Date(lastDay);
@@ -122,10 +105,6 @@ export function eachDayOfJalaliMonth(
   return days;
 }
 
-// ---------------------------------------------------------------------------
-// Locale-aware day header order
-// ---------------------------------------------------------------------------
-
 /**
  * Return the array of day-abbreviation translation keys in the correct order
  * for the given `firstDayOfWeek` (0=Sun … 6=Sat).
@@ -142,10 +121,6 @@ export function getDayHeaderKeys(
   ] as const;
   return [...ALL.slice(firstDayOfWeek), ...ALL.slice(0, firstDayOfWeek)];
 }
-
-// ---------------------------------------------------------------------------
-// Locale detection helper
-// ---------------------------------------------------------------------------
 
 /**
  * Should the UI render dates using the Jalali calendar?

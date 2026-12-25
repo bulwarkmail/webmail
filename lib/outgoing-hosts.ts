@@ -50,11 +50,6 @@ export function senderFaviconsAllowed(): boolean {
   return !noThirdPartyTraffic();
 }
 
-/** The maps link on an event's address (Google Maps, OpenStreetMap or cartes.app). */
-export function mapsLinksAllowed(): boolean {
-  return !noThirdPartyTraffic();
-}
-
 /** OpenPGP WKD lookups at the recipient's domain. */
 export function wkdAllowed(): boolean {
   return !noThirdPartyTraffic();

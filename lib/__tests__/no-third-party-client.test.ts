@@ -212,7 +212,6 @@ describe('before the config is known (#903 review)', () => {
     expect(mode.noThirdPartyTraffic()).toBe(true);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(false);
     expect(hosts.senderFaviconsAllowed()).toBe(false);
-    expect(hosts.mapsLinksAllowed()).toBe(false);
     expect(hosts.pluginAllowed({ permissions: ['http:fetch'] })).toBe(false);
     mode.setNoThirdPartyTraffic(false);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(true);
