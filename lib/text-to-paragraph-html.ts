@@ -17,3 +17,11 @@ export function plainTextToComposerBody(text: string): string {
 export function textToParagraphHtml(text: string): string {
   return plainTextToComposerBody(text.trim());
 }
+
+// A closing tag, a line break or a doctype: "Hi <you>" and "a < b" are text.
+const HTML_SOURCE = /<\/(?:html|body|p|div|span|table|tr|td|ul|ol|li|h[1-6]|a|b|strong|i|em|u|font|center|blockquote)\s*>|<br\s*\/?>|<!doctype html/i;
+
+/** Whether typed or pasted text is HTML source, meant to be shown as what it describes. */
+export function isHtmlSource(text: string): boolean {
+  return HTML_SOURCE.test(text);
+}
