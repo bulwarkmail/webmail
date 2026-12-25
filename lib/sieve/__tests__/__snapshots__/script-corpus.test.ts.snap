@@ -12545,33 +12545,51 @@ exports[`Sieve script corpus > script 165 parses and writes back as before 1`] =
   "parsed": {
     "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "vacation :days 3 :mime",
+        "stopProcessing": false,
+      },
+    ],
   },
   "reparsed": {
-    "externalRequires": [
-      "vacation",
-    ],
+    "externalRequires": [],
     "isOpaque": false,
-    "rules": [],
-    "vacation": {
-      "isEnabled": true,
-      "subject": "",
-      "textBody": "",
-    },
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-0",
+        "matchType": "all",
+        "name": "External rule 1",
+        "origin": "opaque",
+        "originLabel": "External",
+        "rawBlock": "
+
+
+vacation :days 3 :mime
+",
+        "stopProcessing": false,
+      },
+    ],
+    "vacation": undefined,
   },
   "written": "/* @metadata:begin
-{"version":1,"rules":[],"vacation":{"isEnabled":true,"subject":"","textBody":""}}
+{"version":1,"rules":[]}
 @metadata:end */
 
-require ["vacation"];
 
-# Vacation auto-reply
-vacation "";
+# --- External rules (managed outside Bulwark) ---
+vacation :days 3 :mime
 ",
 }
 `;

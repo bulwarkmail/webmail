@@ -106,8 +106,9 @@ function isValidRule(rule: unknown): rule is FilterRule {
 /**
  * A script that is nothing but an auto-reply (Stalwart writes one): its
  * requires, one `vacation` command and at most a `keep`, which says what
- * happens anyway. Any other statement, or the host's server rules region,
- * would be lost if it were read as that.
+ * happens anyway. Any other statement, the host's server rules region, or an
+ * argument the auto-reply's settings don't hold (:days, :addresses, :from,
+ * :handle) would be lost if it were read as that.
  */
 function detectVacationOnlyScript(content: string): ParseResult | null {
   if (!/\bvacation\b/i.test(content)) return null;
@@ -117,6 +118,7 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
 
   // Without its comments, so that nothing in one is taken for an argument.
   const statement = withoutComments(statements[0].statement);
+  if (tagsOf(statement).some((tag) => tag !== ':subject' && tag !== ':mime')) return null;
   const subjectMatch = statement.match(/:subject\s+"((?:[^"\\]|\\[\s\S])*)"/i);
   const subject = subjectMatch ? unescapeSieveString(subjectMatch[1]) : '';
 
@@ -130,6 +132,17 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
     vacation: { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason },
     externalRequires: [],
   };
+}
+
+/** The `:tag` arguments of a statement without comments, lower-cased. Strings are skipped. */
+function tagsOf(statement: string): string[] {
+  let code = '';
+  for (let i = 0; i < statement.length;) {
+    const end = skipToken(statement, i);
+    code += end === i ? statement[i] : ' ';
+    i = end === i ? i + 1 : end;
+  }
+  return (code.match(/:[a-z_]\w*/gi) ?? []).map((tag) => tag.toLowerCase());
 }
 
 /** `s` without its comments, strings kept as written. */
