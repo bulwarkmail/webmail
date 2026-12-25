@@ -13,6 +13,7 @@
 import { apiFetch } from '@/lib/browser-navigation';
 import { IS_LITE } from '@/lib/lite';
 import { currentBuildId } from '@/lib/served-build';
+import { postToServiceWorker } from '@/lib/service-worker-message';
 
 export { currentBuildId };
 
@@ -112,12 +113,7 @@ export function adoptWaitingWorker(registration: ServiceWorkerRegistration): voi
 /** Tells the service worker which build this tab runs, so it keeps that build's files while the tab is open. */
 export function announceBuildToServiceWorker(): void {
   const id = currentBuildId();
-  if (!id || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  void navigator.serviceWorker.ready
-    .then((registration) => {
-      (navigator.serviceWorker.controller ?? registration.active)?.postMessage({ type: 'client-build', buildId: id });
-    })
-    .catch(() => {});
+  if (id) postToServiceWorker({ type: 'client-build', buildId: id });
 }
 
 /** Whether a failed script or chunk load says this tab's build is gone from the server. */

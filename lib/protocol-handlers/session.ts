@@ -3,6 +3,7 @@ import type { ParsedMailto } from "./mailto";
 import type { ParsedWebcal } from "./webcal";
 import { matchSurface } from "@/lib/deep-links";
 import { consumePending, hasPending, savePending } from "@/lib/pending-handoff";
+import { postToServiceWorker } from "@/lib/service-worker-message";
 
 const MAILTO_KEY = "bulwark:pending-mailto";
 const WEBCAL_KEY = "bulwark:pending-webcal";
@@ -116,22 +117,6 @@ async function requestMailtoViaServiceWorker(value: ParsedMailto, timeoutMs: num
   } catch {
     return false;
   }
-}
-
-function notifyServiceWorker(
-  type: typeof MAILTO_CLIENT_READY | typeof MAILTO_CLIENT_GONE,
-  info?: ProtocolClientInfo,
-) {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
-
-  navigator.serviceWorker.ready
-    .then((registration) => {
-      const worker = navigator.serviceWorker.controller ?? registration.active;
-      worker?.postMessage({ type, ...info });
-    })
-    .catch(() => {
-      // Service worker registration is optional for local/dev environments.
-    });
 }
 
 function isParsedWebcal(value: unknown): value is ParsedWebcal {
@@ -249,9 +234,9 @@ export function listenForMailtoRequests(
       }
     };
     navigator.serviceWorker.addEventListener("message", handleServiceWorkerMessage);
-    notifyServiceWorker(MAILTO_CLIENT_READY, { ...clientInfo, clientId: BROWSER_CLIENT_ID });
+    postToServiceWorker({ type: MAILTO_CLIENT_READY, ...clientInfo, clientId: BROWSER_CLIENT_ID });
     cleanup.push(() => {
-      notifyServiceWorker(MAILTO_CLIENT_GONE, { ...clientInfo, clientId: BROWSER_CLIENT_ID });
+      postToServiceWorker({ type: MAILTO_CLIENT_GONE, ...clientInfo, clientId: BROWSER_CLIENT_ID });
       navigator.serviceWorker.removeEventListener("message", handleServiceWorkerMessage);
     });
   }
