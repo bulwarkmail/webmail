@@ -8,6 +8,7 @@ import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import {
   STALWART_LOOPBACK_REDIRECT_URI,
+  STALWART_SECURITY_SCOPE,
   readStalwartLoginResponse,
   stalwartClientRegistration,
   stalwartLoginBody,
@@ -181,14 +182,17 @@ export function resetStalwartDefaultClients(): void {
   defaultClients.clear();
 }
 
-/** Registers Bulwark as a public client at Stalwart (see stalwartClientRegistration). */
-async function registerPublicClient(base: string, upstreamFetch: typeof fetch): Promise<LoginClient | null> {
+/**
+ * Registers Bulwark as a public client at Stalwart (see stalwartClientRegistration).
+ * With a `scope` of its own it is a client for one sign-in, not the default one.
+ */
+async function registerPublicClient(base: string, upstreamFetch: typeof fetch, scope?: string): Promise<LoginClient | null> {
   try {
     const response = await upstreamFetch(`${base}/auth/register`, {
       method: 'POST',
       signal: AbortSignal.timeout(CLIENT_CHECK_TIMEOUT_MS),
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(stalwartClientRegistration()),
+      body: JSON.stringify(stalwartClientRegistration(scope)),
     });
     if (!response.ok) {
       logger.warn('Stalwart password login: client registration refused', { status: response.status });
@@ -197,7 +201,7 @@ async function registerPublicClient(base: string, upstreamFetch: typeof fetch): 
     const body = await readJsonCapped<{ client_id?: unknown }>(response, OAUTH_ANSWER_MAX_BYTES);
     if (typeof body.client_id !== 'string' || !body.client_id) return null;
     const client = { clientId: body.client_id, redirectUri: STALWART_LOOPBACK_REDIRECT_URI };
-    rememberDefaultClient(base, client);
+    if (scope === undefined) rememberDefaultClient(base, client);
     return client;
   } catch (err) {
     logger.warn('Stalwart password login: client registration failed', { error: errorMessage(err) });
@@ -354,7 +358,6 @@ export async function stalwartPasswordLogin(
   const verifier = generateCodeVerifierServer();
   const challenge = generateCodeChallengeServer(verifier);
 
-  // Step 1: structured login with a separate MFA token.
   let client: LoginClient = (opts.registerUnknownClient && cachedDefaultClient(base)) || { clientId: opts.clientId };
   let login = await requestLoginCode(base, upstreamFetch, opts, client, challenge);
   // Stalwart checks the client before the credentials, so the first
@@ -376,11 +379,22 @@ export async function stalwartPasswordLogin(
     return failure;
   }
 
-  // Step 2: exchange the authorization code for tokens.
+  return redeemLoginCode(base, upstreamFetch, opts, client, login.code, verifier);
+}
+
+/** POST /auth/token: the authorization code for tokens. */
+async function redeemLoginCode(
+  base: string,
+  upstreamFetch: typeof fetch,
+  opts: StalwartPasswordLoginOptions,
+  client: LoginClient,
+  code: string,
+  verifier: string,
+): Promise<StalwartPasswordLoginResult> {
   const tokenEndpoint = `${base}/auth/token`;
   const tokenParams = new URLSearchParams({
     grant_type: 'authorization_code',
-    code: login.code,
+    code,
     client_id: client.clientId,
     redirect_uri: client.redirectUri ?? opts.redirectUri,
     code_verifier: verifier,
@@ -426,5 +440,56 @@ export async function stalwartPasswordLogin(
     tokens: { access_token: tokens.access_token, expires_in: tokens.expires_in, refresh_token: tokens.refresh_token },
     tokenEndpoint,
     clientId: client.clientId,
+  };
+}
+
+export type StalwartSecurityLoginResult =
+  /** `revoke` ends the sign-in, access token included. It never throws. */
+  | { ok: true; accessToken: string; revoke: () => Promise<void> }
+  | Extract<StalwartPasswordLoginResult, { ok: false }>;
+
+/**
+ * A sign-in for one change to how the account signs in, with the password and
+ * code the user just typed. It gets a client and a token of its own that reach
+ * nothing but those settings, so the session's token needs no right to them.
+ * The caller revokes it once the change is made and stores nothing of it.
+ */
+export async function stalwartSecurityLogin(
+  login: Pick<StalwartPasswordLoginOptions, 'serverUrl' | 'username' | 'password' | 'totp' | 'trusted' | 'clientIp' | 'extraHeaders'>,
+): Promise<StalwartSecurityLoginResult> {
+  const base = withoutTrailingSlashes(login.serverUrl);
+  const upstreamFetch = upstreamFetchFor(login.trusted);
+  const client = await registerPublicClient(base, upstreamFetch, STALWART_SECURITY_SCOPE);
+  if (!client) return { ok: false, error: 'login_rejected' };
+
+  const opts = { ...login, clientId: client.clientId, redirectUri: STALWART_LOOPBACK_REDIRECT_URI, scope: STALWART_SECURITY_SCOPE };
+  // No `redirectUri` on the client: that marks the default one, which always asks for the session's scope.
+  const oneOff: LoginClient = { clientId: client.clientId };
+  const verifier = generateCodeVerifierServer();
+  const step = await requestLoginCode(base, upstreamFetch, opts, oneOff, generateCodeChallengeServer(verifier));
+  if (!step.ok) {
+    const { rejection: _rejection, ...failure } = step;
+    return failure;
+  }
+  const result = await redeemLoginCode(base, upstreamFetch, opts, oneOff, step.code, verifier);
+  if (!result.ok) return result;
+  const { access_token: accessToken, refresh_token: refreshToken } = result.tokens;
+  return {
+    ok: true,
+    accessToken,
+    revoke: async () => {
+      try {
+        const response = await upstreamFetch(`${base}/auth/revoke`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(CLIENT_CHECK_TIMEOUT_MS),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...forwardedClientHeaders(login.clientIp) },
+          // Stalwart ends the access token together with its refresh token.
+          body: new URLSearchParams({ token: refreshToken ?? accessToken, client_id: client.clientId }).toString(),
+        });
+        if (!response.ok) logger.warn('One-off sign-in was not revoked', { status: response.status });
+      } catch (err) {
+        logger.warn('One-off sign-in was not revoked', { error: loggableError(err) });
+      }
+    },
   };
 }

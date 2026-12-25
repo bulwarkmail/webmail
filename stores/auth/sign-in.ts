@@ -15,9 +15,10 @@ import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, re
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TokenLoginAnswer, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
-import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, restoreSlotSignIn, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
+import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, restoreSlotSignIn, clearSlotCredentials, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
+import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
 import { noteSlotSignIn, trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
@@ -182,7 +183,7 @@ function failedSignIn(get: AuthGet, error: string): Partial<AuthState> {
   return { isLoading: false, error, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
 }
 
-export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'signInRestoredAccount'> {
+export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'moveBasicSessionToTokens' | 'signInRestoredAccount'> {
   return {
     login: async (serverUrl, typedUsername, password, totp, rememberMe, targetId) => {
       set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
@@ -571,6 +572,35 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       }
       useAccountStore.getState().updateAccount(account.id, { signInId: generateUUID() });
       noteSlotSignIn(account.id);
+    },
+
+    moveBasicSessionToTokens: async (password, code) => {
+      const { client, activeAccountId, isDemoMode } = get();
+      const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
+      if (!client || !account || account.authMode !== 'basic' || isDemoMode || IS_LITE) return;
+      // A session on an app password goes on working, with its right to the settings.
+      if (client.getBasicPassword() !== password) return;
+      const { id: accountId, serverUrl, username, cookieSlot, rememberMe } = account;
+      const exchange = await exchangePassword({
+        serverUrl, username, password, totp: code, rememberMe, cookieSlot, accountId, onTokens: () => {},
+      });
+      if (exchange.accessToken === null) throw new Error('TOKEN_EXCHANGE_FAILED');
+      // Signed out meanwhile: the tokens just written to the slot go too, unless an account owns it.
+      if (clients.get(accountId) !== client) {
+        if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot);
+        return;
+      }
+      const { accessToken, expiresIn } = exchange;
+      const renew = () => get().refreshAccessToken({ accountId });
+      client.upgradeToBearer(accessToken, renew);
+      client.updateAccessToken(accessToken, expiresIn);
+      useAccountStore.getState().updateAccount(accountId, { authMode: 'oauth', providerSession: false, signInId: generateUUID() });
+      if (get().activeAccountId === accountId) {
+        set({ authMode: 'oauth', accessToken, tokenExpiresAt: Date.now() + expiresIn * 1000 });
+      }
+      noteSlotSignIn(accountId);
+      scheduleRefresh(expiresIn, renew, accountId);
+      await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { tokenSignIn: true });
     },
 
     signInRestoredAccount: async (accountId, password, rememberMe) => {

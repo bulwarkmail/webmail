@@ -68,6 +68,7 @@ const GETS: Record<string, Route> = {
 const POSTS: Record<string, Route> = {
   settings: { load: () => import('@/app/api/settings/route'), body: { username: USER, serverUrl: MAIL, settings: { a: 1 } } },
   'account/stalwart/jmap': { load: () => import('@/app/api/account/stalwart/jmap/route'), body: { using: [], methodCalls: [] } },
+  'account/stalwart/turn-off-two-step': { load: () => import('@/app/api/account/stalwart/turn-off-two-step/route'), body: {} },
   'fetch-ical': { load: () => import('@/app/api/fetch-ical/route'), body: { feedId: 'none' } },
   'caldav/discover': { load: () => import('@/app/api/caldav/discover/route'), body: {} },
   'wopi/launch': { load: () => import('@/app/api/wopi/launch/route'), body: {} },

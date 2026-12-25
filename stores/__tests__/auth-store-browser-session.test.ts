@@ -26,6 +26,8 @@ vi.mock('@/lib/jmap/client', async () => {
   class Client extends JMAPClient {
     static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || tokenUser.name); }
     getAuthHeader() { return this.password ? 'Basic eA==' : 'Bearer at'; }
+    getBasicPassword() { return this.password || null; }
+    upgradeToBearer() { this.password = ''; }
     updateBasicAuth(password: string) { this.password = password; }
     updateAccessToken() {}
   }
@@ -180,6 +182,34 @@ describe('signing in with the box unticked', () => {
     expect(await useAuthStore.getState().loginWithToken(SERVER, 'tok', false)).toBe(true);
     expect(sessionWrites()).toHaveLength(1);
     expect(sessionWrites()[0].body).toMatchObject({ token: 'tok', remember: false });
+  });
+
+  it('goes over to tokens when two-step sign-in was turned on, and renews them from then on', async () => {
+    tokenUser.name = USER;
+    await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false);
+    const client = useAuthStore.getState().getClientForAccount(ID);
+    calls.length = 0;
+
+    await useAuthStore.getState().moveBasicSessionToTokens('pw', '123456');
+
+    expect(calls.filter((c) => c.url === '/api/auth/totp-token-exchange').map((c) => c.body))
+      .toEqual([expect.objectContaining({ serverUrl: SERVER, username: USER, password: 'pw', totp: '123456', slot: 0 })]);
+    expect(calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body))
+      .toEqual([expect.objectContaining({ authHeader: 'Bearer at', tokenSignIn: true })]);
+    expect(useAuthStore.getState()).toMatchObject({ authMode: 'oauth', accessToken: 'at' });
+    expect(useAccountStore.getState().getAccountById(ID)).toMatchObject({ authMode: 'oauth', providerSession: false });
+    expect(useAuthStore.getState().getClientForAccount(ID)).toBe(client);
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBe('at');
+  });
+
+  it('stays on its app password when two-step sign-in was turned on', async () => {
+    await useAuthStore.getState().login(SERVER, USER, 'app-pw', undefined, false);
+    calls.length = 0;
+
+    await useAuthStore.getState().moveBasicSessionToTokens('pw', '123456');
+
+    expect(calls.filter((c) => c.url === '/api/auth/totp-token-exchange')).toEqual([]);
+    expect(useAuthStore.getState().authMode).toBe('basic');
   });
 
   it('writes the new password into the browser-session cookie after a password change', async () => {
