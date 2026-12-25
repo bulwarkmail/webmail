@@ -269,6 +269,14 @@ describe('runImport', () => {
     expect(result).toMatchObject({ phase: 'done', imported: 3, failed: 0 });
   });
 
+  it('takes uploads that fail together as one connection drop', async () => {
+    const fake = fakeClient({ networkErrors: 2 });
+    const pauses = new Set<number>();
+    const result = await runImport(options(fake.client, [file(mbox(6))], { onProgress: (p) => { if (p.pausedUntil) pauses.add(p.pausedUntil); } }));
+    expect([...pauses]).toEqual([T0 + 30_000]);
+    expect(result).toMatchObject({ phase: 'done', imported: 6, failed: 0 });
+  });
+
   it('resumes without importing again what came in after a slow message', async () => {
     // m2 is a slow upload; the messages after it are imported first.
     const fake = fakeClient({ delay: (text) => (text.startsWith('Subject: m2\n') ? 300 : 1) });
