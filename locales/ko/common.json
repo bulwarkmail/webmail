@@ -740,6 +740,7 @@
     "external_content_label": "외부 콘텐츠",
     "load_external_content": "이미지 불러오기",
     "trust_sender": "이 보낸 사람 항상 신뢰하기",
+    "trust_domain": "@{domain} 항상 신뢰하기",
     "sender_check": {
       "unverified_label": "확인되지 않은 보낸 사람",
       "failed_label": "보낸 사람 확인 실패",

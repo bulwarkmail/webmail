@@ -332,6 +332,7 @@ export function ThreadConversationView({
               onToggleExpanded={() => toggleExpanded(email.id)}
               onAllowExternal={() => externalContent.allow(emailKeyFor(email))}
               onTrustSender={externalContent.trustSender(email)}
+              onTrustDomain={externalContent.trustDomain(email)}
               trustHeldBack={externalContent.trustHeldBack(email)}
               isDraft={draft}
               onEditDraft={draft && onEditDraft ? () => onEditDraft(email) : undefined}
@@ -386,6 +387,7 @@ interface EmailCardProps {
   onToggleExpanded: () => void;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  onTrustDomain?: () => void;
   trustHeldBack?: boolean;
   onReply?: () => void;
   onReplyAll?: () => void;
@@ -478,6 +480,7 @@ function EmailCard({
   onToggleExpanded,
   onAllowExternal,
   onTrustSender,
+  onTrustDomain,
   trustHeldBack,
   onReply,
   onReplyAll,
@@ -636,6 +639,7 @@ function EmailCard({
             allowDecodedExternal={allowDecodedExternal}
             onAllowExternal={onAllowExternal}
             onTrustSender={onTrustSender}
+            onTrustDomain={onTrustDomain}
             trustHeldBack={trustHeldBack}
             onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
@@ -753,6 +757,7 @@ interface ConversationEmailBodyProps {
   allowDecodedExternal?: boolean;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  onTrustDomain?: () => void;
   /** A check speaks against the address of a sender the user trusts: this message asks, under "block" too. */
   trustHeldBack?: boolean;
   onDownloadAttachment?: ConversationAttachmentHandler;
@@ -789,6 +794,7 @@ export function ConversationEmailBody({
   allowDecodedExternal = false,
   onAllowExternal,
   onTrustSender,
+  onTrustDomain,
   trustHeldBack = false,
   onDownloadAttachment,
   blobSource,
@@ -1081,6 +1087,19 @@ export function ConversationEmailBody({
                 }}
               >
                 {t("email_viewer.trust_sender")}
+              </Button>
+            )}
+            {onTrustDomain && !decodedBodyShown && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-auto min-h-9 py-1.5 text-start"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTrustDomain();
+                }}
+              >
+                {t("email_viewer.trust_domain", { domain: email.from?.[0]?.email?.split('@')[1]?.toLowerCase() ?? '' })}
               </Button>
             )}
           </div>

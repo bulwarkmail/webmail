@@ -740,6 +740,7 @@
     "external_content_label": "Külső tartalom",
     "load_external_content": "Képek betöltése",
     "trust_sender": "Feladó mindig megbízható",
+    "trust_domain": "@{domain} mindig megbízható",
     "sender_check": {
       "unverified_label": "Nem ellenőrzött feladó",
       "failed_label": "Sikertelen feladóellenőrzés",

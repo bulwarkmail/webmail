@@ -666,6 +666,7 @@
     "external_content_label": "תוכן חיצוני",
     "load_external_content": "טען תמונות",
     "trust_sender": "בטח תמיד בשולח הזה",
+    "trust_domain": "בטח תמיד ב@{domain}",
     "sender_check": {
       "unverified_label": "שולח לא מאומת",
       "failed_label": "בדיקת השולח נכשלה",

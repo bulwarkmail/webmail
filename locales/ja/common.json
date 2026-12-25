@@ -740,6 +740,7 @@
     "external_content_label": "外部コンテンツ",
     "load_external_content": "画像を読み込む",
     "trust_sender": "常にこの送信者を信頼する",
+    "trust_domain": "@{domain} を常に信頼する",
     "sender_check": {
       "unverified_label": "未確認の送信者",
       "failed_label": "送信者の確認に失敗",

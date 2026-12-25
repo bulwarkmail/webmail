@@ -740,6 +740,7 @@
     "external_content_label": "Зовнішній вміст",
     "load_external_content": "Завантажити зображення",
     "trust_sender": "Завжди довіряйте цьому відправнику",
+    "trust_domain": "Завжди довіряти @{domain}",
     "sender_check": {
       "unverified_label": "Неперевірений відправник",
       "failed_label": "Перевірку відправника не пройдено",

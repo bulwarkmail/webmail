@@ -740,6 +740,7 @@
     "external_content_label": "Contenuti esterni",
     "load_external_content": "Carica immagini",
     "trust_sender": "Considera sempre attendibile questo mittente",
+    "trust_domain": "Considera sempre attendibile @{domain}",
     "sender_check": {
       "unverified_label": "Mittente non verificato",
       "failed_label": "Verifica del mittente non riuscita",

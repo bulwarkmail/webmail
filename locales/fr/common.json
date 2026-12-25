@@ -740,6 +740,7 @@
     "external_content_label": "Contenu externe",
     "load_external_content": "Charger les images",
     "trust_sender": "Toujours faire confiance à cet expéditeur",
+    "trust_domain": "Toujours faire confiance à @{domain}",
     "sender_check": {
       "unverified_label": "Expéditeur non vérifié",
       "failed_label": "Échec de la vérification de l'expéditeur",

@@ -740,6 +740,7 @@
     "external_content_label": "Eksternt innhald",
     "load_external_content": "Last inn bilete",
     "trust_sender": "Stol alltid på denne avsendaren",
+    "trust_domain": "Stol alltid på @{domain}",
     "sender_check": {
       "unverified_label": "Uverifisert avsendar",
       "failed_label": "Avsendarkontrollen feila",

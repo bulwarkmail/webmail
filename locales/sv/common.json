@@ -740,6 +740,7 @@
     "external_content_label": "Externt innehåll",
     "load_external_content": "Läs in bilder",
     "trust_sender": "Lita alltid på den här avsändaren",
+    "trust_domain": "Lita alltid på @{domain}",
     "sender_check": {
       "unverified_label": "Overifierad avsändare",
       "failed_label": "Avsändarkontrollen misslyckades",

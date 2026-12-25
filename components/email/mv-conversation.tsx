@@ -402,6 +402,7 @@ export function MvExpandedConversationCard({
           allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
           onAllowExternal={() => externalContent.allow(emailKeyFor(email))}
           onTrustSender={externalContent.trustSender(email)}
+          onTrustDomain={externalContent.trustDomain(email)}
           trustHeldBack={externalContent.trustHeldBack(email)}
           onDownloadAttachment={onDownloadAttachment}
           blobSource={blobSource}

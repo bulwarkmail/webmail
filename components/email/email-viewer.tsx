@@ -1640,6 +1640,7 @@ export function EmailViewer({
   const { verification: senderVerification, label: senderVerificationLabel } = senderCheck;
   // Not an address the reader warns about, nor for a body the message carries in an attachment.
   const canTrustSender = !!email.from?.[0]?.email && !senderVerification && !decodedBodyShown;
+  const senderDomain = email.from?.[0]?.email?.split('@')[1]?.toLowerCase();
   const isStarred = email.keywords?.$flagged;
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
@@ -2110,6 +2111,11 @@ export function EmailViewer({
                         }
                         loadExternalContent();
                       }
+                    } : undefined}
+                    domain={canTrustSender ? senderDomain : undefined}
+                    onTrustDomain={canTrustSender && senderDomain ? () => {
+                      addTrustedSender(`@${senderDomain}`);
+                      loadExternalContent();
                     } : undefined}
                   />
                 )}

@@ -740,6 +740,7 @@
     "external_content_label": "Externí obsah",
     "load_external_content": "Načíst obrázky",
     "trust_sender": "Vždy důvěřovat tomuto odesílateli",
+    "trust_domain": "Vždy důvěřovat @{domain}",
     "sender_check": {
       "unverified_label": "Neověřený odesílatel",
       "failed_label": "Kontrola odesílatele selhala",

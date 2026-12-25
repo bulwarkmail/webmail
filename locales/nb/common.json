@@ -740,6 +740,7 @@
     "external_content_label": "Eksternt innhold",
     "load_external_content": "Last inn bilder",
     "trust_sender": "Stol alltid på denne avsenderen",
+    "trust_domain": "Stol alltid på @{domain}",
     "sender_check": {
       "unverified_label": "Ubekreftet avsender",
       "failed_label": "Avsenderkontrollen mislyktes",
