@@ -296,6 +296,10 @@ export function useMailDeepLinks({
         // message is acted on in the account of the folder on screen.
         if (email) showInOwningFolder(activeClient, email, owner);
       }
+    } catch (error) {
+      if (openSeq !== conversationOpenSeqRef.current) return;
+      console.error('Failed to open the linked conversation:', error);
+      toast.error(t('mail_p2_desk.reader_failed'));
     } finally {
       setLoadingEmail(false);
     }

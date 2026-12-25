@@ -357,7 +357,7 @@ function refetchExpandedThreads(client: IJMAPClient, isCurrentView: () => boolea
           return { threadEmailsCache: c };
         });
       }
-    });
+    }).catch((error: unknown) => console.error('Failed to refresh an expanded conversation:', error));
   }
 }
 

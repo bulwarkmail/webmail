@@ -4720,7 +4720,10 @@ exports[`JMAPClient requests, server mode errnodesc > getThreadEmails 1`] = `
     },
   ],
   "result": {
-    "value": [],
+    "error": {
+      "message": "Failed to get thread emails",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -12737,7 +12740,10 @@ exports[`JMAPClient requests, server mode error > getThreadEmails 1`] = `
     },
   ],
   "result": {
-    "value": [],
+    "error": {
+      "message": "Failed to get thread emails",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -31377,7 +31383,10 @@ exports[`JMAPClient requests, server mode http500 > getThreadEmails 1`] = `
     },
   ],
   "result": {
-    "value": [],
+    "error": {
+      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -39284,7 +39293,10 @@ exports[`JMAPClient requests, server mode missing > getThreadEmails 1`] = `
     },
   ],
   "result": {
-    "value": [],
+    "error": {
+      "message": "Failed to get thread emails",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -95127,7 +95139,10 @@ exports[`JMAPClient requests, server mode throw > getThreadEmails 1`] = `
     },
   ],
   "result": {
-    "value": [],
+    "error": {
+      "message": "Failed to fetch",
+      "name": "TypeError",
+    },
   },
 }
 `;

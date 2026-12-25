@@ -1,4 +1,5 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { Email } from '@/lib/jmap/types';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailWriteSource } from '@/stores/email/types';
@@ -38,7 +39,12 @@ export async function refreshRepliedThread(
 
   const place = placeOf(row);
   if (!place.client) return;
-  const fetched = await place.client.getThreadEmails(row.threadId, place.accountId ?? place.client.getAccountId());
+  // The reply is sent already: when this fails, the conversation stays as listed.
+  const fetched = await place.client.getThreadEmails(row.threadId, place.accountId ?? place.client.getAccountId())
+    .catch((error: unknown): Email[] => {
+      console.error('Failed to read the answered conversation again:', error);
+      return [];
+    });
   if (fetched.length === 0) return;
   // The conversation's messages carry the row's stamps, as fetchThreadEmails
   // gives them: what is done to one of them in the expanded conversation
