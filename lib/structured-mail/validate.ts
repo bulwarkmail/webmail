@@ -20,7 +20,8 @@ const DOCUMENTATION_VALUES = new Set([
   'rxj34p', 'abc456', 'e123456789', 'ot12345', '546323', '3453291231', '176057', '123-4567890-1234567',
 ]);
 
-function dayNumber(date: string): number | undefined {
+/** The day of a `YYYY-MM-DD` date, counted from 1970; undefined when it can't be read. */
+export function dayNumber(date: string): number | undefined {
   const ms = Date.parse(`${date}T00:00:00Z`);
   return Number.isFinite(ms) ? Math.floor(ms / DAY) : undefined;
 }
