@@ -3,7 +3,7 @@
  * and their free/busy time (Principal/getAvailability).
  */
 import { answerAt, answerFor, resultOf, type ErrorPolicy, type GetResult } from './calls';
-import { jmapError, type JmapErrorInfo } from './errors';
+import type { JmapErrorInfo } from './errors';
 import { getObjects } from './methods';
 import { PRINCIPALS_CAPABILITY, usingCapabilities, type JmapMethodCall } from './protocol';
 import { batched } from './request-limits';
@@ -105,19 +105,6 @@ function availabilityArgs(accountId: string, principalId: string, utcStart: Date
 function busyPeriodsOf(result: { list?: unknown } | undefined): JmapBusyPeriod[] {
   const list = (result?.list ?? []) as Array<{ utcStart: string; utcEnd: string; busyStatus?: JmapBusyPeriod['busyStatus'] }>;
   return list.map((p) => ({ utcStart: p.utcStart, utcEnd: p.utcEnd, busyStatus: p.busyStatus ?? null }));
-}
-
-/** One principal's busy periods; a refusal throws with its JMAP type. */
-export async function getAvailability(t: JmapTransport, accountId: string, principalId: string, utcStart: Date, utcEnd: Date): Promise<JmapBusyPeriod[]> {
-  const response = await t.request([
-    ["Principal/getAvailability", availabilityArgs(accountId, principalId, utcStart, utcEnd), "0"],
-  ], [...AVAILABILITY_USING]);
-  const result = resultOf(answerAt(response), "Principal/getAvailability");
-  if (!result) {
-    const error = answerAt(response)?.[1] as JmapErrorInfo | undefined;
-    throw jmapError(error?.description || "Failed to query availability", error);
-  }
-  return busyPeriodsOf(result);
 }
 
 /**

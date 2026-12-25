@@ -1782,7 +1782,6 @@ describe('uploading into a folder', () => {
       getCapabilities: () => ({}),
       getFilesAccountId: () => 'acct',
       async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
-      async listFileNodes(parentId: string | null) { return nodes.filter(n => (n.parentId ?? null) === parentId).map(n => ({ ...n })); },
       async createFileNode(name: string, blobId: string, type: string, size: number, parentId: string | null) {
         const node: FileNode = { id: `n${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
         nodes.push(node);

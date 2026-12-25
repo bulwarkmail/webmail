@@ -49,6 +49,7 @@
  *   and does no harm.
  */
 
+import type { Call } from '@/lib/jmap/core/batch';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { errorMessage } from '@/lib/error-message';
 
@@ -256,9 +257,9 @@ export async function hasArchivedEmail(
  * The calls that restore `ids`, split at maxObjectsInSet. The narrowest
  * change a user may make: only `status` (and `archivedUntil`) are writable.
  */
-export function buildRestoreCalls(ids: string[], accountId: string, maxObjectsInSet: number): Array<[string, Record<string, unknown>, string]> {
+export function buildRestoreCalls(ids: string[], accountId: string, maxObjectsInSet: number): Call<'x:ArchivedItem/set'>[] {
   const step = Math.max(1, Math.floor(maxObjectsInSet));
-  const calls: Array<[string, Record<string, unknown>, string]> = [];
+  const calls: Call<'x:ArchivedItem/set'>[] = [];
   for (let i = 0; i < ids.length; i += step) {
     const update = Object.fromEntries(ids.slice(i, i + step).map((id) => [id, { status: 'requestRestore' }]));
     calls.push(['x:ArchivedItem/set', { accountId, update }, `r${calls.length}`]);

@@ -297,16 +297,7 @@ export class MailboxSteps {
     try {
       const result = await mail.getChanges(this.c.transport, type, targetAccountId, sinceState, maxChanges, { onError: 'empty', empty: null });
       if (!result) return null;
-      const r = result as {
-        oldState?: string;
-        newState?: string;
-        hasMoreChanges?: boolean;
-        created?: string[];
-        updated?: string[];
-        destroyed?: string[];
-        updatedProperties?: string[] | null;
-      };
-      if (typeof r.newState !== 'string') return null;
+      if (typeof result.newState !== 'string') return null;
       // Stalwart's change ids only grow. A newState below sinceState means its
       // counters went back - a restore, or an upgrade that kept the old change
       // log but restarted the counters lower (1.0 counts per collection where
@@ -317,20 +308,20 @@ export class MailboxSteps {
       // node already handed out. That costs one extra full fetch.
       if (this.c.api.hasAccountCapability('urn:stalwart:jmap', targetAccountId)) {
         const since = stalwartChangeId(sinceState);
-        const next = stalwartChangeId(r.newState);
+        const next = stalwartChangeId(result.newState);
         if (since !== null && next !== null && next < since) {
-          debug.warn('jmap', `[JMAP] ${type}/changes went back from ${sinceState} to ${r.newState}, falling back to a full fetch`);
+          debug.warn('jmap', `[JMAP] ${type}/changes went back from ${sinceState} to ${result.newState}, falling back to a full fetch`);
           return null;
         }
       }
       return {
-        oldState: r.oldState ?? sinceState,
-        newState: r.newState,
-        hasMoreChanges: r.hasMoreChanges === true,
-        created: r.created ?? [],
-        updated: r.updated ?? [],
-        destroyed: r.destroyed ?? [],
-        updatedProperties: Array.isArray(r.updatedProperties) ? r.updatedProperties : null,
+        oldState: result.oldState ?? sinceState,
+        newState: result.newState,
+        hasMoreChanges: result.hasMoreChanges === true,
+        created: result.created ?? [],
+        updated: result.updated ?? [],
+        destroyed: result.destroyed ?? [],
+        updatedProperties: Array.isArray(result.updatedProperties) ? result.updatedProperties : null,
       };
     } catch (error) {
       debug.log('jmap', `[JMAP] ${type}/changes since ${sinceState} unavailable, falling back to a full fetch`, error);

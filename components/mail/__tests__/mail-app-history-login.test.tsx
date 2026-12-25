@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { customViewId, UNIFIED_INBOX, type Mailbox } from '@/lib/jmap/types';
+import { customViewId, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -238,7 +238,7 @@ it('restores the virtual scope before fetching and drops rows from the previous 
   });
   await mount();
   await goTo({ mailboxId: view, login: 'login-a' });
-  await goTo({ mailboxId: UNIFIED_INBOX, login: 'login-a' });
+  await goTo({ mailboxId: UNIFIED_MAILBOX_IDS.inbox, login: 'login-a' });
   expect(seen).toContainEqual([view, null, 0]);
   expect(seen).toContainEqual([null, 'inbox', 0]);
 });

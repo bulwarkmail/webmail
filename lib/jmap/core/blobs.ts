@@ -454,21 +454,17 @@ export class BlobTransfers {
     return { data, failed: [] };
   }
 
-  // ── S/MIME raw-email helpers ─────────────────────────────────────
-
   /** Fetch blob content as an ArrayBuffer (for S/MIME byte processing). */
-  async fetchBlobArrayBuffer(blobId: string, name?: string, type?: string, accountId?: string, rangeHeader?: number): Promise<ArrayBuffer> {
+  async fetchBlobArrayBuffer(blobId: string, name?: string, type?: string, accountId?: string, maxBytes?: number): Promise<ArrayBuffer> {
     const url = this.host.client.getBlobDownloadUrl(blobId, name, type, accountId);
     const response = await this.offlineAwareDownload(url, blobId, accountId);
     if (response instanceof Blob) {
       const bytes = await response.arrayBuffer();
-      return rangeHeader ? bytes.slice(0, rangeHeader) : bytes;
+      return maxBytes ? bytes.slice(0, maxBytes) : bytes;
     }
     if (!response.ok) {
       throw new Error(`Failed to fetch blob: ${response.status}`);
     }
-
-    const maxBytes = rangeHeader;
 
     // If no Range header requested or stream is missing, fallback to standard arrayBuffer()
     if (!maxBytes || !response.body) {
@@ -500,15 +496,10 @@ export class BlobTransfers {
     const result = new Uint8Array(totalLength);
     let offset = 0;
 
-    // Iterate over each chunk of binary data (Uint8Array) collected during the stream
     for (const chunk of chunks) {
-      // Determine how many bytes to copy from the current chunk without exceeding totalLength
       const bytesToCopy = Math.min(chunk.length, totalLength - offset);
-      // Copy the needed slice from the chunk into the target array starting at the current offset
       result.set(chunk.subarray(0, bytesToCopy), offset);
-      // Move the offset forward by the number of bytes just written
       offset += bytesToCopy;
-      // Stop processing further chunks if the target size limit has been reached
       if (offset >= totalLength) break;
     }
 

@@ -9,7 +9,7 @@ import { type EmailActionSource } from '@/stores/email/types';
 import { stampProSource } from '@/components/pro/pro-email-view';
 import { findArchiveMailbox, ArchiveMailboxNotFoundError, refreshMailboxesForViewingAccount } from '@/stores/email/archive';
 import { jmapError } from '@/lib/jmap/core/errors';
-import { CROSS_ALL } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '@/stores/account-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
@@ -1676,7 +1676,7 @@ describe('thread key', () => {
         isUnifiedView: true,
         unifiedRole: null,
         crossView: 'all',
-        selectedMailbox: CROSS_ALL,
+        selectedMailbox: CROSS_VIEW_IDS.all,
         viewingAccountId: null,
         mailboxes: [makeMailbox()],
         accountMailboxes: { 'acct-a': [makeMailbox()], 'acct-b': [makeMailbox()] },

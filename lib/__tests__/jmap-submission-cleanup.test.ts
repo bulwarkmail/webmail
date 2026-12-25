@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, beforeAll, afterAll } 
 import { JMAPClient } from '../jmap/client';
 import { REPLACEMENT_REREAD_MS } from '../jmap/submission';
 import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
-import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, prunableSubmissionIds } from '../jmap/email-submission';
+import { NoLongerScheduledError, RecipientsRejectedError, SubmissionQuotaError, prunableSubmissionIds } from '../jmap/email-submission';
+import { ScheduleTooLateError } from '../jmap/submission-limits';
 import { jmapErrorType } from '../jmap/core/errors';
 import { undoDelayUntil } from '../outgoing/undo-delay';
 import { SessionConnection } from '../jmap/core/session';

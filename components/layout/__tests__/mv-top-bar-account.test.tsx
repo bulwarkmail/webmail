@@ -15,7 +15,7 @@ vi.mock('@/i18n/navigation', () => ({
 
 const { MvTopBar } = await import('../mv-top-bar');
 const { resolveMvTopBarScope } = await import('@/components/mail/mail-top-bars');
-const { UNIFIED_INBOX, UNIFIED_MAILBOX_IDS, CROSS_ALL } = await import('@/lib/jmap/types');
+const { UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } = await import('@/lib/jmap/types');
 const { useAccountStore } = await import('@/stores/account-store');
 const { useAuthStore } = await import('@/stores/auth-store');
 
@@ -72,9 +72,9 @@ describe('Mountain View top bar brand', () => {
       { id: 'shared:inbox', isShared: true, accountName: 'team@meridianlabs.example' },
       { id: 'anon:inbox', isShared: true },
     ];
-    expect(resolveMvTopBarScope(UNIFIED_INBOX, null, folders)).toEqual({ spansAccounts: true });
+    expect(resolveMvTopBarScope(UNIFIED_MAILBOX_IDS.inbox, null, folders)).toEqual({ spansAccounts: true });
     expect(resolveMvTopBarScope(UNIFIED_MAILBOX_IDS.trash, null, folders)).toEqual({ spansAccounts: true });
-    expect(resolveMvTopBarScope(CROSS_ALL, null, folders)).toEqual({ spansAccounts: true });
+    expect(resolveMvTopBarScope(CROSS_VIEW_IDS.all, null, folders)).toEqual({ spansAccounts: true });
     expect(resolveMvTopBarScope('shared:inbox', null, folders)).toEqual({
       spansAccounts: false,
       browsedAccountLabel: 'team@meridianlabs.example',

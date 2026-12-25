@@ -9,7 +9,7 @@ import { toast } from '@/stores/toast-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
-import { UNIFIED_INBOX, UNIFIED_MAILBOX_IDS, CROSS_ALL, CROSS_UNREAD, CROSS_STARRED } from '@/lib/jmap/types';
+import { UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, unifiedScopeOptions } from '@/stores/email/account-clients';
@@ -19,6 +19,9 @@ import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+
+const { inbox: UNIFIED_INBOX } = UNIFIED_MAILBOX_IDS;
+const { all: CROSS_ALL, unread: CROSS_UNREAD, starred: CROSS_STARRED } = CROSS_VIEW_IDS;
 
 // The unified and cross-account views: bulk archive across owners, loading
 // and refreshing their lists, rows kept in view and slow list plugins.
@@ -1088,7 +1091,7 @@ describe('retained in view', () => {
   // virtual cross id - it must never be consulted for a cross view.
   const client = makeClient();
 
-  function seedView(id: typeof CROSS_UNREAD | typeof CROSS_STARRED, view: 'unread' | 'starred', emails: Email[]) {
+  function seedView(id: string, view: 'unread' | 'starred', emails: Email[]) {
     useSettingsStore.setState({ emailsPerPage: 25 });
     useAuthStore.setState({
       activeAccountId: 'account-a',

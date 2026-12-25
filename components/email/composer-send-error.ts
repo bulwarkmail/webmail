@@ -1,7 +1,8 @@
 import { unconfirmedWithoutCopy } from "@/lib/outgoing/unconfirmed";
 import { isServerOutage } from "@/lib/jmap/offline-hooks";
 import { RequestTimeoutError } from "@/lib/jmap/core/errors";
-import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
+import { RecipientsRejectedError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
+import { ScheduleTooLateError } from "@/lib/jmap/submission-limits";
 import { sendFailureMessage } from "@/lib/send-failure-message";
 
 /** Offline mode's refusals to keep a send (#523) and the text that explains each. */

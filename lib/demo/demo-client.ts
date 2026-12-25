@@ -3,7 +3,7 @@ import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { FileNameRules } from '@/lib/file-name-rules';
 import type { JmapResponse } from '@/lib/jmap/core/protocol';
 import type { AccountInfo, Attachment, Email, Mailbox, Principal, ShareNotification, CalendarEventNotification, CalendarParticipantIdentity, CollectionChanges } from '@/lib/jmap/types';
-import type { StateChange, AccountStates } from '@/lib/jmap/core/protocol';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import { getDemoData, type DemoData, type DemoProfile } from './demo-data';
 import { generateDemoId } from './demo-utils';
 import { ALICE, BOB, SARAH, PRIYA, LISA, SUPPORT } from './fixtures/people';
@@ -69,7 +69,6 @@ export class DemoJMAPClient implements IJMAPClient {
   private readonly data: DemoData;
   private readonly profile: DemoProfile;
   private stateChangeCallback: ((change: StateChange) => void) | null = null;
-  private lastStates: AccountStates = {};
   private incomingTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(profile: DemoProfile = 'work') {
@@ -279,8 +278,6 @@ export class DemoJMAPClient implements IJMAPClient {
   isRateLimited(): boolean { return false; }
   getRateLimitRemainingMs(): number { return 0; }
   onStateChange(callback: (change: StateChange) => void): void { this.stateChangeCallback = callback; }
-  getLastStates(): AccountStates { return { ...this.lastStates }; }
-  setLastStates(states: AccountStates): void { this.lastStates = { ...states }; }
 
   // PushSubscription endpoints have no meaning in demo mode - the demo client
   // never makes real network calls so there's nothing for the relay to push to.
