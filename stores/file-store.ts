@@ -1866,7 +1866,9 @@ export const useFileStore = create<FileState>((set, get) => ({
     const { client } = get();
     if (!client) return [];
     try {
-      const allNodes = await client.listAllFileNodes();
+      const allNodes = isCrossAccountId(parentId)
+        ? await client.listAllFileNodesAcrossAccounts()
+        : await client.listAllFileNodes();
       return sortResources(childrenOf(allNodes, parentId).map(nodeToResource));
     } catch {
       return [];

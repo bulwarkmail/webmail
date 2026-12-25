@@ -688,6 +688,16 @@ describe('file-store "Shared with me"', () => {
     expect(client._nodes()).toEqual([]);
   });
 
+  it('asks about a name taken in a shared folder that files are dropped on', async () => {
+    const client = withSharedDrive([shared('x', 'Project X', null), shared('d', 'Docs', 'x'), shared('r', 'report.txt', 'd', 'b1')]);
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate('owner:x', 'Project X');
+    const resolveConflicts = vi.fn(async () => null);
+    const report = await useFileStore.getState().uploadFiles([new File(['x'], 'report.txt')], { resolveConflicts, into: { id: 'owner:d', name: 'Docs' } });
+    expect(resolveConflicts).toHaveBeenCalledWith([{ name: 'report.txt', kind: 'file' }]);
+    expect(report.canceled).toBe(true);
+  });
+
   it('opens a shared node where it is listed', async () => {
     useFileStore.getState().initClient(withSharedDrive(drive10()));
     const name = (owner: string) => `Files from ${owner}`;
