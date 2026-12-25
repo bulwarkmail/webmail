@@ -2,6 +2,8 @@ import { calendarEmail } from '@/lib/calendar-address';
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { downloadBlob } from "@/lib/download-blob";
 import { exportFileStem } from "@/lib/export-filename";
+import { normalizeAllDayDuration } from "@/lib/calendar-utils";
+import { parseDurationParts } from "@/lib/calendar-duration";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
 
@@ -30,6 +32,17 @@ function stripDateSeparators(value: string): string {
 
 function dateOnly(value: string): string {
   return value.replace(/-/g, "").substring(0, 8);
+}
+
+/**
+ * The day after an all-day event's last one, counted from its start: the
+ * date of utcEnd is a day early in zones east of UTC.
+ */
+function allDayEnd(start: string, duration: string): string {
+  const days = parseDurationParts(normalizeAllDayDuration(duration) ?? "P1D")?.days ?? 1;
+  const end = new Date(`${start.substring(0, 10)}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + days);
+  return end.toISOString();
 }
 
 function formatNow(): string {
@@ -140,7 +153,9 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
   if (event.start) {
     pushDateProp(lines, "DTSTART", event.start, event.showWithoutTime, event.timeZone);
   }
-  if (event.utcEnd) {
+  if (event.showWithoutTime && event.start && event.duration) {
+    pushDateProp(lines, "DTEND", allDayEnd(event.start, event.duration), true);
+  } else if (event.utcEnd) {
     pushDateProp(lines, "DTEND", event.utcEnd, event.showWithoutTime, event.timeZone);
   } else if (event.duration) {
     lines.push(`DURATION:${event.duration}`);

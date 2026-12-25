@@ -134,4 +134,12 @@ describe('eventToICS', () => {
 
     expect(line(ics, 'DESCRIPTION:')).toBe('DESCRIPTION:a <b> c');
   });
+
+  it('ends an all-day event the day after its last day, also east of UTC', () => {
+    // Three days in Berlin: the end in UTC falls on the evening before.
+    const ics = eventToICS(event({ start: '2026-11-20T00:00:00', duration: 'P3D', utcEnd: '2026-11-22T23:00:00Z', showWithoutTime: true }));
+
+    expect(line(ics, 'DTSTART')).toBe('DTSTART;VALUE=DATE:20261120');
+    expect(line(ics, 'DTEND')).toBe('DTEND;VALUE=DATE:20261123');
+  });
 });
