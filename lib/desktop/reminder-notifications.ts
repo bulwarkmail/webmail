@@ -21,6 +21,7 @@ import { getStore } from '@/lib/store/client/api';
 import type { MissedBatch, ReminderAlert } from '@/lib/store/reminders/ledger';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { loginOfNotification } from '@/lib/pwa-notify/notification-login';
 
 export const SNOOZE_MINUTES = [5, 10, 15] as const;
 const SNOOZE_PREFIX = 'snooze-';
@@ -140,13 +141,6 @@ export function notifyWithoutStore(reminder: PlainReminder, labels: { generic: s
   return (request ?? Promise.resolve(undefined)).catch(() => undefined);
 }
 
-async function accountOf(context: ReminderToastContext): Promise<string | null> {
-  if (context.slot === undefined || !context.login) return null;
-  const entry = useAccountStore.getState().accounts.find((account) => account.cookieSlot === context.slot);
-  if (!entry || (await loginFingerprint(entry.serverUrl, entry.username)) !== context.login) return null;
-  return entry.id;
-}
-
 /** Goes to the event when it's in the account on screen, otherwise to the calendar. */
 export function calendarPathFor(account: string, alert: ReminderAlert | null): string | null {
   if (!alert || alert.kind !== 'event' || useAuthStore.getState().activeAccountId !== account) return null;
@@ -205,7 +199,7 @@ function snoozeMinutes(action: string): number | null {
 export async function handleReminderCommand(action: string, rawContext: string, env: ReminderCommandEnv): Promise<boolean> {
   const context = parse(rawContext);
   if (!context) return false;
-  const account = await accountOf(context);
+  const account = (await loginOfNotification(context))?.id;
   const show = () => getDesktopBridge()?.windows?.focus?.();
 
   if (context.rb !== undefined) {

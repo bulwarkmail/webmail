@@ -1,12 +1,11 @@
 import { subjectForAccount } from '@/lib/org/account-subjects';
-import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { loginFingerprint } from './login-fingerprint';
 import { vetoHooksRegistered } from './plugin-veto';
 import { useSettingsStore } from '@/stores/settings-store';
 import { folderRoles } from '@/lib/folder-roles';
+import { loginOfNotification } from './notification-login';
 
 /** What the service worker posts when a notification's button is clicked (public/sw.js). */
 export interface NotificationActionRequest {
@@ -65,13 +64,6 @@ export function isNotificationActionRequest(value: unknown): value is Notificati
     && typeof request.at === 'number';
 }
 
-/** The account of this tab's registry the notification is for, if it still means that login. */
-async function loginOf(request: NotificationActionRequest) {
-  const entry = useAccountStore.getState().accounts.find((account) => account.cookieSlot === request.slot);
-  if (!entry || !request.login) return null;
-  return (await loginFingerprint(entry.serverUrl, entry.username)) === request.login ? entry : null;
-}
-
 /** The Archive gate as it applies to this login, whichever login is active here. */
 function archiveEnabledFor(accountEntryId: string): boolean {
   return usePolicyStore.getState().resolveFor(subjectForAccount(accountEntryId)).features?.archiveActionEnabled !== false;
@@ -92,7 +84,7 @@ export async function runNotificationAction(
       answer('declined');
       return;
     }
-    const entry = await loginOf(request);
+    const entry = await loginOfNotification(request);
     if (!entry) {
       answer('declined');
       return;

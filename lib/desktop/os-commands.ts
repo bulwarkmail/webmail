@@ -19,13 +19,12 @@ import { linkParamsFrom } from '@/lib/plugin-link-params';
 import { openSavedMessageWindow } from '@/lib/popout/open';
 import { notifyPendingMailto, notifyPendingWebcal, savePendingMailto, savePendingWebcal } from '@/lib/protocol-handlers/session';
 import { parseWebcal } from '@/lib/protocol-handlers/webcal';
-import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 import { runNotificationAction, type NotificationActionRequest, type NotificationActionStatus } from '@/lib/pwa-notify/page-actions';
-import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFilesSyncStore } from '@/stores/files-sync-store';
 import { FILES_NOTIFY_ACTIONS, type FilesNotificationContext } from '@/lib/files-sync/notify';
 import { waitUntil } from '@/lib/wait-until';
+import { loginOfNotification } from '@/lib/pwa-notify/notification-login';
 
 export interface OsCommandEnv {
   /** Goes to a page, saving an open composer first. */
@@ -53,13 +52,6 @@ function parseContext(raw: string | undefined): MailNotificationContext {
 
 const whenSignedIn = () => waitUntil(useAuthStore.subscribe, () => useAuthStore.getState().isAuthenticated, SIGN_IN_WAIT_MS);
 
-/** A slot goes to whoever signs in next: a day-old toast has to still mean this login. */
-async function stillThatLogin(context: MailNotificationContext): Promise<boolean> {
-  if (context.slot === undefined || !context.login) return false;
-  const entry = useAccountStore.getState().accounts.find((account) => account.cookieSlot === context.slot);
-  return !!entry && (await loginFingerprint(entry.serverUrl, entry.username)) === context.login;
-}
-
 function showWindow(): void {
   getDesktopBridge()?.windows?.focus?.();
 }
@@ -67,7 +59,7 @@ function showWindow(): void {
 async function openFromNotification(context: MailNotificationContext, env: OsCommandEnv, reply?: { text: string }): Promise<void> {
   showWindow();
   await whenSignedIn();
-  const known = await stillThatLogin(context);
+  const known = (await loginOfNotification(context)) !== null;
   if (known && context.emailId) {
     openMailLink({
       kind: 'message', id: context.emailId, slot: context.slot, ownerAccountId: context.accountId,
