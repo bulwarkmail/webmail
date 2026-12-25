@@ -1363,6 +1363,8 @@ export const useFileStore = create<FileState>((set, get) => ({
       const file = kept[i];
       // New content for the node that is there: same id, same shares.
       const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
+      // Replaced once: another picked file of the same name is added beside it.
+      if (replaceId) replaceIds.delete(file.name);
       const freeName = replaceId ? file.name : uniqueName(file.name, (taken) => existingNames.has(taken));
       existingNames.add(freeName);
       try {

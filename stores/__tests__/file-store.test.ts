@@ -1505,6 +1505,14 @@ describe('upload name conflicts', () => {
       expect(named[0].blobId).not.toBe('b-r');
     });
 
+    it('Replace adds a second picked file of the same name beside the first', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFiles([upload('report.txt'), upload('report.txt')], { resolveConflicts });
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledTimes(1);
+      expect(client._nodes().map(n => n.name).sort()).toEqual(['report (1).txt', 'report.txt']);
+    });
+
     it('Keep both adds a numbered copy', async () => {
       const client = await start([file('r', 'report.txt', null)]);
       const { resolveConflicts } = answering('keep');
