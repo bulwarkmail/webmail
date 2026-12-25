@@ -233,7 +233,7 @@ export interface EmailViewerProps {
    */
   onMarkAsRead?: (emailId: string, read: boolean, opts?: { automatic?: boolean }) => void;
   onSetTag?: (emailId: string, tagId: string | null) => void;
-  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry['options']) => void;
+  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry['options']) => void | Promise<boolean>;
   /** The host opens a document, a PDF or an image where a menu says (`place` above). */
   attachmentPlaces?: boolean;
   /** Resolves false when nothing was sent (the user went back), so the text stays. */

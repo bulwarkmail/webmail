@@ -120,7 +120,7 @@ export function useMailAttachments({
   const messageOf = (blobId: string) => (selectedEmail?.attachments?.some((attachment) => attachment.blobId === blobId) ? selectedEmail.id : undefined);
 
   const handleDownloadAttachment = async (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry["options"]) => {
-    await openAttachment({ blobId, name, type, messageId: messageOf(blobId) }, source ?? resolveEmailBlobContext(emailStore.getState, selectedEmail, client), {
+    return openAttachment({ blobId, name, type, messageId: messageOf(blobId) }, source ?? resolveEmailBlobContext(emailStore.getState, selectedEmail, client), {
       forceDownload, linksOff: isPhishingMarked(selectedEmail), place,
     });
   };

@@ -66,12 +66,13 @@ export function useOpenAttachment() {
   }, [t]);
 
   // In the click up to where it opens: a browser opens a window for nothing else.
+  // Whether it was downloaded, and not shown.
   const openAttachment = useCallback(async (
     attachment: OfficeAttachment,
     { client, accountId, clientAccountId, policyAccount }: AttachmentSource,
     { forceDownload, linksOff, place }: OpenAttachmentOptions = {},
-  ): Promise<void> => {
-    if (!client) return;
+  ): Promise<boolean> => {
+    if (!client) return false;
     const account = clientAccountId ?? policyAccount ?? null;
     // Without downloads, whatever can be previewed is, and nothing else opens.
     const previews = !!place || useSettingsStore.getState().mailAttachmentAction === "preview" || !canDownload(account ?? { client });
@@ -80,13 +81,14 @@ export function useOpenAttachment() {
       if (isFilePreviewable(attachment.name, attachment.type)) {
         const login = clientAccountId ?? useAuthStore.getState().activeAccountId;
         const { blobId: id, ...rest } = attachment;
-        if (login && openPreview({ kind: "attachment", id, login, owner: accountId || client.getAccountId(), ...rest }, options)) return;
+        if (login && openPreview({ kind: "attachment", id, login, owner: accountId || client.getAccountId(), ...rest }, options)) return false;
         setPreviewAttachment({ blobId: attachment.blobId, name: attachment.name, type: attachment.type, accountId, client, linksOff, policyAccount: account });
-        return;
+        return false;
       }
-      if (openOfficeAttachment(attachment, { status: wopiStatus, client, accountId, login: clientAccountId }, options)) return;
+      if (openOfficeAttachment(attachment, { status: wopiStatus, client, accountId, login: clientAccountId }, options)) return false;
     }
     await downloadAttachment(client, attachment, accountId);
+    return true;
   }, [wopiStatus, downloadAttachment, t]);
 
   const handlePreviewAttachmentDownload = useCallback(async () => {
