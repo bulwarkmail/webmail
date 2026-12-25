@@ -2,6 +2,7 @@ import { matchingParticipant, normalizeEmailAddress, normalizedParticipantEmail 
 import type { Email, Attachment, CalendarEvent, CalendarParticipant, EmailBodyPart } from '@/lib/jmap/types';
 import { authenticationResultsUsable, hasAlignedAuthenticationPass, isImportedMessage } from '@/lib/email-headers';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
+import { firstHeaderValue } from '@/lib/header-value';
 
 export type InvitationMethod =
   | 'publish'
@@ -100,18 +101,6 @@ function extractMethodFromContentType(value?: string | null): InvitationMethod {
 function extractMethodFromRawIcs(rawText: string): InvitationMethod {
   const match = rawText.match(/^METHOD(?:;[^:\r\n]*)?:[ \t]*([A-Za-z-]+)/im);
   return match ? normalizeInvitationMethod(match[1]) : 'unknown';
-}
-
-function getHeaderValue(headers: Email['headers'] | undefined, headerName: string): string | null {
-  if (!headers) return null;
-
-  const target = headerName.toLowerCase();
-  for (const [name, value] of Object.entries(headers)) {
-    if (name.toLowerCase() !== target) continue;
-    return Array.isArray(value) ? (value[0] ?? null) : value;
-  }
-
-  return null;
 }
 
 function getPrimaryAddressEmail(addresses?: Array<{ email?: string | null }>): string | null {
@@ -350,7 +339,7 @@ function getMethodFromEmail(email?: Pick<Email, 'headers' | 'attachments' | 'tex
     if (method !== 'unknown') return method;
   }
 
-  return extractMethodFromContentType(getHeaderValue(email?.headers, 'Content-Type'));
+  return extractMethodFromContentType(firstHeaderValue(email?.headers, 'Content-Type'));
 }
 
 export function findCalendarAttachment(email: Email): Attachment | null {

@@ -2,6 +2,7 @@ import { AuthenticationResults } from './jmap/types';
 import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
 import { stalwartSpamHeaders, trustedAuthservIds } from './trusted-authserv';
+import { firstHeaderValue } from '@/lib/header-value';
 
 type SpfResult = 'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror';
 type SpfEntry = NonNullable<NonNullable<AuthenticationResults['spf']>['all']>[number];
@@ -895,12 +896,7 @@ interface ListHeaders {
 export function extractListHeaders(headers: Record<string, string | string[]>): ListHeaders {
   const result: ListHeaders = {};
 
-  const firstHeader = (name: string) => {
-    const key = Object.keys(headers).find(k => k.toLowerCase() === name);
-    if (!key) return;
-    const value = headers[key];
-    return Array.isArray(value) ? value[0] : value;
-  };
+  const firstHeader = (name: string) => firstHeaderValue(headers, name);
 
   const listId = firstHeader('list-id');
   if (listId) result.listId = listId;

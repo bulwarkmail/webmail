@@ -1,3 +1,5 @@
+import { firstHeaderValue, type HeaderRecord } from '@/lib/header-value';
+
 /**
  * Message priority set in the composer (#970).
  *
@@ -27,28 +29,16 @@ export function messagePriorityHeaders(priority: MessagePriority | undefined): R
   return {};
 }
 
-export function headerValue(headers: Record<string, string | string[]>, name: string): string | undefined {
-  const lower = name.toLowerCase();
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() !== lower) continue;
-    const first = Array.isArray(value) ? value[0] : value;
-    if (typeof first === 'string' && first.trim()) return first.trim();
-  }
-  return undefined;
-}
-
 /**
  * The priority a message's headers carry, for restoring a re-opened draft.
  * X-Priority wins over Importance; 1-2 is high, 4-5 low, anything else normal.
  */
-export function messagePriorityFromHeaders(headers: Record<string, string | string[]> | undefined | null): MessagePriority {
-  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) return 'normal';
-  const xPriority = headerValue(headers, 'X-Priority');
-  const level = xPriority ? Number.parseInt(xPriority, 10) : NaN;
+export function messagePriorityFromHeaders(headers: HeaderRecord): MessagePriority {
+  const level = Number.parseInt(firstHeaderValue(headers, 'X-Priority') ?? '', 10);
   if (level === 1 || level === 2) return 'high';
   if (level === 4 || level === 5) return 'low';
   if (!Number.isNaN(level)) return 'normal';
-  const importance = headerValue(headers, 'Importance')?.toLowerCase();
+  const importance = firstHeaderValue(headers, 'Importance')?.trim().toLowerCase();
   if (importance === 'high') return 'high';
   if (importance === 'low') return 'low';
   return 'normal';
