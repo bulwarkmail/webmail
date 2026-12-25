@@ -140,7 +140,9 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
 
   const [mode, setMode] = useState<"icon" | "image">("icon");
   const [selectedIcon, setSelectedIcon] = useState(DEFAULT_ICON);
-  const [backgroundColor, setBackgroundColor] = useState(defaultBgColor);
+  // Null until one is picked: the default follows the address, which can come later.
+  const [pickedColor, setBackgroundColor] = useState<string | null>(null);
+  const backgroundColor = pickedColor ?? defaultBgColor;
   const [uploadedImage, setUploadedImage] = useState<{ uri: string; mediaType: string } | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
