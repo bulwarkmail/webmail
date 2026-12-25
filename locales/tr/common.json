@@ -6868,6 +6868,7 @@
     "skip_other": "Diğer öğeler: {count}",
     "summary_failed": "İçe aktarılamadı: {count}",
     "failure_invalid": "geçerli bir ileti değil",
+    "failure_unreadable_file": "dosya bozuk veya Bulwark'ın okuyamadığı bir yöntemle sıkıştırılmış",
     "untitled": "(konu yok)",
     "cancelled_hint": "Daha sonra devam etmek için aynı dosyaları aynı klasöre yeniden içe aktarın.",
     "close": "Kapat",

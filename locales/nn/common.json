@@ -6865,6 +6865,7 @@
     "skip_other": "Andre oppføringar: {count}",
     "summary_failed": "Kunne ikkje importerast: {count}",
     "failure_invalid": "ikkje ei gyldig melding",
+    "failure_unreadable_file": "fila er skadd eller pakka på ein måte Bulwark ikkje kan lese",
     "untitled": "(ingen emne)",
     "cancelled_hint": "For å halde fram seinare importerer du dei same filene til den same mappa igjen.",
     "close": "Lukk",

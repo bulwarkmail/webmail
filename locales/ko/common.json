@@ -6507,6 +6507,7 @@
     "skip_other": "기타 항목: {count}",
     "summary_failed": "가져올 수 없음: {count}",
     "failure_invalid": "올바른 메시지가 아님",
+    "failure_unreadable_file": "파일이 손상되었거나 Bulwark가 읽을 수 없는 방식으로 압축됨",
     "untitled": "(제목 없음)",
     "cancelled_hint": "나중에 계속하려면 같은 파일을 같은 폴더로 다시 가져오세요.",
     "close": "닫기",

@@ -6510,6 +6510,7 @@
     "skip_other": "Andere Elemente: {count}",
     "summary_failed": "Nicht importierbar: {count}",
     "failure_invalid": "keine gültige Nachricht",
+    "failure_unreadable_file": "Die Datei ist beschädigt oder so gepackt, dass Bulwark sie nicht lesen kann",
     "untitled": "(kein Betreff)",
     "cancelled_hint": "Um später weiterzumachen, importieren Sie dieselben Dateien erneut in denselben Ordner.",
     "close": "Schließen",

@@ -6864,6 +6864,7 @@
     "skip_other": "Muud üksused: {count}",
     "summary_failed": "Ei saanud importida: {count}",
     "failure_invalid": "pole kehtiv kiri",
+    "failure_unreadable_file": "fail on rikutud või pakitud viisil, mida Bulwark ei oska lugeda",
     "untitled": "(teemata)",
     "cancelled_hint": "Hiljem jätkamiseks importige samad failid uuesti samasse kausta.",
     "close": "Sulge",

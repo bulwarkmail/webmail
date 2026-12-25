@@ -6511,6 +6511,7 @@
     "skip_other": "Altri elementi: {count}",
     "summary_failed": "Impossibile importare: {count}",
     "failure_invalid": "non è un messaggio valido",
+    "failure_unreadable_file": "il file è danneggiato o compresso in un modo che Bulwark non può leggere",
     "untitled": "(nessun oggetto)",
     "cancelled_hint": "Per riprendere più tardi, importa di nuovo gli stessi file nella stessa cartella.",
     "close": "Chiudi",

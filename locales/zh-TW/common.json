@@ -6866,6 +6866,7 @@
     "skip_other": "其他項目：{count}",
     "summary_failed": "無法匯入：{count}",
     "failure_invalid": "不是有效的郵件",
+    "failure_unreadable_file": "檔案已損毀，或其壓縮方式 Bulwark 無法讀取",
     "untitled": "（無主旨）",
     "cancelled_hint": "如需稍後繼續，請再次把相同的檔案匯入到同一個資料夾。",
     "close": "關閉",

@@ -6867,6 +6867,7 @@
     "skip_other": "Alte elemente: {count}",
     "summary_failed": "Nu s-au putut importa: {count}",
     "failure_invalid": "nu este un mesaj valid",
+    "failure_unreadable_file": "fișierul este deteriorat sau comprimat într-un mod pe care Bulwark nu îl poate citi",
     "untitled": "(fără subiect)",
     "cancelled_hint": "Pentru a continua mai târziu, importați din nou aceleași fișiere în același dosar.",
     "close": "Închide",

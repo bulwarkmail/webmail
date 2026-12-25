@@ -138,7 +138,7 @@ describe('a ZIP entry that unpacks to more than it says', () => {
     };
     expect(await read(whole)).toEqual(Array(5).fill('message'));
     unpacked.bytes = 0;
-    expect((await read(declareSize(whole, 1000))).at(-1)).toBe('skipped');
+    expect((await read(declareSize(whole, 1000))).at(-1)).toBe('failed');
     expect(unpacked.bytes).toBeLessThanOrEqual(17 * MB);
   }, 120_000);
 });

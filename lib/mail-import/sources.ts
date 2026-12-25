@@ -62,13 +62,21 @@ export interface ImportSkip {
   label?: string;
 }
 
-/** Couldn't be read now, which may pass: a failure, and the next run tries it again. */
+/** Couldn't be read: a failure, which the next run tries again unless it is `permanent`. */
 export interface ImportReadFailure {
   kind: "failed";
   index: number;
   label: string;
   reason: string;
+  /** The file itself is at fault: trying again won't help. */
+  permanent?: boolean;
 }
+
+/** `reason` for a file in an archive that is damaged or packed in a way the browser can't unpack. */
+export const UNREADABLE_FILE = "import:unreadable_file";
+
+/** Errors that say something about the file on disk or the import, not about one entry of an archive. */
+const NOT_THE_ENTRY = new Set(["AbortError", "NotReadableError", "NotFoundError", "SecurityError"]);
 
 export type ImportItem = ImportMessage | ImportSkip | ImportReadFailure;
 
@@ -361,21 +369,26 @@ export async function* zipSource(file: File, options: SourceOptions): ItemSource
       let damaged = false;
       const chunks = (async function* () {
         let seen = 0;
-        for await (const chunk of streamZipEntry(file, entry)) {
-          seen += chunk.length;
-          // More than the archive says it holds: nothing behind this is read.
-          if (entry.method !== 0 && seen > entry.size) {
-            damaged = true;
-            return;
+        try {
+          for await (const chunk of streamZipEntry(file, entry)) {
+            seen += chunk.length;
+            // More than the archive says it holds: nothing behind this is read.
+            if (entry.method !== 0 && seen > entry.size) {
+              damaged = true;
+              return;
+            }
+            options.onProgress?.((before + entry.compressedSize * Math.min(1, seen / Math.max(1, entry.size))) / totalBytes);
+            yield chunk;
           }
-          options.onProgress?.((before + entry.compressedSize * Math.min(1, seen / Math.max(1, entry.size))) / totalBytes);
-          yield chunk;
+        } catch (error) {
+          if (NOT_THE_ENTRY.has((error as { name?: string } | null)?.name ?? "")) throw error;
+          damaged = true;
         }
       })();
       yield* mboxFromChunks(chunks, zipFolder(entry.name, true), options, index, (next) => { index = next; });
       if (damaged) {
         const i = index++;
-        yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "skipped", index: i, reason: "other", label: emlLabel(entry.name) };
+        yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "failed", index: i, label: emlLabel(entry.name), reason: UNREADABLE_FILE, permanent: true };
       }
     } else if (isEml(entry.name)) {
       const i = index++;

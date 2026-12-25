@@ -10,7 +10,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { isJobActive, useMailTransferStore, type ImportRequest } from "@/stores/mail-transfer-store";
 import { checkpointKey, readCheckpoint } from "@/lib/mail-import/checkpoints";
-import { hasFolders, sniffFormat, type ImportFormat, type SkipReason } from "@/lib/mail-import/sources";
+import { hasFolders, sniffFormat, UNREADABLE_FILE, type ImportFormat, type SkipReason } from "@/lib/mail-import/sources";
 import type { ImportFile, ImportProgress } from "@/lib/mail-import/engine";
 import { durationWords, importHours, WORTH_SAYING_HOURS } from "@/lib/mail-import/estimate";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -436,7 +436,7 @@ function ProgressBody({ progress: p, t, tLocal, locale, statusId }: { progress: 
               <p className="font-medium text-destructive">{t("summary_failed", { count: p.failed })}</p>
               <ul className="mt-1 list-disc ps-5 text-muted-foreground">
                 {p.failures.map((f, i) => (
-                  <li key={i} className="break-words">{f.label || t("untitled")}: {f.reason === "invalid" ? t("failure_invalid") : f.reason === LOCAL_FILE_UNAVAILABLE ? tLocal("file_unavailable") : f.reason}</li>
+                  <li key={i} className="break-words">{f.label || t("untitled")}: {f.reason === "invalid" ? t("failure_invalid") : f.reason === UNREADABLE_FILE ? t("failure_unreadable_file") : f.reason === LOCAL_FILE_UNAVAILABLE ? tLocal("file_unavailable") : f.reason}</li>
                 ))}
               </ul>
             </div>

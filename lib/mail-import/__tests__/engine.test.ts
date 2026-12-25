@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { runImport, uploadWindowEnd, quotaFrom, FolderResolver, type ImportProgress, type ImportOptions } from '@/lib/mail-import/engine';
 import { checkpointKey, deleteCheckpoint, readCheckpoint } from '@/lib/mail-import/checkpoints';
+import { UNREADABLE_FILE } from '@/lib/mail-import/sources';
 import type { IJMAPClient, UploadedEmailImport } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -362,6 +363,20 @@ describe('runImport', () => {
     // "Target" exists at the top; a message at the top of the file goes to the Inbox.
     expect(byText).toEqual({ 'Subject: a': 'new-2', 'Subject: b': 'new-2', 'Subject: c': 'new-1', 'Subject: d': 'target', 'Subject: t': 'inbox' });
     expect(result.foldersCreated).toBe(2);
+  });
+
+  it('leaves a damaged mbox of a ZIP out, names it, and imports the rest', async () => {
+    const { zipSync } = await import('fflate');
+    const enc = new TextEncoder();
+    const zip = zipSync({ 'a.mbox': enc.encode(mbox(2)), 'broken.mbox': enc.encode(mbox(3)), 'c.mbox': enc.encode(mbox(1)) });
+    // Deflate64 in the central directory, as Windows Explorer packs very large files.
+    const view = new DataView(zip.buffer, zip.byteOffset);
+    const central = [...zip.keys()].filter((at) => at + 4 <= zip.length && view.getUint32(at, true) === 0x02014b50);
+    view.setUint16(central[1] + 10, 9, true);
+    const fake = fakeClient();
+    const result = await runImport(options(fake.client, [new File([zip as BlobPart], 'mail.zip')]));
+    expect(result).toMatchObject({ phase: 'done', imported: 3, failed: 1, failures: [{ label: 'broken.mbox', reason: UNREADABLE_FILE }] });
+    expect(result.retryable).toBeUndefined();
   });
 
   it('puts everything into the target when folders are not kept', async () => {

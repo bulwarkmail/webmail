@@ -6869,6 +6869,7 @@
     "skip_other": "Mục khác: {count}",
     "summary_failed": "Không nhập được: {count}",
     "failure_invalid": "không phải thư hợp lệ",
+    "failure_unreadable_file": "tệp bị hỏng hoặc được nén theo cách Bulwark không đọc được",
     "untitled": "(không có tiêu đề)",
     "cancelled_hint": "Để tiếp tục sau, hãy nhập lại cùng các tệp vào cùng thư mục.",
     "close": "Đóng",

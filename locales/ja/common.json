@@ -6509,6 +6509,7 @@
     "skip_other": "その他の項目: {count}",
     "summary_failed": "インポートできなかったもの: {count}",
     "failure_invalid": "有効なメッセージではありません",
+    "failure_unreadable_file": "ファイルが破損しているか、Bulwark が読めない形式で圧縮されています",
     "untitled": "（件名なし）",
     "cancelled_hint": "後で続けるには、同じファイルを同じフォルダーにもう一度インポートしてください。",
     "close": "閉じる",

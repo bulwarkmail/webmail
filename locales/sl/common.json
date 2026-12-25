@@ -6871,6 +6871,7 @@
     "skip_other": "Drugi elementi: {count}",
     "summary_failed": "Ni bilo mogoče uvoziti: {count}",
     "failure_invalid": "ni veljavno sporočilo",
+    "failure_unreadable_file": "datoteka je poškodovana ali stisnjena na način, ki ga Bulwark ne more prebrati",
     "untitled": "(brez zadeve)",
     "cancelled_hint": "Za poznejše nadaljevanje znova uvozite iste datoteke v isto mapo.",
     "close": "Zapri",

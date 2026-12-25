@@ -6508,6 +6508,7 @@
     "skip_other": "其他项目：{count}",
     "summary_failed": "无法导入：{count}",
     "failure_invalid": "不是有效的邮件",
+    "failure_unreadable_file": "文件已损坏，或其压缩方式 Bulwark 无法读取",
     "untitled": "（无主题）",
     "cancelled_hint": "如需稍后继续，请再次把相同的文件导入到同一个文件夹。",
     "close": "关闭",

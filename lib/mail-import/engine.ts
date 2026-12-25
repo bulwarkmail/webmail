@@ -643,7 +643,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
         for await (const item of source) {
           if (signal.aborted) throw state.stopped ?? new ImportCancelled();
           if (item.kind === "failed") {
-            fail({ fileIndex: f, index: item.index, label: item.label }, item.reason);
+            fail({ fileIndex: f, index: item.index, label: item.label }, item.reason, item.permanent);
             continue;
           }
           if (item.kind === "skipped") {

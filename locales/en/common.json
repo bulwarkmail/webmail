@@ -6869,6 +6869,7 @@
     "skip_other": "Other items: {count}",
     "summary_failed": "Couldn't be imported: {count}",
     "failure_invalid": "not a valid message",
+    "failure_unreadable_file": "the file is damaged or packed in a way Bulwark can't read",
     "untitled": "(no subject)",
     "cancelled_hint": "To go on later, import the same files into the same folder again.",
     "close": "Close",

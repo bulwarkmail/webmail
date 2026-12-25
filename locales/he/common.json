@@ -6866,6 +6866,7 @@
     "skip_other": "פריטים אחרים: {count}",
     "summary_failed": "לא ניתן לייבא: {count}",
     "failure_invalid": "זו אינה הודעה תקינה",
+    "failure_unreadable_file": "הקובץ פגום או דחוס בצורה ש-Bulwark לא יכול לקרוא",
     "untitled": "(ללא נושא)",
     "cancelled_hint": "כדי להמשיך מאוחר יותר, ייבאו שוב את אותם קבצים לאותה תיקייה.",
     "close": "סגירה",

@@ -6513,6 +6513,7 @@
     "skip_other": "Autres éléments : {count}",
     "summary_failed": "Import impossible : {count}",
     "failure_invalid": "message non valide",
+    "failure_unreadable_file": "le fichier est endommagé ou compressé d'une manière que Bulwark ne peut pas lire",
     "untitled": "(sans objet)",
     "cancelled_hint": "Pour reprendre plus tard, importez à nouveau les mêmes fichiers dans le même dossier.",
     "close": "Fermer",

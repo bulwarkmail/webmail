@@ -6509,6 +6509,7 @@
     "skip_other": "Andere items: {count}",
     "summary_failed": "Kon niet worden geïmporteerd: {count}",
     "failure_invalid": "geen geldig bericht",
+    "failure_unreadable_file": "het bestand is beschadigd of ingepakt op een manier die Bulwark niet kan lezen",
     "untitled": "(geen onderwerp)",
     "cancelled_hint": "Importeer later dezelfde bestanden opnieuw in dezelfde map om verder te gaan.",
     "close": "Sluiten",

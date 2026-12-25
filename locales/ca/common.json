@@ -6867,6 +6867,7 @@
     "skip_other": "Altres elements: {count}",
     "summary_failed": "No s'han pogut importar: {count}",
     "failure_invalid": "no és un missatge vàlid",
+    "failure_unreadable_file": "el fitxer està malmès o comprimit d'una manera que Bulwark no pot llegir",
     "untitled": "(sense assumpte)",
     "cancelled_hint": "Per continuar més tard, torneu a importar els mateixos fitxers a la mateixa carpeta.",
     "close": "Tanca",

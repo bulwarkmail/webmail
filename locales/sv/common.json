@@ -6872,6 +6872,7 @@
     "skip_other": "Övriga poster: {count}",
     "summary_failed": "Kunde inte importeras: {count}",
     "failure_invalid": "inte ett giltigt meddelande",
+    "failure_unreadable_file": "filen är skadad eller packad på ett sätt som Bulwark inte kan läsa",
     "untitled": "(inget ämne)",
     "cancelled_hint": "För att fortsätta senare, importera samma filer till samma mapp igen.",
     "close": "Stäng",

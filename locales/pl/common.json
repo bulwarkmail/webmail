@@ -6509,6 +6509,7 @@
     "skip_other": "Inne elementy: {count}",
     "summary_failed": "Nie udało się zaimportować: {count}",
     "failure_invalid": "to nie jest poprawna wiadomość",
+    "failure_unreadable_file": "plik jest uszkodzony lub spakowany w sposób, którego Bulwark nie potrafi odczytać",
     "untitled": "(bez tematu)",
     "cancelled_hint": "Aby kontynuować później, zaimportuj te same pliki ponownie do tego samego folderu.",
     "close": "Zamknij",

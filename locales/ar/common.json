@@ -6862,6 +6862,7 @@
     "skip_other": "عناصر أخرى: {count}",
     "summary_failed": "تعذّر الاستيراد: {count}",
     "failure_invalid": "ليست رسالة صالحة",
+    "failure_unreadable_file": "الملف تالف أو مضغوط بطريقة لا يستطيع Bulwark قراءتها",
     "untitled": "(بلا موضوع)",
     "cancelled_hint": "للمتابعة لاحقًا، استورد الملفات نفسها إلى المجلد نفسه مرة أخرى.",
     "close": "إغلاق",

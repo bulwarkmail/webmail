@@ -6508,6 +6508,7 @@
     "skip_other": "Citi vienumi: {count}",
     "summary_failed": "Neizdevās importēt: {count}",
     "failure_invalid": "nav derīgs ziņojums",
+    "failure_unreadable_file": "fails ir bojāts vai saspiests veidā, ko Bulwark nevar nolasīt",
     "untitled": "(bez temata)",
     "cancelled_hint": "Lai turpinātu vēlāk, vēlreiz importējiet tos pašus failus tajā pašā mapē.",
     "close": "Aizvērt",

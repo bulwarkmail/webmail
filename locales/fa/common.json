@@ -6861,6 +6861,7 @@
     "skip_other": "موارد دیگر: {count}",
     "summary_failed": "درون‌ریزی نشد: {count}",
     "failure_invalid": "پیام معتبری نیست",
+    "failure_unreadable_file": "فایل خراب است یا به روشی فشرده شده که Bulwark نمی‌تواند بخواند",
     "untitled": "(بدون موضوع)",
     "cancelled_hint": "برای ادامه در زمانی دیگر، همان فایل‌ها را دوباره در همان پوشه درون‌ریزی کنید.",
     "close": "بستن",

@@ -6866,6 +6866,7 @@
     "skip_other": "Iné položky: {count}",
     "summary_failed": "Nedá sa importovať: {count}",
     "failure_invalid": "nie je platná správa",
+    "failure_unreadable_file": "súbor je poškodený alebo zbalený spôsobom, ktorý Bulwark nedokáže prečítať",
     "untitled": "(bez predmetu)",
     "cancelled_hint": "Ak chcete pokračovať neskôr, importujte rovnaké súbory znova do rovnakého priečinka.",
     "close": "Zavrieť",

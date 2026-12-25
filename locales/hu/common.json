@@ -6863,6 +6863,7 @@
     "skip_other": "Egyéb elemek: {count}",
     "summary_failed": "Nem importálható: {count}",
     "failure_invalid": "nem érvényes üzenet",
+    "failure_unreadable_file": "a fájl sérült, vagy olyan módon van tömörítve, amelyet a Bulwark nem tud olvasni",
     "untitled": "(nincs tárgy)",
     "cancelled_hint": "A későbbi folytatáshoz importálja újra ugyanazokat a fájlokat ugyanabba a mappába.",
     "close": "Bezárás",
