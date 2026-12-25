@@ -11962,5 +11962,15 @@
     "use_off": "S tem se izklopi tudi: {features}.",
     "signs_out": "Računi, ki bodo odjavljeni: {count}. Podpisi in vrstni red map ostanejo, prijaviti se morajo znova. Za potrditev shranite še enkrat.",
     "settings_problem": "Poštni posrednik ne more prebrati svoje datoteke z nastavitvami. Preden ga znova zaženete, preverite njegov podatkovni nosilec."
+  },
+  "desktop_recent_files": {
+    "title": "Nedavno odprte datoteke",
+    "description": "Ko priložite datoteko, lahko ta strežnik vidi datoteke, ki ste jih nedavno odprli v tem računalniku.",
+    "description_app": "Ko priložite datoteko, lahko aplikacija vidi datoteke, ki ste jih nedavno odprli v tem računalniku.",
+    "label_app": "Dostop za aplikacijo",
+    "label_description": "Prekličite svoje dovoljenje. Naslednjič boste znova vprašani.",
+    "label": "Dostop za ta strežnik",
+    "revoke": "Prekliči",
+    "revoked": "Dovoljenje je preklicano"
   }
 }

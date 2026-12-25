@@ -11960,5 +11960,15 @@
     "use_off": "This also switches off: {features}.",
     "signs_out": "Accounts that will be signed out: {count}. They keep their signatures and folder order and sign in again. Save again to confirm.",
     "settings_problem": "The mail proxy can't read its settings file. Check its data volume before you restart it."
+  },
+  "desktop_recent_files": {
+    "title": "Recently opened files",
+    "description": "When you attach a file, this server may see the files you opened recently on this computer.",
+    "description_app": "When you attach a file, the app may see the files you opened recently on this computer.",
+    "label_app": "Access for the app",
+    "label_description": "Take back your permission. You are asked again the next time.",
+    "label": "Access for this server",
+    "revoke": "Take back",
+    "revoked": "Permission taken back"
   }
 }

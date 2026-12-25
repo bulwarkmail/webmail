@@ -11959,5 +11959,15 @@
     "use_off": "Das schaltet auch aus: {features}.",
     "signs_out": "Konten, die abgemeldet werden: {count}. Signaturen und Ordnerreihenfolge bleiben, die Anmeldung ist neu nötig. Zum Bestätigen erneut speichern.",
     "settings_problem": "Der Mail-Proxy kann seine Einstellungsdatei nicht lesen. Prüfen Sie sein Daten-Volume, bevor Sie ihn neu starten."
+  },
+  "desktop_recent_files": {
+    "title": "Zuletzt geöffnete Dateien",
+    "description": "Beim Anhängen darf dieser Server die Dateien sehen, die Sie zuletzt auf diesem Computer geöffnet haben.",
+    "description_app": "Beim Anhängen darf die App die Dateien sehen, die Sie zuletzt auf diesem Computer geöffnet haben.",
+    "label_app": "Zugriff für die App",
+    "label_description": "Nehmen Sie Ihre Erlaubnis zurück. Beim nächsten Mal werden Sie wieder gefragt.",
+    "label": "Zugriff für diesen Server",
+    "revoke": "Zurücknehmen",
+    "revoked": "Erlaubnis zurückgenommen"
   }
 }

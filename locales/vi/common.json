@@ -11960,5 +11960,15 @@
     "use_off": "Thao tác này cũng tắt: {features}.",
     "signs_out": "Số tài khoản sẽ bị đăng xuất: {count}. Chữ ký và thứ tự thư mục được giữ lại, họ cần đăng nhập lại. Lưu lần nữa để xác nhận.",
     "settings_problem": "Proxy thư không đọc được tệp cài đặt của nó. Kiểm tra ổ dữ liệu của nó trước khi khởi động lại."
+  },
+  "desktop_recent_files": {
+    "title": "Tệp đã mở gần đây",
+    "description": "Khi bạn đính kèm tệp, máy chủ này có thể xem các tệp bạn đã mở gần đây trên máy tính này.",
+    "description_app": "Khi bạn đính kèm tệp, ứng dụng có thể xem các tệp bạn đã mở gần đây trên máy tính này.",
+    "label_app": "Quyền truy cập của ứng dụng",
+    "label_description": "Thu hồi quyền của bạn. Lần sau bạn sẽ được hỏi lại.",
+    "label": "Quyền truy cập của máy chủ này",
+    "revoke": "Thu hồi",
+    "revoked": "Đã thu hồi quyền"
   }
 }

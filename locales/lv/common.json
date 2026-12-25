@@ -11957,5 +11957,15 @@
     "use_off": "Tiks izslēgts arī: {features}.",
     "signs_out": "Konti, kas tiks izrakstīti: {count}. Paraksti un mapju secība paliek, būs jāpierakstās vēlreiz. Lai apstiprinātu, saglabājiet vēlreiz.",
     "settings_problem": "Pasta starpniekserveris nevar nolasīt savu iestatījumu failu. Pirms restartēšanas pārbaudiet tā datu sējumu."
+  },
+  "desktop_recent_files": {
+    "title": "Nesen atvērtie faili",
+    "description": "Kad pievienojat failu, šis serveris var redzēt failus, ko nesen atvērāt šajā datorā.",
+    "description_app": "Kad pievienojat failu, lietotne var redzēt failus, ko nesen atvērāt šajā datorā.",
+    "label_app": "Lietotnes piekļuve",
+    "label_description": "Atsauciet savu atļauju. Nākamreiz jums jautās vēlreiz.",
+    "label": "Šī servera piekļuve",
+    "revoke": "Atsaukt",
+    "revoked": "Atļauja atsaukta"
   }
 }

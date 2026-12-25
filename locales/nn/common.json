@@ -11956,5 +11956,15 @@
     "use_off": "Dette slår også av: {features}.",
     "signs_out": "Kontoar som vert logga ut: {count}. Dei held på signaturar og mapperekkjefølgje og loggar inn igjen. Lagre ein gong til for å stadfeste.",
     "settings_problem": "E-postproxyen kan ikkje lese innstillingsfila si. Sjekk datavolumet før du startar han på nytt."
+  },
+  "desktop_recent_files": {
+    "title": "Nyleg opna filer",
+    "description": "Når du legg ved ei fil, kan denne tenaren sjå filene du nyleg har opna på denne datamaskina.",
+    "description_app": "Når du legg ved ei fil, kan appen sjå filene du nyleg har opna på denne datamaskina.",
+    "label_app": "Tilgang for appen",
+    "label_description": "Ta tilbake løyvet. Du blir spurd på nytt neste gong.",
+    "label": "Tilgang for denne tenaren",
+    "revoke": "Ta tilbake",
+    "revoked": "Løyve trekt tilbake"
   }
 }

@@ -11957,5 +11957,15 @@
     "use_off": "同时会关闭：{features}。",
     "signs_out": "将被注销的账户数：{count}。他们的签名和文件夹顺序会保留，需要重新登录。请再次保存以确认。",
     "settings_problem": "邮件代理无法读取其设置文件。重启之前请检查它的数据卷。"
+  },
+  "desktop_recent_files": {
+    "title": "最近打开的文件",
+    "description": "添加附件时，此服务器可以看到你最近在此电脑上打开的文件。",
+    "description_app": "添加附件时，应用可以看到你最近在此电脑上打开的文件。",
+    "label_app": "应用的访问权限",
+    "label_description": "收回你的许可。下次会再次询问你。",
+    "label": "此服务器的访问权限",
+    "revoke": "收回",
+    "revoked": "已收回许可"
   }
 }

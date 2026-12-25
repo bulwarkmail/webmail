@@ -11964,5 +11964,15 @@
     "use_off": "Esto también desactiva: {features}.",
     "signs_out": "Cuentas cuya sesión se cerrará: {count}. Conservan sus firmas y el orden de las carpetas y vuelven a iniciar sesión. Guarde de nuevo para confirmar.",
     "settings_problem": "El proxy de correo no puede leer su archivo de ajustes. Compruebe su volumen de datos antes de reiniciarlo."
+  },
+  "desktop_recent_files": {
+    "title": "Archivos abiertos recientemente",
+    "description": "Al adjuntar un archivo, este servidor puede ver los archivos que ha abierto recientemente en este ordenador.",
+    "description_app": "Al adjuntar un archivo, la aplicación puede ver los archivos que ha abierto recientemente en este ordenador.",
+    "label_app": "Acceso de la aplicación",
+    "label_description": "Retire su permiso. La próxima vez se le volverá a preguntar.",
+    "label": "Acceso de este servidor",
+    "revoke": "Retirar",
+    "revoked": "Permiso retirado"
   }
 }

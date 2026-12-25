@@ -35,6 +35,35 @@ export async function listRecentFiles(): Promise<DesktopRecentFile[]> {
   }
 }
 
+/** The user's yes to the list is stored in the shell and can be taken back. False in a browser and an older shell. */
+export async function recentFilesAccessStored(): Promise<boolean> {
+  const bridge = getDesktopBridge()?.recentFiles;
+  if (!bridge?.accessState || !bridge.revokeAccess) return false;
+  try {
+    return (await bridge.accessState()) === 'stored';
+  } catch {
+    return false;
+  }
+}
+
+const revokedListeners = new Set<() => void>();
+
+/** The permission was taken back: a list still on the screen goes. */
+export function onRecentFilesRevoked(listener: () => void): () => void {
+  revokedListeners.add(listener);
+  return () => {
+    revokedListeners.delete(listener);
+  };
+}
+
+/** Rejects when the shell couldn't take the permission back. */
+export async function revokeRecentFilesAccess(): Promise<void> {
+  const bridge = getDesktopBridge()?.recentFiles;
+  if (!bridge?.revokeAccess) throw new Error('This desktop app has no permission to take back');
+  await bridge.revokeAccess();
+  for (const listener of [...revokedListeners]) listener();
+}
+
 export type RecentFileAttach =
   | { ok: true; file: File }
   | { ok: false; reason: 'missing' | 'too-large' | 'failed' | 'quiet' };

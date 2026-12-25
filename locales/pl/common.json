@@ -11958,5 +11958,15 @@
     "use_off": "To wyłączy też: {features}.",
     "signs_out": "Konta, które zostaną wylogowane: {count}. Zachowają podpisy i kolejność folderów i zalogują się ponownie. Zapisz jeszcze raz, aby potwierdzić.",
     "settings_problem": "Proxy poczty nie może odczytać swojego pliku ustawień. Sprawdź jego wolumin danych, zanim uruchomisz je ponownie."
+  },
+  "desktop_recent_files": {
+    "title": "Ostatnio otwierane pliki",
+    "description": "Gdy załączasz plik, ten serwer może zobaczyć pliki ostatnio otwierane na tym komputerze.",
+    "description_app": "Gdy załączasz plik, aplikacja może zobaczyć pliki ostatnio otwierane na tym komputerze.",
+    "label_app": "Dostęp aplikacji",
+    "label_description": "Cofnij swoją zgodę. Następnym razem pojawi się ponowne pytanie.",
+    "label": "Dostęp tego serwera",
+    "revoke": "Cofnij",
+    "revoked": "Zgoda została cofnięta"
   }
 }

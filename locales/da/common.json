@@ -11955,5 +11955,15 @@
     "use_off": "Det slår også dette fra: {features}.",
     "signs_out": "Konti, der bliver logget ud: {count}. De beholder signaturer og mapperækkefølge og logger ind igen. Gem igen for at bekræfte.",
     "settings_problem": "Mailproxyen kan ikke læse sin indstillingsfil. Tjek dens datavolumen, før du genstarter den."
+  },
+  "desktop_recent_files": {
+    "title": "Senest åbnede filer",
+    "description": "Når du vedhæfter en fil, kan denne server se de filer, du har åbnet for nylig på denne computer.",
+    "description_app": "Når du vedhæfter en fil, kan appen se de filer, du har åbnet for nylig på denne computer.",
+    "label_app": "Adgang for appen",
+    "label_description": "Træk din tilladelse tilbage. Du bliver spurgt igen næste gang.",
+    "label": "Adgang for denne server",
+    "revoke": "Træk tilbage",
+    "revoked": "Tilladelsen er trukket tilbage"
   }
 }

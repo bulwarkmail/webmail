@@ -11961,5 +11961,15 @@
     "use_off": "Isto também desativa: {features}.",
     "signs_out": "Contas cuja sessão será terminada: {count}. Mantêm as assinaturas e a ordem das pastas e iniciam sessão novamente. Guarde outra vez para confirmar.",
     "settings_problem": "O proxy de e-mail não consegue ler o ficheiro de definições. Verifique o volume de dados antes de o reiniciar."
+  },
+  "desktop_recent_files": {
+    "title": "Arquivos abertos recentemente",
+    "description": "Ao anexar um arquivo, este servidor pode ver os arquivos que você abriu recentemente neste computador.",
+    "description_app": "Ao anexar um arquivo, o aplicativo pode ver os arquivos que você abriu recentemente neste computador.",
+    "label_app": "Acesso para o aplicativo",
+    "label_description": "Revogue sua permissão. Na próxima vez, você será perguntado novamente.",
+    "label": "Acesso para este servidor",
+    "revoke": "Revogar",
+    "revoked": "Permissão revogada"
   }
 }

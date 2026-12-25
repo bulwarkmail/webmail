@@ -11958,5 +11958,15 @@
     "use_off": "Això també desactiva: {features}.",
     "signs_out": "Comptes als quals es tancarà la sessió: {count}. Conserven les signatures i l’ordre de les carpetes i tornen a iniciar la sessió. Deseu de nou per confirmar-ho.",
     "settings_problem": "El proxy de correu no pot llegir el seu fitxer de configuració. Comproveu-ne el volum de dades abans de reiniciar-lo."
+  },
+  "desktop_recent_files": {
+    "title": "Fitxers oberts recentment",
+    "description": "Quan adjunteu un fitxer, aquest servidor pot veure els fitxers que heu obert recentment en aquest ordinador.",
+    "description_app": "Quan adjunteu un fitxer, l'aplicació pot veure els fitxers que heu obert recentment en aquest ordinador.",
+    "label_app": "Accés de l'aplicació",
+    "label_description": "Retireu el permís. La propera vegada se us tornarà a demanar.",
+    "label": "Accés d'aquest servidor",
+    "revoke": "Retira",
+    "revoked": "Permís retirat"
   }
 }

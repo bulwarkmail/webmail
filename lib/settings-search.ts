@@ -542,7 +542,7 @@ export const tabKeywords: Record<Tab, string> = {
   files_sync: 'sync synchronize folder drive explorer finder computer local disk letter',
   addons: 'apps webview iframe plugins extensions addons sidebar',
   offline: 'offline connection storage device sync outbox local kept',
-  privacy: 'privacy security lock pin passkey windows hello touch id fingerprint certificates smart card tracking remote images content read receipts favicons pictures telemetry crash reports',
+  privacy: 'privacy security lock pin passkey windows hello touch id fingerprint certificates smart card tracking remote images content read receipts favicons pictures telemetry crash reports recent files recently opened',
   backup: 'export import backup sync mbox eml',
   desktop: 'desktop app tray autostart startup login minimized shortcut hotkey keys quick compose default mail app mailto windows double click restore menu bar',
   troubleshooting: 'troubleshoot problem fix reset cache refresh debug logs logging developer tools devtools console diagnostic',

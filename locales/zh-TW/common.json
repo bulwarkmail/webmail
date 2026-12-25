@@ -11957,5 +11957,15 @@
     "use_off": "同時會關閉：{features}。",
     "signs_out": "將被登出的帳戶數：{count}。他們的簽名和資料夾順序會保留，需要重新登入。請再次儲存以確認。",
     "settings_problem": "郵件代理無法讀取其設定檔。重新啟動之前請檢查它的資料磁碟區。"
+  },
+  "desktop_recent_files": {
+    "title": "最近開啟的檔案",
+    "description": "附加檔案時，此伺服器可以看到你最近在這台電腦上開啟的檔案。",
+    "description_app": "附加檔案時，應用程式可以看到你最近在這台電腦上開啟的檔案。",
+    "label_app": "應用程式的存取權",
+    "label_description": "收回你的許可。下次會再次詢問你。",
+    "label": "此伺服器的存取權",
+    "revoke": "收回",
+    "revoked": "已收回許可"
   }
 }

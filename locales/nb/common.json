@@ -11955,5 +11955,15 @@
     "use_off": "Dette slår også av: {features}.",
     "signs_out": "Kontoer som blir logget ut: {count}. De beholder signaturer og mapperekkefølge og logger inn igjen. Lagre en gang til for å bekrefte.",
     "settings_problem": "E-postproxyen kan ikke lese innstillingsfilen sin. Sjekk datavolumet før du starter den på nytt."
+  },
+  "desktop_recent_files": {
+    "title": "Nylig åpnede filer",
+    "description": "Når du legger ved en fil, kan denne serveren se filene du nylig har åpnet på denne datamaskinen.",
+    "description_app": "Når du legger ved en fil, kan appen se filene du nylig har åpnet på denne datamaskinen.",
+    "label_app": "Tilgang for appen",
+    "label_description": "Trekk tilbake tillatelsen din. Du blir spurt igjen neste gang.",
+    "label": "Tilgang for denne serveren",
+    "revoke": "Trekk tilbake",
+    "revoked": "Tillatelsen er trukket tilbake"
   }
 }

@@ -11963,5 +11963,15 @@
     "use_off": "Det här stänger också av: {features}.",
     "signs_out": "Konton som loggas ut: {count}. De behåller signaturer och mappordning och loggar in igen. Spara en gång till för att bekräfta.",
     "settings_problem": "E-postproxyn kan inte läsa sin inställningsfil. Kontrollera dess datavolym innan du startar om den."
+  },
+  "desktop_recent_files": {
+    "title": "Nyligen öppnade filer",
+    "description": "När du bifogar en fil får den här servern se filerna du nyligen har öppnat på den här datorn.",
+    "description_app": "När du bifogar en fil får appen se filerna du nyligen har öppnat på den här datorn.",
+    "label_app": "Åtkomst för appen",
+    "label_description": "Ta tillbaka ditt tillstånd. Du får frågan igen nästa gång.",
+    "label": "Åtkomst för den här servern",
+    "revoke": "Ta tillbaka",
+    "revoked": "Tillståndet togs tillbaka"
   }
 }

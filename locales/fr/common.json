@@ -11962,5 +11962,15 @@
     "use_off": "Cela désactive aussi : {features}.",
     "signs_out": "Comptes qui seront déconnectés : {count}. Ils gardent leurs signatures et l’ordre des dossiers et doivent se reconnecter. Enregistrez à nouveau pour confirmer.",
     "settings_problem": "Le proxy de messagerie ne peut pas lire son fichier de réglages. Vérifiez son volume de données avant de le redémarrer."
+  },
+  "desktop_recent_files": {
+    "title": "Fichiers ouverts récemment",
+    "description": "Quand vous joignez un fichier, ce serveur peut voir les fichiers que vous avez ouverts récemment sur cet ordinateur.",
+    "description_app": "Quand vous joignez un fichier, l'application peut voir les fichiers que vous avez ouverts récemment sur cet ordinateur.",
+    "label_app": "Accès de l'application",
+    "label_description": "Retirez votre autorisation. Elle vous sera redemandée la prochaine fois.",
+    "label": "Accès de ce serveur",
+    "revoke": "Retirer",
+    "revoked": "Autorisation retirée"
   }
 }

@@ -11954,5 +11954,15 @@
     "use_off": "Ez ezt is kikapcsolja: {features}.",
     "signs_out": "Kijelentkeztetett fiókok: {count}. Az aláírások és a mappák sorrendje megmarad, újra be kell jelentkezniük. A megerősítéshez mentsen még egyszer.",
     "settings_problem": "A levelezőproxy nem tudja olvasni a beállításfájlját. Újraindítás előtt ellenőrizze az adatkötetét."
+  },
+  "desktop_recent_files": {
+    "title": "Legutóbb megnyitott fájlok",
+    "description": "Fájl csatolásakor ez a kiszolgáló láthatja azokat a fájlokat, amelyeket nemrég nyitott meg ezen a számítógépen.",
+    "description_app": "Fájl csatolásakor az alkalmazás láthatja azokat a fájlokat, amelyeket nemrég nyitott meg ezen a számítógépen.",
+    "label_app": "Az alkalmazás hozzáférése",
+    "label_description": "Vonja vissza az engedélyét. Legközelebb újra megkérdezzük.",
+    "label": "A kiszolgáló hozzáférése",
+    "revoke": "Visszavonás",
+    "revoked": "Engedély visszavonva"
   }
 }

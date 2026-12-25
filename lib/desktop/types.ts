@@ -947,6 +947,10 @@ export type DesktopRecentFileAttachResult =
 export interface DesktopRecentFilesBridge {
   list: () => Promise<DesktopRecentFilesResult>;
   attach: (id: string) => Promise<DesktopRecentFileAttachResult>;
+  /** Whether the user let this server see the list: a stored yes, none yet, or the policy decided. Absent on older shells. */
+  accessState?: () => Promise<'stored' | 'none' | 'policy'>;
+  /** Takes back the stored yes and what was listed. Absent on older shells. */
+  revokeAccess?: () => Promise<void>;
 }
 
 /** An attachment copied to a private folder and open in its default program. */

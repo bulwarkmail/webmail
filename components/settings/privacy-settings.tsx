@@ -17,6 +17,7 @@ import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-s
 import { DesktopTelemetrySettings } from './desktop-telemetry-settings';
 import { AppLockSettings } from './app-lock-settings';
 import { DesktopKeystoreSettings } from './desktop-keystore-settings';
+import { DesktopRecentFilesSettings } from './desktop-recent-files-settings';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { productName } from '@/lib/product-name';
 import { useConfig } from '@/hooks/use-config';
@@ -232,6 +233,7 @@ export function PrivacySettings() {
           General until the settings reorg of 2026-11-05. */}
       <AppLockSettings />
       <DesktopKeystoreSettings />
+      <DesktopRecentFilesSettings />
       <RemoteContentSection />
       <ReadReceiptsSection />
       <SenderPicturesSection />

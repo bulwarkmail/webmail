@@ -11960,5 +11960,15 @@
     "use_off": "Questo disattiva anche: {features}.",
     "signs_out": "Account che verranno disconnessi: {count}. Mantengono le firme e l’ordine delle cartelle e accedono di nuovo. Salva di nuovo per confermare.",
     "settings_problem": "Il proxy di posta non riesce a leggere il suo file delle impostazioni. Controlla il suo volume di dati prima di riavviarlo."
+  },
+  "desktop_recent_files": {
+    "title": "File aperti di recente",
+    "description": "Quando alleghi un file, questo server può vedere i file che hai aperto di recente su questo computer.",
+    "description_app": "Quando alleghi un file, l'app può vedere i file che hai aperto di recente su questo computer.",
+    "label_app": "Accesso dell'app",
+    "label_description": "Ritira il tuo permesso. La prossima volta ti verrà chiesto di nuovo.",
+    "label": "Accesso di questo server",
+    "revoke": "Ritira",
+    "revoked": "Permesso ritirato"
   }
 }

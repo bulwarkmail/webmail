@@ -11959,5 +11959,15 @@
     "use_off": "Bu, şunları da kapatır: {features}.",
     "signs_out": "Oturumu kapatılacak hesaplar: {count}. İmzaları ve klasör sıraları kalır, yeniden oturum açarlar. Onaylamak için bir kez daha kaydedin.",
     "settings_problem": "Posta vekil sunucusu ayar dosyasını okuyamıyor. Yeniden başlatmadan önce veri birimini kontrol edin."
+  },
+  "desktop_recent_files": {
+    "title": "Son açılan dosyalar",
+    "description": "Dosya eklerken bu sunucu, bu bilgisayarda son açtığınız dosyaları görebilir.",
+    "description_app": "Dosya eklerken uygulama, bu bilgisayarda son açtığınız dosyaları görebilir.",
+    "label_app": "Uygulamanın erişimi",
+    "label_description": "İzninizi geri alın. Bir dahaki sefere size yeniden sorulur.",
+    "label": "Bu sunucunun erişimi",
+    "revoke": "Geri al",
+    "revoked": "İzin geri alındı"
   }
 }

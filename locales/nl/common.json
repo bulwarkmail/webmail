@@ -11958,5 +11958,15 @@
     "use_off": "Dit zet ook uit: {features}.",
     "signs_out": "Accounts die worden afgemeld: {count}. Ze houden hun handtekeningen en mapvolgorde en melden zich opnieuw aan. Sla nogmaals op om te bevestigen.",
     "settings_problem": "De mailproxy kan zijn instellingenbestand niet lezen. Controleer zijn datavolume voordat u hem opnieuw start."
+  },
+  "desktop_recent_files": {
+    "title": "Onlangs geopende bestanden",
+    "description": "Als u een bestand bijvoegt, mag deze server de bestanden zien die u onlangs op deze computer hebt geopend.",
+    "description_app": "Als u een bestand bijvoegt, mag de app de bestanden zien die u onlangs op deze computer hebt geopend.",
+    "label_app": "Toegang voor de app",
+    "label_description": "Trek uw toestemming in. De volgende keer wordt het u opnieuw gevraagd.",
+    "label": "Toegang voor deze server",
+    "revoke": "Intrekken",
+    "revoked": "Toestemming ingetrokken"
   }
 }

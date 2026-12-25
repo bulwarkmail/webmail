@@ -11958,5 +11958,15 @@
     "use_off": "Se dezactivează și: {features}.",
     "signs_out": "Conturi care vor fi deconectate: {count}. Își păstrează semnăturile și ordinea dosarelor și se conectează din nou. Salvați încă o dată pentru confirmare.",
     "settings_problem": "Proxy-ul de e-mail nu își poate citi fișierul de setări. Verificați volumul lui de date înainte de a-l reporni."
+  },
+  "desktop_recent_files": {
+    "title": "Fișiere deschise recent",
+    "description": "Când atașați un fișier, acest server poate vedea fișierele deschise recent pe acest computer.",
+    "description_app": "Când atașați un fișier, aplicația poate vedea fișierele deschise recent pe acest computer.",
+    "label_app": "Accesul aplicației",
+    "label_description": "Retrageți permisiunea. Data viitoare veți fi întrebat din nou.",
+    "label": "Accesul acestui server",
+    "revoke": "Retrage",
+    "revoked": "Permisiune retrasă"
   }
 }

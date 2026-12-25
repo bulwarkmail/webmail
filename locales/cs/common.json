@@ -11958,5 +11958,15 @@
     "use_off": "Tím se také vypne: {features}.",
     "signs_out": "Účty, které budou odhlášeny: {count}. Podpisy a pořadí složek jim zůstanou a přihlásí se znovu. Potvrďte dalším uložením.",
     "settings_problem": "Poštovní proxy nemůže přečíst svůj soubor s nastavením. Než ji restartujete, zkontrolujte její datový svazek."
+  },
+  "desktop_recent_files": {
+    "title": "Naposledy otevřené soubory",
+    "description": "Když přikládáte soubor, tento server může vidět soubory, které jste na tomto počítači nedávno otevřeli.",
+    "description_app": "Když přikládáte soubor, aplikace může vidět soubory, které jste na tomto počítači nedávno otevřeli.",
+    "label_app": "Přístup aplikace",
+    "label_description": "Odvolejte své povolení. Příště budete znovu dotázáni.",
+    "label": "Přístup tohoto serveru",
+    "revoke": "Odvolat",
+    "revoked": "Povolení bylo odvoláno"
   }
 }
