@@ -110,7 +110,7 @@ function isAddress(value: string): boolean {
  * before the @ is read as one, split at dots, dashes, underscores and plus
  * signs: "max.mustermann@" gives "MM", "xaver@" gives "XA".
  */
-export function avatarInitials(name?: string, email?: string): string {
+function avatarInitials(name?: string, email?: string): string {
   const realName = name && !isAddress(name) ? name.trim() : "";
   const address = (email?.trim() || (name && isAddress(name) ? name.trim() : ""));
   const source = realName || (address.split("@")[0] ?? "").split(/[._+-]+/).filter(Boolean).join(" ");

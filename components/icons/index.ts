@@ -248,7 +248,6 @@ export {
   IconShieldExclamation as ShieldAlert,
   IconAdjustmentsHorizontal as SlidersHorizontal,
   IconShieldCheck as ShieldCheck,
-  IconShieldFilled as ShieldFilled,
   IconArrowsShuffle as Shuffle,
   IconSignature as Signature,
   IconDeviceMobile as Smartphone,

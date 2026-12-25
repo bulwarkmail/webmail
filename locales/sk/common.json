@@ -3152,32 +3152,6 @@
         "title": "Bulwark Webmail",
         "source_code": "Zdrojový kód"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Kliknite na spam a phishing skôr, než dorazia do vašej doručenej pošty. Skutočnú poštu nechajte prejsť. Keď stratíte všetky tri štíty, schránka padne.",
-        "kinds": {
-          "spam": "Spam",
-          "phishing": "Phishing",
-          "legit": "Skutočná pošta"
-        },
-        "click_to_block": "Kliknite na zablokovanie",
-        "let_through": "Nechajte prejsť",
-        "start": "Začať",
-        "play_again": "Hrať znova",
-        "score": "Skóre",
-        "combo": "Bonus za sériu",
-        "shields_left": "Zostáva {count} z {total} štítov",
-        "seconds": "{seconds} s",
-        "best": "Rekord: {score}",
-        "new_best": "Nový rekord",
-        "held": "Schránka ubránená",
-        "overrun": "Schránka padla",
-        "stats": {
-          "caught": "Zablokované",
-          "delivered": "Doručené",
-          "mistakes": "Chyby"
-        }
-      },
       "sections": {
         "backup": "Záloha nastavení",
         "backup_description": "Zachovajte nastavenia naprieč prehliadačmi a zariadeniami.",

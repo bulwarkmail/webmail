@@ -3150,32 +3150,6 @@
         "title": "Bulwark Webmail",
         "source_code": "Lähtekood"
       },
-      "spam_siege": {
-        "title": "Rämpsposti piiramine",
-        "intro": "Klõpsa rämpsposti ja õngitsuse peal enne, kui need sinu postkasti jõuavad. Lase päris kirjad läbi. Kui kaotad kõik kolm kilpi, langeb postkast.",
-        "kinds": {
-          "spam": "Rämpspost",
-          "phishing": "Õngitsus",
-          "legit": "Päris kiri"
-        },
-        "click_to_block": "Klõpsa blokeerimiseks",
-        "let_through": "Lase läbi",
-        "start": "Alusta",
-        "play_again": "Mängi uuesti",
-        "score": "Skoor",
-        "combo": "Seeriabonus",
-        "shields_left": "{count} / {total} kilpi alles",
-        "seconds": "{seconds}s",
-        "best": "Parim: {score}",
-        "new_best": "Uus rekord",
-        "held": "Postkast peetud",
-        "overrun": "Postkast vallutatud",
-        "stats": {
-          "caught": "Blokeeritud",
-          "delivered": "Kohale jõudnud",
-          "mistakes": "Vead"
-        }
-      },
       "sections": {
         "backup": "Seadete varundus",
         "backup_description": "Säilita oma seaded brauserite ja seadmete vahel.",

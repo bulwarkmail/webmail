@@ -3151,32 +3151,6 @@
         "title": "Bulwark Webmail",
         "source_code": "Kjeldekode"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Klikk på søppelpost og phishing før dei når innboksen din. Slepp ekte e-post gjennom. Mistar du alle tre skjolda, fell innboksen.",
-        "kinds": {
-          "spam": "Søppelpost",
-          "phishing": "Phishing",
-          "legit": "Ekte e-post"
-        },
-        "click_to_block": "Klikk for å blokkere",
-        "let_through": "Slepp han gjennom",
-        "start": "Start",
-        "play_again": "Spel igjen",
-        "score": "Poeng",
-        "combo": "Rekkjebonus",
-        "shields_left": "{count} av {total} skjold att",
-        "seconds": "{seconds} s",
-        "best": "Beste: {score}",
-        "new_best": "Ny rekord",
-        "held": "Innboksen heldt",
-        "overrun": "Innboksen vart overkøyrd",
-        "stats": {
-          "caught": "Blokkert",
-          "delivered": "Levert",
-          "mistakes": "Feil"
-        }
-      },
       "sections": {
         "backup": "Reservekopi av innstillingar",
         "backup_description": "Behald innstillingane dine på tvers av nettlesarar og einingar.",

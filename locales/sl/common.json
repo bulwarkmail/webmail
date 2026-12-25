@@ -3157,32 +3157,6 @@
         "title": "Bulwark Webmail",
         "source_code": "Izvorna koda"
       },
-      "spam_siege": {
-        "title": "Obleganje z neželeno pošto",
-        "intro": "Kliknite neželeno pošto in lažno predstavljanje, preden pride v Prejeto. Pravo pošto spustite naprej. Če izgubite vse tri ščite, Prejeto pade.",
-        "kinds": {
-          "spam": "Neželeno",
-          "phishing": "Lažno predstavljanje",
-          "legit": "Prava pošta"
-        },
-        "click_to_block": "Kliknite za blokiranje",
-        "let_through": "Spusti naprej",
-        "start": "Začni",
-        "play_again": "Igraj znova",
-        "score": "Točke",
-        "combo": "Bonus za niz",
-        "shields_left": "Preostali ščiti: {count} od {total}",
-        "seconds": "{seconds} s",
-        "best": "Najboljše: {score}",
-        "new_best": "Nov rekord",
-        "held": "Prejeto je zdržalo",
-        "overrun": "Prejeto je preplavljeno",
-        "stats": {
-          "caught": "Blokirano",
-          "delivered": "Dostavljeno",
-          "mistakes": "Napake"
-        }
-      },
       "sections": {
         "backup": "Varnostna kopija nastavitev",
         "backup_description": "Ohranite nastavitve med brskalniki in napravami.",

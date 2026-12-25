@@ -3149,32 +3149,6 @@
         "title": "Bulwark Webmail",
         "source_code": "Código-fonte"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Clique em spam e phishing antes que cheguem à sua caixa de entrada. Deixe passar os e-mails reais. Se perder os três escudos, a caixa cai.",
-        "kinds": {
-          "spam": "Spam",
-          "phishing": "Phishing",
-          "legit": "E-mail real"
-        },
-        "click_to_block": "Clique para bloquear",
-        "let_through": "Deixe passar",
-        "start": "Começar",
-        "play_again": "Jogar de novo",
-        "score": "Pontos",
-        "combo": "Bônus de sequência",
-        "shields_left": "{count} de {total} escudos restantes",
-        "seconds": "{seconds} s",
-        "best": "Recorde: {score}",
-        "new_best": "Novo recorde",
-        "held": "Caixa de entrada defendida",
-        "overrun": "Caixa de entrada invadida",
-        "stats": {
-          "caught": "Bloqueados",
-          "delivered": "Entregues",
-          "mistakes": "Erros"
-        }
-      },
       "sections": {
         "backup": "Backup das configurações",
         "backup_description": "Mantenha suas configurações entre navegadores e dispositivos.",

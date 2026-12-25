@@ -3158,32 +3158,6 @@
         "title": "Bulwark Webmail",
         "source_code": "Källkod"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Klicka på skräppost och nätfiske innan de når din inkorg. Släpp igenom riktig e-post. Förlorar du alla tre sköldarna faller inkorgen.",
-        "kinds": {
-          "spam": "Skräppost",
-          "phishing": "Nätfiske",
-          "legit": "Riktig e-post"
-        },
-        "click_to_block": "Klicka för att blockera",
-        "let_through": "Släpp igenom",
-        "start": "Starta",
-        "play_again": "Spela igen",
-        "score": "Poäng",
-        "combo": "Svitbonus",
-        "shields_left": "{count} av {total} sköldar kvar",
-        "seconds": "{seconds}s",
-        "best": "Bäst: {score}",
-        "new_best": "Nytt bästa",
-        "held": "Inkorgen höll",
-        "overrun": "Inkorgen översvämmad",
-        "stats": {
-          "caught": "Blockerade",
-          "delivered": "Levererade",
-          "mistakes": "Misstag"
-        }
-      },
       "sections": {
         "backup": "Säkerhetskopia av inställningar",
         "backup_description": "Behåll dina inställningar mellan webbläsare och enheter.",

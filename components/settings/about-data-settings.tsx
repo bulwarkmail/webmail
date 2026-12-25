@@ -13,7 +13,6 @@ import { ExternalLink } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { clearCachedData } from '@/lib/clear-cached-data';
-import { SpamSiegeGame } from './spam-siege-game';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/stores/toast-store';
 import { DebugSettings } from './debug-settings';
@@ -65,7 +64,6 @@ function VersionUpdateTag() {
  * The About card, on Settings > About and at the foot of the admin's list: logo, version with the
  * update tag, and the source link. A modified build must offer its own
  * source (AGPL-3.0 §13), so a configured URL replaces the upstream link.
- * Three clicks on the logo open Spam Siege, as before.
  */
 /**
  * `showVersion` off leaves the version line empty: the admin console draws
@@ -79,41 +77,20 @@ export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
   const branded = appName && appName !== 'Webmail';
   const logoLight = withBasePath(appLogoLightUrl || appLogoDarkUrl) || `${getPathPrefix()}/branding/Bulwark_Logo_Color.svg`;
   const logoDark = withBasePath(appLogoDarkUrl || appLogoLightUrl) || `${getPathPrefix()}/branding/Bulwark_Logo_White.svg`;
-  const [showGame, setShowGame] = useState(false);
-  const logoClickCount = useRef(0);
-  const logoClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleLogoClick = () => {
-    logoClickCount.current++;
-    if (logoClickTimer.current) clearTimeout(logoClickTimer.current);
-    if (logoClickCount.current >= 3) {
-      logoClickCount.current = 0;
-      setShowGame(true);
-    } else {
-      logoClickTimer.current = setTimeout(() => { logoClickCount.current = 0; }, 2000);
-    }
-  };
 
   return (
     <div data-testid="settings-about" className="px-3 py-2">
-      {showGame && <SpamSiegeGame onClose={() => setShowGame(false)} />}
       <div className="flex items-center gap-3">
-        {/* Named by what it shows (app name and version), with the focus
-            ring every other stop in the sidebar has. */}
-        <button
-          type="button"
-          onClick={handleLogoClick}
-          className="flex items-center gap-3 flex-1 min-w-0 text-start rounded-md focus-visible:outline-hidden group/about cursor-pointer"
-        >
+        <div className="flex items-center gap-3 flex-1 min-w-0">
           <img
             src={logoLight}
             alt={branded ? appName : 'Bulwark'}
-            className="w-7 h-7 shrink-0 object-contain dark:hidden group-active/about:scale-95 transition-transform"
+            className="w-7 h-7 shrink-0 object-contain dark:hidden"
           />
           <img
             src={logoDark}
             alt={branded ? appName : 'Bulwark'}
-            className="w-7 h-7 shrink-0 object-contain hidden dark:block group-active/about:scale-95 transition-transform"
+            className="w-7 h-7 shrink-0 object-contain hidden dark:block"
           />
           <div className="min-w-0">
             <p className="text-xs font-medium text-foreground truncate">{branded ? appName : t('about.title')}</p>
@@ -126,7 +103,7 @@ export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
               ) : "\u200b"}
             </p>
           </div>
-        </button>
+        </div>
         <a
           href={sourceCodeUrl || UPSTREAM_SOURCE_URL}
           target="_blank"

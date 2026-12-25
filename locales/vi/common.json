@@ -3155,32 +3155,6 @@
         "title": "Webmail Bulwark",
         "source_code": "Mã nguồn"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Nhấp để chặn thư rác và thư lừa đảo trước khi chúng đến hộp thư đến. Cho thư hợp lệ đi qua. Khi mất cả ba lá chắn, hộp thư đến sẽ thất thủ.",
-        "kinds": {
-          "spam": "Thư rác",
-          "phishing": "Lừa đảo",
-          "legit": "Thư thật"
-        },
-        "click_to_block": "Bấm để chặn",
-        "let_through": "Hãy để nó đi qua",
-        "start": "Bắt đầu",
-        "play_again": "Chơi lại",
-        "score": "Điểm",
-        "combo": "Điểm thưởng liên tiếp",
-        "shields_left": "{count} trong số {total} lá chắn còn lại",
-        "seconds": "{seconds}s",
-        "best": "Kỷ lục: {score}",
-        "new_best": "Kỷ lục mới",
-        "held": "Đã bảo vệ được hộp thư đến",
-        "overrun": "Hộp thư đến đã thất thủ",
-        "stats": {
-          "caught": "Bị chặn",
-          "delivered": "Đã phát",
-          "mistakes": "Sai lầm"
-        }
-      },
       "sections": {
         "backup": "Sao lưu cài đặt",
         "backup_description": "Giữ cài đặt của bạn trên các trình duyệt và thiết bị.",

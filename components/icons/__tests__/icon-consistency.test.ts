@@ -121,14 +121,13 @@ describe('folder role icons come from one map', () => {
 });
 
 // Artwork that is not a line icon and stays as it is: flags, charts,
-// spinners, masks, illustrations, the game, and the brand.
+// spinners, masks, illustrations, and the brand.
 const ARTWORK = new Set([
   'components/ui/flag-icons.tsx',
   'components/layout/navigation-rail.tsx',
   'components/ui/pull-to-refresh-indicator.tsx',
   'components/tour/tour-overlay.tsx',
   'components/settings/accessibility-preset-preview.tsx',
-  'components/settings/spam-siege-game.tsx',
 ]);
 
 const sourceFiles = (): string[] =>
