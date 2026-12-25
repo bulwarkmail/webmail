@@ -181,13 +181,39 @@ export function contextsToSave(context: string, previous: Record<string, boolean
 
 /** A card's first entry of a map with one field changed, the others kept; undefined when none is left. */
 export function firstEntryToSave<V extends object>(original: Record<string, V> | undefined, fallbackKey: string, value: V | null): Record<string, V> | undefined {
-  const entries = Object.entries(original ?? {});
-  const [firstKey, first] = entries[0] ?? [fallbackKey, undefined];
-  const rest = entries.slice(1);
-  const out: Record<string, V> = {};
-  if (value) out[firstKey] = { ...(first ?? {}), ...value } as V;
-  for (const [k, v] of rest) out[k] = v;
+  return entryToSave(original, Object.keys(original ?? {})[0], fallbackKey, value);
+}
+
+/** The same for the entry under `key`; without one, a new entry gets `fallbackKey` or the next free one like it. */
+function entryToSave<V extends object>(original: Record<string, V> | undefined, key: string | undefined, fallbackKey: string, value: V | null): Record<string, V> | undefined {
+  const out: Record<string, V> = { ...original };
+  if (key !== undefined && !value) delete out[key];
+  if (value) {
+    let target = key ?? fallbackKey;
+    for (let n = 1; key === undefined && target in out; n++) target = `${fallbackKey}-${n}`;
+    out[target] = { ...out[target], ...value };
+  }
   return Object.keys(out).length > 0 ? out : undefined;
+}
+
+type Titles = NonNullable<ContactCard["titles"]>;
+
+/** The key of the title the form shows as the job title or as the role. */
+export function shownTitleKey(titles: Titles | undefined, kind: "title" | "role"): string | undefined {
+  return Object.keys(titles ?? {}).find(k => (titles![k].kind === "role") === (kind === "role"));
+}
+
+/** The card's titles with the shown job title and role as typed; the others stay. */
+export function titlesToSave(original: Titles | undefined, jobTitle: string, role: string): Titles | undefined {
+  const withTitle = entryToSave(original, shownTitleKey(original, "title"), "t0", jobTitle ? { name: jobTitle, kind: "title" } : null);
+  return entryToSave(withTitle, shownTitleKey(withTitle, "role"), "t1", role ? { name: role, kind: "role" } : null);
+}
+
+/** An organization's departments with the first as typed; the others stay. */
+export function unitsToSave<U extends { name: string }>(original: U[] | undefined, department: string): U[] | undefined {
+  const [first, ...rest] = original ?? [];
+  const units = department ? [{ ...first, name: department } as U, ...rest] : rest;
+  return units.length > 0 ? units : undefined;
 }
 
 /** Drops keys whose value is undefined, so a built entry has no empty properties. */
