@@ -72,8 +72,8 @@ interface BudgetState {
   reserved: number;
   /** Requests waiting for a place, woken when one is given back. */
   placeWaiters: Array<() => void>;
-  /** The shared failure count as last read (shared mode). */
-  sharedFailures: number;
+  /** The shared failure window as last read (shared mode); it counts until resetAt, also while the store is down. */
+  sharedFailures: { failures: number; resetAt: number };
 }
 
 /** What a deciding request came to: the mail server's status, or null for no answer. */
@@ -91,7 +91,7 @@ const state = () => processState<BudgetState>(STATE_KEY, () => ({
   deciding: new Map(),
   reserved: 0,
   placeWaiters: [],
-  sharedFailures: 0,
+  sharedFailures: { failures: 0, resetAt: 0 },
 }));
 
 function sessionSecret(): string {
@@ -190,8 +190,8 @@ async function isRefusedShared(key: string, now: number): Promise<boolean> {
   // Refused here while the store was down, and not written there yet.
   const pending = s.unsynced.get(key);
   if (pending !== undefined && pending > now) return true;
-  s.sharedFailures = window?.count ?? 0;
-  if (s.sharedFailures < GLOBAL_MAX_FAILURES) return false;
+  s.sharedFailures = { failures: window?.count ?? 0, resetAt: window?.resetAt ?? 0 };
+  if (s.sharedFailures.failures < GLOBAL_MAX_FAILURES) return false;
   const local = s.succeeded.get(key);
   if (local !== undefined && now - local <= WINDOW_MS) return false;
   const shared = Number(await store.kv.get(succeededKey(key)));
@@ -383,7 +383,8 @@ export async function acquireStoredCredential(authHeader: string): Promise<Store
       return sideBySide(authHeader);
     }
 
-    const failures = Math.max(currentWindow(now).failures, isSharedMode() ? s.sharedFailures : 0);
+    const shared = isSharedMode() && s.sharedFailures.resetAt > now ? s.sharedFailures.failures : 0;
+    const failures = Math.max(currentWindow(now).failures, shared);
     if (failures >= GLOBAL_MAX_FAILURES) return null;
     if (failures + s.reserved >= GLOBAL_MAX_FAILURES) {
       // Every place left is held by a request still out: wait for one to

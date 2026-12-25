@@ -167,6 +167,18 @@ describe('with a shared store', () => {
       expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
     });
 
+    it('forgets the refusals counted across replicas once their window is over, also while the store is down', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(T0);
+      for (let i = 0; i < 20; i++) await recordStoredCredentialStatus(basic(`stale-${i}`), 401, T0);
+      otherReplica();
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+      store.down = true;
+      clock.mockReturnValue(T0 + 14 * MIN);
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+      clock.mockReturnValue(T0 + 16 * MIN);
+      expect(await acquireStoredCredential(basic('fresh'))).not.toBeNull();
+    });
+
     it('lifts a refusal everywhere when the credential signs in again', async () => {
       await recordStoredCredentialStatus(basic('a'), 401, T0);
       otherReplica();
