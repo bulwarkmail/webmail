@@ -34,8 +34,9 @@ export function planZip(nodes: FileNode[], ids: string[]): ZipPlan {
   const plan: ZipPlan = { files: [], emptyFolders: [], totalBytes: 0 };
   const used = new Set<string>();
   const unique = (path: string) => {
-    if (!used.has(path)) {
-      used.add(path);
+    // Windows and macOS take "A.txt" and "a.txt" for the same file.
+    if (!used.has(path.toLowerCase())) {
+      used.add(path.toLowerCase());
       return path;
     }
     const slash = path.lastIndexOf('/');
@@ -45,9 +46,9 @@ export function planZip(nodes: FileNode[], ids: string[]): ZipPlan {
     const base = dot > 0 ? name.slice(0, dot) : name;
     const ext = dot > 0 ? name.slice(dot) : '';
     let n = 1;
-    while (used.has(`${dir}${base} (${n})${ext}`)) n++;
+    while (used.has(`${dir}${base} (${n})${ext}`.toLowerCase())) n++;
     const next = `${dir}${base} (${n})${ext}`;
-    used.add(next);
+    used.add(next.toLowerCase());
     return next;
   };
   const seen = new Set<string>();

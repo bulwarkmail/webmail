@@ -59,16 +59,17 @@ function numberedName(base: string, n: number): string {
 
 /**
  * Names safe and unique within one batch, for the zip's entries: what
- * unpacks the zip may follow a path in a name, so none has one.
+ * unpacks the zip may follow a path in a name, so none has one, and Windows
+ * and macOS take "Report.pdf" and "report.pdf" for the same file.
  */
 export function createUniqueNamer(fallback = 'attachment'): (raw: string) => string {
   const used = new Set<string>();
   return (raw) => {
     const base = safeFileName(raw, fallback);
     let n = 0;
-    while (used.has(numberedName(base, n))) n++;
+    while (used.has(numberedName(base, n).toLowerCase())) n++;
     const name = numberedName(base, n);
-    used.add(name);
+    used.add(name.toLowerCase());
     return name;
   };
 }

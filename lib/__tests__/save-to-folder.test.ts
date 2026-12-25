@@ -183,6 +183,10 @@ describe('the helpers', () => {
     expect(['a.txt', 'a.txt', 'a.txt', '', ''].map(name)).toEqual(['a.txt', 'a (1).txt', 'a (2).txt', 'attachment', 'attachment (1)']);
   });
 
+  it('numbers zip entries that differ only in case, one file on Windows and macOS', () => {
+    expect(['Report.pdf', 'report.pdf'].map(createUniqueNamer())).toEqual(['Report.pdf', 'report (1).pdf']);
+  });
+
   it('leaves no path in a name of a zip', () => {
     const name = createUniqueNamer();
     expect(['../../../AppData/Roaming/x.cmd', '/etc/cron.d/x', '..\\..\\y.cmd', '..', 'C:\\x.cmd', 'a/x', 'Report 1/2.pdf', 'Report 2/2.pdf', 'Report 2026 (final).pdf'].map(name))
