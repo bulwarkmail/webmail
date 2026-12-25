@@ -149,6 +149,21 @@ describe('re-encrypting an account', () => {
     await expect(running.call('answer', { account: 'a', calls: [] })).resolves.toBeNull();
   });
 
+  it('goes through while a sync waits for a new sign-in', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 401 })));
+    try {
+      const storage = new CopyingStorage();
+      const needAuth = vi.fn();
+      const running = new StoreHost({ areas: [mailArea], storage, emit: () => {}, needAuth });
+      await running.openAccount({ ...params('/a1.db'), auth: 'Bearer old' });
+      await vi.waitFor(() => expect(needAuth).toHaveBeenCalled());
+      await running.rekey('a', '/a2.db', NEXT);
+      expect(storage.copy.finished).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('closing the account for a lock stops the copy first: a database under a copy can\'t close', async () => {
     const storage = new CopyingStorage();
     const running = hostWith(storage);
@@ -192,6 +207,31 @@ describe('an account closed while its sync waits', () => {
     expect(await running.removeAccount('a', '/a1.db')).toBe(true);
     expect(storage.files()).toEqual([]);
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('is removed at once while it waits for a new sign-in', async () => {
+    answering(401);
+    const storage = new FakeStorage();
+    const needAuth = vi.fn();
+    const running = new StoreHost({ areas: [mailArea], storage, emit: () => {}, needAuth });
+    await running.openAccount({ ...params('/a1.db'), auth: 'Bearer old' });
+    await vi.waitFor(() => expect(needAuth).toHaveBeenCalled());
+    expect(await running.removeAccount('a', '/a1.db')).toBe(true);
+    expect(storage.files()).toEqual([]);
+  });
+
+  it('is removed at once when the server refuses the sign-in just then', async () => {
+    let refuse: (response: Response) => void = () => {};
+    const asked = vi.fn(() => new Promise<Response>((resolve) => { refuse = resolve; }));
+    vi.stubGlobal('fetch', asked);
+    const storage = new FakeStorage();
+    const running = host(storage);
+    await running.openAccount({ ...params('/a1.db'), auth: 'Bearer old' });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    const removing = running.removeAccount('a', '/a1.db');
+    refuse(new Response('', { status: 401 }));
+    expect(await removing).toBe(true);
+    expect(storage.files()).toEqual([]);
   });
 });
 
