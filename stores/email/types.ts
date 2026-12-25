@@ -332,7 +332,8 @@ export interface EmailStore {
   fetchTagCounts: (client: IJMAPClient) => Promise<void>;
   /** Take the email, not its id: the id alone collides across accounts. */
   toggleEmailSelection: (email: SelectableEmail) => void;
-  selectRangeEmails: (target: SelectableEmail) => void;
+  /** `messageRow`: asked from a message under its unfolded conversation, so a range takes that message, not the whole conversation. */
+  selectRangeEmails: (target: SelectableEmail, messageRow?: boolean) => void;
   /**
    * Shift+Arrow (and Shift+J/K): grow or shrink the selection by one row,
    * from the open or last ticked message, like a desktop mail client. (#992)

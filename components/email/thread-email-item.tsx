@@ -116,14 +116,14 @@ export function ThreadEmailItem({
 
   const handleCheckboxClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (e.shiftKey) selectRangeEmails(email);
+    if (e.shiftKey) selectRangeEmails(email, true);
     else toggleEmailSelection(email);
   };
 
   const handleClick = (e: React.MouseEvent) => {
     if (pickRowsOnClick(e, {
       toggle: () => { pickFromOpen(emailStore.getState); toggleEmailSelection(email); },
-      range: () => { pickFromOpen(emailStore.getState); selectRangeEmails(email); },
+      range: () => { pickFromOpen(emailStore.getState); selectRangeEmails(email, true); },
     })) {
       return;
     } else if (selectedEmailKeys.size > 0 && !desktopClicks) {

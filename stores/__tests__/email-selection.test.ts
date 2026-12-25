@@ -210,6 +210,13 @@ describe('email-store selection', () => {
       expect([...useEmailStore.getState().selectedEmailKeys].sort()).toEqual(['A', 'B', 't1', 't2', 't3']);
     });
 
+    it('takes single messages of an unfolded conversation, its newest included', () => {
+      useEmailStore.setState({ listRows: [rows[0], ...['t3', 't2', 't1'].map((id) => ({ key: id, members: [id] })), ...rows.slice(1)] });
+      useEmailStore.getState().toggleEmailSelection({ id: 't3' });
+      useEmailStore.getState().selectRangeEmails({ id: 't2' }, true);
+      expect([...useEmailStore.getState().selectedEmailKeys].sort()).toEqual(['t2', 't3']);
+    });
+
     it('finds a thread row from an older message of that thread', () => {
       useEmailStore.setState({ lastSelectedEmailKey: 't1' });
       useEmailStore.getState().selectRangeEmails({ id: 'A' });
