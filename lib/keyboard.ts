@@ -65,6 +65,15 @@ export function isKeyboardLayerOpen(root: ParentNode = document): boolean {
   return false;
 }
 
+/** Whether an element is on the page, neither hidden nor inert, and drawn. */
+export function isShown(el: Element): boolean {
+  if (!el.isConnected || el.closest("[hidden], [inert], [aria-hidden='true']")) return false;
+  // checkVisibility() sees display:none and closed drawers; older engines
+  // (and jsdom) don't have it and count every element.
+  const check = (el as Element & { checkVisibility?: () => boolean }).checkVisibility;
+  return typeof check === "function" ? check.call(el) : true;
+}
+
 /**
  * Whether a page-wide app shortcut (Mail's j/k/Delete, the calendar's
  * letters, Files' arrows) must leave this key press alone: someone already
