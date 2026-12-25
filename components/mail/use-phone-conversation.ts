@@ -27,6 +27,7 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
     setConversationBlobSource(undefined);
     setConversationThread(null);
     setConversationEmails([]);
+    setIsLoadingConversation(false);
   }, []);
 
   /** Shows `thread` with the messages it has, read from `source`. */
@@ -34,6 +35,7 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
     setConversationThread(thread);
     setConversationBlobSource(source);
     setConversationEmails(emails);
+    setIsLoadingConversation(false);
     setActiveView('viewer');
   }, [setActiveView]);
 
