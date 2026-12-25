@@ -18,6 +18,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { IS_LITE } from '@/lib/lite';
 import { appServiceWorker, serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
 import { forgetRelayRegistration, keepRelayRegistration, readRelayRegistrations } from '@/lib/pwa-notify/worker-state';
+import { stableJson } from '@/lib/stable-json';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import {
   EMPTY_NOTIFICATION_MUTES,
@@ -241,26 +242,12 @@ export async function buildEmailPushConfig(
 // never matches: the account stays in the map but never pushes.
 const NEVER_MATCH = { hasKeyword: '$junk' } as const;
 
-function normalizeEmailPush(value: unknown): string {
-  const sortKeys = (v: unknown): unknown => {
-    if (Array.isArray(v)) return v.map(sortKeys);
-    if (v && typeof v === 'object') {
-      return Object.keys(v as Record<string, unknown>).sort().reduce<Record<string, unknown>>((acc, k) => {
-        acc[k] = sortKeys((v as Record<string, unknown>)[k]);
-        return acc;
-      }, {});
-    }
-    return v;
-  };
-  return JSON.stringify(sortKeys(value ?? null));
-}
-
 function sameEmailPush(
   a: Record<string, EmailPushConfig> | null | undefined,
   b: Record<string, EmailPushConfig>,
 ): boolean {
   if (!a) return false;
-  return normalizeEmailPush(a) === normalizeEmailPush(b);
+  return stableJson(a) === stableJson(b);
 }
 
 /**
