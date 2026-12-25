@@ -273,11 +273,19 @@ async function createCredential(
   }
 }
 
-/** The server's /set answer lists `id` as destroyed. */
-function wasDestroyed(responses: JmapMethodResponse[], method: string, id: string): boolean {
-  const match = responses.find((r) => r[0] === method);
-  const destroyed = (match?.[1] as { destroyed?: unknown } | undefined)?.destroyed;
-  return Array.isArray(destroyed) && destroyed.includes(id);
+/**
+ * Throws with the server's words when it refused to delete `id`, which it
+ * reports inside a successful answer. False when `id` was already gone.
+ */
+function requireDestroyed(responses: JmapMethodResponse[], method: string, id: string, fallbackError: string): boolean {
+  const result = requireResult<{
+    destroyed?: string[] | null;
+    notDestroyed?: Record<string, { type?: string; description?: string }> | null;
+  }>(responses, method);
+  if (result.destroyed?.includes(id)) return true;
+  const failed = result.notDestroyed?.[id];
+  if (failed?.type === 'notFound') return false;
+  throw new Error(failed?.description || failed?.type || fallbackError);
 }
 
 async function removeCredential(
@@ -294,7 +302,7 @@ async function removeCredential(
     const responses = await request([
       [method, { accountId, destroy: [id] }, '0'],
     ]);
-    if (onRemoved && wasDestroyed(responses, method, id)) onRemoved();
+    if (requireDestroyed(responses, method, id, fallbackError)) onRemoved?.();
     await get().fetchAuthInfo();
     set({ isSaving: false });
   } catch (error) {
@@ -852,7 +860,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     set({ isSaving: true, error: null });
     try {
       const { accountId, request } = getManagementContext();
-      await request([
+      const responses = await request([
         [
           'x:PublicKey/set',
           {
@@ -862,6 +870,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
           '0',
         ],
       ]);
+      requireDestroyed(responses, 'x:PublicKey/set', id, 'Failed to remove public key');
       await get().fetchPublicKeys();
       set({ isSaving: false });
     } catch (error) {

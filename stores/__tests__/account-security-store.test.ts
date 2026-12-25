@@ -597,6 +597,30 @@ describe('account-security-store', () => {
     });
   });
 
+  describe('a removal the server refuses', () => {
+    const REMOVALS = [
+      ['app password', 'x:AppPassword/set', 'removeAppPassword'],
+      ['API key', 'x:ApiKey/set', 'removeApiKey'],
+      ['public key', 'x:PublicKey/set', 'removePublicKey'],
+    ] as const;
+
+    it.each(REMOVALS)('fails with what the server says: %s', async (_kind, method, remove) => {
+      mockedJmap.mockResolvedValueOnce([[method, { notDestroyed: { x1: { type: 'forbidden', description: 'Still in use' } } }, '0']]);
+
+      await expect(useAccountSecurityStore.getState()[remove]('x1')).rejects.toThrow('Still in use');
+
+      expect(useAccountSecurityStore.getState()).toMatchObject({ isSaving: false, error: 'Still in use' });
+    });
+
+    it('counts a public key that is already gone as removed', async () => {
+      mockedJmap
+        .mockResolvedValueOnce([['x:PublicKey/set', { notDestroyed: { x1: { type: 'notFound' } } }, '0']])
+        .mockResolvedValueOnce([['x:PublicKey/query', { ids: [] }, '0']]);
+
+      await expect(useAccountSecurityStore.getState().removePublicKey('x1')).resolves.toBeUndefined();
+    });
+  });
+
   describe('createApiKey / removeApiKey', () => {
     it('routes through x:ApiKey/set and refreshes auth info', async () => {
       mockedJmap
