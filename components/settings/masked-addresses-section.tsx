@@ -182,10 +182,11 @@ export function MaskedAddressesSection() {
           else setCanDelete(false);
         }
         if (maskedEmailUnavailable(error)) setView({ context, addresses: [], status: 'unavailable' });
-        if (kind === 'destroy') {
-          setDeleteNeedsRefresh(type !== 'forbidden');
-          setNotice(type === 'forbidden' ? 'delete_forbidden' : type === 'deleteUnconfirmed' ? 'delete_unconfirmed' : 'delete_failed');
-        } else setNotice(type === 'forbidden' ? `${kind}_forbidden` : type === 'domainNotAllowed' ? 'domain_not_allowed' :
+        if (kind === 'destroy') setDeleteNeedsRefresh(type !== 'forbidden');
+        // A refusal is said where the operation is offered (canCreate, canUpdate, canDelete).
+        if (type === 'forbidden') setNotice(null);
+        else if (kind === 'destroy') setNotice(type === 'deleteUnconfirmed' ? 'delete_unconfirmed' : 'delete_failed');
+        else setNotice(type === 'domainNotAllowed' ? 'domain_not_allowed' :
           type === 'overQuota' ? 'over_quota' : type === 'rateLimit' ? 'rate_limit' : 'save_failed');
       }
       end(); return false;

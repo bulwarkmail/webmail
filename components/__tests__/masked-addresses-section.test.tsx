@@ -177,6 +177,7 @@ describe('Masked Addresses Security UI', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: operation === 'create' ? 'create' : 'disable mask@example.test' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'copy mask@example.test' })).toBeEnabled();
     expect(screen.getByRole('button', { name: operation === 'create' ? 'disable mask@example.test' : 'create' })).toBeEnabled();
+    expect(screen.getAllByText(`${operation}_forbidden`)).toHaveLength(1);
   });
   it('shows a read permission refusal without offering any write', async () => {
     denied = 'read';
