@@ -14,31 +14,16 @@ import { flushQueue, forgetOrphanCheck } from '../flush';
 import { heldFile, holdFile, noteDraftReplacedElsewhere, queueSend, readLocalDrafts, retryLocalDraft } from '../queue';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled } from '../state';
+import { signedInClient } from './helpers/signed-in-client';
 import type { JMAPClient } from '@/lib/jmap/client';
 
 let server: FakeJmapDrafts;
 let store: InProcessStore;
 
-function fakeClient(overrides: Record<string, unknown> = {}) {
-  return {
-    getServerUrl: () => 'https://mail.example.org',
-    getUsername: () => 'alice@example.org',
-    getAccountId: () => JMAP_ACCOUNT,
-    isOfflineOnly: () => false,
-    getClientKind: () => 'server' as const, getSessionSnapshot: () => null,
-    getAuthHeader: () => 'Basic x',
-    keywordSortInverted: () => null,
-    sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
-    uploadBlob: vi.fn(async (file: File) => server.upload(JMAP_ACCOUNT, new Uint8Array(await file.arrayBuffer()))),
-    requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
-    getMaxObjectsInGet: () => 500,
-    getMaxObjectsInSet: () => 500,
-    resolveSendAccountId: vi.fn(async () => JMAP_ACCOUNT),
-    submissionAccountFor: () => JMAP_ACCOUNT,
-    pruneEmailSubmissions: vi.fn(async () => {}),
-    ...overrides,
-  };
-}
+const fakeClient = (overrides: Record<string, unknown> = {}) => signedInClient(server, {
+  uploadBlob: vi.fn(async (file: File) => server.upload(JMAP_ACCOUNT, new Uint8Array(await file.arrayBuffer()))),
+  ...overrides,
+});
 
 let stop: () => void = () => {};
 
@@ -212,7 +197,6 @@ describe('what a sign-out asks about', () => {
 
 describe('a wipe and local drafts', () => {
   it('names them as lost when the user didn\'t agree', async () => {
-    // A second account stays, so the wipe doesn't take the whole store.
     await saveOffline('Only here');
     await refreshQueueState();
     consumeLost();

@@ -40,6 +40,7 @@ import { resetSealingCodeForTests } from '../sealing-code';
 import { setVaultPauseForTests } from '../vault';
 import { setVaultLockDeadlineForTests } from '../vault-lock';
 import { installFakeLocks } from './fake-locks';
+import { FakeChannel } from '@/lib/store/__tests__/helpers/fake-channel';
 
 /** The X-Wing code didn't load in time for whoever waits for it (a PIN change). */
 const codeMissing = vi.hoisted(() => ({ on: false }));
@@ -52,22 +53,6 @@ const PIN = 'correct-pin';
 
 // PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
 vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
-
-class FakeChannel {
-  static open = new Set<FakeChannel>();
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  constructor(readonly name: string) {
-    FakeChannel.open.add(this);
-  }
-  postMessage(data: unknown): void {
-    for (const channel of FakeChannel.open) {
-      if (channel !== this && channel.name === this.name) channel.onmessage?.({ data } as MessageEvent);
-    }
-  }
-  close(): void {
-    FakeChannel.open.delete(this);
-  }
-}
 
 class FakeWorker {
   static all: FakeWorker[] = [];

@@ -3,20 +3,15 @@ import { generateScript } from '../generator';
 import { parseScript } from '../parser';
 import type { FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { isValidSieveRegex, supportsRegex } from '../regex';
+import { makeRule as filterRule } from './helpers/filter-rule';
+
+function metadataVersion(script: string): number {
+  return JSON.parse(script.split('\n')[1]).version;
+}
 
 describe('address comparators', () => {
-  function makeRule(conditions: FilterCondition[], overrides: Partial<FilterRule> = {}): FilterRule {
-    return {
-      id: 'rule-1',
-      name: 'Quick',
-      enabled: true,
-      matchType: 'all',
-      conditions,
-      actions: [{ type: 'move', value: 'News', mailboxId: 'mb-news' }],
-      stopProcessing: true,
-      ...overrides,
-    };
-  }
+  const makeRule = (conditions: FilterCondition[], overrides: Partial<FilterRule> = {}) =>
+    filterRule({ name: 'Quick', conditions, actions: [{ type: 'move', value: 'News', mailboxId: 'mb-news' }], stopProcessing: true, ...overrides });
 
   /** The if-block the generator writes for the rule. */
   function ruleBlock(script: string): string {
@@ -148,22 +143,8 @@ describe('address comparators', () => {
 });
 
 describe('Delivered to', () => {
-  function makeRule(conditions: FilterCondition[], overrides: Partial<FilterRule> = {}): FilterRule {
-    return {
-      id: 'rule-1',
-      name: 'Alias',
-      enabled: true,
-      matchType: 'all',
-      conditions,
-      actions: [{ type: 'add_label', value: 'shop' }],
-      stopProcessing: false,
-      ...overrides,
-    };
-  }
-
-  function metadataVersion(script: string): number {
-    return JSON.parse(script.slice(script.indexOf('{'), script.indexOf('\n@metadata:end'))).version;
-  }
+  const makeRule = (conditions: FilterCondition[], overrides: Partial<FilterRule> = {}) =>
+    filterRule({ name: 'Alias', conditions, actions: [{ type: 'add_label', value: 'shop' }], ...overrides });
 
   describe('"Delivered to" in the generator (#726)', () => {
     it('writes "is the address" as an envelope test on the recipient and requires envelope', () => {
@@ -245,26 +226,11 @@ describe('Delivered to', () => {
 });
 
 describe('regex conditions', () => {
-  function makeRule(conditions: FilterCondition[], overrides: Partial<FilterRule> = {}): FilterRule {
-    return {
-      id: 'rule-1',
-      name: 'Cron mail',
-      enabled: true,
-      matchType: 'any',
-      conditions,
-      actions: [{ type: 'move', value: 'wartung' }],
-      stopProcessing: true,
-      ...overrides,
-    };
-  }
+  const makeRule = (conditions: FilterCondition[], overrides: Partial<FilterRule> = {}) =>
+    filterRule({ name: 'Cron mail', matchType: 'any', conditions, actions: [{ type: 'move', value: 'wartung' }], stopProcessing: true, ...overrides });
 
   function requireLine(script: string): string {
     return script.split('\n').find((l) => l.startsWith('require ')) ?? '';
-  }
-
-  function metadataVersion(script: string): number {
-    const json = script.split('\n')[1];
-    return JSON.parse(json).version;
   }
 
   describe('regex conditions in the generator', () => {

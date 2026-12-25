@@ -5,19 +5,34 @@ import { parseScript } from '../parser';
 import { ownDomains } from '../vacation-audience';
 import { periodTests } from '../period';
 
+const rule: FilterRule = {
+  id: 'r1',
+  name: 'Boersen',
+  enabled: true,
+  matchType: 'all',
+  conditions: [{ field: 'from', comparator: 'contains', value: 'autoscout24' }],
+  actions: [{ type: 'mark_read' }],
+  stopProcessing: false,
+};
+
+/** The script as the filters page saves it after reading it. */
+function readAndWrite(script: string, extensions: string[]) {
+  const parsed = parseScript(script);
+  return {
+    parsed,
+    script: generateScript(parsed.rules, parsed.vacation, {
+      includeVacation: parsed.includeVacation,
+      vacationAudience: parsed.vacationAudience,
+      vacationForward: parsed.vacationForward,
+      externalRequires: parsed.externalRequires,
+      extensions,
+    }),
+  };
+}
+
 describe('who gets the auto-reply', () => {
   const EXTENSIONS = ['fileinto', 'imap4flags', 'include', 'envelope'];
   const INCLUDE = 'include :personal :optional "vacation";';
-
-  const rule: FilterRule = {
-    id: 'r1',
-    name: 'Boersen',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'autoscout24' }],
-    actions: [{ type: 'mark_read' }],
-    stopProcessing: false,
-  };
 
   const audience = (only: VacationAudience['only'], domains = ['example.com', 'example.org']): VacationAudience => ({ only, domains });
 
@@ -148,24 +163,12 @@ describe('who gets the auto-reply', () => {
 
   describe('who gets the auto-reply (parser)', () => {
     it('reads its own narrowed include back as its own', () => {
-      const readAndWrite = (script: string) => {
-        const parsed = parseScript(script);
-        return {
-          parsed,
-          script: generateScript(parsed.rules, parsed.vacation, {
-            includeVacation: parsed.includeVacation,
-            vacationAudience: parsed.vacationAudience,
-            externalRequires: parsed.externalRequires,
-            extensions: EXTENSIONS,
-          }),
-        };
-      };
-      const first = readAndWrite(generate(audience('internal')));
+      const first = readAndWrite(generate(audience('internal')), EXTENSIONS);
       expect(first.parsed.isOpaque).toBe(false);
       expect(first.parsed.includeVacation).toBe(true);
       expect(first.parsed.vacationAudience).toEqual(audience('internal'));
       expect(first.parsed.rules.map((r) => r.origin ?? 'bulwark')).toEqual(['bulwark']);
-      expect(readAndWrite(first.script).script).toBe(first.script);
+      expect(readAndWrite(first.script, EXTENSIONS).script).toBe(first.script);
       expect(first.script.split(INCLUDE).length).toBe(2);
       expect(first.parsed.vacationAudienceIdle).toBeUndefined();
     });
@@ -229,16 +232,6 @@ describe('vacation forwarding', () => {
     activeUntil: '2026-10-16T16:00:00.000Z',
     ...extra,
   });
-
-  const rule: FilterRule = {
-    id: 'r1',
-    name: 'Boersen',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'autoscout24' }],
-    actions: [{ type: 'mark_read' }],
-    stopProcessing: false,
-  };
 
   const generate = (vacationForward: VacationForward | null, includeVacation = true, extensions = EXTENSIONS) =>
     generateScript([rule], undefined, { includeVacation, vacationForward, extensions });
@@ -314,27 +307,13 @@ describe('vacation forwarding', () => {
   describe('vacation forwarding (parser)', () => {
     it('reads its own block back as its own, not as an external rule', () => {
       const external = '# Hand\nif header :contains "subject" "hand" {\n    keep;\n}\n';
-      const readAndWrite = (script: string) => {
-        const parsed = parseScript(script);
-        return {
-          parsed,
-          script: generateScript(parsed.rules, parsed.vacation, {
-            includeVacation: parsed.includeVacation,
-            vacationForward: parsed.vacationForward,
-            externalRequires: parsed.externalRequires,
-            extensions: EXTENSIONS,
-          }),
-        };
-      };
-      const first = readAndWrite(`${generate(forward())}\n${external}`);
+      const first = readAndWrite(`${generate(forward())}\n${external}`, EXTENSIONS);
       expect(first.parsed.isOpaque).toBe(false);
       expect(first.parsed.vacationForward).toEqual(forward());
       expect(first.parsed.rules.map((r) => r.origin ?? 'bulwark')).toEqual(['bulwark', 'external']);
-      // Read and written again, nothing is lost or doubled. (Each pass adds two
-      // blank lines before the external rules; that is older than forwarding.)
-      const second = readAndWrite(first.script);
-      const blankRuns = (script: string) => script.replace(/\n{3,}/g, '\n\n');
-      expect(blankRuns(second.script)).toBe(blankRuns(first.script));
+      // Read and written again, nothing is lost or doubled.
+      const second = readAndWrite(first.script, EXTENSIONS);
+      expect(second.script).toBe(first.script);
       expect(second.parsed.vacationForward).toEqual(forward());
       expect(second.script.split('# Vacation forwarding').length).toBe(2);
       expect(second.script.split('if header :contains "subject" "hand"').length).toBe(2);

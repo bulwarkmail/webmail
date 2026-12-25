@@ -23,8 +23,8 @@ import { applyPatchObject } from '@/lib/jmap/patch-object';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
 import { SYNTHETIC_ID_PROBE } from '@/lib/recurrence-instances';
-import { TransportError, type JmapResponse, type MethodCall, type MethodResponse, type StoreSession } from '../../engine/transport';
-import { Collection, FakeJmap, JMAP_ACCOUNT } from './fake-jmap';
+import { TransportError, type JmapResponse, type MethodCall, type StoreSession } from '../../engine/transport';
+import { Collection, FakeJmap, JMAP_ACCOUNT, changesFor } from './fake-jmap';
 
 export const CAL = 'urn:ietf:params:jmap:calendars';
 
@@ -38,6 +38,9 @@ export const CALENDAR_SESSION: StoreSession = {
   },
   capabilities: { 'urn:ietf:params:jmap:core': {}, [CAL]: {} },
 };
+
+/** As a recurrenceRule. */
+export const WEEKLY = { '@type': 'RecurrenceRule', frequency: 'weekly' };
 
 export type FakeEvent = Record<string, unknown> & { id: string };
 export type StalwartVersion = '1.0' | '0.16' | '0.16.19';
@@ -344,7 +347,7 @@ export class FakeCalendarJmap extends FakeJmap {
     return out;
   }
 
-  private answerCalendarCall(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  protected override handle(name: string, args: Record<string, unknown>): Record<string, unknown> {
     switch (name) {
       case 'Calendar/get':
         return { accountId: args.accountId, state: 'cs1', list: [...this.calendars.values()], notFound: [] };
@@ -356,53 +359,20 @@ export class FakeCalendarJmap extends FakeJmap {
         return this.get(args);
       case 'CalendarEvent/set':
         return this.set(args);
-      case 'CalendarEvent/changes': {
-        const since = String(args.sinceState);
-        if (!/^s\d+$/.test(since)) throw jmapError('invalidArguments');
-        const from = Number(since.slice(1));
-        if (from < this.eventLog.truncatedBelow || from > this.eventLog.log.length) throw jmapError('cannotCalculateChanges');
-        const maxChanges = Math.min(Number(args.maxChanges ?? 5000) || 5000, 5000);
-        return { accountId: args.accountId, oldState: since, ...this.eventLog.changes(since, maxChanges) };
-      }
+      case 'CalendarEvent/changes':
+        return changesFor(this.eventLog, args);
       default:
-        throw jmapError('unknownMethod');
+        return super.handle(name, args);
     }
   }
 
-  override async request(calls: MethodCall[]): Promise<JmapResponse> {
-    if (!calls.every(([name]) => /^(Calendar|CalendarEvent|ParticipantIdentity)\//.test(name))) return super.request(calls);
-    this.requests += 1;
-    this.beforeRequest?.(this.requests);
-    if (this.offline) throw new TransportError('network', 'Failed to fetch');
-    if (calls.length > 16) throw new TransportError('http', 'too many calls', 400, 'urn:ietf:params:jmap:error:limit');
-    const done: MethodResponse[] = [];
-    let lose = false;
-    for (const call of calls) {
-      this.calls.push(call);
-      const [name, raw, id] = call;
-      const args: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(raw)) {
-        if (key.startsWith('#')) {
-          const ref = value as { resultOf: string; path: string };
-          const source = done.find(([, , callId]) => callId === ref.resultOf);
-          args[key.slice(1)] = source?.[1][ref.path.slice(1)];
-        } else {
-          args[key] = value;
-        }
-      }
-      try {
-        done.push([name, this.answerCalendarCall(name, args), id]);
-        if (name === 'CalendarEvent/set' && (raw.create || raw.update) && this.loseNextSetResponse) lose = true;
-      } catch (error) {
-        const type = (error as { jmapError?: string }).jmapError;
-        if (!type) throw error;
-        done.push(['error', { type, description: (error as { description?: string }).description }, id]);
-      }
-    }
-    if (lose) {
+  override async request(calls: MethodCall[], using?: string[]): Promise<JmapResponse> {
+    const response = await super.request(calls, using);
+    const written = calls.some(([name, args], at) => name === 'CalendarEvent/set' && (args.create || args.update) && response.methodResponses[at][0] !== 'error');
+    if (written && this.loseNextSetResponse) {
       this.loseNextSetResponse = false;
       throw new TransportError('network', 'The connection dropped before the answer came');
     }
-    return { methodResponses: done };
+    return response;
   }
 }

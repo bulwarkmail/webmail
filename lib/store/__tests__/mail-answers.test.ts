@@ -2,29 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCOPE } from '../area';
 import { AccountEngine } from '../engine/account-engine';
-import { TransportError, type MethodCall, type StoreSession } from '../engine/transport';
+import { TransportError, type MethodCall } from '../engine/transport';
 import { mailArea } from '../mail';
 import { headerValue, parseHeaderProperty } from '../mail/headers';
-import { FAKE_SESSION, JMAP_ACCOUNT } from './helpers/fake-jmap';
+import { FAKE_SESSION, FULL_SESSION, JMAP_ACCOUNT } from './helpers/fake-jmap';
 import { FakeJmapMail } from './helpers/fake-jmap-mail';
 import { openMemoryStore } from './helpers/node-adapter';
 
 const EVERYTHING = { ...DEFAULT_SCOPE, days: null };
-
-const FULL_SESSION: StoreSession = {
-  ...FAKE_SESSION,
-  accounts: {
-    [JMAP_ACCOUNT]: {
-      name: 'a@example.org',
-      isPersonal: true,
-      accountCapabilities: {
-        'urn:ietf:params:jmap:mail': {},
-        'urn:ietf:params:jmap:submission': {},
-        'urn:ietf:params:jmap:quota': {},
-      },
-    },
-  },
-};
 
 function engineFor(server: FakeJmapMail, scope = EVERYTHING, session = FULL_SESSION) {
   const db = openMemoryStore();

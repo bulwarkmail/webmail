@@ -2,19 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseScript } from '../parser';
 import { generateScript } from '../generator';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
-
-function makeRule(overrides: Partial<FilterRule> = {}): FilterRule {
-  return {
-    id: 'rule-1',
-    name: 'Test Rule',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'test@example.com' }],
-    actions: [{ type: 'move', value: 'Archive' }],
-    stopProcessing: false,
-    ...overrides,
-  };
-}
+import { makeRule } from './helpers/filter-rule';
 
 describe('parseScript', () => {
   it('round-trips names and values containing */, which would end the metadata comment', () => {

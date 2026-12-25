@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumeSignedOut } from '@/lib/auto-sso-guards';
+import { freshIndexedDb } from './helpers/fresh-indexed-db';
+import { entry } from './helpers/login-entry';
 
 // What a wipe removes and what makes one happen. Real auth store, real offline
 // mode, the store's real engine, real IndexedDB (fake-indexeddb): only the
@@ -54,13 +56,6 @@ const noWipe = () => json(200, { wipe: null });
 const newRow = (id = ROW) => json(200, { id, secret: SECRET, user: 'alice', server: 'https://mail.example.test' });
 const wipeNow = () => json(200, { wipe: { requestedAt: '2026-11-03T00:00:00.000Z' } });
 
-function entry(id: string, cookieSlot: number) {
-  return {
-    id, label: id, serverUrl: 'https://mail.example.test', username: id.split('@mail')[0], authMode: 'basic', rememberMe: true,
-    displayName: id, email: id, lastLoginAt: 1, isConnected: true, hasError: false, isDefault: cookieSlot === 0, cookieSlot, avatarColor: '#000',
-  };
-}
-
 function openDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, 1);
@@ -72,12 +67,6 @@ function openDb(name: string): Promise<void> {
 
 async function databases(): Promise<string[]> {
   return (await indexedDB.databases()).map((database) => database.name ?? '').sort();
-}
-
-async function freshIndexedDb(): Promise<void> {
-  for (const { name } of await indexedDB.databases()) {
-    if (name) await new Promise((resolve) => { const request = indexedDB.deleteDatabase(name); request.onsuccess = request.onerror = () => resolve(null); });
-  }
 }
 
 beforeEach(async () => {

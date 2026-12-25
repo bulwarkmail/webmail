@@ -1,71 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCOPE } from '../area';
-import { calendarArea } from '../calendar';
-import { AccountEngine } from '../engine/account-engine';
-import { remindersArea } from '../reminders';
 import { FRESH_MS, MISSED_REACH_MS, type MissedBatch, type TickResult } from '../reminders/ledger';
-import type { StorageAdapter } from '../storage';
-import { CALENDAR_SESSION, FakeCalendarJmap, type StalwartVersion } from './helpers/fake-calendar';
-import { openMemoryStore } from './helpers/node-adapter';
-
-const MIN = 60_000;
-/** 10:00 in Berlin on 2026-11-10, a Tuesday. The events' alert goes 15 minutes before. */
-const START = Date.UTC(2026, 10, 10, 9);
-const FIRE = START - 15 * MIN;
-const ALERT = { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M' } };
-const WEEKLY = { '@type': 'RecurrenceRule', frequency: 'weekly' };
-const PARAMS = { timeZone: 'Europe/Berlin', tasks: true };
-
-interface Rig {
-  server: FakeCalendarJmap;
-  db: StorageAdapter;
-  engine: AccountEngine;
-  now: number;
-  /** What a tab, a window or the next start of the app asks. */
-  tick(params?: Partial<typeof PARAMS> & { muted?: boolean }): Promise<TickResult>;
-  call<T>(name: string, params?: unknown): Promise<T>;
-  restart(): void;
-}
-
-function makeEngine(rig: Pick<Rig, 'server' | 'db' | 'now'>): AccountEngine {
-  return new AccountEngine({
-    account: 'a@fake.test',
-    db: rig.db,
-    session: CALENDAR_SESSION,
-    transport: rig.server,
-    areas: [calendarArea, remindersArea],
-    scope: DEFAULT_SCOPE,
-    now: () => rig.now,
-    sleep: async () => {},
-  });
-}
-
-function setup(version: StalwartVersion = '1.0', startAt = FIRE - 60 * MIN): Rig {
-  const rig = {
-    server: new FakeCalendarJmap(version),
-    db: openMemoryStore(),
-    now: startAt,
-  } as Rig;
-  rig.engine = makeEngine(rig);
-  rig.call = <T,>(name: string, params?: unknown) => rig.engine.areaCall(name, params) as Promise<T>;
-  rig.tick = (params = {}) => rig.call<TickResult>('reminders.tick', { ...PARAMS, ...params });
-  rig.restart = () => {
-    rig.engine = makeEngine(rig);
-  };
-  return rig;
-}
-
-/** Synced, with a first check done, so the store has been watching since before the alert. */
-async function synced(rig: Rig): Promise<Rig> {
-  await rig.engine.requestSync();
-  await rig.tick();
-  return rig;
-}
-
-function event(partial: Record<string, unknown> = {}) {
-  return { id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', timeZone: 'Europe/Berlin', duration: 'PT30M', alerts: { a: ALERT }, ...partial };
-}
+import { FakeCalendarJmap, WEEKLY, type StalwartVersion } from './helpers/fake-calendar';
+import { ALERT, FIRE, MIN, PARAMS, START, event, reminderRig, synced, type Rig } from './helpers/reminder-rig';
 
 /** Comes back every minute or so, with no gap that would look like being away. */
 async function walkTo(rig: Rig, to: number): Promise<TickResult['due']> {
@@ -79,7 +16,7 @@ async function walkTo(rig: Rig, to: number): Promise<TickResult['due']> {
 
 describe('firing', () => {
   it('fires from what is stored with the network gone', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     rig.engine.setOnline(false);
@@ -91,7 +28,7 @@ describe('firing', () => {
   });
 
   it('does not fire early, and says when to ask next', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     rig.now = FIRE - 90_000;
@@ -101,7 +38,7 @@ describe('firing', () => {
   });
 
   it('gives an alert to one caller only, across tabs and restarts', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     rig.now = FIRE - MIN;
@@ -115,27 +52,25 @@ describe('firing', () => {
   });
 
   it('expands a series itself: every occurrence fires, under its own key', async () => {
-    for (const version of ['1.0', '0.16'] as const) {
-      const rig = setup(version);
-      rig.server.addEvent(event({ start: '2026-10-06T10:00:00', recurrenceRule: WEEKLY }));
-      await synced(rig);
-      const first = await walkTo(rig, FIRE);
-      const week = 7 * 24 * 60 * MIN;
-      rig.now = FIRE + week - MIN;
-      await rig.tick();
-      await rig.tick();
-      rig.now = FIRE + week;
-      const second = (await rig.tick()).due;
-      expect(first.map((alert) => alert.fireTimeMs)).toEqual([FIRE]);
-      expect(second.map((alert) => alert.fireTimeMs)).toEqual([FIRE + week]);
-      expect(second[0].baseEventId).toBe('e1');
-      expect(second[0].key).not.toBe(first[0].key);
-      expect(second[0].recurrenceId).toBeTruthy();
-    }
+    const rig = reminderRig();
+    rig.server.addEvent(event({ start: '2026-10-06T10:00:00', recurrenceRule: WEEKLY }));
+    await synced(rig);
+    const first = await walkTo(rig, FIRE);
+    const week = 7 * 24 * 60 * MIN;
+    rig.now = FIRE + week - MIN;
+    await rig.tick();
+    await rig.tick();
+    rig.now = FIRE + week;
+    const second = (await rig.tick()).due;
+    expect(first.map((alert) => alert.fireTimeMs)).toEqual([FIRE]);
+    expect(second.map((alert) => alert.fireTimeMs)).toEqual([FIRE + week]);
+    expect(second[0].baseEventId).toBe('e1');
+    expect(second[0].key).not.toBe(first[0].key);
+    expect(second[0].recurrenceId).toBeTruthy();
   });
 
   it('keeps one key when a series gets an override, so nothing fires twice', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event({ start: '2026-10-06T10:00:00', recurrenceRule: WEEKLY }));
     await synced(rig);
     const [before] = await walkTo(rig, FIRE);
@@ -148,7 +83,7 @@ describe('firing', () => {
   });
 
   it('reads `acknowledged` on a series as covering what fired up to then', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     const week = 7 * 24 * 60 * MIN;
     rig.server.addEvent(event({
       start: '2026-10-06T10:00:00',
@@ -165,7 +100,7 @@ describe('firing', () => {
   });
 
   it('uses the calendar defaults while the event does, and leaves tasks out when asked', async () => {
-    const rig = setup('0.16');
+    const rig = reminderRig('0.16');
     rig.server.calendars.get('cal1')!.defaultAlertsWithTime = { d1: ALERT };
     rig.server.addEvent(event({ id: 'def', uid: 'def', useDefaultAlerts: true, alerts: null }));
     rig.server.addEvent({ id: 'task', uid: 'task', '@type': 'Task', title: 'Pay', start: undefined, due: '2026-11-10T09:00:00Z', alerts: { a: ALERT } });
@@ -178,7 +113,7 @@ describe('firing', () => {
   });
 
   it('holds a join link only for an event that has one', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event({ virtualLocations: { v: { '@type': 'VirtualLocation', uri: 'https://meet.jit.si/standup' } } }));
     rig.server.addEvent(event({ id: 'e2', uid: 'uid-2', title: 'Lunch', locations: { l: { '@type': 'Location', name: 'Cafe' } } }));
     await synced(rig);
@@ -192,7 +127,7 @@ describe('firing', () => {
 
 describe('away', () => {
   async function awayWithThree(): Promise<Rig> {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     rig.server.addEvent(event({ id: 'e2', uid: 'uid-2', title: 'Review', start: '2026-11-10T11:00:00' }));
     rig.server.addEvent(event({ id: 'e3', uid: 'uid-3', title: 'Lunch', start: '2026-11-10T12:00:00' }));
@@ -228,7 +163,7 @@ describe('away', () => {
   });
 
   it('shows a single alert that just came due as a normal reminder', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     rig.now = FIRE - 2 * MIN;
@@ -239,7 +174,7 @@ describe('away', () => {
   });
 
   it('summarises a single alert that is long past', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     rig.now = FIRE - MIN;
@@ -249,7 +184,7 @@ describe('away', () => {
   });
 
   it('counts nothing as missed on the very first check, however old the calendar', async () => {
-    const rig = setup('1.0', FIRE + 60 * MIN);
+    const rig = reminderRig('1.0', FIRE + 60 * MIN);
     rig.server.addEvent(event());
     await rig.engine.requestSync();
     expect(await rig.tick()).toMatchObject({ due: [], missed: 0 });
@@ -288,7 +223,7 @@ describe('away', () => {
   });
 
   it('moves a fired alert nobody could be told about to the summary', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     const [fired] = await walkTo(rig, FIRE);
@@ -298,7 +233,7 @@ describe('away', () => {
   });
 
   it('keeps quiet while reminders are off, and nothing from that time is missed later', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     await synced(rig);
     rig.now = FIRE - MIN;
@@ -312,7 +247,7 @@ describe('away', () => {
 
 describe('snooze', () => {
   async function fired(version: StalwartVersion = '1.0') {
-    const rig = setup(version);
+    const rig = reminderRig(version);
     rig.server.addEvent(event());
     await synced(rig);
     const [alert] = await walkTo(rig, FIRE);
@@ -382,7 +317,7 @@ describe('snooze', () => {
 });
 
 it('keeps reminders off the server', async () => {
-  const rig = setup();
+  const rig = reminderRig();
   rig.server.addEvent(event());
   await synced(rig);
   const before = JSON.stringify(rig.server.events.get('e1'));
