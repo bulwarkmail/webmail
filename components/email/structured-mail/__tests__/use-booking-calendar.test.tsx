@@ -2,8 +2,8 @@ import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar, CalendarEvent, Email } from '@/lib/jmap/types';
-import { loadAirportZones, readStructuredMail, resolveCards, type Booking, type StructuredCard } from '@/lib/structured-mail';
-import { bookingToEvents } from '@/lib/structured-mail/calendar';
+import { loadAirportZones, readStructuredMailDetailed, resolveCards, type Booking, type StructuredCard } from '@/lib/structured-mail';
+import { bookingEventSlots } from '@/lib/structured-mail/calendar';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -13,6 +13,10 @@ import { useBookingCalendar } from '../use-booking-calendar';
 const ctx = 'http://schema.org';
 const NOW = new Date('2026-11-01T12:00:00Z');
 const EMAIL = { from: [{ email: 'booking@mail.lufthansa.com' }], subject: 'Your booking QX7K2M' } as unknown as Email;
+
+/** The events of a booking's live legs. */
+const bookingToEvents = (...args: Parameters<typeof bookingEventSlots>) =>
+  bookingEventSlots(...args).filter((slot) => !slot.cancelled && slot.event).map((slot) => slot.event as Partial<CalendarEvent>);
 
 function leg(number: string, dep: [string, string], arr: [string, string], status?: string) {
   return {
@@ -34,7 +38,7 @@ const OUT_CANCELLED = leg('400', ['FRA', '2026-12-01T10:15:00+01:00'], ['JFK', '
 
 async function bookingFrom(items: unknown[], mailDate = '2026-10-30T10:00:00Z'): Promise<Booking> {
   const html = `<html><head>${items.map((i) => `<script type="application/ld+json">${JSON.stringify(i)}</script>`).join('')}</head></html>`;
-  const cards = resolveCards(readStructuredMail(html, { mailDate: new Date(mailDate) }), await loadAirportZones());
+  const cards = resolveCards(readStructuredMailDetailed(html, { mailDate: new Date(mailDate) }).cards, await loadAirportZones());
   expect(cards).toHaveLength(1);
   return cards[0] as Booking;
 }

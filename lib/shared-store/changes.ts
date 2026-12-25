@@ -172,19 +172,13 @@ export function startChangePoller(intervalMs = POLL_INTERVAL_MS): void {
   g.poller.unref();
 }
 
-export function stopChangePoller(): void {
-  const g = globals();
-  if (g.poller) clearInterval(g.poller);
-  g.poller = undefined;
-}
-
 export function storeLostItsData(): boolean {
   return globals().storeLost;
 }
 
 /** Forget listeners and epochs (tests). */
 export function resetChangesForTests(): void {
-  stopChangePoller();
+  clearInterval(globals().poller);
   const g = globalThis as typeof globalThis & { [KEY]?: ChangeGlobals };
   delete g[KEY];
 }

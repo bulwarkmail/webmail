@@ -106,17 +106,14 @@ function instantOf(m: Moment, offset: number): number | undefined {
 /**
  * Whether a timed moment's place keeps a different clock than the reader
  * at that instant, so the card marks the time as local to the place.
- * `readerOffsetAt` gives the reader's offset (minutes east of UTC) at an
- * instant; by default the offset of `readerZone`.
  */
-export function isOtherZone(m: Moment, readerZone: string, readerOffsetAt?: (utcMs: number) => number): boolean {
+export function isOtherZone(m: Moment, readerZone: string): boolean {
   const offset = momentOffsetMinutes(m);
   if (offset === undefined) return false;
   const instant = instantOf(m, offset);
   if (instant === undefined) return false;
   try {
-    const reader = readerOffsetAt ? readerOffsetAt(instant) : zoneOffsetAt(readerZone, instant);
-    return reader !== offset;
+    return zoneOffsetAt(readerZone, instant) !== offset;
   } catch {
     return false;
   }

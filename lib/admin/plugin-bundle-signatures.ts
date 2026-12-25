@@ -16,7 +16,7 @@
 
 import { createHash } from 'node:crypto';
 import { deleteDocIfThere, pluginDocs } from './extension-store';
-import { isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError } from '@/lib/shared-store';
 import { getCachedBundle } from './bundle-cache';
 import { EXTENSION_ID_RE } from './extension-id';
 import { ALG_ED25519, ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
@@ -124,7 +124,7 @@ export async function signForInstall(plugin: SignedPlugin, code: string): Promis
     return { ed25519: await signBytes(code), hybrid: await signStatementHybrid(statementFor(plugin, code), 'install') };
   } catch (err) {
     const detail = errorMessage(err);
-    if (isStoreUnavailable(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
+    if (isStoreUnavailableError(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
     throw new PluginSigningError(`The plugin was not installed, because it could not be signed: ${detail}`, { cause: err });
   }
 }
@@ -145,7 +145,7 @@ async function readDoc(doc: string): Promise<string | null> {
     const stored = await pluginDocs().get(doc);
     return stored ? stored.data.toString('utf-8') : null;
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return null;
   }
 }
@@ -197,7 +197,7 @@ async function ed25519Verifies(code: string, signature: string): Promise<boolean
   try {
     return await (await signing()).verifyBytes(code, signature);
   } catch (err) {
-    if (isStoreUnavailable(err)) throw err;
+    if (isStoreUnavailableError(err)) throw err;
     return false;
   }
 }

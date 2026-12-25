@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { isHandoffCodeChallenge, reserveHandoffCreate, stashHandoff } from '@/lib/auth/handoff-store';
+import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
+import { reserveHandoffCreate, stashHandoff } from '@/lib/auth/handoff-store';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     const challenge = body?.code_challenge;
     const state = typeof body?.state === 'string' ? body.state : '';
     if (
-      !isHandoffCodeChallenge(challenge)
+      !isMobileCodeChallenge(challenge)
       || state.length > 512
       || !boundedString(body?.server_url, 2048)
       || !boundedString(body?.username, 512)

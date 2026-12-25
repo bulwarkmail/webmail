@@ -49,10 +49,7 @@ const APP_FRAME_ORIGIN_RE =
 export function isValidAppFrameOrigin(origin: unknown): origin is string {
   if (typeof origin !== 'string') return false;
   if (origin.length === 0 || origin.length > 255) return false;
-  if (!APP_FRAME_ORIGIN_RE.test(origin)) return false;
-  // Final safeguard against anything that could break out of the directive.
-  if (/[\s'"`;,()]/.test(origin)) return false;
-  return true;
+  return APP_FRAME_ORIGIN_RE.test(origin);
 }
 
 /**

@@ -533,15 +533,7 @@ function sealPlainTokens(): void {
  * Persists a refresh token for an account slot. `persistent` (remember me)
  * survives browser restarts; otherwise the token lives with the tab.
  */
-export function saveLiteRefreshToken(
-  slot: number,
-  entry: StoredRefreshToken,
-  persistent: boolean,
-): void {
-  void storeRefreshToken(slot, entry, persistent);
-}
-
-function storeRefreshToken(slot: number, entry: StoredRefreshToken, persistent: boolean): Promise<void> {
+export function saveLiteRefreshToken(slot: number, entry: StoredRefreshToken, persistent: boolean): Promise<void> {
   const value = { ...entry, serverUrl: withoutTrailingSlashes(entry.serverUrl) };
   const { refreshToken, ...fields } = value;
   return storeSealed(REFRESH_KEY_PREFIX, heldRefresh, slot, value, refreshToken, fields, persistent);
@@ -566,7 +558,7 @@ export function readLiteRefreshToken(slot: number): StoredRefreshToken | null {
       ...(tokenEndpoint !== undefined ? { tokenEndpoint } : {}),
       ...(revocationEndpoint !== undefined ? { revocationEndpoint } : {}),
     };
-    void storeRefreshToken(slot, entry, persistent);
+    void saveLiteRefreshToken(slot, entry, persistent);
     return heldRefresh.get(slot)?.value ?? entry;
   }
   if (!isSealedRecord(record) || !holds(held, record)) return null;
@@ -716,12 +708,6 @@ async function adoptStoredAccessToken(slot: number): Promise<{ accessToken: stri
   return usableAccessToken(value);
 }
 
-/** A Basic session as stored: its password or token sealed, or plain where this browser can't seal. */
-interface SealedBasicSession {
-  id: string;
-  sealed: string | null;
-}
-
 function hasPlainCredential(entry: Partial<StoredBasicSession>): entry is StoredBasicSession {
   return typeof entry.password === 'string' || typeof entry.token === 'string';
 }
@@ -744,13 +730,13 @@ export async function saveLiteBasicSession(slot: number, entry: StoredBasicSessi
     return;
   }
   const sealed = await seal(JSON.stringify(token !== undefined ? { token } : { password }));
-  if (readJson<Partial<SealedBasicSession>>(store, key)?.id !== id) return;
+  if (readJson<Partial<SealedRecord>>(store, key)?.id !== id) return;
   // Without a seal the tab keeps it plain: the next reload has nothing else to sign in with.
   writeJson(store, key, sealed ? { ...fields, id, sealed } : plain);
 }
 
 export async function readLiteBasicSession(slot: number): Promise<StoredBasicSession | null> {
-  const stored = () => readJson<Partial<StoredBasicSession> & Partial<SealedBasicSession>>(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
+  const stored = () => readJson<Partial<StoredBasicSession> & Partial<SealedRecord>>(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
   let entry = stored();
   // Still being sealed: a little while, as for the tokens.
   for (let attempt = 0; entry?.id && entry.sealed === null && attempt < SEAL_WAIT_ATTEMPTS; attempt++) {
@@ -880,7 +866,7 @@ export async function replaceLiteRefreshToken(
   revoke: boolean,
 ): Promise<void> {
   const previous = takeLiteRefreshToken(slot);
-  const stored = storeRefreshToken(slot, entry, persistent);
+  const stored = saveLiteRefreshToken(slot, entry, persistent);
   const [replaced] = await Promise.all([previous, stored]);
   return retireRefreshToken(replaced, revoke, entry.refreshToken);
 }
@@ -1035,10 +1021,9 @@ export async function liteTokenLogin(params: {
   password: string;
   totp?: string;
   redirectUri: string;
-  clientId?: string;
 }): Promise<LiteTokens> {
   const base = withoutTrailingSlashes(params.serverUrl);
-  const explicitClientId = params.clientId || getLiteInjectedClientId();
+  const explicitClientId = getLiteInjectedClientId();
   const registered = explicitClientId ? undefined : registeredClients.get(base);
   let client: LiteLoginClient = registered
     ? { clientId: registered, redirectUri: STALWART_LOOPBACK_REDIRECT_URI }
@@ -1137,7 +1122,7 @@ export async function liteExchangeAuthorizationCode(params: {
  * throws `refresh_rejected`; a network failure or 5xx propagates untouched so
  * callers treat it as an outage, not a sign-out.
  */
-export async function liteRefreshTokens(slot: number, clientIdOverride?: string): Promise<LiteTokens> {
+export async function liteRefreshTokens(slot: number): Promise<LiteTokens> {
   const stored = await loadLiteRefreshToken(slot);
   if (!stored) throw new LiteLoginError('refresh_rejected', 401, 'no refresh token');
   // A reload starts with no access token in memory, and another tab may have
@@ -1145,7 +1130,7 @@ export async function liteRefreshTokens(slot: number, clientIdOverride?: string)
   // renewal, which a provider can refuse this soon (#552).
   const adopted = await adoptStoredAccessToken(slot);
   if (adopted) return { accessToken: adopted.accessToken, expiresIn: adopted.expiresIn, refreshToken: stored.refreshToken };
-  const clientId = clientIdOverride || stored.clientId || getLiteClientId();
+  const clientId = stored.clientId || getLiteClientId();
 
   const response = await fetch(stored.tokenEndpoint || `${stored.serverUrl}/auth/token`, {
     method: 'POST',
@@ -1174,7 +1159,7 @@ export async function liteRefreshTokens(slot: number, clientIdOverride?: string)
   const expiresIn = tokens.expires_in || 3600;
   const writes = [storeAccessToken(slot, tokens.access_token, expiresIn, persistent)];
   if (tokens.refresh_token && tokens.refresh_token !== stored.refreshToken) {
-    writes.push(storeRefreshToken(slot, { ...stored, refreshToken: tokens.refresh_token }, persistent));
+    writes.push(saveLiteRefreshToken(slot, { ...stored, refreshToken: tokens.refresh_token }, persistent));
   }
   // Stored before the renewal lock is let go, so the next tab finds the new tokens.
   await Promise.all(writes);

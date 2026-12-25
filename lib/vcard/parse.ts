@@ -2,7 +2,7 @@ import type { ContactCard, NameComponent, ContactOnlineService } from "@/lib/jma
 import { nextValueKey } from "@/lib/contacts/value-list";
 import { generateUUID } from "@/lib/uuid";
 import {
-  decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, joinQpSoftBreaks,
+  decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, hasUriScheme, joinQpSoftBreaks,
   parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, splitValue, stripUriScheme, unfoldLines,
 } from "./syntax";
 import {
@@ -139,7 +139,7 @@ function addOnlineService(
   if (!key) return;
   const svc: ContactOnlineService = { uri, service, pref, contexts: typeToContext(params.TYPE) };
   // A bare handle is not a URI; RFC 9553 keeps those in `user`.
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(uri)) svc.user = uri;
+  if (!hasUriScheme(uri)) svc.user = uri;
   if (params["X-ABLABEL"]) svc.label = params["X-ABLABEL"];
   card.onlineServices[key] = svc;
 }
@@ -540,10 +540,6 @@ const RELATION_PROPERTIES: Record<string, PropertyHandler> = {
   "X-ASSISTANT": ({ card }, { propName, val }) => addRelation(card, val, relationFromLabel(propName.substring(2))),
 };
 
-// Silently swallow purely structural / sync metadata properties so
-// they don't appear in any catch-all default.
-const ignore: PropertyHandler = () => {};
-
 const CARD_PROPERTIES: Record<string, PropertyHandler> = {
   UID: ({ card }, { val }) => { card.uid = val; },
   KIND: ({ card }, { val }) => {
@@ -593,10 +589,6 @@ const CARD_PROPERTIES: Record<string, PropertyHandler> = {
       addRelation(card, value, androidRelation(parts[2]));
     }
   },
-  VERSION: ignore,
-  XML: ignore,
-  CLIENTPIDMAP: ignore,
-  "X-ABLABEL": ignore,
 };
 
 // Property names are upper case, so none can be taken for a key that every

@@ -18,7 +18,6 @@ import { desktopHandoffTarget, isMobileCodeChallenge, mobileHandoffTarget } from
 import { desktopHandoffEnabled } from '@/lib/auth/desktop-handoff-server';
 import { holdWebAppSignIn, newWebAppState, reserveWebAppStart } from '@/lib/auth/web-app-handoff';
 import { loginClientAddress } from '@/lib/auth/client-address';
-import { isHandoffCodeChallenge } from '@/lib/auth/handoff-store';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { writeSsoPending } from '@/lib/auth/sso-pending';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -114,7 +113,7 @@ export async function POST(request: NextRequest) {
     }
 
     const webAppChallenge = rawWebAppCodeChallenge != null && rawWebAppCodeChallenge !== '' ? rawWebAppCodeChallenge : null;
-    if (webAppChallenge !== null && (!isHandoffCodeChallenge(webAppChallenge) || mobileRedirectUri || mobileState || isReauth)) {
+    if (webAppChallenge !== null && (!isMobileCodeChallenge(webAppChallenge) || mobileRedirectUri || mobileState || isReauth)) {
       return NextResponse.json({ error: 'Invalid web_app_code_challenge' }, { status: 400 });
     }
     if (webAppChallenge !== null && !(await reserveWebAppStart(loginClientAddress(request)))) {

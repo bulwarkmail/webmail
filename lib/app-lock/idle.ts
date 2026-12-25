@@ -30,7 +30,6 @@ export function noteActivity(now = Date.now()): void {
 export interface IdleWatchOptions {
   timeoutMs: () => number;
   onIdle: () => void;
-  now?: () => number;
 }
 
 /**
@@ -38,8 +37,7 @@ export interface IdleWatchOptions {
  * than counts: coming back to the machine must not undo the timeout. Returns the stop.
  */
 export function watchIdle(options: IdleWatchOptions): () => void {
-  const now = options.now ?? Date.now;
-  let last = now();
+  let last = Date.now();
   noteActivity(last);
   let written = last;
   let stopped = false;
@@ -51,10 +49,10 @@ export function watchIdle(options: IdleWatchOptions): () => void {
     options.onIdle();
   };
   const check = () => {
-    if (expired(now())) fire();
+    if (expired(Date.now())) fire();
   };
   const onUse = () => {
-    const at = now();
+    const at = Date.now();
     if (expired(at)) {
       fire();
       return;

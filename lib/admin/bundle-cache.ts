@@ -56,15 +56,3 @@ export function cacheBundle(hash: string, code: string, signature?: string | nul
     s.bytes -= entry.bytes;
   }
 }
-
-/** How much the cache holds (tests). */
-export function bundleCacheSize(): { entries: number; bytes: number } {
-  const s = state();
-  return { entries: s.entries.size, bytes: s.bytes };
-}
-
-export function clearBundleCache(): void {
-  const s = state();
-  s.entries.clear();
-  s.bytes = 0;
-}

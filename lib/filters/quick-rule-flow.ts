@@ -138,12 +138,8 @@ async function planSafely(target: QuickRuleTarget, rule: FilterRule, sourceMailb
 }
 
 /**
- * Carry out a plan through the store's batch actions, so the list and its
- * counters update as they do for a manual move. Keyword and copy steps have
- * no batch action; they go to the server directly and patch loaded rows.
- */
-/**
- * Carry out the plan's steps in order. Returns false when a plugin stopped a
+ * Carry out the plan's steps in order, through the store's batch actions, so
+ * the list and its counters update as for a manual move. Returns false when a plugin stopped a
  * step (it tells the user why); the steps after it don't run.
  */
 export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Promise<boolean> {

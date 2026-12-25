@@ -68,7 +68,6 @@ export class DemoJMAPClient implements IJMAPClient {
   private readonly domains;
   private readonly data: DemoData;
   private readonly profile: DemoProfile;
-  private connectionCallback: ((connected: boolean) => void) | null = null;
   private stateChangeCallback: ((change: StateChange) => void) | null = null;
   private lastStates: AccountStates = {};
   private incomingTimer: ReturnType<typeof setInterval> | null = null;
@@ -129,7 +128,6 @@ export class DemoJMAPClient implements IJMAPClient {
 
   disconnect(): void {
     this.stopIncomingEmailTimer();
-    this.connectionCallback = null;
     this.stateChangeCallback = null;
   }
 
@@ -276,7 +274,7 @@ export class DemoJMAPClient implements IJMAPClient {
   closePushNotifications(): void { /* no-op in demo */ }
   // Demo changes arrive through the state-change callback, not a live stream.
   hasSSEStream(): boolean { return false; }
-  onConnectionChange(callback: (connected: boolean) => void): void { this.connectionCallback = callback; }
+  onConnectionChange(): void { /* no-op in demo */ }
   onRateLimit(): void { /* no-op in demo */ }
   isRateLimited(): boolean { return false; }
   getRateLimitRemainingMs(): number { return 0; }

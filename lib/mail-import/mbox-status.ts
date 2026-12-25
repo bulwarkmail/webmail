@@ -88,7 +88,7 @@ export function mboxState(headerBlock: string): MboxState {
   return { keywords, expunged };
 }
 
-const STATE_HEADER = /^(status|x-status|x-keywords|x-mozilla-status|x-mozilla-status2|x-mozilla-keys)$/i;
+export const STATE_HEADER = /^(status|x-status|x-keywords|x-mozilla-status|x-mozilla-status2|x-mozilla-keys)$/i;
 /** How far into a message the header block is looked for. */
 const HEADER_LIMIT = 256 * 1024;
 
@@ -116,7 +116,7 @@ export function withoutStateHeaders(parts: Uint8Array[]): Uint8Array[] {
     offset += p.length;
     if (offset > HEADER_LIMIT) break;
   }
-  const headerEnd = end === -1 ? Math.min(offset, parts.reduce((n, p) => n + p.length, 0)) : end;
+  const headerEnd = end === -1 ? offset : end;
   // The header bytes, copied, and the rest as it is.
   const head = new Uint8Array(headerEnd);
   const rest: Uint8Array[] = [];

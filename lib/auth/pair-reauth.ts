@@ -1,5 +1,6 @@
 import type { cookies } from 'next/headers';
 import { encryptPayload, decryptPayload } from '@/lib/auth/crypto';
+import { loggableError } from '@/lib/oauth/answer-summary';
 import { getCookieOptions } from '@/lib/oauth/cookie-config';
 import { discardGrant } from '@/lib/auth/pairing-store';
 import { logger } from '@/lib/logger';
@@ -31,7 +32,7 @@ async function discard(grantId: string): Promise<void> {
   try {
     await discardGrant(grantId);
   } catch (error) {
-    logger.warn('Pair: grant not discarded', { error: error instanceof Error ? error.message : 'Unknown error' });
+    logger.warn('Pair: grant not discarded', { error: loggableError(error) });
   }
 }
 

@@ -447,19 +447,6 @@ async function currentKeys(): Promise<SigningKeys> {
   return keys;
 }
 
-// ─── Public API ──────────────────────────────────────────────
-
-/** Returns the public key as a raw 32-byte Uint8Array (Ed25519 standard form). */
-async function getPublicKeyRaw(): Promise<Uint8Array> {
-  return rawPublicKey((await currentKeys()).publicKey);
-}
-
-/** Base64-encoded raw 32-byte public key (for embedding in HTTP responses). */
-export async function getPublicKeyBase64(): Promise<string> {
-  const raw = await getPublicKeyRaw();
-  return Buffer.from(raw).toString('base64');
-}
-
 /** A public key with its algorithm id, raw and base64. */
 export interface PublicKeyEntry {
   alg: typeof ALG_MLDSA65_ED25519;

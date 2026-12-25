@@ -12,7 +12,7 @@
  * it rang and snoozed can still be missed.
  */
 
-const STORAGE_KEY = 'calendar-alert-claims';
+export const CLAIMS_STORAGE_KEY = 'calendar-alert-claims';
 const LOCK = 'bulwark-calendar-alert-claim';
 const KEEP_MS = 24 * 60 * 60 * 1000;
 const STORE_PREFIX = 'store:';
@@ -25,7 +25,7 @@ export function claimKey(account: string | null | undefined, uid: string, alertI
 
 function readClaims(): Record<string, number> {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as unknown;
+    const parsed = JSON.parse(localStorage.getItem(CLAIMS_STORAGE_KEY) ?? '{}') as unknown;
     return parsed && typeof parsed === 'object' ? parsed as Record<string, number> : {};
   } catch {
     return {};
@@ -37,7 +37,7 @@ function writeClaim(claims: Record<string, number>, key: string, fireTimeMs: num
   const kept = Object.fromEntries(Object.entries(claims).filter(([, fire]) => now - fire < KEEP_MS));
   kept[key] = fireTimeMs;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+    localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(kept));
   } catch {
     // Without storage each tab is on its own, as it always was.
   }
@@ -86,10 +86,8 @@ export function claimAlert(key: string, fireTimeMs: number, won: () => void): vo
 /** A sign-out: the next person starts with a clean slate. */
 export function clearClaims(): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(CLAIMS_STORAGE_KEY);
   } catch {
     // Nothing was kept, then.
   }
 }
-
-export const CLAIMS_STORAGE_KEY = STORAGE_KEY;

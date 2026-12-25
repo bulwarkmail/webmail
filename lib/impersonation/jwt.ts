@@ -172,18 +172,10 @@ class ReplayCache {
   }
 
   private prune(now: number): void {
+    // Every entry: exp isn't strictly monotonic with insertion, so there is no early break.
     for (const [jti, exp] of this.entries) {
-      if (exp + CLOCK_SKEW_SEC < now) {
-        this.entries.delete(jti);
-      } else {
-        // Insertion order means later entries are no older than this one - but
-        // exp isn't strictly monotonic with insertion, so we can't break here.
-      }
+      if (exp + CLOCK_SKEW_SEC < now) this.entries.delete(jti);
     }
-  }
-
-  get size(): number {
-    return this.entries.size;
   }
 
   clear(): void {

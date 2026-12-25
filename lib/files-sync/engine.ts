@@ -312,10 +312,6 @@ export class FilesSyncEngine {
     this.now = options.now ?? Date.now;
   }
 
-  get controls(): FilesControls {
-    return this.options.controls;
-  }
-
   start(): void {
     const { controls } = this.options;
     this.unsubscribe.push(controls.onChange((event) => {
@@ -389,10 +385,6 @@ export class FilesSyncEngine {
     let total = 0;
     for (const node of entry.tree.nodes.values()) if (node.kind === 'file') total += node.size;
     return total;
-  }
-
-  hasAccount(account: string): boolean {
-    return this.accounts.has(account);
   }
 
   /** A push said FileNode changed in this account. */
@@ -498,10 +490,6 @@ export class FilesSyncEngine {
       runner.request(0);
     }
     this.update();
-  }
-
-  root(rootId: string): RootSync | null {
-    return this.runners.get(rootId)?.sync ?? null;
   }
 
   /** Runs a pass of a root (all of them without an id) now. */

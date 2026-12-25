@@ -8,13 +8,9 @@ import type { Email, EmailAddress } from '@/lib/jmap/types';
  */
 export const DEMO_EML_BLOB_PREFIX = 'demo-eml-';
 
-export function demoEmlBlobId(emailId: string): string {
-  return `${DEMO_EML_BLOB_PREFIX}${emailId}`;
-}
-
 /** Gives a demo message a raw-message blob (see demo-eml.ts) unless it has one. */
 export function withEmlBlob(email: Email): Email {
-  if (!email.blobId) email.blobId = demoEmlBlobId(email.id);
+  if (!email.blobId) email.blobId = `${DEMO_EML_BLOB_PREFIX}${email.id}`;
   return email;
 }
 

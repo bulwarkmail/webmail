@@ -34,7 +34,7 @@ vi.mock('@/lib/telemetry/endpoint-guard', async (importOriginal) => {
 
 import { POST } from '@/app/api/admin/telemetry/route';
 import { DEFAULT_ENDPOINT, buildPayload, effectiveErrorsConsent, loadState, saveState } from '@/lib/telemetry';
-import { resetInstantErrorsForTests, sendInstantErrors } from '@/lib/telemetry/instant-errors';
+import { sendInstantErrors, stopInstantErrors } from '@/lib/telemetry/instant-errors';
 import { resetAggregateForTests, utcDay } from '@/lib/error-reporting/aggregate';
 
 let dir: string;
@@ -86,13 +86,13 @@ beforeEach(async () => {
   sent.mockClear();
   sent.mockImplementation(async () => new Response('{"ok":true}'));
   resetAggregateForTests();
-  resetInstantErrorsForTests();
+  await stopInstantErrors();
   await saveState({ ...(await loadState()), consent: 'on', endpoint: DEFAULT_ENDPOINT, errorsConsent: 'instant' });
   storeCounts({ aaaa000011112222: entry(1) });
 });
-afterEach(() => {
+afterEach(async () => {
   resetAggregateForTests();
-  resetInstantErrorsForTests();
+  await stopInstantErrors();
 });
 
 describe('instant error counts', () => {

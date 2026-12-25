@@ -64,7 +64,6 @@ vi.mock('@/lib/admin/config-manager', () => ({
 
 import { POST } from '@/app/api/fetch-ical/route';
 import { companyFeedCache } from '@/lib/admin/company-feed-cache';
-import { clearServerPolicySubjects } from '@/lib/admin/server-policy-subject';
 
 type RouteResponse = { status: number; body: unknown };
 const post = async (body: unknown) => (await POST({ method: 'POST', headers: new Headers(), json: async () => body } as never)) as unknown as RouteResponse;
@@ -80,7 +79,7 @@ beforeEach(() => {
   session.types = { team: 'group', bob: 'individual' };
   guardedFetch.mockReset();
   companyFeedCache.clear();
-  clearServerPolicySubjects();
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.serverPolicySubjects')];
 });
 afterEach(() => vi.useRealTimers());
 

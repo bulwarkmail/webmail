@@ -5,7 +5,7 @@ import { getPluginConfig, setPluginConfig, deletePluginConfigKey } from '@/lib/a
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { SECRET_MASK, adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -144,7 +144,7 @@ export const PUT = noStore(async function PUT(
     await auditLog('plugin.config', { id, setting: body.key }, getClientIP(request));
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
@@ -181,7 +181,7 @@ export const DELETE = noStore(async function DELETE(
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

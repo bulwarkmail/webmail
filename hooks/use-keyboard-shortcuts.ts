@@ -346,7 +346,4 @@ export function useKeyboardShortcuts({
   return { getAdjacentEmailIndex };
 }
 
-// The help modal's rows live per app in lib/keyboard-shortcuts; Mail's are
-// re-exported here under their old names.
 export type { ShortcutEntry } from "@/lib/keyboard-shortcuts";
-export { MAIL_SHORTCUTS as KEYBOARD_SHORTCUTS } from "@/lib/keyboard-shortcuts";

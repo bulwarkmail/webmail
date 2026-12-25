@@ -25,7 +25,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 
-import { loadAirportZones, readStructuredMail, resolveCards, type StructuredCard } from '@/lib/structured-mail';
+import { loadAirportZones, readStructuredMailDetailed, resolveCards, type StructuredCard } from '@/lib/structured-mail';
 import { useSettingsStore } from '@/stores/settings-store';
 import { loadTopLevelDomains, namesOtherDomain } from '../card-parts';
 import { StructuredMailCards } from '../structured-mail-cards';
@@ -45,7 +45,7 @@ const PHINTHU = cp(0x0e3a);
 const CTX = 'http://schema.org';
 const page = (...items: unknown[]) => `<html><head>${items.map((item) => `<script type="application/ld+json">${JSON.stringify(item)}</script>`).join('')}</head><body><p>Hello</p></body></html>`;
 async function cardsOf(...items: unknown[]): Promise<StructuredCard[]> {
-  return resolveCards(readStructuredMail(page(...items), { mailDate: new Date('2026-11-01T09:00:00Z') }), await loadAirportZones());
+  return resolveCards(readStructuredMailDetailed(page(...items), { mailDate: new Date('2026-11-01T09:00:00Z') }).cards, await loadAirportZones());
 }
 const show = (cards: StructuredCard[], from = 'orders@shop.example') =>
   render(<StructuredMailCards cards={cards} email={{ id: 'm1', from: [{ email: from }] }} allowRemoteImages={false} />);

@@ -244,7 +244,7 @@ describe('policy saves with a shared store', () => {
 
     // The same after a restart.
     await adminConfigDocs().put('policy.json', '{ not json');
-    await configManager.reload();
+    await configManager.load();
     const again = await load();
     expect((await save(again.policy, again.etag)).status).toBe(200);
   });
@@ -296,7 +296,7 @@ describe('policy saves with a shared store', () => {
 
   it('answers a page that loaded before any policy was saved with 409 once one is', async () => {
     await adminConfigDocs().delete('policy.json');
-    await configManager.reload();
+    await configManager.load();
     const page = await load();
     expect(page.etag).toBe('"default"');
     await otherReplicaSaves('policy.json', { features: { calendarEnabled: false } }, false);

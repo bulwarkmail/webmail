@@ -450,7 +450,6 @@ describe('boot script: pages that lead elsewhere', () => {
   ])('%s draws %s', (path, surface, pane) => {
     boot(path);
     expect(attr('surface')).toBe(surface);
-    expect(attr('via')).toBe('connector');
     expect(attr('pane')).toBe(pane);
   });
 
@@ -473,10 +472,8 @@ describe('boot script: pages that lead elsewhere', () => {
   it('draws mail behind mailto and the calendar behind webcal', () => {
     boot('/protocol/mailto?url=mailto%3Aa%40b.c');
     expect(attr('surface')).toBe('mail');
-    expect(attr('via')).toBe('mailto');
     boot('/protocol/webcal?url=webcal%3A%2F%2Fx');
     expect(attr('surface')).toBe('calendar');
-    expect(attr('via')).toBe('webcal');
   });
 
   it.each([

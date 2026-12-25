@@ -15,7 +15,7 @@ import { keptVersions, listHistory } from '@/lib/admin/extension-history';
 import { grantsAdded, grantsOf } from '@/lib/admin/extension-grants';
 
 import { readThemePackage } from '@/lib/extension-package';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ theme, warnings });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Theme install error', error);
   }
@@ -142,7 +142,7 @@ export async function PATCH(request: NextRequest) {
     await auditLog('theme.update', { id, ...updates }, ip);
     return NextResponse.json({ theme: updated });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Theme update error', error);
   }
@@ -175,7 +175,7 @@ export async function DELETE(request: NextRequest) {
     await auditLog('theme.delete', { id }, ip);
     return NextResponse.json({ success: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Theme delete error', error);
   }

@@ -9,7 +9,7 @@ import {
   type DomainBrandingEntry,
   type BrandingOverrideKey,
 } from '@/lib/admin/domain-branding';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import {
   MAX_BRANDING_FILE_SIZE,
   brandingExtension,
@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ url: servedUrl, filename: safeName });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Branding upload error', error);
   }
@@ -221,7 +221,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Branding delete error', error);
   }

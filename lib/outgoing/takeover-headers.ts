@@ -2,9 +2,7 @@
  * The header fields the composer's own send writes and a plugin's send
  * lacks. A crypto plugin that took the send over (onComposeSend: S/MIME,
  * PGP) builds the MIME itself from the request it is handed, which has no
- * Reply-To, read receipt or priority in it. So a signed or encrypted
- * message went out without the identity's Reply-To, without the read
- * receipt the user asked for and without its priority.
+ * Reply-To, read receipt or priority in it.
  *
  * The host adds them to the top-level header block of what the plugin
  * hands to sendRaw or submitRaw, the way it adds the classification label

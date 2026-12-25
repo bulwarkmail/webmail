@@ -27,7 +27,7 @@ vi.mock('ioredis', () => {
   return { default: FakeRedis };
 });
 
-import { bootState, getStore, setBootState, setStoreForTests, storeUrlRefusal } from '../index';
+import { bootState, getStore, setBootState, setStoreForTests, storeRefusal } from '../index';
 import { bootGateResponse } from '../boot-gate';
 
 // ioredis' own URL reader, the one the store's client runs on the address (not mocked).
@@ -135,7 +135,8 @@ describe('the password is the one ioredis will send', () => {
     'rediss://:made%2Fup%40pass@valkey:6380/0',
   ])('%s', (url) => {
     const sends = parseURL(url).password ?? '';
-    expect({ url, refused: storeUrlRefusal(url) !== null }).toEqual({ url, refused: sends === '' });
+    process.env.REDIS_URL = url;
+    expect({ url, refused: storeRefusal() !== null }).toEqual({ url, refused: sends === '' });
   });
 });
 

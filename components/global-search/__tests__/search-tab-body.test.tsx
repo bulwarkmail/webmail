@@ -38,7 +38,6 @@ vi.mock('@/lib/global-search/providers', () => ({
 }));
 vi.mock('@/lib/global-search/accounts', () => ({
   getSearchAccounts: () => [{ localAccountId: 'login-a', label: 'Work', email: 'a@x', client: {} }],
-  getActiveLocalAccountId: () => 'login-a',
   indexAccounts: (accounts: Array<{ localAccountId: string }>) => new Map(accounts.map((a) => [a.localAccountId, a])),
 }));
 vi.mock('@/lib/global-search/open-hit', () => ({ openHit: vi.fn() }));

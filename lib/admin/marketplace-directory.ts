@@ -22,11 +22,9 @@ export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '';
 export type Channel = 'stable' | 'beta';
 
 export async function getDirectoryUrl(): Promise<string> {
-  await configManager.ensureLoaded();
-  const url = configManager.get<string>('extensionDirectoryUrl') || 'https://extensions.bulwarkmail.org';
   // Defense in depth: the routes ask directoryOff() first and answer 403.
-  if (isBuiltInHost(url) && await isNoThirdPartyTrafficOn()) throw new DirectoryError(DIRECTORY_OFF_MESSAGE, 403);
-  return url;
+  if (await directoryOff()) throw new DirectoryError(DIRECTORY_OFF_MESSAGE, 403);
+  return configManager.get<string>('extensionDirectoryUrl') || 'https://extensions.bulwarkmail.org';
 }
 
 export const DIRECTORY_OFF_MESSAGE =

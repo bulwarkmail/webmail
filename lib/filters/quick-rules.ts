@@ -384,7 +384,7 @@ export function replaceOrInsertRule(rules: FilterRule[], rule: FilterRule): Filt
     : insertRuleAtTop(rules, rule);
 }
 
-function valueList(value: string | string[]): string[] {
+export function valueList(value: string | string[]): string[] {
   return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
 }
 

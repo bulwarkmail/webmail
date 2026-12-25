@@ -22,6 +22,7 @@
  */
 
 import type { ClassificationLabel, OrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { getLuminance } from '@/lib/color-transform';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
 import { escapeRegExp } from '@/lib/escape-regexp';
 
@@ -42,12 +43,8 @@ export function labelMarking(label: Pick<ClassificationLabel, 'marking' | 'name'
 export function textColorOn(bg: string): '#000000' | '#ffffff' {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(bg);
   if (!m) return '#ffffff';
-  const [r, g, b] = [m[1], m[2], m[3]].map((h) => {
-    const c = parseInt(h, 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.179 ? '#000000' : '#ffffff';
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16));
+  return getLuminance(r, g, b) > 0.179 ? '#000000' : '#ffffff';
 }
 
 // RFC 2231 attribute-char: anything but specials, space, controls, *, ' and %.

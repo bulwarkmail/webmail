@@ -32,7 +32,7 @@ const CONTACTS_WAIT_MS = 3000;
  * right after signing in shouldn't ask about every contact, nor hang on a
  * slow address book.
  */
-export async function ensureContactsLoaded(waitMs = CONTACTS_WAIT_MS): Promise<void> {
+async function ensureContactsLoaded(): Promise<void> {
   const contacts = useContactStore.getState();
   if (contacts.contactsLoaded) return;
   const client = useAuthStore.getState().client;
@@ -41,7 +41,7 @@ export async function ensureContactsLoaded(waitMs = CONTACTS_WAIT_MS): Promise<v
   try {
     await Promise.race([
       contacts.fetchContacts(client),
-      new Promise((resolve) => { timer = setTimeout(resolve, waitMs); }),
+      new Promise((resolve) => { timer = setTimeout(resolve, CONTACTS_WAIT_MS); }),
     ]);
   } catch (error) {
     debug.error('Could not load contacts for the external-recipient check:', error);

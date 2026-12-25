@@ -69,13 +69,9 @@ function limiter(): ReportLimiter {
   return (s.limiter ??= new ReportLimiter({ perMinute: 10, perSession: 30, dedupWindowMs: Infinity, storage: sessionStore() }));
 }
 
-function basePath(): string {
-  return getPathPrefix();
-}
-
 function currentRoute(): string | undefined {
   if (typeof location === 'undefined') return undefined;
-  return scrubRoutePath(location.pathname, basePath());
+  return scrubRoutePath(location.pathname, getPathPrefix());
 }
 
 /**
@@ -124,7 +120,7 @@ export function addBreadcrumb(category: Breadcrumb['category'], message: string)
 
 /** A route change: only the scrubbed route is kept. */
 export function recordNavigation(pathname: string): void {
-  addBreadcrumb('navigation', scrubRoutePath(pathname, basePath()));
+  addBreadcrumb('navigation', scrubRoutePath(pathname, getPathPrefix()));
 }
 
 /** A JMAP request: only the method names. */

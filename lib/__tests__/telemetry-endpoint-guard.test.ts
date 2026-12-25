@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isPrivateAddress, parseV6Groups } from '@/lib/security/ip-ranges';
 
 const lookup = vi.fn();
 
@@ -28,7 +29,6 @@ describe('telemetry endpoint guard', () => {
 
   describe('parseV6Groups', () => {
     it('expands compressed and embedded-IPv4 forms', async () => {
-      const { parseV6Groups } = await load();
       expect(parseV6Groups('::')).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
       expect(parseV6Groups('::1')).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
       expect(parseV6Groups('::ffff:127.0.0.1')).toEqual([0, 0, 0, 0, 0, 0xffff, 0x7f00, 1]);
@@ -39,7 +39,6 @@ describe('telemetry endpoint guard', () => {
     });
 
     it('rejects malformed input', async () => {
-      const { parseV6Groups } = await load();
       expect(parseV6Groups('1::2::3')).toBeNull();
       expect(parseV6Groups('1:2:3')).toBeNull();
       expect(parseV6Groups('1:2:3:4:5:6:7:8:9')).toBeNull();
@@ -51,7 +50,6 @@ describe('telemetry endpoint guard', () => {
 
   describe('isPrivateAddress', () => {
     it('keeps the IPv4 coverage', async () => {
-      const { isPrivateAddress } = await load();
       for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0']) {
         expect(isPrivateAddress(ip), ip).toBe(true);
       }
@@ -60,14 +58,12 @@ describe('telemetry endpoint guard', () => {
     });
 
     it('blocks the classic IPv6 special ranges', async () => {
-      const { isPrivateAddress } = await load();
       for (const ip of ['::', '::1', 'fe80::1', 'febf::1', 'fc00::1', 'fd12:3456::1', 'ff02::1', 'ff05::2']) {
         expect(isPrivateAddress(ip), ip).toBe(true);
       }
     });
 
     it('blocks the ranges nobody on the public internet has', async () => {
-      const { isPrivateAddress } = await load();
       for (const ip of [
         'fec0::2', 'feff::1', '::ffff:0:10.0.0.5', '::ffff:0:a00:5', '168.63.129.16', '::ffff:168.63.129.16', '100::1',
         '192.88.99.1',
@@ -79,7 +75,6 @@ describe('telemetry endpoint guard', () => {
     });
 
     it('blocks IPv4-mapped addresses in both dotted and hex spelling', async () => {
-      const { isPrivateAddress } = await load();
       expect(isPrivateAddress('::ffff:127.0.0.1')).toBe(true);
       expect(isPrivateAddress('::ffff:7f00:1')).toBe(true);
       expect(isPrivateAddress('::FFFF:7F00:1')).toBe(true);
@@ -90,14 +85,12 @@ describe('telemetry endpoint guard', () => {
     });
 
     it('blocks deprecated IPv4-compatible addresses by their embedded address', async () => {
-      const { isPrivateAddress } = await load();
       expect(isPrivateAddress('::7f00:1')).toBe(true);
       expect(isPrivateAddress('::127.0.0.1')).toBe(true);
       expect(isPrivateAddress('::5db8:d822')).toBe(false);
     });
 
     it('judges NAT64 addresses by the embedded IPv4 address', async () => {
-      const { isPrivateAddress } = await load();
       expect(isPrivateAddress('64:ff9b::a9fe:a9fe')).toBe(true);      // 169.254.169.254
       expect(isPrivateAddress('64:ff9b::7f00:1')).toBe(true);         // 127.0.0.1
       expect(isPrivateAddress('64:ff9b::169.254.169.254')).toBe(true);
@@ -107,14 +100,12 @@ describe('telemetry endpoint guard', () => {
     });
 
     it('judges 6to4 addresses by the embedded IPv4 address', async () => {
-      const { isPrivateAddress } = await load();
       expect(isPrivateAddress('2002:a9fe:a9fe::1')).toBe(true);
       expect(isPrivateAddress('2002:7f00:1::1')).toBe(true);
       expect(isPrivateAddress('2002:5db8:d822::1')).toBe(false);
     });
 
     it('blocks the Teredo prefix but not other 2001:: space', async () => {
-      const { isPrivateAddress } = await load();
       expect(isPrivateAddress('2001::1')).toBe(true);
       expect(isPrivateAddress('2001:0:1234:5678::1')).toBe(true);
       expect(isPrivateAddress('2001:db8::1')).toBe(false);
@@ -122,7 +113,6 @@ describe('telemetry endpoint guard', () => {
     });
 
     it('does not flag ordinary global unicast', async () => {
-      const { isPrivateAddress } = await load();
       expect(isPrivateAddress('2606:4700::6810:84e5')).toBe(false);
       expect(isPrivateAddress('2a00:1450:4001:80e::200e')).toBe(false);
     });

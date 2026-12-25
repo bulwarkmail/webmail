@@ -105,19 +105,18 @@ describe('sign-in budgets with a shared store', () => {
       const key = 'https://mail.example.org|alice@example.org';
       for (let i = 0; i < 5; i++) {
         const replicaAttempts = await attempts();
-        expect(await replicaAttempts.beginPairStepUp(key, T0 + i)).toBe(true);
+        expect(await replicaAttempts.reservePairStepUp(key, T0 + i)).not.toBeNull();
         await replicaAttempts.settlePairStepUp(key, 'wrong_credential', T0 + i);
       }
       const next = await attempts();
-      expect(await next.isPairStepUpLocked(key, T0 + 10)).toBe(true);
-      expect(await next.beginPairStepUp(key, T0 + 10)).toBe(false);
+      expect(await next.reservePairStepUp(key, T0 + 10)).toBeNull();
 
       // An attempt that said nothing about the password is given back.
       await next.clearPairStepUpFailures(key);
-      expect(await next.beginPairStepUp(key, T0 + 20)).toBe(true);
+      expect(await next.reservePairStepUp(key, T0 + 20)).not.toBeNull();
       await (await attempts()).settlePairStepUp(key, 'other', T0 + 20);
-      for (let i = 0; i < 5; i++) expect(await (await attempts()).beginPairStepUp(key, T0 + 30)).toBe(true);
-      expect(await (await attempts()).beginPairStepUp(key, T0 + 30)).toBe(false);
+      for (let i = 0; i < 5; i++) expect(await (await attempts()).reservePairStepUp(key, T0 + 30)).not.toBeNull();
+      expect(await (await attempts()).reservePairStepUp(key, T0 + 30)).toBeNull();
     });
 
     it('gives an attempt back only to the windows it was counted in', async () => {
@@ -126,10 +125,10 @@ describe('sign-in budgets with a shared store', () => {
       expect(early).not.toBeNull();
       // The 15-minute window has reset; five new attempts fill the next one.
       const later = T0 + 16 * 60 * 1000;
-      for (let i = 0; i < 5; i++) expect(await (await attempts()).beginPairStepUp(key, later)).toBe(true);
+      for (let i = 0; i < 5; i++) expect(await (await attempts()).reservePairStepUp(key, later)).not.toBeNull();
       // The early attempt turns out not to count: the new window keeps its five.
       await (await attempts()).settlePairStepUp(key, 'other', later, early!);
-      expect(await (await attempts()).beginPairStepUp(key, later)).toBe(false);
+      expect(await (await attempts()).reservePairStepUp(key, later)).toBeNull();
     });
 
     it('caps pair step-ups at 20 a day across replicas', async () => {
@@ -137,11 +136,11 @@ describe('sign-in budgets with a shared store', () => {
       let now = T0;
       for (let i = 0; i < 20; i++) {
         if (i > 0 && i % 5 === 0) now += 15 * 60 * 1000;
-        expect(await (await attempts()).beginPairStepUp(key, now)).toBe(true);
+        expect(await (await attempts()).reservePairStepUp(key, now)).not.toBeNull();
       }
       now += 15 * 60 * 1000;
-      expect(await (await attempts()).isPairStepUpLocked(key, now)).toBe(true);
-      expect(await (await attempts()).isPairStepUpLocked(key, T0 + 24 * 60 * 60 * 1000)).toBe(false);
+      expect(await (await attempts()).reservePairStepUp(key, now)).toBeNull();
+      expect(await (await attempts()).reservePairStepUp(key, T0 + 24 * 60 * 60 * 1000)).not.toBeNull();
     });
 
     it('counts hand-off creates and redeems across replicas', async () => {

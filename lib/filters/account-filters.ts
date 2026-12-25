@@ -132,9 +132,7 @@ export async function autoReplyIsOff(
   options?: { background?: boolean },
 ): Promise<boolean> {
   try {
-    const response = options?.background
-      ? await client.getVacationResponse(accountId, { background: true })
-      : await client.getVacationResponse(accountId);
+    const response = await client.getVacationResponse(accountId, options);
     return !response.isEnabled;
   } catch {
     return false;
@@ -286,7 +284,6 @@ export interface FiltersChange {
   scriptId: string;
   /** The content that was uploaded. */
   written: string;
-  rules: FilterRule[];
   previous: {
     /** null when the write created the script. */
     scriptId: string | null;
@@ -319,7 +316,6 @@ export async function updateAccountFilters(
     accountId,
     scriptId: written.scriptId,
     written: written.content,
-    rules,
     previous: {
       scriptId: filters.script?.id ?? null,
       content: filters.content,

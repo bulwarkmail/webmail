@@ -29,8 +29,6 @@ export interface OutgoingHost {
   off: string;
   /** What the mode does instead. */
   inMode: string;
-  /** Also present in Bulwark Lite. */
-  lite: boolean;
 }
 
 export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
@@ -42,7 +40,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Anonymous daily heartbeat, sent only after an admin turned telemetry on; with instant error counts on, also the current day\'s error counts as they change. In the desktop app the user decides: the heartbeat with its usage info switch, and with crash report consent alone the error counts, with no heartbeat.',
     off: 'Off by default. BULWARK_TELEMETRY=off, or System > Usage stats (switch it off or clear the collector URL). The desktop app has no admin page and takes no collector URL: its two switches in Settings, the TelemetryAllowed and CrashReportsAllowed policies, or BULWARK_TELEMETRY=off in its environment, which stops both.',
     inMode: 'Never sent, whatever the telemetry setting says.',
-    lite: false,
   },
   {
     id: 'version-check',
@@ -52,7 +49,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Hourly check for a newer Bulwark release, shown to admins.',
     off: 'BULWARK_UPDATE_CHECK=off, or BULWARK_UPDATE_CHECK_URL= (empty).',
     inMode: 'Not checked; System > Updates says why. Checks resume when the switch goes off.',
-    lite: false,
   },
   {
     id: 'license',
@@ -62,7 +58,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Only with a licence installed: once a day the server hands in its licence, takes a renewed one and reports the number of active users and the running version. Also when an admin activates a licence with a code or sends a support request.',
     off: 'Nothing is sent without a licence. BULWARK_LICENSE_SYNC=off, or System > Licence (switch the daily sync off); the licence is then renewed by uploading the new file.',
     inMode: 'Never contacted. A licence is installed and renewed from its file, and support requests go by email.',
-    lite: false,
   },
   {
     id: 'push-relay',
@@ -72,7 +67,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Built-in Web Push relay that wakes the browser for new mail.',
     off: 'Add your own relays under Users > Features and settings > Push relays and lock the choice.',
     inMode: 'Not offered. Push works only with a relay the admin configured; existing registrations move to it or are removed.',
-    lite: false,
   },
   {
     id: 'extension-directory',
@@ -82,7 +76,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Marketplace browsing, installs and update checks in the admin panel.',
     off: 'EXTENSION_DIRECTORY_URL pointing at a self-hosted directory.',
     inMode: 'Off, unless extensionDirectoryUrl points at another host.',
-    lite: false,
   },
   {
     id: 'connector',
@@ -92,7 +85,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Links in the docs and the directory that open this instance; the connector asks this server what it can open.',
     off: 'CONNECTOR_ENABLED=false.',
     inMode: 'The capabilities endpoint the connector asks answers 404.',
-    lite: false,
   },
   {
     id: 'favicons',
@@ -102,7 +94,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Sender icons next to messages, fetched by /api/favicon.',
     off: 'Users can turn sender icons off in Settings > Message list.',
     inMode: 'Avatars show initials; /api/favicon answers 403 before any request.',
-    lite: false,
   },
   {
     id: 'bimi',
@@ -114,7 +105,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Brand logos (BIMI) for messages that pass DMARC, looked up by /api/bimi: TXT records at the sender\'s domain, then the logo, mark certificate and CRL they name.',
     off: 'Users can turn sender icons off in Settings > Message list.',
     inMode: 'Avatars show no brand logos; /api/bimi answers 403 before any lookup.',
-    lite: false,
   },
   {
     id: 'spellcheck-dictionaries',
@@ -124,7 +114,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Desktop app only: a spellcheck dictionary from Google, for a language the OS has no checker for, after the user said yes when the composer asked. The text being written is not sent.',
     off: 'Answer no when the composer asks once. Nothing is fetched until a yes.',
     inMode: 'The composer does not ask, and the app has no address to fetch dictionaries from.',
-    lite: false,
   },
   {
     id: 'maps',
@@ -134,7 +123,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Tapping the address of a calendar event opens Google Maps, the default map service.',
     off: 'Nothing else turns it off; it is a link the user taps. Under Users > Features and settings > Locked settings, Maps for event addresses picks another service, or locks one.',
     inMode: 'The address is plain text with a copy button.',
-    lite: true,
   },
   {
     id: 'maps-openstreetmap',
@@ -144,7 +132,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Tapping the address of a calendar event opens OpenStreetMap, when the user or the organisation chose it.',
     off: 'Nothing else turns it off; it is a link the user taps. Under Users > Features and settings > Locked settings, Maps for event addresses can lock another service.',
     inMode: 'The address is plain text with a copy button.',
-    lite: true,
   },
   {
     id: 'maps-cartes',
@@ -154,7 +141,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Tapping the address of a calendar event opens cartes.app, when the user or the organisation chose it.',
     off: 'Nothing else turns it off; it is a link the user taps. Under Users > Features and settings > Locked settings, Maps for event addresses can lock another service.',
     inMode: 'The address is plain text with a copy button.',
-    lite: true,
   },
   {
     id: 'wkd',
@@ -165,7 +151,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'OpenPGP key lookup (WKD) at the recipient\'s domain, for PGP plugins.',
     off: 'Don\'t install a PGP plugin that looks keys up.',
     inMode: 'The lookup is refused.',
-    lite: false,
   },
   {
     id: 'dev-avatars',
@@ -176,7 +161,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Sample sender and contact photos, only with the built-in mock server (DEV_MOCK_JMAP=true).',
     off: 'Don\'t run the mock server.',
     inMode: 'Not shown.',
-    lite: false,
   },
 ];
 
@@ -298,4 +282,3 @@ export function registeredLiterals(): Map<string, Set<string>> {
 export function registryHostnames(): string[] {
   return OUTGOING_HOSTS.flatMap((entry) => entry.literals ?? [entry.host]).filter((h) => !h.endsWith('.'));
 }
-

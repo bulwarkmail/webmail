@@ -23,7 +23,7 @@ import {
 } from '@/lib/extension-package';
 import { configManager } from '@/lib/admin/config-manager';
 import { checkBundleSignature, parsePostQuantumSetting, requirePostQuantumFromConfig, rootKeysFor } from '@/lib/admin/directory-keys';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { compareVersions } from '@/lib/version-compare';
 import { RELEASE_VERSION } from '@/lib/release-version';
@@ -525,7 +525,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, plugin, warnings: pkg.warnings, updated: isUpdate, previousVersion: existingPlugin?.version ?? null, ...installExtras });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     const unsigned = pluginSigningErrorResponse(error);
     if (unsigned) return unsigned;

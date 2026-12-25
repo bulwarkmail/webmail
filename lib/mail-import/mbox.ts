@@ -50,8 +50,8 @@ interface Segment {
   heldFrom?: { line: string; offset: number };
 }
 
-function startsWithFrom(line: Uint8Array, at: number): boolean {
-  if (line.length - at < FROM.length) return false;
+export function startsWithFrom(line: Uint8Array, at: number, end = line.length): boolean {
+  if (end - at < FROM.length) return false;
   for (let i = 0; i < FROM.length; i++) if (line[at + i] !== FROM[i]) return false;
   return true;
 }

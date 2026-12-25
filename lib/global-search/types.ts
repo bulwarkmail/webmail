@@ -94,8 +94,6 @@ export interface SearchAccount {
 
 export interface RemoteSearchOptions {
   limit: number;
-  /** Mail only: `Email/query` position for "load more". */
-  position?: number;
   signal: AbortSignal;
 }
 

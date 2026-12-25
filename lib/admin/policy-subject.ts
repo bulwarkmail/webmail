@@ -20,14 +20,13 @@ export function policyAddressOfClient(client: AddressClient): string {
 /**
  * Who a signed-in client is for the domain and group scopes: its account's
  * address and the addresses of the group accounts in its session. Stalwart
- * names group accounts by their address (local-data/org-features-facts.md
- * §1). A mailbox another user shared is also a non-personal account, so the
- * principal type decides; when the server won't say, every non-personal
- * account counts, which only matters if an admin put a person's address in a
- * group scope.
+ * names group accounts by their address. A mailbox another user shared is
+ * also a non-personal account, so the principal type decides; when the server
+ * won't say, every non-personal account counts, which only matters if an admin
+ * put a person's address in a group scope.
  */
 export async function policySubjectForClient(client: SubjectClient | null): Promise<PolicySubject | null> {
-  if (!client || typeof client.getUsername !== 'function') return null;
+  if (!client) return null;
   const email = policyAddressOfClient(client);
   if (!email) return null;
   // A client without a session yet (or a stand-in) has no shared accounts.

@@ -13,7 +13,8 @@ import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
 import { inertBlobType, isFilePreviewable, isMimeTypeSafeForInlinePreview } from "@/lib/file-preview";
 import { openPreviewInNewWindow } from "@/lib/standalone-display";
 import { downloadAllowed, saveBlobAs } from "@/lib/download-guard";
-import { createUniqueNamer, isPickerCancelled, pickFolder, saveFilesToFolder, type FolderHandle } from "@/lib/attachments/save-to-folder";
+import { isDownloadCancelled } from "@/lib/attachments/download-progress";
+import { createUniqueNamer, pickFolder, saveFilesToFolder, type FolderHandle } from "@/lib/attachments/save-to-folder";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -270,7 +271,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     try {
       folder = await pickFolder();
     } catch (error) {
-      if (!isPickerCancelled(error)) void handleDownloadAllAttachments();
+      if (!isDownloadCancelled(error)) void handleDownloadAllAttachments();
       return;
     }
     const key = shownKey;

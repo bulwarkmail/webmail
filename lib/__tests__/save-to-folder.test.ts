@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canPickFolder, createUniqueNamer, isPickerCancelled, saveFilesToFolder, type FolderHandle } from '@/lib/attachments/save-to-folder';
+import { canPickFolder, createUniqueNamer, saveFilesToFolder, type FolderHandle } from '@/lib/attachments/save-to-folder';
 
 class FakeFolder implements FolderHandle {
   name = 'Downloads';
@@ -170,12 +170,6 @@ describe('the helpers', () => {
     expect(canPickFolder()).toBe(false);
     (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = () => {};
     expect(canPickFolder()).toBe(true);
-  });
-
-  it('tells a closed picker from a failure', () => {
-    expect(isPickerCancelled(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe(true);
-    expect(isPickerCancelled(Object.assign(new Error('x'), { name: 'SecurityError' }))).toBe(false);
-    expect(isPickerCancelled(null)).toBe(false);
   });
 
   it('numbers zip entries like before', () => {

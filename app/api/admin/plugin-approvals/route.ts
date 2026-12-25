@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { ApprovalGoneError, listApprovals, decideApproval, revokeApproval } from '@/lib/admin/plugin-approvals';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     await auditLog('plugin.approval', { pluginId: entry.pluginId, bundleHash: entry.bundleHash, decision: entry.status }, ip);
     return NextResponse.json({ entry });
   } catch (err) {
-    const readOnly = configReadOnlyResponse(err);
+    const readOnly = configWriteErrorResponse(err);
     if (readOnly) return readOnly;
     if (err instanceof ApprovalGoneError) return NextResponse.json({ error: err.message }, { status: 404 });
     return internalServerError('plugin-approvals POST', err);
@@ -83,7 +83,7 @@ export async function DELETE(request: NextRequest) {
     await auditLog('plugin.approval.revoke', { pluginId, bundleHash, by: adminUser }, ip);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    const readOnly = configReadOnlyResponse(err);
+    const readOnly = configWriteErrorResponse(err);
     if (readOnly) return readOnly;
     return internalServerError('plugin-approvals DELETE', err);
   }

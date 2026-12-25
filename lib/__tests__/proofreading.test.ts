@@ -22,7 +22,7 @@ import { MAX_ANNOTATIONS, readCheckResult, validateAnnotations } from '@/lib/pro
 import { CheckSession, type CheckRequest, RETRY_AFTER_FAILURE_MS } from '@/lib/proofreading/check-session';
 import { ComposerProofreader, OPEN_GRACE_MS } from '@/lib/proofreading/composer-proofreader';
 import { draftProtection, type Protection } from '@/lib/proofreading/protection';
-import { OBJECT_CHAR, plainSegments, richSegments, segmentsAsText, type Segment } from '@/lib/proofreading/segments';
+import { OBJECT_CHAR, plainSegments, richSegments, type Segment } from '@/lib/proofreading/segments';
 import { readOwnContent } from '@/lib/plugin-sandbox/composer-edit';
 import type { CheckerSpec } from '@/lib/plugin-sandbox/checkers';
 import type { RegisteredAction } from '@/lib/plugin-sandbox/actions';
@@ -505,7 +505,6 @@ describe('the composer proofreader', () => {
       ...over,
     } as unknown as Rig;
     r.p = new ComposerProofreader({
-      composerId: 'c1',
       checkers: () => r.checkers,
       readSegments: () => r.segments,
       language: () => 'auto',
@@ -592,7 +591,7 @@ describe('the composer proofreader', () => {
     it('waits a moment after the composer opens', async () => {
       const sent: string[] = [];
       const p = new ComposerProofreader({
-        composerId: 'c1', checkers: () => [spec('lt')],
+        checkers: () => [spec('lt')],
         readSegments: () => [{ id: 's', text: 'Hallo', start: 1 }], language: () => 'auto',
         access: () => ({ on: true, forced: false, lockedOff: false, hidden: false }),
         protection: () => ({ protected: false }), composerOn: () => true,
@@ -744,7 +743,7 @@ describe('the fixes from the reviews of #1397', () => {
         languages: [], mode: 'typing', warnBeforeSend: false, epoch: 1, order: 0,
       };
       const p = new ComposerProofreader({
-        composerId: 'real-composer-id', checkers: () => [spec],
+        checkers: () => [spec],
         readSegments: () => [{ id: 's1', text: 'Ich habe dem Brief geschrieben.', start: 1 }], language: () => 'auto',
         access: () => ({ on: true, forced: false, lockedOff: false, hidden: false }),
         protection: () => ({ protected: false }), composerOn: () => true,
@@ -754,7 +753,6 @@ describe('the fixes from the reviews of #1397', () => {
       });
       await vi.advanceTimersByTimeAsync(10);
       p.dismiss(p.issues()[0], 'ignore');
-      expect(sent[0].composerId).not.toBe('real-composer-id');
       expect(sent[0].composerId).toMatch(/^chk-/);
       expect(actions[0].composerId).toBe(sent[0].composerId);
       // Its notices name the plugin as installed, not the label it chose.
@@ -844,7 +842,7 @@ describe('the text of a draft as segments', () => {
       ]);
       const segs = richSegments(editor.state.doc, { replyLike: true });
       expect(segs.map((s) => s.text)).toEqual(['Ich habe gestern dem Brief geschrieben.']);
-      expect(lines(segmentsAsText(segs))).toEqual(lines(readOwnContent(editor, { replyLike: true }).text));
+      expect(lines(segs.map((s) => s.text).join('\n'))).toEqual(lines(readOwnContent(editor, { replyLike: true }).text));
     });
 
     it('leaves out the signature, as an atom and as unlocked paragraphs', () => {
@@ -868,7 +866,7 @@ describe('the text of a draft as segments', () => {
         expect(editor.state.doc.textBetween(seg.start + offset, seg.start + offset + word.length)).toBe(word);
       }
       // Same text as readOwnContent, less the objects.
-      expect(lines(segmentsAsText([seg]))).toEqual(lines(readOwnContent(editor).text));
+      expect(lines(seg.text)).toEqual(lines(readOwnContent(editor).text));
     });
 
     it('keeps combining marks and right-to-left text as they are', () => {

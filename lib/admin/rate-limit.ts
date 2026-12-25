@@ -39,7 +39,6 @@ const BLOCKED_LOG_MAX = 10;
 
 export interface RateLimitResult {
   allowed: boolean;
-  remaining: number;
   retryAfterMs: number;
 }
 
@@ -50,15 +49,14 @@ function keyPart(value: string): string {
 
 /**
  * Check if the IP is rate limited, and count the attempt when it isn't.
- * Returns remaining attempts, or 0 if blocked.
  */
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   const result = await getStore().counters.reserve([
     { key: `admin-login:ip:${keyPart(ip)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
     { key: GLOBAL_KEY, max: GLOBAL_MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
-  if (!result.ok) return { allowed: false, remaining: 0, retryAfterMs: result.retryAfterMs };
-  return { allowed: true, remaining: MAX_ATTEMPTS - result.counts[0], retryAfterMs: 0 };
+  if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
+  return { allowed: true, retryAfterMs: 0 };
 }
 
 export type PasswordTry =
@@ -125,6 +123,6 @@ export async function checkDeviceRateLimit(deviceId: string): Promise<RateLimitR
   const result = await getStore().counters.reserve([
     { key: `admin-login:device:${keyPart(deviceId)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
-  if (!result.ok) return { allowed: false, remaining: 0, retryAfterMs: result.retryAfterMs };
-  return { allowed: true, remaining: MAX_ATTEMPTS - result.counts[0], retryAfterMs: 0 };
+  if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
+  return { allowed: true, retryAfterMs: 0 };
 }

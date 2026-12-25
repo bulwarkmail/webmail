@@ -1,7 +1,7 @@
 import type { EmailAddress } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
-import { unfoldHeader } from './quick-rules';
+import { unfoldHeader, valueList } from './quick-rules';
 
 /**
  * Running a filter rule over mail that is already there. Sieve only sees new
@@ -47,7 +47,7 @@ const RAW_ONLY_HEADERS = new Set([
   'return-path', 'received',
   'list-help', 'list-unsubscribe', 'list-subscribe', 'list-post', 'list-owner', 'list-archive',
 ]);
-const TEXT_COMPARATORS = new Set<FilterCondition['comparator']>([
+export const TEXT_COMPARATORS = new Set<FilterCondition['comparator']>([
   'contains', 'not_contains', 'is', 'not_is', 'starts_with', 'ends_with', 'matches', 'address_is', 'domain_is',
 ]);
 /** Actions that change a message that is already delivered. */
@@ -125,10 +125,6 @@ export function sieveMatches(pattern: string, text: string): boolean {
 // Only syntax characters may be escaped under the `u` flag.
 function escapeRegex(ch: string): string {
   return /[.*+?^${}()|[\]\\/]/.test(ch) ? `\\${ch}` : ch;
-}
-
-function valueList(value: string | string[]): string[] {
-  return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
 }
 
 function textMatches(comparator: FilterCondition['comparator'], key: string, subject: string): boolean {

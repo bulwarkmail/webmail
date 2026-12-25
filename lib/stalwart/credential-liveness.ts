@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { isBasicAuthHeader } from '@/lib/auth/password-sign-in';
 import { errorMessage } from '@/lib/error-message';
+import { withoutTrailingSlashes } from '@/lib/http-url';
 import { logger } from '@/lib/logger';
 import { sessionRedirectAllowed } from '@/lib/stalwart/jmap-api';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
@@ -77,10 +78,8 @@ function state(): LivenessState {
   return g[STATE_KEY];
 }
 
-const baseUrl = (serverUrl: string) => serverUrl.replace(/\/+$/, '');
-
 const checkKey = (serverUrl: string, authHeader: string) =>
-  createHash('sha256').update(`${baseUrl(serverUrl)}\n${authHeader}`).digest('base64url');
+  createHash('sha256').update(`${withoutTrailingSlashes(serverUrl)}\n${authHeader}`).digest('base64url');
 
 function remember(key: string, answer: CredentialLiveness, now: number, ttlMs: number): void {
   const { checks } = state();
@@ -165,7 +164,7 @@ async function currentAnswer(serverUrl: string, authHeader: string, options: Liv
   const running = pending.get(key);
   if (running) return running;
   const { checks: request } = options;
-  if (request?.silent.has(baseUrl(serverUrl))) return 'unreachable';
+  if (request?.silent.has(withoutTrailingSlashes(serverUrl))) return 'unreachable';
   if (request && request.refusalsLeft <= 0) {
     // Which passwords were refused is the budget's to say, above.
     return known?.refusedSince !== undefined && !isBasicAuthHeader(authHeader) ? 'refused' : 'unreachable';
@@ -182,7 +181,7 @@ async function currentAnswer(serverUrl: string, authHeader: string, options: Liv
   pending.set(key, check);
   const answer = await check;
   if (request && answer === 'refused') request.refusalsLeft--;
-  if (request && answer === 'unreachable') request.silent.add(baseUrl(serverUrl));
+  if (request && answer === 'unreachable') request.silent.add(withoutTrailingSlashes(serverUrl));
   return answer;
 }
 
@@ -192,7 +191,7 @@ async function currentAnswer(serverUrl: string, authHeader: string, options: Liv
  * so only the last answer says something about it and reaches the budget.
  */
 async function ask(serverUrl: string, authHeader: string, clientIp: string | undefined): Promise<CredentialLiveness> {
-  const base = baseUrl(serverUrl);
+  const base = withoutTrailingSlashes(serverUrl);
   const pass = await acquireStoredCredential(authHeader);
   if (!pass) return (await storedCredentialRefusedLately(authHeader)) ? 'refused' : 'unreachable';
   try {

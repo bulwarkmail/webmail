@@ -7,7 +7,7 @@ import { getPlugin, getTheme, savePlugin, saveTheme } from '@/lib/admin/plugin-r
 import { invalidateFrameOriginsCache } from '@/lib/admin/csp-frame-origins';
 import { getPluginConfig, sealPluginSecrets } from '@/lib/admin/plugin-config';
 import { CREDENTIAL_HEADER_NAMES, unlistedCredentialHeaders } from '@/lib/plugin-secrets/credentials';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
@@ -170,7 +170,7 @@ export async function POST(
     if (error instanceof HistoryError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     const unsigned = pluginSigningErrorResponse(error);
     if (unsigned) return unsigned;

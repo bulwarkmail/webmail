@@ -25,7 +25,7 @@ import { markSignedOut } from '@/lib/auto-sso-guards';
 import { useOfflineStore } from '@/lib/offline/state';
 import { keepRescuedDraft } from '@/lib/popout/rescued-drafts';
 import { closePopoutWindow, isPopoutWindow } from '@/lib/popout/window-role';
-import { configureStoreKeys, getStore, type StoreBackend } from '@/lib/store/client/api';
+import { configureStoreKeys, getStore } from '@/lib/store/client/api';
 import { forgetAccountKey, listAccountRecords, rewrapAccountKey, StoreKeyLayerMissingError, type AccountRecord, type WrapLayer } from '@/lib/store/client/keys';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
@@ -75,6 +75,7 @@ import {
   xwingRowsLeft,
   upgradeVaultSealing,
   vaultExists,
+  PIN_CHANGE_CODE_WAIT_MS,
 } from './vault';
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
@@ -429,18 +430,12 @@ function openUp(): void {
     if (!heldKey) watchHolder();
     // The worker counts the app as unlocked only while a tab that said so is open.
     tellServiceWorker('unlocked');
-    warmSealing();
+    // Locking seals what can't stay in plain storage, with code that loads on demand (lib/pqc). Loaded
+    // while the app is open and kept, so a lock needs no network; a lock that finds it missing seals
+    // with P-256 instead (lib/app-lock/vault.ts).
+    void preloadSealing();
   }
   held?.release();
-}
-
-/**
- * Locking seals what can't stay in plain storage, with code that loads on demand (lib/pqc). Loaded
- * while the app is open and kept, so a lock needs no network; a lock that finds it missing seals
- * with P-256 instead (lib/app-lock/vault.ts).
- */
-function warmSealing(): void {
-  void preloadSealing();
 }
 
 /** A lock sealed with P-256 for want of the X-Wing code; the main window's unlock after it says so. */
@@ -697,13 +692,9 @@ async function applyLockHere(): Promise<void> {
   stayUntilReachable();
 }
 
-function storeBackend(): StoreBackend {
-  return getStore();
-}
-
 async function lockStore(): Promise<void> {
   try {
-    await storeBackend().lock?.(STORE_CLOSE_MS);
+    await getStore().lock?.(STORE_CLOSE_MS);
   } catch {
     // Its worker is stopped either way.
   }
@@ -787,7 +778,7 @@ async function holdAndOpen(raw: Uint8Array): Promise<void> {
   if (!current()) return stop();
   await addLayerWhereMissing(key, current);
   if (!current()) return stop();
-  await storeBackend().unlock?.(OWNER_WAIT_MS);
+  await getStore().unlock?.(OWNER_WAIT_MS);
   if (!current()) return stop();
   // Before the app below starts, and before the others hear: they read it again when they do. In a
   // pop-out too: storage is every window's, and one opened later finds the app unlocked.
@@ -1086,7 +1077,7 @@ export function onStoreKeyMissing(): void {
 async function ownerIsElsewhere(): Promise<boolean> {
   if (!navigator.locks?.query) return false;
   const { held } = await navigator.locks.query();
-  return (held ?? []).some((lock) => lock.name === OWNER_LOCK) && !storeBackend().ownsStoreHere?.();
+  return (held ?? []).some((lock) => lock.name === OWNER_LOCK) && !getStore().ownsStoreHere?.();
 }
 
 // ---- Settings ----
@@ -1134,7 +1125,7 @@ async function enable(pin: string): Promise<void> {
   whenSealingArrives(key, false, unlockEpoch);
   // Another tab has the store open and no key for what comes next. Everyone starts over.
   if (await ownerIsElsewhere()) lockEverywhere();
-  else void storeBackend().rekeyPending?.();
+  else void getStore().rekeyPending?.();
 }
 
 /** Off again. The PIN proves it's the owner of the lock, in this tab or any other. */
@@ -1189,9 +1180,6 @@ function afterOff(): void {
  * held the old key, and have to be set up again. Windows Hello is asked for a new wrap at once;
  * `helloOff` says it said no and is off now.
  */
-/** How long a PIN change waits for the X-Wing code before it is refused (SealingCodeMissingError). */
-const PIN_CHANGE_CODE_WAIT_MS = 10_000;
-
 export async function changeAppLockPin(currentPin: string, newPin: string): Promise<{ reenroll: boolean; helloOff: boolean }> {
   if (!pinLongEnough(newPin, pinMinLength())) throw new ShortPinError();
   if (pinIsObvious(newPin)) throw new ObviousPinError();
@@ -1241,7 +1229,7 @@ export async function changeAppLockPin(currentPin: string, newPin: string): Prom
     if (!stillOpen()) return { reenroll: hadOther, helloOff };
     heldKey = key;
     rememberMainProof(newProof);
-    void storeBackend().rekeyPending?.();
+    void getStore().rekeyPending?.();
     return { reenroll: hadOther, helloOff };
   } finally {
     oldRaw.fill(0);

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decryptPayload, decryptSession } from '@/lib/auth/crypto';
-import { verifyAdminDeviceToken, verifyAdminSession } from '@/lib/admin/session';
+import { verifyAdminDeviceToken, decodeSession } from '@/lib/admin/session';
 import { loadUserSettings, settingsId } from '@/lib/settings-sync';
 
 // Values sealed by the webmail as it shipped, under SECRET. Session cookies,
@@ -71,11 +71,11 @@ describe('values sealed by earlier versions', () => {
   });
 
   it('opens an admin session and an admin device token', () => {
-    expect(verifyAdminSession(SEALED.admin)).toMatchObject({ role: 'admin', gen: 3, slot: 2 });
+    expect(decodeSession(SEALED.admin, false)).toMatchObject({ role: 'admin', gen: 3, slot: 2 });
     expect(verifyAdminDeviceToken(SEALED.device)).toEqual(expect.any(String));
     // Each is bound to its own associated data.
-    expect(verifyAdminSession(SEALED.device)).toBeNull();
-    expect(verifyAdminSession(SEALED.session)).toBeNull();
+    expect(decodeSession(SEALED.device, false)).toBeNull();
+    expect(decodeSession(SEALED.session, false)).toBeNull();
     // Nor does an admin token pass as a mailbox session cookie.
     expect(decryptSession(SEALED.admin)).toBeNull();
     expect(decryptSession(SEALED.device)).toBeNull();

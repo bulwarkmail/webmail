@@ -3,7 +3,7 @@ import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { pluginSigningStatus, signAsInstalled, SignAsInstalledError } from '@/lib/admin/plugin-signature-backfill';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof Error && error.name === 'SignAsInstalledError') {
       return NextResponse.json({ error: error.message }, { status: (error as SignAsInstalledError).status });
     }
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     const unsigned = pluginSigningErrorResponse(error);
     if (unsigned) return unsigned;

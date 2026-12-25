@@ -5,7 +5,8 @@ import { configManager } from '@/lib/admin/config-manager';
 import { getPasswordLoginScope } from '@/lib/oauth/tokens';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { resolveDesktopHandoffServer } from '@/lib/auth/desktop-handoff-server';
-import { isHandoffCodeChallenge, reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
+import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
+import { reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
     const state = typeof body?.state === 'string' ? body.state : '';
     const totp = typeof body?.totp === 'string' && body.totp ? body.totp : undefined;
     if (
-      !isHandoffCodeChallenge(challenge)
+      !isMobileCodeChallenge(challenge)
       || !state
       || state.length > 512
       || !bounded(body?.server_url, 2048)

@@ -159,12 +159,9 @@ export function loadAirportZones(): Promise<(code: string | undefined) => string
   });
 }
 
-export type ZoneSource = 'airport' | 'country' | 'offset' | 'utc' | 'floating';
-
 export interface ResolvedZone {
   /** IANA zone, or null for a floating time that stays as written. */
   zone: string | null;
-  source: ZoneSource;
 }
 
 /**
@@ -177,18 +174,17 @@ export interface ResolvedZone {
  * time is read in the named zone, or stays floating.
  */
 export function resolveZone(input: {
-  named?: { zone: string; source: 'airport' | 'country' };
+  named?: { zone: string };
   offsetMinutes?: number;
   utcMs?: number;
 }): ResolvedZone | 'mismatch' {
   const { named, offsetMinutes, utcMs } = input;
   if (offsetMinutes !== undefined && utcMs !== undefined) {
     if (named) {
-      return zoneOffsetAt(named.zone, utcMs) === offsetMinutes ? { zone: named.zone, source: named.source } : 'mismatch';
+      return zoneOffsetAt(named.zone, utcMs) === offsetMinutes ? { zone: named.zone } : 'mismatch';
     }
-    const zone = fixedOffsetZone(offsetMinutes);
-    return { zone, source: zone === 'Etc/UTC' && offsetMinutes !== 0 ? 'utc' : 'offset' };
+    return { zone: fixedOffsetZone(offsetMinutes) };
   }
-  if (named) return { zone: named.zone, source: named.source };
-  return { zone: null, source: 'floating' };
+  if (named) return { zone: named.zone };
+  return { zone: null };
 }

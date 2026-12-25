@@ -840,7 +840,7 @@ export interface DesktopOsBridge {
   setBadge: (count: number) => void;
   /** What the tray and the jump list show. */
   setSummary: (summary: DesktopOsSummary) => void;
-  /** The taskbar's progress bar: lib/desktop/file-drag.ts setTaskbarProgress. */
+  /** The taskbar's progress bar: lib/desktop/taskbar-progress.ts showTaskbarProgress. */
   setProgress: (progress: number | null, mode?: 'normal' | 'indeterminate' | 'paused' | 'error') => void;
   /**
    * App lock's state. Main counts as locked until the main window's page says otherwise,

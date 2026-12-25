@@ -571,8 +571,8 @@ async function peppered(vault: VaultRecord, pin: string, raw: Uint8Array): Promi
   await getDesktopBridge()?.appLock?.prove(await mainProof(raw)).catch(() => false);
 }
 
-/** How long a PIN change waits for the X-Wing code before it is refused. */
-const PIN_CHANGE_CODE_WAIT_MS = 10_000;
+/** How long a PIN change waits for the X-Wing code before it is refused (SealingCodeMissingError). */
+export const PIN_CHANGE_CODE_WAIT_MS = 10_000;
 const ROTATE_ATTEMPTS = 3;
 
 /**
@@ -1126,13 +1126,11 @@ async function openRows<T>(lockKey: CryptoKey, pick: (row: SealedRow) => boolean
       seen.add(row.nonce);
       return true;
     });
-    out.length = 0;
-    out.push(...once);
     await pauseForTests?.('open-deliver');
-    await deliver(out);
+    await deliver(once);
     await deleteRows('legacy', doneLegacy).catch(() => {});
     await deleteRows('xwing', doneXWing).catch(() => {});
-    return out;
+    return once;
   });
 }
 

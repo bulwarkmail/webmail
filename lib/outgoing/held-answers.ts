@@ -56,11 +56,9 @@ let resumed = false;
 export function resumeHeldAnswers(deps: {
   clientFor: (login: string | undefined) => IJMAPClient | null | undefined;
   mark: (answer: ReplyAnswer) => Promise<void>;
-  now?: () => number;
 }): () => void {
   if (resumed) return () => {};
   resumed = true;
-  const now = deps.now ?? Date.now;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const settle = async (entry: HeldAnswer) => {
     forgetHeldAnswer(entry.key);
@@ -76,7 +74,7 @@ export function resumeHeldAnswers(deps: {
     }
   };
   for (const entry of read()) {
-    const wait = Math.max(0, Date.parse(entry.sendAt) + HELD_ANSWER_SETTLE_MS - now());
+    const wait = Math.max(0, Date.parse(entry.sendAt) + HELD_ANSWER_SETTLE_MS - Date.now());
     const timer = setTimeout(() => {
       timers.delete(timer);
       void settle(entry);

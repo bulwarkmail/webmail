@@ -144,11 +144,6 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
 
 const verifyBudget = createFailureBudget({ name: 'verify', clientMax: CLIENT_MAX_FAILURES, globalMax: GLOBAL_MAX_FAILURES });
 
-/**
- * Reserve one probe for `client`. Resolves to null when the client or the
- * whole server is over budget; otherwise to a function that refunds the
- * probe, to be called when the credentials turned out to be right.
- */
 export function reserveVerifyProbe(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
   return verifyBudget.reserve(client, now);
 }

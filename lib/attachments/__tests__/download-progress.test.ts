@@ -109,4 +109,10 @@ describe('the toast of an attachment download', () => {
     expect(isDownloadCancelled(error)).toBe(false);
     expect(shown()).toEqual([]);
   });
+
+  it('tells a closed picker from a failure', () => {
+    expect(isDownloadCancelled(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe(true);
+    expect(isDownloadCancelled(Object.assign(new Error('x'), { name: 'SecurityError' }))).toBe(false);
+    expect(isDownloadCancelled(null)).toBe(false);
+  });
 });

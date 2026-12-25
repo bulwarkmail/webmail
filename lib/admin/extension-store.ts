@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { getStore, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
-import { ADMIN_STATE_COLLECTION, isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError, getStore, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
+import { ADMIN_STATE_COLLECTION } from './admin-store';
 import { getConfigDir, getStateDir } from './paths';
 
 /**
@@ -71,7 +71,7 @@ export async function deleteDocIfThere(docs: DocCollection, id: string): Promise
   try {
     await docs.delete(id);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
 }
 

@@ -100,8 +100,3 @@ export function serverPolicySubject(creds: Creds): Promise<PolicySubject> {
   }
   return subject;
 }
-
-/** For tests. */
-export function clearServerPolicySubjects(): void {
-  cache().clear();
-}

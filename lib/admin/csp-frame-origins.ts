@@ -17,14 +17,6 @@ import { isNoThirdPartyTrafficOn } from './third-party-mode';
 import { onSharedChange } from '@/lib/shared-store/changes';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
 
-export {
-  isValidFrameOrigin,
-  sanitizeFrameOrigins,
-  sanitizeHttpOrigins,
-  isValidApiPostPath,
-  sanitizeApiPostPaths,
-} from '../extension-origins';
-
 // In-memory cache. The proxy fires on every page navigation; reading the
 // registry JSON every time is fine but cheap to skip when nothing has
 // changed. Five seconds is short enough to make plugin install/uninstall

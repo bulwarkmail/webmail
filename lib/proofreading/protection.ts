@@ -12,9 +12,6 @@
 // host seeing it. Then nothing is checked anywhere: we can't tell, so we
 // don't send.
 //
-// The plugins' choice isn't per composer (S/MIME keeps one intent for the
-// next message), so one answer covers every open composer.
-//
 // A crypto:full plugin that is turned on but still starting can't have said
 // anything yet (S/MIME may encrypt by default): it pauses checking too.
 

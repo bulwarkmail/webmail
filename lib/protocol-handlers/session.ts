@@ -1,4 +1,4 @@
-import { isStandaloneDisplayMode } from "@/lib/standalone-display";
+import { generateUUID } from "@/lib/uuid";
 import type { ParsedMailto } from "./mailto";
 import type { ParsedWebcal } from "./webcal";
 import { matchSurface } from "@/lib/deep-links";
@@ -123,14 +123,7 @@ function isOpenMailtoInClientRequest(value: unknown): value is OpenMailtoInClien
     && (candidate.clientId === undefined || typeof candidate.clientId === "string");
 }
 
-function createRequestId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-const BROWSER_CLIENT_ID = createRequestId();
+const BROWSER_CLIENT_ID = generateUUID();
 
 function getMailtoClientPriority(info: ProtocolClientInfo): number {
   // The mail client's URL is a permalink now (#733), so "the mail section" is
@@ -140,10 +133,6 @@ function getMailtoClientPriority(info: ProtocolClientInfo): number {
   if (isMailSection) return 1;
   if (info.standalone) return 2;
   return 3;
-}
-
-function getDefaultProtocolClientInfo(): ProtocolClientInfo {
-  return { path: window.location.pathname, standalone: isStandaloneDisplayMode(), clientId: BROWSER_CLIENT_ID };
 }
 
 async function requestMailtoViaServiceWorker(value: ParsedMailto, timeoutMs: number): Promise<boolean> {
@@ -178,7 +167,7 @@ async function requestMailtoViaServiceWorker(value: ParsedMailto, timeoutMs: num
 
       worker.postMessage({
         type: OPEN_MAILTO_IN_CLIENT,
-        id: createRequestId(),
+        id: generateUUID(),
         value,
       } satisfies OpenMailtoInClientRequest, [channel.port2]);
     });
@@ -241,7 +230,7 @@ async function requestMailtoViaBroadcastChannel(value: ParsedMailto, timeoutMs: 
   }
 
   return new Promise((resolve) => {
-    const id = createRequestId();
+    const id = generateUUID();
     const channel = new BroadcastChannel(PROTOCOL_CHANNEL);
     const candidates: PendingMailtoCandidate[] = [];
     let selected = false;
@@ -299,7 +288,7 @@ export async function requestOpenMailtoInExistingClient(value: ParsedMailto, tim
 
 export function listenForMailtoRequests(
   onMailto: (value: ParsedMailto) => void,
-  getClientInfo: () => ProtocolClientInfo = getDefaultProtocolClientInfo,
+  getClientInfo: () => ProtocolClientInfo,
 ): () => void {
   const cleanup: Array<() => void> = [];
   const clientInfo = getClientInfo();

@@ -1,4 +1,4 @@
-import { getStore, isStoreUnavailableError, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
+import { getStore, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
 import { getConfigDir, getStateDir } from './paths';
 
 /**
@@ -30,9 +30,4 @@ export function adminConfigDocs(): DocCollection {
 
 export function adminStateDocs(): DocCollection {
   return getStore().collection(ADMIN_STATE_COLLECTION, adminStateOptions);
-}
-
-/** Whether `error` is the shared store's StoreUnavailableError, from any bundle's module copy. */
-export function isStoreUnavailable(error: unknown): boolean {
-  return isStoreUnavailableError(error);
 }

@@ -26,10 +26,6 @@ function parseEnvValue(value: string, type: string): unknown {
       } catch {
         return null;
       }
-    case 'string':
-    case 'url':
-    case 'enum':
-      return value;
     default:
       return value;
   }
@@ -679,14 +675,6 @@ class ConfigManager {
     }
     if (policy.restrictions) delete policy.restrictions.sessionTimeout;
     if (policy.defaults) delete policy.defaults.sessionTimeout;
-  }
-
-  /**
-   * Reload config from disk now. Changes on disk are also picked up on their
-   * own within CHANGE_CHECK_INTERVAL_MS (see checkForChanges).
-   */
-  async reload(): Promise<void> {
-    await this.load();
   }
 
   private async readJsonFile(filename: string): Promise<ParsedDoc | null> {

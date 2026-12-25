@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { LITE_OAUTH_AVAILABLE } from "@/lib/auth/lite-oauth";
+import { IS_LITE_STALWART } from "@/lib/lite";
 import { claimAutoSsoAttempt, consumeSignedOut } from "@/lib/auto-sso-guards";
 import type { LoginTarget } from "./use-login-target";
 import type { LoginConfig } from "./use-login-config";
@@ -22,10 +22,10 @@ export function useLoginSsoTriggers(page: LoginTarget & LoginConfig & LoginServe
   const handleOAuthLoginRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!ssoForAccount || reauthenticateAccount?.id !== ssoForAccount) return;
-    if (!LITE_OAUTH_AVAILABLE && (!oauthDiscoveryDone || oauthDiscoveredFor !== `${serverUrl}#${selectedServer?.id ?? ""}`)) return;
+    if (!IS_LITE_STALWART && (!oauthDiscoveryDone || oauthDiscoveredFor !== `${serverUrl}#${selectedServer?.id ?? ""}`)) return;
     setSsoForAccount(null);
     // No provider found: the page already says so where the SSO button would be.
-    if (LITE_OAUTH_AVAILABLE || oauthMetadata) void handleOAuthLoginRef.current?.();
+    if (IS_LITE_STALWART || oauthMetadata) void handleOAuthLoginRef.current?.();
   }, [ssoForAccount, reauthenticateAccount?.id, oauthDiscoveryDone, oauthDiscoveredFor, serverUrl, selectedServer?.id, oauthMetadata]);
 
   // "Sign in with SSO" on the admin sign-in page leads here with ?sso=1:

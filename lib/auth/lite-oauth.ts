@@ -26,9 +26,6 @@ import { withoutTrailingSlashes } from '@/lib/http-url';
 /** Path of the redirect URI below the mount; the entry document boots the callback shell for it. */
 export const LITE_OAUTH_CALLBACK_PATH = '/oauth/callback';
 
-/** Whether this build can run the redirect flow at all. */
-export const LITE_OAUTH_AVAILABLE = IS_LITE_STALWART;
-
 const FLOW_KEY = 'oauth_lite_flow';
 const WANTED_SCOPES = ['openid', 'email', 'profile', 'offline_access'];
 const DEFAULT_SCOPE = 'openid email profile';
@@ -120,7 +117,7 @@ export async function liteDiscoverOAuth(
 ): Promise<LiteOAuthDiscovery | null> {
   const base = withoutTrailingSlashes(serverUrl);
   const account = username.trim();
-  if (!LITE_OAUTH_AVAILABLE || !account || !/^https?:\/\//.test(base)) return null;
+  if (!IS_LITE_STALWART || !account || !/^https?:\/\//.test(base)) return null;
 
   const cacheKey = `${base}\n${account.toLowerCase()}`;
   const cached = discoveryCache.get(cacheKey);
