@@ -14,16 +14,21 @@ export const DIALOG_FOOTER_QUESTION = "-mx-6 -mb-6 w-[calc(100%+3rem)] rounded-b
 type RowQuestion = Pick<ConfirmOptions, "message" | "confirmText" | "cancelText" | "variant"> & { title?: string };
 
 /** The question while its row is on the page. The form can go with it (saved with Enter): that answers no. */
-function AskedInRow({ question, onAnswer, className }: { question: RowQuestion; onAnswer: (yes: boolean) => void; className?: string }) {
+function AskedInRow({ question, onAnswer, onGone, className }: {
+  question: RowQuestion;
+  onAnswer: (yes: boolean) => void;
+  onGone: (question: RowQuestion) => void;
+  className?: string;
+}) {
   const shown = useRef(false);
-  const latest = useRef(onAnswer);
-  useLayoutEffect(() => { latest.current = onAnswer; });
+  const latest = useRef({ question, onGone });
+  useLayoutEffect(() => { latest.current = { question, onGone }; });
   useEffect(() => {
     shown.current = true;
     return () => {
       shown.current = false;
       // A tick later, as it may only be drawn again.
-      setTimeout(() => { if (!shown.current) latest.current(false); }, 0);
+      setTimeout(() => { if (!shown.current) latest.current.onGone(latest.current.question); }, 0);
     };
   }, []);
   return <InlineQuestion {...question} onAnswer={onAnswer} className={className} />;
@@ -56,6 +61,13 @@ export function useDiscardChanges(draft?: unknown) {
     answer(yes);
     close();
   }, [answer, close]);
+
+  // Only this question: another one may have been asked since.
+  const asking = useRef(request);
+  useLayoutEffect(() => { asking.current = request; });
+  const withdraw = useCallback((question: RowQuestion) => {
+    if (asking.current === question) settle(false);
+  }, [settle]);
 
   const askInRow = useCallback(async (question: RowQuestion) => {
     // The editor may be drawn in a window of its own.
@@ -112,7 +124,7 @@ export function useDiscardChanges(draft?: unknown) {
     <>
       {/* Hidden, not removed: what is chosen in the row stays. */}
       <div ref={rowRef} className={request ? "hidden" : "contents"}>{buttons}</div>
-      {request && <AskedInRow question={request} onAnswer={settle} className={className} />}
+      {request && <AskedInRow question={request} onAnswer={settle} onGone={withdraw} className={className} />}
     </>
   );
 
