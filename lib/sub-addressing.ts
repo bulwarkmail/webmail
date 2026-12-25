@@ -124,6 +124,23 @@ export function extractDomain(email: string): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
+// Common two-part public suffixes. A domain ending in one of these has its
+// registrable name one label further left (e.g., "example.co.uk").
+const TWO_PART_PUBLIC_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk',
+  'com.au', 'net.au', 'org.au',
+  'co.nz', 'net.nz', 'org.nz',
+  'co.jp', 'ne.jp', 'or.jp',
+  'co.za', 'org.za',
+  'com.br', 'net.br', 'org.br',
+  'com.mx', 'org.mx',
+  'com.cn', 'net.cn', 'org.cn',
+  'com.tr', 'org.tr',
+  'co.in', 'net.in', 'org.in',
+  'com.sg', 'com.hk', 'com.tw',
+  'co.kr', 'or.kr',
+]);
+
 /**
  * Suggest tags based on recipient domain
  */
@@ -158,9 +175,14 @@ export function suggestTagsForDomain(domain: string): string[] {
     return suggestions[domainLower];
   }
 
-  // Extract main domain (e.g., "mail.google.com" -> "google")
+  // Extract main domain (e.g., "mail.google.com" -> "google").
+  // Common two-part public suffixes (e.g., "co.uk") are skipped so that
+  // "shop.example.co.uk" yields "example" rather than "co".
   const parts = domainLower.split('.');
-  const mainDomain = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+  const lastTwo = parts.slice(-2).join('.');
+  const hasTwoPartSuffix = parts.length >= 3 && TWO_PART_PUBLIC_SUFFIXES.has(lastTwo);
+  const mainIndex = hasTwoPartSuffix ? parts.length - 3 : parts.length - 2;
+  const mainDomain = mainIndex >= 0 ? parts[mainIndex] : parts[0];
 
   // Generic suggestions based on domain name
   return [mainDomain, 'newsletter', 'registration'];
