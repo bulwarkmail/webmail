@@ -9,6 +9,7 @@
  */
 
 import { create } from 'zustand';
+import type { SettingsPolicy } from '@/lib/admin/types';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
 import { policyAddressOfClient, policySubjectForClient } from '@/lib/admin/policy-subject';
 import { useAuthStore } from '@/stores/auth-store';
@@ -71,6 +72,16 @@ export function subjectForAccount(accountId: string | null | undefined): PolicyS
   if (known) return known;
   const email = policyAddressOfClient(client);
   return email ? { email, groups: [] } : policySubject;
+}
+
+/**
+ * The effective policy of a signed-in account: the active one's from the
+ * policy store, another one's (a message of it in the unified inbox or a Pro
+ * tab) resolved for its own domain and group scopes.
+ */
+export function policyForAccount(accountId: string | null | undefined, view = usePolicyStore.getState()): SettingsPolicy {
+  const subject = subjectForAccount(accountId);
+  return subject === view.subject ? view.policy : view.resolveFor(subject);
 }
 
 /** For tests: forget every subject worked out. */

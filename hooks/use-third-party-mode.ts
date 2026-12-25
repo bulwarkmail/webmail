@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { noThirdPartyTraffic, subscribeThirdPartyMode } from '@/lib/third-party-mode';
 import type { SettingsPolicy } from '@/lib/admin/types';
-import { accountSubjectPending, subjectForAccount, useAccountSubjects } from '@/lib/org/account-subjects';
+import { accountSubjectPending, policyForAccount, useAccountSubjects } from '@/lib/org/account-subjects';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -17,16 +17,6 @@ export function useNoThirdPartyTraffic(): boolean {
 }
 
 type PolicyState = ReturnType<typeof usePolicyStore.getState>;
-
-/**
- * The effective policy of a signed-in account (AccountEntry id): the active
- * one's from the store, another one's (a message of it in the unified
- * inbox or a Pro tab) resolved for its own domain and group scopes.
- */
-function policyForAccount(state: PolicyState, accountId: string | null | undefined): SettingsPolicy {
-  const subject = subjectForAccount(accountId ?? null);
-  return subject === state.subject ? state.policy : state.resolveFor(subject);
-}
 
 /**
  * The external content setting locked to "block" by the organisation, or
@@ -92,7 +82,7 @@ function usePolicyInputs(): void {
  */
 export function remoteContentBlockedByOrg(accountId?: string | null): boolean {
   const state = usePolicyStore.getState();
-  return noThirdPartyTraffic() || state.missing || externalContentLockedToBlock(policyForAccount(state, accountId));
+  return noThirdPartyTraffic() || state.missing || externalContentLockedToBlock(policyForAccount(accountId, state));
 }
 
 /**
