@@ -1,12 +1,14 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MvSidePanel } from '../mv-side-panel';
 import { SidePanelToggle } from '../side-panel-toggle';
 import { runLayoutCommand } from '@/lib/layout-commands';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useTaskStore } from '@/stores/task-store';
+import { useToastStore } from '@/stores/toast-store';
 import type { CalendarTask } from '@/lib/jmap/types';
 
 describe('MvSidePanel', () => {
@@ -53,6 +55,23 @@ describe('MvSidePanel', () => {
     render(<MvSidePanel />);
     fireEvent.click(screen.getByRole('button', { name: 'mv_tasks' }));
     expect(screen.getByText('Oct 30, 2031')).toBeInTheDocument();
+  });
+
+  it('keeps the typed task and says so when it cannot be saved', async () => {
+    useSettingsStore.setState({ enableCalendarTasks: true } as never);
+    useAuthStore.setState({ client: { supportsContacts: () => false } as never });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Work' }] } as never);
+    const before = useTaskStore.getState();
+    useTaskStore.setState({ createTask: vi.fn().mockRejectedValue(new Error('offline')), fetchTasks: vi.fn().mockResolvedValue(undefined) });
+    render(<MvSidePanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'mv_tasks' }));
+    const field = screen.getByPlaceholderText('tasks.create');
+    fireEvent.change(field, { target: { value: 'Buy milk' } });
+    fireEvent.submit(field.closest('form')!);
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('notifications.task_save_error'));
+    expect(field).toHaveValue('Buy milk');
+    useTaskStore.setState(before, true);
+    useAuthStore.setState({ client: null });
   });
 
   it('leaves the apps out with pluginsOnly', () => {

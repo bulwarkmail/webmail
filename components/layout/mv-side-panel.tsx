@@ -21,6 +21,7 @@ import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
+import { toast } from "@/stores/toast-store";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
 import { formatDateTime } from "@/lib/date-format";
@@ -33,6 +34,7 @@ import { onLayoutCommand } from "@/lib/layout-commands";
 import { openAppLink } from "@/lib/open-from-panel";
 import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
+import { useCalendarErrorMessage } from "@/hooks/use-calendar-error-message";
 import { usePanelAccounts, usePanelEventColor, usePanelEvents } from "@/hooks/use-panel-events";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { usePanelEventMenu } from "@/components/layout/panel-event-menu";
@@ -450,6 +452,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
   const calendars = useCalendarStore((s) => s.calendars);
   const fetchCalendars = useCalendarStore((s) => s.fetchCalendars);
   const createTask = useTaskStore((s) => s.createTask);
+  const describeError = useCalendarErrorMessage();
   const [draft, setDraft] = useState("");
 
   useEffect(() => {
@@ -470,9 +473,14 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
             const title = draft.trim();
             if (!title) return;
             setDraft("");
-            // null: a plugin stopped it; give the user their text back.
-            const created = await createTask(client, { "@type": "Task", title, progress: "needs-action", calendarIds: { [taskCalendar.id]: true } });
-            if (!created) setDraft(title);
+            const created = await createTask(client, { "@type": "Task", title, progress: "needs-action", calendarIds: { [taskCalendar.id]: true } })
+              .catch((error: unknown) => {
+                toast.error(describeError(error, tCal("notifications.task_save_error")));
+                return null;
+              });
+            // null: it failed, or a plugin stopped it. Give the user their text
+            // back, before whatever they typed meanwhile.
+            if (!created) setDraft((typed) => [title, typed.trim()].filter(Boolean).join(" "));
           }}
         >
           <label data-side-panel-add="" className="flex items-center gap-3 rounded-full px-1 py-1.5 text-sm text-primary hover:bg-muted/60">
