@@ -330,22 +330,22 @@ if not header :is "From" ["one", "two*"] {
 }
 
 # Rule: Rule c8
-if header :matches "From" "a \\"quoted\\" \\\\ value*" {
+if header :matches "From" "a \\"quoted\\" \\\\\\\\ value*" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c9
-if header :matches "From" ["one*", "two**"] {
+if header :matches "From" ["one*", "two\\\\**"] {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c10
-if header :matches "From" "*a \\"quoted\\" \\\\ value" {
+if header :matches "From" "*a \\"quoted\\" \\\\\\\\ value" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c11
-if header :matches "From" ["*one", "*two*"] {
+if header :matches "From" ["*one", "*two\\\\*"] {
     addflag "\\\\Seen";
 }
 
@@ -430,22 +430,22 @@ if not header :is "To" ["one", "two*"] {
 }
 
 # Rule: Rule c28
-if header :matches "To" "a \\"quoted\\" \\\\ value*" {
+if header :matches "To" "a \\"quoted\\" \\\\\\\\ value*" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c29
-if header :matches "To" ["one*", "two**"] {
+if header :matches "To" ["one*", "two\\\\**"] {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c30
-if header :matches "To" "*a \\"quoted\\" \\\\ value" {
+if header :matches "To" "*a \\"quoted\\" \\\\\\\\ value" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c31
-if header :matches "To" ["*one", "*two*"] {
+if header :matches "To" ["*one", "*two\\\\*"] {
     addflag "\\\\Seen";
 }
 
@@ -530,22 +530,22 @@ if not header :is "Cc" ["one", "two*"] {
 }
 
 # Rule: Rule c48
-if header :matches "Cc" "a \\"quoted\\" \\\\ value*" {
+if header :matches "Cc" "a \\"quoted\\" \\\\\\\\ value*" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c49
-if header :matches "Cc" ["one*", "two**"] {
+if header :matches "Cc" ["one*", "two\\\\**"] {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c50
-if header :matches "Cc" "*a \\"quoted\\" \\\\ value" {
+if header :matches "Cc" "*a \\"quoted\\" \\\\\\\\ value" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c51
-if header :matches "Cc" ["*one", "*two*"] {
+if header :matches "Cc" ["*one", "*two\\\\*"] {
     addflag "\\\\Seen";
 }
 
@@ -630,22 +630,22 @@ if not header :is "Subject" ["one", "two*"] {
 }
 
 # Rule: Rule c68
-if header :matches "Subject" "a \\"quoted\\" \\\\ value*" {
+if header :matches "Subject" "a \\"quoted\\" \\\\\\\\ value*" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c69
-if header :matches "Subject" ["one*", "two**"] {
+if header :matches "Subject" ["one*", "two\\\\**"] {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c70
-if header :matches "Subject" "*a \\"quoted\\" \\\\ value" {
+if header :matches "Subject" "*a \\"quoted\\" \\\\\\\\ value" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c71
-if header :matches "Subject" ["*one", "*two*"] {
+if header :matches "Subject" ["*one", "*two\\\\*"] {
     addflag "\\\\Seen";
 }
 
@@ -730,22 +730,22 @@ if not header :is "X-Custom" ["one", "two*"] {
 }
 
 # Rule: Rule c88
-if header :matches "X-Custom" "a \\"quoted\\" \\\\ value*" {
+if header :matches "X-Custom" "a \\"quoted\\" \\\\\\\\ value*" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c89
-if header :matches "X-Custom" ["one*", "two**"] {
+if header :matches "X-Custom" ["one*", "two\\\\**"] {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c90
-if header :matches "X-Custom" "*a \\"quoted\\" \\\\ value" {
+if header :matches "X-Custom" "*a \\"quoted\\" \\\\\\\\ value" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c91
-if header :matches "X-Custom" ["*one", "*two*"] {
+if header :matches "X-Custom" ["*one", "*two\\\\*"] {
     addflag "\\\\Seen";
 }
 
@@ -830,22 +830,22 @@ if not body :is ["one", "two*"] {
 }
 
 # Rule: Rule c108
-if body :matches "a \\"quoted\\" \\\\ value*" {
+if body :matches "a \\"quoted\\" \\\\\\\\ value*" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c109
-if body :matches ["one*", "two**"] {
+if body :matches ["one*", "two\\\\**"] {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c110
-if body :matches "*a \\"quoted\\" \\\\ value" {
+if body :matches "*a \\"quoted\\" \\\\\\\\ value" {
     addflag "\\\\Seen";
 }
 
 # Rule: Rule c111
-if body :matches ["*one", "*two*"] {
+if body :matches ["*one", "*two\\\\*"] {
     addflag "\\\\Seen";
 }
 

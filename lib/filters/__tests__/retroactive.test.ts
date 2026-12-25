@@ -96,6 +96,14 @@ describe('ruleMatches: header comparators, as Sieve reads them', () => {
     expect(ruleMatches(rule([{ field: 'subject', comparator: 'matches', value: 'report' }]), message())).toBe(false);
   });
 
+  it('takes ? and * in "starts with" and "ends with" as typed', () => {
+    const ends = rule([{ field: 'subject', comparator: 'ends_with', value: '?' }]);
+    expect(ruleMatches(ends, message())).toBe(false);
+    expect(ruleMatches(ends, message({ headers: { subject: ['Lunch?'] } }))).toBe(true);
+    const starts = rule([{ field: 'subject', comparator: 'starts_with', value: '*' }]);
+    expect(ruleMatches(starts, message())).toBe(false);
+  });
+
   it('combines conditions by the match type', () => {
     const conditions: FilterCondition[] = [
       { field: 'from', comparator: 'address_is', value: 'anna@acme.com' },

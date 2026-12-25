@@ -17,6 +17,7 @@ import {
   RULE_COMMENT_PREFIX,
   SEEN_FLAG,
   VACATION_COMMENT,
+  escapeMatchPattern,
   escapeSieveString,
   isConditionField,
   singleLine,
@@ -143,9 +144,9 @@ function matchTest(test: string, target: string, comparator: FilterComparator, v
     case 'not_is':
       return `not ${test}is${target} ${formatStringArg(values)}`;
     case 'starts_with':
-      return `${test}matches${target} ${formatStringArg(values, (v) => `${v}*`)}`;
+      return `${test}matches${target} ${formatStringArg(values, (v) => `${escapeMatchPattern(v)}*`)}`;
     case 'ends_with':
-      return `${test}matches${target} ${formatStringArg(values, (v) => `*${v}`)}`;
+      return `${test}matches${target} ${formatStringArg(values, (v) => `*${escapeMatchPattern(v)}`)}`;
     case 'matches':
       return `${test}matches${target} ${formatStringArg(values)}`;
     case 'regex':
