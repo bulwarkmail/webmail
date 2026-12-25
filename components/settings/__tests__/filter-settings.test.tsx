@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterAction, FilterRule } from '@/lib/jmap/sieve-types';
@@ -511,6 +511,10 @@ describe('a rule saved without a name', () => {
       expect(document.getElementById('rule-name')).toHaveValue('Work → Archive');
       unmount();
       render(<RuleEditor mailboxes={[]} rule={rule('auto', 'condition_fields.from news@acme.example → Old folder')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('');
+      cleanup();
+      // Saved while the app was in German.
+      render(<RuleEditor mailboxes={[]} rule={rule('german', 'Von news@acme.example → Archiv')} onSave={vi.fn()} onClose={vi.fn()} />);
       expect(document.getElementById('rule-name')).toHaveValue('');
     });
   });

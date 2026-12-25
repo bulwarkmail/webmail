@@ -103,11 +103,17 @@ function describeConditions(conditions: FilterCondition[], t: FilterTexts): stri
 /**
  * Whether a rule's name is the sentence the editor made of its conditions and
  * actions. Only the conditions are compared: what follows the arrow names
- * folders and tags, which may have been renamed since.
+ * folders and tags, which may have been renamed since. A sentence saved in
+ * another language is known by the value it ends with.
  */
 export function isAutomaticRuleName(rule: Pick<FilterRule, "name" | "conditions">, t: FilterTexts): boolean {
   const start = describeConditions(rule.conditions, t);
-  return !!start && rule.name.startsWith((start + AUTO_NAME_ARROW).slice(0, MAX_AUTO_NAME));
+  if (!start) return false;
+  if (rule.name.startsWith((start + AUTO_NAME_ARROW).slice(0, MAX_AUTO_NAME))) return true;
+  const value = valueToInput(rule.conditions[0].value).trim();
+  if (!value || takesNoValue(rule.conditions[0])) return false;
+  const more = rule.conditions.length > 1 ? ` +${rule.conditions.length - 1}` : "";
+  return rule.name.includes(` ${value}${more}${AUTO_NAME_ARROW}`);
 }
 
 function kindOf(c: FilterCondition): ConditionKind {
