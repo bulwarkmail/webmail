@@ -68,7 +68,7 @@ export const BUILT_IN_TEXT: Record<string, BuiltInText> = {
   },
   favicons: {
     usedBy: 'builtin_favicons_used_by', off: 'builtin_sender_icons_off', inMode: 'builtin_favicons_in_mode',
-    values: { path: '/api/favicon' },
+    values: { path: '/api/favicon', variable: 'FAVICON_UPSTREAM_URL' },
   },
   bimi: {
     host: 'builtin_bimi_host', usedBy: 'builtin_bimi_used_by', off: 'builtin_sender_icons_off', inMode: 'builtin_bimi_in_mode',
@@ -107,6 +107,7 @@ export const REACHABLE_KEYS: Record<string, string> = {
   'Sidebar app': 'kind_sidebar_app',
   'Document editor (WOPI)': 'kind_wopi',
   'Translation (LibreTranslate)': 'kind_libretranslate',
+  'Sender icons': 'kind_sender_icons',
   'Error reporting': 'kind_error_reporting',
   'Tracing (OTLP)': 'kind_tracing',
   'Branding image': 'kind_branding',

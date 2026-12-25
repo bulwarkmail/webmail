@@ -4,8 +4,8 @@ import { resyncWebPush, revokePushDevice, type PushDevice } from '@/lib/web-push
 import { usePolicyStore } from '@/stores/policy-store';
 import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api-crypto';
 import { applyLiteConfig } from '@/lib/lite-config';
-import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv } from '@/lib/third-party-mode';
-import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';
+import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv, setCustomFaviconUpstream, senderFaviconMayLoad, senderIconsMayLoad } from '@/lib/third-party-mode';
+import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork, senderFaviconsAllowed } from '@/lib/outgoing-hosts';
 import { isPlaceholderHost } from '@/lib/admin/outgoing-hosts-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -183,6 +183,60 @@ describe('config', () => {
     expect(['true', 'TRUE', '1', 'yes', 'on', ' on '].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true]);
     expect(['false', '0', '', 'off', 'nope', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
     expect(noThirdPartyTraffic()).toBe(false);
+  });
+
+  it('keeps sender favicons in the mode only when the admin configured an upstream', () => {
+    setNoThirdPartyTraffic(true);
+    expect(senderFaviconsAllowed()).toBe(false);
+    expect(senderFaviconMayLoad()).toBe(false);
+    setCustomFaviconUpstream(true);
+    try {
+      expect(senderFaviconsAllowed()).toBe(true);
+      expect(senderFaviconMayLoad()).toBe(true);
+      // Brand logos (BIMI) still look up the sender's domain and stay off.
+      expect(senderIconsMayLoad()).toBe(false);
+    } finally {
+      setCustomFaviconUpstream(false);
+    }
+    expect(senderFaviconsAllowed()).toBe(false);
+    setNoThirdPartyTraffic(false);
+  });
+
+  it('reads a custom favicon upstream from the environment only when it is another host', () => {
+    setNoThirdPartyTraffic(true);
+    try {
+      process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+      expect(senderFaviconsAllowed()).toBe(true);
+      expect(senderFaviconMayLoad()).toBe(true);
+      process.env.FAVICON_UPSTREAM_URL = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
+      expect(senderFaviconsAllowed()).toBe(false);
+      expect(senderFaviconMayLoad()).toBe(false);
+      process.env.FAVICON_UPSTREAM_URL = 'https://{domain}.icons.corp.example/icon';
+      expect(senderFaviconsAllowed()).toBe(false);
+      expect(senderFaviconMayLoad()).toBe(false);
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+      setNoThirdPartyTraffic(false);
+    }
+  });
+
+  it('maps customFaviconUpstream from the runtime config', async () => {
+    vi.resetModules();
+    try {
+      const mode = await import('@/lib/third-party-mode');
+      const hosts = await import('@/lib/outgoing-hosts');
+      const { createConfig } = await import('./fixtures/config');
+      fetchSpy.mockImplementation(async () => Response.json(createConfig({ noThirdPartyTraffic: true, customFaviconUpstream: true })));
+      const { fetchConfig } = await import('@/hooks/use-config');
+      await fetchConfig();
+      expect(hosts.senderFaviconsAllowed()).toBe(true);
+      expect(mode.senderFaviconMayLoad()).toBe(true);
+      expect(mode.senderIconsMayLoad()).toBe(false);
+      mode.setNoThirdPartyTraffic(false);
+      mode.setCustomFaviconUpstream(false);
+    } finally {
+      fetchSpy.mockImplementation(async () => new Response('{}'));
+    }
   });
 });
 

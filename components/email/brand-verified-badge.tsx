@@ -7,7 +7,7 @@ import { BadgeCheck } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { IS_LITE } from '@/lib/lite';
 import { withBasePath } from '@/lib/browser-navigation';
-import { senderFaviconsAllowed } from '@/lib/outgoing-hosts';
+import { senderIconsMayLoad } from '@/lib/third-party-mode';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
 import { useBrandLogoMissing, useBrandReach } from '@/hooks/use-brand-reach';
 import { brandQuery } from '@/lib/brand-lookup';
@@ -57,7 +57,7 @@ export function BrandVerifiedBadge({ domain, exact = false, className }: { domai
   const refreshedAt = useFaviconRefreshStore((s) => s.refreshedAt);
   const query = domain ? `${brandQuery(domain, reach)}${refreshedAt ? `&v=${refreshedAt}` : ''}` : '';
   const missing = useBrandLogoMissing(domain, reach);
-  const enabled = !!domain && !missing && !IS_LITE && senderFavicons && senderFaviconsAllowed();
+  const enabled = !!domain && !missing && !IS_LITE && senderFavicons && senderIconsMayLoad();
   const [info, setInfo] = useState<{ domain: string; info: BimiInfo } | null>(null);
   // Where the open line goes, from the badge's place on screen; null is closed.
   const [placement, setPlacement] = useState<CSSProperties | null>(null);

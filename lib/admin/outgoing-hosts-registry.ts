@@ -10,6 +10,8 @@
  * every entry's switch.
  */
 
+import { configuredFaviconUpstream } from '@/lib/favicon-upstream';
+
 export type OutgoingSide = 'server' | 'browser';
 
 export interface OutgoingHost {
@@ -89,11 +91,11 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
   {
     id: 'favicons',
     host: 'icons.duckduckgo.com',
-    files: ['app/api/favicon/route.ts'],
+    files: ['lib/favicon-upstream.ts'],
     side: 'server',
     usedBy: 'Sender icons next to messages, fetched by /api/favicon.',
     off: 'Users can turn sender icons off in Settings > Message list.',
-    inMode: 'Avatars show initials; /api/favicon answers 403 before any request.',
+    inMode: 'Off, unless FAVICON_UPSTREAM_URL points at another host.',
   },
   {
     id: 'bimi',
@@ -187,6 +189,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'stalw.art', why: 'comment', files: ['app/api/auth/impersonate/route.ts'] },
   { host: 'tabler.io', why: 'icon credit link', files: ['app/(main)/admin/_pages/policy.tsx'] },
   { host: 'www.youtube-nocookie.com', why: 'example in a comment', files: ['lib/plugin-types.ts'] },
+  { host: 'api.xinac.net', why: 'example in the FAVICON_UPSTREAM_URL comment of lib/favicon-upstream; the host actually used comes from the environment', files: ['lib/favicon-upstream.ts'] },
   { host: 'schema.org', why: 'vocabulary names in booking markup, matched and never requested', files: ['lib/structured-mail/extract.ts'] },
 ];
 
@@ -278,4 +281,15 @@ export function registeredLiterals(): Map<string, Set<string>> {
 /** The exact host names of the registry, which the browser module repeats. */
 export function registryHostnames(): string[] {
   return OUTGOING_HOSTS.flatMap((entry) => entry.literals ?? [entry.host]).filter((h) => !h.endsWith('.'));
+}
+
+/**
+ * The built-in host list for the admin panel. When FAVICON_UPSTREAM_URL
+ * points at another host, the favicons entry names that host instead of the
+ * built-in DuckDuckGo service the server no longer contacts.
+ */
+export function listOutgoingHosts(env: Record<string, string | undefined> = process.env): readonly OutgoingHost[] {
+  const upstream = configuredFaviconUpstream(env.FAVICON_UPSTREAM_URL);
+  if (!upstream) return OUTGOING_HOSTS;
+  return OUTGOING_HOSTS.map((entry) => (entry.id === 'favicons' ? { ...entry, host: upstream.host } : entry));
 }

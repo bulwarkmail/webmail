@@ -16,7 +16,7 @@ import { useAccountPicture } from "@/hooks/use-account-picture";
 import { withBasePath } from "@/lib/browser-navigation";
 import { IS_LITE } from "@/lib/lite";
 import { avatarUrlAllowed, sampleAvatarsAllowed } from "@/lib/outgoing-hosts";
-import { senderIconsMayLoad } from "@/lib/third-party-mode";
+import { senderIconsMayLoad, senderFaviconMayLoad } from "@/lib/third-party-mode";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { useFaviconRefreshStore, brandLogosSeen, failedFaviconDomains, failedBrandDomains, type NoIconReason } from "@/stores/favicon-refresh-store";
 import { useBrandReach } from "@/hooks/use-brand-reach";
@@ -326,9 +326,10 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
 
   const profilePic = email && domain ? getProfilePictureUrl(email, domain, devMode, name) : null;
   // Sender favicons come from the /api/favicon proxy, absent in the static
-  // build and off while third-party traffic is (#903).
+  // build and off while third-party traffic is (#903), unless the admin
+  // configured a favicon upstream of their own.
   const showFavicon =
-    !IS_LITE && senderIconsMayLoad() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
+    !IS_LITE && senderFaviconMayLoad() && !disableFavicon && senderFavicons && faviconDomain && !PERSONAL_DOMAINS.has(faviconDomain) && !imgError && !domainFailed;
 
   // Priority: contact photo > identity provider photo > BIMI logo > plugin avatar (e.g. Gravatar) > custom avatar > profile picture > company favicon > initials
   // The user's own contact card photo stays first: it is the one they chose here.

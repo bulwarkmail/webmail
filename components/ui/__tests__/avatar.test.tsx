@@ -7,7 +7,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { failedSenderIcons, useFaviconRefreshStore } from '@/stores/favicon-refresh-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
 import type { ContactCard } from '@/lib/jmap/types';
-import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
+import { setNoThirdPartyTraffic, setCustomFaviconUpstream } from '@/lib/third-party-mode';
 import { useSettingsStore } from '@/stores/settings-store';
 
 describe('Avatar', () => {
@@ -376,6 +376,19 @@ describe('Avatar', () => {
       expect(container.querySelector('img')).toBeNull();
       expect(container.textContent).toBe('JA');
     } finally {
+      setNoThirdPartyTraffic(false);
+    }
+  });
+
+  it('shows sender favicons in the mode when the admin configured an upstream', () => {
+    useFaviconRefreshStore.setState({ refreshedAt: 0 });
+    setCustomFaviconUpstream(true);
+    setNoThirdPartyTraffic(true);
+    try {
+      const { container } = render(<Avatar name="Jan" email="jan@example.cz" />);
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('/api/favicon?domain=example.cz');
+    } finally {
+      setCustomFaviconUpstream(false);
       setNoThirdPartyTraffic(false);
     }
   });
