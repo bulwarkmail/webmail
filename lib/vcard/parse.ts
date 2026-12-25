@@ -3,7 +3,7 @@ import { nextValueKey } from "@/lib/contacts/value-list";
 import { generateUUID } from "@/lib/uuid";
 import {
   decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, joinQpSoftBreaks,
-  parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, stripUriScheme, unfoldLines,
+  parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, splitValue, stripUriScheme, unfoldLines,
 } from "./syntax";
 import {
   X_ONLINE_SERVICES, androidEventKind, androidRelation, anniversaryKindFromLabel, relationFromLabel,
@@ -91,10 +91,14 @@ interface CardDraft {
   maidenName?: string;
 }
 
-/** One value of a property: `val` decoded, `rawValue` as written (inline base64 media). */
+/**
+ * One value of a property: `val` decoded, `escaped` with its backslash escapes
+ * (to split with splitValue), `rawValue` as written (inline base64 media).
+ */
 interface PropertyValue {
   propName: string;
   val: string;
+  escaped: string;
   rawValue: string;
   params: Record<string, string>;
   pref: number | undefined;
@@ -206,12 +210,12 @@ const NAME_PROPERTIES: Record<string, PropertyHandler> = {
       card.name.full = val;
     }
   },
-  N: ({ card }, { val }) => {
+  N: ({ card }, { escaped }) => {
     // vCard N: family;given;additional;prefix;suffix  (RFC 6350 §6.2.2)
     // Mapped to JSContact-standard kinds (RFC 9553 §2.2.1):
     //   prefix→title, additional→given2, suffix→generation.
     // Pushed in natural display order so `isOrdered: true` renders correctly.
-    const nParts = val.split(";");
+    const nParts = splitValue(escaped, ";");
     const components: NameComponent[] = [];
     if (nParts[3]) components.push({ kind: "title", value: nParts[3] });
     if (nParts[1]) components.push({ kind: "given", value: nParts[1] });
@@ -328,9 +332,9 @@ const CONTACT_PROPERTIES: Record<string, PropertyHandler> = {
 };
 
 const ADDRESS_PROPERTIES: Record<string, PropertyHandler> = {
-  ADR: ({ card }, { val, params, pref }) => {
+  ADR: ({ card }, { escaped, params, pref }) => {
     if (!card.addresses) card.addresses = {};
-    const adrParts = val.split(";");
+    const adrParts = splitValue(escaped, ";");
     const key = nextValueKey(card.addresses, "a");
     if (!key) return;
     card.addresses[key] = {
@@ -391,10 +395,10 @@ function addTitle(card: ContactCard, name: string, kind: "title" | "role"): void
 }
 
 const WORK_PROPERTIES: Record<string, PropertyHandler> = {
-  ORG: ({ card }, { val }) => {
+  ORG: ({ card }, { escaped }) => {
     if (!card.organizations) card.organizations = {};
     // ";Sales" is a department without an organization name.
-    const [name, ...units] = val.split(";");
+    const [name, ...units] = splitValue(escaped, ";");
     const key = nextValueKey(card.organizations, "o");
     if (!key) return;
     card.organizations[key] = {
@@ -448,12 +452,12 @@ const MEDIA_PROPERTIES: Record<string, PropertyHandler> = {
 };
 
 const SPEAK_TO_AS_PROPERTIES: Record<string, PropertyHandler> = {
-  GENDER: ({ card }, { val }) => {
+  GENDER: ({ card }, { escaped }) => {
     // vCard 4.0 §6.2.7: sex-component[;identity-component]. We map the
     // sex letter to JSContact's grammaticalGender and stuff the free-
     // form identity into pronouns (a coarse approximation; RFC 9554's
     // PRONOUNS / GRAMGENDER, handled below, are preferred when present).
-    const gParts = val.split(";");
+    const gParts = splitValue(escaped, ";");
     const sexCode = gParts[0]?.toUpperCase();
     const identityText = gParts[1];
     if (sexCode || identityText) {
@@ -545,9 +549,9 @@ const CARD_PROPERTIES: Record<string, PropertyHandler> = {
     if (!key) return;
     card.notes[key] = { note: val };
   },
-  CATEGORIES: ({ card }, { val }) => {
+  CATEGORIES: ({ card }, { escaped }) => {
     if (!card.keywords) card.keywords = {};
-    const cats = val.split(",").map(c => c.trim()).filter(Boolean);
+    const cats = splitValue(escaped, ",").map(c => c.trim()).filter(Boolean);
     for (const cat of cats) {
       card.keywords[cat] = true;
     }
@@ -560,10 +564,10 @@ const CARD_PROPERTIES: Record<string, PropertyHandler> = {
   SOURCE: ({ card }, { val }) => { card.source = val; },
   // ---- RFC 9554 vCard 4.0 extensions ----
   CREATED: ({ card }, { val }) => { card.created = val; },
-  "X-ANDROID-CUSTOM": ({ card }, { val, params }) => {
+  "X-ANDROID-CUSTOM": ({ card }, { escaped, params }) => {
     // Android's catch-all for fields vCard has no property for:
     //   vnd.android.cursor.item/<kind>;<value>;<type>;;;…
-    const parts = val.split(";");
+    const parts = splitValue(escaped, ";");
     const mime = (parts[0] || "").toLowerCase();
     const kind = mime.substring(mime.lastIndexOf("/") + 1);
     const value = parts[1] || "";
@@ -640,11 +644,11 @@ function buildContact(raw: Map<string, string[]>): ContactCard | null {
     const service = Object.hasOwn(X_ONLINE_SERVICES, propName) ? X_ONLINE_SERVICES[propName] : undefined;
 
     for (const rawValue of values) {
-      const decoded = isQuotedPrintable
+      const escaped = isQuotedPrintable
         ? decodeQuotedPrintable(rawValue, params.CHARSET)
         : rawValue;
-      const val = decodeValue(decoded);
-      if (handler) handler(draft, { propName, val, rawValue, params, pref });
+      const val = decodeValue(escaped);
+      if (handler) handler(draft, { propName, val, escaped, rawValue, params, pref });
       else if (service) addOnlineService(card, val, service, params, pref);
     }
   }

@@ -741,6 +741,26 @@ describe("round-trip: parse → generate → parse", () => {
   });
 });
 
+describe("escaped separators inside a value", () => {
+  it("keeps names, company, address, categories and pronouns as they were after export and import", () => {
+    const card: ContactCard = {
+      id: "c1",
+      addressBookIds: {},
+      name: { components: [{ kind: "given", value: "A;B" }, { kind: "surname", value: "C\\" }], isOrdered: true },
+      organizations: { o0: { name: "Example; Inc", units: [{ name: "R;D" }] } },
+      addresses: { a0: { street: "Main St 1; Floor 2", locality: "Town, North" } },
+      keywords: { "a,b": true, c: true },
+      speakToAs: { pronouns: { p0: { pronouns: "they; them" } } },
+    };
+    const [read] = parseVCard(generateVCard([card]));
+    expect(read.name?.components).toEqual(card.name?.components);
+    expect(read.organizations?.o0).toEqual(card.organizations?.o0);
+    expect(read.addresses?.a0).toMatchObject({ street: "Main St 1; Floor 2", locality: "Town, North" });
+    expect(read.keywords).toEqual({ "a,b": true, c: true });
+    expect(read.speakToAs?.pronouns?.p0?.pronouns).toBe("they; them");
+  });
+});
+
 describe("vCard 4.0 parsing (issue #289)", () => {
   it("strips group prefix from property names (item1.EMAIL)", () => {
     // Evolution / Apple Contacts emit grouped properties so an X-ABLABEL line

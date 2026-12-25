@@ -337,7 +337,7 @@ function genderLines(contact: ContactCard): string[] {
     : "";
   const pronouns = contact.speakToAs.pronouns;
   const identity = pronouns ? Object.values(pronouns)[0]?.pronouns || "" : "";
-  return sex || identity ? [`GENDER:${sex}${identity ? `;${identity}` : ""}`] : [];
+  return sex || identity ? [`GENDER:${sex}${identity ? `;${encodeValue(identity)}` : ""}`] : [];
 }
 
 function uriAndDateLines(contact: ContactCard): string[] {

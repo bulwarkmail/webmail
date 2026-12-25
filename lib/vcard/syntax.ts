@@ -166,6 +166,23 @@ export function decodeValue(raw: string): string {
   );
 }
 
+// The decoded parts of a list or structured value (N, ADR, ORG, CATEGORIES):
+// an escaped separator is part of its text.
+export function splitValue(raw: string, delim: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "\\") {
+      i++;
+    } else if (raw[i] === delim) {
+      parts.push(raw.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(raw.slice(start));
+  return parts.map(decodeValue);
+}
+
 export function encodeValue(val: string): string {
   return val
     .replace(/\\/g, "\\\\")
