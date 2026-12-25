@@ -618,6 +618,14 @@ describe('looking a send up before it goes again', () => {
     expect(await decideRetry(io(s), args())).toEqual({ action: 'undecided', why: 'too-many' });
   }, 30_000);
 
+  it('looks past the first page of a server that gives fewer than asked for', async () => {
+    const s = server();
+    s.maxQueryLimit = 100;
+    inDrafts(s, { mailboxIds: { sent: true }, keywords: { $seen: true } });
+    for (let i = 0; i < 150; i += 1) s.addEmail({ mailboxIds: { sent: true }, receivedAt: new Date(NOW - 1000).toISOString() });
+    expect(await decideRetry(io(s), args())).toEqual({ action: 'done', emailId: 'copy', why: 'sent' });
+  });
+
   it('lets a failed lookup fail, so the caller leaves the entry alone', async () => {
     const s = server();
     s.offline = true;
