@@ -145,6 +145,51 @@ function expectNewComposer() {
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByText('A.txt')).toBeNull(); expect(screen.queryByText('C.txt')).toBeNull();
 }
+describe('a browser that keeps no copy of the file for plugins', () => {
+  it('uploads the file itself', async () => {
+    // WebKit in a private window.
+    vi.spyOn(fileStorage, 'saveFile').mockRejectedValue(new DOMException('Error preparing Blob/File data', 'UnknownError'));
+    const c = await openComposer();
+    const picked = file('A.txt');
+    await c.add(picked);
+    expect(UploadXHR.instances.map(xhr => xhr.body)).toEqual([picked]);
+    await complete(0);
+    expect(screen.getByText('A.txt')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(useToastStore.getState().toasts.filter(t => t.type === 'error')).toEqual([]);
+  });
+
+  it('refuses the file when a plugin has a say in it', async () => {
+    vi.spyOn(fileStorage, 'saveFile').mockRejectedValue(new DOMException('Error preparing Blob/File data', 'UnknownError'));
+    const plugin = emailHooks.onBeforeBlobUpload.register('scanner', async (id: unknown) => id);
+    try {
+      const c = await openComposer();
+      await c.add(file('A.txt'));
+      expect(UploadXHR.instances).toHaveLength(0);
+      expect(useToastStore.getState().toasts.some(t => t.type === 'error' && t.title.includes('A.txt'))).toBe(true);
+    } finally {
+      plugin.dispose();
+    }
+  });
+});
+
+describe('leaving mail with a file still on its way up', () => {
+  it('names the file the draft is saved without, also when the text was saved already', async () => {
+    const saved: ComposerDraftData = { to: 'recipient@example.test', cc: '', bcc: '', subject: 'Subject', body: 'Text',
+      showCc: false, showBcc: false, selectedIdentityId: 'me', subAddressTag: '', mode: 'compose', draftId: 'saved', plainTextMode: true };
+    const view = render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+      <EmailComposer initialData={saved} onSaveState={() => {}} hostGone={() => true} />
+    </NextIntlClientProvider>);
+    await advance();
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file('A.txt'), file('B.txt')] } });
+    await advance();
+    view.unmount(); await advance();
+    const errors = useToastStore.getState().toasts.filter(t => t.type === 'error').map(t => t.title);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('A.txt, B.txt');
+  });
+});
+
 // The X no longer asks Save or Discard: it saves (composer-save-pending-attachments).
 // Discard is the toolbar's.
 

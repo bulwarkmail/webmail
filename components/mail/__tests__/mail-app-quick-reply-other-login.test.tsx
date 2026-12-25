@@ -193,7 +193,8 @@ describe('quick reply from the active login', () => {
       ...DEFAULT_ORGANISATION_POLICY,
       labels: { ...DEFAULT_ORGANISATION_POLICY.labels, list: [label], defaultId: label.id },
     } } });
-    expect(await quickReply('See you there')).toBe(true);
+    // Not sent, and nothing left to do for the box: the text is in the composer.
+    expect(await quickReply('See you there')).toBeUndefined();
     expect(sendEmail).not.toHaveBeenCalled();
     expect(await screen.findByText('composer')).toBeTruthy();
     expect(useToastStore.getState().toasts.map(t => t.title)).toContain('classification.encryption_required');

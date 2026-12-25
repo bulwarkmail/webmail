@@ -117,7 +117,7 @@ export interface MailReaderProps {
   handleMvPopOut: () => void;
   handleNavigateNext: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
   handleNavigatePrev: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
-  handleQuickReply: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean>;
+  handleQuickReply: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;

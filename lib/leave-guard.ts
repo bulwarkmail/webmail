@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { historySettled } from "@/hooks/use-close-on-back";
+import { useProTabId } from "@/hooks/use-pane-context";
+import { registerProTabCloseInterceptor, useProTabStore } from "@/stores/pro-tab-store";
 
 /**
  * Leave guard (R5): an editor with unsaved changes registers here, and the
@@ -43,6 +45,15 @@ export async function confirmLeave(): Promise<boolean> {
 }
 
 /**
+ * The dialog that asked steps Back off its own history entry as it closes; a
+ * navigation started before that lands is undone by it.
+ */
+async function dialogGone(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await historySettled();
+}
+
+/**
  * For the click handler of a link or button that leaves the current app:
  * when an editor has unsaved changes, stops the click, asks, and clicks the
  * same element again once the user lets the changes go. Returns true when
@@ -63,10 +74,7 @@ export function interceptLeave(
   void confirmLeave().then(async (leave) => {
     asking = false;
     if (!leave || (!replay && !target)) return;
-    // The dialog that asked steps Back off its own history entry as it
-    // closes; a navigation started before that lands is undone by it.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await historySettled();
+    await dialogGone();
     replaying = true;
     try {
       if (replay) replay();
@@ -81,12 +89,37 @@ export function leaveWhenAllowed(leave: () => void): void {
   if (!interceptLeave({ preventDefault() {}, currentTarget: null }, leave)) leave();
 }
 
-/** Registers the calling editor's guard while it is mounted. */
-export function useLeaveGuard(isDirty: () => boolean, confirm: () => Promise<boolean>): void {
+/**
+ * Registers the calling editor's guard while it is mounted. In a Pro tab it
+ * also asks before that tab closes, with the tab in front: `isDirty` is then
+ * called with true, as the tab may close from behind another one.
+ */
+export function useLeaveGuard(isDirty: (closingTab?: boolean) => boolean, confirm: () => Promise<boolean>): void {
   const latest = useRef({ isDirty, confirm });
   useEffect(() => { latest.current = { isDirty, confirm }; });
   useEffect(() => registerLeaveGuard({
     isDirty: () => latest.current.isDirty(),
     confirm: () => latest.current.confirm(),
   }), []);
+  const tabId = useProTabId();
+  useEffect(() => {
+    if (!tabId) return;
+    let askingTab = false;
+    return registerProTabCloseInterceptor(tabId, () => {
+      const { closeTab, setActiveTab } = useProTabStore.getState();
+      if (!latest.current.isDirty(true)) {
+        closeTab(tabId);
+        return;
+      }
+      setActiveTab(tabId);
+      if (askingTab) return;
+      askingTab = true;
+      void latest.current.confirm().then(async (discard) => {
+        askingTab = false;
+        if (!discard) return;
+        await dialogGone();
+        closeTab(tabId);
+      });
+    });
+  }, [tabId]);
 }

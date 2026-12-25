@@ -17,7 +17,7 @@ import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
-import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
+import { cachedIdentitiesForAccount, useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useOpenAttachment } from "@/components/mail/use-open-attachment";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
@@ -49,7 +49,9 @@ import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-reply';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
+import { rescuedQuickReply, saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
+import { watchMainWindow } from '@/lib/popout/channel';
+import { loginClientOf } from '@/lib/login-client';
 import { canExport } from '@/lib/device-policy';
 import { savedEmailFilenameOptions, useEmailExport, useSourceRequestStore } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
@@ -920,16 +922,43 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     handleReply(body);
   }, [handleReply]);
 
-  // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string }): Promise<string | void> => {
-    // A reply that did not go out names the message it answers (`email`).
+  /** The addresses of `login`, the active one's when it names none. */
+  const identitiesOf = useCallback((login: string | undefined) => (
+    !login || login === activeAccountId ? identities : cachedIdentitiesForAccount(login) ?? []
+  ), [activeAccountId, identities]);
+
+  // Before an automatic sign-out, or as its message is left: the typed quick reply is kept as a draft.
+  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
+    // A reply left or not gone out names the message it answers (`email`) and that one's
+    // login, which by then need not be the active one.
     const answered = extra?.email ?? email;
-    if (!client || !answered || !body.trim()) return;
+    const login = extra?.login ?? localAccountId;
+    const saveClient = login ? loginClientOf(login) : client;
+    if (!saveClient || !answered || !body.trim()) return;
     return saveQuickReplyDraft({
-      client, email: answered, identities, body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId,
+      client: saveClient, email: answered, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'),
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
     });
-  }, [client, email, identities, t]);
+  }, [client, email, identitiesOf, localAccountId, t]);
+
+  // A message window closes at once: the main window saves what was typed there.
+  const mainWindowRef = useRef<ReturnType<typeof watchMainWindow> | null>(null);
+  useEffect(() => {
+    if (!inOwnWindow) return;
+    const mainWindow = watchMainWindow();
+    mainWindowRef.current = mainWindow;
+    return () => {
+      mainWindowRef.current = null;
+      mainWindow.stop();
+    };
+  }, [inOwnWindow]);
+  const handleHandOverQuickReply = useCallback((body: string, extra?: { identityId?: string; draftId?: string }): boolean => {
+    const login = localAccountId ?? activeAccountId;
+    if (!mainWindowRef.current || !email || !login) return false;
+    return mainWindowRef.current.rescue(rescuedQuickReply({
+      login, client: loginClientOf(login), draftId: extra?.draftId, email, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'), pluginIdentityId: extra?.identityId,
+    }));
+  }, [email, identitiesOf, localAccountId, activeAccountId, t]);
 
   const handleEditDraft = useCallback(() => {
     if (!email) return;
@@ -1029,6 +1058,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onOpenInWindow={openInWindow && email ? () => openInWindow(email) : undefined}
           onQuickReply={handleQuickReply}
           onSaveQuickReplyDraft={handleSaveQuickReplyDraft}
+          onHandOverQuickReply={handleHandOverQuickReply}
           onEditDraft={handleEditDraft}
           onNavigateNext={onNext}
           onNavigatePrev={onPrevious}

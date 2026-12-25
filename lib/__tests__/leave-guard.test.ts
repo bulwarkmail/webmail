@@ -1,7 +1,10 @@
+import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
-import { confirmLeave, hasUnsavedChanges, interceptLeave, registerLeaveGuard } from '@/lib/leave-guard';
+import { ProTabIdContext } from '@/hooks/use-pane-context';
+import { confirmLeave, hasUnsavedChanges, interceptLeave, registerLeaveGuard, useLeaveGuard } from '@/lib/leave-guard';
+import { useProTabStore } from '@/stores/pro-tab-store';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => { cleanups.splice(0).forEach((off) => off()); });
@@ -82,5 +85,45 @@ describe('leave guard', () => {
     expect(await confirmLeave()).toBe(true);
     expect(clean).not.toHaveBeenCalled();
     expect(dirty).toHaveBeenCalledOnce();
+  });
+});
+
+describe('closing the tab of an editor', () => {
+  const store = () => useProTabStore.getState();
+  const has = (id: string) => store().tabs.some((tab) => tab.id === id);
+  /** An editor in a Calendar tab that lies behind another one. */
+  function editorTab(dirty: boolean, answer: boolean) {
+    const id = store().openTab('calendar');
+    store().openTab('contacts');
+    const confirm = vi.fn(async () => answer);
+    const editor = renderHook(() => useLeaveGuard((closingTab) => dirty && !!closingTab, confirm), {
+      wrapper: ({ children }: { children: ReactNode }) => createElement(ProTabIdContext.Provider, { value: id }, children),
+    });
+    cleanups.push(() => { editor.unmount(); for (const tab of store().tabs) store().closeTab(tab.id); });
+    return { id, confirm };
+  }
+
+  it('asks with the tab in front, and keeps it when the user keeps editing', async () => {
+    const { id, confirm } = editorTab(true, false);
+    store().requestCloseTab(id);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(store().activeTabId).toBe(id);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(has(id)).toBe(true);
+  });
+
+  it('closes it once the changes are let go', async () => {
+    const { id, confirm } = editorTab(true, true);
+    store().requestCloseTab(id);
+    expect(has(id)).toBe(true);
+    await vi.waitFor(() => expect(has(id)).toBe(false));
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it('closes it without a question when nothing is unsaved', () => {
+    const { id, confirm } = editorTab(false, false);
+    store().requestCloseTab(id);
+    expect(has(id)).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
   });
 });

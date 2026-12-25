@@ -137,7 +137,7 @@ import { keptCopyUsable, offlineAllowed } from "@/lib/offline/availability";
 import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { appPath, buildSettingsPath } from "@/lib/deep-links";
 import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
-import { replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
+import { listedFromId, replyAccountMismatch, resolveComposerFrom } from "@/lib/composer-identity";
 import { accountRowText } from "@/lib/account-utils";
 import { useContactStore } from "@/stores/contact-store";
 import { notifyTemplateApplied } from "@/stores/template-store";
@@ -389,6 +389,12 @@ export interface EmailComposerProps {
   onDiscardDraft?: (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => void;
   onSaveState?: (data: ComposerDraftData) => void;
   /**
+   * Whether the host is going away together with this composer, so what
+   * onSaveState hands it is kept by nobody. Asked on unmount, after
+   * onSaveState: the composer then saves the draft itself.
+   */
+  hostGone?: () => boolean;
+  /**
    * Undo after the bin: opens a composer again with what this one held. The
    * draft on the server is still there then.
    */
@@ -595,6 +601,7 @@ export function EmailComposer({
   requestCloseRef,
   onDiscardDraft,
   onSaveState,
+  hostGone,
   onOpenDraft,
   onLogin,
   onRestoreDiscarded,
@@ -1202,6 +1209,7 @@ export function EmailComposer({
   const composerFrom = resolveComposerFrom(selectedIdentityId, identities, primaryIdentity, composerAccountIdRef.current, lastListedIdentityRef.current);
   if (composerFrom.identity && !composerFrom.unlisted) lastListedIdentityRef.current = composerFrom.identity;
   const currentIdentity = composerFrom.identity;
+  const fromFieldId = listedFromId(currentIdentity, identities, composerAccountIdRef.current);
 
   // When the selected identity belongs to a non-active account (Pro
   // multi-account dropdown), `currentIdentity.id` carries a "<localId>::"
@@ -1254,7 +1262,7 @@ export function EmailComposer({
   // The From list of a new message leaves out reply-only addresses, but
   // never the one it is sent from (a re-opened draft keeps its sender).
   const listedInFrom = (identity: Identity) =>
-    titleMode !== 'compose' || identity.id === currentIdentity?.id || offeredForNewMail(identity);
+    titleMode !== 'compose' || identity.id === fromFieldId || offeredForNewMail(identity);
   // Classification label (enterprise pack): the labels of the account and
   // identity the message goes out from; replies and forwards start with
   // the original's label, re-opened drafts with theirs.
@@ -1408,7 +1416,11 @@ export function EmailComposer({
   // Set once a reply's body got its initial focus, so switching formats later
   // does not move the caret back to the start.
   const replyFocusedRef = useRef(false);
-  const prevSignatureIdentityIdRef = useRef<string | null | undefined>(signatureIdentity?.id);
+  // One of the composer's own login is the same identity with and without that
+  // login in its id, which another login coming or going changes.
+  const signatureIdParts = signatureIdentity?.id ? stripCrossAccountIdentityPrefix(signatureIdentity.id) : null;
+  const signatureIdentityId = signatureIdParts?.localAccountId === composerAccountIdRef.current ? signatureIdParts?.rawId : signatureIdentity?.id;
+  const prevSignatureIdentityIdRef = useRef<string | null | undefined>(signatureIdentityId);
   const prevSignatureSeparatorRef = useRef<boolean>(signatureSeparatorEnabled);
   const prevPluginSignatureRevisionRef = useRef(pluginSignatureRevision);
   const prevSignatureIdentityRef = useRef(signatureIdentity);
@@ -1420,12 +1432,12 @@ export function EmailComposer({
 
   useEffect(() => {
     const editor = editorRef.current;
-    const identityChanged = prevSignatureIdentityIdRef.current !== signatureIdentity?.id;
+    const identityChanged = prevSignatureIdentityIdRef.current !== signatureIdentityId;
     const separatorChanged = prevSignatureSeparatorRef.current !== signatureSeparatorEnabled;
     const pluginSignatureChanged = prevPluginSignatureRevisionRef.current !== pluginSignatureRevision;
     const contentChanged = prevSignatureContentRef.current !== signatureContent;
     const previousIdentity = prevSignatureIdentityRef.current;
-    prevSignatureIdentityIdRef.current = signatureIdentity?.id;
+    prevSignatureIdentityIdRef.current = signatureIdentityId;
     prevSignatureSeparatorRef.current = signatureSeparatorEnabled;
     prevPluginSignatureRevisionRef.current = pluginSignatureRevision;
     prevSignatureIdentityRef.current = signatureIdentity;
@@ -1496,7 +1508,7 @@ export function EmailComposer({
     // would re-run on unrelated identity-field changes and re-splice the
     // signature into the live editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signatureIdentity?.id, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled]);
+  }, [signatureIdentityId, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled]);
 
   // The send checks run first, so they don't open on top of the picked time
   // saying "Send anyway" when nothing is sent now (compose-p2-14).
@@ -2052,8 +2064,8 @@ export function EmailComposer({
   }, [onSubjectChange, subject]);
 
   const draftSession = useDraftSession(draftVersion, {
-    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
-    uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
+    effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
+    uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef, attachmentsRef,
   });
   const { ownWindowRef } = draftSession;
 
@@ -2510,7 +2522,13 @@ export function EmailComposer({
         if (controller?.signal.aborted) continue;
         
         const fileId = generateUUID();
-        await fileStorage.saveFile(fileId, file);
+        // A copy for plugins to work on. WebKit keeps no files in a private
+        // window: the file then goes up as it is, but never past a plugin.
+        const staged = await fileStorage.saveFile(fileId, file).then(() => true, (error: unknown) => {
+          if (emailHooks.onBeforeBlobUpload.size > 0) throw error;
+          debug.warn('email', 'Could not keep a copy of the file for plugins:', error);
+          return false;
+        });
 
         // Byte progress for the chip, from whichever transport moves the
         // bytes: the JMAP client below reports directly, a plugin offloading
@@ -2529,8 +2547,8 @@ export function EmailComposer({
           // The user just attached this file: a plugin that asks about it
           // (Nextcloud's offer for a large file) may open its dialog, which
           // covers the whole screen on a phone. Not for files handed in.
-          if (!opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
-          const transformed = await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId);
+          if (staged && !opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
+          const transformed = staged ? await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId) : fileId;
 
           // A handler can offload the file elsewhere and hand back replacement
           // content instead of a file id. Drop the binary attachment and put the
@@ -2566,7 +2584,7 @@ export function EmailComposer({
 
           const newFileId = typeof transformed === 'string' ? transformed : fileId;
 
-          const newFile = await fileStorage.getFile(newFileId) || file;
+          const newFile = staged ? await fileStorage.getFile(newFileId) || file : file;
 
           // Passing the signal also makes cancel abort the transfer itself,
           // instead of only being checked once the upload has finished.
@@ -2584,7 +2602,7 @@ export function EmailComposer({
               signal: controller?.signal,
             }));
           } finally {
-            await fileStorage.deleteFile(newFileId).catch(() => {});
+            if (staged) await fileStorage.deleteFile(newFileId).catch(() => {});
           }
 
           if (controller?.signal.aborted) continue;
@@ -4786,7 +4804,7 @@ export function EmailComposer({
                   ref={fromSelectRef}
                   data-testid="composer-from"
                   aria-label={t('from')}
-                  value={currentIdentity?.id || ''}
+                  value={fromFieldId || ''}
                   onChange={(e) => {
                     // The sender's rarer options sit at the end of the list.
                     if (e.target.value === FROM_SUB_ADDRESS) {
@@ -4807,9 +4825,10 @@ export function EmailComposer({
                   className="flex-initial max-w-[40rem] bg-transparent text-sm text-foreground outline-none cursor-pointer hover:text-muted-foreground transition-colors min-w-0 truncate"
                 >
                   {/* The chosen address of a login that left the list: still
-                      shown as the sender, and not to be picked again. */}
-                  {composerFrom.unlisted && currentIdentity && (
-                    <option value={currentIdentity.id} disabled dir="ltr" data-composer-from-unlisted="">
+                      shown as the sender, and not to be picked again. And the
+                      sender while its login's addresses are still read. */}
+                  {currentIdentity && !identities.some((identity) => identity.id === fromFieldId) && (
+                    <option value={currentIdentity.id} disabled={composerFrom.unlisted} dir="ltr" data-composer-from-unlisted="">
                       {currentIdentity.email
                         ? (currentIdentity.name ? `${currentIdentity.name} <${toUnicodeEmail(currentIdentity.email)}>` : toUnicodeEmail(currentIdentity.email))
                         : toUnicodeEmail(useAccountStore.getState().getAccountById(identityLogin ?? '')?.email ?? identityLogin ?? '')}

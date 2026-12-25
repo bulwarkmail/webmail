@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { focusTemporarily } from "@/lib/keyboard";
-import { PaneIdContext, ProTabFocusContext, ProTabInFrontContext } from "@/hooks/use-pane-context";
+import { PaneIdContext, ProTabFocusContext, ProTabIdContext, ProTabInFrontContext } from "@/hooks/use-pane-context";
 import { PaneSizeContext } from "@/hooks/use-pane-size";
 import type { ProPaneId, ProSplitSide, ProTab } from "@/stores/pro-tab-store";
 
@@ -133,7 +133,7 @@ export function ProTabBodies({
                   {/* Exactly one tab across both panes is "focused": it has the
                       keys, the menu commands and the address bar. */}
                   <ProTabFocusContext.Provider value={inFront && paneFocused}>
-                    {renderBody(tab)}
+                    <ProTabIdContext.Provider value={tab.id}>{renderBody(tab)}</ProTabIdContext.Provider>
                   </ProTabFocusContext.Provider>
                 </ProTabInFrontContext.Provider>
               </PaneSizeContext.Provider>

@@ -72,6 +72,8 @@ export interface MailComposerProps {
   viewingAccountId: string | null;
   /** The page is going away: the message goes on in a Pro tab. False when it stays here. */
   carryToTab: (state: ComposerDraftData) => boolean;
+  /** The mail page is going, and no compose tab took the message over. */
+  hostGone: () => boolean;
   openInTab: () => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
 }
 
@@ -89,7 +91,7 @@ export function renderMailComposer(get: StoreGet, {
   isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
   refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
   setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, openInTab,
+  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, hostGone, openInTab,
 }: MailComposerProps) {
   return (
     <ErrorBoundary
@@ -153,6 +155,7 @@ export function renderMailComposer(get: StoreGet, {
           }
           setPendingDraft(data);
         }}
+        hostGone={hostGone}
         onSend={async (data, state) => {
           const outcome = await handleEmailSend(data, state);
           // Refused: nothing went, and the composer keeps the message as it was.

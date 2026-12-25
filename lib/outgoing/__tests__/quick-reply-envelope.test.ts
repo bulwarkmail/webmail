@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { quickReplyEnvelope, saveQuickReplyDraft } from '../quick-reply-envelope';
+import { quickReplyEnvelope, removeQuickReplyDraft, saveQuickReplyDraft } from '../quick-reply-envelope';
 import type { Email, Identity } from '@/lib/jmap/types';
 
 const me: Identity = { id: 'id-me', name: 'Org Alice', email: 'org-alice@example.org', mayDelete: false };
@@ -84,6 +84,14 @@ describe('saving a quick reply as a draft before an automatic sign-out', () => {
     expect(htmlBody).toBeUndefined();
     expect(inReplyTo).toEqual(['abc@example.org']);
     expect(references).toEqual(['root@example.org', 'abc@example.org']);
+  });
+
+  it('replaces and deletes only drafts it saved itself: ids repeat across accounts', async () => {
+    const client = { createDraft: vi.fn().mockResolvedValue('d1'), deleteEmail: vi.fn() };
+    await saveQuickReplyDraft({ client: client as never, email: message, identities: [me], body: 'On it.', replyPrefix: 'Re:', draftId: 'of-another-login' });
+    expect(client.createDraft.mock.calls[0][7]).toBeUndefined();
+    await removeQuickReplyDraft(client as never, 'of-another-login');
+    expect(client.deleteEmail).not.toHaveBeenCalled();
   });
 
   it('saves it from the identity a plugin picked', async () => {
