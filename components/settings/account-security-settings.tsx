@@ -247,7 +247,7 @@ function TotpSection({ turnOffOnly = false }: { turnOffOnly?: boolean }) {
       const auth = useAuthStore.getState();
       if (!goesOn && auth.activeAccountId === accountId) {
         toast.success(t('totp.enabled'), tLogin('session_expired'));
-        void auth.logout({ endProviderSession: false });
+        void auth.logout({ endProviderSession: false, keepLocalData: true });
         return;
       }
       toast.success(t('totp.enabled'));

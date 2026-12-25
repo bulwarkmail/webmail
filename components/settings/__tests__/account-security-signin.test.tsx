@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as OTPAuth from 'otpauth';
 import { AccountSecuritySettings } from '../account-security-settings';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
@@ -90,6 +91,26 @@ describe('AccountSecuritySettings sign-in section', () => {
     expect(screen.queryByText('password.title')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'totp.label' })).toBeNull();
     expect(screen.getByText('email_client.title')).toBeInTheDocument();
+  });
+});
+
+describe('AccountSecuritySettings turning two-step sign-in on', () => {
+  it('keeps local mail and the outbox when the session got no tokens and has to be signed in again', async () => {
+    signIn('basic', false);
+    const enable = vi.fn(async () => false);
+    const logout = vi.fn(async () => {});
+    useAccountSecurityStore.setState({ enableTotp: enable });
+    useAuthStore.setState({ logout });
+    render(<AccountSecuritySettings />);
+    fireEvent.click(screen.getByRole('switch', { name: 'totp.label' }));
+    const url = screen.getByText(/^otpauth:/).textContent!;
+    const code = (OTPAuth.URI.parse(url) as OTPAuth.TOTP).generate();
+    const setup = screen.getByText('totp.setup_instructions').parentElement!;
+    fireEvent.change(setup.querySelector('input[type="password"]')!, { target: { value: 'pw' } });
+    fireEvent.change(setup.querySelector('input[inputmode="numeric"]')!, { target: { value: code } });
+    fireEvent.click(screen.getByRole('button', { name: 'totp.confirm' }));
+    await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false, keepLocalData: true }));
+    expect(enable).toHaveBeenCalledWith('pw', url, code);
   });
 });
 
