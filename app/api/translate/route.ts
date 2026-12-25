@@ -118,6 +118,7 @@ async function translateLibre(
     process.env.LIBRETRANSLATE_API_KEY ||
     readFileEnv(process.env.LIBRETRANSLATE_API_KEY_FILE);
   const url = endpoint.replace(/\/+$/, '') + '/translate';
+  const libreTarget = await libreTargetCode(target);
   const res = await observeUpstream('translate', () => fetch(url, {
     method: 'POST',
     signal,
@@ -125,7 +126,7 @@ async function translateLibre(
     body: JSON.stringify({
       q: text,
       source: source || 'auto',
-      target: baseLang(target),
+      target: libreTarget,
       format: 'text',
       ...(apiKey ? { api_key: apiKey } : {}),
     }),
@@ -171,6 +172,31 @@ async function libreLanguageCodes(): Promise<string[]> {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/** The script a language is written in ("zh-TW" → "Hant"), or null. */
+function scriptOf(code: string): string | null {
+  try {
+    return new Intl.Locale(code).maximize().script ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The target as LibreTranslate lists it: "pt-BR" where it has that variant,
+ * "zh-TW" as its "zh-Hant", and the bare language where it has no variants.
+ */
+async function libreTargetCode(target: string): Promise<string> {
+  const base = baseLang(target);
+  const wanted = target.toLowerCase();
+  if (wanted === base) return base;
+  const codes = await libreLanguageCodes();
+  const listed = codes.find((code) => code.toLowerCase() === wanted);
+  if (listed) return listed;
+  const script = scriptOf(target);
+  if (!script || script === scriptOf(base)) return base;
+  return codes.find((code) => baseLang(code) === base && scriptOf(code) === script) ?? base;
 }
 
 // ─── Route ────────────────────────────────────────────────────
