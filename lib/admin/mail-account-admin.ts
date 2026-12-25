@@ -54,7 +54,8 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
  * times on every navigation, every admin request checks its session, and
  * admin status does not change on that timescale. Per instance (#1066): a
  * demoted Stalwart admin keeps an open session for up to 60 s on each. A
- * sign-in is only let through on an answer the server gives then. A
+ * sign-in is only let through on an answer the server gives then, and a
+ * request the server didn't answer counts for open sessions only. A
  * credential the mail server refused (401) is answered "not an admin" for
  * ADMIN_CHECK_REFUSED_CACHE_MS instead. The list, the groups and the mode are
  * checked against the current config on every call, so a change to them takes
@@ -251,7 +252,11 @@ export async function checkMailAccountAdmin(
   if (await isSupportSession(cookies, creds)) return null;
 
   const clientHeaders = clientHeadersOf(request);
-  const first = await mailServerFacts(creds, clientHeaders);
+  let first = await mailServerFacts(creds, clientHeaders);
+  // Kept from a moment the server didn't answer: it says nothing about now.
+  if (!first.asked && (first.facts.answer === 'none' || first.facts.superuser === null)) {
+    first = await mailServerFacts(creds, clientHeaders, { again: true });
+  }
   const admin = await adminByFacts(first.facts, creds, mode, rules, options.schedule);
   if (!admin || !options.signIn || first.asked) return admin;
   const again = await mailServerFacts(creds, clientHeaders, { again: true });
