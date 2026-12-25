@@ -35,6 +35,7 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { checkThemeFonts, themeFontRows, themeFontsFromRows, type ThemeFontRow } from '@/lib/theme-fonts';
 import { ThemeFontsEditor } from '@/components/admin/theme-fonts-editor';
 import type { ConfigEntry } from './use-config-editor';
+import { parseHexColor } from '@/lib/tag-hex-color';
 
 // The fields' names and descriptions are catalog keys in admin.branding.
 const IMAGE_FIELDS = [
@@ -132,10 +133,7 @@ function entryValue(entry: DomainBrandingEntry | null, key: string): string | un
 
 /** #rgb and #rrggbb as the colour picker takes them (#rrggbb); anything else is null. */
 function pickerValue(value: string): string | null {
-  const v = value.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(v)) return v;
-  if (/^#[0-9a-f]{3}$/.test(v)) return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
-  return null;
+  return isBrandPaletteColor(value) ? parseHexColor(value) : null;
 }
 
 // Accepts exact hosts and one-level wildcards (e.g. *.example.com).
