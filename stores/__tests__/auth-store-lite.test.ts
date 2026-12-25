@@ -48,6 +48,8 @@ function stalwartFetch(options: {
   loginAnswer?: unknown;
   refreshAnswer?: () => Response;
   loginStatus?: number;
+  /** The body that goes with `loginStatus`. */
+  loginRefusal?: unknown;
   /** Stalwart's answer to the authorization_code grant (default: tokens). */
   tokenAnswer?: () => Response;
   /** Advertise an RFC 7009 revocation endpoint in the metadata document. */
@@ -77,7 +79,7 @@ function stalwartFetch(options: {
       return new Response(null, { status: 200 });
     }
     if (url === `${SERVER}/api/auth`) {
-      if (options.loginStatus) return new Response('nope', { status: options.loginStatus });
+      if (options.loginStatus) return jsonResponse(options.loginRefusal ?? 'nope', options.loginStatus);
       return jsonResponse(options.loginAnswer ?? stalwartAuthenticated(init?.body, 'CODE'));
     }
     if (url === `${SERVER}/auth/token`) {
@@ -280,6 +282,14 @@ describe('auth-store in the static Lite build', () => {
     expect(liteStorageKeys().filter((k) => k.startsWith('bulwark-lite:refresh:'))).toEqual([]);
   });
 
+  it('a Stalwart that takes sign-ins from its own origin only keeps the Basic session for the tab', async () => {
+    stalwartFetch({ loginStatus: 400, loginRefusal: { type: 'about:blank', status: 400, detail: 'Cross-origin or non-JSON sign-in requests are not accepted.' } });
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw')).toBe(true);
+
+    expect(await readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'alice', password: 'pw' });
+  });
+
   it('a Basic account without "remember me" is restored from the tab session instead of being evicted', async () => {
     await saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
     const id = registerAccount('basic');
@@ -337,8 +347,8 @@ describe('auth-store in the static Lite build', () => {
     expect(useAuthStore.getState().error).toBe('server_too_old');
   });
 
-  it('keeps no password in web storage when token login exists but failed', async () => {
-    stalwartFetch({ loginStatus: 500 });
+  it.each([400, 500])('keeps no password in web storage when token login exists but failed (%i)', async (loginStatus) => {
+    stalwartFetch({ loginStatus });
 
     const ok = await useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, true);
 

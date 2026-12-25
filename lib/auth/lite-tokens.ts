@@ -891,6 +891,17 @@ async function registerLiteClient(base: string): Promise<string | null> {
   }
 }
 
+/**
+ * Whether an answer of POST /api/auth means there is no token login for this
+ * page: no such endpoint, or a Stalwart (1.3) that takes sign-ins from its own
+ * origin only. Any other 400 is about the request itself.
+ */
+async function tokenLoginMissing(response: Response): Promise<boolean> {
+  if (response.status === 404 || response.status === 405 || response.status === 501) return true;
+  if (response.status !== 400) return false;
+  return (await response.clone().text().catch(() => '')).includes('Cross-origin or non-JSON sign-in requests are not accepted');
+}
+
 /** POST /api/auth for an authorization code. */
 async function requestLiteLoginCode(
   base: string,
@@ -914,7 +925,7 @@ async function requestLiteLoginCode(
   });
 
   if (!loginResponse.ok) {
-    if (loginResponse.status === 404 || loginResponse.status === 405 || loginResponse.status === 501) {
+    if (await tokenLoginMissing(loginResponse)) {
       throw new LiteLoginError('endpoint_missing', loginResponse.status);
     }
     const detail = (await loginResponse.text().catch(() => '')).slice(0, 200);
@@ -1128,7 +1139,7 @@ export function probeLiteTokenLogin(serverUrl: string): Promise<boolean | null> 
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     })
-      .then((res) => !(res.status === 404 || res.status === 405 || res.status === 501))
+      .then(async (res) => !(await tokenLoginMissing(res)))
       .catch(() => null);
     probeCache.set(base, pending);
   }
