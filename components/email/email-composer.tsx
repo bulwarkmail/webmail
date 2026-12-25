@@ -4319,7 +4319,7 @@ export function EmailComposer({
   // The desktop app's Message menu while this composer is open: the same handlers as
   // its buttons and keys (lib/desktop/commands.ts). Nothing in a browser.
   useDesktopCommands({
-    'compose.send': () => { if (!isSavingAndClosing) void handleSend(); },
+    'compose.send': () => { if (!isSavingAndClosing) sendOrSayOffline(); },
     'compose.saveDraft': () => { void saveDraft({ announce: true }); },
     'compose.attach': () => fileInputRef.current?.click(),
   }, {
