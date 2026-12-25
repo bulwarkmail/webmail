@@ -342,10 +342,17 @@ export function FilterSettings() {
       const before = useFilterStore.getState().rules;
       const deletedRule = before.find((r) => r.id === ruleId);
       if (!deletedRule) return;
+      const above = before.slice(0, before.indexOf(deletedRule)).map((r) => r.id);
       const isOnScreen = watchFilters();
       deleteRule(ruleId);
       if (!client) return;
-      const putBack = () => { if (isOnScreen()) useFilterStore.setState({ rules: before }); };
+      // That rule alone, below the closest rule that was above it: the others may have changed since.
+      const putBack = () => {
+        const { rules: current } = useFilterStore.getState();
+        if (!isOnScreen() || current.some((r) => r.id === ruleId)) return;
+        const at = current.findLastIndex((r) => above.includes(r.id)) + 1;
+        useFilterStore.setState({ rules: [...current.slice(0, at), deletedRule, ...current.slice(at)] });
+      };
       try {
         await saveFilters(client);
       } catch {
@@ -357,16 +364,15 @@ export function FilterSettings() {
         action: {
           label: tNotifications("rule_undo"),
           onClick: () => {
-            // Another account's rules are on screen: these can't go among them.
-            if (!isOnScreen()) {
+            // Another account's rules are on screen, or a script written by hand: it can't go in there.
+            if (!isOnScreen() || useFilterStore.getState().isOpaque) {
               toast.error(tNotifications("filters_save_failed"));
               return;
             }
             if (useFilterStore.getState().rules.some((r) => r.id === ruleId)) return;
-            const current = useFilterStore.getState().rules;
             putBack();
             saveFilters(client).catch(() => {
-              if (isOnScreen()) useFilterStore.setState({ rules: current });
+              if (isOnScreen()) useFilterStore.setState((s) => ({ rules: s.rules.filter((r) => r.id !== ruleId) }));
               toast.error(tNotifications("filters_save_failed"));
             });
           },
