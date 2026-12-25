@@ -2343,7 +2343,8 @@
         "focus_description": "L'elenco, poi il messaggio a tutta larghezza",
         "horizontal": "Riquadro di lettura in basso",
         "horizontal_description": "Messaggio sotto l'elenco",
-        "wide": "Riquadro di lettura in basso, a tutta larghezza"
+        "wide": "Riquadro di lettura in basso, a tutta larghezza",
+        "wide_description": "Messaggio sotto le cartelle e l'elenco"
       },
       "list_columns": {
         "label": "Mostra l'elenco come tabella",

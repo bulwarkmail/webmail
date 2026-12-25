@@ -2346,7 +2346,8 @@
         "focus_description": "Danh sách, rồi thư toàn chiều rộng",
         "horizontal": "Khung đọc phía dưới",
         "horizontal_description": "Thư bên dưới danh sách",
-        "wide": "Khung đọc phía dưới, toàn chiều rộng"
+        "wide": "Khung đọc phía dưới, toàn chiều rộng",
+        "wide_description": "Thư bên dưới thư mục và danh sách"
       },
       "list_columns": {
         "label": "Hiện danh sách dạng bảng",

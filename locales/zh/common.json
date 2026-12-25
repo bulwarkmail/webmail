@@ -2340,7 +2340,8 @@
         "focus_description": "先列表，再全宽显示邮件",
         "horizontal": "底部阅读窗格",
         "horizontal_description": "邮件在列表下方",
-        "wide": "底部阅读窗格，全宽"
+        "wide": "底部阅读窗格，全宽",
+        "wide_description": "邮件在文件夹和列表下方"
       },
       "list_columns": {
         "label": "以表格显示列表",

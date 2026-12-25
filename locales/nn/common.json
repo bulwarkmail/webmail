@@ -2342,7 +2342,8 @@
         "focus_description": "Lista, deretter meldinga i full breidd",
         "horizontal": "Lesefelt nedst",
         "horizontal_description": "Meldinga under lista",
-        "wide": "Lesefelt nedst, full breidd"
+        "wide": "Lesefelt nedst, full breidd",
+        "wide_description": "Meldinga under mappene og lista"
       },
       "list_columns": {
         "label": "Vis lista som tabell",

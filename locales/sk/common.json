@@ -2343,7 +2343,8 @@
         "focus_description": "Zoznam, potom správa na celú šírku",
         "horizontal": "Panel na čítanie dole",
         "horizontal_description": "Správa pod zoznamom",
-        "wide": "Panel na čítanie dole, na celú šírku"
+        "wide": "Panel na čítanie dole, na celú šírku",
+        "wide_description": "Správa pod priečinkami a zoznamom"
       },
       "list_columns": {
         "label": "Zobraziť zoznam ako tabuľku",

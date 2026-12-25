@@ -2344,7 +2344,8 @@
         "focus_description": "La llista i després el missatge a tota amplada",
         "horizontal": "Subfinestra de lectura a baix",
         "horizontal_description": "Missatge sota la llista",
-        "wide": "Subfinestra de lectura a baix, a tota l'amplada"
+        "wide": "Subfinestra de lectura a baix, a tota l'amplada",
+        "wide_description": "Missatge sota les carpetes i la llista"
       },
       "list_columns": {
         "label": "Mostra la llista com a taula",

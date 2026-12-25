@@ -2341,7 +2341,8 @@
         "focus_description": "Seznam, pak zpráva na celou šířku",
         "horizontal": "Čtecí panel dole",
         "horizontal_description": "Zpráva pod seznamem",
-        "wide": "Čtecí panel dole, na celou šířku"
+        "wide": "Čtecí panel dole, na celou šířku",
+        "wide_description": "Zpráva pod složkami a seznamem"
       },
       "list_columns": {
         "label": "Zobrazit seznam jako tabulku",

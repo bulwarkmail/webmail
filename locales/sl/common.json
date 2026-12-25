@@ -2348,7 +2348,8 @@
         "focus_description": "Seznam, nato sporočilo čez celo širino",
         "horizontal": "Bralno okno spodaj",
         "horizontal_description": "Sporočilo pod seznamom",
-        "wide": "Bralno okno spodaj, polna širina"
+        "wide": "Bralno okno spodaj, polna širina",
+        "wide_description": "Sporočilo pod mapami in seznamom"
       },
       "list_columns": {
         "label": "Prikaži seznam kot tabelo",

@@ -2349,7 +2349,8 @@
         "focus_description": "Lista, sedan meddelandet i full bredd",
         "horizontal": "Läsruta längst ner",
         "horizontal_description": "Meddelande under listan",
-        "wide": "Läsruta längst ner, full bredd"
+        "wide": "Läsruta längst ner, full bredd",
+        "wide_description": "Meddelande under mapparna och listan"
       },
       "list_columns": {
         "label": "Visa listan som tabell",

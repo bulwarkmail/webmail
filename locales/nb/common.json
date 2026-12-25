@@ -2341,7 +2341,8 @@
         "focus_description": "Listen, så meldingen i full bredde",
         "horizontal": "Leseruten nederst",
         "horizontal_description": "Meldingen under listen",
-        "wide": "Leseruten nederst, full bredde"
+        "wide": "Leseruten nederst, full bredde",
+        "wide_description": "Meldingen under mappene og listen"
       },
       "list_columns": {
         "label": "Vis listen som tabell",

@@ -2341,7 +2341,8 @@
         "focus_description": "Lista, potem wiadomość na całą szerokość",
         "horizontal": "Okienko czytania na dole",
         "horizontal_description": "Wiadomość pod listą",
-        "wide": "Panel czytania na dole, cała szerokość"
+        "wide": "Panel czytania na dole, cała szerokość",
+        "wide_description": "Wiadomość pod folderami i listą"
       },
       "list_columns": {
         "label": "Pokazuj listę jako tabelę",

@@ -2342,7 +2342,8 @@
         "focus_description": "Erst die Liste, dann die E-Mail in voller Breite",
         "horizontal": "Lesebereich unten",
         "horizontal_description": "E-Mail unter der Liste",
-        "wide": "Lesebereich unten, volle Breite"
+        "wide": "Lesebereich unten, volle Breite",
+        "wide_description": "E-Mail unter den Ordnern und der Liste"
       },
       "list_columns": {
         "label": "Liste als Tabelle anzeigen",

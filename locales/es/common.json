@@ -2347,7 +2347,8 @@
         "focus_description": "La lista y luego el mensaje a todo el ancho",
         "horizontal": "Panel de lectura abajo",
         "horizontal_description": "Mensaje debajo de la lista",
-        "wide": "Panel de lectura abajo, a todo el ancho"
+        "wide": "Panel de lectura abajo, a todo el ancho",
+        "wide_description": "Mensaje debajo de las carpetas y la lista"
       },
       "list_columns": {
         "label": "Mostrar la lista como tabla",

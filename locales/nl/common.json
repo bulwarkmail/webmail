@@ -2341,7 +2341,8 @@
         "focus_description": "De lijst, dan het bericht over de volle breedte",
         "horizontal": "Leesvenster onderaan",
         "horizontal_description": "Bericht onder de lijst",
-        "wide": "Leesvenster onderaan, volle breedte"
+        "wide": "Leesvenster onderaan, volle breedte",
+        "wide_description": "Bericht onder de mappen en de lijst"
       },
       "list_columns": {
         "label": "Lijst als tabel tonen",

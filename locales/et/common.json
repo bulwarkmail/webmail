@@ -2341,7 +2341,8 @@
         "focus_description": "Loend, siis kiri kogu laiuses",
         "horizontal": "Lugemispaan all",
         "horizontal_description": "Kiri loendi all",
-        "wide": "Lugemispaan all, kogu laiuses"
+        "wide": "Lugemispaan all, kogu laiuses",
+        "wide_description": "Kiri kaustade ja loendi all"
       },
       "list_columns": {
         "label": "Näita loendit tabelina",
