@@ -6,6 +6,7 @@
  * The local date and time are formatted as if they were UTC, with
  * `timeZone: 'UTC'`, so neither the browser's zone nor DST can move them.
  */
+import { dateFormatter } from '@/lib/format-date-range';
 import { zoneOffsetAt } from './time-zones';
 import type { Address, Item, Moment, Place, Shipment, TransportBooking, TransportLeg } from './types';
 
@@ -34,11 +35,7 @@ export function wallClockDate(m: Moment): Date | null {
 }
 
 function formatter(options: Intl.DateTimeFormatOptions, opts: FormatOptions): Intl.DateTimeFormat {
-  try {
-    return new Intl.DateTimeFormat(opts.locale, { ...options, timeZone: 'UTC' });
-  } catch {
-    return new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' });
-  }
+  return dateFormatter(opts.locale, { ...options, timeZone: 'UTC' });
 }
 
 function clockOptions(opts: FormatOptions): Intl.DateTimeFormatOptions {

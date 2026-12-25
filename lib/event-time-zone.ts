@@ -1,5 +1,6 @@
 import { format, isSameDay } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
+import { dateFormatter } from "@/lib/format-date-range";
 import { timeZoneCity } from "@/lib/time-zone-choices";
 import {
   canonicalTimeZone,
@@ -156,12 +157,7 @@ export function zonedTimesText(
   locale: string,
 ): { times: string; local: string } {
   const time = (d: Date) => format(d, timeFormat);
-  let weekday: Intl.DateTimeFormat;
-  try {
-    weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
-  } catch {
-    weekday = new Intl.DateTimeFormat("en", { weekday: "short" });
-  }
+  const weekday = dateFormatter(locale, { weekday: "short" });
   const day = (d: Date) => weekday.format(d);
   const span = (from: Date, to: Date, withDay: boolean) => (isSameDay(from, to)
     ? `${withDay ? `${day(from)} ` : ""}${time(from)}–${time(to)}`
