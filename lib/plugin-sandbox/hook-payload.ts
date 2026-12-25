@@ -9,7 +9,7 @@ import { isPlainRecord } from './host-api-input';
 import { originInHttpOrigins } from './http-origins';
 import { cleanPluginSubject } from './host-api-composer';
 import { tabCountsFor, tabsFor } from './tab-access';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
+import { tabIdFor, useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 
 /** onBeforeEmailSend without the text of attachments, for a plugin that may not read files. */
 function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
@@ -23,6 +23,13 @@ function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
     }),
   };
 }
+
+/** Where a hook's context names inbox tabs. */
+const TAB_ID_FIELDS: Record<string, string[] | undefined> = {
+  onTabActivate: ['tabId', 'previousTabId'],
+  onBeforeEmailCategorize: ['toTabId'],
+  onEmailCategorize: ['toTabId'],
+};
 
 export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unknown[]): unknown[] {
   if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'email:blob-read') && args[0]) {
@@ -39,6 +46,12 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
   }
   if (hookName === 'onTabCountsRefresh' && isPlainRecord(args[0])) {
     args = [tabCountsFor(plugin, args[0] as Record<string, number>, useMessageListTabsStore.getState().tabs), ...args.slice(1)];
+  }
+  const tabIds = TAB_ID_FIELDS[hookName];
+  if (tabIds && isPlainRecord(args[0])) {
+    const context = args[0];
+    const ids = tabIds.map((field) => [field, typeof context[field] === 'string' ? tabIdFor(plugin.id, context[field]) : context[field]]);
+    args = [{ ...context, ...Object.fromEntries(ids) }, ...args.slice(1)];
   }
   return args;
 }

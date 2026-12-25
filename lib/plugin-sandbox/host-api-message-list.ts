@@ -4,7 +4,7 @@
 import type { InstalledPlugin, MessageListTabsConfig } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import { frontMailView } from '@/stores/email/front-view';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
+import { tabIdFor, tabIdFrom, useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
 import { readId, readObject, requireClient } from './host-api-input';
 import { assertMayRegisterTabs, tabCountsFor, tabsFor } from './tab-access';
@@ -36,13 +36,13 @@ async function doTabsRefreshCounts(): Promise<Record<string, number>> {
   return useMessageListTabsStore.getState().tabCounts;
 }
 
-async function doTabsCategorize(emailIds: unknown, tabId: unknown): Promise<boolean> {
+async function doTabsCategorize(plugin: InstalledPlugin, emailIds: unknown, tabId: unknown): Promise<boolean> {
   if (!Array.isArray(emailIds) || emailIds.some((id) => typeof id !== 'string')) {
     throw new Error('tabs.categorize: emailIds must be a string array');
   }
   if (typeof tabId !== 'string') throw new Error('tabs.categorize: tabId must be a string');
   const client = requireClient();
-  const moved = await useMessageListTabsStore.getState().categorizeEmails(client, emailIds as string[], tabId);
+  const moved = await useMessageListTabsStore.getState().categorizeEmails(client, emailIds as string[], tabIdFrom(plugin.id, tabId));
   if (moved) void doTabsRefreshCounts().catch(() => { /* counts refresh is best-effort */ });
   return moved;
 }
@@ -152,7 +152,7 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
     permission: 'ui:message-list-tabs',
     run: (plugin) => {
       const { tabs, activeTabId, tabCounts } = useMessageListTabsStore.getState();
-      return { tabs: tabsFor(plugin, tabs), activeTabId, tabCounts: tabCountsFor(plugin, tabCounts, tabs) };
+      return { tabs: tabsFor(plugin, tabs), activeTabId: activeTabId && tabIdFor(plugin.id, activeTabId), tabCounts: tabCountsFor(plugin, tabCounts, tabs) };
     },
   },
   'tabs.refreshCounts': {
@@ -165,7 +165,7 @@ export const MESSAGE_LIST_METHODS: ApiMethods = {
   },
   // categorize rewrites message keywords, so it needs the write permission
   // (a tabs-only plugin can still render tabs without it).
-  'tabs.categorize': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doTabsCategorize(args[0], args[1]) },
+  'tabs.categorize': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (plugin, args) => doTabsCategorize(plugin, args[0], args[1]) },
   // The plugin never sees the results, but it decides which messages the
   // list shows.
   'search.run': { permission: 'email:read', run: (plugin, args) => doSearchRun(plugin, args[0], args[1]) },
