@@ -1547,6 +1547,8 @@ describe('plugin search results', () => {
     });
 
     it('waits for no one without plugins', async () => {
+      // Left by an earlier search, whose plugin was turned off before it answered.
+      useEmailStore.setState({ externalSearchPending: ['crm'] });
       await useEmailStore.getState().searchEmails(client, 'resolution');
 
       expect(useEmailStore.getState().externalSearchPending).toEqual([]);
