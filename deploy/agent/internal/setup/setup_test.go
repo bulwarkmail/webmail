@@ -473,6 +473,21 @@ func TestEnvFile(t *testing.T) {
 	}
 }
 
+func TestCaddyVersionError(t *testing.T) {
+	// Ubuntu's package prints the bare version, Caddy's own one a "v" and a hash.
+	for _, out := range []string{"2.6.2\n", "v2.6.2 h1:wKoFIxpmOJLGl3QXoo6PNbYvGW4xLEgo32GPBEjWL8o=\n", "2.5.1"} {
+		err := CaddyVersionError(out)
+		if err == nil || !strings.Contains(err.Error(), "2.6.3 or newer") {
+			t.Errorf("CaddyVersionError(%q) = %v, want the version it needs", out, err)
+		}
+	}
+	for _, out := range []string{"2.6.3", "v2.10.0 h1:abc=", "", "(devel)", "unknown"} {
+		if err := CaddyVersionError(out); err != nil {
+			t.Errorf("CaddyVersionError(%q) = %v, want nil", out, err)
+		}
+	}
+}
+
 func TestClassifyCaddyfile(t *testing.T) {
 	stock := `# The Caddyfile is an easy way to configure your Caddy web server.
 #

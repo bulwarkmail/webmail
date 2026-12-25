@@ -593,6 +593,13 @@ func (r *run) preflight(ctx context.Context) error {
 	if b, err := os.ReadFile(r.p.Caddyfile()); err == nil && ClassifyCaddyfile(b) == CaddyfileOther {
 		problems = append(problems, caddyfileOtherError(r.p.Caddyfile()))
 	}
+	if local && r.sys.Has("caddy") {
+		if out, err := r.sys.run(ctx, nil, nil, "caddy", "version"); err == nil {
+			if err := CaddyVersionError(out); err != nil {
+				problems = append(problems, err)
+			}
+		}
+	}
 	diskPath := "/var/lib"
 	if _, err := os.Stat("/var/lib/docker"); err == nil {
 		diskPath = "/var/lib/docker"

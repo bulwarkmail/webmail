@@ -19,6 +19,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
 )
 
 // Listener is one listening TCP socket from `ss -Hltnp`.
@@ -101,6 +103,25 @@ func PortError(c []Listener, local bool) error {
 		return fmt.Errorf("%s. Bulwark's proxy listens on 127.0.0.1:3000 and the webmail on 127.0.0.1:3001 and 3002. Stop or move that program and run setup again", msg)
 	}
 	return fmt.Errorf("%s. Caddy needs ports 80 and 443 to serve the webmail and get its certificate. Stop that program, or keep it as your proxy: run setup with --no-caddy and point it at http://127.0.0.1:3000", msg)
+}
+
+// minLocalCaddy is the first Caddy that knows the trusted_proxies setting in
+// the Caddyfile setup writes for --no-caddy. Ubuntu 24.04 packages 2.6.2.
+const minLocalCaddy = "2.6.3"
+
+// CaddyVersionError explains an installed Caddy that is too old for
+// --no-caddy, from what `caddy version` prints. A version it can't read is
+// left to the check of the Caddyfile.
+func CaddyVersionError(out string) error {
+	f := strings.Fields(out)
+	if len(f) == 0 {
+		return nil
+	}
+	v := strings.TrimPrefix(f[0], "v")
+	if !semver.Valid(v) || !semver.Less(v, minLocalCaddy) {
+		return nil
+	}
+	return fmt.Errorf("Caddy %s is installed, and --no-caddy needs Caddy %s or newer. Ubuntu's and Debian's own package can be older: add Caddy's package source as https://caddyserver.com/docs/install describes, run `sudo apt install caddy` and run setup again", v, minLocalCaddy)
 }
 
 // DNSResult compares what a hostname resolves to with this machine's
