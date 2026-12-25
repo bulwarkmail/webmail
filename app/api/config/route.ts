@@ -5,12 +5,8 @@ import { parseJmapServers, redactJmapServers } from '@/lib/admin/jmap-servers';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { getOauthResource, getOauthScopes } from '@/lib/oauth/tokens';
 import { httpOrMailtoOrEmpty, httpUrlOrEmpty, httpUrlOrPathOrEmpty } from '@/lib/config-validation';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-  type BrandingOverrideKey,
-} from '@/lib/admin/domain-branding';
+import type { BrandingOverrideKey } from '@/lib/admin/domain-branding';
+import { brandedSetting, hostBranding } from '@/lib/admin/host-branding';
 import { loginServerOfHost } from '@/lib/admin/login-server';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { parsePluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
@@ -38,20 +34,8 @@ export async function GET(request: NextRequest) {
   logger.debug('Config requested');
   await configManager.ensureLoaded();
 
-  const host = pickRequestHost(request);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
-
-  // Per-domain override wins over the global value, but only when the
-  // entry explicitly sets that key. Otherwise we fall through to the
-  // global admin/env/default chain.
-  const branded = <T,>(key: BrandingOverrideKey, fallback: T): T => {
-    const override = domainOverrides[key];
-    if (typeof override === 'string' && override.length > 0) return override as T;
-    return configManager.get<T>(key, fallback);
-  };
+  const domainOverrides = hostBranding(request);
+  const branded = <T,>(key: BrandingOverrideKey, fallback: T): T => brandedSetting(domainOverrides, key, fallback);
 
   const appName =
     branded<string>('appName', '') || process.env.NEXT_PUBLIC_APP_NAME || 'Webmail';

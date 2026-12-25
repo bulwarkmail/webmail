@@ -3,11 +3,7 @@ import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
 import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { hostBranding } from '@/lib/admin/host-branding';
 
 // 180 is the apple-touch-icon size: iOS takes the home screen icon from
 // <link rel="apple-touch-icon">, not from the manifest.
@@ -40,11 +36,7 @@ export async function GET(
   }
 
   await configManager.ensureLoaded();
-  const host = pickRequestHost(req);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const sources = configManager.getAllWithSources();
   const bundledIcon = size === APPLE_TOUCH_SIZE ? '/apple-touch-icon.png' : `/icon-${size}x${size}.png`;
   const iconUrl =

@@ -4,12 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { localeFromAcceptLanguage } from "@/i18n/locale-matcher";
 import { routing } from "@/i18n/routing";
 import { configManager } from "@/lib/admin/config-manager";
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-  type BrandingOverrideKey,
-} from "@/lib/admin/domain-branding";
+import type { BrandingOverrideKey } from "@/lib/admin/domain-branding";
+import { brandedSetting, hostBranding } from "@/lib/admin/host-branding";
 
 export const dynamic = "force-dynamic";
 
@@ -56,16 +52,8 @@ export default async function manifest(): Promise<ExtendedManifest> {
   await configManager.ensureLoaded();
 
   const requestHeaders = await headers();
-  const host = pickRequestHost(requestHeaders);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>("domainBranding", [])),
-  );
-  const branded = <T,>(key: BrandingOverrideKey, fallback: T): T => {
-    const override = domainOverrides[key];
-    if (typeof override === "string" && override.length > 0) return override as T;
-    return configManager.get<T>(key, fallback);
-  };
+  const domainOverrides = hostBranding(requestHeaders);
+  const branded = <T,>(key: BrandingOverrideKey, fallback: T): T => brandedSetting(domainOverrides, key, fallback);
 
   const appName =
     branded<string>("appName", "") ||

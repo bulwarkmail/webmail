@@ -3,11 +3,7 @@ import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
 import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { hostBranding } from '@/lib/admin/host-branding';
 
 /**
  * Link-preview (OpenGraph / Twitter card) image.
@@ -73,11 +69,7 @@ const FALLBACK_CACHE = 'public, max-age=300';
 export async function GET(req: NextRequest) {
   await configManager.ensureLoaded();
 
-  const host = pickRequestHost(req);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const sources = configManager.getAllWithSources();
   /** Configured value for `key`, ignoring built-in defaults (those are placeholders, not branding). */
   const configured = (key: keyof typeof domainOverrides): string => {
