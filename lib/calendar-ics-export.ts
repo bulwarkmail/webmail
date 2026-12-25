@@ -89,6 +89,14 @@ function pushFrequencyRule(lines: string[], event: CalendarEvent): void {
   }
   if (rule.byMonthDay?.length) parts.push(`BYMONTHDAY=${rule.byMonthDay.join(",")}`);
   if (rule.byMonth?.length) parts.push(`BYMONTH=${rule.byMonth.join(",")}`);
+  if (rule.byYearDay?.length) parts.push(`BYYEARDAY=${rule.byYearDay.join(",")}`);
+  if (rule.byWeekNo?.length) parts.push(`BYWEEKNO=${rule.byWeekNo.join(",")}`);
+  if (rule.byHour?.length) parts.push(`BYHOUR=${rule.byHour.join(",")}`);
+  if (rule.byMinute?.length) parts.push(`BYMINUTE=${rule.byMinute.join(",")}`);
+  if (rule.bySecond?.length) parts.push(`BYSECOND=${rule.bySecond.join(",")}`);
+  if (rule.bySetPosition?.length) parts.push(`BYSETPOS=${rule.bySetPosition.join(",")}`);
+  // Monday is the default in both formats.
+  if (rule.firstDayOfWeek && rule.firstDayOfWeek !== "mo") parts.push(`WKST=${rule.firstDayOfWeek.toUpperCase()}`);
   lines.push(`RRULE:${parts.join(";")}`);
 }
 
