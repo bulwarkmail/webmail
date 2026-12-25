@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { alertRowsOf, buildAlertsPatch, type AlertRow } from '@/lib/calendar-event-form-alerts';
+import { alertsToRows, type AlertRow } from '@/lib/calendar-alerts';
+import { buildAlertsPatch } from '@/lib/calendar-event-form-alerts';
 import type { CalendarEvent, CalendarEventAlert } from '@/lib/jmap/types';
 
 // What the event editor saves for the alerts. It used to rename every alert
@@ -51,7 +52,7 @@ const offsets = (alerts: CalendarEvent['alerts']) => Object.values(alerts ?? {})
 
 /** The editor's rows for `alerts`, with `edit` applied to them. */
 function edit(event: Pick<CalendarEvent, 'alerts' | 'useDefaultAlerts'>, change: (rows: AlertRow[]) => AlertRow[]): Patch {
-  const { rows, preserved } = alertRowsOf(event.alerts);
+  const { rows, preserved } = alertsToRows(event.alerts);
   return buildAlertsPatch(event, change(rows), preserved, Object.keys(DEFAULTS));
 }
 
