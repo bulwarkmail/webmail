@@ -101,7 +101,7 @@ async function buildEmailZip(emails: RoutedEmail[]): Promise<string> {
       // characters (Stalwart packs the thread id into the high bits), and a
       // prefix collision here used to spin the main thread forever (#1039).
       const name = uniqueFilename(used, base, ".eml", em.id);
-      used.add(name);
+      used.add(name.toLowerCase());
       const blob = await client!.fetchBlob(em.blobId!, name, "message/rfc822", accountId);
       zip.file(name, blob);
     }),

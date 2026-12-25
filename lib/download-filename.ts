@@ -244,16 +244,18 @@ export function renamedAttachmentFilename(name: string): string {
 // entries shared a stem and a tag (Stalwart email ids in one thread share the
 // same prefix, and bulk-imported mail shares the same receivedAt second).
 // Does not add the result to `used`; the caller decides when to claim it.
+// `used` holds the names in lower case: Windows and macOS take "A.eml" and
+// "a.eml" for the same file.
 export function uniqueFilename(used: Set<string>, stem: string, ext: string, tag?: string): string {
   let name = `${stem}${ext}`;
-  if (!used.has(name)) return name;
+  if (!used.has(name.toLowerCase())) return name;
   if (tag) {
     name = `${stem} [${tag}]${ext}`;
-    if (!used.has(name)) return name;
+    if (!used.has(name.toLowerCase())) return name;
   }
   for (let i = 2; ; i++) {
     name = tag ? `${stem} [${tag}] (${i})${ext}` : `${stem} (${i})${ext}`;
-    if (!used.has(name)) return name;
+    if (!used.has(name.toLowerCase())) return name;
   }
 }
 
