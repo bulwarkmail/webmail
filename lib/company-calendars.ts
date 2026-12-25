@@ -297,9 +297,3 @@ export function loadFeedEvents(client: FeedClient, accountKey: string, feed: Com
   inFlight.set(key, work);
   return work;
 }
-
-/** For tests. */
-export function resetCompanyCalendarMemory(): void {
-  memory.clear();
-  inFlight.clear();
-}

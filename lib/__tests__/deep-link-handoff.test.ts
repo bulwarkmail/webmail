@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   setPendingDeepLink,
   deliverDeepLink,
-  consumePendingDeepLink,
   consumePendingDeepLinkEntry,
   subscribePendingDeepLink,
   clearPendingDeepLinks,
@@ -15,15 +14,15 @@ describe('deep-link handoff', () => {
 
   it('parks segments and yields them exactly once', () => {
     setPendingDeepLink('mail', ['message', 'abc']);
-    expect(consumePendingDeepLink('mail')).toEqual(['message', 'abc']);
-    expect(consumePendingDeepLink('mail')).toBeNull();
+    expect(consumePendingDeepLinkEntry('mail')).toEqual({ segments: ['message', 'abc'] });
+    expect(consumePendingDeepLinkEntry('mail')).toBeNull();
   });
 
   it('keeps surfaces separate', () => {
     setPendingDeepLink('mail', ['message', 'abc']);
     setPendingDeepLink('settings', ['folders']);
-    expect(consumePendingDeepLink('settings')).toEqual(['folders']);
-    expect(consumePendingDeepLink('mail')).toEqual(['message', 'abc']);
+    expect(consumePendingDeepLinkEntry('settings')).toEqual({ segments: ['folders'] });
+    expect(consumePendingDeepLinkEntry('mail')).toEqual({ segments: ['message', 'abc'] });
   });
 
   it('delivers live to a subscribed surface instead of parking', () => {
@@ -34,7 +33,7 @@ describe('deep-link handoff', () => {
 
     expect(listener).toHaveBeenCalledWith(['message', 'abc']);
     // Delivered, not parked: a later mount finds nothing.
-    expect(consumePendingDeepLink('mail')).toBeNull();
+    expect(consumePendingDeepLinkEntry('mail')).toBeNull();
     unsubscribe();
   });
 
@@ -45,7 +44,7 @@ describe('deep-link handoff', () => {
     setPendingDeepLink('settings', ['folders']);
 
     expect(listener).not.toHaveBeenCalled();
-    expect(consumePendingDeepLink('settings')).toEqual(['folders']);
+    expect(consumePendingDeepLinkEntry('settings')).toEqual({ segments: ['folders'] });
     unsubscribe();
   });
 
@@ -57,7 +56,7 @@ describe('deep-link handoff', () => {
     setPendingDeepLink('mail', ['folder', 'inbox']);
 
     expect(listener).not.toHaveBeenCalled();
-    expect(consumePendingDeepLink('mail')).toEqual(['folder', 'inbox']);
+    expect(consumePendingDeepLinkEntry('mail')).toEqual({ segments: ['folder', 'inbox'] });
   });
 
   it('parks the search string with the segments and yields both once', () => {
@@ -67,12 +66,6 @@ describe('deep-link handoff', () => {
       search: '?account=c&login=a@b',
     });
     expect(consumePendingDeepLinkEntry('calendar')).toBeNull();
-  });
-
-  it('the segments-only consumer still works when a search string was parked', () => {
-    setPendingDeepLink('files', ['Documents'], '?preview=notes.txt');
-    expect(consumePendingDeepLink('files')).toEqual(['Documents']);
-    expect(consumePendingDeepLink('files')).toBeNull();
   });
 
   it('delivers the search string live to a subscribed surface', () => {

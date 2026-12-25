@@ -63,7 +63,7 @@ import { displayDescription, displayName } from '@/lib/plugin-sandbox/plugin-dis
 import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
-import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
+import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { useDeepLinkUrl } from '@/hooks/use-deep-link-url';
 import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
 import { useAuthStore } from '@/stores/auth-store';
@@ -350,7 +350,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // through the handoff the redirect parked (#733).
   useEffect(() => {
     if (linkSegments) return;
-    const target = targetFromDeepLink(consumePendingDeepLink('settings'));
+    const target = targetFromDeepLink(consumePendingDeepLinkEntry('settings')?.segments);
     if (target) goTo(target);
   }, [linkSegments, goTo]);
   // Pro shell only: this surface stays mounted for the whole session, so links

@@ -20,13 +20,9 @@ const resolved = new Map<string, { state: string; email: Email }>();
 const keyFor = (client: IJMAPClient, emailId: string, accountId: string | undefined) =>
   `${client.getServerUrl?.() ?? ""}|${client.getAccountId()}|${accountId ?? ""}|${emailId}`;
 
-function resolvedAccountId(client: IJMAPClient, accountId: string | undefined): string {
-  return accountId || client.getAccountId();
-}
-
 function liveEmailState(client: IJMAPClient, accountId: string | undefined): string | undefined {
   if (!client.isPushStreamLive?.()) return undefined;
-  return client.getKnownState?.('Email', resolvedAccountId(client, accountId));
+  return client.getKnownState?.('Email', accountId || client.getAccountId());
 }
 
 function dropStale(now: number): void {

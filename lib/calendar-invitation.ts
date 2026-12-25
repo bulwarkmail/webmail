@@ -539,11 +539,6 @@ export function invitationAnsweredAt(
 }
 
 /**
- * The participant matching the first of `emails` found in the event. The
- * user's identities, primary first: an invite may be addressed to an alias
- * identity rather than the primary address (#1283).
- */
-/**
  * An invitation to a series is answered as a series: the answer is the series'
  * own, and occurrences answered no on their own are listed apart (pim-p2-8).
  * The card said "You declined" for a weekly meeting when one week was declined,
@@ -572,6 +567,11 @@ export function isSeriesInvitation(event: Partial<CalendarEvent> | null | undefi
   return !!event?.recurrenceRules?.length && !event.recurrenceId;
 }
 
+/**
+ * The participant matching the first of `emails` found in the event. The
+ * user's identities, primary first: an invite may be addressed to an alias
+ * identity rather than the primary address (#1283).
+ */
 export function findParticipantByEmails(
   event: Partial<CalendarEvent>,
   emails: readonly string[]

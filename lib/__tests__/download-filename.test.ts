@@ -36,17 +36,17 @@ describe('emailExportFilename', () => {
   });
 
   it('falls back to "no subject" for an empty subject', () => {
-    expect(emailExportFilename(makeEmail({ subject: '' }), '{subject}')).toBe('no subject.eml');
+    expect(emailExportFilename(makeEmail({ subject: '' }), { template: '{subject}' })).toBe('no subject.eml');
   });
 
   it('falls back to "email" when the template renders empty', () => {
-    expect(emailExportFilename(makeEmail({}), '{unknown_token}')).toBe('email.eml');
+    expect(emailExportFilename(makeEmail({}), { template: '{unknown_token}' })).toBe('email.eml');
   });
 
   it('lets a single long token reach the 200-char filename cap', () => {
     // Each {token} is now capped at FILENAME_MAX_LEN (200), so the overall
     // filename limit governs instead of an earlier 80-char per-token cap.
-    const out = emailExportFilename(makeEmail({ subject: 'a'.repeat(300) }), '{subject}');
+    const out = emailExportFilename(makeEmail({ subject: 'a'.repeat(300) }), { template: '{subject}' });
     expect(out).toBe('a'.repeat(200) + '.eml');
   });
 });
@@ -59,7 +59,7 @@ describe('attachmentDownloadFilename', () => {
 
   it('{filename} token preserves the original extension', () => {
     expect(
-      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.pdf' }, '{filename}'),
+      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.pdf' }, { template: '{filename}' }),
     ).toBe('My Report.pdf');
   });
 
@@ -81,7 +81,7 @@ describe('attachmentDownloadFilename', () => {
 
   it('template without {ext}/{filename} appends the attachment extension', () => {
     expect(
-      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, '{name}'),
+      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, { template: '{name}' }),
     ).toBe('My Report.PDF');
     expect(
       attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, { template: '{name}', lowercase: true }),
@@ -89,7 +89,7 @@ describe('attachmentDownloadFilename', () => {
   });
 
   it('attachment with no extension yields no trailing dot', () => {
-    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'noext' }, '{name}')).toBe('noext');
+    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'noext' }, { template: '{name}' })).toBe('noext');
   });
 
   it('sanitises path-traversal characters out of the name', () => {
@@ -103,7 +103,7 @@ describe('attachmentDownloadFilename', () => {
 
 describe('bundleExportFilename', () => {
   it('substitutes {count} and appends .zip', () => {
-    expect(bundleExportFilename(3, '{count}-emails', '2026-05-22T14:05:33Z')).toBe('3-emails.zip');
+    expect(bundleExportFilename(3, { template: '{count}-emails' }, '2026-05-22T14:05:33Z')).toBe('3-emails.zip');
   });
 
   it('uses the default template', () => {

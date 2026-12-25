@@ -38,10 +38,6 @@ export function parseColor(colorString: string): RGB | null {
     return parseColor(namedColors[color]);
   }
 
-  if (color === 'transparent') {
-    return { r: 0, g: 0, b: 0, a: 0 };
-  }
-
   const hexMatch = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (hexMatch) {
     const hex = hexMatch[1];

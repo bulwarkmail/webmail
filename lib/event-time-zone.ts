@@ -1,6 +1,6 @@
 import { format, isSameDay } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { timeZoneCity as friendlyCity } from "@/lib/time-zone-choices";
+import { timeZoneCity } from "@/lib/time-zone-choices";
 import {
   canonicalTimeZone,
   fromDisplayDate,
@@ -98,12 +98,6 @@ export function zoneFieldsToDisplay(w: WallClock, zone: string | null): Date {
 export function zoneWallDurationMs(a: WallClock, b: WallClock, zone: string | null): number {
   if (!zone) return compareWall(b, a);
   return fromWallClock(b, zone).getTime() - fromWallClock(a, zone).getTime();
-}
-
-/** "America/New_York" as people say it: "New York". */
-export function timeZoneCity(zone: string): string {
-  // Settings' names (pim-p2-5): current city names ("Kyiv", not "Kiev").
-  return friendlyCity(zone);
 }
 
 /** Whether the clocks in `a` and `b` read alike at `instant`. */

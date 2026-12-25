@@ -157,16 +157,14 @@ let toggleIds = 0;
  * The frame can only be read back from an image of this origin (a data: or
  * blob: part, or one through the remote content proxy). An image straight
  * from another server would taint the canvas, so it is paused behind a
- * neutral placeholder of its size instead. Returns a cleanup that drops the
- * listeners.
+ * neutral placeholder of its size instead.
  */
 export function pauseAnimatedImages(
   doc: Document,
   labels: PauseLabels,
   options: { isAnimated?: (src: string) => Promise<boolean> } = {},
-): () => void {
+): void {
   const isAnimated = options.isAnimated ?? ((src: string) => imageIsAnimated(src));
-  let disposed = false;
 
   if (!doc.head.querySelector(`style[${STYLE_ATTR}]`)) {
     const style = doc.createElement('style');
@@ -191,10 +189,10 @@ export function pauseAnimatedImages(
   };
 
   const freeze = (img: HTMLImageElement) => {
-    if (disposed || img.hasAttribute(SEEN_ATTR) || img.hasAttribute(STILL_ATTR) || img.naturalWidth <= 1) return;
+    if (img.hasAttribute(SEEN_ATTR) || img.hasAttribute(STILL_ATTR) || img.naturalWidth <= 1) return;
     img.setAttribute(SEEN_ATTR, '');
     void isAnimated(img.currentSrc || img.getAttribute('src') || '').then((animated) => {
-      if (!animated || disposed || !img.isConnected) return;
+      if (!animated || !img.isConnected) return;
       const frame = snapshot(img);
       const alt = img.getAttribute('alt')?.trim() ?? '';
       let still: HTMLElement;
@@ -290,10 +288,4 @@ export function pauseAnimatedImages(
     else if (typeof img.decode === 'function') img.decode().then(() => freeze(img), () => {});
     else img.addEventListener('load', () => freeze(img), { once: true });
   });
-
-  return () => {
-    disposed = true;
-    doc.removeEventListener('click', onClick, true);
-    doc.removeEventListener('keydown', onKeyDown, true);
-  };
 }

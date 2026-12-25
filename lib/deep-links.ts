@@ -22,9 +22,7 @@ import { routing } from '@/i18n/routing';
 import { getLocaleFromPath, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import {
   UNIFIED_MAILBOX_IDS,
-  UNIFIED_ROLE_BY_ID,
   CROSS_VIEW_IDS,
-  CROSS_VIEW_BY_ID,
   isCustomView,
   type Mailbox,
 } from '@/lib/jmap/types';
@@ -71,9 +69,7 @@ export function appPath(path: string, locale?: string): string {
   const resolved = locale ?? getLocaleFromPath();
   let withLocale = normalized;
 
-  if (routing.localePrefix === 'always') {
-    withLocale = `/${resolved}${normalized === '/' ? '' : normalized}`;
-  } else if (routing.localePrefix === 'as-needed' && resolved !== routing.defaultLocale) {
+  if (routing.localePrefix === 'always' || (routing.localePrefix === 'as-needed' && resolved !== routing.defaultLocale)) {
     withLocale = `/${resolved}${normalized === '/' ? '' : normalized}`;
   }
 
@@ -707,6 +703,3 @@ export function matchSurface(
   if (head === 'settings') return { surface: 'settings', segments: rest };
   return null;
 }
-
-/** Re-exported for callers that need to spot a virtual folder alias. */
-export { UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID };

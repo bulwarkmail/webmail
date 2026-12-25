@@ -189,7 +189,6 @@ import {
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
-  enrichChipsWithColorsAndIcons,
   plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
@@ -1707,7 +1706,7 @@ export function EmailComposer({
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
 
-        const newChips = await enrichChipsWithColorsAndIcons(recipients);
+        const newChips = await emailHooks.onRecipientChipsChange.transform(recipients);
         const fullyEnriched = newChips.map((chip) => ({
           ...chip,
           extra: { ...chip.extra, enriched: true },
