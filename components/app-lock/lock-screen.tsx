@@ -156,6 +156,7 @@ function UnlockForm() {
   const tHello = useTranslations("appLockHello");
   const appName = productName(useConfig().appName);
   const [forgetting, setForgetting] = useState(false);
+  const [forgetFailed, setForgetFailed] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -290,6 +291,7 @@ function UnlockForm() {
     return (
       <Frame title={t("forgot_title")} body={t("forgot_body")}>
         <p className="text-center text-sm text-muted-foreground">{t("forgot_provider")}</p>
+        {forgetFailed && <p role="alert" className="text-center text-sm text-destructive">{t("save_failed")}</p>}
         <div className="flex flex-col gap-2" data-testid="app-lock-forget">
           <Button
             variant="destructive"
@@ -297,10 +299,11 @@ function UnlockForm() {
             disabled={busy}
             onClick={() => {
               setBusy(true);
+              setForgetFailed(false);
               void forgetEverything().catch(() => false).then((gone) => {
                 if (gone) return;
                 setBusy(false);
-                setForgetting(false);
+                setForgetFailed(true);
               });
             }}
           >
@@ -385,7 +388,7 @@ function UnlockForm() {
             {t("use_passkey")}
           </Button>
         )}
-        <Button type="button" variant="ghost" className="w-full" onClick={() => setForgetting(true)} data-testid="app-lock-forgot">
+        <Button type="button" variant="ghost" className="w-full" onClick={() => { setForgetFailed(false); setForgetting(true); }} data-testid="app-lock-forgot">
           {t("forgot")}
         </Button>
       </form>

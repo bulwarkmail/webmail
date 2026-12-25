@@ -164,14 +164,20 @@ describe('the lock screen', () => {
     expect(forgetEverything).not.toHaveBeenCalled();
   });
 
-  it('forgets only after the yes, and comes back when main says no', async () => {
+  it.each([
+    ['the desktop app says no', () => forgetEverything.mockResolvedValueOnce(false)],
+    ['a step fails', () => forgetEverything.mockRejectedValueOnce(new Error('held'))],
+  ])('forgets only after the yes, and says so when %s, with another try at hand', async (_name, fail) => {
     (await createVault('correct-pin')).fill(0);
-    forgetEverything.mockResolvedValue(false);
+    fail();
+    forgetEverything.mockResolvedValue(true);
     render(<LockScreen phase="locked" />);
     fireEvent.click(await screen.findByTestId('app-lock-forgot'));
     fireEvent.click(screen.getByRole('button', { name: 'forgot_confirm' }));
-    await waitFor(() => expect(forgetEverything).toHaveBeenCalledTimes(1));
-    expect(await screen.findByTestId('app-lock-pin')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('save_failed');
+    fireEvent.click(screen.getByRole('button', { name: 'forgot_confirm' }));
+    await waitFor(() => expect(forgetEverything).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   describe('in a pop-out', () => {
