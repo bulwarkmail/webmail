@@ -211,7 +211,7 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
       await releaseTakenSlot(get, other);
     } else {
       const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === target.cookieSlot);
-      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot, true);
+      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot);
     }
     throw new Error('Invalid username or password');
   }
@@ -223,7 +223,7 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
  * and the slot's owner signs in again rather than run on them.
  */
 async function releaseTakenSlot(get: AuthGet, owner: SlotHolder): Promise<void> {
-  await clearSlotCredentials(owner.cookieSlot, true);
+  await clearSlotCredentials(owner.cookieSlot);
   // An owner only the stored list knows is another tab's to sign in again.
   if (owner.id === get().activeAccountId) {
     await get().logout({ endProviderSession: false, keepLocalData: true });

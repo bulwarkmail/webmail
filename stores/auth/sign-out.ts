@@ -200,7 +200,6 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
     logout: async (options) => {
       const state = get();
       const wasDemoMode = state.isDemoMode;
-      const wasOAuth = state.authMode === 'oauth';
       const accountId = state.activeAccountId;
       const accountStore = useAccountStore.getState();
       const account = accountId ? accountStore.getAccountById(accountId) : null;
@@ -258,7 +257,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
           // would take the user away from the accounts still signed in
           // here, which may share that session. Revoking the token ends
           // Bulwark's grant.
-          void clearSlotCredentials(slot, wasOAuth);
+          void clearSlotCredentials(slot);
           return;
         }
 
@@ -270,7 +269,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         if (!nextAccount.hasError) {
           accountStore.setActiveAccount(nextAccount.id);
           set({ activeAccountId: nextAccount.id, serverUrl: nextAccount.serverUrl, username: nextAccount.username });
-          await clearSlotCredentials(slot, wasOAuth);
+          await clearSlotCredentials(slot);
           replaceWindowLocation(`${getPathPrefix()}/${getLocaleFromPath()}`);
           return;
         }
@@ -286,8 +285,8 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       // logout URL is known before navigating, and nothing is left to
       // resume the session when the browser comes back.
       const [endSessionUrl] = wasDemoMode ? [null] : await Promise.all([
-        clearSlotCredentials(slot, wasOAuth, endProviderSession),
-        ...droppedAccounts.map((dropped) => clearSlotCredentials(dropped.cookieSlot ?? 0, dropped.authMode === 'oauth')),
+        clearSlotCredentials(slot, { endSession: endProviderSession && state.authMode === 'oauth' }),
+        ...droppedAccounts.map((dropped) => clearSlotCredentials(dropped.cookieSlot ?? 0)),
       ]);
 
       performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
@@ -308,7 +307,6 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       const account = accountStore.getAccountById(accountId);
       if (!account) return;
       const slot = account.cookieSlot ?? 0;
-      const wasOAuth = account.authMode === 'oauth';
       const client = clients.get(accountId);
       // The slot is closing from here on: a renewal in flight cannot bring the
       // session back.
@@ -320,7 +318,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       const pushEnded = client && reason === 'explicit' ? endPushForSignOut([client]) : Promise.resolve();
       void pushEnded.finally(() => {
         try { client?.disconnect(); } catch { /* noop */ }
-        return clearSlotCredentials(slot, wasOAuth);
+        return clearSlotCredentials(slot);
       });
       clients.delete(accountId);
       evictAccount(accountId);

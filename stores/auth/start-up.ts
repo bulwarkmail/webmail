@@ -110,7 +110,7 @@ function forgetUnrememberedLogin(account: AccountEntry, tally: RestoreTally): vo
   // Not when the app lock is on: its reload ended this page, not the session, so
   // the mail and the outbox wait for the next sign-in.
   useAccountStore.getState().removeAccount(account.id, isAppLockOn() ? 'evicted' : 'explicit');
-  if (account.authMode === 'oauth') void clearSlotCredentials(account.cookieSlot, true);
+  if (account.authMode === 'oauth') void clearSlotCredentials(account.cookieSlot);
 }
 
 /**

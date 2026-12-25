@@ -625,11 +625,12 @@ async function clearClosingSlots(
 }
 
 /**
- * Revoke and clear a slot's credentials: the remembered session and, with
- * `includeToken`, the refresh token. With `endSession`, resolves to the URL
- * that ends the identity provider's session, when there is one.
+ * Revoke and clear a slot's credentials: the remembered session and the
+ * tokens. An account on its password can have tokens there too, from a sign-in
+ * with a code that broke off. With `endSession`, resolves to the URL that ends
+ * the identity provider's session, when there is one.
  */
-export function clearSlotCredentials(slot: number, includeToken: boolean, endSession = false): Promise<string | null> {
+export function clearSlotCredentials(slot: number, { endSession = false }: { endSession?: boolean } = {}): Promise<string | null> {
   closingSlots.add(slot);
   return clearClosingSlots(new Set([slot]), async () => {
     if (IS_LITE) {
@@ -638,7 +639,7 @@ export function clearSlotCredentials(slot: number, includeToken: boolean, endSes
     }
     const [, token] = await Promise.all([
       deleteCredentials(`/api/auth/session?slot=${slot}`),
-      includeToken ? deleteCredentials(`/api/auth/token?slot=${slot}${endSession ? '&end_session=true' : ''}`) : null,
+      deleteCredentials(`/api/auth/token?slot=${slot}${endSession ? '&end_session=true' : ''}`),
     ]);
     return readEndSessionUrl(token);
   });

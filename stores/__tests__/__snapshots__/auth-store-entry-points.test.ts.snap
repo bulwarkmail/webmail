@@ -936,6 +936,7 @@ exports[`sign-out > of one of two accounts 1`] = `
   "registryMatchesStore": true,
   "requests": [
     "DELETE /api/auth/session?slot=1",
+    "DELETE /api/auth/token?slot=1",
   ],
   "sessionStorage": [],
 }
@@ -976,6 +977,7 @@ exports[`sign-out > of the only account 1`] = `
   "registryMatchesStore": null,
   "requests": [
     "DELETE /api/auth/session?slot=0",
+    "DELETE /api/auth/token?slot=0",
   ],
   "sessionStorage": [
     "signed_out",

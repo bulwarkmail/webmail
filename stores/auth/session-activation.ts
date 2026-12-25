@@ -333,7 +333,7 @@ export async function activateSession(
     if (clients.get(accountId) === client) clients.delete(accountId);
     client.disconnect();
     // What the sign-in wrote to its slot goes too, unless an account owns it.
-    if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot, true);
+    if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot);
     throw error;
   }
   // The cookies' slot is the source of truth: a new entry's slot may disagree

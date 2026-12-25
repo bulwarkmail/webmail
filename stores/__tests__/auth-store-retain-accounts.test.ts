@@ -127,7 +127,7 @@ describe('account entries outlive an unrestorable session', () => {
     expect(offline.isEvicted(saved.id)).toBe(true);
     expect(offline.visibleAccounts()).not.toContain(saved.id);
     await vi.waitFor(() => expect(requests).toContainEqual({ url: '/api/auth/session?slot=2', method: 'DELETE' }));
-    if (authMode === 'oauth') expect(requests).toContainEqual({ url: '/api/auth/token?slot=2', method: 'DELETE' });
+    expect(requests).toContainEqual({ url: '/api/auth/token?slot=2', method: 'DELETE' });
   });
 
   it.each(['basic', 'oauth', 'token'] as const)('forgets an unticked %s sign-in on reload, including its persisted address and server', async (authMode) => {

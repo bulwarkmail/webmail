@@ -54,5 +54,5 @@ export async function requireAccountSignIn(accountId: string, activeClient: IJMA
   forgetPrincipals(accountId);
   clearPluginStorageForAccount(accountId);
   closingSlots.add(account.cookieSlot);
-  void clearSlotCredentials(account.cookieSlot, account.authMode === 'oauth');
+  void clearSlotCredentials(account.cookieSlot);
 }
