@@ -538,7 +538,7 @@ describe('views spanning every account across an account switch', () => {
     expect(s.sendDelaySeconds).toBe(30);
   });
 
-  it.each(['empty', 'older', 'configured'] as const)('keeps custom views from another login when switching to a login with %s settings', async (kind) => {
+  it.each(['empty', 'older', 'configured', 'offline', '503'] as const)('keeps custom views from another login when switching to a login with %s settings', async (kind) => {
     const a = 'a@example.com@mail-a.example.com';
     const b = 'b@example.com@mail-b.example.com';
     const invoices = [{ name: 'Invoices', mailboxIds: ['receipts'] }];
@@ -546,7 +546,9 @@ describe('views spanning every account across an account switch', () => {
     useAccountStore.setState({ accounts: [{ id: a }, { id: b }] as never });
     localStorage.setItem('settings-sync-owner', a);
     useSettingsStore.setState({ customUnifiedFolders: { [a]: invoices, removed: bills } });
-    if (kind === 'empty') apiFetch.mockResolvedValue(Response.json({ settings: null }));
+    if (kind === 'offline') apiFetch.mockRejectedValue(new Error('offline'));
+    else if (kind === '503') apiFetch.mockResolvedValue(Response.json({}, { status: 503 }));
+    else if (kind === 'empty') apiFetch.mockResolvedValue(Response.json({ settings: null }));
     else serverAnswers(kind === 'older' ? STORED : { customUnifiedFolders: { [a]: [], [b]: bills } });
 
     await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');

@@ -29,7 +29,7 @@ import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
 import { useShallow } from "zustand/react/shallow";
-import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS, isAutomaticView, customViewName, UNIFIED_MAILBOX_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
 import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { favoriteFolderIds, favoriteFolderName, renameFavoriteFolder, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
@@ -341,6 +341,24 @@ function SidebarImpl({
   // to "No counter" (#1691).
   const folderCountModes = useSettingsStore((s) => s.folderCountModes);
   const restoringAccounts = useAuthStore((s) => s.restoringAccounts);
+  useEffect(() => {
+    if (!isAutomaticView(selectedMailbox) || selectedKeyword || restoringAccounts || !onMailboxSelect) return;
+    if (!crossAccountActive || !enableUnifiedMailbox) {
+      const inbox = mailboxes.find(m => !m.isShared && m.role === 'inbox');
+      if (inbox) onMailboxSelect(inbox.id);
+      return;
+    }
+    // A partial or failed fetch is not evidence that the folder went away.
+    if (allowCustom) {
+      const connected = accounts.filter(a => a.isConnected);
+      if (connected.length < 2 || !connected.every(a => unifiedScope.some(entry =>
+        !entry.isShared && entry.clientAccountId === a.id && entry.loadError === undefined
+        && entry.automaticFolders !== undefined))) return;
+      if (automaticNames.includes(customViewName(selectedMailbox))) return;
+    }
+    onMailboxSelect(UNIFIED_MAILBOX_IDS.inbox);
+  }, [selectedMailbox, selectedKeyword, restoringAccounts, onMailboxSelect, crossAccountActive,
+    enableUnifiedMailbox, mailboxes, allowCustom, accounts, unifiedScope, automaticNames]);
   const unifiedProgress = useMemo(() => unifiedLoadProgress({
     crossAccountActive, restoring: restoringAccounts, scope: unifiedScope, accounts,
   }), [crossAccountActive, restoringAccounts, accounts, unifiedScope]);

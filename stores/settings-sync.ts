@@ -637,9 +637,12 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
       // The local settings belong to another account and this one's could
       // not be read: show defaults and keep sync off, rather than showing
       // the other account's settings or pushing them under this name.
-      const failWithoutForeignState = () => {
+      const failWithoutForeignState = async () => {
         if (heldByOther()) {
-          resetSyncedState({ keepSavedSearches: true });
+          const { useAccountStore } = await import('./account-store');
+          if (superseded()) return false;
+          const owners = new Set(useAccountStore.getState().accounts.map((a) => a.id));
+          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: owners.has(accountId) ? owners : undefined });
           writeSettingsOwner(null);
           blockedSyncAccountId = accountId;
         }
@@ -660,7 +663,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           syncLog('Settings fetch failed:', body.error || `status ${res.status}`);
-          return superseded() ? false : failWithoutForeignState();
+          return superseded() ? false : await failWithoutForeignState();
         }
         const { settings } = await res.json();
         // With several logins on this device, the views spanning them stay
@@ -708,7 +711,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         syncError('Failed to load settings from server:', error);
         if (superseded()) return false;
         isLoadingFromServer = false;
-        return failWithoutForeignState();
+        return await failWithoutForeignState();
       } finally {
         if (!superseded()) settleSettingsLoad(accountId, outcome);
       }

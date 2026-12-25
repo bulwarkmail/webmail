@@ -60,6 +60,26 @@ describe('All accounts in the folder sidebar', () => {
     // The admin lets the merged folders span accounts.
     usePolicyStore.setState({ demoFeatureOverrides: { unifiedCrossAccountEnabled: true, crossAllViewEnabled: true } } as never);
   });
+  it('leaves a missing automatic view only after every connected login has loaded', () => {
+    const select = vi.fn();
+    const [a, b] = scope().map(entry => ({ ...entry, automaticFolders: [] }));
+    useEmailStore.setState({ unifiedScope: [a] } as never);
+    render(<Sidebar mailboxes={own} selectedMailbox={automaticViewId('Family')}
+      multiAccountMode crossAccountActive onMailboxSelect={select} />);
+    expect(select).not.toHaveBeenCalled();
+    act(() => useEmailStore.setState({ unifiedScope: [a, { ...b, loadError: 'offline' }] } as never));
+    expect(select).not.toHaveBeenCalled();
+    act(() => useEmailStore.setState({ unifiedScope: [a, b] } as never));
+    expect(select).toHaveBeenCalledExactlyOnceWith(UNIFIED_MAILBOX_IDS.inbox);
+  });
+
+  it('returns to the personal inbox when spanning accounts is turned off', () => {
+    const select = vi.fn();
+    render(<Sidebar mailboxes={own} selectedMailbox={automaticViewId('Family')}
+      crossAccountActive={false} onMailboxSelect={select} />);
+    expect(select).toHaveBeenCalledExactlyOnceWith('inbox');
+  });
+
   afterEach(() => {
     useAccountStore.setState({ accounts: [] } as never);
     useSettingsStore.setState({ customUnifiedFolders: {}, unifiedCrossAccount: false, enableUnifiedMailbox: false } as never);
