@@ -174,6 +174,8 @@ export function AccountSwitcher({
 
   const handleSwitch = async (accountId: string) => {
     if (accountId === activeAccountId) {
+      // Stops a switch away from it that is still running.
+      void switchAccount(accountId);
       if (!allAccountsOn) return;
       setOpen(false);
       runMailCommand("account-inbox");

@@ -59,8 +59,9 @@ export function AccountShortcutsHost() {
       if (useUIStore.getState().composingCount > 0) return;
       const account = accounts[index];
       const auth = useAuthStore.getState();
-      if (!account || account.id === auth.activeAccountId) return;
-      event.preventDefault();
+      if (!account) return;
+      // Also for the account in use: that stops a switch away from it.
+      if (account.id !== auth.activeAccountId) event.preventDefault();
       void auth.switchAccount(account.id);
     };
     window.addEventListener("keydown", onKeyDown);

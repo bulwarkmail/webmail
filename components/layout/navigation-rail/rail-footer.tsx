@@ -189,9 +189,7 @@ export function renderRailFooter({
             return (
               <button
                 key={account.id}
-                onClick={() => {
-                  if (!isActive) switchAccount(account.id);
-                }}
+                onClick={() => { void switchAccount(account.id); }}
                 className={cn(
                   "relative w-8 h-8 rounded-full transition-all flex-shrink-0",
                   isActive
