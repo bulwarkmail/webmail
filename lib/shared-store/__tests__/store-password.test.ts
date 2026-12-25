@@ -29,6 +29,7 @@ vi.mock('ioredis', () => {
 
 import { bootState, getStore, setBootState, setStoreForTests, storeRefusal } from '../index';
 import { bootGateResponse } from '../boot-gate';
+import { redactStoreUrl } from '../redis';
 
 // ioredis' own URL reader, the one the store's client runs on the address (not mocked).
 const { parseURL } = createRequire(import.meta.url)('ioredis/built/utils/index.js') as {
@@ -137,6 +138,23 @@ describe('the password is the one ioredis will send', () => {
     const sends = parseURL(url).password ?? '';
     process.env.REDIS_URL = url;
     expect({ url, refused: storeRefusal() !== null }).toEqual({ url, refused: sends === '' });
+  });
+});
+
+describe('the address shown in the log and the admin', () => {
+  it.each([
+    ['redis://:SECRET@valkey:6379/0', 'redis://:***@valkey:6379/0'],
+    ['redis://valkey:6379/0?password=SECRET', 'redis://valkey:6379/0?password=***'],
+    ['redis://valkey:6379/0?db=2&password=SECRET&password=SECRET2', 'redis://valkey:6379/0?db=2&password=***'],
+    ['redis://valkey:6379/0?pass%77ord=SECRET&sentinelPassword=SECRET', 'redis://valkey:6379/0?password=***&sentinelPassword=***'],
+    ['valkey:6379?password=SECRET', 'redis://valkey:6379?password=***'],
+    ['bulwark:SECRET@valkey:6379', 'redis://bulwark:***@valkey:6379'],
+    ['//valkey:6379?password=SECRET', 'redis://valkey:6379?password=***'],
+    ['/run/valkey/valkey.sock?password=SEC#RET', '/run/valkey/valkey.sock?password=***'],
+    ['redis://valkey:6379/0', 'redis://valkey:6379/0'],
+    ['6379', '6379'],
+  ])('has no password in it: %s', (url, shown) => {
+    expect(redactStoreUrl(url)).toBe(shown);
   });
 });
 

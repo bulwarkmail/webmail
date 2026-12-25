@@ -151,12 +151,23 @@ async function call<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The URL without its password, for logs and the admin overview. */
+/**
+ * The address without its passwords, for logs and the admin overview. It
+ * takes every form ioredis does: with or without a scheme, a socket path or
+ * a port alone, and the password before the host or in the query.
+ */
 export function redactStoreUrl(url: string): string {
+  if (/^\d+$/.test(url)) return url;
+  const socket = url.startsWith('/') && !url.startsWith('//');
   try {
-    const u = new URL(url);
+    const u = new URL(socket || url.startsWith('//') ? `redis:${url}` : /^[a-z][a-z\d+.-]*:\/\//i.test(url) ? url : `redis://${url}`);
     if (u.password) u.password = '***';
-    return u.toString();
+    for (const name of new Set(u.searchParams.keys())) {
+      if (/password$/i.test(name)) u.searchParams.set(name, '***');
+    }
+    // An unescaped # in a password puts the rest of it here.
+    u.hash = '';
+    return socket ? `${u.pathname}${u.search}` : u.toString();
   } catch {
     return 'redis://(invalid url)';
   }
