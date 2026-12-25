@@ -716,6 +716,22 @@ describe('pinned files', () => {
     expect([...await bytesOf(await engine.areaCall('files.read', ref(file.id)))]).toEqual([9, 9]);
   });
 
+  it('keeps a content another pinned file has when a changed file is unpinned', async () => {
+    const server = new FakeFiles();
+    const a = server.addFile('a', null, 5, { blobId: 'shared-blob' });
+    const b = server.addFile('b', null, 5, { blobId: 'shared-blob' });
+    const { engine } = await synced(server);
+    await engine.areaCall('files.pin', ref(a.id));
+    await engine.areaCall('files.pin', ref(b.id));
+    await engine.requestSync();
+    server.replaceContent(a.id, new Uint8Array([9, 9]));
+    server.downloadStream = async () => { throw new TransportError('http', 'Later', 503); };
+    await engine.requestSync();
+    await engine.areaCall('files.unpin', ref(a.id));
+    expect(await engine.areaCall('files.read', ref(a.id))).toBeNull();
+    expect(await engine.areaCall('files.read', ref(b.id))).not.toBeNull();
+  });
+
   it('drops the content when the file is removed on the server, unless another node shares it', async () => {
     const server = new FakeFiles();
     const a = server.addFile('a', null, 5, { blobId: 'shared-blob' });
