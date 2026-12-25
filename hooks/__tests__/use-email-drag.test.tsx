@@ -44,4 +44,19 @@ describe('useEmailDrag', () => {
     act(() => { handlers.onDragStart?.({ dataTransfer } as unknown as DragEvent<HTMLDivElement>); });
     expect(startDrag).toHaveBeenCalledWith([a, b], 'inbox');
   });
+
+  it('says how many messages are dragged in the language of the app', () => {
+    const a = mail('a');
+    useEmailStore.setState({ emails: [a], selectedEmailKeys: new Set() });
+    let handlers!: ReturnType<typeof useEmailDrag>['dragHandlers'];
+    function Row() {
+      handlers = useEmailDrag({ email: a, sourceMailboxId: 'inbox' }).dragHandlers;
+      return null;
+    }
+    render(<Row />);
+    const setDragImage = vi.fn<(preview: HTMLElement) => void>();
+    act(() => { handlers.onDragStart?.({ dataTransfer: { setData: vi.fn(), setDragImage, effectAllowed: '' } } as unknown as DragEvent<HTMLDivElement>); });
+    // The mocked translator gives the key back.
+    expect(setDragImage.mock.calls[0][0].textContent).toBe('messages_count');
+  });
 });

@@ -48,7 +48,7 @@ interface UseEmailDragReturn {
   isDragging: boolean;
 }
 
-function createDragPreview(count: number): HTMLElement {
+function createDragPreview(label: string): HTMLElement {
   const preview = document.createElement("div");
   preview.className = "drag-preview";
   preview.style.cssText = `
@@ -66,7 +66,7 @@ function createDragPreview(count: number): HTMLElement {
     white-space: nowrap;
     pointer-events: none;
   `;
-  preview.textContent = count === 1 ? "1 email" : `${count} emails`;
+  preview.textContent = label;
   document.body.appendChild(preview);
   return preview;
 }
@@ -164,6 +164,8 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
   const emailStore = useEmailStoreApi();
   const isFolderTab = useIsFolderTab();
   const tNotifications = useTranslations("notifications");
+  const tViewer = useTranslations("email_viewer");
+  const tThreads = useTranslations("threads");
   // The selection and the list are read when a drag starts, not subscribed
   // to: every message row runs this hook, and a subscription to the list
   // re-rendered every row on each list update (new results, a snippet, a
@@ -235,7 +237,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
     e.dataTransfer.setData(EMAIL_SOURCES_DRAG_MIME, JSON.stringify(sources));
     e.dataTransfer.setData(
       "text/plain",
-      emailsToDrag.map(em => em.subject || "(no subject)").join(", ")
+      emailsToDrag.map(em => em.subject || tViewer("no_subject")).join(", ")
     );
     // Dropped on the browser's tab strip or address bar, text/uri-list wins
     // over text/plain - the message permalink opens instead of a search for
@@ -277,7 +279,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
     }
 
     // Create custom drag image
-    const dragPreview = createDragPreview(emailsToDrag.length);
+    const dragPreview = createDragPreview(tThreads("messages_count", { count: emailsToDrag.length }));
     e.dataTransfer.setDragImage(dragPreview, 0, 0);
 
     // Clean up preview after drag starts (browser keeps a snapshot)
@@ -288,7 +290,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
     if (isFolderTab) startDrag(emailsToDrag, sourceMailboxId, dragRow, emailStore);
     else if (dragRow) startDrag(emailsToDrag, sourceMailboxId, dragRow);
     else startDrag(emailsToDrag, sourceMailboxId);
-  }, [email, sourceMailboxId, isFolderTab, emailStore, startDrag, threadEmails, rowFor, dragOutEnabled, client, dragSingle, filenameOptions, bundleOptions, tNotifications]);
+  }, [email, sourceMailboxId, isFolderTab, emailStore, startDrag, threadEmails, rowFor, dragOutEnabled, client, dragSingle, filenameOptions, bundleOptions, tNotifications, tViewer, tThreads]);
 
   const handleDragEnd = useCallback(() => {
     endDrag();
