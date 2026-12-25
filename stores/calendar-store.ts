@@ -3,12 +3,14 @@ import { registerAccountStore } from '@/lib/account-state-manager';
 import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import {
   consumePendingCalendarView,
+  getSafeCalendarViewMode,
+  isCalendarViewMode,
   readCalendarView,
   registerCalendarCleanupHooks,
   restoreCalendarViewSetAside,
   setCalendarViewAside,
 } from '@/stores/calendar/persisted-cleanup';
-export { readCalendarView, setCalendarViewAside, restoreCalendarViewSetAside };
+export { isCalendarViewMode, readCalendarView, setCalendarViewAside, restoreCalendarViewSetAside };
 import { persist } from 'zustand/middleware';
 import { mergeOnWriteStorage } from '@/lib/merge-on-write-storage';
 import { displayNow } from '@/lib/timezone';
@@ -40,12 +42,6 @@ function subscriptionFeedUrl(url: string): string {
   return url.replace(/^webcals?:\/\//i, 'https://');
 }
 
-const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'team-week', 'team-month', 'tasks'];
-
-export function isCalendarViewMode(value: unknown): value is CalendarViewMode {
-  return typeof value === 'string' && CALENDAR_VIEW_MODES.includes(value as CalendarViewMode);
-}
-
 const initialState = {
   calendars: [],
   events: [],
@@ -69,10 +65,6 @@ const initialState = {
   icalSubscriptions: [] as ICalSubscription[],
   deletedSubscriptionIds: {} as Record<string, string>,
 };
-
-function getSafeCalendarViewMode(value: unknown): CalendarViewMode {
-  return isCalendarViewMode(value) ? value : 'month';
-}
 
 // Several tabs share calendar-storage, and each writes its whole copy on any
 // change: a tab still on month put month back over the week picked in another

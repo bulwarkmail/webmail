@@ -4,7 +4,7 @@ import type { CalendarViewMode } from '@/stores/calendar/types';
 
 export const KEPT_CALENDAR_VIEW_KEY = 'calendar-kept-view';
 const CALENDAR_STORAGE_KEY = 'calendar-storage';
-const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'tasks'];
+const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'team-week', 'team-month', 'tasks'];
 
 export function isCalendarViewMode(value: unknown): value is CalendarViewMode {
   return typeof value === 'string' && CALENDAR_VIEW_MODES.includes(value as CalendarViewMode);
