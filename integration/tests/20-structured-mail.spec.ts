@@ -18,14 +18,13 @@ import { ACCOUNTS, JMAP_URL, WEBMAIL_URL } from './helpers/config';
 import { JmapClient } from './helpers/jmap';
 import { contextOptions } from './helpers/org';
 import { emailItem, login } from './helpers/app';
-import { fixtureMails, importMail, testFlight, type FixtureName } from './helpers/structured-mail';
+import { fixtureMails, testFlight, type FixtureName } from './helpers/structured-mail';
 
 const CORE = 'urn:ietf:params:jmap:core';
 const MAIL = 'urn:ietf:params:jmap:mail';
 const CALENDARS = 'urn:ietf:params:jmap:calendars';
 
 const account = ACCOUNTS.alice;
-const auth = 'Basic ' + Buffer.from(`${account.email}:${account.password}`).toString('base64');
 
 interface StoredEvent {
   id: string; uid: string; title: string; start: string; timeZone: string | null; duration: string;
@@ -101,11 +100,9 @@ for (const phone of [false, true]) {
       browser = b;
       client = await JmapClient.connect(account.email, account.password);
       await cleanUp(client);
-      const inbox = await client.mailboxByRole('inbox');
-      if (!inbox) throw new Error('no Inbox');
       mails = fixtureMails(account.email, phone ? 'phone' : 'desk');
       for (const name of Object.keys(mails) as FixtureName[]) {
-        await importMail(client, auth, mails[name].raw, inbox.id);
+        await client.importRaw(mails[name].raw);
       }
       const context = await browser.newContext(contextOptions(phone));
       page = await context.newPage();

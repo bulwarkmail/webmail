@@ -225,7 +225,6 @@ test('an existing single instance moves onto the store with everything, and impo
   await eventually(async () => valkey('PING') === 'PONG', 60_000, 1000);
   compose('--profile import up -d ha-migrate');
   await waitReady([HA.migrate]);
-  const keys1 = valkey('DBSIZE');
   // 3. The other replicas join and serve all of it; their own dirs are empty.
   compose(`up -d ${REPLICAS}`);
   await waitReady(HA.replicas);
@@ -252,7 +251,6 @@ test('an existing single instance moves onto the store with everything, and impo
   compose('--profile import restart ha-migrate');
   await waitReady([HA.migrate]);
   expect(dump()).toBe(before);
-  console.log(`[ha] store keys after import: ${keys1}`);
 
   // Leave the rig as three replicas.
   compose('--profile import stop ha-migrate');
