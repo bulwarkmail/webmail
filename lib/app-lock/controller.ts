@@ -309,7 +309,10 @@ async function desktopSaysLocked(): Promise<boolean> {
 
 async function settleCheck(): Promise<void> {
   if (phase !== 'checking') return;
-  if (await holderAlive() && !(await desktopSaysLocked())) {
+  const open = await holderAlive() && !(await desktopSaysLocked());
+  // Locked or opened by another word while this waited: that one counts.
+  if (phase !== 'checking') return;
+  if (open && !readAppLockFile().locked) {
     openUp();
     return;
   }

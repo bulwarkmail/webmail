@@ -295,6 +295,24 @@ describe('while locked', () => {
     await vi.waitFor(() => expect(getAppLockPhase()).toBe('open'));
     expect(() => appLockKeyLayers()).toThrow(expect.objectContaining({ name: 'StoreKeyLayerMissingError' }));
   });
+
+  it.each([
+    ['in another window', () => { localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ ...readAppLockFile(), locked: true })); }],
+    ['with this window told', () => lockEverywhere()],
+  ])('a lock that comes %s while a start looks for the key keeps that start locked', async (_name, lock) => {
+    await enableAppLock(PIN);
+    resetAppLockForTests();
+    let answer: (state: unknown) => void = () => {};
+    (window.navigator.locks.query as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    bootAppLock();
+    expect(getAppLockPhase()).toBe('checking');
+    lock();
+    answer({ held: [{ name: 'bulwark-app-lock-holder' }], pending: [] });
+    await vi.waitFor(() => expect(getAppLockPhase() === 'locked' || reloads === 1).toBe(true));
+    expect(isAppLockedNow()).toBe(true);
+    await unlockWithPin(PIN);
+    expect(getAppLockPhase()).toBe('open');
+  });
 });
 
 function vaultStore<T>(store: string, mode: IDBTransactionMode, run: (objects: IDBObjectStore) => IDBRequest<T>, name = VAULT_DB): Promise<T> {
