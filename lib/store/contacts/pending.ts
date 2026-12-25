@@ -44,7 +44,7 @@ function maxRecordBytes(ctx: StoreContext): number {
 }
 
 /** Set errors that say nothing about the edit itself: it goes out again next time. */
-const TRANSIENT_ERRORS = new Set(['serverFail', 'serverUnavailable', 'rateLimit']);
+const TRANSIENT_ERRORS = new Set(['serverFail', 'serverPartialFail', 'serverUnavailable', 'rateLimit']);
 /** Server-kept timestamps: their changing doesn't mean someone edited the card. */
 const SERVER_STAMPS = ['updated', 'created'];
 

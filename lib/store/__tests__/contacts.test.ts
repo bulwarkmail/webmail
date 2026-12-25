@@ -431,6 +431,20 @@ describe('queued edits', () => {
     expect(await flush()).toEqual({ pending: 0, sent: 0, conflicts: 0 });
   });
 
+  it('keeps an edit for later when the server fails it for now', async () => {
+    const server = new FakeContacts();
+    const card = server.addCard({ note: 'old' });
+    const { engine } = await synced(server);
+    await call(engine, 'ContactCard/set', { update: { [card.id]: { note: 'mine' } } });
+    server.refuse.set(card.id, { type: 'serverPartialFail' });
+    await engine.requestSync();
+    await engine.requestSync();
+    server.refuse.clear();
+    await engine.requestSync();
+    expect(server.account().cards.get(card.id)).toMatchObject({ note: 'mine' });
+    expect(await engine.areaCall('contacts.conflicts', undefined)).toEqual([]);
+  });
+
   it('keeps a queued delete hidden when a full sync brings the card again', async () => {
     const server = new FakeContacts();
     const card = server.addCard({ name: { full: 'Hidden' } });
