@@ -683,6 +683,16 @@ describe('ContactForm keeps what was not edited', () => {
     });
   });
 
+  it('drops an organization without a department when its name is cleared', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const contact = { id: 'c1', addressBookIds: {}, name: { components: [{ kind: 'given', value: 'Nora' }], isOrdered: true }, organizations: { o0: { name: 'Acme', units: [] } } };
+    render(<ContactForm contact={contact as never} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue('Acme'), { target: { value: '' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(Object.keys(onSave.mock.calls[0][0].organizations ?? {})).toEqual([]);
+  });
+
   it('saves a department without an organization', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
