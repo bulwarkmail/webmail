@@ -62,13 +62,10 @@ export const TASKS_LOAD_ERROR = 'Failed to fetch tasks';
 
 interface TaskStore {
   tasks: CalendarTask[];
-  selectedTaskId: string | null;
   filter: TaskViewFilter;
   showCompleted: boolean;
   isLoading: boolean;
   error: string | null;
-  setTasks: (tasks: CalendarTask[]) => void;
-  setSelectedTaskId: (id: string | null) => void;
   setFilter: (filter: TaskViewFilter) => void;
   setShowCompleted: (show: boolean) => void;
   fetchTasks: (client: IJMAPClient, calendarIds?: string[]) => Promise<void>;
@@ -101,7 +98,6 @@ let latestFetch = 0;
 
 export const useTaskStore = create<TaskStore>((set, get) => ({
   tasks: [],
-  selectedTaskId: null,
   filter: 'all',
   showCompleted: false,
   isLoading: false,
@@ -115,11 +111,9 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     const loaded = get().tasks.length > 0 || get().isLoading;
     // The ids change form: tasks of the old form must not stay.
     latestFetch += 1;
-    set({ accountClients: accounts, tasks: [], selectedTaskId: null, isLoading: false });
+    set({ accountClients: accounts, tasks: [], isLoading: false });
     if (loaded && refetchWith) void get().fetchTasks(refetchWith);
   },
-  setTasks: (tasks) => set({ tasks }),
-  setSelectedTaskId: (id) => set({ selectedTaskId: id }),
   setFilter: (filter) => {
     if (get().filter === filter) return;
     set({ filter });
@@ -225,7 +219,6 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     if (newId && newId !== id) {
       // Moved into a calendar of another account: the server recreated it
       // under a new id, so reload rather than patch the old entry. (#1204)
-      set({ selectedTaskId: get().selectedTaskId === id ? newId : get().selectedTaskId });
       await get().fetchTasks(client);
       const moved = get().tasks.find(t => t.id === newId)
         ?? ({ ...applyPatchObject(before ?? {}, updates), id: newId } as CalendarTask);
@@ -249,10 +242,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     if (!(await taskHooks.onBeforeTaskDelete.intercept({ taskId: id, title }))) return false;
     const target = splitLoginId(id);
     await resolveAccountClient(client, target.localAccountId).deleteCalendarTask(target.raw);
-    set({
-      tasks: get().tasks.filter(t => t.id !== id),
-      selectedTaskId: get().selectedTaskId === id ? null : get().selectedTaskId,
-    });
+    set({ tasks: get().tasks.filter(t => t.id !== id) });
     void taskHooks.onTaskDelete.emit({ taskId: id, title });
     return true;
   },
@@ -322,7 +312,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 
   clearTasks: () => {
     latestFetch += 1;
-    set({ tasks: [], selectedTaskId: null, error: null, isLoading: false });
+    set({ tasks: [], error: null, isLoading: false });
   },
 }));
 
@@ -334,13 +324,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 export function forgetLoginTasks(localAccountId: string): void {
   const ofLogin = (task: CalendarTask) => task.localAccountId === localAccountId;
   if (!useTaskStore.getState().tasks.some(ofLogin)) return;
-  useTaskStore.setState((s) => {
-    const gone = new Set(s.tasks.filter(ofLogin).map((task) => task.id));
-    return {
-      tasks: s.tasks.filter((task) => !ofLogin(task)),
-      selectedTaskId: s.selectedTaskId && gone.has(s.selectedTaskId) ? null : s.selectedTaskId,
-    };
-  });
+  useTaskStore.setState((s) => ({ tasks: s.tasks.filter((task) => !ofLogin(task)) }));
 }
 
 registerAccountStore('task', {

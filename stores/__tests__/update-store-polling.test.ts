@@ -25,7 +25,7 @@ async function settle() {
 beforeEach(() => {
   vi.useFakeTimers();
   fetchMock.mockReset();
-  useUpdateStore.setState({ status: null, loading: false, lastFetchedAt: null });
+  useUpdateStore.setState({ status: null });
 });
 
 afterEach(() => {

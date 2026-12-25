@@ -184,8 +184,6 @@ function batchedLocalStorage<S>(): PersistStorage<S> {
   };
 }
 
-// ─── Store ───────────────────────────────────────────────────
-
 // ─── The sandbox runtime ───────────────────────────────────────
 
 type PluginRuntime = typeof PluginRuntimeModule;
@@ -388,7 +386,7 @@ export const usePluginStore = create<PluginStoreState>()(
         }
         deactivatePlugin(manifest.id);
         set(state => ({ plugins: state.plugins.map(p => (p.id === manifest.id ? plugin : p)) }));
-        if (plugin.enabled && pluginMayRunByDesktopPolicy(plugin) && await userPluginMayRun(plugin, get, set, { request: false })) {
+        if (plugin.enabled && pluginMayRunByDesktopPolicy(plugin) && await userPluginMayRun(plugin, set, { request: false })) {
           const latest = get().plugins.find(p => p.id === manifest.id);
           if (latest) await loadPlugin(latest);
         }
@@ -417,7 +415,7 @@ export const usePluginStore = create<PluginStoreState>()(
         // user turned off starts for it, with the permissions they gave it,
         // so it can also revoke what it made on other servers: only one that
         // has an onUninstall and didn't fail (startsOnceForUninstall).
-        if (!getActivePlugin(id) && await mayStartForUninstall(plugin, get, set)) {
+        if (!getActivePlugin(id) && await mayStartForUninstall(plugin, set)) {
           await loadPlugin({ ...plugin, enabled: true }).catch(() => {});
         }
         await runtime?.runUninstallHook?.(id, 'user').catch(() => {});
@@ -439,7 +437,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         // Admin approval gate for plugins the user installed. The server
         // holds the decision, pinned to the package hash (code + manifest).
-        if (!plugin.managed && !(await userPluginMayRun(plugin, get, set, { request: true }))) {
+        if (!plugin.managed && !(await userPluginMayRun(plugin, set, { request: true }))) {
           return;
         }
 
@@ -609,7 +607,7 @@ export const usePluginStore = create<PluginStoreState>()(
           // A plugin the user installed is checked again on every start: the
           // admin may have revoked its approval or turned user plugins off.
           const allowed = await Promise.all(enabledPlugins.map(p =>
-            p.managed ? true : userPluginMayRun(p, get, set, { request: false })));
+            p.managed ? true : userPluginMayRun(p, set, { request: false })));
           markPluginStart('allowed');
           // Plugins with a part on every page first, then the others the app
           // needs from the start, a few at a time; plugins needed only around
@@ -1027,7 +1025,7 @@ async function removeGoneServerPlugins(ids: string[], asked: string[]): Promise<
  */
 async function syncServerPlugins(
   get: () => PluginStoreState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
 ): Promise<'signed-out' | void> {
   try {
     const res = await fetchServerPluginList();
@@ -1256,7 +1254,7 @@ function keptShapeMatches(local: InstalledPlugin, sp: ServerPluginInfo): boolean
 function holdUncheckedPlugin(
   local: InstalledPlugin,
   why: UncheckedState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
 ): void {
   deactivatePlugin(local.id);
   set(state => ({
@@ -1275,7 +1273,7 @@ function uncheckedError(why: UncheckedState): string {
 function stopRefusedPlugin(
   local: InstalledPlugin,
   reason: string,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
   stopped?: InstalledPlugin['stoppedByServer'],
 ): void {
   deactivatePlugin(local.id);
@@ -1405,11 +1403,10 @@ export function startsOnceForUninstall(plugin: InstalledPlugin): boolean {
 /** {@link startsOnceForUninstall}, and the admin's approval and the policy still let it run. */
 async function mayStartForUninstall(
   plugin: InstalledPlugin,
-  get: () => PluginStoreState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
 ): Promise<boolean> {
   if (!startsOnceForUninstall(plugin)) return false;
-  return userPluginMayRun(plugin, get, set, { request: false });
+  return userPluginMayRun(plugin, set, { request: false });
 }
 
 /**
@@ -1460,8 +1457,7 @@ async function submitApprovalRequest(
  */
 async function userPluginMayRun(
   plugin: InstalledPlugin,
-  get: () => PluginStoreState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
   opts: { request: boolean },
 ): Promise<boolean> {
   const policy = usePolicyStore.getState();
@@ -1490,7 +1486,6 @@ async function userPluginMayRun(
     return true;
   }
   mark({ approvalStatus: status, status: 'error', error: status === 'denied' ? 'approval-denied' : 'approval-pending' });
-  void get;
   return false;
 }
 

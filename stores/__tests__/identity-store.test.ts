@@ -22,9 +22,6 @@ describe('identity-store', () => {
   beforeEach(() => {
     useIdentityStore.setState({
       identities: [],
-      selectedIdentityId: null,
-      isLoading: false,
-      error: null,
       subAddress: { recentTags: [], tagSuggestions: {} },
     });
   });
@@ -60,7 +57,7 @@ describe('identity-store', () => {
     it('does not repeat a suggestion', () => {
       store().addTagSuggestion('example.com', 'promo');
       store().addTagSuggestion('example.com', 'promo');
-      expect(store().getTagSuggestionsForDomain('example.com')).toEqual(['promo']);
+      expect(store().subAddress.tagSuggestions['example.com']).toEqual(['promo']);
     });
 
     it('keeps at most 5 per domain', () => {
@@ -68,12 +65,11 @@ describe('identity-store', () => {
       expect(store().subAddress.tagSuggestions['example.com']).toHaveLength(5);
     });
 
-    it('keeps them per domain, and has none for an unknown one', () => {
+    it('keeps them per domain', () => {
       store().addTagSuggestion('a.com', 'tag-a');
       store().addTagSuggestion('b.com', 'tag-b');
       expect(store().subAddress.tagSuggestions['a.com']).toEqual(['tag-a']);
       expect(store().subAddress.tagSuggestions['b.com']).toEqual(['tag-b']);
-      expect(store().getTagSuggestionsForDomain('unknown.com')).toEqual([]);
     });
   });
 
@@ -81,9 +77,6 @@ describe('identity-store', () => {
     const { partialize } = (useIdentityStore as unknown as { persist: { getOptions: () => { partialize: (state: Record<string, unknown>) => Record<string, unknown> } } }).persist.getOptions();
     const persisted = partialize({
       identities: [makeIdentity()],
-      selectedIdentityId: 'id-1',
-      isLoading: true,
-      error: 'err',
       subAddress: { recentTags: ['a'], tagSuggestions: {} },
     });
     expect(persisted).toEqual({ subAddress: { recentTags: ['a'], tagSuggestions: {} } });
@@ -120,7 +113,7 @@ function mockClient() {
 
 describe('identity plugin hooks', () => {
   beforeEach(() => {
-    useIdentityStore.setState({ identities: [], selectedIdentityId: null });
+    useIdentityStore.setState({ identities: [] });
   });
   afterEach(() => clearAllHooks());
 

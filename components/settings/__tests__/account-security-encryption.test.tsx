@@ -11,7 +11,7 @@ function renderWith(type: EncryptionType) {
   useAuthStore.setState({ isAuthenticated: false, authMode: 'basic', client: null } as never);
   useAccountSecurityStore.setState({
     isStalwart: true, isProbing: false, otpEnabled: false, isSaving: false,
-    isLoadingAuth: false, isLoadingPrincipal: false, displayName: 'Ann',
+    isLoadingAuth: false, displayName: 'Ann',
     appPasswords: [], apiKeys: [],
     publicKeys: [
       { id: 'k1', description: 'Used key', key: 'ARMORED-1', emailAddresses: [] },
@@ -42,7 +42,7 @@ describe('encryption at rest settings', () => {
     useAuthStore.setState({ isAuthenticated: false, authMode: 'basic', client: null } as never);
     useAccountSecurityStore.setState({
       isStalwart: true, isProbing: false, otpEnabled: false, isSaving: false,
-      isLoadingAuth: true, isLoadingPrincipal: false, displayName: 'Ann',
+      isLoadingAuth: true, displayName: 'Ann',
       appPasswords: [], apiKeys: [], publicKeys: [], encryptionConfig: null,
     } as never);
     render(<AccountSecuritySettings />);

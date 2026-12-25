@@ -41,9 +41,6 @@ interface TemplateStore {
   toggleFavorite: (id: string) => void;
   recordUsage: (id: string) => void;
 
-  getTemplatesByCategory: () => Record<string, EmailTemplate[]>;
-  getFavorites: () => EmailTemplate[];
-  getRecent: () => EmailTemplate[];
   searchTemplates: (query: string) => EmailTemplate[];
 
   exportAllTemplates: () => string;
@@ -111,28 +108,6 @@ export const useTemplateStore = create<TemplateStore>()(
             recentTemplateIds: [id, ...filtered].slice(0, MAX_RECENT),
           };
         });
-      },
-
-      getTemplatesByCategory: () => {
-        const { templates } = get();
-        const grouped: Record<string, EmailTemplate[]> = {};
-        for (const t of templates) {
-          const cat = t.category || '';
-          if (!grouped[cat]) grouped[cat] = [];
-          grouped[cat].push(t);
-        }
-        return grouped;
-      },
-
-      getFavorites: () => {
-        return get().templates.filter((t) => t.isFavorite);
-      },
-
-      getRecent: () => {
-        const { templates, recentTemplateIds } = get();
-        return recentTemplateIds
-          .map((id) => templates.find((t) => t.id === id))
-          .filter(Boolean) as EmailTemplate[];
       },
 
       searchTemplates: (query) => {

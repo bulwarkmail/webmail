@@ -126,7 +126,7 @@ describe('switching away and back', () => {
   it('keeps the directory for the composer, and the contacts count as loaded', () => {
     const colleague = { id: 'p1', name: 'Carol', email: 'carol@a.example' };
     useContactStore.setState({
-      supportsSync: true, contactsLoaded: true, directoryPrincipals: [colleague], directoryLoaded: true, directoryStatus: 'ready',
+      supportsSync: true, contactsLoaded: true, directoryPrincipals: [colleague], directoryStatus: 'ready',
     } as never);
     snapshotAccount('acct-A');
     clearAllStores();

@@ -40,9 +40,9 @@ describe('layout hooks', () => {
     const collapse = listen(uiHooks.onSidebarCollapse);
     const device = listen(uiHooks.onDeviceTypeChange);
 
-    useUIStore.getState().showEmailViewer();
+    useUIStore.getState().setActiveView('viewer');
     useUIStore.getState().toggleSidebar();
-    useUIStore.getState().setSidebarCollapsed(true);
+    useUIStore.setState({ sidebarCollapsed: true });
     useUIStore.getState().setDeviceType(false, false, true);
     useUIStore.getState().setDeviceType(false, false, true);
     // A compact desktop is "tablet" to plugins.

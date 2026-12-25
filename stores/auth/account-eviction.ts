@@ -10,8 +10,6 @@ import { closingSlots, clearSlotCredentials } from './slot-credentials';
 import { clients } from './connected-clients';
 import { clearRefreshTimer } from './refresh-schedule';
 
-/** An account that needs a new sign-in: its client, renewals, rows and credentials go. */
-
 /**
  * A login that is removed, or has no client for longer: its mail rows, cards,
  * calendars, events and tasks leave the lists. Ids repeat across logins, so

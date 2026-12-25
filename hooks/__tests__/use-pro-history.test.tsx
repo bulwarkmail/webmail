@@ -32,7 +32,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/pro');
   useProTabStore.setState({
     tabs: [tab('mail', 'mail'), tab('cal', 'calendar'), tab('msg', 'email', 'split')],
-    activeTabId: 'mail', activeSplitTabId: 'msg', focusedPaneId: 'main', splitOrientation: 'vertical', splitSide: 'right',
+    activeTabId: 'mail', activeSplitTabId: 'msg', focusedPaneId: 'main', splitSide: 'right',
     loadedTabIds: ['mail', 'cal', 'msg'], tabHistory: ['mail'],
   });
   useProMailPlaceStore.setState({ place: null });

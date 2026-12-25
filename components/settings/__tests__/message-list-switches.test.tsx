@@ -5,7 +5,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { resetActions, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { useAuthStore } from '@/stores/auth-store';
-import { clients, setClientForTests } from '@/stores/auth/connected-clients';
+import { clients, holdClient } from '@/stores/auth/connected-clients';
 import { useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 
@@ -278,8 +278,8 @@ describe('quick hover actions', () => {
       let view: ReturnType<typeof render> | undefined;
       try {
         useAuthStore.setState({ client: own as never, activeAccountId: 'own' } as never);
-        setClientForTests('own', own as never);
-        setClientForTests('other', other as never);
+        holdClient('own', own as never);
+        holdClient('other', other as never);
         useConfirmedGroups.setState({ groups: new WeakMap<object, ReadonlySet<string>>([[own, new Set()], [other, new Set(['g'])]]), revision: 1 });
         usePolicyStore.setState({ rawPolicy: teamMailboxes(false) });
         useSettingsStore.setState({ hoverActions: ['delete', 'star'] } as never);

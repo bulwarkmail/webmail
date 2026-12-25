@@ -74,7 +74,7 @@ function Harness({ tabId }: { tabId: string }) {
 function resetTabs() {
   useProTabStore.setState(normalizeProTabState({
     tabs: [], activeTabId: '', activeSplitTabId: null, focusedPaneId: 'main',
-    splitOrientation: null, splitSide: 'right', loadedTabIds: [],
+    splitSide: 'right', loadedTabIds: [],
   } as ProTabCoreState));
 }
 

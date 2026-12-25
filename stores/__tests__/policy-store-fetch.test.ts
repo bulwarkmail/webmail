@@ -222,8 +222,6 @@ describe('scopes', () => {
       store.setPolicySubject({ email: 'org-dave@org-two.test', groups: [] });
       expect(usePolicyStore.getState().isFeatureEnabled('calendarEnabled')).toBe(false);
       expect(usePolicyStore.getState().isSettingLocked('density')).toBe(true);
-      expect(usePolicyStore.getState().matchedScopes).toEqual(['two']);
-      expect(usePolicyStore.getState().getPolicySource('restrictions.density')).toBe('two');
 
       store.setPolicySubject({ email: 'org-alice@example.org', groups: ['org-team@example.org'] });
       expect(usePolicyStore.getState().isFeatureEnabled('calendarEnabled')).toBe(true);

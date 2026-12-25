@@ -74,7 +74,6 @@ interface TaskListViewProps extends TaskMenuActions {
   tasks: CalendarTask[];
   calendars: Calendar[];
   filter: TaskViewFilter;
-  selectedTaskId?: string | null;
   /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
   onQuickCreate?: (title: string, due: string | null) => void;
 }
@@ -303,7 +302,6 @@ export function TaskListView({
   filter,
   onSelectTask,
   onToggleComplete,
-  selectedTaskId,
   onQuickCreate,
   onDeleteTask,
   onSetDue,
@@ -375,7 +373,6 @@ export function TaskListView({
               className={cn(
                 "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
                 DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)],
-                selectedTaskId === task.id && "bg-muted",
               )}
             >
               {/* Checkbox */}

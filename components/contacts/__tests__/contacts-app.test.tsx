@@ -689,7 +689,6 @@ describe('Directory entry in Contacts', () => {
         supportsSync: false,
         contactsLoaded: true,
         directoryPrincipals: [],
-        directoryLoaded: true,
         directoryStatus,
       });
     });

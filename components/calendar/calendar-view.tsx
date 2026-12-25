@@ -46,7 +46,6 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
       tasks={taskStore.tasks}
       calendars={displayCalendars}
       filter={taskStore.filter}
-      selectedTaskId={taskStore.selectedTaskId}
       {...taskMenuActions(page)}
       onQuickCreate={(title, due) => {
         // Into the first task-only list, else the default calendar,

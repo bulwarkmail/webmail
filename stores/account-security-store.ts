@@ -31,13 +31,7 @@ export interface AppPasswordInfo {
   allowedIps: string[];
 }
 
-export interface ApiKeyInfo {
-  id: string;
-  description: string;
-  createdAt: string | null;
-  expiresAt: string | null;
-  allowedIps: string[];
-}
+export type ApiKeyInfo = AppPasswordInfo;
 
 export interface AppCredentialInput {
   description: string;
@@ -75,15 +69,10 @@ interface AccountSecurityState {
   // Encryption-at-rest
   encryptionConfig: EncryptionAtRestConfig;
   publicKeys: PublicKeyInfo[];
-  isLoadingCrypto: boolean;
-  isLoadingPublicKeys: boolean;
 
   // Profile
   displayName: string;
   emails: string[];
-  quota: number;
-  roles: string[];
-  isLoadingPrincipal: boolean;
 
   isSaving: boolean;
   error: string | null;
@@ -174,9 +163,7 @@ function credentialFromResult(raw: Record<string, unknown>): AppPasswordInfo {
 function publicKeyFromResult(raw: Record<string, unknown>, accountId: string): PublicKeyInfo {
   const emailAddresses = raw.emailAddresses && typeof raw.emailAddresses === 'object'
     ? Object.keys(raw.emailAddresses as Record<string, unknown>)
-    : Array.isArray(raw.emailAddresses)
-      ? raw.emailAddresses.map(String)
-      : [];
+    : [];
 
   return {
     id: String(raw.id ?? ''),
@@ -189,23 +176,18 @@ function publicKeyFromResult(raw: Record<string, unknown>, accountId: string): P
   };
 }
 
-function ipsToMap(ips?: string[]): Record<string, true> | undefined {
-  if (!ips || ips.length === 0) return undefined;
-  return Object.fromEntries(ips.map((ip) => [ip, true]));
+function toTrueMap(values?: string[]): Record<string, true> | undefined {
+  if (!values || values.length === 0) return undefined;
+  return Object.fromEntries(values.map((value) => [value, true]));
 }
 
 /** PublicKey properties Stalwart takes from the key itself. */
 const SERVER_SET_KEY_PROPERTIES = ['emailAddresses', 'expiresAt'];
 
-function emailsToMap(emails?: string[]): Record<string, true> | undefined {
-  if (!emails || emails.length === 0) return undefined;
-  return Object.fromEntries(emails.map((email) => [email, true]));
-}
-
 function buildCreateBody(input: AppCredentialInput): Record<string, unknown> {
   const body: Record<string, unknown> = { description: input.description };
   if (input.expiresAt) body.expiresAt = input.expiresAt;
-  const allowed = ipsToMap(input.allowedIps);
+  const allowed = toTrueMap(input.allowedIps);
   if (allowed) body.allowedIps = allowed;
   return body;
 }
@@ -325,12 +307,6 @@ async function removeCredential(
 }
 
 /**
- * A JMAP `/set` reports per-object failures (wrong current password, weak
- * password, …) inside `notUpdated` with an HTTP 200 — `stalwartJmap` does not
- * throw for these. Inspect the response and surface the server's message so the
- * UI doesn't report a failed change as successful.
- */
-/**
  * With TOTP on, Stalwart wants the current code for any password or OTP
  * change. Patch only `otpAuth/otpCode`: sending a whole `otpAuth` object
  * would reset `otpUrl` and switch TOTP off.
@@ -340,6 +316,12 @@ function otpCodePatch(otpCode: string | undefined): Record<string, string> {
   return code ? { 'otpAuth/otpCode': code } : {};
 }
 
+/**
+ * A JMAP `/set` reports per-object failures (wrong current password, weak
+ * password, …) inside `notUpdated` with an HTTP 200 — `stalwartJmap` does not
+ * throw for these. Inspect the response and surface the server's message so the
+ * UI doesn't report a failed change as successful.
+ */
 function requireAccountPasswordUpdate(responses: JmapMethodResponse[], fallbackError: string): void {
   const result = requireResult<{
     updated?: Record<string, unknown>;
@@ -382,13 +364,8 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     encryptOnAppend: false,
     allowSpamTraining: false,
   },
-  isLoadingCrypto: false,
-  isLoadingPublicKeys: false,
   displayName: '',
   emails: [],
-  quota: 0,
-  roles: [],
-  isLoadingPrincipal: false,
   isSaving: false,
   error: null,
 
@@ -474,7 +451,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
 
   fetchCryptoInfo: async () => {
     const set = setWhileCurrent();
-    set({ isLoadingCrypto: true, error: null });
+    set({ error: null });
     try {
       const { accountId, request } = getManagementContext();
       const responses = await request([
@@ -509,14 +486,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
           encryptOnAppend,
           allowSpamTraining,
         },
-        isLoadingCrypto: false,
       });
     } catch (error) {
       debug.error('Failed to fetch encryption settings:', error);
-      set({
-        isLoadingCrypto: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch encryption settings',
-      });
+      set({ error: error instanceof Error ? error.message : 'Failed to fetch encryption settings' });
     }
   },
 
@@ -575,7 +548,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
 
   fetchPrincipal: async () => {
     const set = setWhileCurrent();
-    set({ isLoadingPrincipal: true, error: null });
+    set({ error: null });
     try {
       // Without the passthrough (operator switched it off, or the static Lite
       // build) the principal cannot be read at all; skip the round trip and
@@ -583,13 +556,12 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       // demo has no server session either: the passthrough only answers
       // "Not authenticated" there.
       if (useAuthStore.getState().isDemoMode || !(await isStalwartJmapPassthroughEnabled())) {
-        set({ isLoadingPrincipal: false });
         return;
       }
       const { accountId, request } = getManagementContext();
       // The name comes from x:AccountSettings, which every user can read.
-      // x:Account/get (aliases, quota, roles) is admin-only; its "forbidden"
-      // arrives as the second response and leaves those fields unknown.
+      // x:Account/get (the aliases) is admin-only; its "forbidden"
+      // arrives as the second response and leaves them unknown.
       const responses = await request([
         ['x:AccountSettings/get', { accountId, ids: ['singleton'] }, 's'],
         ['x:Account/get', { accountId, ids: [accountId] }, '0'],
@@ -602,15 +574,12 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
         { type?: string; description?: string } | undefined;
       if (accountError) {
         debug.log('Principal not readable for this account, aliases unavailable:', accountError.type);
-        set({ isLoadingPrincipal: false });
         return;
       }
       const result = requireResult<{
         list: Array<{
           description?: string | null;
           aliases?: Record<string, { name?: string; domainId?: string; enabled?: boolean }>;
-          quotas?: { maxDiskQuota?: number };
-          roles?: { ['@type']?: string };
           name?: string;
           domainId?: string;
         }>;
@@ -622,12 +591,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
             .flatMap((a) => (a && a.enabled !== false && a.name ? [a.name] : []))
         : [];
       const primaryEmail = acc?.name ? [acc.name] : [];
-      set({
-        emails: [...primaryEmail, ...aliasAddresses],
-        quota: acc?.quotas?.maxDiskQuota ?? 0,
-        roles: acc?.roles?.['@type'] ? [acc.roles['@type']] : [],
-        isLoadingPrincipal: false,
-      });
+      set({ emails: [...primaryEmail, ...aliasAddresses] });
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Failed to fetch principal';
       // Non-admins usually cannot read their own Account object (no
@@ -635,14 +599,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       // aliases simply stay unknown.
       if (isForbiddenError(error)) {
         debug.log('Principal not readable for this account, aliases unavailable:', msg);
-        set({ isLoadingPrincipal: false });
         return;
       }
       debug.error('Failed to fetch principal:', error);
-      set({
-        isLoadingPrincipal: false,
-        error: msg,
-      });
+      set({ error: msg });
     }
   },
 
@@ -798,7 +758,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
 
   fetchPublicKeys: async () => {
     const set = setWhileCurrent();
-    set({ isLoadingPublicKeys: true, error: null });
+    set({ error: null });
     try {
       const { accountId, request } = getManagementContext();
       const queryResponses = await request([
@@ -808,7 +768,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       const queryResult = requireResult<{ ids: string[] }>(queryResponses, 'x:PublicKey/query');
 
       if (!queryResult.ids || queryResult.ids.length === 0) {
-        set({ publicKeys: [], isLoadingPublicKeys: false });
+        set({ publicKeys: [] });
         return;
       }
 
@@ -818,13 +778,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       const getResult = requireResult<{ list: Array<Record<string, unknown>> }>(getResponses, 'x:PublicKey/get');
 
       const publicKeys = (getResult.list ?? []).map((key) => publicKeyFromResult(key, accountId));
-      set({ publicKeys, isLoadingPublicKeys: false });
+      set({ publicKeys });
     } catch (error) {
       debug.error('Failed to fetch public keys:', error);
-      set({
-        isLoadingPublicKeys: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch public keys',
-      });
+      set({ error: error instanceof Error ? error.message : 'Failed to fetch public keys' });
     }
   },
 
@@ -844,7 +801,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       // property"), even an empty one. They are only sent when a caller names
       // them, and both are dropped in one retry when the server refuses one
       // (Stalwart names only the first refused property).
-      const emailAddresses = emailsToMap(input.emailAddresses);
+      const emailAddresses = toTrueMap(input.emailAddresses);
       if (emailAddresses) createPayload.emailAddresses = emailAddresses;
 
       if (input.expiresAt) {
@@ -929,7 +886,6 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     appPasswords: [],
     apiKeys: [],
     publicKeys: [],
-    isLoadingPublicKeys: false,
     isLoadingAuth: false,
     encryptionConfig: {
       type: 'Disabled',
@@ -937,12 +893,8 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       encryptOnAppend: false,
       allowSpamTraining: false,
     },
-    isLoadingCrypto: false,
     displayName: '',
     emails: [],
-    quota: 0,
-    roles: [],
-    isLoadingPrincipal: false,
     isSaving: false,
     error: null,
   }),

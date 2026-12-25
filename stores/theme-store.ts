@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { persist } from 'zustand/middleware';
 import type { InstalledTheme, ThemeVariant } from '@/lib/plugin-types';
 import { pluginStorage } from '@/lib/plugin-storage';
@@ -71,7 +72,6 @@ interface ThemeState {
 
   /** `chosen: false` sets a mode the user did not pick (a synced one they never chose). */
   setTheme: (theme: Theme, opts?: { chosen?: boolean }) => void;
-  toggleTheme: () => void;
   initializeTheme: () => void;
   /** Applies the theme policy's color mode; runs whenever the policy changes. */
   applyColorModePolicy: () => void;
@@ -187,14 +187,6 @@ export const useThemeStore = create<ThemeState>()(
         }
       },
 
-      toggleTheme: () => {
-        const { theme } = get();
-        const nextTheme: Theme =
-          theme === 'light' ? 'dark' :
-          theme === 'dark' ? 'system' : 'light';
-        get().setTheme(nextTheme);
-      },
-
       applyColorModePolicy: () => {
         const { theme, themeChosen } = get();
         if (policyColorMode(theme, themeChosen) !== theme) get().setTheme(theme, { chosen: themeChosen });
@@ -283,24 +275,22 @@ export const useThemeStore = create<ThemeState>()(
           mediaQueryCleanup = null;
         }
 
-        if (typeof window !== 'undefined') {
-          const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-          const handleChange = () => {
-            const { theme, activeThemeId, installedThemes } = get();
-            if (theme === 'system') {
-              const newResolvedTheme = getSystemTheme();
-              applyTheme(newResolvedTheme);
-              set({ resolvedTheme: newResolvedTheme });
-              if (activeThemeId) {
-                const t = installedThemes.find(t => t.id === activeThemeId);
-                if (t) applyCustomThemeCSS(t, newResolvedTheme);
-              }
+        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        const handleChange = () => {
+          const { theme, activeThemeId, installedThemes } = get();
+          if (theme === 'system') {
+            const newResolvedTheme = getSystemTheme();
+            applyTheme(newResolvedTheme);
+            set({ resolvedTheme: newResolvedTheme });
+            if (activeThemeId) {
+              const t = installedThemes.find(t => t.id === activeThemeId);
+              if (t) applyCustomThemeCSS(t, newResolvedTheme);
             }
-          };
+          }
+        };
 
-          mediaQuery.addEventListener('change', handleChange);
-          mediaQueryCleanup = () => mediaQuery.removeEventListener('change', handleChange);
-        }
+        mediaQuery.addEventListener('change', handleChange);
+        mediaQueryCleanup = () => mediaQuery.removeEventListener('change', handleChange);
       },
 
       installTheme: async (file: File) => {
@@ -766,10 +756,6 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
   }
   if (stale.length > 0) forgetThemes(new Set(stale.map(t => t.id)));
 
-  set(state => ({
-    installedThemes: dedupeInstalledThemes(state.installedThemes),
-  }));
-
   activateAwaitedTheme();
 
   const forcedThemeId = getForcedThemeId(get().installedThemes);
@@ -819,29 +805,6 @@ interface ServerThemeInfo {
   contentHash?: string;
 }
 
-function dedupeInstalledThemes(themes: InstalledTheme[]): InstalledTheme[] {
-  const byId = new Map<string, InstalledTheme>();
-
-  for (const theme of themes) {
-    const existing = byId.get(theme.id);
-    if (!existing) {
-      byId.set(theme.id, theme);
-      continue;
-    }
-
-    byId.set(theme.id, {
-      ...existing,
-      ...theme,
-      builtIn: existing.builtIn || theme.builtIn,
-      enabled: existing.enabled || theme.enabled,
-      managed: existing.managed || theme.managed,
-      forceEnabled: theme.forceEnabled ?? existing.forceEnabled,
-    });
-  }
-
-  return [...byId.values()];
-}
-
 /**
  * The themes of a Lite deployment (#1582): `themes.json` next to policy.json,
  * as `{ "themes": [...] }` in the shape /api/plugins lists them. No file is
@@ -864,8 +827,6 @@ async function fetchLiteThemes(): Promise<ServerThemeInfo[] | null> {
 }
 
 const THEME_VARIANTS = ['light', 'dark'];
-/** As an extension's id (lib/extension-package.ts), which this store doesn't load. */
-const THEME_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
 /** The well-formed entries of a themes.json; the rest are left out. */
@@ -879,7 +840,7 @@ export function parseLiteThemes(data: unknown): ServerThemeInfo[] {
     const raw = item as Record<string, unknown>;
     const id = typeof raw.id === 'string' ? raw.id : '';
     const name = text(raw.name, 100);
-    if (!THEME_ID_RE.test(id) || seen.has(id) || !name) continue;
+    if (!EXTENSION_ID_RE.test(id) || seen.has(id) || !name) continue;
     seen.add(id);
     const variants = Array.isArray(raw.variants)
       ? raw.variants.filter((v): v is string => typeof v === 'string' && THEME_VARIANTS.includes(v))

@@ -119,7 +119,7 @@ describe('security settings fields have labels', () => {
     useAuthStore.setState({ isAuthenticated: false, authMode: 'basic', client: null } as never);
     useAccountSecurityStore.setState({
       isStalwart: true, isProbing: false, otpEnabled: false, isSaving: false,
-      isLoadingAuth: false, isLoadingPrincipal: false, displayName: 'Ann',
+      isLoadingAuth: false, displayName: 'Ann',
       appPasswords: [], apiKeys: [], publicKeys: [],
     } as never);
     render(<AccountSecuritySettings />);

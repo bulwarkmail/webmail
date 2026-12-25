@@ -39,7 +39,6 @@ function seedStore(tabs: ProTab[]) {
     activeTabId: tabs.find((t) => t.paneId === 'main')!.id,
     activeSplitTabId: tabs.find((t) => t.paneId === 'split')?.id ?? null,
     focusedPaneId: 'main',
-    splitOrientation: tabs.some((t) => t.paneId === 'split') ? 'vertical' : null,
     splitSide: 'right',
     loadedTabIds: tabs.map((t) => t.id),
   });
@@ -130,7 +129,6 @@ describe('ProTabBar (per-pane strip)', () => {
     const s = useProTabStore.getState();
     expect(s.tabs.find((t) => t.id === 'em')?.paneId).toBe('main');
     // The split emptied, so it collapsed.
-    expect(s.splitOrientation).toBeNull();
   });
 
   it('dropping dragged emails on the strip reports their separate sources even when ids repeat', () => {

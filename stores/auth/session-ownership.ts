@@ -12,13 +12,7 @@ const ACCOUNT_LIST_KEY = 'account-registry';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
-/**
- * Derive the accountId a *connected* client actually belongs to, using the
- * same canonicalisation as login (primary-identity email for OAuth, else the
- * JMAP session username). Lets a caller detect a slot->token mapping that
- * resolves to the wrong account before it surfaces as the wrong mailbox.
- * Returns null when it can't determine the identity (treated as "don't block").
- */
+/** The account ids a session can have here: one from its username, one from its primary address. */
 export function buildServerIdentifiers(
   sessionUsername: string | undefined,
   primaryEmail: string | undefined,

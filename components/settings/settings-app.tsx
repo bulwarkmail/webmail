@@ -388,7 +388,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // tab list and a "Managing: <name>" header. null = the user's own account.
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const managedAccount = useManagedAccountStore((s) => s.managedAccount);
-  const clearManagedAccount = useManagedAccountStore((s) => s.clear);
+  const setManagedAccount = useManagedAccountStore((s) => s.setManagedAccount);
 
   // Build a per-tab haystack for fulltext search and a list of sub-results
   // (individual settings) per tab: the rows each page draws (see
@@ -553,7 +553,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
 
   // Leaving the settings panel drops any shared-account scope so it never
   // leaks into the next visit or another session.
-  useEffect(() => () => clearManagedAccount(), [clearManagedAccount]);
+  useEffect(() => () => setManagedAccount(null), [setManagedAccount]);
 
 
   // Sync the mobile submenu view with browser history so the system back
@@ -972,7 +972,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         <button
           type="button"
           onClick={() => {
-            clearManagedAccount();
+            setManagedAccount(null);
             handleTabSelect('account');
           }}
           className="flex items-center gap-2 w-full mb-4 px-3 py-2 rounded-md border border-border bg-muted/40 hover:bg-muted text-start transition-colors"

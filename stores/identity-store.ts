@@ -17,7 +17,6 @@ interface SubAddressState {
 interface IdentityStore {
   // Identity state (from server)
   identities: Identity[];
-  selectedIdentityId: string | null;
   preferredPrimaryId: string | null;
   /**
    * The account (AccountEntry.id) `preferredPrimaryId` was chosen for.
@@ -26,39 +25,27 @@ interface IdentityStore {
    * from before this was recorded.
    */
   preferredPrimaryAccountId: string | null;
-  isLoading: boolean;
-  error: string | null;
 
   // Sub-addressing state (persisted locally)
   subAddress: SubAddressState;
 
   // Actions - Identity CRUD
   setIdentities: (identities: Identity[]) => void;
-  addIdentity: (identity: Identity) => void;
   updateIdentityLocal: (identityId: string, updates: Partial<Identity>) => void;
-  removeIdentity: (identityId: string) => void;
-  selectIdentity: (identityId: string | null) => void;
   setPreferredPrimary: (identityId: string | null, accountId?: string | null) => void;
-  setLoading: (loading: boolean) => void;
-  setError: (error: string | null) => void;
   clearIdentities: () => void;
 
   // Sub-addressing actions
   addRecentTag: (tag: string) => void;
   addTagSuggestion: (domain: string, tag: string) => void;
-  getTagSuggestionsForDomain: (domain: string) => string[];
-  clearRecentTags: () => void;
 }
 
 export const useIdentityStore = create<IdentityStore>()(
   persist(
     (set, get) => ({
       identities: [],
-      selectedIdentityId: null,
       preferredPrimaryId: null,
       preferredPrimaryAccountId: null,
-      isLoading: false,
-      error: null,
       subAddress: {
         recentTags: [],
         tagSuggestions: {},
@@ -74,39 +61,18 @@ export const useIdentityStore = create<IdentityStore>()(
         }
       },
 
-      addIdentity: (identity) => set((state) => ({
-        identities: [...state.identities, identity]
-      })),
-
       updateIdentityLocal: (identityId, updates) => set((state) => ({
         identities: state.identities.map(id =>
           id.id === identityId ? { ...id, ...updates } : id
         )
       })),
 
-      removeIdentity: (identityId) => set((state) => ({
-        identities: state.identities.filter(id => id.id !== identityId),
-        selectedIdentityId: state.selectedIdentityId === identityId
-          ? null
-          : state.selectedIdentityId
-      })),
-
-      selectIdentity: (identityId) => set({ selectedIdentityId: identityId }),
-
       setPreferredPrimary: (identityId, accountId = null) => set({
         preferredPrimaryId: identityId,
         preferredPrimaryAccountId: identityId ? accountId : null,
       }),
 
-      setLoading: (loading) => set({ isLoading: loading }),
-
-      setError: (error) => set({ error }),
-
-      clearIdentities: () => set({
-        identities: [],
-        selectedIdentityId: null,
-        error: null,
-      }),
+      clearIdentities: () => set({ identities: [] }),
 
       addRecentTag: (tag) => set((state) => {
         const recent = [tag, ...state.subAddress.recentTags.filter(t => t !== tag)];
@@ -131,17 +97,6 @@ export const useIdentityStore = create<IdentityStore>()(
           }
         };
       }),
-
-      getTagSuggestionsForDomain: (domain) => {
-        return get().subAddress.tagSuggestions[domain] || [];
-      },
-
-      clearRecentTags: () => set((state) => ({
-        subAddress: {
-          ...state.subAddress,
-          recentTags: [],
-        }
-      })),
     }),
     {
       name: 'identity-storage',

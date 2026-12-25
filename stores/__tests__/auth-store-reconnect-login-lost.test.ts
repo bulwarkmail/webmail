@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../auth-store';
-import { setClientForTests } from '../auth/connected-clients';
+import { holdClient } from '../auth/connected-clients';
 import { useAccountStore } from '../account-store';
 import { useEmailStore } from '../email-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -37,7 +37,7 @@ describe('a login whose client does not come back after a start without the serv
     b = useAccountStore.getState().addAccount(entry('b@example.org', false));
     useAccountStore.getState().setActiveAccount(a);
     active = { getAccountId: () => 'ee', isOfflineOnly: () => false };
-    setClientForTests(b, { getAccountId: () => 'ef', isOfflineOnly: () => true } as unknown as JMAPClient);
+    holdClient(b, { getAccountId: () => 'ef', isOfflineOnly: () => true } as unknown as JMAPClient);
     // The real connect finds nothing for B.
     useAuthStore.setState({ isAuthenticated: true, activeAccountId: a, client: active as never, checkAuth: vi.fn(async () => {}) } as never);
     fetchEmails = vi.fn().mockResolvedValue(undefined);

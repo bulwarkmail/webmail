@@ -6,7 +6,7 @@ import { IS_LITE, IS_LITE_STALWART, LITE_POLICY_PATH, withLiteBuildId } from '@/
 import { applyLitePolicy } from '@/lib/lite-config';
 import { configureErrorReporting } from '@/lib/error-reporting/client';
 import { liteErrorReporting } from '@/lib/error-reporting/lite';
-import { resolvePolicy, type PolicySource, type PolicySubject } from '@/lib/admin/policy-scopes';
+import { resolvePolicy, type PolicySubject } from '@/lib/admin/policy-scopes';
 import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, sanitizeOrganisationPolicy, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
@@ -28,10 +28,6 @@ interface PolicyState {
    */
   subjectPending: boolean;
   setSubjectPending: (pending: boolean) => void;
-  /** Ids of the scopes that apply to `subject`. */
-  matchedScopes: string[];
-  /** What set each non-default value of `policy` (see ResolvedPolicy.sources). */
-  sources: Record<string, PolicySource>;
   /**
    * The domains the server picked the scopes for, or null when it sent all
    * of them. An account of another domain needs a fresh fetch.
@@ -101,8 +97,6 @@ interface PolicyState {
   resolveFor: (subject: PolicySubject | null) => SettingsPolicy;
   /** The organisation settings of the effective policy. */
   getOrganisation: () => OrganisationPolicy;
-  /** `global`, a scope id, or `default` when nothing set it. */
-  getPolicySource: (key: string) => PolicySource;
   /** Fetch the full policy if only the public subset is loaded. */
   refreshIfPartial: () => Promise<void>;
   /** Whether the server has answered since `time` (Date.now()), also with the public part that didn't replace a kept policy. */
@@ -223,7 +217,7 @@ interface PolicyResponse {
 }
 
 async function readPolicy(res: Response): Promise<PolicyResponse> {
-  const isPage = res.headers?.get?.('content-type')?.includes('text/html') === true;
+  const isPage = res.headers.get('content-type')?.includes('text/html') === true;
   return { res, data: res.ok && !isPage ? await res.json() : undefined };
 }
 
@@ -241,7 +235,7 @@ async function readPolicyFile(res: Response): Promise<PolicyResponse> {
   if (res.status >= 500 || res.status === 408 || res.status === 429) return { res };
   if (!res.ok) return { res, noFile: 'probably' };
   const text = await res.text();
-  if (res.headers?.get?.('content-type')?.includes('text/html') || HTML_START.test(text)) return { res, noFile: 'probably' };
+  if (res.headers.get('content-type')?.includes('text/html') || HTML_START.test(text)) return { res, noFile: 'probably' };
   try {
     return { res, data: JSON.parse(text) as SettingsPolicy };
   } catch (error) {
@@ -311,8 +305,7 @@ const sameSubject = (a: PolicySubject | null, b: PolicySubject | null) =>
   a === b || (!!a && !!b && a.email === b.email && a.groups.join(',') === b.groups.join(','));
 
 function resolved(rawPolicy: SettingsPolicy, subject: PolicySubject | null) {
-  const { policy, matched, sources } = resolvePolicy(rawPolicy, subject);
-  return { rawPolicy, policy, matchedScopes: matched, sources };
+  return { rawPolicy, policy: resolvePolicy(rawPolicy, subject).policy };
 }
 
 /** The session auth-store keeps, read without importing it. */
@@ -519,9 +512,9 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
       const { res, data, noFile } = await requestPolicy(() => request === policyRequest);
       if (request !== policyRequest) return;
       if (data) {
-        const partial = res.headers?.get?.(POLICY_SCOPE_HEADER) === 'public';
-        const domainsHeader = res.headers?.get?.(POLICY_DOMAINS_HEADER);
-        const scopeDomains = typeof domainsHeader === 'string' ? domainsHeader.split(',').filter(Boolean) : null;
+        const partial = res.headers.get(POLICY_SCOPE_HEADER) === 'public';
+        const domainsHeader = res.headers.get(POLICY_DOMAINS_HEADER);
+        const scopeDomains = domainsHeader !== null ? domainsHeader.split(',').filter(Boolean) : null;
         // Lite has no /api/config: error reporting is set in policy.json.
         if (IS_LITE) configureErrorReporting(liteErrorReporting(data));
         lastServerAt = Date.now();
@@ -603,7 +596,6 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
 
   getOrganisation: () => get().policy.organisation ?? DEFAULT_ORGANISATION_POLICY,
 
-  getPolicySource: (key) => get().sources[key] ?? 'default',
 
   answeredSince: (time) => lastServerAt >= time,
 

@@ -33,12 +33,6 @@ export interface KeywordRenameOutcome {
   unhandled: number;
 }
 
-interface SieveAccount {
-  id: string;
-  name: string;
-  isPrimary: boolean;
-}
-
 function emitFiltersLoaded(rules: FilterRule[]): void {
   if (filterHooks.onFiltersLoaded.size > 0) void filterHooks.onFiltersLoaded.emit(rules.map(filterRuleToView));
 }
@@ -80,7 +74,6 @@ interface FilterStore {
   serverRules: string;
   /** Plugin sections the script had (lib/sieve/plugin-sections); carried through every save. */
   pluginSections: PluginSection[];
-  availableAccounts: SieveAccount[];
   selectedAccountId: string | null;
 
   setSupported: (supported: boolean) => void;
@@ -176,7 +169,6 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   vacationAudienceIdle: false,
   serverRules: '',
   pluginSections: [],
-  availableAccounts: [],
   selectedAccountId: null,
 
   setSupported: (supported) => set({ isSupported: supported }),
@@ -186,17 +178,14 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     const stale = () => generation !== fetchGeneration;
     set({ isLoading: true, error: null });
     try {
-      const accounts = client.getSieveAccounts();
       const resolvedId =
         accountId || get().selectedAccountId || client.getSieveAccountId();
-      set({ availableAccounts: accounts, selectedAccountId: resolvedId });
+      set({ selectedAccountId: resolvedId });
 
       const capabilities = client.getSieveCapabilities(resolvedId);
       set({ sieveCapabilities: capabilities });
 
-      const allScripts = options?.background
-        ? await client.getSieveScripts(resolvedId, { background: true })
-        : await client.getSieveScripts(resolvedId);
+      const allScripts = await client.getSieveScripts(resolvedId, options);
       if (stale()) return;
       debug.log('filters', 'Sieve scripts fetched:', allScripts.length);
 
@@ -231,9 +220,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
       set({ activeScriptId: activeScript.id });
 
-      const content = options?.background
-        ? await client.getSieveScriptContent(activeScript.blobId, resolvedId, { background: true })
-        : await client.getSieveScriptContent(activeScript.blobId, resolvedId);
+      const content = await client.getSieveScriptContent(activeScript.blobId, resolvedId, options);
       if (stale()) return;
       set({ rawScript: content });
 
@@ -505,7 +492,6 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudienceIdle: false,
       serverRules: '',
       pluginSections: [],
-      availableAccounts: [],
       selectedAccountId: null,
     });
   },

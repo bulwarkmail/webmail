@@ -30,7 +30,7 @@ function fakeLocks() {
 beforeEach(() => {
   vi.useFakeTimers();
   Object.defineProperty(navigator, 'locks', { configurable: true, value: fakeLocks() });
-  useProTabStore.setState({ tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'mail', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, loadedTabIds: [], tabHistory: [], closedTabs: [] });
+  useProTabStore.setState({ tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'mail', activeSplitTabId: null, focusedPaneId: 'main', loadedTabIds: [], tabHistory: [], closedTabs: [] });
 });
 afterEach(() => {
   cleanup();

@@ -67,7 +67,6 @@ interface ClipboardState {
   mode: "cut" | "copy";
   ids: string[];
   names: string[];
-  sourceParentId: string | null;
 }
 
 export interface AccountFolderEntry {
