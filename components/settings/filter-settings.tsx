@@ -665,7 +665,7 @@ export function FilterSettings() {
               const readonly = isReadonlyRule(rule);
               const summarised = rule.conditions.length > 0 && rule.actions.length > 0 && rule.origin !== "opaque";
               // A rule nobody named carries the sentence the editor made of it: the summary says the same, once.
-              const unnamed = summarised && isAutomaticRuleName(rule.name);
+              const unnamed = summarised && isAutomaticRuleName(rule, t);
               const script = rule.rawBlock?.trim();
               const app = originApp(rule);
               const managedBy = app ? t("managed_by_tooltip", { source: app }) : undefined;
