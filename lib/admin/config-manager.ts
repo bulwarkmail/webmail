@@ -655,11 +655,13 @@ class ConfigManager {
    * Migrates deprecated feature gates forward. The standalone "All Mail" view
    * (`allMailViewEnabled`) was folded into the unified "All mail" entry, so an
    * admin who enabled it keeps that entry available via `crossAllViewEnabled`.
-   * Idempotent - safe to run on every load.
+   * The old gate is cleared with it: the policy page saves the policy this
+   * returns, and turning "All mail" off there must stay.
    */
   private static normalizePolicy(policy: SettingsPolicy): SettingsPolicy {
     if (policy.features.allMailViewEnabled) {
       policy.features.crossAllViewEnabled = true;
+      policy.features.allMailViewEnabled = false;
     }
     // Users pick a relay from this list, so half-filled or malformed entries
     // must never reach them as a selectable option.
