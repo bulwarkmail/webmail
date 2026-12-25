@@ -19,8 +19,7 @@ vi.mock('@/components/error', () => ({
 }));
 
 vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {} } }));
-vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('@/components/email/mail-ask', async () => (await import('./helpers/mail-ask')).mailAskAnswering(async () => true));
 
 const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-store'));
 

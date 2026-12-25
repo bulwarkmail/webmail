@@ -1,9 +1,9 @@
 "use client";
 
 import { useShallow } from "zustand/react/shallow";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import type { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
+import { UNIFIED_MAILBOX_IDS, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -12,7 +12,10 @@ import { emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
-import type { ConfirmFn } from "@/lib/mail-removal-confirm";
+import { folderPlace, listPlace, type MailAsk } from "@/components/email/mail-ask";
+import { folderNameTaken, folderNamingLabel, type FolderNaming, type FolderNamingRequest } from "@/components/layout/sidebar/folder-naming";
+import { useStableHandlers } from "@/hooks/use-stable-handlers";
+import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
@@ -20,14 +23,15 @@ import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
-type PromptFn = (options: { title: string; message?: string; placeholder?: string; defaultValue?: string; confirmText?: string }) => Promise<string | null>;
-
 interface FolderActionsOptions {
   client: IJMAPClient | null;
   mailboxes: Mailbox[];
   selectedMailbox: string;
-  confirmDialog: ConfirmFn;
-  promptDialog: PromptFn;
+  ask: MailAsk;
+  /** Opens a folder of the active login, or a merged view, as a click in the folder list does. */
+  openFolder: (mailboxId: string) => Promise<void>;
+  /** On a phone the folder drawer closes over the list. */
+  showListOnPhone: () => void;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
 }
 
@@ -37,7 +41,7 @@ interface FolderActionsOptions {
  * import into it and reload the folder list. Each says how it went in a toast.
  */
 export function useFolderActions({
-  client, mailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts,
+  client, mailboxes, selectedMailbox, ask, openFolder, showListOnPhone, buildPopulatedUnifiedAccounts,
 }: FolderActionsOptions) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations();
@@ -51,6 +55,22 @@ export function useFolderActions({
     createMailbox: state.createMailbox, renameMailbox: state.renameMailbox, deleteMailbox: state.deleteMailbox,
     refreshUnifiedCounts: state.refreshUnifiedCounts,
   })));
+
+  /** A folder by its id. In the folder list that is the active login's, whichever login's folder is open. */
+  const folderOf = (mailboxId: string, fromFolderList: boolean) =>
+    (fromFolderList ? emailStore.getState().mailboxes : mailboxes).find((mb) => mb.id === mailboxId);
+
+  /**
+   * Before a change from the folder list's menu, which is the active login's: with
+   * another login's folder open, the store would look the id up in that login's folders,
+   * where the same id is another folder.
+   */
+  const toActiveLogin = (mailboxId?: string) => {
+    const { viewingAccountId, mailboxes: own } = emailStore.getState();
+    if (!viewingAccountId || viewingAccountId === useAuthStore.getState().activeAccountId) return;
+    const target = mailboxId ?? own.find((mb) => mb.role === 'inbox' && !mb.isShared)?.id;
+    if (target) void openFolder(target).catch(() => {}); // the list says what went wrong
+  };
 
   const handleMarkFolderRead = async (mailboxId: string) => {
     if (!client) return;
@@ -71,12 +91,14 @@ export function useFolderActions({
 
   const handleMarkFolderTreeRead = async (mailboxId: string) => {
     if (!client) return;
+    // Only the folder list offers this: the active login's folders.
+    const folders = emailStore.getState().mailboxes;
     const collectIds = (rootId: string): string[] => {
       const ids: string[] = [rootId];
       const stack = [rootId];
       while (stack.length > 0) {
         const current = stack.pop()!;
-        for (const mb of mailboxes) {
+        for (const mb of folders) {
           if (mb.parentId === current) {
             ids.push(mb.id);
             stack.push(mb.id);
@@ -109,14 +131,17 @@ export function useFolderActions({
     }
   };
 
-  const handleMarkAllFoldersRead = async () => {
+  // `at`: the place of the folder list it was started from; else the line above the list asks.
+  const handleMarkAllFoldersRead = async (at?: string) => {
     if (!client) return;
     if (!isFullCatalogReady()) await waitForFullCatalog();
 
-    const confirmed = await confirmDialog({
-      title: t('mailbox_context_menu.mark_all_confirm_title'),
-      message: t('mailbox_context_menu.mark_all_confirm_message'),
-      confirmText: t('mailbox_context_menu.mark_all_folders_read'),
+    const confirmed = await ask.confirm({
+      at: at ?? listPlace(emailStore.getState().selectedMailbox),
+      title: t('mailbox_context_menu.mark_all_folders_read'),
+      message: t('mailbox_context_menu.mark_all_confirm'),
+      messageOnly: true,
+      confirmText: t('context_menu.mark_read'),
       variant: "default",
     });
     if (!confirmed) return;
@@ -136,30 +161,46 @@ export function useFolderActions({
     }
   };
 
-  const handleEmptyFolderFromContextMenu = async (mailboxId: string) => {
+  /** The plain list of this folder is on screen: no search, no tag, no merged view. */
+  const showsPlain = (mailboxId: string) => {
+    const state = emailStore.getState();
+    return state.selectedMailbox === mailboxId && !state.searchQuery.trim() && isFilterEmpty(state.searchFilters)
+      && !state.isUnifiedView && !state.selectedKeyword;
+  };
+  /** Opens a folder, for the line above its list to ask. Whether it is on screen; the messages may still load. */
+  const bringUp = (mailboxId: string, onScreen: boolean) => {
+    if (onScreen) showListOnPhone();
+    else void openFolder(mailboxId).catch(() => {}); // the list says what went wrong
+    return emailStore.getState().selectedMailbox === mailboxId;
+  };
+
+  // `fromFolderList`: from the folder's menu there, which only the active login's folders have.
+  const handleEmptyFolder = async (mailboxId: string, fromFolderList = false) => {
     if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
+    const mailbox = folderOf(mailboxId, fromFolderList);
     if (!mailbox) return;
 
     // "Empty Trash", with how many messages go (p2-14); any other folder
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
+    const onScreen = showsPlain(mailboxId);
     const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
     const storeState = emailStore.getState();
-    const inSamePlainFolder = mailboxId === selectedMailbox
-      && !storeState.searchQuery.trim()
-      && isFilterEmpty(storeState.searchFilters)
-      && !storeState.isUnifiedView;
     const emptyCount = Math.max(
       mailbox.totalEmails ?? 0,
-      inSamePlainFolder ? storeState.totalEmails : 0,
-      inSamePlainFolder ? storeState.emails.length : 0,
+      onScreen ? storeState.totalEmails : 0,
+      onScreen ? storeState.emails.length : 0,
     );
+    const opened = !fromFolderList || bringUp(mailboxId, onScreen && !storeState.viewingAccountId);
     const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
     if (!isFullCatalogReady()) await waitForFullCatalog();
-    const confirmed = await confirmDialog({
+    // Another folder was opened meanwhile: the question went with this one.
+    if (opened && emailStore.getState().selectedMailbox !== mailboxId) return;
+    const confirmed = await ask.confirm({
+      at: listPlace(mailboxId),
       title: t(prompt.title),
       message: t(prompt.message, prompt.values),
+      messageOnly: true,
       confirmText: t(prompt.confirm),
       variant: "destructive",
     });
@@ -173,7 +214,9 @@ export function useFolderActions({
     }
   };
 
-  const handleEmptyUnifiedMailboxFromContextMenu = async (role: UnifiedMailboxRole) => {
+  const handleEmptyUnifiedMailbox = async (role: UnifiedMailboxRole) => {
+    const viewId = UNIFIED_MAILBOX_IDS[role];
+    const opened = bringUp(viewId, emailStore.getState().selectedMailbox === viewId);
     let accounts: UnifiedAccountClient[];
     try {
       accounts = await buildPopulatedUnifiedAccounts();
@@ -182,9 +225,10 @@ export function useFolderActions({
       return;
     }
     // The user's own logins, and the group and delegated accounts whose Trash
-    // they may delete from: the dialog names those, and the ones it keeps (#1738).
+    // they may delete from: the question names those, and the ones it keeps (#1738).
     const { count, shared, kept } = unifiedEmptySummary(accounts, role);
     if (!isFullCatalogReady()) await waitForFullCatalog();
+    if (opened && emailStore.getState().selectedMailbox !== viewId) return;
     const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
     const message = [
       t('mailbox_context_menu.empty_all_confirm_message', { count }),
@@ -192,10 +236,12 @@ export function useFolderActions({
       kept.length > 0 ? t('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
     ].filter(Boolean).join(' ');
 
-    const confirmed = await confirmDialog({
-      title: t('mailbox_context_menu.empty_all_confirm_title'),
+    const confirmed = await ask.confirm({
+      at: listPlace(viewId),
+      title: t('mailbox_context_menu.empty_folder_all_accounts'),
       message,
-      confirmText: t('mailbox_context_menu.empty_folder_all_accounts'),
+      messageOnly: true,
+      confirmText: t('mail_p2_folders.empty_folder_delete'),
       variant: "destructive",
     });
     if (!confirmed) return;
@@ -221,56 +267,53 @@ export function useFolderActions({
     }
   };
 
-  const handleCreateSubfolderFromContextMenu = async (parentId: string) => {
+  // New folder, new subfolder and rename: a field in the folder list, where the folder is or will be.
+  // For the login it was started in: the same id is another folder in the next one.
+  const activeAccountId = useAuthStore((state) => state.activeAccountId);
+  const [naming, setNamingState] = useState<{ request: FolderNamingRequest; login: string | null; placed: { current: boolean } } | null>(null);
+  const setNaming = (request: FolderNamingRequest) => setNamingState({ request, login: useAuthStore.getState().activeAccountId, placed: { current: false } });
+  const handleCreateSubfolder = (parentId: string) => {
     if (!client) return;
-    const name = await promptDialog({
-      title: t('mail_list_extra.new_subfolder_title'),
-      message: t('mailbox_context_menu.prompt_new_subfolder'),
-      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
-      confirmText: t('mailbox_context_menu.create'),
-    });
-    if (!name) return;
+    toActiveLogin(parentId);
+    setNaming({ kind: 'create', parentId });
+  };
+  const handleCreateFolder = (accountId?: string) => {
+    if (!client) return;
+    toActiveLogin();
+    setNaming({ kind: 'create', accountId });
+  };
+  const handleRenameFolder = (mailboxId: string, fromFolderList = false) => {
+    const mailbox = folderOf(mailboxId, fromFolderList);
+    if (!client || !mailbox) return;
+    if (fromFolderList) toActiveLogin(mailboxId);
+    setNaming({ kind: 'rename', mailboxId, name: mailbox.name });
+  };
+  const saveName = async (request: FolderNamingRequest, name: string): Promise<string | null> => {
+    if (!client) return t('mailbox_context_menu.toast_error_create');
+    const rename = request.kind === 'rename';
     try {
-      if (await createMailbox(client, name, parentId)) toast.success(t('mailbox_context_menu.toast_folder_created'));
+      const done = rename
+        ? await renameMailbox(client, request.mailboxId, name)
+        : request.parentId
+          ? await createMailbox(client, name, request.parentId)
+          : await createMailbox(client, name, undefined, request.accountId);
+      // false: a plugin stopped it and said why.
+      if (done) toast.success(t(rename ? 'mailbox_context_menu.toast_folder_renamed' : 'mailbox_context_menu.toast_folder_created'));
+      return null;
     } catch {
-      toast.error(t('mailbox_context_menu.toast_error_create'));
+      return t(rename ? 'mailbox_context_menu.toast_error_rename' : 'mailbox_context_menu.toast_error_create');
     }
   };
-
-  const handleCreateFolderFromContextMenu = async (accountId?: string) => {
-    if (!client) return;
-    const name = await promptDialog({
-      title: t('mail_list_extra.new_folder_title'),
-      message: t('mailbox_context_menu.prompt_new_folder'),
-      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
-      confirmText: t('mailbox_context_menu.create'),
-    });
-    if (!name) return;
-    try {
-      if (await createMailbox(client, name, undefined, accountId)) toast.success(t('mailbox_context_menu.toast_folder_created'));
-    } catch {
-      toast.error(t('mailbox_context_menu.toast_error_create'));
-    }
-  };
-
-  const handleRenameFolderFromContextMenu = async (mailboxId: string) => {
-    if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
-    if (!mailbox) return;
-    const name = await promptDialog({
-      title: t('mailbox_context_menu.rename'),
-      message: t('mailbox_context_menu.prompt_rename'),
-      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
-      defaultValue: mailbox.name,
-      confirmText: t('mailbox_context_menu.rename_confirm'),
-    });
-    if (!name || name === mailbox.name) return;
-    try {
-      if (await renameMailbox(client, mailboxId, name)) toast.success(t('mailbox_context_menu.toast_folder_renamed'));
-    } catch {
-      toast.error(t('mailbox_context_menu.toast_error_rename'));
-    }
-  };
+  const { save } = useStableHandlers({ save: saveName });
+  const folderNaming = useMemo<FolderNaming | null>(() => (naming && naming.login === activeAccountId ? {
+    request: naming.request,
+    onSave: (name) => save(naming.request, name),
+    onClose: () => setNamingState((now) => (now === naming ? null : now)),
+    label: folderNamingLabel(naming.request, mailboxes, t),
+    placeholder: t('mailbox_context_menu.placeholder_folder_name'),
+    validate: (name) => (folderNameTaken(name, naming.request, mailboxes) ? t('mailbox_context_menu.name_taken') : null),
+    placed: naming.placed,
+  } : null), [naming, activeAccountId, mailboxes, save, t]);
 
   // Folder sharing (mail:share): the dialog loads the folder's shareWith on
   // open, so only the id needs to be remembered here.
@@ -282,44 +325,51 @@ export function useFolderActions({
     setSharingMailboxId(mailboxId);
   };
 
-  const handleDeleteFolderFromContextMenu = async (mailboxId: string) => {
+  // `at`: the row it was started from.
+  const handleDeleteFolder = async (mailboxId: string, at: string = folderPlace(mailboxId)) => {
     if (!client) return;
-    const mailbox = mailboxes.find(mb => mb.id === mailboxId);
-    if (!mailbox) return;
+    toActiveLogin(mailboxId);
+    // The server keeps a folder that has subfolders.
+    if (emailStore.getState().mailboxes.some((mb) => mb.parentId === mailboxId)) {
+      toast.error(t('mailbox_context_menu.toast_error_delete_has_children'));
+      return;
+    }
     if (!isFullCatalogReady()) await waitForFullCatalog();
 
-    const confirmed = await confirmDialog({
-      title: t('mailbox_context_menu.delete_confirm_title'),
-      message: t('mailbox_context_menu.delete_confirm_message', { name: mailbox.name }),
-      confirmText: t('mailbox_context_menu.delete_folder'),
-      variant: "destructive",
-    });
-    if (!confirmed) return;
+    // It also keeps one that holds mail, unless told to take the messages along
+    // (onDestroyRemoveEmails): the question says how many go. Asked once more only
+    // when mail came in that this list didn't know about.
+    for (let asked = 0; asked < 2; asked++) {
+      const mailbox = folderOf(mailboxId, true);
+      if (!mailbox) return;
+      const count = mailbox.totalEmails ?? 0;
+      const confirmed = await ask.confirm({
+        at,
+        title: t('mailbox_context_menu.delete_folder'),
+        message: count > 0
+          ? t('mailbox_context_menu.delete_with_contents_message', { name: mailbox.name, count })
+          : t('mailbox_context_menu.delete_confirm_message', { name: mailbox.name }),
+        messageOnly: true,
+        confirmText: t(count > 0 ? 'mailbox_context_menu.delete_with_contents_confirm' : 'mailbox_context_menu.delete_folder'),
+        variant: "destructive",
+      });
+      if (!confirmed) return;
 
-    try {
-      if (await deleteMailbox(client, mailboxId)) toast.success(t('mailbox_context_menu.toast_folder_deleted'));
-    } catch (err: unknown) {
-      const jmapType = jmapErrorType(err);
-      if (jmapType === 'mailboxHasChild') {
-        toast.error(t('mailbox_context_menu.toast_error_delete_has_children'));
-      } else if (jmapType === 'mailboxHasEmail') {
-        // The server refuses to drop a folder that still holds mail. Offer to
-        // take the messages with it (onDestroyRemoveEmails) after a second,
-        // explicit confirmation that names the count.
-        const withContents = await confirmDialog({
-          title: t('mailbox_context_menu.delete_with_contents_title'),
-          message: t('mailbox_context_menu.delete_with_contents_message', { name: mailbox.name, count: mailbox.totalEmails }),
-          confirmText: t('mailbox_context_menu.delete_with_contents_confirm'),
-          variant: "destructive",
-        });
-        if (!withContents) return;
-        try {
-          if (await deleteMailbox(client, mailboxId, { removeEmails: true })) toast.success(t('mailbox_context_menu.toast_folder_deleted'));
-        } catch {
-          toast.error(t('mailbox_context_menu.toast_error_delete'));
+      try {
+        if (await deleteMailbox(client, mailboxId, count > 0 ? { removeEmails: true } : undefined)) {
+          toast.success(t('mailbox_context_menu.toast_folder_deleted'));
         }
-      } else {
-        toast.error(t('mailbox_context_menu.toast_error_delete'));
+        return;
+      } catch (err: unknown) {
+        const jmapType = jmapErrorType(err);
+        if (jmapType === 'mailboxHasEmail' && count === 0 && asked === 0) {
+          await fetchMailboxes(client).catch(() => {});
+          if ((folderOf(mailboxId, true)?.totalEmails ?? 0) > 0) continue;
+        }
+        toast.error(t(jmapType === 'mailboxHasChild'
+          ? 'mailbox_context_menu.toast_error_delete_has_children'
+          : 'mailbox_context_menu.toast_error_delete'));
+        return;
       }
     }
   };
@@ -340,10 +390,10 @@ export function useFolderActions({
   };
 
   return {
-    handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolderFromContextMenu,
-    handleEmptyUnifiedMailboxFromContextMenu, handleCreateSubfolderFromContextMenu, handleCreateFolderFromContextMenu,
-    handleRenameFolderFromContextMenu, handleShareFolderFromContextMenu, handleDeleteFolderFromContextMenu,
+    handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
+    handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
+    handleRenameFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
-    sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
+    sharingMailbox, setSharingMailboxId, supportsMailboxSharing, toActiveLogin,
   };
 }

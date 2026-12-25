@@ -150,9 +150,11 @@ describe('Sidebar favourite folders (#1965)', () => {
     fireEvent.contextMenu(favoriteRow('team-inbox'));
     expect(screen.queryByTestId('mailbox-reset-favorite-name')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
-    const field = await screen.findByRole('textbox');
+    // Typed in the favourite's own row.
+    const field = within(screen.getByTestId('section-favorites')).getByRole('textbox');
+    expect(field).toHaveFocus();
     fireEvent.change(field, { target: { value: 'Team' } });
-    fireEvent.submit(field.closest('form')!);
+    fireEvent.keyDown(field, { key: 'Enter' });
 
     await waitFor(() => expect(favoriteRow('team-inbox')).toHaveTextContent('Team'));
     expect(favoriteRow('team-inbox')).not.toHaveTextContent('team@example.org');
