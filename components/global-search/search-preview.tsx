@@ -11,6 +11,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import type { TimeFormat } from "@/stores/settings-state";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
+import { getEventStartDate } from "@/lib/calendar-utils";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { useHitSubtitle } from "./hit-subtitle";
 
@@ -18,7 +19,10 @@ function formatDateTime(iso: string | null, timeFormat: TimeFormat): string {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  const withTime = iso.includes('T');
+  return formatDate(date, iso.includes('T'), timeFormat);
+}
+
+function formatDate(date: Date, withTime: boolean, timeFormat: TimeFormat): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'full', ...(withTime ? { timeStyle: 'short', hour12: timeFormat === '12h' } : {}) }).format(date);
 }
 
@@ -107,6 +111,7 @@ function CalendarPreview({ hit, onOpen, openLabel, recurringLabel }: { hit: Cale
   const subtitleOf = useHitSubtitle();
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const event = hit.event;
+  const start = event.start ? getEventStartDate(event) : null;
   const description = descriptionAsText(event);
   const locations = Object.values(event.locations ?? {}).map((l) => l?.name).filter(Boolean);
   const participants = Object.values(event.participants ?? {})
@@ -129,7 +134,7 @@ function CalendarPreview({ hit, onOpen, openLabel, recurringLabel }: { hit: Cale
       />
       <div className="border-t border-border" />
       <dl className="flex flex-col gap-2.5">
-        <DetailRow icon={Clock}>{formatDateTime(event.start, timeFormat)}</DetailRow>
+        <DetailRow icon={Clock}>{start && !Number.isNaN(start.getTime()) ? formatDate(start, !event.showWithoutTime, timeFormat) : event.start}</DetailRow>
         {locations.map((location) => <DetailRow key={location} icon={MapPin}>{location}</DetailRow>)}
         {description && <DetailRow icon={AlignLeft} pre>{description}</DetailRow>}
         {participants.length > 0 && <DetailRow icon={Users}>{participants.join(', ')}</DetailRow>}

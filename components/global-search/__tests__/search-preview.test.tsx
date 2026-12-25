@@ -28,7 +28,8 @@ vi.mock('@/stores/auth-store', () => {
 });
 
 import { SearchPreview } from '../search-preview';
-import type { MailHit } from '@/lib/global-search/types';
+import type { CalendarHit, MailHit } from '@/lib/global-search/types';
+import { useSettingsStore } from '@/stores/settings-store';
 
 const hit = (localAccountId: string): MailHit => ({
   kind: 'mail', localAccountId, jmapAccountId: 'e', id: 'eaaaaab', accountLabel: localAccountId,
@@ -58,5 +59,22 @@ describe('search preview of a mail hit', () => {
 
     expect(viewProps.current).toBeNull();
     expect(view.getByText('not_connected')).toBeTruthy();
+  });
+});
+
+describe('search preview of an event', () => {
+  const preview = (event: Record<string, unknown>) => {
+    const eventHit = { kind: 'calendar', id: 'ev', localAccountId: 'userb@v016', jmapAccountId: 'e', accountLabel: 'b', title: 'Call', subtitle: '', date: null, isRecurring: false, event } as unknown as CalendarHit;
+    return render(<SearchPreview hit={eventHit} onOpen={vi.fn()} onClose={vi.fn()} />).container.querySelector('dl')!.textContent!;
+  };
+
+  it("shows the time in the user's zone, and only the date of an all-day event", () => {
+    useSettingsStore.setState({ timeZone: 'Asia/Tokyo', timeFormat: '24h' });
+    // 10:00 in New York is midnight in Tokyo.
+    const timed = preview({ start: '2031-01-15T10:00:00', timeZone: 'America/New_York' });
+    expect(timed).toContain('16');
+    expect(timed).toMatch(/(00|24):00/);
+    expect(preview({ start: '2031-01-15T00:00:00', showWithoutTime: true })).not.toContain(':');
+    useSettingsStore.setState({ timeZone: 'auto' });
   });
 });
