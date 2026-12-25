@@ -97,6 +97,23 @@ describe('parseTnef', () => {
     expect([...r.attachments[0].data]).toEqual([1, 2, 3, 4]);
   });
 
+  it.each([
+    ['Windows-1252 without a code page', null, [0xdc, 0x62, 0x65, 0x72], 'Über'],
+    ['the code page of the file', 1251, [0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2], 'Привет'],
+    ['UTF-8, whatever the code page', 1252, enc('Über'), 'Über'],
+    ['ISO-2022-JP', 50220, [0x1b, 0x24, 0x42, 0x46, 0x7c, 0x4b, 0x5c, 0x1b, 0x28, 0x42], '日本'],
+  ])('reads names and text in %s', (_label, codePage, bytes, text) => {
+    const w = header(new W());
+    if (codePage !== null) record(w, LVL_MESSAGE, 0x00069007, [...new W().u32(codePage).u32(0).build()]);
+    record(w, LVL_MESSAGE, attBody, bytes);
+    record(w, LVL_ATTACHMENT, attAttachRenddata, [0, 0]);
+    record(w, LVL_ATTACHMENT, attAttachTitle, [...bytes, 0]);
+    record(w, LVL_ATTACHMENT, attAttachData, [1]);
+    const r = parseTnef(w.build());
+    expect(r.body).toBe(text);
+    expect(r.attachments[0].name).toBe(text);
+  });
+
   it('stops at a truncated attribute (declared length exceeds remaining)', () => {
     // sig + header, then an attribute header claiming 999 bytes with no payload.
     const w = header(new W());
