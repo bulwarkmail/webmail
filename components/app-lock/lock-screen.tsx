@@ -53,8 +53,9 @@ function useBlockedUntil(): [number, (until: number) => void] {
     if (until <= before) return;
     const timer = setInterval(() => {
       const now = Date.now();
-      // The clock was set back: the stored wait is cut to what it may be from now on.
-      if (now < before) void pinBlockedUntil().then(setUntil).catch(() => {});
+      // The clock was set back: the stored wait is cut to what it may be from now on. With none
+      // stored, the wait on screen is the desktop app's own, which only the app can end sooner.
+      if (now < before) void pinBlockedUntil().then((stored) => { if (stored) setUntil(stored); }).catch(() => {});
       before = now;
       tick((n) => n + 1);
     }, 1000);
