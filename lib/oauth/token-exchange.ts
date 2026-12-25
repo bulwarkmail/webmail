@@ -11,8 +11,9 @@ import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { getOauthResource } from '@/lib/oauth/tokens';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { answerFields, oauthErrorCode } from '@/lib/oauth/answer-summary';
-import { discoveryFetch, fetchProviderEndpoint, httpOrigin } from '@/lib/oauth/provider-fetch';
+import { discoveryFetch, fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
+import { httpOrigin } from '@/lib/http-url';
 
 // Fallback OAuth client id used when no client is configured. The password+TOTP
 // login route mints tokens against the mail server's built-in OAuth with this

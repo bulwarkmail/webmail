@@ -1,7 +1,7 @@
 import { IS_LITE_STALWART, getLiteMount } from '@/lib/lite';
 import { discoverOAuth, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { withProviderDataScopes } from '@/lib/oauth/scopes';
-import { withoutTrailingSlashes } from '@/lib/http-url';
+import { httpOrigin, withoutTrailingSlashes } from '@/lib/http-url';
 import { setBounded } from '@/lib/bounded-map';
 
 /**
@@ -65,14 +65,6 @@ function isRelative(endpoint: string): boolean {
   return endpoint.startsWith('/') && !endpoint.startsWith('//');
 }
 
-function originOf(url: string): string | null {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
-
 /** Points one of the server's own endpoints at the URL the browser reaches that server under. */
 function rebase(endpoint: string, serverUrl: string): string {
   const parsed = new URL(endpoint, `${serverUrl}/`);
@@ -93,9 +85,9 @@ function pickScope(supported: unknown): string {
  */
 async function isOwnEndpoint(endpoint: string, serverUrl: string): Promise<boolean> {
   if (isRelative(endpoint)) return true;
-  const origin = originOf(endpoint);
+  const origin = httpOrigin(endpoint);
   if (origin === null) return false;
-  if (origin === originOf(serverUrl)) return true;
+  if (origin === httpOrigin(serverUrl)) return true;
   const own = await discoverOAuth(serverUrl);
   return own?.authorization_endpoint === endpoint;
 }

@@ -12,3 +12,9 @@ export function parseHttpUrl(value: string): URL | null {
     return null;
   }
 }
+
+/** The origin of an http(s) address without a user name or password, else null. */
+export function httpOrigin(value: string): string | null {
+  const url = parseHttpUrl(value);
+  return url && !url.username && !url.password ? url.origin : null;
+}

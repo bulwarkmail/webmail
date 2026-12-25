@@ -1,6 +1,7 @@
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
+import { httpOrigin } from '@/lib/http-url';
 
 /**
  * The server's own requests to an OAuth provider: discovery, and the token,
@@ -27,17 +28,6 @@ export interface ProviderRequestInit {
 }
 
 export type ProviderFetch = (url: string, init: ProviderRequestInit) => Promise<Response>;
-
-export function httpOrigin(url: string): string | null {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-    if (u.username || u.password) return null;
-    return u.origin;
-  } catch {
-    return null;
-  }
-}
 
 /** fetchPublicUrl with the redirect modes of fetch. */
 const fetchPublicProvider: ProviderFetch = async (url, { redirect = 'error', ...init }) => {
