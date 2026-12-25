@@ -228,7 +228,7 @@ describe('a PST the desktop app reads from disk', () => {
     };
     walk(Number(intact.readBigUInt64LE(240)));
     try {
-      for (const offset of [-1000n, BigInt(intact.length + 1_000_000)]) {
+      for (const offset of [BigInt(-1000), BigInt(intact.length + 1_000_000)]) {
         bytes = Buffer.from(intact);
         bytes.writeBigInt64LE(offset, pointers[96]);
         const { client, imported } = fakeClient();
