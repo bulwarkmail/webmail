@@ -132,7 +132,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
     if (!email) return;
     compose({
       mode: "forward",
-      replyTo: buildReplyContext(email, writeSource),
+      replyTo: buildReplyContext(email, writeSource, "forward"),
       title: buildForwardSubject(email.subject || t("email_composer.new_message"), t("email_composer.prefix.forward")),
     }, email);
   }, [compose, email, t, writeSource]);

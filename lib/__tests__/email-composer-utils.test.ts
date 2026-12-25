@@ -668,19 +668,36 @@ describe("getQuoteBodies", () => {
     expect(htmlBody).toBeUndefined();
   });
 
-  it("quotes every part of a message with a picture between two texts, and forwards the picture once", () => {
+  it("keeps every text and leaves the photos between them out of a reply, and forwards both", () => {
     const parts = [part("1", "text/plain"), { ...part("2", "image/png"), blobId: "photo", name: "photo.png", disposition: "inline" }, part("3", "text/plain")];
     const email = addBodyMediaToAttachments({
       textBody: parts, htmlBody: [...parts], attachments: [] as Attachment[], preview: "",
       bodyValues: { "1": { value: "Before" }, "3": { value: "After" } },
     });
-    const { body, htmlBody } = getQuoteBodies(email);
+    const reply = getQuoteBodies(email, "reply");
+    expect(reply).toEqual({ body: "Before\nAfter", htmlBody: undefined });
+    const { body, htmlBody } = getQuoteBodies(email, "forward");
     expect(body).toBe("Before\nAfter");
     expect(htmlBody).toMatch(/Before.*<img src="cid:body-part-2".*After/);
     const forwarded = (html: string) => attachmentsFromForward(email.attachments!, { embeddedCids: collectReferencedCids(html), phishingMarked: false });
     expect(forwarded(htmlBody!)).toEqual([]);
-    // A plain-text forward has no place for it: it goes along as a file.
-    expect(forwarded("").map((att) => att.name)).toEqual(["photo.png"]);
+    // A plain-text forward has no place for it, and "Reply with attachments"
+    // quotes it nowhere: it goes along as a file.
+    expect(forwarded(reply.htmlBody ?? "").map((att) => att.name)).toEqual(["photo.png"]);
+  });
+
+  it("leaves a photo between HTML parts out of a reply, but not a picture the HTML shows itself", () => {
+    const photo = { ...part("2", "image/jpeg"), blobId: "photo", name: "photo.jpg", disposition: "inline" };
+    const logo = { ...part("4", "image/png"), blobId: "logo", cid: "logo@x", disposition: "inline" };
+    const parts = [part("1", "text/html"), photo, part("3", "text/html"), logo];
+    const email = addBodyMediaToAttachments({
+      textBody: parts, htmlBody: [...parts], attachments: [] as Attachment[], preview: "",
+      bodyValues: { "1": { value: "<p>Before</p>" }, "3": { value: '<p>After <img src="cid:logo@x"></p>' } },
+    });
+    const cids = (mode: "reply" | "forward") => [...collectReferencedCids(getQuoteBodies(email, mode).htmlBody)];
+    expect(getQuoteBodies(email, "reply").htmlBody).toMatch(/Before[\s\S]*After/);
+    expect(cids("reply")).toEqual(["logo@x"]);
+    expect(cids("forward")).toEqual(["body-part-2", "logo@x"]);
   });
 
   it("falls back to the preview when body values are missing", () => {

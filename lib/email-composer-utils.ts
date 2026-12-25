@@ -23,13 +23,15 @@ import { blobToDataUri } from "@/lib/data-uri";
  * actual MIME type instead: HTML listed under textBody is converted to
  * readable text, and plain text listed under htmlBody is dropped so the
  * composer's text path (escape + <br>) renders it. A message with several
- * parts to show is quoted whole, pictures at their place included (joinedBody).
+ * parts to show is quoted whole (joinedBody). A forward has the photos between
+ * its parts at their place; a reply leaves them out rather than send them back.
  */
 export function getQuoteBodies(
-  email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview"> & Partial<Pick<Email, "attachments" | "bodyStructure">>
+  email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview"> & Partial<Pick<Email, "attachments" | "bodyStructure">>,
+  mode: "reply" | "replyAll" | "forward" = "reply",
 ): { body: string; htmlBody?: string } {
   const joined = joinedBody(email);
-  if (joined) return quoteOfJoinedBody(joined, email.preview);
+  if (joined) return quoteOfJoinedBody(joined, mode === "forward", email.preview);
 
   const textPart = email.textBody?.[0];
   const htmlPart = email.htmlBody?.[0];
@@ -48,16 +50,18 @@ export function getQuoteBodies(
   return { ...result };
 }
 
-const joinedQuotes = new WeakMap<JoinedBody, { body: string; htmlBody?: string }>();
+const joinedQuotes = { reply: new WeakMap<JoinedBody, { body: string; htmlBody?: string }>(), forward: new WeakMap<JoinedBody, { body: string; htmlBody?: string }>() };
 
-function quoteOfJoinedBody(joined: JoinedBody, preview: string | undefined): { body: string; htmlBody?: string } {
-  let quote = joinedQuotes.get(joined);
+function quoteOfJoinedBody(joined: JoinedBody, forward: boolean, preview: string | undefined): { body: string; htmlBody?: string } {
+  const known = forward ? joinedQuotes.forward : joinedQuotes.reply;
+  let quote = known.get(joined);
   if (!quote) {
+    const html = forward ? joined.html : joined.htmlWithoutPictures;
     quote = {
-      body: joined.text ?? (joined.html ? htmlToPlainText(joined.html, { paragraphSpacing: true }) : ""),
-      htmlBody: joined.html ? boundNesting(joined.html) : undefined,
+      body: joined.text ?? (html ? htmlToPlainText(html, { paragraphSpacing: true }) : ""),
+      htmlBody: html ? boundNesting(html) : undefined,
     };
-    joinedQuotes.set(joined, quote);
+    known.set(joined, quote);
   }
   return { ...quote, body: quote.body || preview || "" };
 }

@@ -178,7 +178,7 @@ function replyLogin(email: Email, source: EmailWriteSource): string | undefined 
   return email.sourceClientAccountId ?? source.clientAccountId;
 }
 
-export function buildReplyContext(email: Email, source: EmailWriteSource): ProReplyContext {
+export function buildReplyContext(email: Email, source: EmailWriteSource, mode: 'reply' | 'forward' = 'reply'): ProReplyContext {
   const emailStore = useEmailStore.getState();
   const knownMailboxes = [
     ...emailStore.mailboxes,
@@ -199,7 +199,7 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
       email,
     }),
     subject: email.subject,
-    ...getQuoteBodies(email),
+    ...getQuoteBodies(email, mode),
     receivedAt: email.receivedAt,
     accountId: replyLogin(email, source),
     attachments: email.attachments,
@@ -595,7 +595,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     openComposeTab({
       mode: 'forward',
       replyTo: {
-        ...buildReplyContext(target, writeSource),
+        ...buildReplyContext(target, writeSource, 'forward'),
         ...partsSource(target, writeSource),
       },
       sourceEmailId: target.id,

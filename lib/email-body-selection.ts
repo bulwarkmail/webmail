@@ -16,6 +16,8 @@ type Piece =
 export interface JoinedBody {
   /** The parts to show as one HTML body, in order; null when they are all plain text. */
   html: string | null;
+  /** `html` without the pictures the app placed in it, for a reply's quote; null when plain text is left. */
+  htmlWithoutPictures: string | null;
   /** The plain text to show or quote, joined; null when the message has none of its own. */
   text: string | null;
   /** The HTML parts alone, one after the other as the sender wrote them. */
@@ -99,12 +101,13 @@ function joinBody(email: BodySource): JoinedBody | null {
   // As for a single part (getRenderableHtmlBody): HTML that is only a bare
   // wrapper gives way to the text next to it, unless a picture would go with it.
   const hasOwnText = !textHasHtml && text.some((piece) => piece.kind === 'text' && !inHtmlList.has(piece.part.partId));
-  const bare = hasOwnText && (text.some(isPicture) || !html.some(isPicture))
-    && !html.some((piece) => piece.kind === 'html' && hasMeaningfulHtmlBody(piece.value));
+  const bareBesideText = hasOwnText && !html.some((piece) => piece.kind === 'html' && hasMeaningfulHtmlBody(piece.value));
+  const bare = bareBesideText && (text.some(isPicture) || !html.some(isPicture));
   const shown = html.some(isHtml) && !bare ? html : text.length > 0 ? text : html;
   const ownText = joinText(text.some((piece) => piece.kind === 'text') ? text : html);
   return {
     html: shown.some((piece) => piece.kind !== 'text') ? joinHtml(shown) : null,
+    htmlWithoutPictures: shown.some(isHtml) && !bareBesideText ? joinHtml(shown.filter((piece) => !isPicture(piece))) : null,
     text: textHasHtml ? null : ownText || null,
     ownHtml: html.flatMap((piece) => (piece.kind === 'html' ? [piece.value] : [])).join('\n'),
     ownText,
