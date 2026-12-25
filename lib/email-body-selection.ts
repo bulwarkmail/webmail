@@ -1,8 +1,10 @@
 import type { Email, EmailBodyPart } from '@/lib/jmap/types';
 import { normalizeCid } from '@/lib/attachment-visibility';
 import { bodyPartKind, cidsInHtmlParts, hasSeveralBodyParts, partsInBody, placedPictureCids } from '@/lib/body-parts';
+import { scopeSheetToPart } from '@/lib/email-part-css';
 import { parseHtmlSafely, plainTextToSafeHtml } from '@/lib/email-text';
 import { escapeHtml } from '@/lib/html-escape';
+import { htmlToReadableText } from '@/lib/html-to-readable-text';
 import { htmlDeclaredLanguage } from '@/lib/mail-language';
 import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
 import { BODY_PART_ATTR, markPlainTextQuote } from '@/lib/quote-collapse';
@@ -36,19 +38,40 @@ export interface JoinedBody {
 /** `cid:` in what is only text, written so that nothing takes it for a reference. */
 const noCidReference = (escaped: string) => escaped.replace(/\b(cid):/gi, '$1&#58;');
 
+/** Whether what comes after `markup` in its own element stays outside of it. */
+function endsWhereItEnds(markup: string): boolean {
+  const { body } = parseHtmlSafely(`<div>${markup}</div><hr>`);
+  const last = body.lastElementChild;
+  return body.children.length === 2 && body.firstElementChild?.tagName === 'DIV' && last?.tagName === 'HR';
+}
+
 /**
  * One HTML part as markup that ends where it ends: read into a document and
- * written out again, every tag, comment and style in it is closed. Three
- * elements could still take in what follows when read again: a <script>
- * (which nothing here runs), a <template> with one inside, and <plaintext>,
- * which has no end and is shown as the <pre> it looks like.
+ * written out again, every tag, comment and style in it is closed. What
+ * could be read differently the second time goes first: scripts, templates,
+ * SVG and MathML, none of which the sanitizer lets through, and <plaintext>,
+ * which has no end and becomes the <pre> it looks like. Its style sheets
+ * reach this part only. A part that still doesn't hold together is shown as
+ * its text.
  */
 function closedHtml(html: string): string {
   const doc = parseHtmlSafely(html);
-  doc.querySelectorAll('script, template').forEach((el) => el.remove());
-  const styles = Array.from(doc.head?.querySelectorAll('style, link') ?? [], (el) => el.outerHTML).join('');
-  return (styles + (doc.body?.innerHTML ?? '')).replace(/<(\/?)plaintext/gi, '<$1pre');
+  doc.querySelectorAll('script, template, svg, math').forEach((el) => el.remove());
+  for (let el = doc.querySelector('plaintext'); el; el = doc.querySelector('plaintext')) {
+    const pre = doc.createElement('pre');
+    pre.append(...el.childNodes);
+    el.replaceWith(pre);
+  }
+  const styles = Array.from(doc.querySelectorAll('style'), (style) => {
+    style.remove();
+    style.textContent = scopeSheetToPart(style.textContent ?? '');
+    return style.textContent ? style.outerHTML : '';
+  }).join('');
+  const markup = styles + (doc.body?.innerHTML ?? '');
+  return endsWhereItEnds(markup) ? markup : textMarkup(htmlToReadableText(html));
 }
+
+const textMarkup = (text: string) => noCidReference(plainTextToSafeHtml(text)).replace(/\r?\n/g, '<br>');
 
 /** `forReader`: with the app's marks, which don't go out with a quote. */
 function pieceMarkup(piece: Piece, forReader: boolean): string {
@@ -58,8 +81,8 @@ function pieceMarkup(piece: Piece, forReader: boolean): string {
     return `<div${mark}><img src="cid:${escapeHtml(piece.cid)}" alt="${alt}" style="max-width:100%;height:auto"></div>`;
   }
   if (piece.kind === 'html') return `<div${mark}>${piece.closed ??= closedHtml(piece.value)}</div>`;
-  const safe = noCidReference(plainTextToSafeHtml(piece.value));
-  return `<div${mark} style="white-space:pre-wrap">${forReader ? markPlainTextQuote(safe) : safe.replace(/\r?\n/g, '<br>')}</div>`;
+  const text = forReader ? markPlainTextQuote(noCidReference(plainTextToSafeHtml(piece.value))) : textMarkup(piece.value);
+  return `<div${mark} style="white-space:pre-wrap">${text}</div>`;
 }
 
 function joinHtml(pieces: Piece[], forReader = false): string {

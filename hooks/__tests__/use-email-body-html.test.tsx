@@ -93,6 +93,9 @@ describe('a message with several body parts', () => {
     '<p>one<style>p{color:red}', '<p>one<style>p{color:red}</style', '<p>one<script>var a = "', '<p>one<script><!--<script>',
     '<p>one<!-- open', '<p>one<plaintext>', '<p>one<template><plaintext>', '<p>one<textarea>', '<p>one<title>', '<p>one<a href="x', '<table><tr><td>one',
     '<p>one<select><option>', '<p>one<svg><style>', '<p>one<iframe>', '<p>one<noscript>', '</div></body></html><p>one', '<frameset><frame>',
+    '<p>one<plaintext><!--', '<p>one<plaintext></div><script>',
+    '<p>one</p><math><mtext><table><mglyph><style><!--</style><img title="--&gt;&lt;img src=1&gt;">',
+    '<p>one<svg></p><style><a id="</style><img src=1><!--">',
   ])('keeps the next part whole after %s', (open) => {
     const { shown } = show(received([part('1', 'text/html'), part('2', 'text/html')], { 1: open, 2: '<p id="next">two</p>' }));
     const doc = new DOMParser().parseFromString(shown.html, 'text/html');
@@ -145,6 +148,15 @@ describe('a message with several body parts', () => {
     });
     expect(show(message).shown.html).toBe('Signed words');
     expect(message.attachments?.map((att) => att.partId)).toEqual(['4']);
+  });
+
+  it("keeps each part's style sheet to its own part", () => {
+    const sheet = '<!-- @import "x.css"; @font-face{font-family:F} body, td {color:red} body>div+div{display:none} @media print{p{color:blue}} } div{display:none} --> p{margin:0';
+    const { shown } = show(received([part('1', 'text/html'), part('2', 'text/plain')], { 1: `<style>${sheet}</style><p>one</p>`, 2: 'footer' }));
+    const css = new DOMParser().parseFromString(shown.html, 'text/html').querySelector('[data-body-part] > style')!.textContent!;
+    // Only what names no element stands outside the scope; the rule after the stray brace is gone.
+    expect(css.replace(/\s+/g, ' ').trim()).toBe(
+      '@font-face{font-family:F} @scope { :where(:scope), td {color:red} body>div+div{display:none} @media print{p{color:blue}} p{margin:0 }');
   });
 
   it('does not take text for a reference to a picture', () => {

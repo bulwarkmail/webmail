@@ -728,6 +728,51 @@ export function cssPieces(css: string): CssPiece[] {
   return out;
 }
 
+/** One rule of a style sheet, or an at-rule without a block (`@import "x";`). */
+export interface CssStatement extends CssSpan {
+  /** The at-rule's name, lower-cased; empty for a style rule. */
+  atRule: string;
+  /** From the block's `{` to before its `}`; null without a block. */
+  block: CssSpan | null;
+  /** False when the text ends before the statement does. */
+  closed: boolean;
+  /** A `}` that closes nothing stands in it. The browser takes that as part of the rule, unless the sheet is put into a block. */
+  stray: boolean;
+}
+
+/** The statements of a style sheet in order, as the browser reads them (CSS Syntax 3, 5.4.1). Comments and `<!--` between them are left out. */
+export function cssStatements(css: string): CssStatement[] {
+  const s = preprocessed(css);
+  const out: CssStatement[] = [];
+  let rule: CssStatement | null = null;
+  const closers: number[] = [];
+  for (let i = 0; i < s.length;) {
+    const t = nextToken(s, i);
+    i = t.end;
+    if (!rule) {
+      if (t.type === 'whitespace' || t.type === 'comment' || t.type === 'cdo' || t.type === 'cdc') continue;
+      rule = { start: t.start, end: s.length, atRule: t.type === 'at-keyword' ? t.value.toLowerCase() : '', block: null, closed: false, stray: false };
+      out.push(rule);
+    }
+    const code = s.charCodeAt(t.start);
+    if (t.type === 'function' || t.type === 'open') {
+      if (closers.length === 0 && t.type === 'open' && code === 0x7b) rule.block = { start: t.start, end: s.length };
+      closers.push(closerOf(s, t));
+    } else if (t.type === 'close') {
+      if (closers.length === 0) rule.stray ||= code === 0x7d;
+      else if (code === closers[closers.length - 1]) closers.pop();
+      if (closers.length > 0 || code !== 0x7d || !rule.block) continue;
+      rule.block.end = t.start;
+    }
+    const ends = closers.length === 0 && (t.type === 'close' ? !!rule.block : !!rule.atRule && t.type === 'delim' && code === 0x3b);
+    if (!ends) continue;
+    rule.end = t.end;
+    rule.closed = true;
+    rule = null;
+  }
+  return out;
+}
+
 /** Where each at-keyword named `name` (ignoring case, escapes read) is written, as the browser tokenizes `css`. */
 export function atKeywordSpans(css: string, name: string): CssSpan[] {
   const s = preprocessed(css);
