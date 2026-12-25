@@ -36,10 +36,18 @@ bindEmailStore(useEmailStore);
 
 // Plugin re-render for already fetched emails.
 // Plugins can trigger: window.dispatchEvent(new Event('plugin:rerender-fetched-emails'))
+const RERENDER_ATTEMPTS = 3;
 if (typeof window !== 'undefined') {
   window.addEventListener('plugin:rerender-fetched-emails', async () => {
-    const emails = await prepareFetchedRows(useEmailStore.getState().emails, useEmailStore.getState);
-    useEmailStore.setState({ emails });
+    // The plugins take a moment. A list that changed meanwhile (another folder,
+    // a new message) is not overwritten: its own rows go to the plugins.
+    for (let attempt = 0; attempt < RERENDER_ATTEMPTS; attempt++) {
+      const shown = useEmailStore.getState().emails;
+      const emails = await prepareFetchedRows(shown, useEmailStore.getState);
+      if (useEmailStore.getState().emails !== shown) continue;
+      useEmailStore.setState({ emails });
+      return;
+    }
   });
 }
 
