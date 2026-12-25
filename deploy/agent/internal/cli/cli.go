@@ -100,6 +100,9 @@ type opts struct {
 	flags map[string]string
 }
 
+// onOffFlags are on when given; =true and =false say it explicitly.
+var onOffFlags = map[string]bool{"--force": true, "--restore-data": true, "-f": true, "--follow": true}
+
 // parse splits flags from arguments. Flags with values: --version,
 // --run, --timezone, --root.
 func parse(args []string) (opts, error) {
@@ -112,6 +115,16 @@ func parse(args []string) (opts, error) {
 			o.json = true
 		case strings.HasPrefix(a, "-") && a != "-":
 			name, val, has := strings.Cut(a, "=")
+			if onOffFlags[name] && has {
+				switch val {
+				case "true":
+				case "false":
+					delete(o.flags, name)
+					continue
+				default:
+					return o, usageError{fmt.Sprintf("%s is true or false, not %q", name, val)}
+				}
+			}
 			if withValue[name] && !has {
 				if i+1 >= len(args) {
 					return o, usageError{name + " needs a value"}

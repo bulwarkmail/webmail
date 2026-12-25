@@ -60,3 +60,14 @@ func TestUpdateTakesTheVersionAsAnArgument(t *testing.T) {
 		}
 	}
 }
+
+func TestOnOffFlagsReadTheirValue(t *testing.T) {
+	for arg, want := range map[string]bool{"--restore-data": true, "--restore-data=true": true, "--restore-data=false": false} {
+		if _, req := run(t, "rollback", arg); req == nil || req.RestoreData != want {
+			t.Errorf("%s: request %+v", arg, req)
+		}
+	}
+	if status, req := run(t, "rollback", "--restore-data=no"); status != 2 || req != nil {
+		t.Errorf("--restore-data=no: status %d, request %+v", status, req)
+	}
+}
