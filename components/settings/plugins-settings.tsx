@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { startsOnceForUninstall, usePluginStore } from '@/stores/plugin-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
@@ -10,8 +11,7 @@ import { cn } from '@/lib/cn';
 import { Puzzle, Upload, Loader2, ChevronRight, ChevronDown } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
-import { useAskInPlace } from '@/components/ui/ask-in-place';
-import { ASKING_ROW } from '@/components/ui/use-ask-for-account';
+import { ASKING_ROW, useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -274,7 +274,9 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   const translate = usePluginTranslate(plugin);
   const errorText = usePluginErrorText(plugin);
   const hasSection = useHasSettingsSection(pluginId);
-  const ask = useAskInPlace();
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  // A plugin's settings are the account's.
+  const ask = useAskForAccount();
 
   useEffect(() => { void initializePlugins(); }, [initializePlugins]);
 
@@ -282,7 +284,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   if (!plugin) {
     return hasSection ? (
       <div data-plugin-slot="settings-section">
-        <PluginIframeSlot key={`${pluginId}:section`} pluginId={pluginId} slot="settings-section" />
+        <PluginIframeSlot key={`${pluginId}:section/${activeAccountId}`} account={activeAccountId} pluginId={pluginId} slot="settings-section" />
       </div>
     ) : null;
   }
@@ -374,17 +376,17 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
       {/* The plugin's own part of the page, right under the host's rows: no box, no heading of the host's. */}
       {hasSection && plugin.enabled && (
         <div data-plugin-slot="settings-section">
-          <PluginIframeSlot key={`${plugin.id}:section`} pluginId={plugin.id} slot="settings-section" />
+          <PluginIframeSlot key={`${plugin.id}:section/${activeAccountId}`} account={activeAccountId} pluginId={plugin.id} slot="settings-section" />
         </div>
       )}
 
       {plugin.credentials && Object.values(plugin.credentials).some((c) => c.scope === 'user') && (
-        <ConnectedAccounts pluginId={plugin.id} />
+        <ConnectedAccounts key={activeAccountId} pluginId={plugin.id} />
       )}
 
       <UserPermissions plugin={plugin} />
 
-      {plugin.permissions.includes('email:forward') && <ForwardApprovals pluginId={plugin.id} />}
+      {plugin.permissions.includes('email:forward') && <ForwardApprovals key={activeAccountId} pluginId={plugin.id} />}
 
       <details className="group/details" data-testid="plugin-details">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">

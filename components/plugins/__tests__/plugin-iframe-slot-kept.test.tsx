@@ -116,6 +116,16 @@ async function shownSlot(label: string) {
 }
 
 describe('a slot frame kept between messages', () => {
+  it("isn't used for another account's page", async () => {
+    const page = (account: string) => <PluginIframeSlot key={account} account={account} pluginId="p1" slot="email-banner" />;
+    const view = render(page('a'));
+    await waitFor(() => expect(frames.length).toBe(1));
+    await act(async () => {});
+    view.rerender(page('b'));
+    await waitFor(() => expect(frames.length).toBe(2));
+    expect(frames[0].reuse).not.toHaveBeenCalled();
+  });
+
   it('goes into the lot when its place closes, and the next place takes it back with its own props', async () => {
     const first = await shownSlot('message 1');
     const frame = frames[0];

@@ -276,7 +276,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const tDelegates = useTranslations('delegates');
   const tPalette = useTranslations('command_palette');
   const skeletonLabels = useSkeletonLabels();
-  const { client, isAuthenticated, logout } = useAuthStore();
+  const { client, isAuthenticated, logout, activeAccountId } = useAuthStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const isEmbedded = useIsEmbedded();
   // Mountain View's desktop chrome: its top bar in place of the left rail.
@@ -1022,7 +1022,8 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           </div>
           <div className="w-full" data-plugin-slot="settings-page">
             <PluginIframeSlot
-              key={effectiveActiveTab}
+              key={`${effectiveActiveTab}/${activeAccountId}`}
+              account={activeAccountId}
               pluginId={effectiveActiveTab.slice(PLUGIN_PAGE_PREFIX.length)}
               slot="settings-page"
             />
