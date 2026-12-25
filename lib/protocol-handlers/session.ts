@@ -2,11 +2,11 @@ import { generateUUID } from "@/lib/uuid";
 import type { ParsedMailto } from "./mailto";
 import type { ParsedWebcal } from "./webcal";
 import { matchSurface } from "@/lib/deep-links";
+import { consumePending, hasPending, savePending } from "@/lib/pending-handoff";
 
 const MAILTO_KEY = "bulwark:pending-mailto";
 const WEBCAL_KEY = "bulwark:pending-webcal";
 const PROTOCOL_CHANNEL = "bulwark:protocol-handlers";
-const PENDING_TTL_MS = 5 * 60 * 1000;
 const MAILTO_REQUEST = "mailto-request";
 const MAILTO_CANDIDATE = "mailto-candidate";
 const MAILTO_ACK = "mailto-ack";
@@ -16,7 +16,6 @@ const MAILTO_CLIENT_GONE = "mailto-client-gone";
 const PENDING_MAILTO_EVENT = "bulwark:pending-mailto";
 const PENDING_WEBCAL_EVENT = "bulwark:pending-webcal";
 
-type PendingValue<T> = T & { createdAt: number };
 type PendingMailtoRequest = { type: typeof MAILTO_REQUEST; id: string; value: ParsedMailto; clientId?: string };
 type PendingMailtoCandidate = { type: typeof MAILTO_CANDIDATE; id: string; clientId: string; priority: number };
 type PendingMailtoAck = { type: typeof MAILTO_ACK; id: string };
@@ -33,46 +32,6 @@ type ProtocolClientInfo = {
   focusNotificationTitle?: string;
   focusNotificationBody?: string;
 };
-
-function savePending<T>(key: string, value: T) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify({ ...value, createdAt: Date.now() }));
-  } catch {
-    // Storage can be unavailable in hardened/private browser modes.
-  }
-}
-
-function consumePending<T>(key: string, validate: (value: unknown) => value is T): T | null {
-  try {
-    const raw = sessionStorage.getItem(key);
-    sessionStorage.removeItem(key);
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as PendingValue<unknown>;
-    if (typeof parsed.createdAt !== "number" || Date.now() - parsed.createdAt > PENDING_TTL_MS) {
-      return null;
-    }
-    return validate(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function hasPending<T>(key: string, validate: (value: unknown) => value is T): boolean {
-  try {
-    const raw = sessionStorage.getItem(key);
-    if (!raw) return false;
-
-    const parsed = JSON.parse(raw) as PendingValue<unknown>;
-    if (typeof parsed.createdAt !== "number" || Date.now() - parsed.createdAt > PENDING_TTL_MS) {
-      sessionStorage.removeItem(key);
-      return false;
-    }
-    return validate(parsed);
-  } catch {
-    return false;
-  }
-}
 
 function isParsedMailto(value: unknown): value is ParsedMailto {
   if (!value || typeof value !== "object") return false;
