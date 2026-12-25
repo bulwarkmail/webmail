@@ -2,6 +2,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  auditLog, callGet, callPost, configManagerModule, nextServer, noRateLimit,
+  passwordModule, refusingStalwart, sessionModule, setAdminSessionCookie, state,
+} from './helpers/admin-auth-route';
 
 // /api/admin/auth with `adminGroups`: members of a group at the identity
 // provider get what a Stalwart superuser gets, so admins are kept where the
@@ -9,14 +13,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // x:Tenant/query and nobody is in `adminAccounts`, so only a group can let
 // anyone in.
 
-vi.mock('next/server', () => ({
-  NextResponse: {
-    json: (data: unknown, init?: { status?: number }) => ({
-      json: async () => data,
-      status: init?.status ?? 200,
-    }),
-  },
-}));
+vi.mock('next/server', () => nextServer());
 
 // The slot's cookies: none. The mail server is the provider here unless a test says otherwise.
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -28,50 +25,19 @@ vi.mock('@/lib/logger', () => ({
 const MAIL = 'https://mail.example.com';
 const OTHER = 'https://other.example.com';
 
-const state = {
-  config: {} as Record<string, unknown>,
-  adminPasswordConfigured: false,
-};
+vi.mock('@/lib/admin/config-manager', () => configManagerModule());
 
-vi.mock('@/lib/admin/config-manager', () => ({
-  configManager: {
-    ensureLoaded: vi.fn().mockResolvedValue(undefined),
-    get: (key: string, defaultValue?: unknown) =>
-      key in state.config ? state.config[key] : defaultValue,
-  },
-}));
+vi.mock('@/lib/admin/password', () => passwordModule());
 
-vi.mock('@/lib/admin/password', () => ({
-  initAdminPassword: vi.fn().mockResolvedValue(true),
-  isAdminEnabled: () => state.adminPasswordConfigured,
-  verifyAdminPassword: vi.fn(),
-  updateLastLogin: vi.fn().mockResolvedValue(undefined),
-  getAdminMeta: () => null,
-}));
-
-const setAdminSessionCookie = vi.fn();
-vi.mock('@/lib/admin/session', () => ({
-  setAdminSessionCookie: (...args: unknown[]) => setAdminSessionCookie(...args),
-  clearAdminSessionCookie: vi.fn(),
-  requireAdminAuth: async () => ({ error: 'unauthorized' }),
-  getClientIP: () => '127.0.0.1',
-  isSameOriginRequest: () => true,
-  getAdminDeviceId: async () => null,
-  setAdminDeviceCookie: vi.fn(),
-  currentAdminActor: async () => undefined,
-}));
+vi.mock('@/lib/admin/session', () => ({ ...sessionModule(), currentAdminActor: async () => undefined }));
 
 vi.mock('@/lib/admin/rate-limit', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/admin/rate-limit')>(),
-  checkRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
-  checkDeviceRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
+  ...noRateLimit(),
   claimBlockedAuditLine: async () => true,
 }));
 
-const auditLog = vi.fn();
-vi.mock('@/lib/admin/audit', () => ({
-  auditLog: (...args: unknown[]) => auditLog(...args),
-}));
+vi.mock('@/lib/admin/audit', () => ({ auditLog }));
 
 // The sign-in context: `username` is what the cookie claims.
 const creds = { serverUrl: MAIL, username: 'alice@example.com', trusted: true, authHeader: 'Bearer alice' };
@@ -93,47 +59,11 @@ vi.mock('@/lib/oauth/userinfo', () => ({
 }));
 
 // What the mail server says about the credential.
-const mail = { status: 200, username: 'alice@example.com' };
-const fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
-  if (url.endsWith('/.well-known/jmap')) {
-    return {
-      ok: mail.status === 200,
-      status: mail.status,
-      headers: { get: () => null },
-      json: async () => ({
-        username: mail.username,
-        primaryAccounts: { 'urn:ietf:params:jmap:mail': 'm1', 'urn:stalwart:jmap': 'm1' },
-        accounts: { m1: { name: 'alice@example.com' } },
-      }),
-    };
-  }
-  const [method] = JSON.parse(init?.body ?? '{}').methodCalls[0];
-  return {
-    ok: true,
-    status: 200,
-    headers: { get: () => null },
-    json: async () => ({
-      methodResponses: [['error', { type: 'forbidden', description: `Not allowed: ${method}` }, '0']],
-    }),
-  };
-});
-
-type RouteResponse = { status: number; json: () => Promise<Record<string, unknown>> };
-let route: typeof import('@/app/api/admin/auth/route');
-
-async function callGet() {
-  const res = (await route.GET({} as Parameters<typeof route.GET>[0])) as unknown as RouteResponse;
-  return { status: res.status, body: await res.json() };
-}
-
-async function callPost(body: Record<string, unknown>) {
-  const request = { json: async () => body } as Parameters<typeof route.POST>[0];
-  const res = (await route.POST(request)) as unknown as RouteResponse;
-  return { status: res.status, body: await res.json() };
-}
+const mail = { status: 200, username: 'alice@example.com', accountName: 'alice@example.com' };
+const fetchMock = refusingStalwart(mail);
 
 describe('admin auth route - admin groups', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
     state.config = {
       jmapServerUrl: MAIL,
@@ -149,7 +79,6 @@ describe('admin auth route - admin groups', () => {
     vi.stubGlobal('fetch', fetchMock);
     // A fresh module per test, so the check caches start empty.
     vi.resetModules();
-    route = await import('@/app/api/admin/auth/route');
   });
 
   afterEach(() => {

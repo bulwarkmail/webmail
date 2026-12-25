@@ -548,28 +548,12 @@ const HOSTILE_FILE_TYPES = [
   'image/gif,application/xhtml+xml',
 ];
 
-/** What a browser takes a Blob type for: the last comma-separated value, cut at the first space, `;` or `(`. */
-function browserEssence(type: string): string {
-  const last = type.split(',').map((part) => part.trim()).filter(Boolean).pop() ?? '';
-  return last.split(/[\s;(]/, 1)[0].toLowerCase();
-}
-
 const DOCUMENT_TYPES = new Set(['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml']);
 
 describe('object URLs for stored files with a hostile type', () => {
   let minted: Blob[];
 
-  beforeEach(() => {
-    minted = [];
-    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
-      minted.push(blob as Blob);
-      return `blob:test/${minted.length}`;
-    });
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  beforeEach(() => { minted = captureObjectUrls(); });
 
   for (const type of HOSTILE_FILE_TYPES) {
     it(`thumbnail of a file typed ${JSON.stringify(type)} is no document (file-store getImageUrl)`, async () => {
@@ -583,7 +567,7 @@ describe('object URLs for stored files with a hostile type', () => {
       }
       expect(minted).toHaveLength(1);
       expect(minted[0].type).toMatch(/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/);
-      expect(DOCUMENT_TYPES.has(browserEssence(minted[0].type))).toBe(false);
+      expect(DOCUMENT_TYPES.has(browserDocumentType(minted[0].type))).toBe(false);
     });
 
     it(`preview of a file typed ${JSON.stringify(type)} is no document (file-preview-modal)`, async () => {
@@ -597,7 +581,7 @@ describe('object URLs for stored files with a hostile type', () => {
       }
       expect(minted).toHaveLength(1);
       expect(minted[0].type).toMatch(/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/);
-      expect(DOCUMENT_TYPES.has(browserEssence(minted[0].type))).toBe(false);
+      expect(DOCUMENT_TYPES.has(browserDocumentType(minted[0].type))).toBe(false);
     });
   }
 });

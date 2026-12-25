@@ -1,37 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { departing, departFiles } from '../file-list-motion';
+import { animations, lastOf, holding, moving, on, paint, parse, recordAnimations } from './helpers/recorded-animations';
 
-type Recorded = { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions; cancelled: boolean; anim: Animation; index: number };
-let animations: Recorded[] = [];
-let painted = 0;
-const fresh = (r: Recorded) => r.index >= painted;
-
-function fakeAnimate(this: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
-  const rec = { el: this, keyframes, options, cancelled: false, index: animations.length } as Recorded;
-  let at: number | undefined;
-  rec.anim = {
-    onfinish: null,
-    cancel() { rec.cancelled = true; },
-    get playState() { return rec.cancelled ? 'idle' : fresh(rec) && (at ?? 0) < Number(options.duration) ? 'running' : 'finished'; },
-    get currentTime() { return at ?? (fresh(rec) ? 0 : Number(options.duration)); },
-    set currentTime(t: number) { at = t; },
-  } as unknown as Animation;
-  animations.push(rec);
-  return rec.anim;
-}
-function paint() {
-  const started = animations.slice(painted);
-  painted = animations.length;
-  started.forEach((r) => { if (!r.cancelled) r.anim.onfinish?.(new Event('finish') as AnimationPlaybackEvent); });
-}
-
-const parse = (t: unknown) => {
-  const m = /([-\d.]+)px[, ]+([-\d.]+)px/.exec(String(t));
-  return m ? { x: +m[1], y: +m[2] } : { x: 0, y: 0 };
-};
-const moving = (a: Recorded) => String(a.keyframes[0].transform).startsWith('translate(');
-const holding = (a: Recorded) => a.keyframes[0].translate !== undefined;
-const lastOf = (el: Element, kind: (a: Recorded) => boolean) => animations.filter((a) => a.el === el && !a.cancelled && kind(a)).at(-1);
 const offset = (el: Element) => {
   const m = lastOf(el, moving);
   const h = lastOf(el, holding);
@@ -70,18 +40,13 @@ function watch() {
 }
 
 const file = (name: string) => document.querySelector<HTMLElement>(`[data-resource="${name}"]`)!;
-const on = (el: Element) => animations.filter((a) => a.el === el);
 const copies = () => [...document.querySelectorAll<HTMLElement>('[data-motion-ghost]')];
 const slides = () => copies().flatMap(on);
 const hidden = (el: HTMLElement) => el.style.display === 'none';
 const frame = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
-  animations = [];
-  painted = 0;
-  Element.prototype.animate = fakeAnimate as unknown as Element['animate'];
-  delete document.documentElement.dataset.motion;
-  window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
+  recordAnimations();
   setup();
 });
 afterEach(async () => { document.body.innerHTML = ''; await Promise.resolve(); });

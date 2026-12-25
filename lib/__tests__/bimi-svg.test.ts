@@ -12,6 +12,8 @@ import { checkedSvg, checkSvg, INDICATOR_SIZE, MAX_SELF_ASSERTED_BYTES, rasteriz
 
 const svg = (body: string, root = 'version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"') =>
   `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${root}><title>Brand</title>${body}</svg>`;
+const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"><title>Brand</title>';
+const TAIL = '</svg>';
 const strict = { strictProfile: true };
 const lenient = { strictProfile: false };
 
@@ -79,7 +81,6 @@ describe('a logo written with character references and escapes', () => {
    */
 
   const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"><title>Brand</title>';
-  const TAIL = '</svg>';
   const refused = (svg: string) => checkSvg(svg, { strictProfile: true }) !== null;
 
   /** Alpha of the pixel at x, y of the logo drawn at 100 x 100. */
@@ -197,8 +198,6 @@ describe('a style attribute read as a CSS parser reads it', () => {
    * declarations written out again, not the text that came in.
    */
 
-  const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"><title>Brand</title>';
-  const TAIL = '</svg>';
   /** A square in the middle; `style` is written into a double-quoted attribute. */
   const logo = (style: string) => `${HEAD}<rect x="30" y="30" width="40" height="40" fill="#06c" style="${style}"/>${TAIL}`;
   const pixels = (svg: string) => sharp(Buffer.from(svg, 'utf8')).resize(100, 100).ensureAlpha().raw().toBuffer();
@@ -368,8 +367,6 @@ describe('what a logo may cost to check and draw', () => {
    * "still running".
    */
 
-  const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"><title>Brand</title>';
-  const TAIL = '</svg>';
   const FILTER = '<filter id="f" x="0" y="0" width="1" height="1"><feTurbulence baseFrequency="0.9" numOctaves="12"/></filter>';
 
   /** `10 ** levels` uses of one filtered group: the cost grows with the number of uses, the size hardly. */
