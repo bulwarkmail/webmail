@@ -56,6 +56,13 @@ describe('admin policy defaults (#1248)', () => {
     expect(settings().enableUnifiedMailbox).toBe(true);
   });
 
+  it('starts users of a domain whose admin picked "Users choose" with the detected writing language', () => {
+    loadPolicy({ defaults: { writingLanguage: 'de-DE' } });
+    expect(settings().writingLanguage).toBe('de-DE');
+    loadPolicy({ defaults: { writingLanguage: '' } });
+    expect(settings().writingLanguage).toBe('auto');
+  });
+
   it('keeps a value the user chose, even the build default', () => {
     settings().updateSetting('showSharedMailAccounts', true);
     loadPolicy({ defaults: { showSharedMailAccounts: false } });

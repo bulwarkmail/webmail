@@ -90,6 +90,9 @@ function policyValueFor(key: string, value: unknown): unknown {
   if (key === 'attachmentReminderKeywords' && Array.isArray(value)) {
     return value.map((word) => (typeof word === 'string' ? word.trim().toLowerCase() : word));
   }
+  // "Users choose" in a domain or group: its users start with the built-in
+  // value, not with Everyone's.
+  if (key === 'writingLanguage' && value === '') return builtInDefault(key);
   return value;
 }
 
