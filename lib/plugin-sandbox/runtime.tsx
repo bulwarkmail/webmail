@@ -43,6 +43,7 @@ import type {
   TaskView, TemplateInput, TemplateView, VacationInput, VacationView, ComposerSnapshot, ComposerAttachmentData,
 } from '../plugin-types';
 import { AddressBook, ContactCard } from '../jmap/types';
+import type { FileLink, FileService } from '../compose/file-links';
 import { withAssistantRuntime } from './assistant/runtime';
 import { DEFAULT_API_TIMEOUT_MS, NETWORK_API_TIMEOUT_MS } from './api-timeouts';
 import { apiErrorFromHost, apiTimeoutError } from './api-errors';
@@ -970,11 +971,12 @@ function buildCoreApi(manifest: PluginManifest) {
        * Files on a file service the message links to (Bulwark 1.26 and
        * later). They go into one block at the end of the message, above a
        * quoted original, a row each with a Download button; more calls add to
-       * it. `details` is one line under the name (size, expiry). In a
-       * plain-text message they are lines of text. Needs compose:write.
+       * it. `service` gives the block its bar with the service's logo and
+       * colours. In a plain-text message they are lines of text. Needs
+       * compose:write.
        */
-      addFileLinks: (composerId: string, links: { name: string; url: string; details?: string }[]) =>
-        callApi('composer.addFileLinks', [composerId, links]) as Promise<boolean>,
+      addFileLinks: (composerId: string, links: FileLink[], service?: FileService) =>
+        callApi('composer.addFileLinks', [composerId, links, service]) as Promise<boolean>,
       /** Attach a blob from jmap.uploadBlob. Needs email:blob-write. */
       attach: (composerId: string, file: { blobId: string; name: string; type?: string; size: number }) =>
         callApi('composer.attach', [composerId, file]) as Promise<boolean>,

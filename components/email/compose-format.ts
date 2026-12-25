@@ -13,14 +13,15 @@ import {
 } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { buildSignatureBlock, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
-import { FILE_LINKS_MARKER } from "@/lib/compose/file-links";
+import { FILE_LINKS_MARKER, fileLinksAsText } from "@/lib/compose/file-links";
 
 /**
  * A generated RFC 3676 separator is a line of the signature, not a
  * paragraph of its own. Convert each side with normal paragraph spacing
  * so a "-- " typed by the author, or in a quote, is left alone.
  */
-export function composerTextPart(html: string, imageAlt?: (alt: string) => string): string {
+export function composerTextPart(body: string, imageAlt?: (alt: string) => string): string {
+  const html = fileLinksAsText(body);
   const convert = (value: string) => htmlToPlainText(value, { paragraphSpacing: true, mailMarkup: true, imageAlt });
   if (!html.includes(SIGNATURE_RANGE_MARKER)) return convert(html);
   const template = document.createElement('template');
@@ -348,7 +349,7 @@ export function htmlComposeBodyToPlainText(
   identity: SignatureIdentityLike,
   options: { separator: boolean; imageAlt?: (alt: string) => string },
 ): string {
-  const stripped = stripEmbeddedSignature(html);
+  const stripped = stripEmbeddedSignature(fileLinksAsText(html));
   const text = htmlToPlainText(stripped.html, { paragraphSpacing: true, mailMarkup: true, imageAlt: options.imageAlt });
   if (!stripped.hadSignature) return text;
   return appendPlainTextSignature(text, identity, { separator: options.separator });

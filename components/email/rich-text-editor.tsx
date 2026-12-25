@@ -39,6 +39,7 @@ import { boundNesting } from "@/lib/html-nesting";
 import { keepLoadedParagraphSpacing, paragraphStyleWithoutSpacing, trailingParagraphBreakRule } from "@/components/email/paragraph-breaks";
 import { SignatureBlock } from "@/components/email/signature-block";
 import { LinkedFiles } from "@/components/email/linked-files-node";
+import { useFileBlockWords } from "@/components/email/use-file-block-words";
 import { styledBlockAttributes } from "@/components/email/styled-block-attributes";
 import { StyledLists } from "@/components/email/styled-lists";
 import { RecipientMention, RecipientMentionList, type RecipientMentionListHandle } from "@/components/email/recipient-mention";
@@ -418,6 +419,7 @@ export function RichTextEditor({
   // Read once when the editor is built: a reply opens with the quote as set.
   const replyQuoteExpanded = useSettingsStore((st) => st.replyQuoteDisplay === 'expanded');
   const tComposer = useTranslations("email_composer");
+  const fileBlockWords = useFileBlockWords();
   const tUx = useTranslations("compose_ux");
   const tQuote = useTranslations("email_viewer");
   const onImageUploadRef = React.useRef(onImageUpload);
@@ -516,7 +518,7 @@ export function RichTextEditor({
       // in the sent mail (see signature-block.ts). Double-click unlocks it
       // into editable content (#822).
       SignatureBlock.configure({ editHint: tComposer('signature_edit_hint') }),
-      LinkedFiles.configure({ removeLabel: (name: string) => `${tComposer('recipient_remove')} ${name}` }),
+      LinkedFiles.configure({ words: fileBlockWords, removeLabel: (name: string) => `${tComposer('recipient_remove')} ${name}` }),
       TextDirection,
       ImeComposition,
       PlainTextPaste,

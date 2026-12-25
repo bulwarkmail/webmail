@@ -9,7 +9,7 @@
 import { generateUUID } from '@/lib/uuid';
 import { clearComposerActionStates } from './actions';
 import type { ComposerSnapshot, ComposerAttachmentData } from '@/lib/plugin-types';
-import type { FileLink } from '@/lib/compose/file-links';
+import type { FileBlock } from '@/lib/compose/file-links';
 
 export interface ComposerContent {
   html: string;
@@ -56,7 +56,7 @@ export interface ComposerHandle {
    * Add files the message links to (file-links.ts) to the block at its end.
    * Absent where the composer has no room for one (a quick reply).
    */
-  addFileLinks?(links: FileLink[]): boolean;
+  addFileLinks?(block: FileBlock): boolean;
   /** Attach a blob the plugin uploaded, through the composer's usual checks. */
   attach(file: ComposerAttachment): Promise<boolean>;
   /**

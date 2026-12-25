@@ -7,7 +7,7 @@ import { EmailComposer, type ComposerDraftData } from '../email-composer';
 import { stubEditorLayout } from './helpers/editor-layout';
 import { buildSignatureBlock } from '../signature-markers';
 import { buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
-import { fileLinksHtml } from '@/lib/compose/file-links';
+import { fileBlockHtml } from '@/lib/compose/file-links';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -138,10 +138,10 @@ describe('plugins editing the message being written', () => {
     const { editor, handle } = await renderComposer();
     const before = html(editor);
     const caret = editor.state.selection.from;
-    act(() => { handle.addFileLinks!([{ name: 'film.mp4', url: 'https://cloud.example/s/a/download', details: '1.2 GB' }]); });
-    act(() => { handle.addFileLinks!([{ name: 'plans.zip', url: 'https://cloud.example/s/b/download' }]); });
+    act(() => { handle.addFileLinks!({ links: [{ name: 'film.mp4', url: 'https://cloud.example/s/a/download' }] }); });
+    act(() => { handle.addFileLinks!({ links: [{ name: 'plans.zip', url: 'https://cloud.example/s/b/download' }] }); });
     const out = html(editor);
-    expect(out.match(/data-file-links/g)).toHaveLength(1);
+    expect(out.match(/data-file-links=/g)).toHaveLength(1);
     const order = ['ACME Ltd.', 'film.mp4', 'plans.zip', 'On Monday, Bob wrote:', 'Can you send the photo?'].map((s) => out.indexOf(s));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order).not.toContain(-1);
@@ -158,20 +158,26 @@ describe('plugins editing the message being written', () => {
   it('takes a linked file out with its button, and the block with the last one', async () => {
     const { editor, handle } = await renderComposer();
     const before = html(editor);
-    act(() => { handle.addFileLinks!([{ name: 'a.zip', url: 'https://cloud.example/a' }, { name: 'b.zip', url: 'https://cloud.example/b' }]); });
-    fireEvent.click(screen.getByRole('button', { name: /a\.zip$/ }));
+    act(() => { handle.addFileLinks!({ links: [{ name: 'a.zip', url: 'https://cloud.example/a' }, { name: 'b.zip', url: 'https://cloud.example/b' }] }); });
+    const takeOut = (name: string) => fireEvent.click(document.querySelector('.linked-files')!.shadowRoot!.querySelector(`[data-remove][aria-label$="${name}"]`)!);
+    takeOut('a.zip');
     expect(html(editor)).not.toContain('a.zip');
     expect(html(editor)).toContain('b.zip');
-    fireEvent.click(screen.getByRole('button', { name: /b\.zip$/ }));
+    takeOut('b.zip');
     expect(html(editor)).toBe(before);
   });
 
   it('keeps the block of a re-opened draft, and adds to it', async () => {
-    const block = fileLinksHtml([{ name: 'film.mp4', url: 'https://cloud.example/a', details: '1.2 GB' }], 'Herunterladen');
+    const words = { download: 'download', summary: (count: number, size: string) => `${count} files, ${size}` };
+    const block = fileBlockHtml({ links: [{ name: 'film.mp4', url: 'https://cloud.example/a', size: 2048, until: 'until Friday' }] }, words);
     const { editor, handle } = await renderComposer(`<p>Hello Bob,</p>${block}`);
-    expect(html(editor)).toContain(block);
-    act(() => { handle.addFileLinks!([{ name: 'plans.zip', url: 'https://cloud.example/b' }]); });
-    expect(html(editor).match(/>Herunterladen</g)).toHaveLength(2);
+    const asWritten = document.createElement('div');
+    asWritten.innerHTML = block;
+    expect(html(editor)).toContain(asWritten.innerHTML);
+    act(() => { handle.addFileLinks!({ links: [{ name: 'plans.zip', url: 'https://cloud.example/b' }] }); });
+    expect(html(editor).match(/data-file-links=/g)).toHaveLength(1);
+    expect(html(editor)).toContain('until Friday');
+    expect(html(editor)).toContain('https://cloud.example/b');
   });
 
   it('sets the subject as the user typing it would, and the draft changes with it', async () => {

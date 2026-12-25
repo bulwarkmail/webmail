@@ -113,7 +113,7 @@ import {
   replacePlainTextSignatureAboveQuote,
 } from "@/components/email/compose-format";
 import { emailHooks, isExternalAttachmentResult, type BlobUploadContext } from "@/lib/plugin-hooks";
-import { hasFileLinks, readFileLinks, type FileLink } from "@/lib/compose/file-links";
+import { hasFileLinks, readFileBlock, type FileBlock } from "@/lib/compose/file-links";
 import { onUploadProgress } from "@/lib/upload-progress";
 import type { PluginAttachmentUpload, QuoteHeader } from "@/lib/plugin-types";
 import { useAuthStore } from "@/stores/auth-store";
@@ -2460,7 +2460,7 @@ export function EmailComposer({
   }, [ownsKeyboard, templatesEnabled, openTemplatePicker]);
 
   // Set by the plugin bridge below.
-  const addFileLinksRef = useRef<(links: FileLink[]) => boolean>(() => false);
+  const addFileLinksRef = useRef<(block: FileBlock) => boolean>(() => false);
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
     // Files go to the account the message is written from. While its login
@@ -2593,7 +2593,7 @@ export function EmailComposer({
             if (controller?.signal.aborted) continue;
             // Before the chip goes: a Send waiting for it takes the message
             // as it is then.
-            if (transformed.links && !addFileLinksRef.current(readFileLinks(transformed.links, 'onBeforeBlobUpload: links'))) {
+            if (transformed.links && !addFileLinksRef.current(readFileBlock(transformed.links, transformed.service, 'onBeforeBlobUpload'))) {
               throw new Error('The composer took no link');
             }
             setAttachments(prev => prev.filter(att => att.file !== file));

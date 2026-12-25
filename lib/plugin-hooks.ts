@@ -9,7 +9,7 @@ import { avatarHandlersChanged } from './plugin-sandbox/avatar-resolve';
 import { linkChecksChanged } from './link-check-changes';
 import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
 import { sinceUploadReport } from './upload-progress';
-import type { FileLink } from './compose/file-links';
+import type { FileLink, FileService } from './compose/file-links';
 
 /** The open message renders again with the render hooks there now (use-plugin-rendered-body). */
 function renderHandlersChanged(): void {
@@ -58,6 +58,8 @@ export interface ExternalAttachmentResult {
    * (as api.composer.addFileLinks). `html` and `text` are not used then.
    */
   links?: FileLink[];
+  /** The file service they lead to; its bar and colours go on the block. */
+  service?: FileService;
   /**
    * Id of the staged file to discard, when the handler re-saved it through
    * `upfiles.save` (which stores the new copy under a fresh id and deletes the

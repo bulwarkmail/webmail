@@ -107,7 +107,7 @@ async function attach(...files: File[]) {
 const file = (name: string, size: number) => new File([new Uint8Array(size)], name);
 const offloaded = (fileId: string, name: string) => ({
   externalAttachment: true, html: '', text: '', fileId,
-  links: [{ name, url: `https://cloud.example/${name}`, details: '1 GB' }],
+  links: [{ name, url: `https://cloud.example/${name}`, size: 1024 }],
 });
 
 describe('composer: files the mail server is too small for', () => {
@@ -137,7 +137,7 @@ describe('composer: files the mail server is too small for', () => {
     expect(staged.deleteFile).toHaveBeenCalled();
     expect(uploadBlob).not.toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();
-    expect(document.querySelector('textarea')!.value).toBe('See the file\n\nfilm.mp4 (1 GB)\nhttps://cloud.example/film.mp4');
+    expect(document.querySelector('textarea')!.value).toBe('See the file\n\nfilm.mp4 (1 KB)\nhttps://cloud.example/film.mp4');
   });
 
   it('refuses one the plugin leaves alone, instead of uploading it', async () => {
