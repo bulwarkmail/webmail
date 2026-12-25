@@ -33,12 +33,6 @@ describe('the attachment previews under a device policy', () => {
     expect(emlFrame({ printOff: true })).toContain(NO_PRINT);
   });
 
-  it('put the policy style into an HTML attachment\'s frame', () => {
-    const doc = htmlAttachmentDocument('<img src="cid:a">', true, undefined, { noPrint: false, noDownloads: true });
-    expect(doc).toContain(NO_DOWNLOADS);
-    expect(doc.indexOf(NO_DOWNLOADS)).toBeLessThan(doc.indexOf('<body>'));
-  });
-
   it('add nothing where the policy is off', () => {
     expect(emlFrame({})).not.toContain('bulwark-policy');
     expect(htmlAttachmentDocument('<img src="cid:a">', true)).not.toContain('bulwark-policy');

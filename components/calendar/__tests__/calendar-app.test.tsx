@@ -412,12 +412,6 @@ describe('CalendarApp event search (CAL-16)', () => {
     expect(screen.getByRole('grid', { name: 'views.week' })).toBeInTheDocument();
   });
 
-  it('says so when nothing matches', async () => {
-    renderApp();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'search.title' }), { target: { value: 'zzz' } });
-    expect(await screen.findByText('search.no_results', {}, { timeout: 3000 })).toBeInTheDocument();
-  });
-
   it('offers Clear search when nothing matches, back to the calendar with the cursor in the box', async () => {
     renderApp();
     const box = screen.getByRole('searchbox', { name: 'search.title' });

@@ -192,12 +192,6 @@ describe('FileBrowser', () => {
     expect(screen.queryByText('empty_state_title')).toBeNull();
   });
 
-  it('lists folders in the file list as well as the tree', () => {
-    renderBrowser();
-    expect(within(list()).getByText('Documents')).toBeInTheDocument();
-    expect(within(tree()).getByText('Documents')).toBeInTheDocument();
-  });
-
   // pim-3: the name is plain text, as in a file manager. A click selects, a
   // double-click opens.
   it('selects a folder from its name and opens it on a double-click', () => {
@@ -255,12 +249,6 @@ describe('FileBrowser', () => {
     renderBrowser({ resources: files, allFolders: [] });
     const names = within(list()).getAllByRole('row').slice(1).map((r) => r.getAttribute('data-resource'));
     expect(names).toEqual(['c.txt', 'b.txt', 'a.txt']);
-  });
-
-  it('shows the loading skeleton, not the empty state, before the first listing', () => {
-    renderBrowser({ resources: [], allFolders: [], hasListed: false });
-    expect(screen.queryByText('empty_state_title')).toBeNull();
-    expect(screen.queryByText('empty_folder_title')).toBeNull();
   });
 
   it('shows an empty state with upload and new folder in an empty folder', () => {

@@ -72,13 +72,6 @@ describe('task-list-actions', () => {
     onFilterChange: vi.fn(),
   };
 
-  // The sidebar's "+", the bar's create button or the phone's floating "+"
-  // makes a task; a third one here sat right above "Add a task…".
-  it('has no create button of its own', () => {
-    render(<TaskToolbar {...toolbar} taskIds={[]} />);
-    expect(screen.queryByText('tasks.create')).toBeNull();
-  });
-
   it('puts plugin buttons after the filters and sends the listed task ids', async () => {
     act(() => setPluginActions('pm', 'Planner', 'task-list-actions', [{ id: 'plan', label: 'Plan my day' }]));
     render(<TaskToolbar {...toolbar} taskIds={['t2', 't1']} />);

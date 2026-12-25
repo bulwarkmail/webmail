@@ -6,16 +6,6 @@ import type { Calendar } from '@/lib/jmap/types';
 // A placeholder shows an example or nothing. One that repeats the field's
 // label tells the user nothing the label above it doesn't.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({
-    dateTime: (d: Date | string) => String(d),
-    relativeTime: (d: Date | string) => String(d),
-    number: (n: number) => String(n),
-  }),
-}));
-
 const calendars = [
   { id: 'cal-1', name: 'Work', isDefault: true, myRights: { mayWriteAll: true, mayWriteOwn: true } },
 ] as unknown as Calendar[];

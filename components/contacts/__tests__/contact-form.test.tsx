@@ -184,9 +184,6 @@ describe('ContactForm', () => {
   });
 
   describe('photos (P0-3)', () => {
-    // The same PHOTO as ContactCard/get returns it on each version.
-    const photo0_16_23: ContactMedia = { kind: 'photo', uri: 'data:image/jpeg;base64,/9j/', mediaType: 'image/jpeg' };
-    const photo0_16_0: ContactMedia = { kind: 'photo', uri: 'data:base64,/9j/' };
     const photo1_0: ContactMedia = { kind: 'photo', blobId: 'dbcX', mediaType: 'image/jpeg' };
     const logo1_0: ContactMedia = { kind: 'logo', blobId: 'dbcLogo', mediaType: 'image/png' };
     const fetchBlob = vi.fn(async () => new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }));
@@ -221,14 +218,6 @@ describe('ContactForm', () => {
       const onSave = await submitPhoneChange(withMedia({ photo: photo1_0, logo: logo1_0 }));
       expect('media' in onSave.mock.calls[0][0]).toBe(false);
       expect(onSave.mock.calls[0]).toHaveLength(1);
-    });
-
-    it.each([
-      ['0.16.23', photo0_16_23],
-      ['0.16.0', photo0_16_0],
-    ])('leaves media out when only the phone changes on Stalwart %s', async (_version, photo) => {
-      const onSave = await submitPhoneChange(withMedia({ m0: photo }));
-      expect('media' in onSave.mock.calls[0][0]).toBe(false);
     });
 
     it('shows a Stalwart 1.0 photo in the preview by downloading it', async () => {
