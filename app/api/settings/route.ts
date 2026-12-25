@@ -12,6 +12,7 @@ import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { configManager } from '@/lib/admin/config-manager';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
+import { toastDurationAtLeast } from '@/lib/accessibility-settings';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { mergeStoredTemplates } from '@/lib/template-merge';
@@ -268,7 +269,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
         }
       }
       if (typeof value === 'number') {
-        if (restriction.min !== undefined && value < restriction.min) {
+        // For notifications 0 is "until closed", longer than any minimum.
+        const longEnough = restriction.min === undefined
+          || (key === 'toastDuration' ? toastDurationAtLeast(value, restriction.min) : value >= restriction.min);
+        if (!longEnough) {
           delete filteredSettings[key];
         }
         if (restriction.max !== undefined && value > restriction.max) {
