@@ -271,7 +271,7 @@ function looksLikeReply(event: Partial<CalendarEvent>): boolean {
     participant.roles?.attendee
     && !isOrganizerParticipant(participant)
     && (
-      participant.participationStatus !== 'needs-action'
+      (participant.participationStatus ?? 'needs-action') !== 'needs-action'
       || !!participant.participationComment
       || !!participant.scheduleStatus?.length
     )

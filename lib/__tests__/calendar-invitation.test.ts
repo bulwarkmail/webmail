@@ -233,6 +233,16 @@ describe('getInvitationMethod', () => {
     expect(getInvitationMethod(event)).toBe('unknown');
   });
 
+  it('takes an attendee without a status as not having answered', () => {
+    const event: Partial<CalendarEvent> = {
+      participants: {
+        org: makeParticipant({ roles: { owner: true } }),
+        att: makeParticipant({ roles: { attendee: true }, participationStatus: undefined }),
+      },
+    };
+    expect(getInvitationMethod(event)).toBe('request');
+  });
+
   it('infers reply when attendee status is present without an organizer', () => {
     const event: Partial<CalendarEvent> = {
       participants: {
