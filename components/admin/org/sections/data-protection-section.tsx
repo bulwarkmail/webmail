@@ -10,6 +10,7 @@ import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { parseDomainList } from '@/lib/admin/organisation-policy';
 import { detectors, evaluateProtection, parseRules, type Detector, type ProtectionRule } from '@/lib/org/data-protection';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { generateUUID } from '@/lib/uuid';
 
 /** Catalog keys of what each action does, as the rule list and the Action field name it. */
 const ACTION_KEYS = { inform: 'action_inform', confirm: 'action_confirm', block: 'action_block' } as const satisfies Record<ProtectionRule['action'], string>;
@@ -77,7 +78,7 @@ export function DataProtectionSection({ draft }: { draft: OrgPolicyDraft }) {
           const fields = new FormData(form);
           const exceptions = parseDomainList(String(fields.get('exceptions') ?? ''));
           const parsed = parseRules([{
-            id: crypto.randomUUID(), detector, action: fields.get('action'), message: fields.get('message'),
+            id: generateUUID(), detector, action: fields.get('action'), message: fields.get('message'),
             phrase: fields.get('phrase'), label: fields.get('label') || undefined,
             externalOnly: fields.has('external'), exceptDomains: exceptions?.domains ?? [],
             extension: fields.get('extension') || undefined, minimumBytes: Number(fields.get('bytes')),
