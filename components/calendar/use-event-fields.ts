@@ -9,7 +9,7 @@ import { alertsToRows, getCalendarDefaultAlerts, type AlertRow } from "@/lib/cal
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { eventEndInstant, eventStartInstant, formatLocalDateTime } from "@/lib/calendar-event-time";
 import { displayNow, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
-import { displayToZoneWall, eventFormTimeZone, zoneWallToDisplay } from "@/lib/event-time-zone";
+import { displayToZoneWall, eventFormTimeZone, wallFields, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useAccountStore } from "@/stores/account-store";
 import { useCalendarStore } from "@/stores/calendar-store";
@@ -129,13 +129,12 @@ export function useEventFields(
   // length (end - start) - so moving the start never leaves the end before it
   // and never silently changes the duration.
   const shiftEndKeepingDuration = (nextStartDate: string, nextStartTime: string) => {
-    const oldStart = new Date(`${startDate}T${allDay ? "00:00" : (startTime || "00:00")}:00`);
-    const oldEnd = new Date(`${endDate}T${allDay ? "00:00" : (endTime || "00:00")}:00`);
-    const newStart = new Date(`${nextStartDate}T${allDay ? "00:00" : (nextStartTime || "00:00")}:00`);
-    const nextEnd = shiftedEnd(oldStart, oldEnd, newStart);
+    const wall = (date: string, time: string) => wallFields(date, allDay ? "" : time);
+    const nextEnd = shiftedEnd(wall(startDate, startTime), wall(endDate, endTime), wall(nextStartDate, nextStartTime), fieldZone, seed?.duration);
     if (!nextEnd) return;
-    setEndDate(formatDateInput(nextEnd));
-    if (!allDay) setEndTime(formatTimeInput(nextEnd));
+    const value = formatLocalDateTime(nextEnd);
+    setEndDate(value.slice(0, 10));
+    if (!allDay) setEndTime(value.slice(11, 16));
   };
   const handleStartDateChange = (v: string) => { setStartDate(v); shiftEndKeepingDuration(v, startTime); };
   const handleStartTimeChange = (v: string) => { setStartTime(v); shiftEndKeepingDuration(startDate, v); };

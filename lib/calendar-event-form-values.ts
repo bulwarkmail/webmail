@@ -2,22 +2,27 @@ import { format, addDays } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatTimedDuration, parseDurationParts } from "@/lib/calendar-duration";
 import { compareWall, zoneWallDurationMs } from "@/lib/event-time-zone";
-import { fromWallClock, type WallClock } from "@/lib/timezone";
+import { fromWallClock, getWallClock, type WallClock } from "@/lib/timezone";
 import { endInstant } from "@/lib/calendar-zoned-time";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { shiftWallClock } from "@/lib/calendar-event-time";
 
 /**
- * When an event's start is edited, the end moves with it to keep the SAME
- * duration (oldEnd - oldStart), so the appointment's length is preserved.
- * Returns the new end, or null for invalid or already-negative-duration input.
- * Pure, for testing.
+ * When an event's start is edited, the end moves with it to keep the same
+ * length, counted on the clock in `zone` as a save counts it (see
+ * timedFormDuration; no zone for an all-day or floating event). Returns the
+ * new end, or null for an empty field or an end before the start. Pure, for
+ * testing.
  */
-export function shiftedEnd(oldStart: Date, oldEnd: Date, newStart: Date): Date | null {
-  if (isNaN(oldStart.getTime()) || isNaN(oldEnd.getTime()) || isNaN(newStart.getTime())) return null;
-  const durationMs = oldEnd.getTime() - oldStart.getTime();
-  if (durationMs < 0) return null;
-  return new Date(newStart.getTime() + durationMs);
+export function shiftedEnd(
+  oldStart: WallClock, oldEnd: WallClock, newStart: WallClock, zone: string | null, original?: string,
+): WallClock | null {
+  const length = compareWall(oldEnd, oldStart);
+  if (!(length >= 0) || isNaN(compareWall(newStart, oldStart))) return null;
+  // A year typed digit by digit passes through 0002, where no zone's clock is known.
+  if (!zone || [oldStart, oldEnd, newStart].some((w) => w.year < 1000)) return shiftWallClock(newStart, 0, length / 1000);
+  const duration = timedFormDuration(oldStart, oldEnd, zone, original);
+  return getWallClock(endInstant(fromWallClock(newStart, zone), duration, zone), zone);
 }
 
 /** What the editor's Status, Show as and Visibility fields hold. */
