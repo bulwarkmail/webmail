@@ -244,14 +244,22 @@ export class HookBus<T extends (...args: any[]) => any> {
    *   action (onBeforeEmailSend's `{ subject }`): turns an answer other than
    *   false into changes made to the first argument, which the caller and
    *   the handlers after it see; undefined ignores it, a throw fails it.
+   * @param opts.errorsExpected For handlers that depend on somebody else's
+   *   server (a sender's picture): an error is logged, but doesn't count
+   *   towards turning the plugin off.
    * @param opts.nullPasses For transforms where null means "nothing from me"
    *   (a sender's picture): it keeps what the handlers before it answered.
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; errorsExpected?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
   ) {}
+
+  private noteError(pluginId: string, err: unknown): void {
+    if (!this.opts.errorsExpected) pluginErrorTracker.record(pluginId, err);
+    else if (!(err instanceof HookFrameGoneError)) console.error(`[plugin:${pluginId}] Hook error:`, err);
+  }
 
   private setHandlers(next: HookEntry<T>[]): void {
     const changed = next.length !== this.handlers.length;
@@ -300,7 +308,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         await withTimeout(pluginId, handler(...args), this.timeoutMs);
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
       }
     }
   }
@@ -312,9 +320,9 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         const result: unknown = handler(...args);
         // Nobody waits for it, but its failure counts like any other.
-        if (result instanceof Promise) result.catch((err: unknown) => pluginErrorTracker.record(pluginId, err));
+        if (result instanceof Promise) result.catch((err: unknown) => this.noteError(pluginId, err));
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
       }
     }
   }
@@ -326,7 +334,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         await withTimeout(owner, handler(...args), this.timeoutMs);
       } catch (err) {
-        pluginErrorTracker.record(owner, err);
+        this.noteError(owner, err);
       }
     }
   }
@@ -366,7 +374,7 @@ export class HookBus<T extends (...args: any[]) => any> {
         }
         this.takeAnswer(result, args[0]);
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         if (this.opts.failClosed) return 'failed';
       }
     }
@@ -421,7 +429,7 @@ export class HookBus<T extends (...args: any[]) => any> {
             changedBy = entry;
           }
         } catch (err) {
-          pluginErrorTracker.record(pluginId, err);
+          this.noteError(pluginId, err);
           if (this.opts.failClosed && state.outcome === 'allowed') state.outcome = 'failed';
         } finally {
           running -= 1;
@@ -455,7 +463,7 @@ export class HookBus<T extends (...args: any[]) => any> {
         result = await withTimeout(pluginId, running, Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
       } catch (err) {
         if (err instanceof HookTimeoutError) noteGivenUp(pluginId, args[0], running);
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         return 'failed';
       } finally {
         const left = (runningTakeOvers.get(pluginId) ?? 1) - 1;
@@ -491,7 +499,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         result = await withTimeout(pluginId, (handler as (v: V) => unknown)(value), budget);
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         continue;
       }
       if (result === false) {
@@ -522,7 +530,7 @@ export class HookBus<T extends (...args: any[]) => any> {
           const value: unknown = await withTimeout(pluginId, handler(initial, ...rest), this.timeoutMs);
           return { value };
         } catch (err) {
-          pluginErrorTracker.record(pluginId, err);
+          this.noteError(pluginId, err);
           return null;
         }
       })(),
@@ -552,7 +560,7 @@ export class HookBus<T extends (...args: any[]) => any> {
         try {
           soFar = this.transformed(soFar, await withTimeout(pluginId, handler(soFar, ...rest), this.timeoutMs));
         } catch (err) {
-          pluginErrorTracker.record(pluginId, err);
+          this.noteError(pluginId, err);
         }
       }
       done = true;
@@ -582,7 +590,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         value = this.transformed(value, await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs));
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         if (!failed.includes(pluginId)) failed.push(pluginId);
       }
     }

@@ -541,7 +541,7 @@ export const sidebarAppHooks = {
 // The answers are kept per address (plugin-sandbox/avatar-resolve.ts), which
 // asks again when handlers come or go.
 export const avatarHooks = {
-  onAvatarResolve: new HookBus(undefined, { nullPasses: true, onChange: avatarResolversChanged }),
+  onAvatarResolve: new HookBus(undefined, { nullPasses: true, errorsExpected: true, onChange: avatarResolversChanged }),
   // Transform hook (#633): handlers receive (current: { name, email } | null,
   // { email: EmailSummary }) and return the sender to show for the message
   // instead of its From, or undefined/null to pass through. Display only.

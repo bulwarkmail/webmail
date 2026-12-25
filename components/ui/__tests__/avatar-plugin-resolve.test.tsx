@@ -192,6 +192,28 @@ describe('plugin avatars', () => {
     expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBe('https://www.gravatar.com/avatar/zoe');
   });
 
+  it('leave the plugin on when several lookups fail in a minute, and are asked for again later', async () => {
+    const turnedOff = vi.fn();
+    pluginErrorTracker.setAutoDisableCallback(turnedOff);
+    setKnownPlugins([plugin('gravatar')]);
+    const handler = vi.fn(async (_url: unknown, { email }: { email: string }): Promise<string> => { throw new Error(`no network for ${email}`); });
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    const people = ['ann', 'ben', 'cleo', 'dan'].map((name) => `${name}@corp.example.net`);
+    const showAll = async () => {
+      render(<>{people.map((email) => <Avatar key={email} name={email} email={email} disableFavicon />)}</>).unmount();
+      await wait(1000);
+    };
+    await showAll();
+    expect(handler).toHaveBeenCalledTimes(4);
+    expect(turnedOff).not.toHaveBeenCalled();
+    expect(pluginErrorTracker.isDisabled('gravatar')).toBe(false);
+
+    await wait(FAILED_TTL_MS);
+    await showAll();
+    expect(handler).toHaveBeenCalledTimes(8);
+  });
+
   it.each([null, undefined])('are not asked for again within the day after the answer %s', async (none) => {
     setKnownPlugins([plugin('gravatar')]);
     const handler = vi.fn(async () => none);
