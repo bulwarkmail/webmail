@@ -738,6 +738,18 @@ describe('file-store "Shared with me"', () => {
     useFileStore.getState().initClient(withSharedDrive([shared('plan', 'plan.pdf', 'unlisted', 'b1')]));
     expect(await open('owner:plan')).toEqual({ opened: true, parent: 'owner:*', path: '/Files from Owner', listed: ['plan.pdf'] });
   });
+
+  it('reveals a file shared on its own on its owner\'s page, under the name it is listed by', async () => {
+    const client = withSharedDrive([shared('p1', 'plan.pdf', 'a', 'b1'), shared('p2', 'plan.pdf', 'b', 'b2')]);
+    // One of the same name at the top of the own drive.
+    client.listAllFileNodes = async () => [file('own', 'plan.pdf', null)];
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    expect(await useFileStore.getState().revealNode('owner:p2', (owner) => `Files from ${owner}`)).toBe('plan (1).pdf');
+    const { currentParentId, currentPath, resources, selectedResources } = useFileStore.getState();
+    expect([currentParentId, currentPath, [...selectedResources]]).toEqual(['owner:*', '/Files from Owner', ['plan (1).pdf']]);
+    expect(resources.find((r) => r.name === 'plan (1).pdf')?.id).toBe('owner:p2');
+  });
 });
 
 describe('file-store paste', () => {
@@ -1091,7 +1103,7 @@ describe('file-store folder tree and moves', () => {
     useFileStore.getState().initClient(client);
     await useFileStore.getState().navigate(null);
 
-    expect(await useFileStore.getState().revealNode('f')).toBe('f.txt');
+    expect(await useFileStore.getState().revealNode('f', String)).toBe('f.txt');
     const state = useFileStore.getState();
     expect(state.currentPath).toBe('/A/B');
     expect(state.currentParentId).toBe('b');
@@ -1102,7 +1114,7 @@ describe('file-store folder tree and moves', () => {
   it('returns null when the revealed node no longer exists', async () => {
     const client = makeMockClient([dir('a', 'A', null)]);
     useFileStore.getState().initClient(client);
-    expect(await useFileStore.getState().revealNode('gone')).toBeNull();
+    expect(await useFileStore.getState().revealNode('gone', String)).toBeNull();
   });
 });
 

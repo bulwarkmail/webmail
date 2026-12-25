@@ -242,8 +242,11 @@ interface FileState {
   listByParentId: (parentId: string | null) => Promise<FileResource[]>;
   toggleFavorite: (path: string) => void;
   addRecentFile: (name: string, id: string) => void;
-  /** Open the folder holding a node and return the node's name, or null when it is gone. */
-  revealNode: (id: string) => Promise<string | null>;
+  /**
+   * Open the folder holding a node and return the name the node is listed
+   * under, or null when it is gone. `sharedFilesName` as for openSharedNode.
+   */
+  revealNode: (id: string, sharedFilesName: (ownerName: string) => string) => Promise<string | null>;
   /** Rename any node by id, e.g. a folder in the tree that is not listed. */
   renameNode: (id: string, newName: string) => Promise<boolean>;
   /** Delete any node by id; leaves the folder on screen if it was inside it. */
@@ -463,6 +466,21 @@ function findSharedPlace(
     at = at.parentId != null ? visible.get(at.parentId) : undefined;
   }
   return { trail, ownerName };
+}
+
+/** Opens what findSharedPlace found; false when it found nothing. */
+async function openSharedPlace(
+  place: ReturnType<typeof findSharedPlace>,
+  sharedFilesName: (ownerName: string) => string,
+  navigate: FileState['navigate'],
+): Promise<boolean> {
+  if (!place) return false;
+  const trail = place.trail.map(step => ({ id: step.id, name: step.name ?? sharedFilesName(place.ownerName) }));
+  const target = trail[trail.length - 1];
+  // The breadcrumb starts at the shared root, not below whatever was open.
+  useFileStore.setState({ pathStack: [{ id: null, name: '' }, ...trail.slice(0, -1)] });
+  await navigate(target.id, target.name);
+  return true;
 }
 
 /**
@@ -1953,7 +1971,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     updateRecentFiles(login, (list) => [entry, ...list.filter(r => r.id !== id)].slice(0, RECENT_LIMIT));
   },
 
-  revealNode: async (id: string) => {
+  revealNode: async (id, sharedFilesName) => {
     const { client, navigate } = get();
     if (!client) return null;
     const here = watchDrive();
@@ -1969,20 +1987,28 @@ export const useFileStore = create<FileState>((set, get) => ({
     const node = byId.get(id);
     if (!node || !here()) return null;
 
-    // Rebuild the breadcrumb trail so navigate() lands on the right path.
-    const stack: { id: string | null; name: string }[] = [];
-    for (let p = node.parentId ?? null; p != null; p = byId.get(p)?.parentId ?? null) {
-      const parent = byId.get(p);
-      if (!parent) break;
-      stack.unshift({ id: parent.id, name: parent.name });
+    if (isCrossAccountId(id)) {
+      // A file goes to its shared folder or its owner's page, a folder to the one it is in.
+      const inShared = isFolder(node) && node.parentId != null && findSharedPlace(nodes, node.parentId);
+      if (!(await openSharedPlace(inShared || findSharedPlace(nodes, id), sharedFilesName, navigate))) return null;
+    } else {
+      // Rebuild the breadcrumb trail so navigate() lands on the right path.
+      const stack: { id: string | null; name: string }[] = [];
+      for (let p = node.parentId ?? null; p != null; p = byId.get(p)?.parentId ?? null) {
+        const parent = byId.get(p);
+        if (!parent) break;
+        stack.unshift({ id: parent.id, name: parent.name });
+      }
+      stack.unshift({ id: null, name: '' });
+      set({ pathStack: stack });
+      const parentEntry = stack[stack.length - 1];
+      await navigate(parentEntry.id, parentEntry.name);
     }
-    stack.unshift({ id: null, name: '' });
-    set({ pathStack: stack });
-    const parentEntry = stack[stack.length - 1];
-    await navigate(parentEntry.id, parentEntry.name);
     if (!here()) return null;
-    set({ selectedResources: new Set([node.name]) });
-    return node.name;
+    // An owner's page numbers files of the same name.
+    const name = get().resources.find(r => r.id === id)?.name ?? node.name;
+    set({ selectedResources: new Set([name]) });
+    return name;
   },
 
   renameNode: async (id: string, newName: string) => {
@@ -2271,14 +2297,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       return false;
     }
     if (!here()) return false;
-    const place = findSharedPlace(nodes, id);
-    if (!place) return false;
-    const trail = place.trail.map(step => ({ id: step.id, name: step.name ?? sharedFilesName(place.ownerName) }));
-    const target = trail[trail.length - 1];
-    // The breadcrumb starts at the shared root, not below whatever was open.
-    set({ pathStack: [{ id: null, name: '' }, ...trail.slice(0, -1)] });
-    await navigate(target.id, target.name);
-    return true;
+    return openSharedPlace(findSharedPlace(nodes, id), sharedFilesName, navigate);
   },
 }));
 

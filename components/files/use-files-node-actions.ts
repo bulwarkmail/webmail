@@ -119,9 +119,10 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     }
   }, [downloadNode, t]);
 
+  const reveal = useCallback((id: string) => revealNode(id, (name) => t("shared_files_from", { name })), [revealNode, t]);
   const handleRevealNode = useCallback(async (id: string) => {
-    if (!await revealNode(id)) toast.error(tDeepLink("file_not_found"));
-  }, [revealNode, tDeepLink]);
+    if (!await reveal(id)) toast.error(tDeepLink("file_not_found"));
+  }, [reveal, tDeepLink]);
 
   // Recent files can live in any folder: open that folder, then the file.
   const handleOpenRecent = useCallback(async (id: string) => {
@@ -133,7 +134,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       documents.openFile({ id, name: recent.name, ownerAccountId: splitScopedId(id)?.accountId });
       return;
     }
-    const name = await revealNode(id);
+    const name = await reveal(id);
     if (!name) {
       toast.error(tDeepLink("file_not_found"));
       return;
@@ -143,7 +144,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     else if (isImageFile(name)) setPreviewImage(name);
     else if (isFilePreviewable(name)) setPreviewFile(name);
     else setInfoFile(name);
-  }, [revealNode, addRecentFile, isOfficeEditable, tDeepLink, documents, setInfoFile, setPreviewFile, setPreviewImage]);
+  }, [reveal, addRecentFile, isOfficeEditable, tDeepLink, documents, setInfoFile, setPreviewFile, setPreviewImage]);
 
   // The permalink for the folder on screen. In the Pro shell only the focused
   // tab writes the address bar; the standard instance that renders while Pro
