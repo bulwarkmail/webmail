@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Upload, Loader2, SwatchBook, Lock, Store, Power } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
 import { useInstalledExtensions } from './use-installed-extensions';
@@ -16,6 +16,7 @@ import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { AdminList, AdminListRow } from '@/components/admin/list';
 import { AdminSaveBar } from '@/components/admin/save-bar';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
@@ -65,17 +66,14 @@ export function ThemesPage() {
     discardSwitches,
   } = useInstalledExtensions('themes', { loadError: t('load_failed'), changeError: tExtension('change_failed', { kind: 'theme' }) });
   const iconFor = useExtensionIcons();
-  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft(withThemeDefaults);
+  const { policy, setPolicy, savedPolicy, loadPolicy, loadFailed: policyLoadFailed, savePolicy } = usePolicyDraft(withThemeDefaults);
   const [uploading, setUploading] = useState(false);
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
 
-  // A policy that can't be loaded leaves the defaults.
-  const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
-
-  useEffect(() => { fetchThemes(); fetchPolicy(); }, [fetchThemes, fetchPolicy]);
+  useEffect(() => { fetchThemes(); void loadPolicy(); }, [fetchThemes, loadPolicy]);
 
   const policyDirty =
     JSON.stringify(policy.themePolicy) !== JSON.stringify(savedPolicy.themePolicy) ||
@@ -310,6 +308,7 @@ export function ThemesPage() {
         </SettingsSection>
 
         <SettingsSection id="policy" title={nav.section('themes', 'policy')} description={t('policy_description')}>
+          {policyLoadFailed ? <PolicyLoadFailed onRetry={() => void loadPolicy()} /> : (<>
           <SettingItem label={t('switch_themes')} description={t('switch_themes_description')}>
             <ToggleSwitch checked={themesEnabled} onChange={(v) => setFeature('themesEnabled', v)} />
           </SettingItem>
@@ -354,9 +353,10 @@ export function ThemesPage() {
           <SettingItem label={t('lock_color_mode')} description={t('lock_color_mode_description')}>
             <ToggleSwitch checked={lockColorMode} onChange={(v) => setColorModePolicy({ lockColorMode: v })} />
           </SettingItem>
+          </>)}
         </SettingsSection>
 
-        <SettingsSection id="offered" title={nav.section('themes', 'offered')} description={t('offered_description')}>
+        {!policyLoadFailed && <SettingsSection id="offered" title={nav.section('themes', 'offered')} description={t('offered_description')}>
           {BUILTIN_THEME_OPTIONS.map(theme => (
             <SettingItem key={theme.id} label={theme.name}>
               <ToggleSwitch checked={!disabledBuiltin.includes(theme.id)} onChange={() => toggleBuiltinTheme(theme.id)} />
@@ -372,7 +372,7 @@ export function ThemesPage() {
               ))}
             </>
           )}
-        </SettingsSection>
+        </SettingsSection>}
       </div>
 
       <AdminSaveBar

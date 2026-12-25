@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { iconForName } from '@/components/icons/named';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
@@ -111,7 +112,7 @@ export function PolicyPage() {
     ...Object.fromEntries(Object.entries(FEATURE_GATE_TEXT).map(([key, gate]) => [key, t(gate!.label)])),
     subAddressingEnabled: subAddressing.label,
   };
-  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
+  const { policy, setPolicy, savedPolicy, loadPolicy, loadFailed, savePolicy } = usePolicyDraft();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
@@ -265,6 +266,8 @@ export function PolicyPage() {
 
       {loading ? (
         <AdminBodySkeleton status={tOrg('loading')} />
+      ) : loadFailed ? (
+        <PolicyLoadFailed onRetry={() => void loadPolicy()} />
       ) : (
         <div className="space-y-10">
           <SectionNav />

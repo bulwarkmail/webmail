@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2, Lock, RotateCcw } from '@/components/icons';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminSaveBar } from '@/components/admin/save-bar';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { AdminLink } from '@/components/admin/admin-link';
 import { SectionNav, SettingItem } from '@/components/settings/settings-section';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
@@ -181,6 +182,8 @@ export function OrgPage({ pageId, draft, children, scoped = true }: {
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
           <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('loading')}
         </div>
+      ) : draft.loadFailed ? (
+        <PolicyLoadFailed onRetry={() => void draft.reload()} />
       ) : (
         <div className="space-y-10">
           {scoped && <ScopeBar draft={draft} />}

@@ -53,6 +53,8 @@ vi.mock('../_pages/use-extension-icons', () => ({ useExtensionIcons: () => () =>
 
 import { PluginsPage } from '../_pages/plugins';
 import { ThemesPage } from '../_pages/themes';
+import { PolicyPage } from '../_pages/policy';
+import { OrgLabelsPage } from '../_pages/org-labels';
 
 const writes = () => calls.filter((c) => c.method !== 'GET');
 
@@ -100,6 +102,25 @@ describe('plugins page save', () => {
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
     expect(toasts.error).toHaveBeenCalledWith("Couldn't save everything. Jitsi: disk full; Notes: disk full; Could not save the plugin policy");
+  });
+});
+
+describe('a policy that could not be loaded', () => {
+  it.each([
+    ['Plugins', PluginsPage, 'Users may upload plugins'],
+    ['Themes', ThemesPage, 'Themes'],
+    ['Features', PolicyPage, 'Calendar'],
+    ['Labels', OrgLabelsPage, null],
+  ])('is said on the %s page, which can\'t save the defaults over it and can try again', async (_page, Page, control) => {
+    refuse['GET /api/admin/policy'] = { status: 503, body: {} };
+    render(<Page />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the policy');
+    if (control) expect(screen.queryByRole('switch', { name: control })).toBeNull();
+    delete refuse['GET /api/admin/policy'];
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    if (control) expect(screen.getByRole('switch', { name: control })).toBeInTheDocument();
+    expect(writes()).toEqual([]);
   });
 });
 
