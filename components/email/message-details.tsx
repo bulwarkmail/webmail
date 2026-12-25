@@ -401,8 +401,9 @@ export function MessageDetailsPanel({
     const hourUnit = (hours % 24) > 1 ? t('time.hours') : t('time.hour');
     const minuteUnit = (minutes % 60) > 1 ? t('time.minutes') : t('time.minute');
     const minuteUnitSingle = minutes > 1 ? t('time.minutes') : t('time.minute');
-    if (days > 0) return `${days} ${dayUnit} ${hours % 24} ${hourUnit}`;
-    if (hours > 0) return `${hours} ${hourUnit} ${minutes % 60} ${minuteUnit}`;
+    // A second part that is 0 is left out: "2 days".
+    if (days > 0) return `${days} ${dayUnit}${hours % 24 ? ` ${hours % 24} ${hourUnit}` : ''}`;
+    if (hours > 0) return `${hours} ${hourUnit}${minutes % 60 ? ` ${minutes % 60} ${minuteUnit}` : ''}`;
     return `${minutes} ${minuteUnitSingle}`;
   };
   const fullDate = (iso?: string) => iso
