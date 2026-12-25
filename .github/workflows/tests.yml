@@ -89,11 +89,8 @@ jobs:
           node scripts/check-run-expressions.mjs --self-test
           node scripts/check-run-expressions.mjs .
 
-      # A full check peaks at about 4.3 GB, past Node's default heap on the
-      # runner, and failed at random with "heap out of memory".
+      # The same script as the pre-commit hook, so both use one compiler.
       - name: Typecheck
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
         run: npm run typecheck
 
       - name: Lint
