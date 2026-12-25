@@ -551,12 +551,14 @@ function parseAtom(raw: string): FilterCondition | null {
   // Match attachment-aware :mime :anychild tests before the generic header
   // pattern - emitted by our own generator for field === 'attachment'.
   // has_any: ":contains Content-Disposition attachment"
+  // The builder has no "not" for attachment and size tests.
   let m = ATTACHMENT_ANY_TEST_RE.exec(s);
   if (m) {
+    if (negated) return null;
     return { field: 'attachment', comparator: 'has_any', value: '' };
   }
   m = /^header\s+:mime\s+:anychild\s+:matches\s+(\[[\s\S]+?\]|"[^"]+")\s+([\s\S]+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     const result = parseAttachmentTypeTest(m[1], m[2]);
     if (result) return result;
   }
@@ -579,7 +581,7 @@ function parseAtom(raw: string): FilterCondition | null {
   if (m) return parseBodyTest(m, negated);
 
   m = /^size\s+:(over|under)\s+(\d+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     return { field: 'size', comparator: m[1] === 'over' ? 'greater_than' : 'less_than', value: m[2] };
   }
 

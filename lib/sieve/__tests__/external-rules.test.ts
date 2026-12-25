@@ -411,3 +411,17 @@ describe('external rule preservation (issue #201)', () => {
     });
   });
 });
+
+describe('external size and attachment tests with "not"', () => {
+  it.each([
+    'not size :over 100000',
+    'not header :mime :anychild :contains "Content-Disposition" "attachment"',
+    'not header :mime :anychild :matches "Content-Disposition" "*.pdf*"',
+  ])('keeps %s as raw text instead of showing the opposite', (test) => {
+    const [plain] = parseScript(`if ${test.slice(4)} {\n    discard;\n}\n`).rules;
+    expect(plain.origin).toBe('external');
+    const [negated] = parseScript(`if ${test} {\n    discard;\n}\n`).rules;
+    expect(negated.origin).toBe('opaque');
+    expect(negated.rawBlock).toContain(test);
+  });
+});
