@@ -13,6 +13,7 @@
  * Plain TypeScript, no React; jszip is imported only when a pass is opened.
  */
 import type JSZip from 'jszip';
+import { inflateEntry } from '@/lib/zip-entry';
 import { cardKey } from './normalize';
 import { isValidTimeZone } from '../timezone-core';
 import { wallClockAt, zoneOffsetAt } from './time-zones';
@@ -57,62 +58,6 @@ async function defaultLoadZip(): Promise<typeof JSZip> {
   return JSZipClass;
 }
 
-interface ZipStream {
-  on(event: 'data', cb: (chunk: Uint8Array) => void): ZipStream;
-  on(event: 'error', cb: (err: Error) => void): ZipStream;
-  on(event: 'end', cb: () => void): ZipStream;
-  pause(): ZipStream;
-  resume(): ZipStream;
-}
-
-/**
- * Inflate one entry, giving up as soon as it passes `maxBytes`. The sizes in
- * the ZIP headers are whatever the sender wrote; counting inflated bytes is
- * what stops a ZIP bomb.
- */
-function readCapped(entry: JSZip.JSZipObject, maxBytes: number): Promise<Uint8Array | undefined> {
-  return new Promise((resolve) => {
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    let done = false;
-    const finish = (value: Uint8Array | undefined) => {
-      if (done) return;
-      done = true;
-      resolve(value);
-    };
-    let stream: ZipStream;
-    try {
-      // internalStream is part of jszip's API but missing from its typings.
-      stream = (entry as unknown as { internalStream(type: 'uint8array'): ZipStream }).internalStream('uint8array');
-    } catch {
-      finish(undefined);
-      return;
-    }
-    stream
-      .on('data', (chunk) => {
-        if (done) return;
-        total += chunk.byteLength;
-        if (total > maxBytes) {
-          stream.pause();
-          finish(undefined);
-          return;
-        }
-        chunks.push(chunk);
-      })
-      .on('error', () => finish(undefined))
-      .on('end', () => {
-        const out = new Uint8Array(total);
-        let offset = 0;
-        for (const chunk of chunks) {
-          out.set(chunk, offset);
-          offset += chunk.byteLength;
-        }
-        finish(out);
-      })
-      .resume();
-  });
-}
-
 /**
  * The parsed pass.json of a .pkpass archive, or undefined for anything
  * doubtful: not a ZIP, more than 100 entries, no pass.json, pass.json over
@@ -127,7 +72,7 @@ export async function readPassJson(bytes: ArrayBuffer | Uint8Array, options: Rea
     if (Object.keys(zip.files).length > PKPASS_MAX_ENTRIES) return undefined;
     const entry = zip.file('pass.json');
     if (!entry || entry.dir) return undefined;
-    const raw = await readCapped(entry, PASS_JSON_MAX_BYTES);
+    const raw = await inflateEntry(entry, PASS_JSON_MAX_BYTES).catch(() => undefined);
     if (!raw) return undefined;
     let text = new TextDecoder('utf-8', { fatal: true }).decode(raw);
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);

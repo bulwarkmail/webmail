@@ -25,6 +25,7 @@ import {
 import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
 import { stableJson } from './stable-json';
 import { compareVersions } from './version-compare';
+import { inflateEntry, ZipEntryTooLargeError } from './zip-entry';
 import { readThemeLayout } from './theme-layout';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
@@ -84,58 +85,17 @@ function findRoot(zip: JSZip): string {
   return '';
 }
 
-/**
- * Inflate one entry, stopping as soon as it passes `maxBytes`. The size in
- * the ZIP header is whatever the author wrote, so it can't be trusted to
- * stop a ZIP bomb; counting the inflated bytes can.
- */
+/** One entry of the package, unpacked; null when it isn't there, an error past `maxBytes`. */
 export async function readEntry(pkg: OpenedPackage, name: string, maxBytes = MAX_ENTRY_BYTES): Promise<Uint8Array | null> {
   const entry = pkg.zip.file(pkg.root + name);
   if (!entry || entry.dir) return null;
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    let done = false;
-    // internalStream is part of JSZip's API but missing from its typings.
-    const stream = (entry as unknown as { internalStream(type: 'uint8array'): JSZipStream }).internalStream('uint8array');
-    stream
-      .on('data', (chunk: Uint8Array) => {
-        if (done) return;
-        total += chunk.byteLength;
-        if (total > maxBytes) {
-          done = true;
-          stream.pause();
-          reject(new ExtensionPackageError(`${name} is larger than ${Math.round(maxBytes / 1024)} KB once unpacked`));
-          return;
-        }
-        chunks.push(chunk);
-      })
-      .on('error', (err: Error) => {
-        if (done) return;
-        done = true;
-        reject(new ExtensionPackageError(`Could not read ${name}: ${err.message}`));
-      })
-      .on('end', () => {
-        if (done) return;
-        done = true;
-        const out = new Uint8Array(total);
-        let offset = 0;
-        for (const c of chunks) {
-          out.set(c, offset);
-          offset += c.byteLength;
-        }
-        resolve(out);
-      })
-      .resume();
-  });
-}
-
-interface JSZipStream {
-  on(event: 'data', cb: (chunk: Uint8Array) => void): JSZipStream;
-  on(event: 'error', cb: (err: Error) => void): JSZipStream;
-  on(event: 'end', cb: () => void): JSZipStream;
-  pause(): JSZipStream;
-  resume(): JSZipStream;
+  try {
+    return await inflateEntry(entry, maxBytes);
+  } catch (err) {
+    throw new ExtensionPackageError(err instanceof ZipEntryTooLargeError
+      ? `${name} is larger than ${Math.round(maxBytes / 1024)} KB once unpacked`
+      : `Could not read ${name}: ${(err as Error).message}`);
+  }
 }
 
 export async function readText(pkg: OpenedPackage, name: string, maxBytes = MAX_ENTRY_BYTES): Promise<string | null> {
