@@ -183,7 +183,11 @@ export function buildMime(mail: PstMailData, options: MimeOptions = {}): Uint8Ar
     : html ? textPart(html, "html")
     : textPart(text, "plain");
 
-  const isInline = (a: PstAttachmentData) => !!a.contentId && !!html && html.includes(`cid:${a.contentId}`);
+  const isInline = (a: PstAttachmentData) => {
+    // Some PST files store the id with its angle brackets; the HTML names it without.
+    const id = cid(a.contentId ?? "");
+    return !!id && !!html && html.includes(`cid:${id}`);
+  };
   const inline = mail.attachments.filter(isInline);
   const attached = mail.attachments.filter((a) => !isInline(a));
   if (inline.length > 0) {

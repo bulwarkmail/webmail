@@ -119,6 +119,11 @@ describe('buildMime', () => {
     expect(parsed.attachments[0].filename).toBe('Report; name list.pdf');
   });
 
+  it('keeps a picture inline whose content id is stored in angle brackets', async () => {
+    const parsed = await parse(buildMime({ ...base, html: '<img src="cid:logo@x">', attachments: [{ filename: 'logo.png', mimeType: 'image/png', contentId: '<logo@x>', data: new Uint8Array([1]) }] }));
+    expect(parsed.attachments[0]).toMatchObject({ contentId: '<logo@x>', disposition: 'inline' });
+  });
+
   it('attaches an RTF-only body as message.rtf', async () => {
     const parsed = await parse(buildMime({ ...base, text: '\r\n\r\n', rtf: '{\\rtf1 hi}' }));
     expect(parsed.attachments.map((a) => a.filename)).toEqual(['message.rtf']);
