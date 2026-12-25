@@ -25,6 +25,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFilesSyncStore } from '@/stores/files-sync-store';
 import { FILES_NOTIFY_ACTIONS, type FilesNotificationContext } from '@/lib/files-sync/notify';
+import { waitUntil } from '@/lib/wait-until';
 
 export interface OsCommandEnv {
   /** Goes to a page, saving an open composer first. */
@@ -50,23 +51,7 @@ function parseContext(raw: string | undefined): MailNotificationContext {
   }
 }
 
-function whenSignedIn(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (useAuthStore.getState().isAuthenticated) {
-      resolve(true);
-      return;
-    }
-    const finish = (value: boolean) => {
-      clearTimeout(timer);
-      stop();
-      resolve(value);
-    };
-    const timer = setTimeout(() => finish(false), SIGN_IN_WAIT_MS);
-    const stop = useAuthStore.subscribe((state) => {
-      if (state.isAuthenticated) finish(true);
-    });
-  });
-}
+const whenSignedIn = () => waitUntil(useAuthStore.subscribe, () => useAuthStore.getState().isAuthenticated, SIGN_IN_WAIT_MS);
 
 /** A slot goes to whoever signs in next: a day-old toast has to still mean this login. */
 async function stillThatLogin(context: MailNotificationContext): Promise<boolean> {

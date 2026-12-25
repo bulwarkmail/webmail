@@ -12,6 +12,7 @@ import { isDesktopApp } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { persistedAuthState } from '@/lib/persisted-auth';
 import { writeStoredJson } from '@/lib/stored-record';
+import { waitUntil } from '@/lib/wait-until';
 
 interface PolicyState {
   /**
@@ -190,16 +191,7 @@ export async function whenPolicySettled(timeoutMs = 5000): Promise<void> {
     const { fetching, loaded } = usePolicyStore.getState();
     return loaded || !fetching;
   };
-  if (settled()) return;
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => { unsubscribe(); resolve(); }, timeoutMs);
-    const unsubscribe = usePolicyStore.subscribe(() => {
-      if (!settled()) return;
-      clearTimeout(timer);
-      unsubscribe();
-      resolve();
-    });
-  });
+  await waitUntil(usePolicyStore.subscribe, settled, timeoutMs);
 }
 
 /** An answer to a policy request, with its body when that is a policy. */

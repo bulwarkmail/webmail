@@ -52,6 +52,7 @@ import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
+import { waitUntil } from '@/lib/wait-until';
 
 type SetPluginStore = (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void;
 
@@ -1674,17 +1675,8 @@ if (!IS_LITE) {
  * their hooks are registered), or after `timeoutMs`: whatever waits for
  * them never waits for ever, also where plugins are off.
  */
-export function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
-  if (usePluginStore.getState().initialized) return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      off();
-      resolve();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    const off = usePluginStore.subscribe((state) => { if (state.initialized) done(); });
-  });
+export async function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
+  await waitUntil(usePluginStore.subscribe, () => usePluginStore.getState().initialized, timeoutMs);
 }
 
 // The list for code that shouldn't import this store (lib/plugin-sandbox/known-plugins.ts).
