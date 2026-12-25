@@ -11,7 +11,7 @@ import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import {
   Plus, Trash2, Check, X, FolderPlus, Folder,
-  Inbox, Send, FileText, Trash, ShieldAlert, Archive,
+  Inbox, Send, FileText, ShieldAlert, Archive,
   Star, Heart, Bookmark, Tag, Flag, Briefcase, Users,
   Bell, Zap, Globe, Lock, Eye, MessageSquare, Mail,
   NotebookPen, CalendarClock, CheckSquare, Square,
@@ -25,7 +25,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu 
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { cn } from '@/lib/cn';
 import { isComposingKey } from '@/lib/composing-key';
-import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
+import { buildMailboxTree, flattenMailboxTree, getMailboxPath, type MailboxNode } from '@/lib/mailbox-tree';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import {
   flattenVisibleTree, removeSubtree, getProjection, getDropPlan,
@@ -59,7 +59,7 @@ const ROLE_ICONS: Record<string, AppIcon> = {
   inbox: Inbox,
   drafts: FilePen,
   sent: Send,
-  trash: Trash,
+  trash: Trash2,
   junk: ShieldAlert,
   archive: Archive,
   shared: Users,
@@ -317,23 +317,9 @@ export function FolderSettings() {
   };
   moveRoots.forEach(blockSubtree);
 
-  const getFolderPath = (mb: { parentId?: string; name: string; role?: string | null }): string => {
-    const parts = [folderName(mb)];
-    const seen = new Set<string>();
-    let parentId = mb.parentId;
-    while (parentId && !seen.has(parentId)) {
-      seen.add(parentId);
-      const parent = ownMailboxes.find(p => p.id === parentId);
-      if (!parent) break;
-      parts.unshift(folderName(parent));
-      parentId = parent.parentId;
-    }
-    return parts.join(' / ');
-  };
-
   const moveTargetOptions = flattenMailboxTree(folderTree)
     .filter(mb => !blockedTargets.has(mb.id) && !(mb.myRights && !mb.myRights.mayCreateChild))
-    .map(mb => ({ value: mb.id, label: getFolderPath(mb) }));
+    .map(mb => ({ value: mb.id, label: getMailboxPath(mb, ownMailboxes, ' / ', folderName) }));
 
   const handleSelectClick = (id: string, e: React.MouseEvent) => {
     const tick = !selectedIds.has(id);
@@ -407,12 +393,10 @@ export function FolderSettings() {
 
   const getIconName = (mb: { id: string; role?: string }): string => {
     if (folderIcons[mb.id]) return folderIcons[mb.id];
-    if (mb.role && ROLE_ICONS[mb.role]) {
-      const entry = Object.entries(ROLE_ICONS).find(([r]) => r === mb.role);
-      if (entry) {
-        const found = ICON_CHOICES.find(c => c.icon === entry[1]);
-        if (found) return found.name;
-      }
+    const roleIcon = mb.role && ROLE_ICONS[mb.role];
+    if (roleIcon) {
+      const found = ICON_CHOICES.find(c => c.icon === roleIcon);
+      if (found) return found.name;
     }
     return 'Folder';
   };
@@ -433,14 +417,18 @@ export function FolderSettings() {
     setExpandedFolders(prev => new Set(prev).add(parentId));
   };
 
+  const closeCreate = () => {
+    setIsCreating(false);
+    setNewFolderName('');
+    setCreatingParentId(null);
+  };
+
   const handleCreate = async () => {
     if (!client || !newFolderName.trim()) return;
     setIsLoading(true);
     try {
       if (!(await createMailbox(client, newFolderName.trim(), creatingParentId ?? undefined))) return;
-      setNewFolderName('');
-      setIsCreating(false);
-      setCreatingParentId(null);
+      closeCreate();
       toast.success(t('folder_created'));
     } catch {
       toast.error(t('error_create'));
@@ -550,11 +538,7 @@ export function FolderSettings() {
             onKeyDown={(e) => {
               if (isComposingKey(e)) return;
               if (e.key === 'Enter') handleCreate();
-              if (e.key === 'Escape') {
-                setIsCreating(false);
-                setNewFolderName('');
-                setCreatingParentId(null);
-              }
+              if (e.key === 'Escape') closeCreate();
             }}
             placeholder={parentId ? t('subfolder_name') : t('new_folder_name')}
             className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden"
@@ -570,11 +554,7 @@ export function FolderSettings() {
           {t('create')}
         </button>
         <button
-          onClick={() => {
-            setIsCreating(false);
-            setNewFolderName('');
-            setCreatingParentId(null);
-          }}
+          onClick={closeCreate}
           className="px-3 py-1 text-xs bg-muted text-foreground rounded-md hover:bg-accent"
         >
           {t('cancel')}

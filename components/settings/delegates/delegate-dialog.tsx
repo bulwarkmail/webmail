@@ -120,10 +120,6 @@ export function DelegateDialog({
       setLookup({ state: "self" });
       return;
     }
-    if (!client.findPrincipalByEmail) {
-      setLookup({ state: "failed" });
-      return;
-    }
     setLookup({ state: "busy" });
     const found = await client.findPrincipalByEmail(typedAddress);
     if (found.principal && ownIds.includes(found.principal.id)) {

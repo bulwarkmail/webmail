@@ -81,7 +81,7 @@ const pages = {
   offline: (await import('@/components/offline/offline-settings')).OfflineSettings,
   privacy: (await import('../privacy-settings')).PrivacySettings,
   about: (await import('../about-data-settings')).AboutSettings,
-  desktop: (await import('../desktop-app-settings')).DesktopAppSettings,
+  desktop: (await import('../desktop-os-settings')).DesktopOsSettings,
   troubleshooting: (await import('../about-data-settings')).TroubleshootingSettings,
 };
 

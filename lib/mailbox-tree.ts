@@ -275,20 +275,23 @@ export function flattenMailboxTree(nodes: MailboxNode[]): MailboxNode[] {
   return result;
 }
 
+type PathMailbox = Pick<Mailbox, 'id' | 'name' | 'parentId' | 'role'>;
+
 export function getMailboxPath(
-  mailbox: Pick<Mailbox, 'id' | 'name' | 'parentId'>,
-  allMailboxes: Array<Pick<Mailbox, 'id' | 'name' | 'parentId'>>,
+  mailbox: PathMailbox,
+  allMailboxes: PathMailbox[],
   separator = ' › ',
+  nameOf: (mailbox: PathMailbox) => string = (mb) => mb.name,
 ): string {
   const byId = new Map(allMailboxes.map(m => [m.id, m]));
-  const names: string[] = [mailbox.name];
+  const names: string[] = [nameOf(mailbox)];
   const visited = new Set<string>([mailbox.id]);
   let parentId = mailbox.parentId;
   while (parentId && !visited.has(parentId)) {
     visited.add(parentId);
     const parent = byId.get(parentId);
     if (!parent) break;
-    names.unshift(parent.name);
+    names.unshift(nameOf(parent));
     parentId = parent.parentId;
   }
   return names.join(separator);

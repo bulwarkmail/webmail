@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { themeParts, type ThemeLayout } from '@/lib/theme-layout';
 import { useThemeStore } from '@/stores/theme-store';
-import { SettingsSection } from './settings-section';
 import { resolveThemeColors, ThemePreview } from './theme-preview';
 import { cn } from '@/lib/cn';
 import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
@@ -16,11 +15,10 @@ import { toast } from '@/stores/toast-store';
 import { usePolicyStore } from '@/stores/policy-store';
 
 /**
- * The theme gallery. On its own it is a section; `embedded` draws only the
- * grid (with its lock notice) inside the Appearance page's Theme section,
- * right under the light/dark choice.
+ * The theme gallery: the grid (with its lock notice) inside the Appearance
+ * page's Theme section, right under the light/dark choice.
  */
-export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
+export function ThemesSettings() {
   const t = useTranslations('settings.themes');
   const { installedThemes, activeThemeId, activateTheme } = useThemeStore();
   const { isThemeDisabled, getThemePolicy, getForcedThemeId, isThemeForceEnabled } = usePolicyStore();
@@ -122,7 +120,6 @@ export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
                 variants={['light', 'dark']}
                 isDark={isDark}
                 isActive={activeThemeId === null}
-                isBuiltIn
                 isDefault={!themePolicy.defaultThemeId}
                 disabled={Boolean(forcedThemeId)}
                 onActivate={() => handleActivate(null)}
@@ -139,7 +136,6 @@ export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
               css={theme.css}
               isDark={isDark}
               isActive={activeThemeId === theme.id}
-              isBuiltIn={theme.builtIn}
               isDefault={themePolicy.defaultThemeId === theme.id}
               isForceEnabled={isForceEnabled}
               disabled={Boolean(forcedThemeId) && !isForceEnabled}
@@ -167,20 +163,12 @@ export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
     </>
   );
 
-  if (embedded) {
-    return (
-      <div data-search-label={t('title')} className="py-3">
-        <div className="text-sm font-medium text-foreground">{t('title')}</div>
-        <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
-        {grid}
-      </div>
-    );
-  }
-
   return (
-    <SettingsSection title={t('title')} description={t('description')}>
+    <div data-search-label={t('title')} className="py-3">
+      <div className="text-sm font-medium text-foreground">{t('title')}</div>
+      <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
       {grid}
-    </SettingsSection>
+    </div>
   );
 }
 
@@ -194,7 +182,6 @@ interface ThemeCardProps {
   isDark?: boolean;
   isDefaultTheme?: boolean;
   isActive: boolean;
-  isBuiltIn: boolean;
   isDefault?: boolean;
   isForceEnabled?: boolean;
   disabled?: boolean;

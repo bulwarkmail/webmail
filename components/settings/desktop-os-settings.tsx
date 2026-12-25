@@ -108,7 +108,7 @@ export function DesktopOsSettings({ part = "app" }: { part?: "app" | "notificati
   // The Desktop app page (settings reorg 2026-11-05): how the app starts and closes, its
   // windows, its keys from anywhere, and the mail links and files it opens.
   return (
-    <>
+    <div className="space-y-8">
     <SettingsSection id="desktop-app" title={tReorg("start")}>
       <SettingItem label={t("start_at_login_label")} description={t("start_at_login_description")}>
         <ToggleSwitch checked={settings.startAtLogin} onChange={(startAtLogin) => change({ startAtLogin })} />
@@ -167,6 +167,6 @@ export function DesktopOsSettings({ part = "app" }: { part?: "app" | "notificati
         </Button>
       </SettingItem>
     </SettingsSection>
-    </>
+    </div>
   );
 }

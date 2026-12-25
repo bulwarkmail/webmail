@@ -38,7 +38,7 @@ vi.mock('@/components/settings/about-data-settings', async (importOriginal) => (
 const { SettingsApp } = await import('../settings-app');
 const { GeneralSettings } = await import('../general-settings');
 const { PrivacySettings } = await import('../privacy-settings');
-const { DesktopAppSettings } = await import('../desktop-app-settings');
+const { DesktopOsSettings } = await import('../desktop-os-settings');
 const aboutModule = await vi.importActual<typeof import('../about-data-settings')>('../about-data-settings');
 const { AdvancedSettingsProvider } = await import('../settings-section');
 const { useAuthStore } = await import('@/stores/auth-store');
@@ -202,7 +202,7 @@ describe('Desktop app page', () => {
 
   it('has the tray, start at sign-in, shortcut and default mail app rows that General had', async () => {
     installBridge();
-    render(<DesktopAppSettings />);
+    render(<DesktopOsSettings />);
     await settle();
     for (const label of ['desktopOs.close_to_tray_label', 'desktopOs.start_at_login_label', 'desktopOs.show_shortcut_label', 'desktopOs.default_app_label']) {
       expect(screen.getByText(label)).toBeTruthy();

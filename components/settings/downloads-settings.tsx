@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -118,11 +118,7 @@ function TemplateEditor({
               title={t(`tokens.${token}`)}
               onClick={() => {
                 const input = inputRef.current;
-                if (!input) {
-                  onChange(`${value}{${token}}`);
-                  return;
-                }
-                insertTokenAtCursor(input, token, value, onChange);
+                if (input) insertTokenAtCursor(input, token, value, onChange);
               }}
               className="px-2 py-0.5 text-xs font-mono rounded bg-muted hover:bg-accent border border-border text-foreground transition-colors duration-150 cursor-pointer"
             >
@@ -160,46 +156,23 @@ export function DownloadsSettings() {
   const tWording = useTranslations("uxs_wording");
   // A subject in the user's language, with a letter or two the "plain letters" option changes.
   const sampleSubject = tWording("sample_subject");
-  const sampleEmail = useMemo(() => buildSampleEmail(sampleSubject), [sampleSubject]);
-  const sampleAttachment = useMemo(() => ({ name: "Invoice-2026-05.pdf", type: "application/pdf" }), []);
+  const sampleEmail = buildSampleEmail(sampleSubject);
 
-  const transform = useMemo(
-    () => ({
-      spaceReplacement: filenameSpaceReplacement,
-      lowercase: filenameLowercase,
-      stripDiacritics: filenameStripDiacritics,
-      collapseSeparators: filenameCollapseSeparators,
-    }),
-    [filenameSpaceReplacement, filenameLowercase, filenameStripDiacritics, filenameCollapseSeparators],
-  );
+  const transform = {
+    spaceReplacement: filenameSpaceReplacement,
+    lowercase: filenameLowercase,
+    stripDiacritics: filenameStripDiacritics,
+    collapseSeparators: filenameCollapseSeparators,
+  };
+  const emailOptions: EmailFilenameOptions = { ...transform, template: emailDownloadTemplate || DEFAULT_EMAIL_TEMPLATE };
+  const attachmentOptions: EmailFilenameOptions = { ...transform, template: attachmentDownloadTemplate || DEFAULT_ATTACHMENT_TEMPLATE };
+  const bundleOptions: EmailFilenameOptions = { ...transform, template: bundleDownloadTemplate || DEFAULT_BUNDLE_TEMPLATE };
 
-  const emailOptions: EmailFilenameOptions = useMemo(
-    () => ({ ...transform, template: emailDownloadTemplate || DEFAULT_EMAIL_TEMPLATE }),
-    [transform, emailDownloadTemplate],
-  );
-  const attachmentOptions: EmailFilenameOptions = useMemo(
-    () => ({ ...transform, template: attachmentDownloadTemplate || DEFAULT_ATTACHMENT_TEMPLATE }),
-    [transform, attachmentDownloadTemplate],
-  );
-  const bundleOptions: EmailFilenameOptions = useMemo(
-    () => ({ ...transform, template: bundleDownloadTemplate || DEFAULT_BUNDLE_TEMPLATE }),
-    [transform, bundleDownloadTemplate],
-  );
-
-  const emlPreview = useMemo(
-    () => emailExportFilename(sampleEmail, emailOptions),
-    [sampleEmail, emailOptions],
-  );
-  const attachmentPreview = useMemo(
-    () => attachmentDownloadFilename(sampleEmail, sampleAttachment, attachmentOptions),
-    [sampleEmail, sampleAttachment, attachmentOptions],
-  );
-  const bundlePreview = useMemo(
-    // Render with the email's fixed sample date so the preview is stable as the
-    // user types in the template field.
-    () => bundleExportFilename(3, bundleOptions, sampleEmail.receivedAt ?? undefined),
-    [bundleOptions, sampleEmail],
-  );
+  const emlPreview = emailExportFilename(sampleEmail, emailOptions);
+  const attachmentPreview = attachmentDownloadFilename(sampleEmail, { name: "Invoice-2026-05.pdf", type: "application/pdf" }, attachmentOptions);
+  // Render with the email's fixed sample date so the preview is stable as the
+  // user types in the template field.
+  const bundlePreview = bundleExportFilename(3, bundleOptions, sampleEmail.receivedAt ?? undefined);
 
   // With each of its rows hidden by the admin, the section has nothing to show.
   const rowsHidden = [

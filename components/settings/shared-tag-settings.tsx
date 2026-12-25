@@ -337,7 +337,7 @@ export function SharedTagSettings() {
   const accounts = useMemo(
     () => {
       void mailboxes;
-      return client && typeof client.getSharedAccounts === "function"
+      return client
         ? client.getSharedAccounts().filter((account) => !account.isPrimary && account.capabilities.mail && client.getAccountInfo?.(account.id)?.isPersonal === false)
         : [];
     },

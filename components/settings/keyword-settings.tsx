@@ -758,10 +758,6 @@ export function KeywordSettings() {
     });
   };
 
-  const handleVisibilityChange = (id: string, visibility: KeywordVisibility) => {
-    updateKeyword(id, { visibility });
-  };
-
   return (
     <SettingsSection id="tags" title={t("title")} description={t("description")}>
       {!nestingHidden && (
@@ -804,7 +800,7 @@ export function KeywordSettings() {
                 setIsAdding(false);
               }}
               onDelete={() => handleDelete(keyword.id)}
-              onVisibilityChange={(visibility) => handleVisibilityChange(keyword.id, visibility)}
+              onVisibilityChange={(visibility) => updateKeyword(keyword.id, { visibility })}
               dragProps={reorder.rowProps(index)}
               isDragOver={reorder.dragOverIndex === index && reorder.dragIndex !== index}
               isDragging={reorder.dragIndex === index}

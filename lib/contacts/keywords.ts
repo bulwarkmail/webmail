@@ -13,6 +13,15 @@ export function contactKeywordNames(keywords: Keywords): string[] {
   return Object.keys(keywords).filter((name) => keywords[name] && !isBlank(name));
 }
 
+/** Each category on the cards with how many carry it, by name. */
+export function countContactKeywords(contacts: readonly ContactCard[]): [string, number][] {
+  const counts: Record<string, number> = {};
+  for (const contact of contacts) {
+    for (const name of contactKeywordNames(contact.keywords)) counts[name] = (counts[name] || 0) + 1;
+  }
+  return Object.entries(counts).sort(([a], [b]) => a.localeCompare(b));
+}
+
 /**
  * The blank entries of a card's keywords. A save that rebuilds the keyword map
  * from the form adds these back, so editing a card doesn't change what the
