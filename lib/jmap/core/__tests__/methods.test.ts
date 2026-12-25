@@ -5,6 +5,7 @@ import { answerFor, assertQuerySucceeded, assertSetSucceeded, expectResult, meth
 import { isJmapSetError, jmapErrorType } from '../errors';
 import { changesOf, getObjects, queryObjects, setObjects } from '../methods';
 import type { JmapResponse } from '../protocol';
+import { createSieveScript, getSieveScripts } from '../sieve';
 import { emailSubmissionChanges, getEmailSubmissions } from '../submission';
 import { answering, fakeTransport } from './fake-transport';
 
@@ -186,5 +187,21 @@ describe('EmailSubmission calls', () => {
     await expect(emailSubmissionChanges(transport, 'a1', 'n', { onError: 'fail', what: 'EmailSubmission/changes' }))
       .rejects.toThrow('EmailSubmission/changes failed: No');
     expect(sent[0].methodCalls).toEqual([['EmailSubmission/changes', { accountId: 'a1', sinceState: 'n' }, '0']]);
+  });
+});
+
+describe('Sieve scripts', () => {
+  it('finds a new script although the list was read while its text was uploaded', async () => {
+    let list = [{ id: 'old', name: 'old', blobId: 'b0', isActive: true }];
+    const { transport } = fakeTransport((calls) => calls.map(([method, , id]) => {
+      if (method === 'SieveScript/get') return [method, { list }, id];
+      list = [...list, { id: 'new', name: 'filters', blobId: 'b1', isActive: false }];
+      return [method, { created: { 'new-script': { id: 'new' } } }, id];
+    }));
+    transport.upload = async () => {
+      await getSieveScripts(transport);
+      return new Response(JSON.stringify({ blobId: 'b1' }));
+    };
+    await expect(createSieveScript(transport, 'filters', 'keep;')).resolves.toMatchObject({ id: 'new' });
   });
 });
