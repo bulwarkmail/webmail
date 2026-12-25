@@ -426,6 +426,14 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return fail("read setup.json", err, "Fix or remove /etc/bulwark/setup.json and run setup again.")
 	}
 	r.rec = rec
+	// An uninstall that left its firewall changes in setup.json has undone
+	// them. ufw is the admin's since then, and a later uninstall leaves it alone.
+	if r.prevInstall != nil && (rec.UFWEnabled || len(rec.Firewall) > 0) && uninstalled(r.p) {
+		r.rec.Firewall, r.rec.UFWEnabled = nil, false
+		if err := r.rec.Save(r.setupRecordPath()); err != nil {
+			return fail("write setup.json", err, rerun)
+		}
+	}
 	st, err := state.Open(r.p.StateFile())
 	if err != nil {
 		return fail("read state.json", err, "Fix or remove /var/lib/bulwark/state.json and run setup again.")
@@ -449,6 +457,23 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return nil
 	}
 	return r.findCompose(ctx)
+}
+
+// uninstalled reports whether uninstall ran after the last setup: it leaves
+// nothing in /var/lib/bulwark but the backups. A missing state.json alone does
+// not say so, because a setup that stopped before the first webmail ran has
+// none either, and its firewall changes still have to be undone.
+func uninstalled(p layout.Paths) bool {
+	ents, err := os.ReadDir(p.LibDir())
+	if err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	for _, e := range ents {
+		if filepath.Join(p.LibDir(), e.Name()) != p.BackupsDir() {
+			return false
+		}
+	}
+	return true
 }
 
 func describeInstall(in *layout.Install) string {

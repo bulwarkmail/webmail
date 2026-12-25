@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -172,4 +173,42 @@ func TestPurgeLeavesOtherContainers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Released versions left the firewall in setup.json when they uninstalled.
+// What ufw does by the time setup runs again is the admin's.
+func TestSetupForgetsTheFirewallOfAnUninstalledInstall(t *testing.T) {
+	rec := SetupRecord{JMAPURL: "https://j.example.com", Firewall: []string{"22/tcp", "80/tcp"}, UFWEnabled: true}
+	load := func(t *testing.T, u uninstallRig) SetupRecord {
+		t.Helper()
+		r := &run{env: Env{Version: "1.24.0"}, o: &out{w: io.Discard}, p: u.p}
+		if err := r.loadPrevious(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := LoadSetupRecord(u.record())
+		if err != nil || !reflect.DeepEqual(saved, r.rec) {
+			t.Fatalf("setup.json has %+v, setup goes on with %+v, %v", saved, r.rec, err)
+		}
+		return saved
+	}
+	t.Run("uninstalled", func(t *testing.T) {
+		u := newUninstallRig(t, singleInstall(), rec)
+		if err := os.MkdirAll(u.p.BackupsDir(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if got := load(t, u); got.UFWEnabled || len(got.Firewall) != 0 || got.JMAPURL != rec.JMAPURL {
+			t.Fatalf("%+v", got)
+		}
+	})
+	// The first webmail did not start, or state.json got lost: the rules are
+	// still setup's to undo.
+	t.Run("without state.json only", func(t *testing.T) {
+		u := newUninstallRig(t, singleInstall(), rec)
+		if err := os.MkdirAll(u.p.ControlDir(), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got := load(t, u); !got.UFWEnabled || len(got.Firewall) != 2 {
+			t.Fatalf("%+v", got)
+		}
+	})
 }
