@@ -13,7 +13,7 @@ import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 // ─── Heavy component mocks (mirrors composer-reply-signature.test.tsx) ─
 
 // What the stand-in for the TipTap editor holds (editorShowing).
-const editorState = vi.hoisted(() => ({ html: '' }));
+const editorState = vi.hoisted(() => ({ html: '', type: (html: string) => { void html; } }));
 // A plugin that rewrites signatures (onSignatureRender), off unless a test turns it on.
 const signaturePlugin = vi.hoisted(() => ({ on: false }));
 // Send plugins: a footer added by onTransformOutgoingEmail, and a crypto
@@ -22,7 +22,16 @@ const sendPlugins = vi.hoisted(() => ({
   footer: false,
   takeOver: null as null | ((request: { htmlBody: string; textBody: string }) => void),
 }));
-vi.mock('@/components/email/rich-text-editor', async () => (await import('./helpers/composer-mocks')).editorShowing(editorState));
+vi.mock('@/components/email/rich-text-editor', async () => {
+  const { RichTextEditor } = (await import('./helpers/composer-mocks')).editorShowing(editorState);
+  return {
+    RichTextEditor: (props: Parameters<typeof RichTextEditor>[0]) => {
+      // The user's own typing.
+      editorState.type = props.onChange;
+      return RichTextEditor(props);
+    },
+  };
+});
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: () => null }));
@@ -176,31 +185,42 @@ async function send(onSend: ReturnType<typeof vi.fn>) {
   return onSend.mock.calls[0][0] as { body: string; htmlBody?: string };
 }
 
-describe('a signature the user deleted', () => {
+describe('a signature the user edited or deleted', () => {
+  const SIGNED = '<p>Hello</p><p data-signature-block="separator">-- </p><div data-signature-block-node><b>Alice</b></div><p data-signature-block="end"></p>';
+  const activate = (activeAccountId: string | null) => (useAuthStore as unknown as { setState: (patch: object) => void }).setState({ activeAccountId });
   afterEach(() => {
     multi.current = { enabled: false, groups: [], allIdentities: [] };
-    (useAuthStore as unknown as { setState: (patch: object) => void }).setState({ activeAccountId: null });
+    activate(null);
   });
 
-  it.each([null, 'login-a::id-me'])('stays deleted while other logins come and go (From %s)', async (selectedIdentityId) => {
+  it.each([
+    ['deleted', 'untouched', null, '<p>Hello</p>'],
+    ['deleted', 'chosen', 'login-a::id-me', '<p>Hello</p>'],
+    ['edited', 'untouched', null, SIGNED.replace('Alice', 'Alice, back on Monday')],
+    ['edited', 'chosen', 'login-a::id-me', SIGNED.replace('Alice', 'Alice, back on Monday')],
+  ])('stays %s while logins change, with From %s', async (_what, _from, selectedIdentityId, typed) => {
     setOrgPolicy({ signature: null });
     const own = { localAccountId: 'login-a', accountLabel: 'A', identities: [{ id: 'login-a::id-me', email: 'me@example.com', name: 'Me', htmlSignature: '<b>Alice</b>', textSignature: 'Alice' }] };
     const other = { localAccountId: 'login-b', accountLabel: 'B', identities: [{ id: 'login-b::id-b', email: 'b@example.net', name: 'B', htmlSignature: '', textSignature: '' }] };
-    const show = (...groups: Array<typeof own>) => { multi.current = { enabled: groups.length > 0, groups, allIdentities: groups.flatMap((group) => group.identities) }; };
-    const activate = (activeAccountId: string) => (useAuthStore as unknown as { setState: (patch: object) => void }).setState({ activeAccountId });
-    const composer = () => <EmailComposer initialData={{ ...DRAFT, body: '<p>No signature, please</p>', selectedIdentityId, draftId: null }} />;
+    const composer = () => <EmailComposer initialData={{ ...DRAFT, body: '<p>Hello</p>', selectedIdentityId, draftId: null }} />;
     activate('login-a');
-    show(own, other);
     const { rerender } = render(composer());
-    // Switched to B, whose list comes first; A's is read again; B signs out.
-    for (const groups of [[other], [other, own], []]) {
+    expect(editorState.html).toBe(SIGNED);
+    act(() => editorState.type(typed));
+    expect(editorState.html).toBe(typed);
+
+    for (const [active, groups] of [
+      ['login-a', [own, other]], // B connects.
+      ['login-b', [other]], // Switched to B, A's addresses are read again.
+      ['login-b', [other, own]],
+      ['login-a', []], // B signs out.
+    ] as const) {
       await act(async () => {
-        if (groups.length > 0) activate('login-b');
-        show(...groups);
+        activate(active);
+        multi.current = { enabled: groups.length > 0, groups: [...groups], allIdentities: groups.flatMap((group) => group.identities) };
         rerender(composer());
       });
-      expect(editorState.html).toContain('No signature, please');
-      expect(editorState.html).not.toContain('Alice');
+      expect(editorState.html).toBe(typed);
     }
   });
 });
