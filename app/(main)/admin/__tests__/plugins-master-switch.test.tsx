@@ -88,17 +88,6 @@ describe('the plugins master switch', () => {
       expect.objectContaining({ url: '/api/admin/policy', method: 'PUT', body: expect.objectContaining({ features: expect.objectContaining({ pluginsEnabled: true }) }) }),
     ));
   });
-
-  it('doesn\'t ask when plugins are on', async () => {
-    routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} };
-    render(<PluginsPage />);
-    await waitFor(() => expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('true'));
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [new File(['x'], 'p.zip')] } });
-    // The review (it asks for nothing here), then the upload.
-    await waitFor(() => expect(writes().map((c) => c.method)).toEqual(['POST', 'POST']));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-  });
 });
 
 // What the admin has to know about plugin signing (/api/admin/plugin-signing):

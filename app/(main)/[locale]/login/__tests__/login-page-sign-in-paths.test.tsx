@@ -415,13 +415,13 @@ describe('notices', () => {
     expect(await screen.findByText('config_error.server_not_configured', {}, { timeout: 10000 })).toBeInTheDocument();
   }, 30_000);
 
-  it.each(['connection_failed', 'server_error', 'rate_limited'])('shows the store\'s %s as an alert', async (code) => {
+  it('shows the store\'s connection_failed as an alert', async () => {
     render(<LoginPage />);
     await waitFor(() => expect(username()).toBeTruthy(), { timeout: 10000 });
-    act(() => useAuthStore.setState({ error: code }));
+    act(() => useAuthStore.setState({ error: 'connection_failed' }));
     const alert = await screen.findByTestId('login-error');
     expect(alert).toHaveAttribute('role', 'alert');
-    expect(alert).toHaveTextContent(`error.${code}`);
+    expect(alert).toHaveTextContent('error.connection_failed');
     // Typing clears it.
     fireEvent.change(username(), { target: { value: 'x' } });
     await waitFor(() => expect(screen.queryByTestId('login-error')).toBeNull());

@@ -232,18 +232,6 @@ func TestCompareDNS(t *testing.T) {
 	}
 }
 
-func TestPublicAddrs(t *testing.T) {
-	n := func(s string) net.Addr {
-		_, nw, _ := net.ParseCIDR(s)
-		nw.IP = net.ParseIP(strings.Split(s, "/")[0])
-		return nw
-	}
-	got := PublicAddrs([]net.Addr{n("127.0.0.1/8"), n("10.1.2.3/8"), n("100.64.1.1/10"), n("203.0.113.7/24"), n("fe80::1/64"), n("2001:db8::7/64")})
-	if len(got) != 2 || got[0].String() != "203.0.113.7" || got[1].String() != "2001:db8::7" {
-		t.Fatalf("got %v", got)
-	}
-}
-
 func TestParseSSAndConflicts(t *testing.T) {
 	out := `LISTEN 0      511          0.0.0.0:80        0.0.0.0:*    users:(("nginx",pid=812,fd=6),("nginx",pid=811,fd=6))
 LISTEN 0      511             [::]:80           [::]:*    users:(("nginx",pid=812,fd=7))

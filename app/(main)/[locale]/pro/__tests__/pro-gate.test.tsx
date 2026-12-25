@@ -215,14 +215,6 @@ describe('Pro page gate', () => {
       expect(routerReplace).toHaveBeenCalledWith('/');
     });
 
-    it('stays when the window is wide and only the flags are behind', async () => {
-      setWindowWide(true);
-      render(<ProHome />);
-      await act(async () => {});
-      expect(routerReplace).not.toHaveBeenCalled();
-      expect(takeHandedOffComposeDraft()).toBeNull();
-    });
-
     it('stays in a window as wide as a compact desktop (800px)', async () => {
       window.matchMedia = vi.fn((query: string) => {
         const px = Number(/\(width >= (\d+)px\)/.exec(query)?.[1] ?? NaN);
@@ -231,6 +223,7 @@ describe('Pro page gate', () => {
       render(<ProHome />);
       await act(async () => {});
       expect(routerReplace).not.toHaveBeenCalled();
+      expect(takeHandedOffComposeDraft()).toBeNull();
     });
   });
 

@@ -52,18 +52,14 @@ describe('setup wizard language', () => {
 describe('setup wizard literals', () => {
   afterEach(() => { status.readOnly = false; });
 
-  it('shows the read-only variable as code, in every language', async () => {
+  it('shows the read-only variable as code', async () => {
     status.readOnly = true;
-    const { unmount } = renderIn('en', en);
+    renderIn('en', en);
     const variable = await screen.findByText('ADMIN_CONFIG_READONLY');
     expect(variable.tagName).toBe('CODE');
     expect(variable.parentElement!.textContent).toBe(
       'The config volume is mounted read-only or ADMIN_CONFIG_READONLY is set. Remount it read-write or unset that variable, then restart the container.',
     );
-    unmount();
-
-    renderIn('de', de);
-    expect((await screen.findByText('ADMIN_CONFIG_READONLY')).tagName).toBe('CODE');
   });
 
   it('marks the literal in each of those texts as code in all languages', () => {

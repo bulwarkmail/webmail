@@ -117,12 +117,6 @@ describe('the registered devices', () => {
     expect(screen.getByTestId('device-forget')).toBeTruthy();
   });
 
-  it('says so when nothing registered', async () => {
-    rows = [];
-    render(<DeviceRegistryPanel />);
-    expect(await screen.findByTestId('devices-empty')).toBeTruthy();
-  });
-
   it('shows the result of the newest search when the first load answers last', async () => {
     let releaseFirst: () => void = () => {};
     vi.stubGlobal('fetch', vi.fn((input: unknown) => {

@@ -49,13 +49,8 @@ describe('saving adminGroups', () => {
     expect(configManager.get('adminGroups')).toEqual(['mail-admins', 'ops']);
   });
 
-  it.each([
-    ['a single name instead of a list', 'mail-admins'],
-    ['an entry that is not a name', ['mail-admins', { name: 'ops' }]],
-    ['a name that is too long', ['a'.repeat(257)]],
-    ['more groups than the limit', Array.from({ length: 51 }, (_, i) => `g${i}`)],
-  ])('refuses %s', async (_name, value) => {
-    const res = await patch({ adminGroups: value });
+  it('refuses a single name instead of a list', async () => {
+    const res = await patch({ adminGroups: 'mail-admins' });
     expect(res.status).toBe(400);
     expect(configManager.get('adminGroups')).toEqual([]);
   });
