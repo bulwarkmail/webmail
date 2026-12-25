@@ -85,6 +85,7 @@ function showSettings(stored: FilterRule) {
     isOpaque: false,
     activeScriptId: 'script-1',
     selectedAccountId: 'primary',
+    loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
     sieveCapabilities: CAPABILITIES,
     selectAccount: vi.fn(async () => {}),
   });
@@ -237,5 +238,17 @@ describe('a script from the raw editor the server refuses', () => {
     expect(screen.getByDisplayValue('broken {')).toBeInTheDocument();
     expect(useFilterStore.getState()).toMatchObject({ isOpaque: false, rawScript: '# stored', error: null });
     expect(screen.getByText('ZRTEST')).toBeInTheDocument();
+  });
+});
+
+describe('a rule saved while the filters are not read', () => {
+  it('stays in the dialog, and the server keeps its script', async () => {
+    const dialog = openSettings(rule({ id: 'a', name: 'ZRTEST' }));
+    act(() => useFilterStore.setState({ loadedFrom: null, error: 'offline' }));
+    fireEvent.click(dialog.getByText('save'));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'fetch_error'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(updateSieveScript).not.toHaveBeenCalled();
   });
 });

@@ -87,6 +87,7 @@ function showSettings(rules: FilterRule[] = [], extra: Record<string, unknown> =
     isOpaque: false,
     activeScriptId: 'script-1',
     selectedAccountId: 'primary',
+    loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
     sieveCapabilities: CAPABILITIES,
     selectAccount: vi.fn(async () => {}),
     ...extra,

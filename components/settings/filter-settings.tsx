@@ -16,7 +16,7 @@ import { usePeriodStatus } from "@/hooks/use-period-status";
 import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";
 import { previewRule } from "@/lib/filters/rule-preview";
 import { SieveEditorModal } from "@/components/filters/sieve-editor-modal";
-import { useFilterStore, watchFilters } from "@/stores/filter-store";
+import { assertFiltersLoaded, useFilterStore, watchFilters } from "@/stores/filter-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -31,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
 import { useVacationStore } from "@/stores/vacation-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
+import { FiltersNotLoadedError } from "@/lib/filters/account-filters";
 import { runRuleOnScope, type ApplyScope } from "@/lib/filters/rule-scope";
 import { resolveMailboxRuleTarget } from "@/lib/filters/quick-rule-target";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -321,6 +322,15 @@ export function FilterSettings() {
     }
   }, [client, isSupported, managedAccountId, selectAccount]);
 
+  const reportSaveFailed = useCallback(
+    (error: unknown) => {
+      const title = tNotifications("filters_save_failed");
+      if (error instanceof FiltersNotLoadedError) toast.error(title, t(error.stillReading ? "loading" : "fetch_error"));
+      else toast.error(title);
+    },
+    [t, tNotifications]
+  );
+
   const handleToggle = useCallback(
     async (ruleId: string) => {
       const isOnScreen = watchFilters();
@@ -328,13 +338,13 @@ export function FilterSettings() {
       if (client) {
         try {
           await saveFilters(client);
-        } catch {
+        } catch (error) {
           if (isOnScreen()) toggleRule(ruleId);
-          toast.error(tNotifications("filters_save_failed"));
+          reportSaveFailed(error);
         }
       }
     },
-    [client, toggleRule, saveFilters, tNotifications]
+    [client, toggleRule, saveFilters, reportSaveFailed]
   );
 
   // A rule can be put back as it was, so it goes at once with an Undo (R3).
@@ -356,9 +366,9 @@ export function FilterSettings() {
       };
       try {
         await saveFilters(client);
-      } catch {
+      } catch (error) {
         putBack();
-        toast.error(tNotifications("filters_save_failed"));
+        reportSaveFailed(error);
         return;
       }
       toast.success(tNotifications("filters_deleted"), {
@@ -372,15 +382,15 @@ export function FilterSettings() {
             }
             if (useFilterStore.getState().rules.some((r) => r.id === ruleId)) return;
             putBack();
-            saveFilters(client).catch(() => {
+            saveFilters(client).catch((error: unknown) => {
               if (isOnScreen()) useFilterStore.setState((s) => ({ rules: s.rules.filter((r) => r.id !== ruleId) }));
-              toast.error(tNotifications("filters_save_failed"));
+              reportSaveFailed(error);
             });
           },
         },
       });
     },
-    [client, deleteRule, saveFilters, tNotifications]
+    [client, deleteRule, saveFilters, reportSaveFailed, tNotifications]
   );
 
   // Sections a plugin added to the script run on the user's mail like any
@@ -407,9 +417,9 @@ export function FilterSettings() {
       removePluginSection(id);
       try {
         await saveFilters(client);
-      } catch {
+      } catch (error) {
         if (isOnScreen()) useFilterStore.setState({ pluginSections: before });
-        toast.error(tNotifications("filters_save_failed"));
+        reportSaveFailed(error);
         return;
       }
       toast.success(tSafety("section_removed", { id }), {
@@ -423,15 +433,15 @@ export function FilterSettings() {
             const current = useFilterStore.getState().pluginSections;
             if (current.some((s) => s.id === id)) return;
             useFilterStore.setState({ pluginSections: [...current, section] });
-            saveFilters(client).catch(() => {
+            saveFilters(client).catch((error: unknown) => {
               if (isOnScreen()) useFilterStore.setState({ pluginSections: current });
-              toast.error(tNotifications("filters_save_failed"));
+              reportSaveFailed(error);
             });
           },
         },
       });
     },
-    [client, removePluginSection, saveFilters, tNotifications, tSafety]
+    [client, removePluginSection, saveFilters, reportSaveFailed, tNotifications, tSafety]
   );
 
   // A rule only sees new mail. Its dialog offers to sort what is already in
@@ -448,6 +458,15 @@ export function FilterSettings() {
 
   const handleSaveRule = useCallback(
     async (rule: FilterRule, options?: { applyTo: ApplyScope }) => {
+      if (client) {
+        // Nothing can be saved right now: the dialog stays open with what was typed.
+        try {
+          assertFiltersLoaded(client);
+        } catch (error) {
+          reportSaveFailed(error);
+          return;
+        }
+      }
       const previousRules = [...rules];
       const isOnScreen = watchFilters();
       if (editingRule) {
@@ -461,9 +480,9 @@ export function FilterSettings() {
       if (client) {
         try {
           await saveFilters(client);
-        } catch {
+        } catch (error) {
           if (isOnScreen()) useFilterStore.setState({ rules: previousRules });
-          toast.error(tNotifications("filters_save_failed"));
+          reportSaveFailed(error);
           return;
         }
         // The box in the dialog: run the saved rule over the Inbox now.
@@ -476,7 +495,7 @@ export function FilterSettings() {
         }
       }
     },
-    [editingRule, updateRule, addRule, rules, client, saveFilters, tNotifications, inboxOffer, t]
+    [editingRule, updateRule, addRule, rules, client, saveFilters, reportSaveFailed, tNotifications, inboxOffer, t]
   );
 
   const handleSaveSieve = useCallback(
@@ -490,14 +509,14 @@ export function FilterSettings() {
           await saveFilters(client);
           toast.success(tNotifications("filters_saved"));
           setShowSieveEditor(false);
-        } catch {
+        } catch (error) {
           // Nothing changed on the server. The editor keeps what was typed.
           if (isOnScreen()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore });
-          toast.error(tNotifications("filters_save_failed"));
+          reportSaveFailed(error);
         }
       }
     },
-    [client, setRawScript, saveFilters, tNotifications]
+    [client, setRawScript, saveFilters, reportSaveFailed, tNotifications]
   );
 
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
@@ -517,12 +536,12 @@ export function FilterSettings() {
       try {
         await saveFilters(client);
         toast.success(tNotifications("filters_saved"));
-      } catch {
+      } catch (error) {
         if (isOnScreen()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore, externalRequires });
-        toast.error(tNotifications("filters_save_failed"));
+        reportSaveFailed(error);
       }
     }
-  }, [confirm, t, resetToVisualBuilder, client, saveFilters, tNotifications]);
+  }, [confirm, t, resetToVisualBuilder, client, saveFilters, reportSaveFailed, tNotifications]);
 
   const handleValidate = useCallback(
     async (content: string) => {
@@ -542,13 +561,13 @@ export function FilterSettings() {
       if (client) {
         try {
           await saveFilters(client);
-        } catch {
+        } catch (error) {
           if (isOnScreen()) reorderRules(previousOrder);
-          toast.error(tNotifications("filters_save_failed"));
+          reportSaveFailed(error);
         }
       }
     },
-    [rules, reorderRules, client, saveFilters, tNotifications]
+    [rules, reorderRules, client, saveFilters, reportSaveFailed]
   );
   const reorder = useListReorder(rules.length, useCallback((from: number, to: number) => void moveRule(from, to), [moveRule]));
 

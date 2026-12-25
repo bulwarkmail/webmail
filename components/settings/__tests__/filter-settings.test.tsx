@@ -61,6 +61,7 @@ describe('the filters page while things happen in the background', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       sieveCapabilities: CAPABILITIES,
       selectAccount: vi.fn(async () => {}),
     });
@@ -159,6 +160,7 @@ describe('the redirect limit on the filters page', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       sieveCapabilities: CAPABILITIES,
       selectAccount: vi.fn(async () => {}),
     });
@@ -310,6 +312,7 @@ describe('plugin sections in the filters script', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       selectAccount: vi.fn(async () => {}),
       saveFilters: vi.fn(async () => { saved.push(useFilterStore.getState().pluginSections); }),
     });
@@ -373,6 +376,7 @@ describe('server rules in the filters script', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       selectAccount: vi.fn(async () => {}),
     });
     render(<FilterSettings />);
@@ -416,7 +420,8 @@ describe('a rule saved without a name', () => {
       useFilterStore.setState({
         rules: [rule('auto', 'condition_fields.from news@acme.example → Star message'), rule('named', 'Acme news')],
         isSupported: true, isLoading: false, isOpaque: false, activeScriptId: 'script-1',
-        selectedAccountId: 'primary', selectAccount: vi.fn(async () => {}),
+        selectedAccountId: 'primary',
+        loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, selectAccount: vi.fn(async () => {}),
       });
       render(<FilterSettings />);
       const [auto, named] = screen.getAllByTestId('filter-rule');

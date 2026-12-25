@@ -5,6 +5,7 @@ import type { Mailbox } from '../jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useFilterStore } from '@/stores/filter-store';
+import { filterHooks, removeAllPluginHooks } from '../plugin-hooks';
 import { generateScript } from '../sieve/generator';
 import { parseScript } from '../sieve/parser';
 
@@ -134,5 +135,70 @@ describe('api.filters', () => {
     const { undoToken } = await call(ASSISTANT, 'filters.create', RULE) as { undoToken: string };
     await expect(call(makePlugin('other', ['filters:write']), 'filters.undo', undoToken)).rejects.toThrow(/can't be undone/);
     expect(parseScript(srv.state.content).rules).toHaveLength(1);
+  });
+});
+
+describe('api.sieve.regenerate', () => {
+  const SECTION = '# BEGIN tabs (managed by Tabs)\nkeep;\n# END tabs';
+  const TABS = makePlugin('tabs', ['filters:read', 'filters:write']);
+  const regenerate = () => call(TABS, 'sieve.regenerate');
+  const own = generateScript([{
+    id: 'a', name: 'Invoices', enabled: true, matchType: 'all', stopProcessing: false,
+    conditions: [{ field: 'subject', comparator: 'contains', value: 'invoice' }],
+    actions: [{ type: 'star' }],
+  }]);
+
+  beforeEach(() => {
+    useFilterStore.getState().clearState();
+    srv = server(own);
+    useAuthStore.setState({ client: srv.client });
+    filterHooks.onSieveScriptGenerate.register('tabs', (script: string) => `${script.trimEnd()}\n\n${SECTION}\n`);
+  });
+  afterEach(() => {
+    removeAllPluginHooks('tabs');
+    useFilterStore.getState().clearState();
+  });
+
+  it('writes nothing when the filters cannot be read, says so, and works at the next try', async () => {
+    vi.mocked(srv.client.getSieveScriptContent).mockRejectedValueOnce(new Error('Failed to download script: 503'));
+    await expect(regenerate()).rejects.toThrow(/could not be read.*nothing was changed/);
+    expect(srv.state.content).toBe(own);
+
+    await regenerate();
+    expect(srv.state.content).toContain('# Rule: Invoices');
+    expect(srv.state.content).toContain(SECTION);
+  });
+
+  it('keeps the rules when Settings reads the filters at the same time', async () => {
+    let letGo = () => {};
+    vi.mocked(srv.client.getSieveScriptContent).mockImplementationOnce(() => new Promise((resolve) => { letGo = () => resolve(own); }));
+    const running = regenerate();
+    await vi.waitFor(() => expect(srv.client.getSieveScriptContent).toHaveBeenCalledTimes(1));
+    // The page opens: its read overtakes the one before and is not done yet.
+    let finishPage = () => {};
+    vi.mocked(srv.client.getSieveScriptContent).mockImplementationOnce(() => new Promise((resolve) => { finishPage = () => resolve(own); }));
+    const page = useFilterStore.getState().selectAccount(srv.client, 'acc1');
+    letGo();
+    await running;
+    finishPage();
+    await page;
+
+    expect(srv.state.content).toContain('# Rule: Invoices');
+    expect(srv.state.content).toContain(SECTION);
+  });
+
+  it('writes a first script on an account that has none', async () => {
+    vi.mocked(srv.client.getSieveScripts).mockResolvedValue([]);
+    vi.mocked(srv.client.createSieveScript).mockResolvedValue({ id: 's1', name: 'filters', blobId: 'b1', isActive: true });
+    await regenerate();
+    expect(srv.client.createSieveScript).toHaveBeenCalledWith('filters', expect.stringContaining(SECTION), true, 'acc1');
+  });
+
+  it('keeps every line of a script with rules written above Bulwark\'s', async () => {
+    const mixed = `require ["copy"];\n\nredirect :copy "archive@corp.example";\n\n${own}`;
+    srv.state.content = mixed;
+    await regenerate();
+    expect(srv.state.content).toContain(mixed.trimEnd());
+    expect(srv.state.content).toContain(SECTION);
   });
 });

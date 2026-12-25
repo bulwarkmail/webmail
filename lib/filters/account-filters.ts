@@ -64,6 +64,24 @@ export class FiltersSaveVetoedError extends Error {
 }
 
 /**
+ * The filters to save were never read from the server, or not to the end:
+ * writing them would replace the script there with what is missing here.
+ * Nothing was written.
+ */
+export class FiltersNotLoadedError extends Error {
+  /** A read is running; the save can be tried again once it is done. */
+  readonly stillReading: boolean;
+  constructor(options: { stillReading?: boolean; cause?: unknown } = {}) {
+    super(options.stillReading
+      ? 'The filters are still being read from the server, so nothing was changed. Try again in a moment.'
+      : 'The filters could not be read from the server, so nothing was changed. Try again later.',
+    { cause: options.cause });
+    this.name = 'FiltersNotLoadedError';
+    this.stillReading = options.stillReading ?? false;
+  }
+}
+
+/**
  * A filter rule as plugins see it. Only what the rule matches and does: the
  * raw Sieve block of a rule written elsewhere is left out, since it can hold
  * anything a hand-edited script holds.
@@ -276,6 +294,22 @@ export async function writeFiltersScript(
   void filterHooks.onFiltersSave.emit({ accountId });
   void filterHooks.onSieveScriptChange.emit({ accountId, script: transformed });
   return { scriptId: id, content: transformed };
+}
+
+/**
+ * Write the account's filters again as the server has them now, so that
+ * running plugins put their current sections in. A hand-edited script keeps
+ * its text. Throws FiltersNotLoadedError, with nothing written, when the
+ * filters cannot be read.
+ */
+export async function regenerateAccountFilters(client: IJMAPClient, accountId: string): Promise<void> {
+  const filters = await readAccountFilters(client, accountId).catch((cause: unknown) => {
+    throw new FiltersNotLoadedError({ cause });
+  });
+  const { rules, isOpaque } = filters.parsed;
+  await assertFiltersSaveAllowed(rules);
+  const content = isOpaque ? filters.content : renderFiltersScript(rules, filters);
+  await writeFiltersScript(client, accountId, content, filters.script?.id ?? null);
 }
 
 /** What a write replaced, so it can be put back exactly. */

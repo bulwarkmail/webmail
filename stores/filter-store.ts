@@ -10,7 +10,7 @@ import {
   supportsSpamGuard, VACATION_SCRIPT_NAME,
 } from '@/lib/sieve/generator';
 import {
-  OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff, filterRuleToView, isVacationAudienceIdle,
+  FiltersNotLoadedError, OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff, filterRuleToView, isVacationAudienceIdle,
   readAccountFilters, renderFiltersScript, supportsInclude, vacationScriptToInclude, writeFiltersScript,
 } from '@/lib/filters/account-filters';
 import { countKeywordUses, renameKeywordInRules } from '@/lib/sieve/keyword-rename';
@@ -75,6 +75,12 @@ interface FilterStore {
   /** Plugin sections the script had (lib/sieve/plugin-sections); carried through every save. */
   pluginSections: PluginSection[];
   selectedAccountId: string | null;
+  /**
+   * Whose filters the store holds, read to the end; null before the first
+   * read, while one is running and after one that failed. Only then can they
+   * be saved (see assertFiltersLoaded).
+   */
+  loadedFrom: { client: IJMAPClient; accountId: string } | null;
 
   setSupported: (supported: boolean) => void;
   fetchFilters: (client: IJMAPClient, accountId?: string, options?: { background?: boolean }) => Promise<void>;
@@ -118,6 +124,17 @@ export function watchFilters(): () => boolean {
     // An account not named yet is the login's own, which the first load names.
     return turn === loginTurn && (account === null || now === null || now === account);
   };
+}
+
+/**
+ * Throws FiltersNotLoadedError unless the store holds the filters of its
+ * account as read through this client. A save replaces the whole script, so
+ * from anything else it would delete what was not read.
+ */
+export function assertFiltersLoaded(client: IJMAPClient): void {
+  const { loadedFrom, selectedAccountId, isLoading } = useFilterStore.getState();
+  if (loadedFrom?.client === client && loadedFrom.accountId === selectedAccountId) return;
+  throw new FiltersNotLoadedError({ stillReading: isLoading });
 }
 
 /** What the filter view holds for a parsed script, on load and after a raw save. */
@@ -170,13 +187,14 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   serverRules: '',
   pluginSections: [],
   selectedAccountId: null,
+  loadedFrom: null,
 
   setSupported: (supported) => set({ isSupported: supported }),
 
   fetchFilters: async (client, accountId, options) => {
     const generation = ++fetchGeneration;
     const stale = () => generation !== fetchGeneration;
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, loadedFrom: null });
     try {
       const resolvedId =
         accountId || get().selectedAccountId || client.getSieveAccountId();
@@ -207,6 +225,9 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           activeScriptId: null,
           rawScript: '',
           isOpaque: false,
+          loadedFrom: { client, accountId: resolvedId },
+          vacationSettings: null,
+          externalRequires: [],
           includeVacation: vacationActive,
           vacationScriptName: vacationScriptToInclude(allScripts),
           vacationForward: null,
@@ -232,6 +253,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       emitFiltersLoaded(result.isOpaque ? [] : result.rules);
       set({
         isLoading: false,
+        loadedFrom: { client, accountId: resolvedId },
         vacationScriptName: vacationScriptToInclude(allScripts, result),
         ...stateFromScript(result, vacationActive),
         vacationAudienceIdle: audienceIdle,
@@ -251,6 +273,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     // before the re-fetch populates the new account's data.
     set({
       selectedAccountId: accountId,
+      loadedFrom: null,
       rules: [],
       rawScript: '',
       activeScriptId: null,
@@ -269,6 +292,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   },
 
   saveFilters: async (client) => {
+    assertFiltersLoaded(client);
+    const generation = fetchGeneration;
     set({ isSaving: true, error: null });
     const turn = loginTurn;
     const isOnScreen = watchFilters();
@@ -323,6 +348,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
         setHere({ isSaving: false, rawScript: written.content, pluginSections });
       }
       debug.log('filters', 'Filters saved successfully');
+      // A read that began during the save may have brought the script from before it.
+      if (generation !== fetchGeneration && isOnScreen()) void get().fetchFilters(client);
     } catch (error) {
       debug.error('Failed to save filters:', error);
       // Not `error`: that one says the filters could not be loaded. The caller
@@ -375,6 +402,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
     // Ids repeat between logins: the view may be another one's by the time this is written.
     const isOnScreen = watchFilters();
+    const generation = fetchGeneration;
     const { rules, changed } = renameKeywordInRules(filters.parsed.rules, oldId, newId);
     if (changed === 0) return { changed: 0, unhandled: countKeywordUses(filters.content, oldId) };
 
@@ -388,7 +416,11 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     debug.log('filters', 'Renamed tag in', changed, 'filter action(s)');
 
     const state = get();
-    if (isOnScreen() && state.selectedAccountId === accountId && !state.isOpaque) {
+    if (!isOnScreen() || state.selectedAccountId !== accountId) return { changed, unhandled };
+    if (generation !== fetchGeneration) {
+      // A read that began since may have brought the script from before the rename.
+      void state.fetchFilters(client, accountId);
+    } else if (!state.isOpaque) {
       set({ rules, rawScript: written.content, activeScriptId: written.scriptId });
     }
     return { changed, unhandled };
@@ -493,6 +525,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       serverRules: '',
       pluginSections: [],
       selectedAccountId: null,
+      loadedFrom: null,
     });
   },
 }));

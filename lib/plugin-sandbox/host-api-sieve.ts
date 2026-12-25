@@ -3,7 +3,8 @@
 
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import { useAuthStore } from '@/stores/auth-store';
-import { useFilterStore } from '@/stores/filter-store';
+import { regenerateAccountFilters } from '@/lib/filters/account-filters';
+import { refreshFilterStore } from '@/lib/filters/refresh-filter-store';
 import { requireClient } from './host-api-input';
 
 async function doSieveGetActiveScript(): Promise<{ id: string; name: string; content: string } | null> {
@@ -17,19 +18,19 @@ async function doSieveGetActiveScript(): Promise<{ id: string; name: string; con
 }
 
 /**
- * Re-generate and re-upload the account's active Sieve script through the
- * filter store, which runs the filterHooks.onSieveScriptGenerate transform -
+ * Re-generate and re-upload the account's active Sieve script, which
+ * runs the filterHooks.onSieveScriptGenerate transform -
  * the supported way for a plugin to install/update its managed section
  * (e.g. the inbox-category classifier) without clobbering user filters.
  */
 async function doSieveRegenerate(): Promise<void> {
   const client = requireClient();
   if (!client.supportsSieve()) throw new Error('Sieve is not supported by this server');
-  const filterStore = useFilterStore.getState();
-  // Sync from the server first: a background plugin may call this before the
-  // filters settings page has ever populated the store.
-  await filterStore.fetchFilters(client);
-  await useFilterStore.getState().saveFilters(client);
+  // Not from the filter store: a background plugin may call this before it
+  // was ever filled, or while Settings reads the filters.
+  const accountId = client.getSieveAccountId();
+  await regenerateAccountFilters(client, accountId);
+  refreshFilterStore(client, accountId);
 }
 
 export const SIEVE_METHODS: ApiMethods = {

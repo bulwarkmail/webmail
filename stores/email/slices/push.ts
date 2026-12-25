@@ -1,6 +1,7 @@
 import { isClientOnScreen } from "@/stores/email/routing";
 import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { useAuthStore } from "@/stores/auth-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { applyEmailDeltaNow, reportNewInboxMail } from "@/stores/email/delta-sync";
 import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
@@ -102,11 +103,11 @@ async function followNotificationChanges(client: IJMAPClient, change: StateChang
   }
 }
 
-/** Sieve scripts changed: the filter rules. */
+/** Sieve scripts changed: the filter rules, which the store holds for the active login only. */
 async function followSieveChange(client: IJMAPClient): Promise<void> {
   const { useFilterStore } = await import('@/stores/filter-store');
   const filterStore = useFilterStore.getState();
-  if (filterStore.isSupported) {
+  if (filterStore.isSupported && useAuthStore.getState().client === client) {
     filterStore.fetchFilters(client, undefined, { background: true }).catch((err) => {
       console.error('Failed to refresh filters:', err);
     });

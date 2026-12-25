@@ -73,7 +73,8 @@ describe('deleting a filter rule', () => {
     useFilterStore.setState({
       rules: [rule('a'), rule('b'), rule('c')],
       isSupported: true, isLoading: false, isOpaque: false, activeScriptId: 'script-1',
-      selectedAccountId: 'primary', sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
+      selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
     });
     render(<FilterSettings />);
 
