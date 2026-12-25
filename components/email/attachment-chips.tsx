@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive, File as FileIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { shownFileName } from "@/lib/attachment-name";
-import { isReportPart } from "@/lib/attachment-visibility";
+import { isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 
@@ -12,14 +12,15 @@ import type { LoadListAttachments } from "@/lib/list-attachments";
  * A message can carry a dozen inline images — signature logos, tracking
  * pixels, spacers a couple of hundred bytes each — none of which anyone
  * wants to download. Only parts the sender actually attached belong in
- * the list, so anything marked inline or referenced by a Content-ID is
- * dropped, and so are the report parts of a bounce or read receipt, which
- * the reader does not list either.
+ * the list, so inline images and what the body likely embeds are dropped
+ * (isLikelyEmbedded), and so are the report parts of a bounce or read
+ * receipt, which the reader does not list either.
  */
 export function realAttachments(attachments?: Attachment[]): Attachment[] {
   if (!attachments?.length) return [];
   return attachments.filter(
-    (a) => a.disposition !== "inline" && !a.cid && !!a.name && !isReportPart(a.type),
+    (a) => !!a.name && !isReportPart(a.type) && !isLikelyEmbedded(a, attachments)
+      && !(a.disposition === "inline" && (a.type || "").toLowerCase().startsWith("image/")),
   );
 }
 

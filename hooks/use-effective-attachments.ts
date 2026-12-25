@@ -6,7 +6,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { TnefAttachment } from "@/lib/tnef";
 import { isTnefAttachment } from "@/lib/tnef";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
+import { collectReferencedCids, isEmbeddedInBody, isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invitation";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
@@ -79,8 +79,10 @@ export function decodedAttachmentParts(tnefAttachments: TnefAttachment[], embedd
   }));
 
   // Append attachments extracted from embedded message/rfc822
+  const likes = embeddedAttachments.map((att) => (
+    { cid: att.contentId, type: att.mimeType, disposition: att.disposition, size: getDecodedAttachmentSize(att) }));
   const embeddedExtracted: EffectiveAttachment[] = embeddedAttachments
-    .filter(att => !att.contentId) // Skip inline CID images
+    .filter((_, index) => !isLikelyEmbedded(likes[index], likes))
     .map((att, index) => ({
       id: `embedded-${index}-${att.filename || att.mimeType}`,
       name: att.filename || null,

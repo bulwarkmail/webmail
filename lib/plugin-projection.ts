@@ -118,7 +118,7 @@ function buildReadView(email: Email, accountId: string | undefined): EmailReadVi
         name: part.name || '',
         type: part.type || 'application/octet-stream',
         size: part.size || 0,
-        inline: part.disposition === 'inline' || !!part.cid,
+        inline: part.disposition === 'inline' || (!!part.cid && part.disposition !== 'attachment'),
         ...attachmentExtras(part, alts),
       })),
     preview: email.preview || '',

@@ -27,6 +27,24 @@ describe("realAttachments", () => {
     expect(out).toEqual([]);
   });
 
+  it("keeps an attachment that carries a Content-ID, as Gmail writes it", () => {
+    const pdf = att({ name: "invoice.pdf", disposition: "attachment", cid: "f_m1abc" });
+    const photo = att({ partId: "2", blobId: "b2", name: "photo.jpg", type: "image/jpeg", disposition: "attachment", cid: "f_m1abd" });
+    expect(realAttachments([pdf, photo])).toEqual([pdf, photo]);
+  });
+
+  it("drops an attached image that repeats an inline one, and keeps one that differs", () => {
+    const inline = att({ name: "logo.png", type: "image/png", size: 900, disposition: "inline", cid: "logo" });
+    const copy = { ...inline, partId: "2", blobId: "b2", disposition: "attachment" };
+    const other = { ...copy, partId: "3", blobId: "b3", size: 901 };
+    expect(realAttachments([inline, copy, other])).toEqual([other]);
+  });
+
+  it("keeps a document sent inline, which the reader lists too", () => {
+    const pdf = att({ name: "scan.pdf", disposition: "inline", cid: "scan" });
+    expect(realAttachments([pdf])).toEqual([pdf]);
+  });
+
   it("drops parts with no filename, which cannot be labelled or saved", () => {
     expect(realAttachments([att({ name: undefined })])).toEqual([]);
   });
