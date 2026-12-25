@@ -1553,19 +1553,23 @@ if (typeof window !== 'undefined') {
 // A plugin the user installed runs on that user's consent and settings. Once
 // everyone has signed out, the next person at this browser must be asked
 // again: the code stays, the grants and settings go, and it is left off.
-// The admin's plugins are the admin's choice and stay as they are, but for
-// what that person answered about their own certificates.
+// The admin's plugins stay, on or off as the admin has them: that person's
+// settings, switches and answers about their own certificates go. One the
+// admin has on and that person turned off comes on with the next sync.
 onFullSignOut(() => {
   const { plugins } = usePluginStore.getState();
+  const forced = (plugin: InstalledPlugin) => !!plugin.forceEnabled || usePolicyStore.getState().isPluginForceEnabled(plugin.id);
+  const staysOn = (plugin: InstalledPlugin) => !!plugin.managed && plugin.enabled && (forced(plugin) || plugin.defaultOn !== false);
   for (const plugin of plugins) {
-    if (!plugin.managed && plugin.enabled) deactivatePlugin(plugin.id);
+    if (plugin.enabled && !staysOn(plugin)) deactivatePlugin(plugin.id);
   }
   usePluginStore.setState({
     plugins: plugins.map((plugin) => {
       if (plugin.managed) {
-        // The next person here starts from the admin's default again.
         const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, ...kept } = plugin;
-        return kept;
+        if (!plugin.enabled) return { ...kept, settings: {} };
+        if (staysOn(plugin)) return { ...kept, settings: {}, ...(forced(plugin) ? {} : { autoEnabled: true }) };
+        return { ...kept, settings: {}, enabled: false, autoEnabled: false, ...(plugin.status === 'error' ? {} : { status: 'installed' as PluginStatus }) };
       }
       const { grantedPermissions: _granted, ...rest } = plugin;
       return { ...rest, enabled: false, status: 'disabled' as PluginStatus, error: undefined, settings: {} };

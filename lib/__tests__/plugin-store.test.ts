@@ -381,6 +381,28 @@ describe('usePluginStore', () => {
         await purgeSignedOutData();
         expect(synced()?.chosen).toBeUndefined();
       });
+
+      it('turns off at a full sign-out what a user turned on and the admin leaves off, and keeps what the admin forces', async () => {
+        usePluginStore.setState({ plugins: [
+          record({ chosen: true, defaultOn: false }),
+          syncedRecord({ id: 'forced', forceEnabled: true, defaultOn: false }),
+        ] });
+        await purgeSignedOutData();
+        expect(synced()).toMatchObject({ enabled: false });
+        expect(deactivatePlugin).toHaveBeenCalledWith('optional-plugin');
+        expect(usePluginStore.getState().plugins.find((p) => p.id === 'forced')).toMatchObject({ enabled: true });
+        expect(deactivatePlugin).not.toHaveBeenCalledWith('forced');
+      });
+
+      it('takes back one a user turned on when the admin switches to off after that sign-out', async () => {
+        usePluginStore.setState({ plugins: [record({ chosen: true, defaultOn: true })] });
+        await purgeSignedOutData();
+        expect(synced()).toMatchObject({ enabled: true });
+        vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
+        serve({ ...optional, defaultOn: false });
+        await usePluginStore.getState().initializePlugins();
+        expect(synced()).toMatchObject({ enabled: false });
+      });
     });
 
     it('re-downloads the bundle when the record is current but IndexedDB has no copy (#636)', async () => {
@@ -781,7 +803,7 @@ describe('a full sign-out', () => {
           id: 'mine', enabled: true, status: 'running', permissions: ['email:read', 'http:fetch'],
           grantedPermissions: ['email:read', 'http:fetch'], settings: { token: 'a-secret' },
         }),
-        mockPlugin({ id: 'admins', managed: true, enabled: true, status: 'running', settings: { mode: 'dark' } }),
+        mockPlugin({ id: 'admins', managed: true, enabled: true, status: 'running', settings: { token: 'a-secret' } }),
       ],
     });
 
@@ -792,7 +814,8 @@ describe('a full sign-out', () => {
     expect(mine).toMatchObject({ id: 'mine', enabled: false, settings: {} });
     expect(mine.grantedPermissions).toBeUndefined();
     expect(deactivatePlugin).toHaveBeenCalledWith('mine');
-    expect(admins).toMatchObject({ id: 'admins', enabled: true, status: 'running', settings: { mode: 'dark' } });
+    expect(admins).toMatchObject({ id: 'admins', enabled: true, status: 'running', settings: {} });
+    expect(localStorage.getItem('plugin-storage')).not.toContain('a-secret');
     const stored = JSON.parse(localStorage.getItem('plugin-storage')!).state.plugins;
     expect(stored[0]).toMatchObject({ id: 'mine', enabled: false, settings: {} });
     expect(stored[0].grantedPermissions).toBeUndefined();
