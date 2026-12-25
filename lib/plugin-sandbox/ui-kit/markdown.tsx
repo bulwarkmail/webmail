@@ -87,9 +87,9 @@ export function parseBlocks(source: string, depth = 0): Block[] {
         } else if (items.length && lines[i].trim() && /^\s+/.test(lines[i])) {
           // Indented: a nested list or the item's next line.
           const last = items[items.length - 1];
-          if (LIST_ITEM.test(lines[i]) || last.nested.length) {
+          const opens = /^(```|~~~)\s*[\w+-]*$/.exec(lines[i].trim());
+          if (LIST_ITEM.test(lines[i]) || last.nested.length || opens) {
             last.nested.push(lines[i].replace(/^\s{1,4}/, ''));
-            const opens = /^(```|~~~)\s*[\w+-]*$/.exec(lines[i].trim());
             if (opens) code = { mark: opens[1], indent: new RegExp(`^\\s{0,${Math.min(4, lines[i].search(/\S/))}}`) };
           } else last.text += '\n' + lines[i].trim();
           i++;

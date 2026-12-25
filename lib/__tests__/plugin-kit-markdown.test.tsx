@@ -25,6 +25,15 @@ describe('the kit\'s Markdown', () => {
     expect(shape(text)).toEqual(expected);
   });
 
+  it('reads a code block right under a list item, with an empty line in it', () => {
+    expect(parseBlocks('1. Install:\n   ```bash\n   npm ci\n\n   npm test\n   ```\n2. Open the app')).toEqual([
+      { type: 'list', ordered: true, start: 1, items: [
+        { text: 'Install:', children: [{ type: 'code', text: 'npm ci\n\nnpm test', lang: 'bash' }] },
+        { text: 'Open the app' },
+      ] },
+    ]);
+  });
+
   it('reads headings and code fences with and without their closing marks', () => {
     expect(parseBlocks('# One\n## Two ##  \n### C# #\n#no\n```ts  \nx\n```')).toEqual([
       { type: 'h', level: 1, text: 'One' }, { type: 'h', level: 2, text: 'Two' }, { type: 'h', level: 3, text: 'C#' },
