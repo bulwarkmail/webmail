@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw, Send, Trash2, Upload } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { EmptyState } from '@/components/admin/empty-state';
@@ -13,7 +13,6 @@ import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
@@ -134,7 +133,7 @@ export function LicensePage() {
   const [support, setSupport] = useState(SUPPORT_EMPTY);
   const [sent, setSent] = useState<{ reference: string; replyTo: string } | null>(null);
   const setMessage = useAdminFeedback();
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskInPlace();
   const formId = useId();
 
   async function refresh(): Promise<void> {
@@ -237,12 +236,12 @@ export function LicensePage() {
     setLinkCode(null);
   }
 
-  async function remove(): Promise<void> {
-    const ok = await confirm({
+  async function remove(at: 'note' | 'actions'): Promise<void> {
+    const ok = await ask.confirm({
+      at,
       title: t('remove_title'),
       message: t('remove_message'),
       confirmText: tAdminCommon('remove'),
-      cancelText: tCommon('cancel'),
       variant: 'destructive',
     });
     if (!ok) return;
@@ -380,13 +379,13 @@ export function LicensePage() {
                   })}
                 </ConfigNote>
               )}
-              {data.invalid && data.invalidReason !== 'bwl1-retired' && (
+              {data.invalid && data.invalidReason !== 'bwl1-retired' && ask.place('note', (
                 <ConfigNote tone="warning">
                   {t.rich('invalid', {
-                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove()}>{chunks}</button>,
+                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove('note')}>{chunks}</button>,
                   })}
                 </ConfigNote>
-              )}
+              ))}
               {links && (
                 <SettingItem
                   label={t('get_licence')}
@@ -497,14 +496,14 @@ export function LicensePage() {
                   </div>
                 )}
               </SettingItem>
-              <div className="flex flex-wrap gap-2 pt-1">
+              {ask.place('actions', <div className="flex flex-wrap gap-2 pt-1">
                 {uploadButton(t('replace'))}
                 {manageLink}
-                <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove()}>
+                <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove('actions')}>
                   {busy === 'remove' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   {t('remove')}
                 </Button>
-              </div>
+              </div>)}
             </>
           )}
         </SettingsSection>
@@ -702,7 +701,7 @@ export function LicensePage() {
         </SettingsSection>
       </div>
 
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }

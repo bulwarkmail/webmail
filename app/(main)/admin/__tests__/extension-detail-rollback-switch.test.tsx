@@ -40,7 +40,7 @@ describe('a rollback that finishes after another extension was opened', () => {
   it('leaves the other extension on its page', async () => {
     const { rerender } = render(<ExtensionDetailPage kind="plugin" id="first" />);
     fireEvent.click(await screen.findByRole('button', { name: /Roll back/ }));
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('group', { name: /Roll back to v1\.0\.0\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back' }));
 
     rerender(<ExtensionDetailPage kind="plugin" id="second" />);

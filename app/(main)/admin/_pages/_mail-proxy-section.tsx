@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { MailServerEditor, ResultRow } from '@/components/mail-proxy/mail-server-editor';
 import { UseProxy } from '@/components/mail-proxy/use-proxy';
@@ -21,12 +21,11 @@ const ROUTE = '/api/admin/mail-proxy';
 export function MailProxySection({ onServerChanged }: { /** The sign-in server above was changed here. */ onServerChanged: () => void }) {
   const t = useTranslations('mail_proxy');
   const tSetup = useTranslations('setup');
-  const tCommon = useTranslations('common');
   const setMessage = useAdminFeedback();
   const [overview, setOverview] = useState<MailProxyOverview | null>(null);
   /** The server being changed, `new` for another one. */
   const [editing, setEditing] = useState<SavedMailServer | 'new' | null>(null);
-  const [removing, setRemoving] = useState<SavedMailServer | null>(null);
+  const ask = useAskInPlace();
   const [checked, setChecked] = useState<CheckedServer[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -50,11 +49,21 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
   const check = () => run(async () => {
     setChecked((await callMailProxyRoute<{ servers: CheckedServer[] }>(ROUTE, { action: 'check' })).servers);
   });
-  const remove = (server: SavedMailServer) => run(async () => {
-    await callMailProxyRoute(ROUTE, { action: 'remove', id: server.id });
-    setChecked(null);
-    await load();
-  });
+  async function remove(server: SavedMailServer) {
+    const ok = await ask.confirm({
+      at: server.id,
+      title: t('remove_title', { host: server.imap.host }),
+      message: t('remove_body', { count: server.accounts }),
+      confirmText: tSetup('remove'),
+      variant: 'destructive',
+    });
+    if (!ok) return;
+    await run(async () => {
+      await callMailProxyRoute(ROUTE, { action: 'remove', id: server.id });
+      setChecked(null);
+      await load();
+    });
+  }
 
   if (!overview.connected) {
     return (
@@ -96,7 +105,7 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
             const services = checked?.find((c) => c.id === server.id)?.services;
             return (
               <li key={server.id} className="py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                {ask.place(server.id, <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium">{server.imap.host}</p>
                     <p className="mt-0.5 break-words text-xs text-muted-foreground">{server.domains.length ? server.domains.join(', ') : t('everyone')}</p>
@@ -106,12 +115,12 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
                       <Button type="button" size="sm" variant="outline" onClick={() => setEditing(server)} aria-label={t('change_service', { service: server.imap.host })}>
                         {t('change')}
                       </Button>
-                      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRemoving(server)}>
+                      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void remove(server)}>
                         {tSetup('remove')}
                       </Button>
                     </div>
                   )}
-                </div>
+                </div>)}
                 {services && (
                   <ul className="mt-2">
                     {services.map((s) => (
@@ -150,16 +159,7 @@ export function MailProxySection({ onServerChanged }: { /** The sign-in server a
           </Button>
         )}
       </div>
-      <ConfirmDialog
-        isOpen={removing !== null}
-        onClose={() => setRemoving(null)}
-        onConfirm={() => { if (removing) void remove(removing); }}
-        title={t('remove_title', { host: removing?.imap.host ?? '' })}
-        message={t('remove_body', { count: removing?.accounts ?? 0 })}
-        confirmText={tSetup('remove')}
-        cancelText={tCommon('cancel')}
-        variant="destructive"
-      />
+      {ask.fallback}
     </SettingsSection>
   );
 }
