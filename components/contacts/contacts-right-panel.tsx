@@ -3,6 +3,7 @@
 import { ContactSelectionView, contactAsPerson } from "@/components/contacts/contact-selection-view";
 import { directoryKey } from "@/components/contacts/directory-browser";
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
+import { membersOfGroup } from "@/lib/contacts/merge";
 import { profileKey } from "@/lib/contacts/employee-directory";
 import { requestPrint } from "@/stores/print-store";
 import { PluginActions } from "@/components/plugins/plugin-actions";
@@ -244,9 +245,7 @@ export function ContactsRightPanel({
             </button>
             {groups.map((group) => {
               const gName = getContactDisplayName(group);
-              const memberCount = group.members
-                ? Object.values(group.members).filter(Boolean).length
-                : 0;
+              const memberCount = membersOfGroup(group, individuals).length;
               return (
                 <button
                   key={group.id}
