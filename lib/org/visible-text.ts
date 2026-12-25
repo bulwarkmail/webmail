@@ -10,14 +10,15 @@ import { parseColor } from '@/lib/color-transform';
 type Rgb = NonNullable<ReturnType<typeof parseColor>>;
 
 interface Seen {
-  tiny: boolean;
+  /** The font size in pixels. */
+  size: number;
   hidden: boolean;
   color: Rgb;
   /** Null behind a picture: nothing to compare with. */
   background: Rgb | null;
 }
 
-const PAGE: Seen = { tiny: false, hidden: false, color: { r: 0, g: 0, b: 0 }, background: { r: 255, g: 255, b: 255 } };
+const PAGE: Seen = { size: 16, hidden: false, color: { r: 0, g: 0, b: 0 }, background: { r: 255, g: 255, b: 255 } };
 const LINK: Rgb = { r: 0, g: 0, b: 238 };
 /** Never drawn as text in the message. */
 const NOT_SHOWN = new Set(['TEMPLATE', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TITLE', 'TEXTAREA', 'SELECT', 'OBJECT', 'IFRAME', 'VIDEO', 'AUDIO', 'CANVAS']);
@@ -25,16 +26,25 @@ const NOT_SHOWN = new Set(['TEMPLATE', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TITLE', '
 const isZero = (value: string) => /^-?0*\.?0*(?:[a-z]+|%)?$/i.test(value) && /0/.test(value);
 const offPage = (value: string) => parseFloat(value) <= -500;
 
-/** Smaller than anyone reads, whatever the unit; null when the size isn't a length. */
-function isTiny(size: string): boolean | null {
-  const match = /^([\d.]+)(px|pt|em|rem|ex|ch|%|mm|cm|in|pc|vw|vh)?$/i.exec(size.trim());
-  if (!match) return null;
-  const value = parseFloat(match[1]);
-  const unit = (match[2] ?? 'px').toLowerCase();
-  if (unit === 'px' || unit === 'pt') return value < 4;
-  if (unit === '%') return value < 25;
-  if (unit === 'mm') return value < 1;
-  return value < (unit === 'cm' || unit === 'in' ? 0.1 : 0.25);
+/** Smaller than anyone reads, in pixels. */
+const TINY = 4;
+const ROOT_SIZE = 16;
+/** Pixels per unit; the viewport ones for a large window. */
+const PIXELS: Record<string, number> = { px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, rem: ROOT_SIZE, vw: 16, vh: 16 };
+/** Shares of the size around it; a unit that isn't listed counts as em. */
+const SHARES: Record<string, number> = { '%': 0.01, ex: 0.5, ch: 0.5 };
+
+/** The size in pixels that a font-size gives inside text of `outer` pixels. */
+function sizeIn(value: string, outer: number): number {
+  const size = value.trim().toLowerCase();
+  const match = /^([\d.]+)([a-z]+|%)?$/.exec(size);
+  if (match) {
+    const unit = match[2] ?? 'px';
+    return parseFloat(match[1]) * (PIXELS[unit] ?? (SHARES[unit] ?? 1) * outer);
+  }
+  // A keyword or a calculation that builds on the size around it.
+  if (/^(?:inherit|unset|revert|revert-layer|smaller|larger)$|[\d.](?:em|ex|ch|cap|ic|lh|%)/.test(size)) return outer;
+  return ROOT_SIZE;
 }
 
 /** Gone with everything in it, whatever the elements inside say. */
@@ -52,9 +62,7 @@ function isGone(el: Element, style: CSSStyleDeclaration): boolean {
 
 function seenIn(el: HTMLElement, style: CSSStyleDeclaration, outer: Seen): Seen {
   const seen = { ...outer };
-  const tiny = style.fontSize ? isTiny(style.fontSize) : null;
-  if (tiny !== null) seen.tiny = tiny;
-  else if (style.fontSize) seen.tiny = false;
+  if (style.fontSize) seen.size = sizeIn(style.fontSize, outer.size);
   if (style.visibility) seen.hidden = style.visibility === 'hidden' || style.visibility === 'collapse';
   if (el.tagName === 'A' && el.hasAttribute('href')) seen.color = LINK;
   seen.color = parseColor(style.color || (el.tagName === 'FONT' ? el.getAttribute('color') ?? '' : '')) ?? seen.color;
@@ -64,8 +72,8 @@ function seenIn(el: HTMLElement, style: CSSStyleDeclaration, outer: Seen): Seen 
   return seen;
 }
 
-function canBeRead({ tiny, hidden, color, background }: Seen): boolean {
-  if (tiny || hidden || (color.a ?? 1) < 0.1) return false;
+function canBeRead({ size, hidden, color, background }: Seen): boolean {
+  if (size < TINY || hidden || (color.a ?? 1) < 0.1) return false;
   return !background || Math.max(Math.abs(color.r - background.r), Math.abs(color.g - background.g), Math.abs(color.b - background.b)) > 16;
 }
 
