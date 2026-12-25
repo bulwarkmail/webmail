@@ -29,6 +29,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useConfig } from '@/hooks/use-config';
 import { passSignOutGates } from '@/lib/sign-out-cleanup';
+import { goToSettings } from './settings-link-row';
 
 function hostnameOf(serverUrl: string): string {
   try { return toUnicodeDomain(new URL(serverUrl).hostname); } catch { return serverUrl; }
@@ -107,13 +108,12 @@ export function AccountSettings() {
   };
 
   // Enter scoped settings mode for a shared/group account: set the managed
-  // account, then steer the settings panel to its first editable tab via the
-  // existing 'settings-tab-change' event the page already listens for.
+  // account, then go to its first editable page.
   const handleManageShared = (account: SharedAccount) => {
     const tab = firstScopedTab(account.capabilities);
     if (!tab) return;
     setManagedAccount(account);
-    window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: tab }));
+    goToSettings(tab);
   };
 
   return (

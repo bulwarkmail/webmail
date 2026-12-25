@@ -5,7 +5,7 @@ import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
-import { SettingsLinkRow, goToSettings } from "./privacy-settings";
+import { SettingsLinkRow, goToSettings } from "./settings-link-row";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { TermInfo } from "@/components/ui/term";

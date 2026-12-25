@@ -4,8 +4,8 @@ import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { DownloadsSettings } from './downloads-settings';
-import { PrivacyLinkRow } from './privacy-settings';
-import { Check, ChevronRight } from '@/components/icons';
+import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './settings-link-row';
+import { Check } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { OrgLockedNote } from './org-locked-note';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -139,16 +139,12 @@ export function ReadingSettings() {
         )}
 
         {/* The plain text font is part of the font settings on Accessibility. */}
-        <SettingItem label={tPage('plain_text_font_link.label')} description={tPage('plain_text_font_link.description')}>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'accessibility', section: 'text' } }))}
-            className="flex items-center gap-2 px-3 py-1.5 bg-muted hover:bg-accent rounded-md transition-colors"
-          >
-            <span className="text-sm text-foreground">{tPage('plain_text_font_link.button')}</span>
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          </button>
-        </SettingItem>
+        <SettingsLinkRow
+          label={tPage('plain_text_font_link.label')}
+          description={tPage('plain_text_font_link.description')}
+          button={tPage('plain_text_font_link.button')}
+          onClick={() => goToSettings('accessibility', 'text')}
+        />
 
         <SettingItem label={t('always_light_mode.label')} description={t('always_light_mode.description')}>
           <ToggleSwitch

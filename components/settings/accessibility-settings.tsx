@@ -6,7 +6,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import type { SettingsState } from '@/stores/settings-state';
 import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, RadioGroup, Select, ToggleSwitch } from './settings-section';
-import { goToSettings, SettingsLinkRow } from './privacy-settings';
+import { goToSettings, SettingsLinkRow } from './settings-link-row';
 import { Button } from '@/components/ui/button';
 import { Keyboard } from '@/components/icons';
 import { useAuthStore } from '@/stores/auth-store';

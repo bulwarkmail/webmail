@@ -10,7 +10,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { TemplateSettings } from './template-settings';
 import { ProofreadingSettings } from './proofreading-settings';
-import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './privacy-settings';
+import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './settings-link-row';
 import { X } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { OrgLockedNote } from './org-locked-note';

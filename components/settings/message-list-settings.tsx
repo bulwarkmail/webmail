@@ -15,7 +15,7 @@ import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from '
 import { HoverActionOrder } from './hover-action-order';
 import { MessageListOrderSettings, refetchCurrentList } from './message-list-order-settings';
 import { OrgLockedNote } from './org-locked-note';
-import { PrivacyLinkRow } from './privacy-settings';
+import { PrivacyLinkRow } from './settings-link-row';
 import { AlertTriangle, Check, Loader2, Archive } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { allowEmailMove, createMailboxWithHooks, emitEmailMove } from '@/lib/plugin-mail-hooks';

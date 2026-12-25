@@ -10,7 +10,7 @@ import { describeAccelerator, showShortcutDefault } from "@/lib/desktop/shortcut
 import { DesktopQuickComposeSetting } from "./desktop-quick-compose-setting";
 import { DesktopWindowSettings } from "./desktop-window-settings";
 import { SettingItem, SettingsSection, ToggleSwitch } from "./settings-section";
-import { goToSettings, SettingsLinkRow } from "./privacy-settings";
+import { goToSettings, SettingsLinkRow } from "./settings-link-row";
 import { productName } from "@/lib/product-name";
 import { useConfig } from "@/hooks/use-config";
 
