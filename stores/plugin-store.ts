@@ -1534,19 +1534,27 @@ usePluginStore.subscribe((state, prev) => {
 // Another tab of this browser: a permission taken back there is taken back
 // here too, or this tab's frames would keep it, and its next write would put
 // the grant back. Only ever takes away; a new grant starts with the next load.
+// The answer about a plugin that holds mail after errors counts here too: left
+// off there, it holds nothing here; turned on there, it starts here as well,
+// and mail waits until it runs.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== 'plugin-storage' || !event.newValue?.includes('"declinedPermissions"')) return;
+    if (event.key !== 'plugin-storage' || !event.newValue) return;
+    if (!event.newValue.includes('"declinedPermissions"') && !usePluginStore.getState().plugins.some((p) => p.holdsSends)) return;
     let stored: InstalledPlugin[];
     try {
       stored = (JSON.parse(event.newValue) as { state?: { plugins?: InstalledPlugin[] } }).state?.plugins ?? [];
     } catch {
       return;
     }
-    for (const { id, declinedPermissions } of stored) {
+    for (const { id, declinedPermissions, enabled, holdsSends } of stored) {
       const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
       const takenBack = (declinedPermissions ?? []).filter((perm) => ALWAYS_ASK_USER.has(perm) && plugin?.grantedPermissions?.includes(perm));
       if (takenBack.length > 0) recordAnswer(id, takenBack, false, usePluginStore.setState);
+      // One turned on here holds mail only until it runs.
+      if (holdsSends || !plugin?.holdsSends || plugin.enabled) continue;
+      if (enabled) void usePluginStore.getState().enablePlugin(id);
+      else leaveOff(id);
     }
   });
 }
@@ -1606,6 +1614,13 @@ async function pluginToasts(plugin: InstalledPlugin) {
   return { toast, say };
 }
 
+/** The user sends without a plugin that was turned off after errors. */
+function leaveOff(id: string): void {
+  usePluginStore.setState((state) => ({
+    plugins: state.plugins.map((p) => (p.id === id ? { ...p, holdsSends: undefined } : p)),
+  }));
+}
+
 /** A send waits because these plugins were turned off after errors: say so, with the two ways on. */
 async function tellSendHeld(ids: readonly string[]): Promise<void> {
   for (const plugin of usePluginStore.getState().plugins.filter((p) => ids.includes(p.id))) {
@@ -1616,9 +1631,7 @@ async function tellSendHeld(ids: readonly string[]): Promise<void> {
       action: { label: say('toast_approved_turn_on'), onClick: () => { void usePluginStore.getState().enablePlugin(plugin.id); } },
       secondaryAction: {
         label: say('send_held_leave_off'),
-        onClick: () => usePluginStore.setState((state) => ({
-          plugins: state.plugins.map((p) => (p.id === plugin.id ? { ...p, holdsSends: undefined } : p)),
-        })),
+        onClick: () => leaveOff(plugin.id),
       },
     });
   }

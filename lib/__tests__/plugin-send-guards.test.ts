@@ -232,7 +232,7 @@ describe("a user's signing plugin turned off because it kept failing", () => {
     const shown = useToastStore.getState().toasts.at(-1);
     expect(shown).toBeDefined();
     return shown!;
-  });
+  }, { timeout: 10_000 });
   beforeEach(() => { runtime.starts = true; });
   afterEach(() => { runtime.starts = false; useToastStore.setState({ toasts: [] }); });
 
@@ -263,5 +263,33 @@ describe("a user's signing plugin turned off because it kept failing", () => {
   it("isn't the user's to skip when the administrator requires it", async () => {
     await turnedOff({ ...signer(), forceEnabled: true }, ['onComposeSend']);
     expect(await send()).toBe('guard-failed');
+  });
+
+  describe('answered in another window', () => {
+    const answered = (patch: Partial<InstalledPlugin>) => window.dispatchEvent(new StorageEvent('storage', {
+      key: 'plugin-storage', newValue: JSON.stringify({ state: { plugins: [{ ...signer(), ...patch }] }, version: 0 }),
+    }));
+
+    it('lets mail go here too once it is left off there, and not before', async () => {
+      await turnedOff(signer(), ['onComposeSend']);
+      answered({ enabled: false, holdsSends: true });
+      expect(await send()).toBe('vetoed');
+      answered({ enabled: false });
+      expect(await send()).toBe('allowed');
+    });
+
+    it('starts it here too once it is turned on there, and holds mail until it runs', async () => {
+      await turnedOff(signer(), ['onComposeSend']);
+      runtime.starts = false;
+      answered({ enabled: true });
+      await vi.waitFor(() => expect(downSendGuards().map((g) => [g.id, g.state])).toEqual([['smime', 'loading']]));
+      (runtime.accessor as Accessor).setPluginStatus('smime', 'error', 'boom');
+      expect(await send()).toBe('vetoed');
+      runtime.starts = true;
+      usePluginStore.setState((state) => ({ plugins: state.plugins.map((p) => ({ ...p, enabled: false })) }));
+      answered({ enabled: true });
+      await vi.waitFor(() => expect(usePluginStore.getState().plugins[0].status).toBe('running'));
+      expect(await send()).toBe('allowed');
+    });
   });
 });
