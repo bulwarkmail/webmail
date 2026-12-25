@@ -87,6 +87,15 @@ describe('JMAPClient.createCalendar pins the CalDAV component set (#760)', () =>
     fetchSpy.mockRestore();
   });
 
+  it('counts a calendar as created when only reading it back fails', async () => {
+    fetchSpy.mockImplementation(async (_url: unknown, init?: unknown) => {
+      const [method] = JSON.parse((init as RequestInit).body as string).methodCalls[0] as [string];
+      if (method === 'Calendar/get') throw new TypeError('Failed to fetch');
+      return json(200, { methodResponses: [['Calendar/set', { created: { 'new-calendar': { id: 'c9' } } }, '0']] });
+    });
+    await expect(client.createCalendar({ name: 'Work', color: '#ff0000' }, 'team')).resolves.toMatchObject({ id: 'c9', name: 'Work', color: '#ff0000' });
+  });
+
   it('creates the collection with MKCALENDAR, then applies the other properties over JMAP', async () => {
     const server = scriptServer(fetchSpy, 201);
 

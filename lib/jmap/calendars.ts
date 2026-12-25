@@ -23,6 +23,7 @@ import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
+import { CALENDAR_PRESETS } from "./share-rights";
 import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
@@ -464,8 +465,12 @@ export class CalendarSteps {
 
     const createdId = result.created?.["new-calendar"]?.id;
     if (createdId) {
-      const created = await this.#getCalendarById(accountId, createdId);
-      if (created) return created;
+      // It exists from here on: when only reading it back fails, what was sent stands in for it.
+      const created = await this.#getCalendarById(accountId, createdId).catch((error) => {
+        debug.warn('calendar', 'Reading the new calendar back failed:', error);
+        return null;
+      });
+      return created ?? { myRights: CALENDAR_PRESETS.manager, ...calendar, ...result.created?.["new-calendar"], id: createdId } as Calendar;
     }
     throw new Error("Failed to create calendar");
   }
