@@ -17,6 +17,7 @@ const REFUSED_KEY = 'bulwark-credentials-refused';
 const DATABASES_KEY = 'bulwark-wipe-databases';
 const TRIES_KEY = 'bulwark-wipe-tries';
 const STUCK_ROWS_KEY = 'bulwark-wipe-rows';
+const PUSH_KEY = 'bulwark-wipe-push';
 
 /** The pending entry for a wipe of everything on this device. */
 export const WHOLE_DEVICE = '*';
@@ -93,6 +94,16 @@ export function setRowStuck(id: string, stuck: boolean): void {
   const rest = readStuckRows().filter((other) => other !== id);
   const rows = stuck ? [...rest, id] : rest;
   writeStoredJson(STUCK_ROWS_KEY, rows.length > 0 ? rows : null);
+}
+
+// ---- Web Push ends after a wipe is off the list: at the next start, if the page goes before that ----
+
+export function isPushEnding(): boolean {
+  return readStoredJson<boolean>(PUSH_KEY) === true;
+}
+
+export function setPushEnding(ending: boolean): void {
+  writeStoredJson(PUSH_KEY, ending ? true : null);
 }
 
 // ---- Telling the instance: sent until it gets through ----

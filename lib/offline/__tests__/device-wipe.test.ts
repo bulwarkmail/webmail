@@ -1465,6 +1465,59 @@ describe('what else goes with a wipe', () => {
     expect(listed.at(-1)).toEqual({});
   });
 
+  describe('with the page closed while Web Push was ending', () => {
+    const KEY = 'bulwark.push.subscriptionId.v1.a';
+    let open: { unsubscribe: () => Promise<boolean> };
+
+    /** The wipe gets as far as asking for the subscription, and the page is gone. */
+    async function closedMeanwhile(run: () => Promise<void>) {
+      localStorage.setItem(KEY, 'sub');
+      let asked!: () => void;
+      const reached = new Promise<void>((resolve) => { asked = resolve; });
+      let gone = true;
+      let go!: (subscription: null) => void;
+      const never = new Promise<null>((resolve) => { go = resolve; });
+      open = { unsubscribe: async () => { unsubscribed += 1; return true; } };
+      const registration = {
+        getNotifications: async () => [],
+        pushManager: { getSubscription: () => { if (!gone) return Promise.resolve(open); asked(); return never; } },
+      };
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => registration, controller: null } });
+      const work = run();
+      await reached;
+      gone = false;
+      return { letGo: async () => { go(null); await work; } };
+    }
+
+    it('the next start ends it, once', async () => {
+      const page = await closedMeanwhile(() => wipe.wipeAccountFromDevice(ALICE, 'admin'));
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(1);
+      expect(localStorage.getItem(KEY)).toBeNull();
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(1);
+      await page.letGo();
+    });
+
+    it('also after a wipe of the whole device', async () => {
+      const page = await closedMeanwhile(() => wipe.wipeWholeDevice('user'));
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(1);
+      await page.letGo();
+    });
+
+    it('leaves it to whoever has signed in since', async () => {
+      const page = await closedMeanwhile(() => wipe.wipeAccountFromDevice(ALICE, 'admin'));
+      useAccountStore.setState({ accounts: [entry(BOB, 1)] } as never);
+      await wipe.finishInterruptedWipes();
+      useAccountStore.setState({ accounts: [] } as never);
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(0);
+      expect(localStorage.getItem(KEY)).toBe('sub');
+      await page.letGo();
+    });
+  });
+
   it('an account that only waits for a sign-in leaves nobody: the last signed-in one ends Web Push', async () => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), { ...entry(BOB, 1), awaitingSignIn: true }] } as never);
     await wipe.wipeAccountFromDevice(ALICE, 'admin');

@@ -72,6 +72,7 @@ import {
   dropWipeConfirmation,
   dropWipeTries,
   giveUpWipe,
+  isPushEnding,
   markWipePending,
   MAX_WIPE_TRIES,
   queueWipeConfirmation,
@@ -81,6 +82,7 @@ import {
   readStuckRows,
   readWipeConfirmations,
   readWipeTries,
+  setPushEnding,
   setRefusedCount,
   setRowStuck,
   WHOLE_DEVICE,
@@ -281,11 +283,13 @@ function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
 
 /** The subscription is the browser's, shared by every account on this origin. */
 async function endWebPushIfNobodyLeft(): Promise<void> {
-  if (useAccountStore.getState().accounts.some(isSignedIn)) return;
-  const registration = await appServiceWorker();
-  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
-  await subscription?.unsubscribe();
-  removeKeys((key) => key.startsWith('bulwark.push.'));
+  if (!useAccountStore.getState().accounts.some(isSignedIn)) {
+    const registration = await appServiceWorker();
+    const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+    await subscription?.unsubscribe();
+    removeKeys((key) => key.startsWith('bulwark.push.'));
+  }
+  setPushEnding(false);
 }
 
 /** With nobody left after this there's nothing to lock for, and a next person shouldn't meet it. */
@@ -705,6 +709,7 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   }
   // Before anything else is waited for: the sign-out may be taking this page along, and what
   // is still on the list then runs again, over whatever the next sign-in made.
+  if (!ownOnly && !retry) setPushEnding(true);
   endWipe(account, failed);
   if (!ownOnly && !retry) await endWebPushIfNobodyLeft().catch(() => {});
   if (!ownOnly && deleted) forgetStoreOwners((id) => id === account);
@@ -789,6 +794,7 @@ async function eraseDevice(reason: WipeReason, atStart?: boolean): Promise<void>
     await useAuthStore.getState().logoutAll({ endProviderSession: false });
   }
   // As in eraseAccount: before anything else is waited for.
+  if (!retry) setPushEnding(true);
   endWipe(WHOLE_DEVICE, failed);
   if (!retry) await endWebPushIfNobodyLeft().catch(() => {});
   tellWorkerAppLock();
@@ -954,6 +960,7 @@ export async function finishInterruptedWipes(): Promise<void> {
     else await wipeAccountFromDevice(account, reason, { atStart: true });
   }
   await retryBlockedDatabases();
+  if (isPushEnding()) await endWebPushIfNobodyLeft().catch(() => {});
 }
 
 let startWork: Promise<void> | null = null;
