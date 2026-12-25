@@ -1808,8 +1808,8 @@ async function findReusableWindowClientEntry(sourceClientId, requireMailtoReady)
  *
  * Deliberately duplicated from lib/deep-links.ts: this file is served raw, not
  * bundled, so it cannot import from the app. The locale segment is matched by
- * shape (two lowercase letters) because the worker has no locale list - and no
- * app route is a bare two-letter segment.
+ * shape (two lowercase letters, a region after them as in zh-TW) because the
+ * worker has no locale list - and no app route is a bare two-letter segment.
  */
 function isMailSectionPath(path) {
   if (!path) return true;
@@ -1818,7 +1818,7 @@ function isMailSectionPath(path) {
     rest = rest.slice(BASE_PATH.length);
   }
   const segments = rest.split("/").filter(Boolean);
-  if (segments.length > 0 && /^[a-z]{2}$/.test(segments[0])) segments.shift();
+  if (segments.length > 0 && /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(segments[0])) segments.shift();
   return segments.length === 0 || segments[0] === "mail";
 }
 
