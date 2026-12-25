@@ -8,13 +8,15 @@ import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { EVICTED_KEEP_MS, readEvicted } from '@/lib/offline/state';
 import type { WipeReason } from './types';
 import { createListeners } from '@/lib/listeners';
-import { readStoredJson, writeStoredJson, writeStoredRecord } from '@/lib/stored-record';
+import { isString, readStoredJson, readStoredList, writeStoredJson, writeStoredRecord } from '@/lib/stored-record';
 
 const PENDING_KEY = 'bulwark-wipe-pending';
 const CONFIRM_KEY = 'bulwark-wipe-confirm';
 const NOTE_KEY = 'bulwark-wipe-note';
 const REFUSED_KEY = 'bulwark-credentials-refused';
 const DATABASES_KEY = 'bulwark-wipe-databases';
+const TRIES_KEY = 'bulwark-wipe-tries';
+const STUCK_ROWS_KEY = 'bulwark-wipe-rows';
 
 /** The pending entry for a wipe of everything on this device. */
 export const WHOLE_DEVICE = '*';
@@ -39,6 +41,58 @@ export function clearWipePending(account: string): void {
   const pending = readPendingWipes();
   delete pending[account];
   writeStoredRecord(PENDING_KEY, pending);
+  dropWipeTries(account);
+}
+
+// ---- A wipe with steps that failed: those run again at the next starts, and then no more ----
+
+/** A step that fails this often fails every time: a damaged profile, a full disk. */
+export const MAX_WIPE_TRIES = 3;
+
+export interface WipeTries {
+  tries: number;
+  /** The steps the last run couldn't do. */
+  failed: string[];
+  /** The run got to its end, the sign-out included: whoever is signed in now came after it. */
+  finished?: boolean;
+}
+
+export function readWipeTries(): Record<string, WipeTries> {
+  return readStoredJson<Record<string, WipeTries>>(TRIES_KEY) ?? {};
+}
+
+export function writeWipeTries(account: string, entry: WipeTries): void {
+  writeStoredJson(TRIES_KEY, { ...readWipeTries(), [account]: entry });
+}
+
+export function dropWipeTries(account: string): void {
+  const tries = readWipeTries();
+  delete tries[account];
+  writeStoredRecord(TRIES_KEY, tries);
+}
+
+/**
+ * Takes a wipe off the list without calling it done. Its confirmation goes first, or the next
+ * contact would send it: the instance never hears of a wipe that didn't finish, and an admin's
+ * list goes on saying it's waiting.
+ */
+export function giveUpWipe(account: string): void {
+  for (const entry of readWipeConfirmations()) {
+    if (!entry.drop && (account === WHOLE_DEVICE || entry.account === account)) dropWipeConfirmation(entry.id);
+  }
+  clearWipePending(account);
+}
+
+// ---- Rows of wiped accounts the key database wouldn't delete: the instance may go on asking for the same wipe ----
+
+export function readStuckRows(): string[] {
+  return readStoredList(STUCK_ROWS_KEY, isString);
+}
+
+export function setRowStuck(id: string, stuck: boolean): void {
+  const rest = readStuckRows().filter((other) => other !== id);
+  const rows = stuck ? [...rest, id] : rest;
+  writeStoredJson(STUCK_ROWS_KEY, rows.length > 0 ? rows : null);
 }
 
 // ---- Telling the instance: sent until it gets through ----
