@@ -156,7 +156,7 @@ describe('AccountSecuritySettings password change', () => {
     useAuthStore.setState({ logout });
     const { container } = render(<AccountSecuritySettings />);
     changePassword(container);
-    await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false }));
+    await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false, keepLocalData: true }));
     expect(change).toHaveBeenCalledWith('old-password', 'new-password-1', undefined);
     expect(mocks.toastSuccess).toHaveBeenCalledWith('password.success', 'password.sign_in_again');
   });

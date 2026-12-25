@@ -70,7 +70,7 @@ function PasswordChangeSection() {
       const auth = useAuthStore.getState();
       if (auth.activeAccountId === accountId && auth.authMode !== 'basic') {
         toast.success(t('password.success'), t('password.sign_in_again'));
-        void auth.logout({ endProviderSession: false });
+        void auth.logout({ endProviderSession: false, keepLocalData: true });
         return;
       }
       toast.success(t('password.success'));
