@@ -32,3 +32,12 @@ export function hostnameOf(url: string): string | null {
     return null;
   }
 }
+
+/** What to show for an address: its host, or the whole text where it has none (an app scheme, no URL at all). */
+export function hostOrText(address: string): string {
+  try {
+    return new URL(address).hostname || address;
+  } catch {
+    return address;
+  }
+}

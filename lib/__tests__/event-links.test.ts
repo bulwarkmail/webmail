@@ -6,12 +6,12 @@ import {
   locationAction,
   MAPS_PROVIDERS,
   mapsUrl,
-  meetingLinkText,
   meetingProviderOf,
   primaryLocationName,
   unwrapSafeLink,
   type MapsProvider,
 } from '../event-links';
+import { hostOrText } from '@/lib/http-url';
 
 /**
  * A Teams invitation fills LOCATION with "Microsoft Teams Meeting" and leaves
@@ -86,8 +86,8 @@ describe('findMeetingLink', () => {
   });
 
   it('says where a link goes, also without a host', () => {
-    expect(meetingLinkText('https://meet.example/room')).toBe('meet.example');
-    expect(meetingLinkText('sip:room@meet.example')).toBe('sip:room@meet.example');
+    expect(hostOrText('https://meet.example/room')).toBe('meet.example');
+    expect(hostOrText('sip:room@meet.example')).toBe('sip:room@meet.example');
   });
 
   it('recognises the Zoom web-client join path', () => {

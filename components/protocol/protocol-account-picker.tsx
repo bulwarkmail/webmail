@@ -11,7 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { useId } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ModalWindow } from "@/components/ui/dialog-surface";
-import { hostnameOf } from "@/lib/http-url";
+import { hostOrText } from "@/lib/http-url";
 
 type ProtocolAccountPickerProps = {
   accounts: AccountEntry[];
@@ -43,7 +43,7 @@ export function ProtocolAccountPicker({
         ]
       : [
           { label: t("detail_calendar"), value: operation.suggestedName },
-          { label: t("detail_source"), value: hostnameOf(operation.subscriptionUrl) ?? operation.subscriptionUrl },
+          { label: t("detail_source"), value: hostOrText(operation.subscriptionUrl) },
         ]
     : [];
 
@@ -144,7 +144,7 @@ export function ProtocolAccountPicker({
                       )}
                     </div>
                     {text.subtitle && <p className="truncate text-xs text-muted-foreground">{text.subtitle}</p>}
-                    <p className="truncate text-3xs text-muted-foreground">{hostnameOf(account.serverUrl) ?? account.serverUrl}</p>
+                    <p className="truncate text-3xs text-muted-foreground">{hostOrText(account.serverUrl)}</p>
                   </div>
                 </button>
               );
