@@ -82,6 +82,7 @@ export async function GET(request: NextRequest) {
       // the policy again. The admin's theme for the sign-in page comes along
       // (#1846): without it, a browser that never signed in shows the stock colours.
       const signInTheme = await signInThemeFor(policy).catch(() => undefined);
+      const { devices } = sanitizeOrganisationPolicy(policy.organisation);
       return NextResponse.json(
         {
           ...policy,
@@ -92,12 +93,12 @@ export async function GET(request: NextRequest) {
           pushRelayUrlLocked: false,
           defaultSidebarApps: [],
           // Signatures, domain lists and scopes describe the organisation
-          // and only apply once someone is signed in. No install prompt is the
-          // one switch the login page needs too (#1959): the install card
-          // shows there. Only its everyone-level value, and only when on.
-          organisation: sanitizeOrganisationPolicy(policy.organisation).devices.noInstallPrompt
-            ? { devices: { noInstallPrompt: true } }
-            : undefined,
+          // and only apply once someone is signed in. Two switches are needed
+          // before that, with their everyone-level value: the login page shows
+          // the install card (#1959), and the mobile app sets up push with a
+          // password sign-in. The app reads a missing pushWithoutContent as
+          // not known, so it is always there.
+          organisation: { devices: { ...(devices.noInstallPrompt ? { noInstallPrompt: true } : {}), pushWithoutContent: devices.pushWithoutContent } },
           scopes: [],
           directorySameDomainOnly: false,
           directoryHiddenLocalparts: [],

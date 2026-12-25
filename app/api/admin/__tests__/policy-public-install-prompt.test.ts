@@ -4,7 +4,9 @@ import { NextRequest } from 'next/server';
 
 // The install card is on the login page too, so the policy a browser gets
 // before anyone signs in has to say when Organisation > Devices > No install
-// prompt is on (#1959). Nothing else of the organisation goes out.
+// prompt is on (#1959). The mobile app needs to know before a password sign-in
+// whether notifications go out without sender and subject. Nothing else of the
+// organisation goes out.
 
 vi.mock('@/lib/auth/instance-details', () => ({
   canSeeInstanceDetails: async () => false,
@@ -50,19 +52,29 @@ describe('the public policy', () => {
       },
     };
     const body = await publicPolicy();
-    expect(body.organisation).toEqual({ devices: { noInstallPrompt: true } });
+    expect(body.organisation).toEqual({ devices: { noInstallPrompt: true, pushWithoutContent: false } });
   });
 
-  it('leaves the organisation out when the switch is off', async () => {
-    policy.value = { ...BASE, organisation: { devices: { noDownloads: true } } };
-    expect((await publicPolicy()).organisation).toBeUndefined();
-  });
-
-  it('doesn\'t carry a switch that only a scope turns on: scopes need a sign-in', async () => {
+  it.each([true, false, undefined])('says whether push goes without content (%s), and nothing else of the organisation', async (pushWithoutContent) => {
+    const before = Object.keys(await publicPolicy()).sort();
     policy.value = {
       ...BASE,
-      scopes: [{ id: 'acme', label: 'Acme', match: { domains: ['example.org'] }, policy: { organisation: { devices: { noInstallPrompt: true } } } }],
+      organisation: {
+        devices: { noDownloads: true, noExport: true, watermark: true, pushWithoutContent },
+        externalMail: { internalDomains: ['acme.example'] },
+        disclaimer: { html: '<p>Acme GmbH</p>', text: 'Acme GmbH' },
+      },
     };
-    expect((await publicPolicy()).organisation).toBeUndefined();
+    const body = await publicPolicy();
+    expect(body.organisation).toEqual({ devices: { pushWithoutContent: pushWithoutContent === true } });
+    expect(Object.keys(body).sort()).toEqual(before);
+  });
+
+  it('answers for everybody, not with a switch that only a scope turns on: scopes need a sign-in', async () => {
+    policy.value = {
+      ...BASE,
+      scopes: [{ id: 'acme', label: 'Acme', match: { domains: ['example.org'] }, policy: { organisation: { devices: { noInstallPrompt: true, pushWithoutContent: true } } } }],
+    };
+    expect((await publicPolicy()).organisation).toEqual({ devices: { pushWithoutContent: false } });
   });
 });

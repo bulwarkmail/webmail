@@ -117,7 +117,7 @@ describe('GET /api/admin/policy with a Bearer token', () => {
   it('answers a token the server refuses with the public subset', async () => {
     const res = await get({ authorization: 'Bearer stolen-or-expired' });
     expect(res.status).toBe(200);
-    expect(res.body.organisation).toBeUndefined();
+    expect(res.body.organisation).toEqual({ devices: { pushWithoutContent: false } });
     expect(res.body.scopes).toEqual([]);
     expect(res.body.forceEnabledPlugins).toEqual([]);
     expect(res.scope).toBe('public');
@@ -126,7 +126,7 @@ describe('GET /api/admin/policy with a Bearer token', () => {
   it('does not accept Basic credentials', async () => {
     const basic = Buffer.from('alice@example.org:secret').toString('base64');
     const res = await get({ authorization: `Basic ${basic}` });
-    expect(res.body.organisation).toBeUndefined();
+    expect(res.body.organisation).toEqual({ devices: { pushWithoutContent: false } });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -151,7 +151,7 @@ describe('GET /api/admin/policy with a Bearer token', () => {
 
   it('never sends the token to a server the request names', async () => {
     const res = await get({ authorization: `Bearer ${GOOD_TOKEN}`, 'x-jmap-server-url': 'https://evil.example' });
-    expect(res.body.organisation).toBeUndefined();
+    expect(res.body.organisation).toEqual({ devices: { pushWithoutContent: false } });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -177,7 +177,7 @@ describe('GET /api/admin/policy with a Bearer token', () => {
       ],
     };
     const res = await get({ authorization: `Bearer ${GOOD_TOKEN}` });
-    expect(res.body.organisation).toBeUndefined();
+    expect(res.body.organisation).toEqual({ devices: { pushWithoutContent: false } });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -193,7 +193,7 @@ describe('GET /api/admin/policy with a Bearer token', () => {
     fetchMock.mockRejectedValueOnce(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }));
     const res = await get({ authorization: `Bearer ${GOOD_TOKEN}` });
     expect(res.status).toBe(200);
-    expect(res.body.organisation).toBeUndefined();
+    expect(res.body.organisation).toEqual({ devices: { pushWithoutContent: false } });
     expect(logs.calls.length).toBeGreaterThan(0);
     expect(JSON.stringify(logs.calls)).not.toContain(GOOD_TOKEN);
   });
