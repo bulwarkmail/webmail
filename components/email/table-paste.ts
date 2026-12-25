@@ -895,17 +895,18 @@ function copyStyleToFreshCells(
     // "before" shifts the reference row one further down in the new doc.
     const refRow = side === "after" ? rect.bottom - 1 : rect.top + 1;
     if (refRow < 0 || refRow >= map.height) return;
-    let rowPos = rect.tableStart;
-    for (let i = 0; i < insertRow; i++) rowPos += newTable.child(i).nodeSize;
-    const row = newTable.child(insertRow);
-    let col = 0;
-    row.forEach((cell, offset) => {
+    for (let col = 0; col < map.width; col++) {
+      const index = insertRow * map.width + col;
+      const pos = map.map[index];
+      // A cell that starts here, not one a merged cell covers from above or before.
+      if (insertRow > 0 && map.map[index - map.width] === pos) continue;
+      if (col > 0 && map.map[index - 1] === pos) continue;
+      const cell = newTable.nodeAt(pos);
       const ref = newTable.nodeAt(map.map[refRow * map.width + col]);
-      if (ref?.attrs.style != null) {
-        tr.setNodeMarkup(rowPos + 1 + offset, null, { ...cell.attrs, style: ref.attrs.style });
+      if (cell && ref?.attrs.style != null) {
+        tr.setNodeMarkup(rect.tableStart + pos, null, { ...cell.attrs, style: ref.attrs.style });
       }
-      col += cell.attrs.colspan;
-    });
+    }
   } else {
     const insertCol = side === "after" ? rect.right : rect.left;
     const refCol = side === "after" ? rect.right - 1 : rect.left + 1;
