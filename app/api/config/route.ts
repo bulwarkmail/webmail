@@ -16,6 +16,7 @@ import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { parsePluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
 import { browserErrorSettings } from '@/lib/error-reporting/settings';
 import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
+import { envConfiguredFaviconUpstream } from '@/lib/favicon-upstream';
 
 /**
  * Runtime configuration endpoint
@@ -134,6 +135,9 @@ export async function GET(request: NextRequest) {
       pluginFrameSubdomain: parsePluginFrameLabel(configManager.get<string>('pluginFrameSubdomain', '')),
       // Browser-side switches of lib/outgoing-hosts.ts read this (#903).
       noThirdPartyTraffic: await isNoThirdPartyTrafficOn(),
+      // FAVICON_UPSTREAM_URL points at a host the admin configured, so sender
+      // icons stay available even in the mode.
+      customFaviconUpstream: envConfiguredFaviconUpstream() !== null,
       // Error reporting (lib/error-reporting/client.ts): off unless a DSN is
       // set or this server counts errors. The DSN is public by design.
       errorReporting: await browserErrorSettings(),

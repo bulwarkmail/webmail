@@ -8,7 +8,7 @@ import { listReachableHosts } from '@/lib/admin/reachable-hosts';
 import { pluginAllowedInMode, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';
 import { adminEnteredOrigins } from '@/lib/plugin-secrets/proxy';
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
-import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
+import { listOutgoingHosts } from '@/lib/admin/outgoing-hosts-registry';
 import { internalServerError } from '@/lib/api/responses';
 
 /**
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
         // can't change it at all on a read-only config.
         readOnly: isConfigReadOnly(),
         envLocked: state.source === 'env',
-        builtIn: OUTGOING_HOSTS,
+        builtIn: listOutgoingHosts(process.env),
         reachable: listReachableHosts({ get: (key) => configManager.get(key), policy, env: process.env, plugins: pluginHosts }),
         networkPlugins: enabled
           .filter((plugin) => pluginDeclaresNetwork(plugin) && !pluginAllowedInMode(plugin))

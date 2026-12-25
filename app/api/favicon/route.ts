@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
+import { envConfiguredFaviconUpstream, faviconUpstreamUrl, resolveFaviconUpstream } from '@/lib/favicon-upstream';
 import { registrableDomain } from '@/lib/public-suffixes';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess, TRANSPARENT_PNG } from '@/lib/sender-icon-access';
@@ -33,19 +34,6 @@ const NEGATIVE_CACHE_MAX_SIZE = 2000;
 // A refresh request (?v=<ms>) refetches a domain at most this often, so
 // refresh stamps can't be used to hammer the upstream icon service.
 const MIN_REFRESH_INTERVAL_MS = 60 * 1000;
-
-/**
- * Where sender icons come from. `{domain}` is replaced with the sender's root
- * domain. DuckDuckGo's icon service is the default; a deployment that cannot
- * reach it can point this at another service, for example:
- *   FAVICON_UPSTREAM_URL=https://api.xinac.net/icon/?url=https://{domain}
- */
-const DEFAULT_FAVICON_UPSTREAM = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
-
-function faviconUpstreamUrl(domain: string): string {
-  const template = process.env.FAVICON_UPSTREAM_URL?.trim() || DEFAULT_FAVICON_UPSTREAM;
-  return template.replaceAll('{domain}', encodeURIComponent(domain));
-}
 
 const MISSING_FAVICON_HEADERS = {
   'Content-Type': 'image/png',
@@ -94,9 +82,11 @@ function evictOldest() {
 }
 
 export async function GET(request: NextRequest) {
-  // Sender icons come from DuckDuckGo: off, before anything else, while the
-  // server must not contact outside services (#903).
-  if (await isNoThirdPartyTrafficOn()) return thirdPartyRefusal('Sender icons');
+  // Sender icons come from DuckDuckGo by default: off, before anything else,
+  // while the server must not contact outside services (#903). A favicon
+  // upstream the administrator configured is their own host, like
+  // LIBRETRANSLATE_URL, and stays reachable in the mode.
+  if (await isNoThirdPartyTrafficOn() && !envConfiguredFaviconUpstream()) return thirdPartyRefusal('Sender icons');
   // Only for the webmail's own signed-in pages (lib/sender-icon-access.ts),
   // so answers may be kept by the browser but never by a cache shared by users.
   // The mobile app asks DuckDuckGo itself and never calls this route.
@@ -144,9 +134,11 @@ export async function GET(request: NextRequest) {
   }
   upstreamInFlight++;
   try {
+    const upstreamConfig = resolveFaviconUpstream(process.env.FAVICON_UPSTREAM_URL);
+    if (!upstreamConfig) throw new Error('Invalid FAVICON_UPSTREAM_URL');
     // The icon service answers directly; a redirect would send this server
     // somewhere the admin never approved.
-    const upstream = await fetch(faviconUpstreamUrl(normalizedDomain), {
+    const upstream = await fetch(faviconUpstreamUrl(normalizedDomain, upstreamConfig.template), {
       signal: AbortSignal.timeout(5000),
       redirect: 'error',
     });

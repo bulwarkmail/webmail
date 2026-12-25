@@ -79,6 +79,7 @@ const configValidators = {
   accountManagementUrl: isString,
   accountManagementLabel: isString,
   noThirdPartyTraffic: isBoolean,
+  customFaviconUpstream: isBoolean,
   // Absent from servers before it existed.
   trustedAuthservIds: (value): value is string[] | undefined => value === undefined || (Array.isArray(value) && value.every(isString)),
   stalwartSpamHeaders: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',

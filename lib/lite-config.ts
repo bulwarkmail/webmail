@@ -121,6 +121,8 @@ export function applyLiteConfig(raw: unknown, defaults?: { jmapServerUrl?: strin
     accountManagementLabel: str(input.accountManagementLabel, ''),
     // Same browser-side switches as the server build (lib/outgoing-hosts.ts).
     noThirdPartyTraffic: parseNoThirdPartyValue(input.noThirdPartyTraffic),
+    // Lite has no server route to proxy sender icons, so no upstream can be configured.
+    customFaviconUpstream: false,
     // A list or a comma-separated string, as TRUSTED_AUTHSERV_IDS takes it.
     trustedAuthservIds: parseTrustedAuthservIds(input.trustedAuthservIds),
     stalwartSpamHeaders: bool(input.stalwartSpamHeaders, false),

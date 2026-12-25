@@ -104,6 +104,20 @@ describe('the switch', () => {
     expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).noThirdPartyTraffic).toBe(false);
   });
 
+  it('tells the browser when the admin configured a favicon upstream of their own', async () => {
+    const { GET } = await import('@/app/api/config/route');
+    await setMode(true);
+    expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).customFaviconUpstream).toBe(false);
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+    try {
+      expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).customFaviconUpstream).toBe(true);
+      process.env.FAVICON_UPSTREAM_URL = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
+      expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).customFaviconUpstream).toBe(false);
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
+  });
+
   it('refuses an admin "off" while the environment says on', async () => {
     const { PATCH } = await import('@/app/api/admin/config/route');
     process.env.NO_THIRD_PARTY_TRAFFIC = 'true';
@@ -128,6 +142,32 @@ describe('sender favicons', () => {
     await setMode(false);
     await GET(new NextRequest('https://webmail.example/api/favicon?domain=gitlab.com'));
     expect(calledHosts()).toEqual(['icons.duckduckgo.com']);
+  });
+
+  it('use the admin-configured favicon upstream with the mode on', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+    try {
+      await setMode(true);
+      const { GET } = await import('@/app/api/favicon/route');
+      const res = await GET(new NextRequest('https://webmail.example/api/favicon?domain=custom-favicon.org'));
+      expect(res.status).toBe(200);
+      expect(calledHosts()).toEqual(['icons.corp.example']);
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
+  });
+
+  it('keep DuckDuckGo off in the mode even when named in FAVICON_UPSTREAM_URL', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
+    try {
+      await setMode(true);
+      const { GET } = await import('@/app/api/favicon/route');
+      const res = await GET(new NextRequest('https://webmail.example/api/favicon?domain=builtin-favicon.org'));
+      expect(res.status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
   });
 });
 
@@ -305,6 +345,21 @@ describe('admin view', () => {
 
     process.env.NO_THIRD_PARTY_TRAFFIC = 'true';
     expect(await (await GET(new NextRequest('https://webmail.example/api/admin/outgoing-hosts'))).json()).toMatchObject({ source: 'env', envLocked: true });
+  });
+
+  it('shows the configured favicon upstream in the built-in and reachable hosts', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+    try {
+      await setMode(true);
+      const { GET } = await import('@/app/api/admin/outgoing-hosts/route');
+      const body = await (await GET(new NextRequest('https://webmail.example/api/admin/outgoing-hosts'))).json();
+      expect(body.builtIn.find((h: { id: string }) => h.id === 'favicons')).toMatchObject({ host: 'icons.corp.example' });
+      expect(body.reachable).toContainEqual(expect.objectContaining({
+        kind: 'Sender icons', host: 'icons.corp.example', setIn: 'FAVICON_UPSTREAM_URL', side: 'server',
+      }));
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
   });
 });
 

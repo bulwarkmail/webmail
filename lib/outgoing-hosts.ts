@@ -7,47 +7,25 @@
  * true while the mode is on and while the config isn't known yet.
  */
 
-import { noThirdPartyTraffic } from './third-party-mode';
+import { noThirdPartyTraffic, thirdPartyModeState, customFaviconUpstreamConfigured } from './third-party-mode';
+import { envConfiguredFaviconUpstream } from './favicon-upstream';
+import { BUILT_IN_HOSTNAMES, isBuiltInHost } from './built-in-hosts';
 
-/** Exact host names of the built-in outside hosts (the registry repeats them; a test keeps both equal). */
-export const BUILT_IN_HOSTNAMES: readonly string[] = [
-  'telemetry.bulwarkmail.org',
-  'version.telemetry.bulwarkmail.org',
-  'license.bulwarkmail.org',
-  'notifications.relay.bulwarkmail.org',
-  'extensions.bulwarkmail.org',
-  'connector.bulwarkmail.org',
-  'icons.duckduckgo.com',
-  'www.google.com',
-  'www.openstreetmap.org',
-  'cartes.app',
-  'randomuser.me',
-  'img.freepik.com',
-  'redirector.gvt1.com',
-];
-
-function hostnameOf(url: string): string | null {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
-/** Whether a URL points at one of the built-in outside hosts. */
-export function isBuiltInHost(url: string): boolean {
-  const host = hostnameOf(url);
-  return !!host && BUILT_IN_HOSTNAMES.includes(host);
-}
+export { BUILT_IN_HOSTNAMES, isBuiltInHost };
 
 /** A push relay may be used: always, except the built-in one in the mode. */
 export function relayAllowed(url: string): boolean {
   return !(noThirdPartyTraffic() && isBuiltInHost(url));
 }
 
-/** Sender icons through /api/favicon. */
+/**
+ * Sender icons through /api/favicon. Off in the mode, except when the admin
+ * configured a favicon upstream of their own (FAVICON_UPSTREAM_URL).
+ */
 export function senderFaviconsAllowed(): boolean {
-  return !noThirdPartyTraffic();
+  if (!noThirdPartyTraffic()) return true;
+  return thirdPartyModeState() === 'on'
+    && (customFaviconUpstreamConfigured() || envConfiguredFaviconUpstream() !== null);
 }
 
 /** OpenPGP WKD lookups at the recipient's domain. */

@@ -41,4 +41,23 @@ describe('the favicon upstream', () => {
     const { fetchMock } = await favicon('example.org');
     expect(fetchMock.mock.calls[0][0]).toBe('https://icons.duckduckgo.com/ip3/example.org.ico');
   });
+
+  it.each([
+    'ftp://icons.corp.example/{domain}',
+    'https://user:pass@icons.corp.example/{domain}',
+    'https://{domain}.icons.corp.example/icon',
+    'https://icons.corp.example:{domain}/icon',
+    'not a url {domain}',
+  ])('refuses an unsafe template %s without contacting any host', async (template) => {
+    process.env.FAVICON_UPSTREAM_URL = template;
+    const { res, fetchMock } = await favicon('example.org');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(res.headers.get('x-bulwark-favicon')).toBe('missing');
+  });
+
+  it('accepts a template with a fixed host and a port', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'http://icons.corp.example:8080/icon?domain={domain}';
+    const { fetchMock } = await favicon('example.org');
+    expect(fetchMock.mock.calls[0][0]).toBe('http://icons.corp.example:8080/icon?domain=example.org');
+  });
 });
