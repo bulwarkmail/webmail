@@ -20,6 +20,7 @@ import { allPages, checkPages, dropRememberedPages, isRememberedOnly, showRememb
 import { isString, readStoredList } from '@/lib/stored-record';
 import { displayName } from './plugin-display';
 import { bundleOf, readBundleRecord, type PluginKey } from './bundle-record';
+import { graceTimers } from './grace-timers';
 
 const PAGES_KEY_PREFIX = 'plugin-pages:';
 /** The plugins in the order the rail listed them last (they come in as they start). */
@@ -94,7 +95,7 @@ export function showRememberedPagesOf(plugins: readonly InstalledPlugin[]): void
   if (icons.length > 0) preloadIcons(icons);
 }
 
-const graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const grace = graceTimers(REMEMBERED_PAGES_GRACE_MS);
 
 /**
  * Once the plugins have started: a plugin that is not running takes its
@@ -102,16 +103,5 @@ const graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
  * yet has REMEMBERED_PAGES_GRACE_MS to do so.
  */
 export function settleRememberedPages(plugins: readonly Pick<InstalledPlugin, 'id' | 'status'>[]): void {
-  for (const plugin of plugins) {
-    if (!isRememberedOnly(plugin.id)) continue;
-    if (plugin.status !== 'running') {
-      dropRememberedPages(plugin.id);
-      continue;
-    }
-    clearTimeout(graceTimers.get(plugin.id));
-    graceTimers.set(plugin.id, setTimeout(() => {
-      graceTimers.delete(plugin.id);
-      dropRememberedPages(plugin.id);
-    }, REMEMBERED_PAGES_GRACE_MS));
-  }
+  grace.settle(plugins, isRememberedOnly, dropRememberedPages);
 }

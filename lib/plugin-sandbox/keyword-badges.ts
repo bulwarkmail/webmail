@@ -17,6 +17,7 @@ import { readAccountRecord, writeAccountRecord } from './account-records';
 import { createListeners } from '../listeners';
 import { bundleOf, readBundleRecord, type PluginKey } from './bundle-record';
 import { PLUGIN_KEYWORD_RE } from './actions';
+import { graceTimers } from './grace-timers';
 
 export interface KeywordBadge {
   /** The JMAP keyword, e.g. "$einvoice"; matched without regard to case. */
@@ -79,9 +80,9 @@ export function allKeywordBadges(): readonly RegisteredKeywordBadge[] {
 
 /** Plugins whose badges come from the last page load. */
 const rememberedOnly = new Set<string>();
-const graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** How long a running plugin has to declare its badges before the remembered ones go. */
 export const REMEMBERED_BADGES_GRACE_MS = 15_000;
+const grace = graceTimers(REMEMBERED_BADGES_GRACE_MS);
 
 function put(pluginId: string, badges: KeywordBadge[]): void {
   // An icon outside the curated set waits for the whole set: start it now.
@@ -95,8 +96,7 @@ function put(pluginId: string, badges: KeywordBadge[]): void {
 /** `api.ui.setKeywordBadges(badges)`: replaces the plugin's badges and keeps them for the next page load. */
 export function setKeywordBadges(plugin: PluginKey, badges: KeywordBadge[]): void {
   rememberedOnly.delete(plugin.id);
-  clearTimeout(graceTimers.get(plugin.id));
-  graceTimers.delete(plugin.id);
+  grace.cancel(plugin.id);
   writeAccountRecord(plugin.id, 'keyword-badges', badges.length === 0 ? null : JSON.stringify({ ...bundleOf(plugin), badges }));
   if (badges.length === 0 && !registry.has(plugin.id)) return;
   put(plugin.id, badges);
@@ -121,20 +121,10 @@ export function showRememberedKeywordBadgesOf(plugins: readonly InstalledPlugin[
 
 /** Once the plugins have started: as the remembered sidebar sections (sidebar-sections.ts). */
 export function settleRememberedKeywordBadges(plugins: readonly Pick<InstalledPlugin, 'id' | 'status'>[]): void {
-  for (const plugin of plugins) {
-    if (!rememberedOnly.has(plugin.id)) continue;
-    if (plugin.status !== 'running') {
-      rememberedOnly.delete(plugin.id);
-      put(plugin.id, []);
-      continue;
-    }
-    clearTimeout(graceTimers.get(plugin.id));
-    graceTimers.set(plugin.id, setTimeout(() => {
-      graceTimers.delete(plugin.id);
-      if (!rememberedOnly.delete(plugin.id)) return;
-      put(plugin.id, []);
-    }, REMEMBERED_BADGES_GRACE_MS));
-  }
+  grace.settle(plugins, (id) => rememberedOnly.has(id), (id) => {
+    rememberedOnly.delete(id);
+    put(id, []);
+  });
 }
 
 export function clearKeywordBadges(pluginId: string): void {
@@ -165,8 +155,7 @@ export function resetKeywordBadges(): void {
   registry.clear();
   seenRunning.clear();
   rememberedOnly.clear();
-  for (const t of graceTimers.values()) clearTimeout(t);
-  graceTimers.clear();
+  grace.reset();
   changed();
 }
 
