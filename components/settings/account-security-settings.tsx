@@ -22,10 +22,9 @@ import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
 import { fromDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskForAccount } from './use-ask-for-account';
 import { TermInfo } from '@/components/ui/term';
 import { IconButton } from '@/components/ui/icon-button';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { MailAppsSetup } from './mail-apps-setup';
 import { MaskedAddressesSection } from './masked-addresses-section';
 import { LinkDeviceSection } from './link-device-section';
@@ -438,6 +437,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
   const labelFor = useLabelIds();
   const tCommon = useTranslations('common');
   const tWording = useTranslations('uxs_wording');
+  const tDialog = useTranslations('confirm_dialog');
   const tk = (key: string) => t(`${i18nNamespace}.${key}`);
   const { isSaving, isLoadingAuth } = useAccountSecurityStore();
   const [showAdd, setShowAdd] = useState(false);
@@ -471,14 +471,15 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
     }
   };
 
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
 
   // A credential can't be brought back, so it asks first (R3).
   const handleRemove = async (id: string) => {
     const entry = entries.find((e) => e.id === id);
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: id,
       title: tk('delete_title'),
-      message: t(`${i18nNamespace}.delete_message`, { name: entry?.description || id }),
+      message: `${t(`${i18nNamespace}.delete_message`, { name: entry?.description || id })} ${tDialog('cannot_undo')}`,
       confirmText: tCommon('delete'),
       variant: 'destructive',
     });
@@ -583,13 +584,15 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
       {entries.length > 0 ? (
         <div className="space-y-1">
           {entries.map((entry) => (
-            <CredentialRow key={entry.id} entry={entry} onRemove={handleRemove} isSaving={isSaving} deleteLabel={tCommon('delete')} />
+            <div key={entry.id}>
+              {ask.place(entry.id, <CredentialRow entry={entry} onRemove={handleRemove} isSaving={isSaving} deleteLabel={tCommon('delete')} />)}
+            </div>
           ))}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground italic">{tk('none')}</p>
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }
@@ -663,11 +666,12 @@ function PublicKeysSection() {
     }
   };
 
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
 
   const handleRemove = async (id: string) => {
     const key = publicKeys.find((k) => k.id === id);
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: id,
       title: tk('delete_title'),
       message: t('public_keys.delete_message', { name: key?.description || id }),
       confirmText: tCommon('delete'),
@@ -687,12 +691,12 @@ function PublicKeysSection() {
       encryptionConfig.type !== 'Disabled' && encryptionConfig.publicKeyId === keyId;
 
     if (isCurrentlyActiveKey) {
-      // Turning it off changes how new mail is stored, so it asks first.
-      const ok = await confirm({
+      // Turning it off changes how new mail is stored, so it asks first. It can be turned on again.
+      const ok = await ask.confirm({
+        at: keyId,
         title: t('encryption.disable_title'),
         message: t('encryption.disable_message'),
         confirmText: t('encryption.disable_button'),
-        variant: 'destructive',
       });
       if (!ok) return;
       try {
@@ -833,7 +837,8 @@ function PublicKeysSection() {
               encryptionConfig.type !== 'Disabled' && encryptionConfig.publicKeyId === key.id;
 
             return (
-              <div key={key.id} className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
+              <div key={key.id}>{ask.place(key.id, (
+              <div className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
                 <div className="flex flex-col min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground truncate">{key.description || key.id}</span>
@@ -877,13 +882,14 @@ function PublicKeysSection() {
                   </IconButton>
                 </div>
               </div>
+              ))}</div>
             );
           })}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground italic">{tk('none')}</p>
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }

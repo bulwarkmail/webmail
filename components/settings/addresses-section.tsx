@@ -8,14 +8,13 @@ import { ArrowLeft, ChevronRight, Plus, Star } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SignatureEditor, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { OrgLockedNote } from './org-locked-note';
+import { useAskForAccount } from './use-ask-for-account';
 import { useDiscardChanges } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
@@ -306,7 +305,7 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
   const signatureSources = useSettingsStore((s) => s.signatureSources);
   const showAdvanced = useSettingsStore((s) => s.showAdvancedSettings);
   const [status, setStatus] = useState<DetailStatus>('idle');
-  const { dialogProps: confirmDialogProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
   const nameId = useId();
   const pickId = useId();
 
@@ -383,7 +382,8 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
 
   const remove = async () => {
     if (!client) return;
-    const confirmed = await confirm({
+    const confirmed = await ask.confirm({
+      at: 'delete',
       title: t('delete_title'),
       message: t('delete_message', { address: toUnicodeEmail(identity.email) }),
       confirmText: tCommon('delete'),
@@ -503,9 +503,13 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
       {/* Not the default address: mail goes out from it (settings-p3-20). An address
           the server keeps for the account can't go at all; the line says so. */}
       {!isDefault && (identity.mayDelete ? (
-        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => void remove()} data-testid="address-delete">
-          {t('delete')}
-        </Button>
+        <div>
+          {ask.place('delete', (
+            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => void remove()} data-testid="address-delete">
+              {t('delete')}
+            </Button>
+          ))}
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="address-cannot-delete">{t('cannot_delete')}</p>
       ))}
@@ -516,7 +520,7 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
         {status === 'signature_saved' && <span className="text-muted-foreground">{tSig('saved')}</span>}
         {status === 'signature_error' && <span className="text-destructive">{tSig('error')}</span>}
       </p>
-      <ConfirmDialog {...confirmDialogProps} />
+      {ask.fallback}
     </div>
   );
 }

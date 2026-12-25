@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Lock } from '@/components/icons';
 import { SettingItem, Select, ToggleSwitch } from '@/components/settings/settings-section';
 import { OrgLockedNote } from '@/components/settings/org-locked-note';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
+import { ASKING_ROW } from '@/components/settings/use-ask-for-account';
 import { formatFileSize } from '@/lib/file-size';
 import { chooseScope, clearAccount, disableOffline, dismissStoreReset, enableOffline, scopeForAccount, unsentCount } from '@/lib/offline/offline-mode';
 import { attachmentCapOptions, maxAttachmentMb, totalCapOptions, windowOptions } from '@/lib/offline/scope';
@@ -70,22 +71,6 @@ function ProgressLine({ progress }: { progress: SyncProgress }) {
   );
 }
 
-/** What a clear or switching off would lose, read when the question is asked. */
-function useUnsent(account: string) {
-  const [unsent, setUnsent] = useState({ messages: 0, changes: 0 });
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => { live.current = false; };
-  }, []);
-  const read = async () => {
-    const counted = await unsentCount(account);
-    if (live.current) setUnsent(counted);
-    return counted;
-  };
-  return { unsent, read };
-}
-
 /** One account in Settings > Offline. */
 export function AccountStorage({ account, primary, heading }: { account: string; primary: boolean; heading: string | null }) {
   const t = useTranslations('offline.settings');
@@ -109,9 +94,7 @@ export function AccountStorage({ account, primary, heading }: { account: string;
   const cantClear = useOfflineStore((s) => s.startedOffline || s.browserOffline || (!!server && isOfflineNow(server)));
   // Re-renders on a choice; the value itself is worked out below, with the policy.
   useOfflineStore((s) => s.choices[account]);
-  const { unsent, read: readUnsent } = useUnsent(account);
-  const [confirmOff, setConfirmOff] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const ask = useAskInPlace();
   const devices = devicesForAccount(account);
   const { scope, locked } = scopeForAccount(account);
   const [now, setNow] = useState(() => Date.now());
@@ -147,18 +130,38 @@ export function AccountStorage({ account, primary, heading }: { account: string;
   const currentTotal = unlimited ? null : Math.round(scope.maxTotalBytes / MB);
   // An odd cap still shows what's in force; no limit sorts last.
   const totalOptions = totals.includes(currentTotal) ? totals : [...totals, currentTotal].sort((a, b) => (a ?? Infinity) - (b ?? Infinity));
-  const lostText = [
+  /** What clearing or switching off would lose, in words. */
+  const lostText = (unsent: { messages: number; changes: number }) => [
     unsent.messages > 0 ? tStorage('clear_confirm_unsent', { count: unsent.messages }) : null,
     unsent.changes > 0 ? tStorage('unsent_changes', { count: unsent.changes }) : null,
   ].filter(Boolean).join(' ');
-  const askClear = () => {
-    setConfirmClear(true);
-    void readUnsent();
+  // From its own row or the "storage is full" notice: it asks where it was clicked.
+  const clear = async (at: 'clear' | 'full') => {
+    // Not readable: the question still says that everything kept here goes.
+    const unsent = await unsentCount(account).catch(() => ({ messages: 0, changes: 0 }));
+    const ok = await ask.confirm({
+      at,
+      title: tStorage('clear_confirm_title'),
+      message: `${tStorage('clear_confirm_message', { account: address })} ${lostText(unsent)}`.trim(),
+      confirmText: tStorage('clear_confirm'),
+      // It is all downloaded again, so nothing is lost but what wasn't sent yet.
+      variant: unsent.messages + unsent.changes > 0 ? 'destructive' : 'default',
+    });
+    if (ok) void clearAccount(account);
   };
   const turnOff = async () => {
-    const counted = await readUnsent();
-    if (counted.messages + counted.changes > 0) setConfirmOff(true);
-    else void disableOffline(account);
+    const unsent = await unsentCount(account);
+    if (unsent.messages + unsent.changes > 0) {
+      const ok = await ask.confirm({
+        at: 'off',
+        title: t('off_confirm_title'),
+        message: `${tStorage('off_confirm_text', { account: address })} ${lostText(unsent)}`.trim(),
+        confirmText: t('off_confirm'),
+        variant: 'destructive',
+      });
+      if (!ok) return;
+    }
+    void disableOffline(account);
   };
 
   return (
@@ -171,6 +174,7 @@ export function AccountStorage({ account, primary, heading }: { account: string;
       {heading && <p className="pt-3 text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{heading}</p>}
       {/* "the files you keep offline in Files", not "chosen files": Files on this computer
           has copies of its own (settings-p3-20). */}
+      <div className={ASKING_ROW}>{ask.place('off', (
       <SettingItem label={t('keep_label')} description={tWords('keep_description')} locked={locked.forced}>
         <ToggleSwitch
           checked={enabled}
@@ -181,6 +185,7 @@ export function AccountStorage({ account, primary, heading }: { account: string;
           }}
         />
       </SettingItem>
+      ))}</div>
       {storeReset && (
         <div className="my-2 flex flex-col gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between" role="alert" data-testid="offline-evicted">
           <p className="min-w-0">
@@ -193,10 +198,12 @@ export function AccountStorage({ account, primary, heading }: { account: string;
       {enabled && (
         <>
           {storageFull && (
-            <div className="my-2 flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground sm:flex-row sm:items-center sm:justify-between" role="alert" data-testid="offline-storage-full">
+            <div className="my-2">{ask.place('full', (
+            <div className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-foreground sm:flex-row sm:items-center sm:justify-between" role="alert" data-testid="offline-storage-full">
               <p className="min-w-0"><span className="font-medium">{tStorage('storage_full_title')}</span> {tStorage('storage_full_text')}</p>
-              <Button variant="outline" size="sm" className="shrink-0" disabled={cantClear} onClick={askClear}>{tStorage('clear_button')}</Button>
+              <Button variant="outline" size="sm" className="shrink-0" disabled={cantClear} onClick={() => void clear('full')}>{tStorage('clear_button')}</Button>
             </div>
+            ))}</div>
           )}
           <div className="space-y-2 py-3">
             {/* A sync with a progress line says so once, in that line. */}
@@ -278,29 +285,14 @@ export function AccountStorage({ account, primary, heading }: { account: string;
           <SettingItem label={tExport('settings_label')} description={tExport('settings_description')} locked={!localExportAllowed(account)}>
             <Button variant="outline" size="sm" disabled={!localExportAllowed(account)} onClick={() => openLocalExport(account)} data-testid={testId('local-export-open')}>{tExport('settings_button')}</Button>
           </SettingItem>
+          <div className={ASKING_ROW}>{ask.place('clear', (
           <SettingItem label={tStorage('clear_label')} description={cantClear ? tStorage('clear_needs_connection') : tStorage('clear_description')}>
-            <Button variant="outline" size="sm" disabled={cantClear} onClick={askClear} data-testid={testId('offline-clear')}>{tStorage('clear_button')}</Button>
+            <Button variant="outline" size="sm" disabled={cantClear} onClick={() => void clear('clear')} data-testid={testId('offline-clear')}>{tStorage('clear_button')}</Button>
           </SettingItem>
+          ))}</div>
         </>
       )}
-      <ConfirmDialog
-        isOpen={confirmOff}
-        onClose={() => setConfirmOff(false)}
-        onConfirm={() => { setConfirmOff(false); void disableOffline(account); }}
-        title={t('off_confirm_title')}
-        message={`${tStorage('off_confirm_text', { account: address })} ${lostText}`.trim()}
-        confirmText={t('off_confirm')}
-        variant="destructive"
-      />
-      <ConfirmDialog
-        isOpen={confirmClear}
-        onClose={() => setConfirmClear(false)}
-        onConfirm={() => { setConfirmClear(false); void clearAccount(account); }}
-        title={tStorage('clear_confirm_title')}
-        message={`${tStorage('clear_confirm_message', { account: address })} ${lostText}`.trim()}
-        confirmText={tStorage('clear_confirm')}
-        variant="destructive"
-      />
+      {ask.fallback}
     </div>
   );
 }

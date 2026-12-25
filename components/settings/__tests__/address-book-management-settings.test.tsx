@@ -6,7 +6,7 @@ import { useContactStore } from '@/stores/contact-store';
 import { AddressBookManagementSettings } from '../address-book-management-settings';
 
 // Settings > Contacts: an address book can be deleted here as in the
-// Contacts sidebar (after a ConfirmDialog), and a category can be deleted,
+// Contacts sidebar (after a question in its row), and a category can be deleted,
 // with Undo.
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
@@ -48,17 +48,37 @@ afterEach(() => {
 });
 
 describe('address books in Settings', () => {
-  it('deletes an address book after the confirm dialog, and never the default one', async () => {
+  it('deletes an address book after asking in its row, and never the default one', async () => {
     render(<AddressBookManagementSettings />);
     // Only "Club" can go: "Home" is the default.
     const deletes = screen.getAllByRole('button', { name: 'delete' });
     expect(deletes).toHaveLength(1);
 
     fireEvent.click(deletes[0]);
-    const dialog = within(screen.getByRole('alertdialog', { name: 'delete_title' }));
+    const question = within(screen.getByRole('group', { name: 'confirm_delete cannot_undo' }));
     expect(removeAddressBook).not.toHaveBeenCalled();
-    fireEvent.click(dialog.getByRole('button', { name: 'delete' }));
+    fireEvent.click(question.getByRole('button', { name: 'delete' }));
     await waitFor(() => expect(removeAddressBook).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'club' })));
+  });
+});
+
+describe('a new address book', () => {
+  it('is named in the list, and the name stays when it could not be made', async () => {
+    const createAddressBook = vi.fn().mockRejectedValueOnce(new Error('no')).mockResolvedValue({});
+    useContactStore.setState({ createAddressBook } as never);
+    render(<AddressBookManagementSettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'create' }));
+    const field = screen.getByRole('textbox', { name: 'create' });
+    fireEvent.change(field, { target: { value: 'Choir' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByText('create_failed')).toBeTruthy();
+    expect(field).toHaveValue('Choir');
+
+    fireEvent.change(field, { target: { value: 'Choir 2' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('created'));
+    expect(createAddressBook).toHaveBeenLastCalledWith(expect.anything(), 'Choir 2');
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
   });
 });
 
@@ -76,7 +96,7 @@ describe('address book row menu', () => {
     expect(items).toEqual(['rename', 'set_default', 'share', 'delete']);
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'delete' }));
-    expect(await screen.findByRole('alertdialog', { name: 'delete_title' })).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'confirm_delete cannot_undo' })).toBeTruthy();
   });
 
   it('hides the row icons on a phone, where the menu is', () => {

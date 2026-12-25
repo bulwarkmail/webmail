@@ -13,14 +13,13 @@ import { Loader2, RefreshCw, Volume2, AlertCircle } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ASKING_ROW, useAskForAccount } from './use-ask-for-account';
 import { AccountPushSwitches, usePushAccounts } from './multi-account-push';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { isAppleMobile } from '@/lib/download-guard';
 import { wordingFor } from '@/lib/desktop/wording';
 import { productName } from '@/lib/product-name';
 import { useConfig } from '@/hooks/use-config';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import {
   WebPushUnsupportedError,
   disableWebPush,
@@ -92,7 +91,8 @@ export function NotificationSettings() {
   // No calendar on the server or turned off by the admin: nothing to notify about.
   const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
   const username = useAuthStore((s) => s.username);
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  // Push can be turned on again on every device, so these ask without a red button.
+  const ask = useAskForAccount();
 
   // The demo client has no mail server to subscribe with. Enabling would get as
   // far as a relay record and a browser subscription, then fail.
@@ -285,11 +285,11 @@ export function NotificationSettings() {
 
   const handleDisablePush = async () => {
     if (!client) return;
-    const confirmed = await confirmDialog({
+    const confirmed = await ask.confirm({
+      at: 'push',
       title: t('push.confirm_disable_title'),
       message: t('push.confirm_disable_message'),
       confirmText: t('push.disable'),
-      variant: 'destructive',
     });
     if (!confirmed) return;
     setPushStatus({ kind: 'busy' });
@@ -305,13 +305,13 @@ export function NotificationSettings() {
 
   const handleRevokeDevice = async (device: PushDevice) => {
     if (!client) return;
-    const confirmed = await confirmDialog({
+    const confirmed = await ask.confirm({
+      at: `device:${device.id}`,
       title: t('push.confirm_revoke_title'),
       message: device.isThisDevice
         ? t('push.confirm_revoke_message_this')
         : t('push.confirm_revoke_message'),
       confirmText: t('push.revoke'),
-      variant: 'destructive',
     });
     if (!confirmed) return;
     setRevokingId(device.id);
@@ -503,6 +503,7 @@ export function NotificationSettings() {
             />
           </>
         ) : (
+        <div className={ASKING_ROW}>{ask.place('push', (
         <SettingItem label={t('push.enable')} description={statusDescription}>
           <div className="flex items-center gap-2">
             {pushEnabled && (
@@ -517,6 +518,7 @@ export function NotificationSettings() {
             />
           </div>
         </SettingItem>
+        ))}</div>
         )}
 
         {sharedMailboxesWithoutPush && (
@@ -574,7 +576,8 @@ export function NotificationSettings() {
           {devices.kind === 'loaded' && devices.devices.length > 0 && (
             <ul className="divide-y divide-border rounded-md border border-border">
               {devices.devices.map((device) => (
-                <li key={device.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <li key={device.id}>{ask.place(`device:${device.id}`, (
+                  <div className="flex items-center justify-between gap-3 px-3 py-2.5">
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">
                       {device.isThisDevice ? t('push.device_this') : t('push.device_other')}
@@ -599,14 +602,15 @@ export function NotificationSettings() {
                     {revokingId === device.id && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                     {t('push.revoke')}
                   </Button>
-                </li>
+                  </div>
+                ))}</li>
               ))}
             </ul>
           )}
         </SettingsSection>
       )}
 
-      <ConfirmDialog {...confirmDialogProps} />
+      {ask.fallback}
     </div>
   );
 }

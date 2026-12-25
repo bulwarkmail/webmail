@@ -10,7 +10,8 @@ import { cn } from '@/lib/cn';
 import { Puzzle, Upload, Loader2, ChevronRight, ChevronDown } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
+import { ASKING_ROW } from './use-ask-for-account';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -273,7 +274,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   const translate = usePluginTranslate(plugin);
   const errorText = usePluginErrorText(plugin);
   const hasSection = useHasSettingsSection(pluginId);
-  const [confirm, setConfirm] = useState<'remove' | 'reset' | null>(null);
+  const ask = useAskInPlace();
 
   useEffect(() => { void initializePlugins(); }, [initializePlugins]);
 
@@ -306,6 +307,35 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
       })
     : [];
   const main = groups.find((g) => g.heading === null);
+
+  const reset = async () => {
+    const ok = await ask.confirm({
+      at: 'reset',
+      title: tPage('reset_title', { name }),
+      message: tPage('reset_message'),
+      confirmText: tPage('reset_button'),
+    });
+    if (!ok) return;
+    const defaults: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(schema)) defaults[key] = field.default;
+    updatePluginSettings(plugin.id, defaults);
+    toast.info(tPage('reset_done', { name }));
+  };
+
+  const remove = async () => {
+    const ok = await ask.confirm({
+      at: 'remove',
+      title: t('remove_title', { name }),
+      // One that is off starts once more for its onUninstall: the user hears it first.
+      message: startsOnceForUninstall(plugin) ? `${t('remove_message')} ${tSafety('uninstall_starts_once', { name })}` : t('remove_message'),
+      confirmText: t('remove_confirm'),
+      variant: 'destructive',
+    });
+    if (!ok) return;
+    // The plugin may take a few seconds to clean up (onUninstall).
+    void uninstallPlugin(plugin.id).then(() => toast.info(t('toast_removed', { name })));
+    goToSettings('addons', 'plugins');
+  };
 
   return (
     <div className="space-y-8" data-plugin-page={plugin.id}>
@@ -374,45 +404,25 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
             <PluginPermissionList permissions={plugin.permissions} httpOrigins={plugin.httpOrigins} apiPostPaths={plugin.apiPostPaths} compact />
           </DetailBlock>
           {hasFields && differsFromDefaults && (
-            <SettingItem label={tPage('reset')} description={tPage('reset_description')}>
-              <Button variant="outline" size="sm" onClick={() => setConfirm('reset')}>{tPage('reset_button')}</Button>
-            </SettingItem>
+            <div className={ASKING_ROW}>{ask.place('reset', (
+              <SettingItem label={tPage('reset')} description={tPage('reset_description')}>
+                <Button variant="outline" size="sm" onClick={() => void reset()}>{tPage('reset_button')}</Button>
+              </SettingItem>
+            ))}</div>
           )}
           {!isManaged && (
-            <SettingItem label={tPage('remove')} description={t('remove_message')}>
-              <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirm('remove')}>
-                {t('remove')}
-              </Button>
-            </SettingItem>
+            <div className={ASKING_ROW}>{ask.place('remove', (
+              <SettingItem label={tPage('remove')} description={t('remove_message')}>
+                <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => void remove()}>
+                  {t('remove')}
+                </Button>
+              </SettingItem>
+            ))}</div>
           )}
         </div>
       </details>
 
-      <ConfirmDialog
-        isOpen={confirm !== null}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          if (confirm === 'remove') {
-            // The plugin may take a few seconds to clean up (onUninstall).
-            const { id } = plugin;
-            void uninstallPlugin(id).then(() => toast.info(t('toast_removed', { name })));
-            goToSettings('addons', 'plugins');
-          } else if (confirm === 'reset') {
-            const defaults: Record<string, unknown> = {};
-            for (const [key, field] of Object.entries(schema)) defaults[key] = field.default;
-            updatePluginSettings(plugin.id, defaults);
-            toast.info(tPage('reset_done', { name }));
-          }
-          setConfirm(null);
-        }}
-        title={confirm === 'reset' ? tPage('reset_title', { name }) : t('remove_title', { name })}
-        message={confirm === 'reset'
-          ? tPage('reset_message')
-          // One that is off starts once more for its onUninstall: the user hears it first.
-          : startsOnceForUninstall(plugin) ? `${t('remove_message')} ${tSafety('uninstall_starts_once', { name })}` : t('remove_message')}
-        confirmText={confirm === 'reset' ? tPage('reset_button') : t('remove_confirm')}
-        variant={confirm === 'remove' ? 'destructive' : undefined}
-      />
+      {ask.fallback}
     </div>
   );
 }
