@@ -230,7 +230,11 @@ func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, 
 	}
 
 	if len(rec.Firewall) > 0 || rec.UFWEnabled {
-		undoFirewall(ctx, s, &rec, o)
+		if rec.FirewallLeft {
+			nameFirewallLeft(s, &rec, o)
+		} else {
+			undoFirewall(ctx, s, &rec, o)
+		}
 		rec.FirewallLeft = len(rec.Firewall) > 0 || rec.UFWEnabled
 		saveRecord()
 	}
@@ -315,6 +319,29 @@ func removeAdopted(ctx context.Context, s sys, plan UninstallPlan, a AdoptedReco
 			return
 		}
 		o.ok("removed the old container %s", a.Container)
+	}
+}
+
+// nameFirewallLeft says how to undo what setup once changed in ufw, where an
+// earlier uninstall could not, and takes it out of rec.
+func nameFirewallLeft(s sys, rec *SetupRecord, o *out) {
+	rules, enabled := rec.Firewall, rec.UFWEnabled
+	rec.Firewall, rec.UFWEnabled = nil, false
+	if !s.Has("ufw") {
+		return
+	}
+	var cmds []string
+	if enabled {
+		cmds = append(cmds, "`ufw disable`")
+	}
+	for _, r := range rules {
+		// With ufw on, the SSH rule keeps the port open.
+		if enabled || r == "80/tcp" || r == "443/tcp" {
+			cmds = append(cmds, "`ufw delete allow "+r+"`")
+		}
+	}
+	if len(cmds) > 0 {
+		o.note("left ufw as it is: an earlier uninstall could not undo what setup changed there, and it may be your own by now. If you don't need it, undo it in this order: %s", strings.Join(cmds, ", "))
 	}
 }
 

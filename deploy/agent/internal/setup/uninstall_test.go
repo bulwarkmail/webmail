@@ -213,35 +213,76 @@ func TestSetupForgetsTheFirewallOfAnUninstalledInstall(t *testing.T) {
 	})
 }
 
-// What uninstall could not undo is still setup's: a reinstall keeps it for
-// the next uninstall.
-func TestSetupKeepsTheFirewallUninstallCouldNotUndo(t *testing.T) {
-	for name, fails := range map[string]string{"ufw stays on": "--force disable", "a rule stays": "delete allow 80/tcp"} {
+// After an uninstall that could not undo it all, the admin may have done so
+// and set up ufw on their own: the uninstall after a reinstall changes
+// nothing in ufw and says what setup once added.
+func TestUninstallAfterAReinstallOnlyNamesTheFirewallLeftBefore(t *testing.T) {
+	for name, c := range map[string]struct {
+		fails string
+		want  []string
+	}{
+		"ufw stays on": {"--force disable", []string{"`ufw disable`", "`ufw delete allow 22/tcp`", "`ufw delete allow 80/tcp`"}},
+		"a rule stays": {"delete allow 80/tcp", []string{"`ufw delete allow 80/tcp`"}},
+	} {
 		t.Run(name, func(t *testing.T) {
 			u := newUninstallRig(t, singleInstall(), SetupRecord{Firewall: []string{"22/tcp", "80/tcp"}, UFWEnabled: true})
-			u.command(t, "ufw", `[ "$*" != "`+fails+`" ]`)
+			u.command(t, "ufw", `[ "$*" != "`+c.fails+`" ]`)
 			if _, _, err := u.uninstall(false, "ufw"); err != nil {
 				t.Fatal(err)
-			}
-			left, err := LoadSetupRecord(u.record())
-			if err != nil || len(left.Firewall) == 0 {
-				t.Fatalf("after the uninstall: %+v, %v", left, err)
 			}
 			r := &run{env: Env{Version: "1.24.0"}, o: &out{w: io.Discard}, p: u.p}
 			if err := r.loadPrevious(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(r.rec.Firewall, left.Firewall) || r.rec.UFWEnabled != left.UFWEnabled {
-				t.Fatalf("setup goes on with %+v, want %+v", r.rec, left)
-			}
 			u.command(t, "ufw", "")
-			if _, _, err := u.uninstall(false, "ufw"); err != nil {
+			o := &out{w: io.Discard}
+			os.Remove(filepath.Join(u.bin, "log"))
+			if _, err := removeInstall(context.Background(), Env{Stdout: io.Discard}, UninstallOptions{Yes: true}, o, u.p); err != nil {
 				t.Fatal(err)
+			}
+			if b, _ := os.ReadFile(filepath.Join(u.bin, "log")); strings.Contains(string(b), "ufw ") {
+				t.Fatalf("ran %s", b)
+			}
+			notes := strings.Join(o.notes, "\n")
+			for _, w := range c.want {
+				if !strings.Contains(notes, w) {
+					t.Fatalf("does not name %s: %s", w, notes)
+				}
 			}
 			b, err := os.ReadFile(u.record())
 			if err != nil || strings.Contains(string(b), "firewall") || strings.Contains(string(b), "ufw") {
-				t.Fatalf("after undoing it: %s, %v", b, err)
+				t.Fatalf("setup.json after it: %s, %v", b, err)
 			}
 		})
 	}
+}
+
+// Nor does a reinstall close a port or switch ufw on by what is left in
+// setup.json from before.
+func TestReinstallLeavesTheFirewallLeftBefore(t *testing.T) {
+	left := SetupRecord{Firewall: []string{"22/tcp", "80/tcp"}, UFWEnabled: true, FirewallLeft: true}
+	setup := func(t *testing.T, u uninstallRig) string {
+		t.Helper()
+		r := &run{o: &out{w: io.Discard}, p: u.p, rec: left, in: singleInstall()}
+		if err := r.firewall(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(filepath.Join(u.bin, "log"))
+		return string(b)
+	}
+	t.Run("a port not needed any more", func(t *testing.T) {
+		u := newUninstallRig(t, singleInstall(), left)
+		u.command(t, "ufw", `[ "$*" != status ] || echo "Status: active"`)
+		if ran := setup(t, u); strings.Contains(ran, "ufw delete") {
+			t.Fatalf("ran %s", ran)
+		}
+	})
+	t.Run("another firewall by now", func(t *testing.T) {
+		u := newUninstallRig(t, singleInstall(), left)
+		u.command(t, "nft", `echo "table inet mine { chain input { type filter hook input priority 0; policy drop; } }"`)
+		u.command(t, "systemctl", `[ "$*" != "is-active firewalld" ] || echo active`)
+		if ran := setup(t, u); strings.Contains(ran, "ufw ") {
+			t.Fatalf("ran %s", ran)
+		}
+	})
 }

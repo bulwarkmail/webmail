@@ -232,8 +232,9 @@ type SetupRecord struct {
 	// true when setup switched ufw on.
 	Firewall   []string `json:"firewall,omitempty"`
 	UFWEnabled bool     `json:"ufwEnabled,omitempty"`
-	// FirewallLeft is true when uninstall could not undo all of it, so what
-	// Firewall and UFWEnabled still say is setup's to undo.
+	// FirewallLeft is true when uninstall could not undo all of it. The admin
+	// may have done so since and set up ufw on their own, so what Firewall
+	// and UFWEnabled still say is only named from then on, not undone.
 	FirewallLeft bool `json:"firewallLeft,omitempty"`
 	// Adopted is the compose container setup took over.
 	Adopted *AdoptedRecord `json:"adopted,omitempty"`

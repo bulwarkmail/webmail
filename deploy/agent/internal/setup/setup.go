@@ -1151,7 +1151,7 @@ func (r *run) firewall(ctx context.Context) error {
 		r.o.skip("firewall (--skip-firewall)")
 		return nil
 	}
-	if reason := r.foreignFirewall(ctx); reason != "" && !r.rec.UFWEnabled {
+	if reason := r.foreignFirewall(ctx); reason != "" && (!r.rec.UFWEnabled || r.rec.FirewallLeft) {
 		open := "22"
 		if !local {
 			open = "22, 80 and 443"
@@ -1199,6 +1199,12 @@ func (r *run) firewall(ctx context.Context) error {
 	for _, p := range r.rec.Firewall {
 		if wantSet[p] {
 			keep = append(keep, p)
+			continue
+		}
+		if r.rec.FirewallLeft {
+			// The admin's by now, maybe.
+			keep = append(keep, p)
+			r.o.note("left the firewall rule for %s from an earlier install; `ufw delete allow %s` removes it if you don't need it", p, p)
 			continue
 		}
 		r.sys.Run(ctx, "ufw", "delete", "allow", p)
