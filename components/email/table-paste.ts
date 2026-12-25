@@ -464,7 +464,7 @@ function mapLegacyAttributes(el: Element) {
   const width = el.getAttribute("width");
   if (width && /^\d+$/.test(width) && !/(^|[^-])width\s*:/i.test(style)) add.push(`width: ${width}px`);
   const height = el.getAttribute("height");
-  if (height && /^\d+$/.test(height) && !/height\s*:/i.test(style)) add.push(`height: ${height}px`);
+  if (height && /^\d+$/.test(height) && !/(^|[^-])height\s*:/i.test(style)) add.push(`height: ${height}px`);
   // Legacy align/valign: the schema's align parser reads the style, not the attribute.
   const align = el.getAttribute("align");
   if (align && /^(left|right|center|justify)$/i.test(align) && !/text-align\s*:/i.test(style)) {
