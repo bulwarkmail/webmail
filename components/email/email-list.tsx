@@ -658,7 +658,7 @@ export const EmailList = memo(function EmailList({
     const isOwn = (email: Email) =>
       (email.from ?? []).length > 0 && (email.from ?? []).every((f) => own.has(normalizeAddress(f.email)));
     if (!isOwn(contextMenuEmail)) return undefined;
-    const thread = threadGroups.find((group) => group.latestEmail.id === contextMenuEmail.id);
+    const thread = threadGroups.find((group) => emailKeyFor(group.latestEmail) === emailKeyFor(contextMenuEmail));
     if (!thread) return undefined;
     const newestOther = [...(threadEmailsCache.get(thread.threadKey) ?? []), ...thread.emails]
       .filter((email) => !isOwn(email))
