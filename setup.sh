@@ -434,12 +434,13 @@ draw_progress_bar() {
     echo -e "  ${DIM}[${RESET}${GREEN}${bar:0:$filled}${RESET}${DIM}${bar:$filled}${RESET}${DIM}]${RESET} ${BOLD}${pct}%%${RESET} ${DIM}(step ${current}/${total})${RESET}"
 }
 
-# Spinner for async operations (ASCII-safe)
+# Spinner for async operations (ASCII-safe). Returns the job's exit status.
 spinner() {
     local pid=$1
     local message="${2:-Working...}"
     local frames=('|' '/' '-' '\')
     local i=0
+    local status=0
 
     hide_cursor
     while kill -0 "$pid" 2>/dev/null; do
@@ -447,8 +448,39 @@ spinner() {
         i=$(( (i + 1) % ${#frames[@]} ))
         sleep 0.1
     done
-    echo -ne "\r    ${OK} ${message}          \n"
+    wait "$pid" || status=$?
+    if [[ $status -eq 0 ]]; then
+        echo -ne "\r    ${OK} ${message}          \n"
+    else
+        echo -ne "\r    ${FAIL} ${message}          \n"
+    fi
     show_cursor
+    return "$status"
+}
+
+# Runs a command behind the spinner. When it fails, shows the end of its
+# output and stops the setup.
+run_step() {
+    local message="$1"
+    shift
+    local log
+    log="$(mktemp)"
+    ("$@") >"$log" 2>&1 &
+    if spinner $! "$message"; then
+        rm -f "$log"
+        return 0
+    fi
+    echo ""
+    tail -n 40 "$log"
+    rm -f "$log"
+    echo ""
+    echo -e "    ${FAIL} ${RED}${message} failed, see the output above.${RESET}"
+    echo -e "         ${DIM}Fix the cause and run bash setup.sh again.${RESET}"
+    exit 1
+}
+
+in_source_dir() {
+    cd "$SCRIPT_DIR" && "$@"
 }
 
 # -- Screen Rendering ---------------------------------------------------------
@@ -1338,8 +1370,7 @@ ensure_repo() {
             exit 1
         fi
     else
-        (git clone --depth 1 "$REPO_URL" "$target" >/dev/null 2>&1) &
-        spinner $! "Cloning ${REPO_URL}"
+        run_step "Cloning ${REPO_URL}" git clone --depth 1 "$REPO_URL" "$target"
         if [[ ! -f "$target/package.json" ]]; then
             echo -e "    ${FAIL} ${RED}Clone failed -- ${target}/package.json not found.${RESET}"
             show_cursor
@@ -1401,11 +1432,8 @@ run_deployment() {
             echo ""
             # @sentry/cli (for source map uploads) has no binary for some
             # hosts (linux s390x, ppc64le, riscv64); its install script then fails.
-            (cd "$SCRIPT_DIR" && SENTRYCLI_SKIP_DOWNLOAD=1 npm install --loglevel=warn) &
-            spinner $! "Installing npm packages"
-
-            (cd "$SCRIPT_DIR" && npm run build 2>&1 | tail -5) &
-            spinner $! "Building Next.js application"
+            run_step "Installing npm packages" in_source_dir env SENTRYCLI_SKIP_DOWNLOAD=1 npm install --loglevel=warn
+            run_step "Building Next.js application" in_source_dir npm run build
 
             echo ""
             echo -e "    ${OK} Build complete!"
@@ -1419,8 +1447,7 @@ run_deployment() {
         "docker")
             echo -e "  ${BOLD}Pulling Docker image...${RESET}"
             echo ""
-            (docker pull ghcr.io/bulwarkmail/webmail:latest 2>&1) &
-            spinner $! "Pulling ghcr.io/bulwarkmail/webmail:latest"
+            run_step "Pulling ghcr.io/bulwarkmail/webmail:latest" docker pull ghcr.io/bulwarkmail/webmail:latest
 
             echo ""
             echo -e "    ${OK} Image pulled!"
@@ -1433,8 +1460,7 @@ run_deployment() {
 
             echo -e "  ${BOLD}Starting services...${RESET}"
             echo ""
-            (cd "$SCRIPT_DIR" && docker compose up -d 2>&1) &
-            spinner $! "Starting Docker Compose services"
+            run_step "Starting Docker Compose services" in_source_dir docker compose up -d
 
             echo ""
             echo -e "    ${OK} Services started!"

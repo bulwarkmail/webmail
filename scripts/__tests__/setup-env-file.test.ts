@@ -28,7 +28,7 @@ function bash(): string {
 const HARNESS = String.raw`
 set -euo pipefail
 SETUP="$1"; shift
-FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment show_docker_run"
+FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment show_docker_run spinner run_step in_source_dir run_deployment"
 eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i] "() {"] = 1 }
   /^CFG_APP_NAME=/ { defaults = 1 }
@@ -64,6 +64,13 @@ prompt() {
 port() {
   SCRIPT_DIR="$1"; CFG_PORT="$2"
   update_docker_compose_port
+}
+# build <what npm run build exits with>: the Node.js method in an empty folder, with a stand-in for npm.
+build() {
+  BUILD_STATUS="$1"; CFG_DEPLOY_METHOD=node; SCRIPT_DIR=.
+  env() { shift; "$@"; }
+  npm() { [[ "$1" == install ]] || { echo "build output"; return "$BUILD_STATUS"; }; }
+  run_deployment
 }
 # docker_run <port>: the command for the Docker method
 docker_run() { CFG_PORT="$1"; show_docker_run; }
@@ -305,6 +312,22 @@ describe('setup.sh port in docker-compose.yml', SLOW, () => {
     expect(compose).toContain('- "127.0.0.1:8080:3000"');
     expect(compose).not.toContain('- "127.0.0.1:3000:3000"');
     expect(readdirSync(d)).toEqual(['docker-compose.yml']);
+  });
+});
+
+describe('setup.sh build', SLOW, () => {
+  it('stops with the output when a step fails', () => {
+    const { code, out } = run(['build', '3']);
+    expect(code, out).toBe(1);
+    expect(out).toContain('build output');
+    expect(out).toContain('Building Next.js application failed');
+    expect(out).not.toContain('Build complete!');
+  });
+
+  it('says so when every step worked', () => {
+    const { code, out } = run(['build', '0']);
+    expect(code, out).toBe(0);
+    expect(out).toContain('Build complete!');
   });
 });
 
