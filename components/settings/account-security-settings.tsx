@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
 import * as OTPAuth from 'otpauth';
 import { Shield, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, Loader2, ChevronDown, Unlock, KeyRound, Password } from '@/components/icons';
@@ -20,7 +20,7 @@ import { sanitizeI18nHtml } from '@/lib/email-sanitization';
 import { IS_LITE } from '@/lib/lite';
 import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
-import { fromDisplayDate, toDisplayDate } from '@/lib/timezone';
+import { fromDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TermInfo } from '@/components/ui/term';
@@ -361,14 +361,15 @@ function parseIpList(raw: string): string[] {
 
 function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppPasswordInfo | ApiKeyInfo; onRemove: (id: string) => void; isSaving: boolean; deleteLabel: string }) {
   const tPush = useTranslations('settings.notifications.push');
+  const format = useFormatter();
   return (
     <div className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
       <div className="flex flex-col min-w-0 flex-1">
         <span className="text-sm text-foreground truncate">{entry.description || entry.id}</span>
         {entry.createdAt && (
           <span className="text-xs text-muted-foreground">
-            {new Date(entry.createdAt).toLocaleDateString()}
-            {entry.expiresAt ? ` · ${tPush('device_expires', { date: toDisplayDate(new Date(entry.expiresAt)).toLocaleDateString() })}` : ''}
+            {format.dateTime(new Date(entry.createdAt), { dateStyle: 'medium' })}
+            {entry.expiresAt ? ` · ${tPush('device_expires', { date: format.dateTime(new Date(entry.expiresAt), { dateStyle: 'medium' }) })}` : ''}
           </span>
         )}
         {entry.allowedIps.length > 0 && (
@@ -592,6 +593,7 @@ function ApiKeysSection() {
 }
 
 function PublicKeysSection() {
+  const format = useFormatter();
   const t = useTranslations('settings.security');
   const labelFor = useLabelIds();
   const tCommon = useTranslations('common');
@@ -815,7 +817,7 @@ function PublicKeysSection() {
                   </div>
                   {key.createdAt && (
                     <span className="text-xs text-muted-foreground">
-                      {new Date(key.createdAt).toLocaleDateString()}
+                      {format.dateTime(new Date(key.createdAt), { dateStyle: 'medium' })}
                     </span>
                   )}
                   <code className="text-3xs font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground truncate mt-1">

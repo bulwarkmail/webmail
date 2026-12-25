@@ -17,7 +17,7 @@ vi.mock('next-intl', () => {
     (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
     { raw: (key: string) => key, rich: (key: string) => key, has: () => true },
   );
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/hooks/use-config', () => ({

@@ -14,6 +14,7 @@ import * as webPush from '@/lib/web-push';
 // next-intl's useTranslations -> identity so labels are their keys.
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
+  useFormatter: () => ({ dateTime: String }),
 }));
 
 // Keep the section wrapper out of the way.
