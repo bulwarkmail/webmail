@@ -76,3 +76,11 @@ describe('week title (pim-13)', () => {
     expect(label).toBe('Mo., 2. – Mi., 4. Nov. 2026');
   });
 });
+
+describe('full date in Persian', () => {
+  it('starts with the Persian weekday', () => {
+    locale = 'fa';
+    const { formatFullDate } = renderHook(() => useCalendarLocale()).result.current;
+    expect(formatFullDate(new Date(2026, 11, 26))).toBe('شنبه 5 دی 1405');
+  });
+});
