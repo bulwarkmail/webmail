@@ -929,7 +929,9 @@ export function EmailViewer({
   const { contactSidebarEmail, setContactSidebarEmail, isMobileDevice, router, contactsEnabled, viewContact, sidebarContact, bodyMention, setBodyMention } = useReaderContactCards({ email });
 
   const [dismissedUnsubBanners, setDismissedUnsubBanners] = usePersistedState('dismissed-unsub-banners', () => new Set<string>(), stringSetFormat);
-  const dismissUnsubBanner = () => setDismissedUnsubBanners((prev) => new Set(prev).add(email?.messageId || ''));
+  // Without a Message-ID the message goes by its own key.
+  const unsubBannerKey = email ? email.messageId || emailKeyFor(email) : '';
+  const dismissUnsubBanner = () => setDismissedUnsubBanners((prev) => new Set(prev).add(unsubBannerKey));
 
   // Mark as read when the message is shown, respecting the delay setting.
   useMarkReadWhenShown(email, true, noAutomaticActions || openForSource ? undefined : onMarkAsRead);
@@ -1538,7 +1540,7 @@ export function EmailViewer({
   // Not for a reported message: its unsubscribe link is the phisher's.
   const shouldShowUnsubBanner = !phishingMarked &&
     listHeaders?.listUnsubscribe?.preferred &&
-    !dismissedUnsubBanners.has(email?.messageId || '');
+    !dismissedUnsubBanners.has(unsubBannerKey);
 
   const hasCalendarInvitation = email
     ? calendarInvitationParsingEnabled && !!findCalendarAttachment(email)

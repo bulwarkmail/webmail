@@ -74,4 +74,19 @@ describe('dismissed unsubscribe offers with storage blocked', () => {
     expect(() => fireEvent.click(dismiss)).not.toThrow();
     expect(offer(container)).toBeNull();
   });
+
+  it('still shows the offer on another message when neither has a Message-ID', async () => {
+    const reader = (id: string) => (
+      <EmailViewer email={{ ...email, id, messageId: undefined }} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />
+    );
+    const { container, rerender } = render(reader('m1'));
+    fireEvent.click(within(offer(container) as HTMLElement).getByText('email_viewer.unsubscribe_banner.button'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'email_viewer.unsubscribe_banner.confirm_button' }));
+    });
+    fireEvent.click(await screen.findByText('email_viewer.unsubscribe_banner.error'));
+    expect(offer(container)).toBeNull();
+    rerender(reader('m2'));
+    expect(offer(container)).not.toBeNull();
+  });
 });
