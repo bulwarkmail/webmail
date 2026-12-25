@@ -152,6 +152,14 @@ describe('runExport', () => {
     expect(result.exported).toBe(2);
   });
 
+  it('tries again after a connection drop in Safari\'s words, for the message list and a download', async () => {
+    const fake = fakeClient([msg(1, 'inbox'), msg(2, 'inbox')], { blobGet: false });
+    vi.mocked(fake.client.queryEmailFields).mockRejectedValueOnce(new TypeError('Load failed'));
+    vi.mocked(fake.client.fetchBlobForTransfer!).mockRejectedValueOnce(new TypeError('Load failed'));
+    const result = await runExport({ ...exportOpts, client: fake.client, accountId: 'acc', folders: [{ mailboxId: 'inbox', path: [] }], format: 'mbox', sink: collectingSink().sink });
+    expect(result).toMatchObject({ phase: 'done', exported: 2, failed: 0 });
+  });
+
   it('stays under the requests-per-minute it allows itself', async () => {
     let clock = T0;
     const fake = fakeClient(Array.from({ length: 6 }, (_, i) => msg(i, 'inbox')), { blobGet: false });

@@ -3,6 +3,7 @@ import type { Mailbox } from "@/lib/jmap/types";
 import { mboxEntry } from "./mbox-writer";
 import { ZipWriter, type ZipEntryStream } from "./zip-writer";
 import type { ExportFile, ExportSink } from "./sinks";
+import { isNetworkFailure } from "@/lib/jmap/core/interceptor";
 import { errorMessage } from "@/lib/error-message";
 
 /**
@@ -234,7 +235,7 @@ export async function runExport(options: ExportOptions): Promise<ExportProgress>
         }
         const message = errorMessage(error);
         const busy = /maxConcurrentRequests/.test(message);
-        if ((busy || /network|Failed to fetch|timed out/i.test(message)) && attempt < RETRY_DELAYS_MS.length) {
+        if ((busy || isNetworkFailure(error) || /network|Failed to fetch|timed out/i.test(message)) && attempt < RETRY_DELAYS_MS.length) {
           await sleep(RETRY_DELAYS_MS[attempt]);
           continue;
         }
