@@ -1,9 +1,10 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { logger } from '@/lib/logger';
 import { ensureStateDir, getStatePath } from '@/lib/admin/paths';
 import { getStore, isSharedMode } from '@/lib/shared-store';
+import { sameText } from '@/lib/security/same-text';
 
 const TOKEN_FILE = '.setup-token';
 const TOKEN_BYTES = 32;
@@ -135,12 +136,7 @@ export async function ensureSetupToken(ttlSeconds: number = DEFAULT_TTL_SECONDS)
 export async function verifySetupToken(submitted: string): Promise<boolean> {
   if (!submitted || typeof submitted !== 'string') return false;
   const stored = await readToken();
-  if (!stored) return false;
-
-  const a = Buffer.from(submitted);
-  const b = Buffer.from(stored.token);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  return stored !== null && sameText(submitted, stored.token);
 }
 
 /**

@@ -1,10 +1,11 @@
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import type { RedeemBundle } from '@/lib/auth/pair-bundle';
 import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
 import { setBounded } from '@/lib/bounded-map';
+import { sameText } from '@/lib/security/same-text';
 
 // One-time codes for the browser sign-in hand-off to the mobile app
 // (lib/auth/mobile-handoff.ts, bulwarkmail.org/docs/development/mobile-handoff). The app opens the
@@ -164,11 +165,7 @@ function confirmed(record: HandoffRecord, now: number): HandoffRecord {
 function redeemOutcome(record: HandoffRecord, bundle: ParkedHandoff | null, verifier: string, now: number): HandoffRedeemResult {
   if (!bundle) return { ok: false, reason: record.expiresAt <= now ? 'expired' : 'invalid' };
   if (!record.confirmed) return { ok: false, reason: 'invalid' };
-  const expected = Buffer.from(record.challenge, 'ascii');
-  const actual = Buffer.from(s256(verifier), 'ascii');
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-    return { ok: false, reason: 'verifier_mismatch' };
-  }
+  if (!sameText(record.challenge, s256(verifier))) return { ok: false, reason: 'verifier_mismatch' };
   if ((bundle.flow === 'oauth' || bundle.flow === 'desktop-tokens') && typeof bundle.expires_in === 'number') {
     const elapsed = Math.floor((now - record.issuedAt) / 1000);
     return { ok: true, bundle: { ...bundle, expires_in: Math.max(0, bundle.expires_in - elapsed) }, state: record.state };

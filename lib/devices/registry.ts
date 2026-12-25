@@ -13,11 +13,12 @@
  * answer for its own row.
  */
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { getStatePath } from '@/lib/admin/paths';
 import { settingsId } from '@/lib/settings-sync';
 import { getStore, type CollectionOptions } from '@/lib/shared-store';
 import type { DeviceView, WipeReason } from './types';
+import { sameText } from '@/lib/security/same-text';
 
 /**
  * A new row is written to the state dir and stays half a year, for anyone with a
@@ -61,9 +62,7 @@ function hashSecret(secret: string): string {
 }
 
 function secretMatches(device: StoredDevice, secret: string): boolean {
-  const given = Buffer.from(hashSecret(secret));
-  const stored = Buffer.from(device.secretHash);
-  return given.length === stored.length && timingSafeEqual(given, stored);
+  return sameText(hashSecret(secret), device.secretHash);
 }
 
 function parse(data: Buffer | null | undefined): StoredDevice | null {
