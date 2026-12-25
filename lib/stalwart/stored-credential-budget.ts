@@ -195,7 +195,10 @@ async function isRefusedShared(key: string, now: number): Promise<boolean> {
   const local = s.succeeded.get(key);
   if (local !== undefined && now - local <= WINDOW_MS) return false;
   const shared = Number(await store.kv.get(succeededKey(key)));
-  return !(shared > 0 && now - shared <= WINDOW_MS);
+  if (!(shared > 0 && now - shared <= WINDOW_MS)) return true;
+  // Kept here too: acquireStoredCredential asks this process's copy.
+  setBounded(s.succeeded, key, shared, MAX_TRACKED);
+  return false;
 }
 
 async function recordShared(key: string, status: number, now: number): Promise<void> {

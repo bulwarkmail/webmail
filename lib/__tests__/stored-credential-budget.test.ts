@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  acquireStoredCredential,
   isStoredCredentialRefused,
   recordStoredCredentialStatus,
   resetStoredCredentialBudgetForTests,
@@ -155,6 +156,15 @@ describe('with a shared store', () => {
       // Worked within the window on another replica: still goes upstream.
       expect(await isStoredCredentialRefused(basic('active'), T0 + MIN)).toBe(false);
       expect(await isStoredCredentialRefused(basic('fresh'), T0 + 16 * MIN)).toBe(false);
+    });
+
+    it('sends a credential that worked on another replica while the refusals of the window are used up', async () => {
+      const now = Date.now();
+      await recordStoredCredentialStatus(basic('active'), 200, now);
+      for (let i = 0; i < 20; i++) await recordStoredCredentialStatus(basic(`stale-${i}`), 401, now);
+      otherReplica();
+      expect(await acquireStoredCredential(basic('active'))).not.toBeNull();
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
     });
 
     it('lifts a refusal everywhere when the credential signs in again', async () => {
