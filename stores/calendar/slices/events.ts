@@ -13,7 +13,7 @@ import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
-import { mapServerEventToStoreEvent } from '@/stores/calendar/routing';
+import { mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,
@@ -116,7 +116,7 @@ function prepareEventUpdate(storeEvent: CalendarEvent | undefined, updates: Part
     const remapped: Record<string, boolean> = {};
     for (const [calId, v] of Object.entries(cleanUpdates.calendarIds)) {
       const cal = calendars.find(c => c.id === calId);
-      const rawId = cal?.originalId || calId;
+      const rawId = cal?.originalId || splitStoreId(calId).rawId;
       remapped[rawId] = v;
       storeCalendarIds.set(rawId, calId);
     }
