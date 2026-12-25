@@ -15,7 +15,7 @@
  * message.rtf. Every part is UTF-8 and base64, so the result is 7-bit.
  */
 
-import { encodedWords } from "@/lib/mdn";
+import { encodedWords, rfc5322Date } from "@/lib/mdn";
 
 export interface MailAddress {
   name?: string;
@@ -85,15 +85,6 @@ function formatAddress(a: MailAddress): string {
 
 function addressList(list: MailAddress[]): string {
   return list.map(formatAddress).join(`,${CRLF} `);
-}
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** RFC 5322 date in UTC. */
-export function rfc5322Date(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${DAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())} +0000`;
 }
 
 /** A file name as the parameter `param`, which both old and new mail programs read. */
