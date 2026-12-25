@@ -208,25 +208,32 @@ export function ThreadConversationView({
   // Auto-expand the newest email (your own reply too) AND all unread emails
   // when the thread opens. With "Show the whole conversation" off only the
   // newest opens; the others stay rows to open one at a time.
+  // A message that joins later opens by the same rule; the others stay as the
+  // user left them when one is deleted or marked.
   const opensUnread = useSettingsStore((state) => state.showConversationInReader);
+  const openedRef = useRef<{ key: string; known: Set<string>; newestId: string | null } | null>(null);
   useEffect(() => {
     if (ordered.length > 0) {
       const idsToExpand = new Set<string>();
+      const key = `${thread.threadKey}|${opensUnread}`;
+      const before = openedRef.current?.key === key ? openedRef.current : null;
+      openedRef.current = { key, known: new Set([...(before?.known ?? []), ...ordered.map((email) => email.id)]), newestId };
 
-      if (newestId) idsToExpand.add(newestId);
+      if (newestId && newestId !== before?.newestId) idsToExpand.add(newestId);
 
       // Also expand all unread emails
       if (opensUnread) {
         ordered.forEach(email => {
-          if (!email.keywords?.$seen && !email.keywords?.$draft) {
+          if (!before?.known.has(email.id) && !email.keywords?.$seen && !email.keywords?.$draft) {
             idsToExpand.add(email.id);
           }
         });
       }
 
-      setExpandedIds(idsToExpand);
+      if (!before) setExpandedIds(idsToExpand);
+      else if (idsToExpand.size > 0) setExpandedIds((prev) => new Set([...prev, ...idsToExpand]));
     }
-  }, [ordered, newestId, opensUnread]);
+  }, [ordered, newestId, opensUnread, thread.threadKey]);
 
   // Once per conversation, show the newest message: it is at the bottom.
   useEffect(() => {
