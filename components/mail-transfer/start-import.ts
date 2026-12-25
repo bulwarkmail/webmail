@@ -1,5 +1,6 @@
 import { localDedupe } from "@/lib/mail-import/dedupe";
-import { runImport, type ImportFile, type ImportProgress } from "@/lib/mail-import/engine";
+import { runImport, type ImportFile, type ImportProgress, type PstOpener } from "@/lib/mail-import/engine";
+import { errorMessage } from "@/lib/error-message";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -46,7 +47,15 @@ export function startImport(input: StartImportInput): void {
   })();
   async function run() {
     // The PST reader (and its worker) load only for an Outlook file.
-    const openPst = hasPst ? (await import("@/lib/mail-import/pst-source")).openPstSource : undefined;
+    let openPst: PstOpener | undefined;
+    if (hasPst) {
+      try {
+        openPst = (await import("@/lib/mail-import/pst-source")).openPstSource;
+      } catch (error) {
+        // The import then ends at the PST and says so, like for a worker that doesn't start.
+        openPst = () => { throw new Error(`pst:worker: ${errorMessage(error)}`); };
+      }
+    }
     const result = await runImport({
       client,
       accountId: input.accountId,
