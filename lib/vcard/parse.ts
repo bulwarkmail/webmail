@@ -605,25 +605,18 @@ const PROPERTY_HANDLERS = new Map<string, PropertyHandler>(Object.entries({
  * anniversary entry if no BDAY/DEATHDATE was present.
  */
 function attachPlaces(card: ContactCard, birthPlace: string | undefined, deathPlace: string | undefined): void {
-  if (!birthPlace && !deathPlace) return;
-  if (!card.anniversaries) card.anniversaries = {};
-  if (birthPlace) {
-    let birth = Object.values(card.anniversaries).find(a => a.kind === "birth");
-    if (!birth) {
-      card.anniversaries.a0 = { kind: "birth", date: "" };
-      birth = card.anniversaries.a0;
+  const attach = (kind: "birth" | "death", place: string) => {
+    const anniversaries = (card.anniversaries ??= {});
+    let entry = Object.values(anniversaries).find(a => a.kind === kind);
+    if (!entry) {
+      const key = nextValueKey(anniversaries, "a");
+      if (!key) return;
+      entry = anniversaries[key] = { kind, date: "" };
     }
-    birth.place = { fullAddress: birthPlace };
-  }
-  if (deathPlace) {
-    let death = Object.values(card.anniversaries).find(a => a.kind === "death");
-    if (!death) {
-      const key = `a${Object.keys(card.anniversaries).length}`;
-      card.anniversaries[key] = { kind: "death", date: "" };
-      death = card.anniversaries[key];
-    }
-    death.place = { fullAddress: deathPlace };
-  }
+    entry.place = { fullAddress: place };
+  };
+  if (birthPlace) attach("birth", birthPlace);
+  if (deathPlace) attach("death", deathPlace);
 }
 
 function buildContact(raw: Map<string, string[]>): ContactCard | null {
