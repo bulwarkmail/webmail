@@ -14,12 +14,23 @@ const listeners = createListeners();
 
 const read = () => readStoredList(STORAGE_KEY, (_draft): _draft is ComposerDraftData => true, 'session');
 
-/** Without storage it stays for as long as this page does, below. */
+let memory: ComposerDraftData[] | null = null;
+/** The one in the slot: off the list, so it is not offered twice, but back on it after a reload. */
+let shown: ComposerDraftData | null = null;
+
+/** Without storage it stays for as long as this page does, above. */
 function write(list: ComposerDraftData[]): void {
-  writeStoredJson(STORAGE_KEY, list.length > 0 ? list : null, 'session');
+  const stored = shown ? [shown, ...list] : list;
+  writeStoredJson(STORAGE_KEY, stored.length > 0 ? stored : null, 'session');
 }
 
-let memory: ComposerDraftData[] | null = null;
+/** Says which draft the "Continue draft" slot holds, null once it is opened, thrown away or gone. */
+export function noteShownRescuedDraft(draft: ComposerDraftData | null): void {
+  memory ??= read();
+  if (shown === draft) return;
+  shown = draft;
+  write(memory);
+}
 
 export function keepRescuedDraft(draft: ComposerDraftData): void {
   memory = [...(memory ?? read()), { ...draft, unsaved: true }];
@@ -39,6 +50,7 @@ export function takeRescuedDraft(wanted: (draft: ComposerDraftData) => boolean =
 
 /** A wipe: the text of a message nobody could save goes too. */
 export function clearRescuedDrafts(): void {
+  shown = null;
   memory = [];
   write([]);
 }

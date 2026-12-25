@@ -118,7 +118,7 @@ import { onOpenEmail, type OpenEmailHandler, type OpenEmailOutcome } from "@/lib
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
-import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
+import { keepRescuedDraft, noteShownRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { mailPageReplyContext } from "@/components/mail/reply-context";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
@@ -1533,6 +1533,13 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     adopt();
     return onRescuedDraft(adopt);
   }, [isFolderTab, pendingDraft, showComposer, showComposerRef, setPendingDraft, accounts, activeAccountId]);
+  // The slot is only in this page's memory: a reload finds its text on the list again.
+  const shownWaiting = !isFolderTab && !showComposer && pendingDraft?.unsaved ? pendingDraft : null;
+  useEffect(() => {
+    if (!shownWaiting) return;
+    noteShownRescuedDraft(shownWaiting);
+    return () => noteShownRescuedDraft(null);
+  }, [shownWaiting]);
   // The login of the text in the slot was signed out: back in line until it is here again.
   const waitingLoginGone = !showComposer && !!pendingDraft && !draftLoginIsHere(pendingDraft);
   useEffect(() => {
