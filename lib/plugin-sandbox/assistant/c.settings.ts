@@ -42,7 +42,7 @@ type Messages = Record<string, unknown>;
 export function currentSettingValue(entry: SettingSchemaEntry): SettingValue | null {
   let value: unknown;
   switch (entry.store) {
-    case 'theme': value = (useThemeStore.getState() as unknown as { theme?: unknown }).theme; break;
+    case 'theme': value = useThemeStore.getState().theme; break;
     case 'locale': value = useLocaleStore.getState().locale; break;
     case 'calendar': value = useCalendarStore.getState().viewMode; break;
     default: value = settingForPlugins(entry.key, (useSettingsStore.getState() as unknown as Record<string, unknown>)[entry.key]);
@@ -61,10 +61,6 @@ const SETTING_ALIASES: Readonly<Record<string, string>> = { language: 'locale', 
 export const canonicalSetting = (name: string): string => SETTING_ALIASES[name] ?? name;
 const schemaEntry = (key: string): SettingSchemaEntry | undefined => (Object.prototype.hasOwnProperty.call(SETTINGS_SCHEMA, key) ? SETTINGS_SCHEMA[key] : undefined);
 
-function gateOn(gate: Parameters<ReturnType<typeof usePolicyStore.getState>['isFeatureEnabled']>[0]): boolean {
-  try { return usePolicyStore.getState().isFeatureEnabled(gate); } catch { return true; }
-}
-
 /**
  * Why `key` can't be changed (to `value`, when given) right now, or null.
  * `pending` holds the other values of the same call (calendar hours are
@@ -75,9 +71,9 @@ export function settingRefusal(name: string, value?: unknown, pending: Record<st
   const entry = schemaEntry(key);
   if (!entry) return DENIED_SETTINGS.includes(key) || key in (useSettingsStore.getState() as object) ? 'not_allowed' : 'unknown';
   const policy = usePolicyStore.getState();
-  if (entry.gate && !gateOn(entry.gate)) return 'unavailable';
+  if (entry.gate && !policy.isFeatureEnabled(entry.gate)) return 'unavailable';
   const pageGate = PAGE_GATES[entry.page];
-  if (pageGate && !gateOn(pageGate)) return 'unavailable';
+  if (pageGate && !policy.isFeatureEnabled(pageGate)) return 'unavailable';
   if (entry.thirdParty && noThirdPartyTraffic()) return 'unavailable';
   if (entry.store === 'settings' && policy.isSettingHidden(key)) return 'hidden';
   if (entry.store === 'settings' && policy.isSettingLocked(key) && !entry.preset) return 'locked';
@@ -86,7 +82,7 @@ export function settingRefusal(name: string, value?: unknown, pending: Record<st
   if (!isAllowedSettingValue(entry, value)) return 'bad_value';
   if (entry.kind.type === 'choice' || entry.kind.type === 'list') {
     const values = Array.isArray(value) ? value : [value];
-    const gated = entry.kind.options.filter((o) => o.gate && !gateOn(o.gate));
+    const gated = entry.kind.options.filter((o) => o.gate && !policy.isFeatureEnabled(o.gate));
     if (gated.some((o) => values.includes(o.value))) return 'unavailable';
   }
   const restricted = restrictionRefusal(entry, value);

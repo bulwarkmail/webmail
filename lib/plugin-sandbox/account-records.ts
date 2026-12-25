@@ -30,7 +30,7 @@ export function currentRecordAccount(): string | null {
 export function readAccountRecord(pluginId: string, name: AccountRecordName, legacyKey?: string, accountId?: string | null): string | null {
   try {
     if (legacyKey) localStorage.removeItem(legacyKey);
-    const key = accountId === undefined ? keyOf(pluginId, name) : keyOf(pluginId, name, accountId);
+    const key = keyOf(pluginId, name, accountId);
     return key ? localStorage.getItem(key) : null;
   } catch {
     return null;
@@ -39,7 +39,7 @@ export function readAccountRecord(pluginId: string, name: AccountRecordName, leg
 
 /** Keep (or with null, drop) the record for the account signed in now; nothing when nobody is. */
 export function writeAccountRecord(pluginId: string, name: AccountRecordName, value: string | null, accountId?: string | null): void {
-  const key = accountId === undefined ? keyOf(pluginId, name) : keyOf(pluginId, name, accountId);
+  const key = keyOf(pluginId, name, accountId);
   if (!key) return;
   try {
     if (value === null) localStorage.removeItem(key);

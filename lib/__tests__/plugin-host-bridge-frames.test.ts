@@ -820,7 +820,6 @@ describe('a parked slot frame', () => {
     post(inst.iframe.contentWindow, { type: 'sandbox-ready' });
     post(inst.iframe.contentWindow, { type: 'init-done', hooks: [], slots: [], shortcuts: [] });
     await inst.initPromise;
-    expect(inst.isParked).toBe(true);
     expect(inst.iframe.style.visibility).toBe('hidden');
     post(inst.iframe.contentWindow, { type: 'slot-resize', height: 80 });
     expect(onResize).not.toHaveBeenCalled();

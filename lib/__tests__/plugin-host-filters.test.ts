@@ -7,7 +7,6 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useFilterStore } from '@/stores/filter-store';
 import { generateScript } from '../sieve/generator';
 import { parseScript } from '../sieve/parser';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -69,7 +68,6 @@ const RULE = {
 
 let srv: ReturnType<typeof server>;
 beforeEach(() => {
-  clearUndoTokens();
   srv = server(generateScript([], undefined, {}));
   useAuthStore.setState({ client: srv.client });
   useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] } as never);

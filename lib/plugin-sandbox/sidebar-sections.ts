@@ -13,12 +13,12 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import { preloadIcons } from '@/components/icons/named';
-import { badgeText } from './actions';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { listenerSet } from './listener-set';
 import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { normalHash } from './bundle-integrity';
 
 export interface SidebarSectionRow {
   id: string;
@@ -148,11 +148,6 @@ function preloadSectionIcons(section: PluginSidebarSection): void {
   preloadIcons([...section.rows.map((r) => r.icon), ...section.actions.map((a) => a.icon)]);
 }
 
-/** A row's count as drawn. */
-export function rowBadgeText(count: number): string {
-  return badgeText(count);
-}
-
 // ─── Store ────────────────────────────────────────────────────
 
 const sections = new Map<string, DrawnSidebarSection>();
@@ -175,12 +170,7 @@ export function sidebarSections(): readonly DrawnSidebarSection[] {
   return snapshot;
 }
 
-export function sidebarSectionOf(pluginId: string): DrawnSidebarSection | undefined {
-  return sections.get(pluginId);
-}
-
 type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {
   const hash = normalHash(plugin.bundleHash);
   return hash ? { hash } : { version: plugin.version };

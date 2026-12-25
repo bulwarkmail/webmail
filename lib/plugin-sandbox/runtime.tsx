@@ -77,7 +77,6 @@ let parentWindow: Window | null = null;
 let parentOrigin: string | null = null;
 let pluginExports: PluginExports | null = null;
 let mode: 'background' | 'slot' | null = null;
-let slotName: SlotName | null = null;
 let bootDone = false;
 // Guards the initial sandbox-ready post against React strict mode's double
 // useEffect invocation; the parent only needs to be pinged once per iframe.
@@ -1920,7 +1919,6 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   if (payload.tier !== 'privileged') closeFrameNetwork(payload.manifest.frameOrigins);
   const exports = evaluateBundle(payload.code, api, renderer);
   pluginExports = exports;
-  slotName = payload.slot;
 
   const slotDef = exports.slots?.[payload.slot];
   if (!slotDef || typeof slotDef.component !== 'function') {
@@ -2355,7 +2353,3 @@ export function SandboxRuntime(): React.JSX.Element {
   useEffect(() => startSandboxRuntime(), []);
   return <div id="plugin-sandbox-root" />;
 }
-
-// Suppress unused-variable warning when `mode` is only read for debugging.
-void mode;
-void slotName;

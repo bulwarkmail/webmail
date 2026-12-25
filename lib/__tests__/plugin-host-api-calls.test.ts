@@ -763,12 +763,6 @@ describe('api.ui.setOfferedSlots', () => {
       expect(offersNow('agenda', 'sidebar-section')).toBe(true);
     });
 
-    it('drops a choice an older version kept for the whole browser', () => {
-      localStorage.setItem('plugin-slot-narrowing:older', JSON.stringify(['email-detail-sidebar']));
-      expect(offersNow('older', 'sidebar-section')).toBe(true);
-      expect(localStorage.getItem('plugin-slot-narrowing:older')).toBeNull();
-    });
-
     it('only takes away: an undeclared slot does not appear, and a name must be a slot', async () => {
       activate();
       await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['side-panel']]);

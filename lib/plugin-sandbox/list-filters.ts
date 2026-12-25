@@ -8,7 +8,7 @@
 
 import type { MailAccountKind } from './account-kind';
 import { MAIL_ACCOUNT_KINDS } from './account-kind';
-import { PLUGIN_ICON_RE } from './actions';
+import { PLUGIN_ICON_RE, PLUGIN_KEYWORD_RE } from './actions';
 import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
 import { listenerSet } from './listener-set';
 
@@ -40,8 +40,6 @@ export interface RegisteredListFilter extends PluginListFilter {
 export const MAX_LIST_FILTERS_PER_PLUGIN = 4;
 const ID_RE = /^[a-z0-9][a-z0-9-_.]{0,39}$/i;
 const ROLE_RE = /^[a-z]{1,20}$/;
-// The keyword rule of the plugin API (host-api.ts PLUGIN_KEYWORD_RE).
-const KEYWORD_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}$/i;
 
 /** Check and copy what a plugin sent; throws with a message the plugin sees. */
 export function checkListFilters(value: unknown): PluginListFilter[] {
@@ -58,7 +56,7 @@ export function checkListFilters(value: unknown): PluginListFilter[] {
     const out: PluginListFilter = { id: f.id, label: f.label.trim() };
     for (const field of ['hasKeyword', 'notKeyword'] as const) {
       if (f[field] === undefined) continue;
-      if (typeof f[field] !== 'string' || !KEYWORD_RE.test(f[field] as string)) throw new Error(`filters[${i}].${field} must be a keyword`);
+      if (typeof f[field] !== 'string' || !PLUGIN_KEYWORD_RE.test(f[field] as string)) throw new Error(`filters[${i}].${field} must be a keyword`);
       out[field] = (f[field] as string).toLowerCase();
     }
     if (!out.hasKeyword && !out.notKeyword) throw new Error(`filters[${i}] needs hasKeyword or notKeyword`);
@@ -140,18 +138,14 @@ export function clearPluginListFilters(pluginId: string): void {
   changed(activeChanged);
 }
 
-function snapshotFilters(): RegisteredListFilter[] {
+/** Every offered filter, in order; the same array until something changes. */
+export function listFilters(): RegisteredListFilter[] {
   if (snapshot) return snapshot;
   const out: RegisteredListFilter[] = [];
   for (const filters of registry.values()) out.push(...filters);
   out.sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label));
   snapshot = out;
   return out;
-}
-
-/** Every offered filter, in order; the same array until something changes. */
-export function listFilters(): RegisteredListFilter[] {
-  return snapshotFilters();
 }
 
 /** The keys of the filters that are on; the same set until one is turned on or off. */
@@ -165,7 +159,7 @@ export function listFilterRevision(): number {
 
 /** Turn a filter on or off (toggle without `on`). */
 export function setListFilterActive(key: string, on?: boolean): void {
-  if (!snapshotFilters().some((f) => f.key === key)) return;
+  if (!listFilters().some((f) => f.key === key)) return;
   const next = on ?? !active.has(key);
   if (next === active.has(key)) return;
   if (next) active.add(key);
@@ -191,7 +185,7 @@ export function listFilterApplies(filter: PluginListFilter, folder: ListFilterFo
 /** The JMAP condition of the filters that are on and apply to `folder`, or null. */
 export function activeListFilterCondition(folder: ListFilterFolder): Record<string, unknown> | null {
   const conditions: Record<string, unknown>[] = [];
-  for (const filter of snapshotFilters()) {
+  for (const filter of listFilters()) {
     if (!active.has(filter.key) || !listFilterApplies(filter, folder)) continue;
     if (filter.hasKeyword) conditions.push({ hasKeyword: filter.hasKeyword });
     if (filter.notKeyword) conditions.push({ notKeyword: filter.notKeyword });
@@ -203,7 +197,7 @@ export function activeListFilterCondition(folder: ListFilterFolder): Record<stri
 /** The keywords the filters that are on and apply to `folder` test, lowercase. */
 export function activeListFilterKeywords(folder: ListFilterFolder): Set<string> {
   const out = new Set<string>();
-  for (const filter of snapshotFilters()) {
+  for (const filter of listFilters()) {
     if (!active.has(filter.key) || !listFilterApplies(filter, folder)) continue;
     if (filter.hasKeyword) out.add(filter.hasKeyword);
     if (filter.notKeyword) out.add(filter.notKeyword);

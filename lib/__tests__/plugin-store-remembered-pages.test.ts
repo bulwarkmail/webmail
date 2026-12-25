@@ -121,7 +121,7 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
     );
     // Its sidebar section, badges and buttons are drawn from the last start too.
     const { useAccountStore } = await import('@/stores/account-store');
-    const { sidebarSectionOf, showRememberedSidebarSectionsOf } = await import('@/lib/plugin-sandbox/sidebar-sections');
+    const { sidebarSections, showRememberedSidebarSectionsOf } = await import('@/lib/plugin-sandbox/sidebar-sections');
     const { allKeywordBadges, showRememberedKeywordBadgesOf } = await import('@/lib/plugin-sandbox/keyword-badges');
     const { actionsFor, restoreRememberedActions } = await import('@/lib/plugin-sandbox/actions');
     const { writeAccountRecord } = await import('@/lib/plugin-sandbox/account-records');
@@ -133,7 +133,7 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
     showRememberedSidebarSectionsOf(gone);
     showRememberedKeywordBadgesOf(gone);
     restoreRememberedActions('gone', 'Gone', HASH);
-    const drawn = () => [sidebarSectionOf('gone') !== undefined, allKeywordBadges().length, actionsFor('reader-actions').length];
+    const drawn = () => [sidebarSections().some((s) => s.pluginId === 'gone'), allKeywordBadges().length, actionsFor('reader-actions').length];
     expect(drawn()).toEqual([true, 1, 1]);
     localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['notes', 'gone']));
     // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).

@@ -10,7 +10,7 @@ vi.mock('@/lib/browser-navigation', () => ({
 }));
 
 import {
-  verifySignature,
+  signatureProblem,
   getPluginSigningKeys,
   invalidatePluginSigningKeyCache,
 } from '../plugin-sandbox/bundle-signing';
@@ -65,8 +65,8 @@ function flipped(signature: string, index: number): string {
   return bytes.toString('base64');
 }
 
-const verify = (code: string, signatures: Array<{ alg: string; signature: string; statement?: string }>, expected = PLUGIN) =>
-  verifySignature(code, signatures, expected);
+const verify = async (code: string, signatures: Array<{ alg: string; signature: string; statement?: string }>, expected = PLUGIN) =>
+  (await signatureProblem(code, signatures, expected)) === null;
 
 beforeEach(() => {
   mocks.apiFetch.mockReset();
@@ -224,8 +224,8 @@ describe('a server with the hybrid key', () => {
     vi.resetModules();
     const fresh = await import('../plugin-sandbox/bundle-signing');
     expect((await (await import('@/lib/pqc/signature')).loadCompositeHalves()).mldsa.implementation).toBe('noble');
-    await expect(fresh.verifySignature(CODE, [hybridSignature], PLUGIN)).resolves.toBe(true);
-    await expect(fresh.verifySignature(CODE, ed(edSignature), PLUGIN)).resolves.toBe(false);
+    await expect(fresh.signatureProblem(CODE, [hybridSignature], PLUGIN)).resolves.toBeNull();
+    await expect(fresh.signatureProblem(CODE, ed(edSignature), PLUGIN)).resolves.not.toBeNull();
   });
 });
 

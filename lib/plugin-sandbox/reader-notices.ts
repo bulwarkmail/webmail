@@ -30,6 +30,7 @@ import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from
 import { AskRounds } from './ask-rounds';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { onForgetPluginAccount } from './storage-scope';
+import { normalHash } from './bundle-integrity';
 
 export interface ReaderNoticeAction {
   id: string;
@@ -322,7 +323,6 @@ interface StoredNotices {
   messages: Array<[string, PluginReaderNotice[]]>;
 }
 
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 /** The parsed record per account and plugin. */
 const storedCache = new Map<string, StoredNotices | null>();
 /** Answers waiting to be written: account and plugin → message key → notices, with the bundle. */

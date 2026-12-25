@@ -6,7 +6,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -36,7 +35,6 @@ let client: IJMAPClient;
 const store = { rsvpEvent: vi.fn(async () => true), importEvents: vi.fn(async () => 1), deleteEvent: vi.fn(async () => true), createEvent: vi.fn(async () => ({ id: 'again' })) };
 
 beforeEach(() => {
-  clearUndoTokens();
   for (const fn of Object.values(store)) fn.mockClear();
   parsed = {
     uid: 'u1', title: 'Team offsite', start: '2026-11-20T09:00:00',

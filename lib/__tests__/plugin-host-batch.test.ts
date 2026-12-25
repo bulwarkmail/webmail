@@ -7,7 +7,6 @@ import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { clearUndoHistory, undoHistory, undoLatest } from '../undo-history';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -53,7 +52,6 @@ const store = {
 beforeEach(() => {
   resetPluginRateLimits();
   clearUndoHistory();
-  clearUndoTokens();
   for (const fn of Object.values(store)) fn.mockClear();
   getEmailFields = vi.fn(async (ids: string[]) => rows.filter((r) => ids.includes(r.id)));
   client = {

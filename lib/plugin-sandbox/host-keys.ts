@@ -13,8 +13,6 @@ export const SLOT_OFFERS_PREFIX = 'plugin-slot-offers:';
 export const SIDEBAR_ROWS_PREFIX = 'plugin-sidebar-rows:';
 /** `<prefix><pluginId>`: the keyword badges the plugin declared last time (keyword-badges.ts). */
 export const KEYWORD_BADGES_PREFIX = 'plugin-keyword-badges:';
-/** `<prefix><pluginId>`: the slots the plugin narrowed its offers to (slot-narrowing.ts). */
-export const SLOT_NARROWING_PREFIX = 'plugin-slot-narrowing:';
 /** `<prefix><pluginId>`: the actions the plugin set last time, per surface (actions.ts). */
 export const ACTIONS_PREFIX = 'plugin-actions:';
 /** `<prefix><accountId>`: the sender pictures plugins resolved, with the plugins that did (avatar-resolve.ts). */
@@ -76,7 +74,6 @@ export function forgetHostKeysOf(pluginId: string): void {
     localStorage.removeItem(SLOT_OFFERS_PREFIX + pluginId);
     localStorage.removeItem(SIDEBAR_ROWS_PREFIX + pluginId);
     localStorage.removeItem(KEYWORD_BADGES_PREFIX + pluginId);
-    localStorage.removeItem(SLOT_NARROWING_PREFIX + pluginId);
     localStorage.removeItem(ACTIONS_PREFIX + pluginId);
     // The plugin's translations (plugin-locales.ts).
     localStorage.removeItem('plugin-locales:' + pluginId);

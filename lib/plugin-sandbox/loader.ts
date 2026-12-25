@@ -20,7 +20,7 @@ import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
 import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
-import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo, type RegionalSnapshot } from './host-bridge';
+import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo } from './host-bridge';
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
@@ -87,13 +87,13 @@ export function setSandboxStoreAccessor(a: StoreAccessor): void { storeAccessor 
 let currentLocale = 'en';
 let currentRegionalKey = '';
 
-export function setSandboxLocale(locale: string, regional?: RegionalSnapshot): void {
+export function setSandboxLocale(locale: string): void {
   // Ignore empty/falsy values so a not-yet-seeded locale store can't clobber a
   // good locale back to '' - the initial 'en' default stands until the real
   // locale arrives via the store subscription.
   if (!locale) return;
-  const reg = regional ?? (typeof snapshotRegionalSettings === 'function' ? snapshotRegionalSettings(locale) : undefined);
-  const regKey = reg ? JSON.stringify(reg) : '';
+  const reg = snapshotRegionalSettings(locale);
+  const regKey = JSON.stringify(reg);
   const changed = locale !== currentLocale || regKey !== currentRegionalKey;
   currentLocale = locale;
   currentRegionalKey = regKey;
@@ -169,11 +169,9 @@ async function getBundleCode(plugin: InstalledPlugin): Promise<{ code: string; h
 // the background one. The real list replaces them when init is done. The
 // record only says where to draw: the same permission filter applies and
 // the frames run the same verified code. A changed bundle has another hash.
-const SLOT_CACHE_PREFIX = SLOT_OFFERS_PREFIX;
-
 function readSlotOffers(pluginId: string, hash: string): InitDoneInfo['slots'] | null {
   try {
-    const raw = localStorage.getItem(SLOT_CACHE_PREFIX + pluginId);
+    const raw = localStorage.getItem(SLOT_OFFERS_PREFIX + pluginId);
     if (!raw) return null;
     const rec = JSON.parse(raw) as { hash?: unknown; slots?: unknown };
     if (rec.hash !== hash || !Array.isArray(rec.slots)) return null;
@@ -186,7 +184,7 @@ function readSlotOffers(pluginId: string, hash: string): InitDoneInfo['slots'] |
 
 function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['slots']): void {
   try {
-    localStorage.setItem(SLOT_CACHE_PREFIX + pluginId, JSON.stringify({ hash, slots }));
+    localStorage.setItem(SLOT_OFFERS_PREFIX + pluginId, JSON.stringify({ hash, slots }));
   } catch {
     // Storage blocked or full: the next start just waits for init again.
   }
@@ -194,7 +192,7 @@ function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['sl
 
 /** Forget a plugin's remembered slots and their heights (it was removed). */
 export function forgetSlotOffers(pluginId: string): void {
-  try { localStorage.removeItem(SLOT_CACHE_PREFIX + pluginId); } catch { /* ignore */ }
+  try { localStorage.removeItem(SLOT_OFFERS_PREFIX + pluginId); } catch { /* ignore */ }
   forgetSlotHeights(pluginId);
   forgetShouldShow(pluginId);
 }
@@ -736,7 +734,3 @@ export function setupSandboxAutoDisable(): void {
     }
   });
 }
-
-// ─── Re-export for compat with the existing loader name ───────
-
-export { SandboxInstance } from './host-bridge';

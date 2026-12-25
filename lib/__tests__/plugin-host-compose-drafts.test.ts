@@ -4,7 +4,7 @@ import type { IJMAPClient } from '../jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { INTERNAL_MAILTO_EVENT, type ParsedMailto } from '../protocol-handlers/mailto';
-import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from '../plugin-sandbox/host-api-compose';
+import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from '../plugin-sandbox/compose-events';
 import { consumePendingMailto } from '../protocol-handlers/session';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 

@@ -6,7 +6,7 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Email } from '../../jmap/types';
 import { avatarHooks } from '../../plugin-hooks';
-import { hookPermission } from '../permissions';
+import { hookSpec } from '../../plugin-hook-catalog';
 import { normalizeSender, resetSenderResolve } from '../sender-resolve';
 import { usePluginSender } from '@/hooks/use-plugin-sender';
 
@@ -47,7 +47,7 @@ describe('normalizeSender', () => {
 
 describe('onSenderResolve', () => {
   it('needs email:render-takeover, as changing what a message shows does', () => {
-    expect(hookPermission('onSenderResolve')).toBe('email:render-takeover');
+    expect(hookSpec('onSenderResolve')?.permission).toBe('email:render-takeover');
   });
 
   it("shows the plugin's sender for the message", async () => {

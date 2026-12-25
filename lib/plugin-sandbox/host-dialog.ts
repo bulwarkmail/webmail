@@ -23,12 +23,6 @@ export interface PromptField {
   required?: boolean;
 }
 
-/**
- * confirm/alert resolve to a boolean (with a checkbox: a DialogChoice);
- * prompt resolves to a name→value map on submit, or `null` when cancelled.
- */
-export type DialogResult = boolean | DialogChoice | Record<string, string> | null;
-
 /** A confirm or alert with a checkbox: which button, and the box's state. */
 export interface DialogChoice {
   confirmed: boolean;
@@ -116,7 +110,11 @@ export interface DialogRequest {
    * title and buttons are the host's; one answer goes to all of them.
    */
   sections?: DialogSection[];
-  /** Called when the dialog closes with its typed result (see DialogResult). */
+  /**
+   * Called when the dialog closes: confirm/alert give a boolean (with a
+   * checkbox: a DialogChoice), prompt a name→value map on submit, or `null`
+   * when cancelled.
+   */
   resolve: (result: unknown) => void;
 }
 

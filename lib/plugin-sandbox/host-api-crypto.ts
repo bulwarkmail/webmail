@@ -129,20 +129,8 @@ async function fetchedFromStore<K extends 'publicKeys' | 'encryptionConfig'>(key
 function getPublicKeys(): Promise<PublicKeyInfo[]> {
   return fetchedFromStore('publicKeys', 'fetchPublicKeys', 'The public keys could not be loaded');
 }
-async function doCreatePublicKey(input: PublicKeyInput): Promise<string> {
-  const store = useAccountSecurityStore.getState();
-  return await store.createPublicKey(input);
-}
-async function doRemovePublicKey(keyId: string): Promise<void> {
-  const store = useAccountSecurityStore.getState();
-  return await store.removePublicKey(keyId);
-}
 function doGetEncryptionAtRest(): Promise<EncryptionAtRestConfig> {
   return fetchedFromStore('encryptionConfig', 'fetchCryptoInfo', 'The encryption settings could not be loaded');
-}
-async function doSetEncryptionAtRest(config: EncryptionAtRestConfig): Promise<void> {
-  const store = useAccountSecurityStore.getState();
-  return await store.updateEncryptionAtRest(config);
 }
 
 // ----doGetPublicKeyFromWKD----------
@@ -279,7 +267,6 @@ export async function doGetPublicKeyFromWKD(email: string): Promise<WkdResult> {
       }
     } catch {
       // Network error, timeout, : move to next URL
-      continue;
     }
   }
 
@@ -296,9 +283,9 @@ export const CRYPTO_METHODS: ApiMethods = {
   'crypto.createWebAuthn': cryptoMethod((plugin, args) => doCreatePRF(plugin.id, args[1] as string, args[2] as string)),
   'crypto.getWebAuthn': cryptoMethod((plugin, args) => doGetPRF(args[0] as number[], plugin.id)),
   'crypto.getPublicKeys': cryptoMethod(() => getPublicKeys()),
-  'crypto.createPublicKey': cryptoMethod((_plugin, args) => doCreatePublicKey(args[0] as PublicKeyInput)),
-  'crypto.removePublicKey': cryptoMethod((_plugin, args) => doRemovePublicKey(args[0] as string)),
+  'crypto.createPublicKey': cryptoMethod((_plugin, args) => useAccountSecurityStore.getState().createPublicKey(args[0] as PublicKeyInput)),
+  'crypto.removePublicKey': cryptoMethod((_plugin, args) => useAccountSecurityStore.getState().removePublicKey(args[0] as string)),
   'crypto.getEncryptionAtRest': cryptoMethod(() => doGetEncryptionAtRest()),
-  'crypto.setEncryptionAtRest': cryptoMethod((_plugin, args) => doSetEncryptionAtRest(args[0] as EncryptionAtRestConfig)),
+  'crypto.setEncryptionAtRest': cryptoMethod((_plugin, args) => useAccountSecurityStore.getState().updateEncryptionAtRest(args[0] as EncryptionAtRestConfig)),
   'crypto.getPublicKeyFromWKD': cryptoMethod((_plugin, args) => doGetPublicKeyFromWKD(args[0] as string)),
 };

@@ -25,7 +25,7 @@ vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
 }));
 
 import { usePluginStore } from '@/stores/plugin-store';
-import { expectMailContent, noteMailContentPainted, resetStartGate, whenPluginsMayStart } from '@/lib/plugin-sandbox/start-gate';
+import { expectMailContent, noteMailContentPainted, pluginStartWait, resetStartGate } from '@/lib/plugin-sandbox/start-gate';
 
 const askedForPlugins = () => mocks.apiFetch.mock.calls.some(([url]) => String(url).startsWith('/api/plugins'));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -59,7 +59,7 @@ describe('the plugins on a page load', () => {
     noteMailContentPainted();
     await settle();
     let open = false;
-    void whenPluginsMayStart().then(() => { open = true; });
+    void Promise.resolve(pluginStartWait()).then(() => { open = true; });
     await settle();
     // The list drew before anyone waited: nothing to wait for (the gate stays open).
     expect(open).toBe(true);

@@ -38,18 +38,20 @@ function read(pluginId: string, hash: string): Record_ | null {
   }
 }
 
-/** Whether the plugin said yes the last times (at least SHOULD_SHOW_TRUSTED_AFTER of them, all yes). */
-export function likelyShown(pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
+function alwaysSaid(answer: 'y' | 'n', pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
   if (!hash || typeof localStorage === 'undefined') return false;
   const seen = read(pluginId, hash)?.answers[`${slot}|${kind}`];
-  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && /^y+$/.test(seen);
+  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && [...seen].every((a) => a === answer);
+}
+
+/** Whether the plugin said yes the last times (at least SHOULD_SHOW_TRUSTED_AFTER of them, all yes). */
+export function likelyShown(pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
+  return alwaysSaid('y', pluginId, hash, slot, kind);
 }
 
 /** Whether the plugin said no the last times (at least SHOULD_SHOW_TRUSTED_AFTER of them, all no). */
 export function likelyHidden(pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
-  if (!hash || typeof localStorage === 'undefined') return false;
-  const seen = read(pluginId, hash)?.answers[`${slot}|${kind}`];
-  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && /^n+$/.test(seen);
+  return alwaysSaid('n', pluginId, hash, slot, kind);
 }
 
 /** Note what the plugin said. */

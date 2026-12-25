@@ -67,6 +67,11 @@ export function constantTimeHexEqual(actual: string, expected: string): boolean 
   return diff === 0;
 }
 
+/** A bundle hash as the server gives it (maybe quoted, it's also used as an ETag; any case), as verifyBundle returns it. */
+export function normalHash(hash: string | null | undefined): string {
+  return (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
+}
+
 /**
  * Verify `code` against `expectedHash`. Returns the (normalised) hash on
  * match, throws on mismatch. Pass `null`/`undefined` for `expectedHash` to
@@ -75,8 +80,7 @@ export function constantTimeHexEqual(actual: string, expected: string): boolean 
 export async function verifyBundle(code: string, expectedHash: string | null | undefined): Promise<string> {
   const actual = await sha256Hex(code);
   if (!expectedHash) return actual;
-  // Server may quote the hash (it's also used as an ETag); strip and compare.
-  const normalised = expectedHash.replace(/^"|"$/g, '').trim().toLowerCase();
+  const normalised = normalHash(expectedHash);
   if (!constantTimeHexEqual(actual, normalised)) {
     throw new Error(`Bundle integrity mismatch: expected ${normalised}, got ${actual}`);
   }

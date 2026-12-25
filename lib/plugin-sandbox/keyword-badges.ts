@@ -15,6 +15,8 @@ import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { listenerSet } from './listener-set';
+import { normalHash } from './bundle-integrity';
+import { PLUGIN_KEYWORD_RE } from './actions';
 
 export interface KeywordBadge {
   /** The JMAP keyword, e.g. "$einvoice"; matched without regard to case. */
@@ -32,8 +34,6 @@ export interface RegisteredKeywordBadge extends KeywordBadge {
 }
 
 export const MAX_KEYWORD_BADGES_PER_PLUGIN = 20;
-// The keyword rule of the plugin API (host-api.ts PLUGIN_KEYWORD_RE).
-const KEYWORD_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}$/i;
 
 /** Check and copy what a plugin sent; throws with a message the plugin sees. */
 export function checkKeywordBadges(value: unknown): KeywordBadge[] {
@@ -44,7 +44,7 @@ export function checkKeywordBadges(value: unknown): KeywordBadge[] {
   value.forEach((raw, i) => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`ui.setKeywordBadges: badges[${i}] must be an object`);
     const b = raw as Record<string, unknown>;
-    if (typeof b.keyword !== 'string' || !KEYWORD_RE.test(b.keyword)) throw new Error(`ui.setKeywordBadges: badges[${i}].keyword must be a keyword`);
+    if (typeof b.keyword !== 'string' || !PLUGIN_KEYWORD_RE.test(b.keyword)) throw new Error(`ui.setKeywordBadges: badges[${i}].keyword must be a keyword`);
     const keyword = b.keyword.toLowerCase();
     if (seen.has(keyword)) throw new Error(`ui.setKeywordBadges: badges[${i}].keyword is used twice`);
     seen.add(keyword);
@@ -78,7 +78,6 @@ export function allKeywordBadges(): readonly RegisteredKeywordBadge[] {
 }
 
 type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 const bundleOf = (plugin: PluginKey): { hash: string } | { version: string } => {
   const hash = normalHash(plugin.bundleHash);
   return hash ? { hash } : { version: plugin.version };

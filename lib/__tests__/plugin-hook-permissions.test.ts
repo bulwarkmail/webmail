@@ -39,14 +39,14 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
     timeZone: 'UTC',
     firstDayOfWeek: 1,
   })),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 
 import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor } from '../plugin-sandbox/loader';
 import { get as getActive } from '../plugin-sandbox/registry';
 import { emailHooks, renderHooks, appLifecycleHooks, calendarHooks } from '../plugin-hooks';
-import { hookPermission, mayOfferSlot, mayRegisterHook, pluginHasPermission } from '../plugin-sandbox/permissions';
+import { mayOfferSlot, mayRegisterHook, pluginHasPermission } from '../plugin-sandbox/permissions';
+import { hookSpec } from '../plugin-hook-catalog';
 import { useEmailStore } from '@/stores/email-store';
 import type { Email } from '../jmap/types';
 
@@ -215,9 +215,9 @@ describe('reminders', () => {
 
 describe('permission tables', () => {
   it('refuses a hook it does not know', () => {
-    expect(hookPermission('onSomethingNew')).toBeNull();
+    expect(hookSpec('onSomethingNew')).toBeNull();
     expect(mayRegisterHook(plugin({ permissions: ['email:read'] }), 'onSomethingNew')).toBe(false);
-    expect(hookPermission('toString')).toBeNull();
+    expect(hookSpec('toString')).toBeNull();
   });
 
   it('refuses a slot it does not know', () => {

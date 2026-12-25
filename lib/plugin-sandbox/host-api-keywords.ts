@@ -22,13 +22,12 @@ import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';
 import { emailKeyFor } from '../thread-utils';
 import { isPlainRecord, requireClient } from './host-api-input';
+import { PLUGIN_KEYWORD_RE } from './actions';
 
 // ─── Email keyword mutations ──────────────────────────────────
 
-// Syntactic JMAP keyword check (RFC 5788 charset, conservative). Semantics
-// (reserved keywords for category tabs) are enforced by the tabs store.
-const PLUGIN_KEYWORD_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}$/i;
-
+// The syntax only: semantics (reserved keywords for category tabs) are
+// enforced by the tabs store.
 function assertPluginKeyword(keyword: unknown): string {
   if (typeof keyword !== 'string' || !PLUGIN_KEYWORD_RE.test(keyword)) {
     throw new Error(`Invalid JMAP keyword "${String(keyword)}"`);
@@ -545,8 +544,9 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'email.updateKeywords': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doEmailUpdateKeywords(args[0], args[1], args[2]) },
   // Native keyword definitions are a deliberately narrow settings API: a
-  // plugin can read definitions, append missing ones, or reorder the complete
-  // existing set, but cannot overwrite or remove user-managed tags.
+  // plugin can read definitions, append missing ones, reorder the complete
+  // existing set, and change or remove the tags it added itself, but not the
+  // user's own.
   // Discovery/counts reveal mail metadata and therefore use email:read rather
   // than a settings permission.
   'keywords.list': { permission: 'settings:read', run: () => doKeywordsList() },

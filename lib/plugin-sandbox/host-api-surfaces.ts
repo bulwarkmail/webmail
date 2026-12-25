@@ -16,10 +16,10 @@ export const SURFACE_METHODS: ApiMethods = {
   // The plugin's sidebar section as rows the host draws, in place of a
   // sidebar-section frame: the same place, so the same permission.
   'ui.setSidebarSection': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidebarSection(plugin, args[0]); } },
-  // Badges on list rows for keywords, drawn without asking the plugin per
-  // row: they say nothing the keywords don't, so the list's permission.
   // Which of its declared slots the plugin offers now; it can only take
   // slots away, so no permission beyond what each slot already needs.
   'ui.setOfferedSlots': { permission: null, run: (plugin, args) => { setOfferedSlots(plugin.id, args[0]); } },
+  // Badges on list rows for keywords, drawn without asking the plugin per
+  // row: they say nothing the keywords don't, so the list's permission.
   'ui.setKeywordBadges': { permission: 'ui:message-list', run: (plugin, args) => { setKeywordBadges(plugin, checkKeywordBadges(args[0])); } },
 };

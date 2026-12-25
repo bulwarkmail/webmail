@@ -12,7 +12,6 @@
 // allowed, never appears through it.
 
 import { slotSpec } from '../plugin-slot-catalog';
-import { SLOT_NARROWING_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { useAccountStore } from '@/stores/account-store';
 import { listenerSet } from './listener-set';
@@ -32,15 +31,6 @@ function watchAccount(): void {
   });
 }
 
-/** Per-browser records of before; taken out once read. */
-const legacyCleared = new Set<string>();
-
-function readNarrowing(pluginId: string): string | null {
-  const legacy = legacyCleared.has(pluginId) ? undefined : SLOT_NARROWING_PREFIX + pluginId;
-  legacyCleared.add(pluginId);
-  return readAccountRecord(pluginId, 'slot-narrowing', legacy);
-}
-
 export function subscribeSlotNarrowing(listener: () => void): () => void {
   watchAccount();
   return listeners.subscribe(listener);
@@ -48,7 +38,7 @@ export function subscribeSlotNarrowing(listener: () => void): () => void {
 
 /** The slots the plugin narrowed its offers to, or null when it offers all it declared. */
 export function offeredSlotsOf(pluginId: string): ReadonlySet<string> | null {
-  const raw = readNarrowing(pluginId);
+  const raw = readAccountRecord(pluginId, 'slot-narrowing');
   if (!raw) return null;
   const cached = parsed.get(pluginId);
   if (cached?.raw === raw) return cached.slots;

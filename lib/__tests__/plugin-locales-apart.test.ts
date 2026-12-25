@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { usePluginStore } from '@/stores/plugin-store';
-import { forgetLocales, keepLocales, localesOf, PLUGIN_LOCALES_PREFIX, resetLocalesMemory } from '@/lib/plugin-sandbox/plugin-locales';
+import { keepLocales, localesOf, PLUGIN_LOCALES_PREFIX, resetLocalesMemory } from '@/lib/plugin-sandbox/plugin-locales';
 import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 
 const LOCALES = { de: { Parcels: 'Sendungen', 'Track parcel': 'Sendung verfolgen' } };
@@ -20,7 +20,7 @@ function installed(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
 
 beforeEach(() => {
   localStorage.clear();
-  forgetLocales('parcels');
+  resetLocalesMemory();
 });
 
 describe('a plugin\'s translations', () => {

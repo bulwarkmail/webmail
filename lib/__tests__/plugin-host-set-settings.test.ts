@@ -7,7 +7,6 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { settingsHooks } from '../plugin-hooks';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -32,7 +31,6 @@ function restrict(restrictions: Record<string, unknown>, features: Record<string
 }
 
 beforeEach(() => {
-  clearUndoTokens();
   useAuthStore.setState({ client: { getAccountId: () => 'acc1' } as unknown as IJMAPClient });
   useLocaleStore.setState({ locale: 'en' });
   useSettingsStore.setState({ timeFormat: '24h', deleteAction: 'trash', showPreview: true } as never);

@@ -24,6 +24,7 @@ import { slotSpec } from '@/lib/plugin-slot-catalog';
 import { rememberedHooks } from '@/lib/plugin-send-guards';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
 import { readAccountRecord } from './account-records';
+import { normalHash } from './bundle-integrity';
 
 /** Hooks that draw in the reader: a plugin with one starts right after the list. */
 const READER_HOOKS = new Set(['onReaderNotices', 'onEmailDetailRows']);
@@ -36,8 +37,6 @@ const ON_DEMAND_AREAS = new Set(['reader', 'composer', 'calendar', 'contacts', '
  * reading, and onAction and shortcuts on a click or a key.
  */
 const ON_DEMAND_HOOKS = new Set(['onEmailOpen', 'onEmailClose', 'onThreadExpand', 'onEmailContentRender', 'onAction']);
-
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
 
 function rememberedSlots(plugin: Pick<InstalledPlugin, 'id' | 'bundleHash'>): string[] | null {
   try {

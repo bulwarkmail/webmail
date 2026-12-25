@@ -8,8 +8,8 @@ import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-s
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 import { onForgetPluginAccount } from '@/lib/plugin-sandbox/storage-scope';
-import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
-import { runPluginAction } from '@/lib/plugin-sandbox/actions';
+import { sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
+import { badgeText, runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
 import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
 import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
@@ -168,7 +168,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   trailing={(row.detail || row.badge) ? (
                     <span className="ms-2 flex-shrink-0 flex items-baseline gap-1.5 min-w-0 max-w-[45%]">
                       {row.detail && <bdi className="truncate text-xs text-muted-foreground">{row.detail}</bdi>}
-                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{rowBadgeText(row.badge)}</span>}
+                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{badgeText(row.badge)}</span>}
                     </span>
                   ) : undefined}
                 />

@@ -14,9 +14,9 @@ import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 import {
   EXTERNAL_MAIL_WARNING_PLUGIN_ID,
   isHookHandedOver,
-  isSlotHandedOver,
   snapshotHostFeatures,
 } from '@/lib/plugin-sandbox/host-features';
+import { slotHandedOver } from '@/lib/plugin-sandbox/handover';
 import { assistantFeatures } from '@/lib/plugin-sandbox/assistant';
 import { markTestHostMessage } from './helpers/host-message';
 
@@ -59,19 +59,19 @@ describe('hand-over of the external-mail-warning plugin', () => {
   it('skips its send check with the recipient warning and its toast and banner with the label', () => {
     const id = EXTERNAL_MAIL_WARNING_PLUGIN_ID;
     expect(isHookHandedOver(id, 'onBeforeEmailSend')).toBe(false);
-    expect(isSlotHandedOver(id, 'email-banner')).toBe(false);
+    expect(slotHandedOver(id, 'email-banner', snapshotHostFeatures())).toBe(false);
     setExternalMail({ recipientWarning: true });
     expect(isHookHandedOver(id, 'onBeforeEmailSend')).toBe(true);
     expect(isHookHandedOver(id, 'onNewEmailReceived')).toBe(false);
-    expect(isSlotHandedOver(id, 'email-banner')).toBe(false);
+    expect(slotHandedOver(id, 'email-banner', snapshotHostFeatures())).toBe(false);
     setExternalMail({ senderLabel: true });
     expect(isHookHandedOver(id, 'onBeforeEmailSend')).toBe(false);
     expect(isHookHandedOver(id, 'onNewEmailReceived')).toBe(true);
-    expect(isSlotHandedOver(id, 'email-banner')).toBe(true);
+    expect(slotHandedOver(id, 'email-banner', snapshotHostFeatures())).toBe(true);
     // Its other hooks, and every other plugin, keep running.
     expect(isHookHandedOver(id, 'onIdentitiesLoaded')).toBe(false);
     expect(isHookHandedOver('reply-all-guardrail', 'onBeforeEmailSend')).toBe(false);
-    expect(isSlotHandedOver('spam-score', 'email-banner')).toBe(false);
+    expect(slotHandedOver('spam-score', 'email-banner', snapshotHostFeatures())).toBe(false);
   });
 });
 

@@ -104,7 +104,6 @@ export function doComposeOpen(plugin: InstalledPlugin, input: unknown): 'opened'
 // ─── compose.reply ────────────────────────────────────────────
 
 import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from './compose-events';
-export { PLUGIN_REPLY_EVENT, type PluginReplyRequest };
 
 /**
  * Reply (or reply to all) to the message open in the reader, with `text` as

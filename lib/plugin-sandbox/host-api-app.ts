@@ -188,12 +188,10 @@ export function doAppGetSettings(): AppSettingsView {
   out.sessionTimeout = limits
     ? limits.idle?.minutes ?? 0
     : usePolicyStore.getState().getOrganisation().session.idleMinutes;
-  const theme = (useThemeStore.getState() as unknown as { theme?: unknown }).theme;
-  if (typeof theme === 'string') out.theme = theme;
+  out.theme = useThemeStore.getState().theme;
   out.language = getEffectiveLocale();
   // Settings > Calendar > Default view (the calendar store's viewMode).
-  const calendarView = useCalendarStore.getState().viewMode;
-  if (typeof calendarView === 'string') out.calendarView = calendarView;
+  out.calendarView = useCalendarStore.getState().viewMode;
   return out;
 }
 

@@ -56,10 +56,6 @@ const MAX_SELECTED_ATTACHMENTS = 50;
 
 type Messages = Record<string, unknown>;
 
-async function hostMessages(): Promise<Messages> {
-  return messagesFor(getEffectiveLocale());
-}
-
 function text(messages: Messages, path: string, vars: Record<string, string> = {}): string {
   const value = getByPath(messages, path);
   const template = typeof value === 'string' ? value : path;
@@ -148,7 +144,7 @@ export async function doEmailForward(
   if (!identity) throw new Error(`${method}: the account has no sender address to forward from`);
 
   const locale = getEffectiveLocale();
-  const messages = await hostMessages();
+  const messages = await messagesFor(locale);
   const subject = buildForwardSubject(email.subject || text(messages, 'email_viewer.no_subject'), text(messages, 'email_composer.prefix.forward'));
 
   // The classification label: a required one that isn't there stops the
