@@ -47,6 +47,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePrintStore } from '@/stores/print-store';
 import { requestAppCommand } from '@/lib/app-commands';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 
@@ -326,6 +327,24 @@ describe('ContactsApp', () => {
       fireEvent.click(screen.getByRole('button', { name: 'create_new' }));
       expect(screen.getByPlaceholderText('surname')).toBeInTheDocument();
     } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
+  it('prints the list in its own order and search from a phone with a form open', () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('width <') })) as typeof window.matchMedia;
+    useSettingsStore.setState({ sortContactsByLastName: true, groupContactsByLetter: true });
+    try {
+      renderContacts([alice, bob, { ...alice, id: 'c-zoe', name: { full: 'Zoe' }, emails: {} }]);
+      act(() => useContactStore.setState({ searchQuery: 'example.com' }));
+      fireEvent.click(screen.getByRole('button', { name: 'create_new' }));
+      act(() => usePrintStore.setState({ printing: true, target: null }));
+      expect([...document.querySelectorAll('.pr-contact-name')].map((el) => el.textContent)).toEqual(['Bob Jones', 'Alice Smith']);
+      expect([...document.querySelectorAll('.pr-letter')].map((el) => el.textContent)).toEqual(['J', 'S']);
+    } finally {
+      act(() => usePrintStore.setState({ printing: false, target: null }));
+      useSettingsStore.getState().resetToDefaults();
       window.matchMedia = matchMedia;
     }
   });

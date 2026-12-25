@@ -12,6 +12,7 @@ import { ContactsSidebar } from "@/components/contacts/contacts-sidebar";
 import { ContactImportDialog } from "@/components/contacts/contact-import-dialog";
 import { ContactMergeDialog } from "@/components/contacts/contact-merge-dialog";
 
+import { filterContacts, groupContactsByLetter, sortContacts } from "@/lib/contacts/contact-list-order";
 import { ownerKey } from "@/lib/contacts/merge";
 import { AddressBookPickerDialog } from "@/components/contacts/address-book-picker-dialog";
 import { captureVisibleAnchorRect } from "@/components/ui/anchored-popover";
@@ -24,6 +25,7 @@ import { PluginActions } from "@/components/plugins/plugin-actions";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
 import { AppSidePanelPhoneButton } from "@/components/plugins/app-side-panel";
 import { getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { cn } from "@/lib/cn";
 import { NavigationRail } from "@/components/layout/navigation-rail";
@@ -129,14 +131,19 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
       case "directory-entry": return <DirectoryEntryPrintSheet entry={printContent.entry} />;
       case "directory-list":
         return showListPanel ? null : <DirectoryListPrint entries={filterDirectory(directoryPrincipals, "", locale)} />;
-      case "list":
-        return showListPanel ? null : (
+      case "list": {
+        if (showListPanel) return null;
+        const { sortContactsByLastName, groupContactsByLetter: byLetter } = useSettingsStore.getState();
+        const listed = sortContacts(filterContacts(displayedContacts, searchQuery), sortContactsByLastName);
+        return (
           <ContactListPrint
             title={listTitle}
-            contacts={[...displayedContacts].sort((a, b) => getContactDisplayName(a).localeCompare(getContactDisplayName(b), locale))}
+            contacts={listed}
+            sections={byLetter ? groupContactsByLetter(listed, sortContactsByLastName, locale) : null}
             searchQuery={searchQuery}
           />
         );
+      }
       default: return null;
     }
   })();
