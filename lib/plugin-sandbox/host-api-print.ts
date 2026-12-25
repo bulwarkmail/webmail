@@ -15,7 +15,7 @@
 import type { InstalledPlugin } from '../plugin-types';
 import { emailIframeCsp, sanitizeEmailHtmlForIframe } from '../email-sanitization';
 import { escapeHtml } from '../html-escape';
-import { readObject, readString, withinRate } from './host-api-input';
+import { readObject, readString, assertWithinRate } from './host-api-input';
 import { showPdfToPrint } from './host-api-file-viewer';
 import { canPrintAnywhere, getStrictestDevices, watermarkAddress, watermarkText } from '../device-policy';
 import { watermarkForPrint } from '../watermark';
@@ -58,9 +58,7 @@ export async function doUiPrint(plugin: InstalledPlugin, input: unknown): Promis
   const html = page.html === undefined ? null : readString(page.html, method, 'html', MAX_HTML);
   // Organisation > Devices > No printing, in any signed-in account.
   if (!canPrintAnywhere()) throw new Error(`${method}: printing is turned off by the organisation`);
-  if (!withinRate(method, plugin.id, MAX_PRINTS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${MAX_PRINTS_PER_MINUTE} times a minute`);
-  }
+  assertWithinRate(method, method, plugin.id, MAX_PRINTS_PER_MINUTE, 'times a minute');
   // A PDF prints from the file preview, through the browser's PDF viewer.
   if (html === null) return showPdfToPrint(plugin, page, title);
   const watermark = getStrictestDevices().watermark ? watermarkText(watermarkAddress(null)) : null;

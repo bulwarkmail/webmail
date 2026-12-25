@@ -7,7 +7,7 @@
 // resolves to false too.
 
 import type { InstalledPlugin, Permission } from '../plugin-types';
-import { readId, withinRate } from './host-api-input';
+import { readId, assertWithinRate } from './host-api-input';
 import { pluginHasPermission } from './permissions';
 import { latestHandler } from './latest-handler';
 
@@ -35,9 +35,7 @@ export function requestOpenTask(plugin: InstalledPlugin, taskId: unknown): boole
   const id = readId(taskId, METHOD, 'taskId');
   const handler = handlers.current();
   if (!handler) return false;
-  if (!withinRate('open-task', plugin.id, TASK_OPENS_PER_MINUTE)) {
-    throw new Error(`${METHOD}: at most ${TASK_OPENS_PER_MINUTE} a minute`);
-  }
+  assertWithinRate(METHOD, 'open-task', plugin.id, TASK_OPENS_PER_MINUTE, 'a minute');
   return handler(id);
 }
 

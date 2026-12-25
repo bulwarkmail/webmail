@@ -11,7 +11,7 @@ import type { CalendarViewMode, TeamViewMode } from '@/stores/calendar/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { buildCalendarPath } from '../deep-links';
-import { readObject, withinRate } from './host-api-input';
+import { readObject, assertWithinRate } from './host-api-input';
 import { pluginHasPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
 
@@ -50,9 +50,7 @@ export function requestCalendarView(plugin: InstalledPlugin, input: unknown): bo
   }
   if (mode === 'tasks' && !useSettingsStore.getState().enableCalendarTasks) return false;
   if (!canNavigateInApp()) return false;
-  if (!withinRate('open-calendar', plugin.id, CALENDAR_OPENS_PER_MINUTE)) {
-    throw new Error(`${METHOD}: at most ${CALENDAR_OPENS_PER_MINUTE} a minute`);
-  }
+  assertWithinRate(METHOD, 'open-calendar', plugin.id, CALENDAR_OPENS_PER_MINUTE, 'a minute');
   useCalendarStore.getState().setViewMode(mode);
   return navigateInApp(buildCalendarPath({ view: mode, date: null }));
 }

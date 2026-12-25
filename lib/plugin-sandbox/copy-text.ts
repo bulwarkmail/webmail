@@ -12,7 +12,7 @@ import { toast } from '@/stores/toast-store';
 import { getByPath } from '../settings-search';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { messagesFor } from './host-api-app';
-import { withinRate } from './host-api-input';
+import { assertWithinRate } from './host-api-input';
 import { actedRecentlyOrSoon } from './user-actions';
 
 const METHOD = 'ui.copyText';
@@ -39,9 +39,7 @@ export async function doCopyText(plugin: InstalledPlugin, text: unknown): Promis
   }
   // Refused calls count too: a plugin that tries in a loop, waiting for the
   // user to act, uses up its copies.
-  if (!withinRate('copy-text', plugin.id, COPIES_PER_MINUTE)) {
-    throw new Error(`${METHOD}: at most ${COPIES_PER_MINUTE} a minute`);
-  }
+  assertWithinRate(METHOD, 'copy-text', plugin.id, COPIES_PER_MINUTE, 'a minute');
   if (!(await actedRecentlyOrSoon(plugin.id))) {
     throw new Error(`${METHOD}: only right after the user clicks or types in the plugin (its frame, action, notice, row or shortcut)`);
   }

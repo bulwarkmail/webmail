@@ -14,7 +14,7 @@ import { useIdentityStore } from '@/stores/identity-store';
 import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import {
-  readAddressList, readBlobRefs, readBoolean, readId, readObject, readString, sessionClient, withinRate,
+  readAddressList, readBlobRefs, readBoolean, readId, readObject, readString, sessionClient, assertWithinRate,
   type PluginBlobRef,
 } from './host-api-input';
 
@@ -80,9 +80,7 @@ export function doComposeOpen(plugin: InstalledPlugin, input: unknown): 'opened'
   const method = 'compose.open';
   const data = readObject(input, method, 'message', ['to', 'cc', 'bcc', 'subject', 'body', 'isHtml', 'attachments'], true) as ComposeInput & Record<string, unknown>;
   const message = readMessage(method, data);
-  if (!withinRate('compose', plugin.id, COMPOSE_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${COMPOSE_PER_MINUTE} times a minute`);
-  }
+  assertWithinRate(method, 'compose', plugin.id, COMPOSE_PER_MINUTE, 'times a minute');
   const draft: ParsedMailto = {
     to: message.to,
     cc: message.cc,
@@ -117,9 +115,7 @@ export function doComposeReply(plugin: InstalledPlugin, emailId: unknown, input:
   const data = readObject(input, method, 'reply', ['text', 'all'], true);
   const text = data.text === undefined ? '' : readString(data.text, method, 'text', MAX_BODY);
   const all = data.all === undefined ? false : readBoolean(data.all, method, 'all');
-  if (!withinRate('compose', plugin.id, COMPOSE_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${COMPOSE_PER_MINUTE} times a minute`);
-  }
+  assertWithinRate(method, 'compose', plugin.id, COMPOSE_PER_MINUTE, 'times a minute');
   const uncancelled = window.dispatchEvent(new CustomEvent<PluginReplyRequest>(PLUGIN_REPLY_EVENT, {
     detail: { emailId: id, text, all },
     cancelable: true,
@@ -141,9 +137,7 @@ export async function doDraftsCreate(plugin: InstalledPlugin, input: unknown): P
   const { identities, preferredPrimaryId } = useIdentityStore.getState();
   const identity = identities.find((i) => i.id === preferredPrimaryId) ?? identities[0];
   if (!identity) throw new Error(`${method}: the account has no sender address to save the draft from`);
-  if (!withinRate('drafts', plugin.id, DRAFTS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${DRAFTS_PER_MINUTE} drafts a minute`);
-  }
+  assertWithinRate(method, 'drafts', plugin.id, DRAFTS_PER_MINUTE, 'drafts a minute');
   return client.createDraft(
     message.to,
     message.subject,

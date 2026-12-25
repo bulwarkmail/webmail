@@ -191,6 +191,11 @@ export function withinRate(kind: string, pluginId: string, max: number, windowMs
   return true;
 }
 
+/** Refuses a call past `max` a minute; `what` ends the sentence, such as "edits a minute". */
+export function assertWithinRate(method: string, kind: string, pluginId: string, max: number, what: string): void {
+  if (!withinRate(kind, pluginId, max)) throw new Error(`${method}: at most ${max} ${what}`);
+}
+
 /** Forget the rate-limit history (tests). */
 export function resetPluginRateLimits(): void {
   recentCalls.clear();

@@ -36,7 +36,7 @@ import { readNamedEmail } from '../host-api-mail';
 import { doComposeOpen } from '../host-api-compose';
 import { composerHandle } from '../composer-registry';
 import {
-  isPlainRecord, readId, readInteger, readObject, readString, sessionClient, withinRate,
+  isPlainRecord, readId, readInteger, readObject, readString, sessionClient, assertWithinRate, withinRate,
 } from '../host-api-input';
 // The readers (pdf.js, the Office reader) load only when a file is read.
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
@@ -138,9 +138,7 @@ function needPermission(plugin: InstalledPlugin, method: string, permission: Per
 
 /** Counts a change to Files against the plugin's limit, refusing past it. */
 function countWrite(method: string, plugin: InstalledPlugin): void {
-  if (!withinRate('files-write', plugin.id, MAX_FILE_WRITES_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${MAX_FILE_WRITES_PER_MINUTE} changes to Files a minute`);
-  }
+  assertWithinRate(method, 'files-write', plugin.id, MAX_FILE_WRITES_PER_MINUTE, 'changes to Files a minute');
 }
 
 // ─── Kinds of files ───

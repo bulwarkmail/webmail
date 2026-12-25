@@ -41,7 +41,7 @@ import { getByPath } from '../settings-search';
 import { readNamedEmail } from './host-api-mail';
 import { messagesFor } from './host-api-app';
 import { approvalAccount, forwardApprovals, saveForwardApprovals } from './forward-approvals';
-import { addressOf, readAddressList, readId, readObject, readString, sessionClient, withinRate } from './host-api-input';
+import { addressOf, readAddressList, readId, readObject, readString, sessionClient, assertWithinRate } from './host-api-input';
 import { undoDelayUntil } from '@/lib/outgoing/undo-delay';
 import { displayName } from './plugin-display';
 
@@ -129,9 +129,7 @@ export async function doEmailForward(
   const to = readAddressList(input.to, method, 'to', MAX_FORWARD_RECIPIENTS);
   if (to.length === 0) throw new Error(`${method}: to must name at least one address`);
   const note = input.text === undefined ? '' : readString(input.text, method, 'text', MAX_NOTE);
-  if (!withinRate(method, plugin.id, MAX_FORWARDS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${MAX_FORWARDS_PER_MINUTE} forwards a minute`);
-  }
+  assertWithinRate(method, method, plugin.id, MAX_FORWARDS_PER_MINUTE, 'forwards a minute');
 
   const client = sessionClient(method);
   const found = await readNamedEmail(client, emailId, method, input.accountId);

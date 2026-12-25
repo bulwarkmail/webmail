@@ -9,7 +9,7 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import { buildCalendarPath } from '../deep-links';
-import { readId, readObject, withinRate } from './host-api-input';
+import { readId, readObject, assertWithinRate } from './host-api-input';
 import { pluginHasPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
 import { actedRecentlyOrSoon } from './user-actions';
@@ -42,9 +42,7 @@ export async function requestOpenEvent(plugin: InstalledPlugin, input: unknown):
   const accountId = data.accountId === undefined || data.accountId === null ? undefined : readId(data.accountId, METHOD, 'accountId');
   const handler = handlers.current();
   if (!handler && !canNavigateInApp()) return false;
-  if (!withinRate('open-event', plugin.id, EVENT_OPENS_PER_MINUTE)) {
-    throw new Error(`${METHOD}: at most ${EVENT_OPENS_PER_MINUTE} a minute`);
-  }
+  assertWithinRate(METHOD, 'open-event', plugin.id, EVENT_OPENS_PER_MINUTE, 'a minute');
   // It takes the user away from what they are doing (a draft, a message):
   // only as the answer to their click or key in this plugin.
   if (!(await actedRecentlyOrSoon(plugin.id))) {
