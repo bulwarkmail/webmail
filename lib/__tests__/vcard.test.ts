@@ -1286,6 +1286,11 @@ describe('vCard import of less common properties', () => {
     expect(Object.values(cardWith('SOCIALPROFILE;TYPE=work:https://example.org/anna').onlineServices ?? {})[0].service).toBeUndefined();
   });
 
+  it('joins the lines of a quoted-printable note in the short form', () => {
+    expect(Object.values(cardWith('NOTE;QUOTED-PRINTABLE:first=0D=0A=', 'second half =', 'and the end').notes ?? {}))
+      .toEqual([{ note: 'first\r\nsecond half and the end' }]);
+  });
+
   it('keeps an inline PGP key with its type through an export', () => {
     for (const line of ['KEY;ENCODING=b;TYPE=PGP:mQENBF+/AAA=', 'KEY;PGP;ENCODING=BASE64:mQENBF+/AAA=']) {
       const parsed = cardWith(line);
