@@ -42,7 +42,7 @@ function subscribe(sub: Record<string, unknown>) {
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', { status: 200 })));
-  useCalendarStore.setState({ importEvents: vi.fn(async () => {}) as never, dateRange: null });
+  useCalendarStore.setState({ importEvents: vi.fn(async () => {}) as never, dateRange: null, accountClients: null, calendars: [], events: [] });
 });
 
 describe('iCal subscriptions stay with the login that made them', () => {
@@ -66,6 +66,29 @@ describe('iCal subscriptions stay with the login that made them', () => {
     await useCalendarStore.getState().removeICalSubscription(client as never, 's1');
     expect(destroyedCalendars).toEqual([]);
     expect(useCalendarStore.getState().icalSubscriptions).toEqual([]);
+  });
+
+  it('renames and removes its own calendar and events beside other logins\' calendars', async () => {
+    // Bob's feed calendar and Alice's own one share the raw id and the account id.
+    const bob = fakeClient('https://mail-b.example', 'bob@b.example', 'c', [{ id: 'b', name: 'Holidays' }]).client;
+    const alice = fakeClient('https://mail-a.example', 'alice@a.example', 'c', [{ id: 'b', name: 'Work' }]).client;
+    Object.assign(bob, { updateCalendar: async () => {} });
+    subscribe({ accountId: 'c', owner: subscriptionOwner(bob) });
+    useCalendarStore.setState({
+      accountClients: [{ localAccountId: 'bob', client: bob }, { localAccountId: 'alice', client: alice }] as never,
+      calendars: ['bob', 'alice'].map((login) => ({ id: `${login}::b`, originalId: 'b', localAccountId: login, accountId: 'c', name: login })) as never,
+      selectedCalendarIds: ['bob::b', 'alice::b'],
+      events: ['bob', 'alice'].map((login) => ({ id: `${login}::e`, calendarIds: { [`${login}::b`]: true } })) as never,
+    });
+
+    await useCalendarStore.getState().updateICalSubscription(bob as never, 's1', { name: 'Days off' });
+    expect(useCalendarStore.getState().calendars.map((c) => c.name).sort()).toEqual(['Days off', 'alice']);
+
+    await useCalendarStore.getState().removeICalSubscription(bob as never, 's1');
+    const state = useCalendarStore.getState();
+    expect(state.calendars.map((c) => c.id)).toEqual(['alice::b']);
+    expect(state.selectedCalendarIds).toEqual(['alice::b']);
+    expect(state.events.map((e) => e.id)).toEqual(['alice::e']);
   });
 
   it('adopts an untagged subscription whose calendar id and name are in this account', async () => {

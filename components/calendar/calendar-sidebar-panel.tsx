@@ -13,6 +13,7 @@ import { formatDateTime } from "@/lib/date-format";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { isCalendarOfSubscription } from "@/stores/calendar/calendar-kinds";
 import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
@@ -226,8 +227,10 @@ export function CalendarSidebarPanel({
     return ordered;
   }, [multiAccountMode, eventCalendars, localAccounts, activeLocalAccountId, t]);
 
-  const getSubscriptionForCalendar = (calendarId: string) => {
-    return icalSubscriptions.find(s => s.calendarId === calendarId);
+  // Only of the login in use: its client is the one that acts on them.
+  const getSubscriptionForCalendar = (calendar: Calendar) => {
+    if (calendar.localAccountId && calendar.localAccountId !== activeLocalAccountId) return undefined;
+    return icalSubscriptions.find(s => isCalendarOfSubscription(s, calendar));
   };
 
   const handleRefreshSubscription = async (subId: string) => {
@@ -337,7 +340,7 @@ export function CalendarSidebarPanel({
     const onToggle = asTaskList ? () => toggleTaskListVisibility(cal.id) : () => onToggleVisibility(cal.id);
     const color = paint(cal.color || "#3b82f6");
     // A company calendar can only be shown or hidden: no menu.
-    const hasMenu = cal.isCompany ? false : isSubscriptionCalendar(cal.id) ? !!client : true;
+    const hasMenu = cal.isCompany ? false : isSubscriptionCalendar(cal.id) ? !!client && !!getSubscriptionForCalendar(cal) : true;
 
     return (
       <div key={cal.id} className="relative group/cal">
@@ -380,7 +383,7 @@ export function CalendarSidebarPanel({
           {isSubscriptionCalendar(cal.id) && (
             <>
               <Rss className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-              {refreshingSubId === getSubscriptionForCalendar(cal.id)?.id && (
+              {refreshingSubId === getSubscriptionForCalendar(cal)?.id && (
                 <RefreshCw className="w-3 h-3 text-muted-foreground flex-shrink-0 animate-spin [animation-direction:reverse]" />
               )}
             </>
@@ -422,7 +425,7 @@ export function CalendarSidebarPanel({
     if (!cal) return null;
 
     if (isSubscriptionCalendar(cal.id)) {
-      const sub = getSubscriptionForCalendar(cal.id);
+      const sub = getSubscriptionForCalendar(cal);
       if (!sub || !client) return null;
       return (
         <ContextMenu ref={menuRef} isOpen={contextMenu.isOpen} position={contextMenu.position} onClose={closeContextMenu}>
