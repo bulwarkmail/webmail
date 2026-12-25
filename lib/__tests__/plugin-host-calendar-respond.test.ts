@@ -69,7 +69,9 @@ describe('api.calendar.respond', () => {
     // The user's own invitation, sent from their own address.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
     parsed.participants = { p1: { ...alice, email: 'bob@example.org' } } as never;
+    parsed.organizerCalendarAddress = 'mailto:bob@example.org';
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/organises/);
+    parsed.organizerCalendarAddress = 'mailto:alice@example.org';
     // From forged as the user's own address, for someone else's event, not verified.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
     parsed.participants = { p1: alice, p2: bob } as never;
