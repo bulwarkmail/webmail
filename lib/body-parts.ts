@@ -131,12 +131,15 @@ export function cidsInHtmlParts(parts: readonly EmailBodyPart[], values: BodyLis
 }
 
 /** Whether the text the body shows is there and whole. An attached text file cut short doesn't count. */
-export function bodyTextState(email: BodyLists): { truncated: boolean; missing: boolean } {
+export function bodyTextState(email: BodyLists): { truncated: boolean; missing: boolean; cutText: string | null } {
   const { html, text } = partsInBody(email);
   const parts = [...html.map((part) => ({ part, kind: bodyPartKind(part, 'html') })), ...text.map((part) => ({ part, kind: bodyPartKind(part, 'text') }))]
     .filter(({ part, kind }) => !!part.partId && (kind === 'html' || kind === 'text'));
+  const cut = parts.map(({ part }) => email.bodyValues?.[part.partId]).find((value) => value?.isTruncated);
   return {
-    truncated: parts.some(({ part }) => !!email.bodyValues?.[part.partId]?.isTruncated),
+    truncated: !!cut,
+    /** What there is of the first text cut short. */
+    cutText: cut ? cut.value ?? '' : null,
     missing: parts.some(({ part }) => !email.bodyValues?.[part.partId]),
   };
 }

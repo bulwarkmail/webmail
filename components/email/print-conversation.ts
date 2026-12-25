@@ -5,6 +5,8 @@ import { bodyTextState } from "@/lib/body-parts";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
+import { formatFileSize } from "@/lib/file-size";
+import { escapeHtmlText } from "@/lib/html-escape";
 import { plainTextToSafeHtml } from "@/lib/email-text";
 import { imageDataUrl } from "@/lib/file-preview";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
@@ -25,12 +27,24 @@ interface ConversationPrintOptions extends Pick<MessagePrintSource, 'timeFormat'
   plainView: boolean;
   hideInlineImages: boolean;
   linksOffText: LinksOffText;
+  /** What to print under a message too long to load in full; `size` is how much of its text there is. */
+  cutShortText: (size: string) => string;
+}
+
+/** All of the text is there, though it may be cut short. */
+function hasBody(email: Email | undefined): email is Email {
+  return !!email?.bodyValues && !bodyTextState(email).missing;
 }
 
 function hasCompleteBody(email: Email): boolean {
-  if (!email.bodyValues) return false;
-  const { truncated, missing } = bodyTextState(email);
-  return !truncated && !missing;
+  return hasBody(email) && !bodyTextState(email).truncated;
+}
+
+/** `html` with a note under it when the message's text is cut short. */
+function withCutNote(html: string, email: Email, cutShortText: ConversationPrintOptions['cutShortText']): string {
+  const { cutText } = bodyTextState(email);
+  if (cutText === null) return html;
+  return `${html}<div style="margin-top:1em;font-style:italic">${escapeHtmlText(cutShortText(formatFileSize(new Blob([cutText]).size)))}</div>`;
 }
 
 async function inlineImages(html: string, email: Email, source: EmailBlobContext | null): Promise<string> {
@@ -55,23 +69,31 @@ async function inlineImages(html: string, email: Email, source: EmailBlobContext
 
 /** Prepare the messages already listed by the reader, including folded cards.
  * Fetch bodies in a batch through the conversation's account and fail if a text
- * body is missing, so an incomplete conversation is never sent to print.
+ * body is missing, so an incomplete conversation is never sent to print. One
+ * longer than the server is asked for prints with a note that it is cut short.
  */
 export async function prepareConversationPrint(options: ConversationPrintOptions): Promise<MessagePrintFields[]> {
   const { messages, openMessage, openFields, source, plainView, externalBlocked, remoteProxyBase, timeFormat, noSubject, unknownSender } = options;
   const members = messages.map(email => email.id === openMessage.id ? openMessage : email);
   const needBodies = members.some(email => !hasCompleteBody(email));
-  const fetched = needBodies ? await source?.client?.getThreadEmails(openMessage.threadId, source.accountId) : undefined;
+  const fetched = needBodies
+    ? await source?.client?.getThreadEmails(openMessage.threadId, source.accountId).catch((error: unknown) => {
+      if (members.every(hasBody)) return undefined;
+      throw error;
+    })
+    : undefined;
   const byId = new Map((fetched ?? []).map(email => [email.id, email]));
   const fields: MessagePrintFields[] = [];
 
   for (const member of members) {
-    if (member.id === openMessage.id && hasCompleteBody(member)) {
-      fields.push(openFields);
+    const loaded = byId.get(member.id);
+    const body = hasCompleteBody(member) || !hasBody(loaded) ? member : loaded;
+    // The open message prints as the reader shows it, unless more of it was loaded now.
+    if (member.id === openMessage.id && hasBody(member) && (body === member || !hasCompleteBody(body))) {
+      fields.push({ ...openFields, bodyHtml: withCutNote(openFields.bodyHtml, member, options.cutShortText) });
       continue;
     }
-    const body = hasCompleteBody(member) ? member : byId.get(member.id);
-    if (!body || body.threadId !== openMessage.threadId || !hasCompleteBody(body)) {
+    if (body.threadId !== openMessage.threadId || !hasBody(body)) {
       throw new Error('Conversation message body unavailable');
     }
     const email = { ...member, ...body, sourceClientAccountId: member.sourceClientAccountId, sourceAccountId: member.sourceAccountId };
@@ -88,11 +110,12 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
         || (rawHtml ? htmlToReadableText(sanitizeEmailBodyForIframe(rawHtml, true).html) : ''));
     if (phishingMarkedNow(email)) html = turnOffLinks(html, options.linksOffText);
 
-    fields.push(buildMessagePrintFields({
+    const printed = buildMessagePrintFields({
       email, html, isHtml,
       attachments: decoded ? decoded.attachments : conversationVisibleAttachments(email, options.hideInlineImages, plainView),
       timeFormat, remoteProxyBase, noSubject, unknownSender, invitation: shown?.fields.invitation,
-    }));
+    });
+    fields.push(decoded ? printed : { ...printed, bodyHtml: withCutNote(printed.bodyHtml, body, options.cutShortText) });
   }
   return fields;
 }

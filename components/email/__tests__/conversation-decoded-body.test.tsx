@@ -188,9 +188,28 @@ describe('printing the whole conversation', () => {
       noSubject: 'no subject',
       unknownSender: 'unknown',
       linksOffText: { title: 'off', note: 'off' },
+      cutShortText: (size) => `cut at ${size}`,
     });
     expect(fields[1].bodyHtml).toContain('Words of the attached message');
     expect(fields[1].bodyHtml).not.toContain(' src="https://tracker.example/pixel.png"');
     expect(fields[1].attachments).toContain('data.zip');
+  });
+
+  it('prints what is there of a message too long to load in full, and says so', async () => {
+    const lists = { htmlBody: [{ partId: 'h', type: 'text/html' }, { partId: 'f', type: 'text/plain' }], textBody: [{ partId: 'h', type: 'text/html' }, { partId: 'f', type: 'text/plain' }] };
+    const open = { ...forwarded, ...lists, id: 'e0', attachments: [], bodyValues: { h: { value: '<p>Open one</p>' }, f: { value: 'log', isTruncated: true } } };
+    const other = { ...open, id: 'e9', bodyValues: { h: { value: '<p>Other one</p>' }, f: { value: 'line 1', isTruncated: true } } };
+    const print = (thread: object[], members: object[] = [open, other]) => prepareConversationPrint({
+      messages: members as never, openMessage: open as never,
+      openFields: { subject: 's', sender: '', to: '', cc: '', date: '', attachments: '', bodyHtml: '<p>Open one</p>', plain: false },
+      source: { client: { ...client, getThreadEmails: async () => thread }, accountId: 'me' } as never,
+      externalBlocked: true, remoteProxyBase: null, plainView: false, hideInlineImages: true, timeFormat: '24h',
+      noSubject: '', unknownSender: '', linksOffText: { title: 'off', note: 'off' }, cutShortText: (size) => `cut at ${size}`,
+    });
+    const [first, second] = await print([open, other]);
+    expect(first.bodyHtml).toMatch(/Open one[\s\S]*cut at/);
+    expect(second.bodyHtml).toMatch(/Other one[\s\S]*line 1[\s\S]*cut at/);
+    // Text that is missing altogether is still no message to print.
+    await expect(print([], [open, { ...other, bodyValues: undefined }])).rejects.toThrow();
   });
 });

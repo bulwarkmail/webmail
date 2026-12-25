@@ -1464,6 +1464,7 @@ export function EmailViewer({
         externalBlocked, remoteProxyBase, plainView, hideInlineImages: hideInlineImageAttachments,
         ...printFieldOptions(),
         linksOffText: { title: tPhishing('link_off'), note: tPhishing('link_off_note') },
+        cutShortText: (size) => t('source_truncated', { size }),
       });
       if (conversationPrintWindow.current !== win || win.closed) return;
       if (!canPrint(subject)) {
