@@ -1059,6 +1059,51 @@ describe('rules with very many times', () => {
     expect(performance.now() - started).toBeLessThan(10_000);
   });
 
+  // Six weeks of a daily series; each of these took from seconds to more than a minute.
+  const sixWeeks = (event: CalendarEvent) => expand(event, '2026-11-30T00:00:00', '2027-01-11T00:00:00').map((e) => e.start.slice(0, 10));
+  const many = (length: number, partial: Partial<CalendarRecurrenceRule>) => all(length).map(() => rule(partial));
+  const positions = [...all(366).map((i) => i + 1), ...all(366).map((i) => -i - 1)];
+  const daily = (start: string, partial: Partial<CalendarEvent> = {}) => makeEvent({ start, recurrenceRules: [rule({ frequency: 'daily' })], ...partial });
+
+  it.each<[string, () => CalendarEvent]>([
+    ['200 every second, all day', () => daily('2026-11-30T00:00:00', { showWithoutTime: true, excludedRecurrenceRules: many(200, { frequency: 'secondly' }) })],
+    ['20 every second with a count', () => daily('2026-11-30T09:00:00', { excludedRecurrenceRules: many(20, { frequency: 'secondly', count: 1_000_000_000 }) })],
+    ['every second by position since 1920', () => daily('1920-01-01T00:00:00', { recurrenceRules: [rule({ frequency: 'daily', count: 1_000_000_000, bySetPosition: positions, ...everySecond })] })],
+    ['1000 daily with a count since 1920', () => daily('1920-01-01T09:00:00', { excludedRecurrenceRules: many(1000, { frequency: 'daily', count: 1_000_000 }) })],
+  ])('share one budget in an event: %s', (_name, make) => {
+    const event = make();
+    const started = performance.now();
+    sixWeeks(event);
+    // Each takes a fraction of a second.
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  it('show no date that an excluding rule not worked out could remove', () => {
+    // The last rule takes out Mondays; those before it use up the budget.
+    const costly = many(5, { frequency: 'secondly', count: 1_000_000_000, byMonth: ['1'] });
+    const mondays = rule({ frequency: 'weekly', byDay: [{ day: 'mo' }] });
+    expect(sixWeeks(daily('2026-11-30T09:00:00', { excludedRecurrenceRules: [mondays] }))).toHaveLength(36);
+    expect(sixWeeks(daily('2026-11-30T09:00:00', { excludedRecurrenceRules: [...costly, mondays] }))).toEqual([]);
+  });
+
+  it('show the dates before the point where the budget ran out', () => {
+    const minutes = rule({ frequency: 'minutely', count: 1_000_000_000, byMinute: [30] });
+    const days = expand(daily('2026-01-01T09:00:00', { excludedRecurrenceRules: [minutes] }), '2026-01-01T00:00:00', '2027-01-01T00:00:00');
+    expect(days.length).toBeGreaterThan(30);
+    expect(days.length).toBeLessThan(365);
+    expect(starts(days)).toEqual(days.map((_, i) => new Date(Date.UTC(2026, 0, 1 + i, 9)).toISOString().slice(0, 19)));
+  });
+
+  it('leave a counted daily series since 1920 complete, also beside many crafted ones', () => {
+    const since = (start: string) => daily(start, { recurrenceRules: [rule({ frequency: 'daily', count: 1_000_000 })] });
+    expect(sixWeeks(since('1920-01-01T09:00:00'))).toHaveLength(42);
+    const crafted = all(60).map((i) => daily('2026-11-30T00:00:00', { id: `c${i}`, uid: `c${i}`, showWithoutTime: true, excludedRecurrenceRules: many(200, { frequency: 'secondly' }) }));
+    const started = performance.now();
+    const events = expandRecurringEvents([...crafted, { ...since('2021-01-01T09:00:00'), uid: 'ordinary' }], '2026-11-30T00:00:00', '2027-01-11T00:00:00');
+    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(events.filter((e) => e.uid === 'ordinary')).toHaveLength(42);
+  });
+
   it('are complete in every range the app and plugins ask for', () => {
     const halfHours = rule({ frequency: 'daily', byHour: all(11).map((i) => i + 8), byMinute: [0, 30] });
     const event = makeEvent({ start: '2025-01-01T08:00:00', recurrenceRules: [halfHours] });
@@ -1084,5 +1129,24 @@ describe('rules with very many times', () => {
     ]) {
       expect(expand({ ...daily, excludedRecurrenceRules: [excluding] }, '2026-01-01T00:00:00', '2027-01-01T00:00:00')).toEqual([]);
     }
+  });
+});
+
+describe('weeks of the year at its turn', () => {
+  const week = (number: number, to: string) => starts(expand(makeEvent({
+    start: '2020-01-01T09:00:00', recurrenceRules: [rule({ frequency: 'yearly', byWeekNo: [number], byDay: ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map((day) => ({ day })) })],
+  }), '2026-12-20T00:00:00', to)).map((start) => start.slice(0, 10));
+
+  it('keep the days of the last week that fall in January', () => {
+    const last = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
+    expect(week(-1, '2027-02-01T00:00:00')).toEqual(last);
+    expect(week(53, '2027-02-01T00:00:00')).toEqual(last);
+  });
+
+  it('keep the days of week 1 that fall in December when the range ends there', () => {
+    const first = starts(expand(makeEvent({
+      start: '2020-01-01T09:00:00', recurrenceRules: [rule({ frequency: 'yearly', byWeekNo: [1], byDay: [{ day: 'mo' }, { day: 'th' }] })],
+    }), '2025-12-20T00:00:00', '2026-01-01T00:00:00'));
+    expect(first).toEqual(['2025-12-29T09:00:00']);
   });
 });

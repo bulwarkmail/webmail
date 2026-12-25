@@ -4,7 +4,8 @@
  *
  * Rules come from other people's events, so nothing here grows with what a
  * rule could name: a day's times are one shared list, of which only the part
- * inside the asked range is turned into dates.
+ * inside the asked range is turned into dates, and every step costs from a
+ * budget all rules of an event share.
  *
  * Days are counted on the wall clock, as UTC timestamps of its fields: no
  * clock change of the browser moves them. Hourly and finer rules step in
@@ -32,8 +33,32 @@ export function mostOccurrences(rangeStart: Date, rangeEnd: Date): number {
   return Math.min(MAX_OCCURRENCES, Math.max(BASE_OCCURRENCES, days * OCCURRENCES_PER_DAY || 0));
 }
 
-/** The most periods walked for a rule: more than a century of days. */
-const MAX_PERIODS = 40_000;
+/**
+ * What working out an event's dates may still cost. A step is a day looked at,
+ * an hour, minute or second of a finer rule, a pick of BYSETPOS, a stored span
+ * or a date checked against an excluding rule.
+ */
+export interface StepBudget { left: number }
+
+/** Two counted daily rules since 1920 fit in it. */
+export const EVENT_STEPS = 100_000;
+/** What setting up a rule costs, besides the lists it brings. */
+const RULE_STEPS = 20;
+/** Entries of a rule's list of times that cost one step to build. */
+const TIMES_PER_STEP = 20;
+
+function spend(budget: StepBudget, steps: number): boolean {
+  budget.left = Math.max(-1, budget.left - steps);
+  return budget.left >= 0;
+}
+
+/** What setting up `rule` costs: its lists, and the times of day they multiply to. */
+function setupSteps(rule: CalendarRecurrenceRule): number {
+  const lists = [rule.byDay, rule.byMonth, rule.byWeekNo, rule.byYearDay, rule.byMonthDay, rule.byHour, rule.byMinute, rule.bySecond, rule.bySetPosition];
+  const upTo = (list: number[] | null | undefined, most: number) => Math.min(Math.max(1, list?.length ?? 0), most);
+  const times = upTo(rule.byHour, 24) * upTo(rule.byMinute, 60) * upTo(rule.bySecond, 60);
+  return RULE_STEPS + lists.reduce((sum, list) => sum + (list?.length ?? 0), 0) + Math.floor(times / TIMES_PER_STEP);
+}
 
 const DAY_NAMES = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'];
 
@@ -85,12 +110,15 @@ function isSubDaily(frequency: CalendarRecurrenceRule['frequency']): boolean {
   return frequency === 'hourly' || frequency === 'minutely' || frequency === 'secondly';
 }
 
-// ISO weeks belong to the year their Thursday is in.
-function isoWeekOf(day: number): number {
+/** The ISO week of a day, and how many weeks its year has: the year its Thursday is in, not always the day's own. */
+function isoWeekOf(day: number): { week: number; weeks: number } {
   const thursday = day + (3 - (new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
-  return Math.floor((thursday - wallFieldsAsUtc(new Date(thursday).getUTCFullYear(), 0, 1)) / (7 * DAY_MS)) + 1;
+  const year = new Date(thursday).getUTCFullYear();
+  const weekFrom = (at: number) => Math.floor((at - wallFieldsAsUtc(year, 0, 1)) / (7 * DAY_MS)) + 1;
+  const december28 = wallFieldsAsUtc(year, 11, 28);
+  const itsThursday = december28 + (3 - (new Date(december28).getUTCDay() + 6) % 7) * DAY_MS;
+  return { week: weekFrom(thursday), weeks: weekFrom(itsThursday) };
 }
-const isoWeeksIn = (year: number) => isoWeekOf(wallFieldsAsUtc(year, 11, 28));
 
 /** Whether the rule allows an occurrence on a day. */
 function dayMatcher(rule: CalendarRecurrenceRule): (day: number) => boolean {
@@ -116,8 +144,8 @@ function dayMatcher(rule: CalendarRecurrenceRule): (day: number) => boolean {
     const daysInYear = () => Math.round((wallFieldsAsUtc(year + 1, 0, 0) - wallFieldsAsUtc(year, 0, 0)) / DAY_MS);
     if (yearDays && !yearDays.has(yearDay()) && !yearDays.has(yearDay() - daysInYear() - 1)) return false;
     if (weeks) {
-      const week = isoWeekOf(day);
-      if (!weeks.has(week) && !weeks.has(week - isoWeeksIn(year) - 1)) return false;
+      const { week, weeks: count } = isoWeekOf(day);
+      if (!weeks.has(week) && !weeks.has(week - count - 1)) return false;
     }
     if (weekdays) {
       const name = DAY_NAMES[date.getUTCDay()];
@@ -139,6 +167,10 @@ function daysFrom(first: number, count: number): number[] {
 interface Periods {
   /** Whether positions are instants, not wall-clock times. */
   elapsed: boolean;
+  /** What working out one period costs. */
+  steps: number;
+  /** Where the hour, minute, second or day that `position` is in begins: the base its span has. */
+  baseOf: (position: number) => number;
   /** The last period that surely ends before `position`. */
   before: (position: number) => number;
   earliest: (n: number) => number;
@@ -160,12 +192,13 @@ function periodsOf(rawRule: CalendarRecurrenceRule, start: Date): Periods {
     ? [...new Set(rule.bySetPosition)].filter((position) => position !== 0 && Math.abs(position) <= 366)
     : null;
 
+  const picks = positions?.length ?? 0;
   // The picks of BYSETPOS among all times of the days, without listing them.
   const picked = (bases: number[], times: number[]) => {
     if (!positions) return bases.map((base) => ({ base, times }));
     const total = bases.length * times.length;
-    const picks = new Set(positions.map((position) => (position > 0 ? position - 1 : total + position)));
-    return [...picks].filter((i) => i >= 0 && i < total).sort((a, b) => a - b)
+    const wanted = new Set(positions.map((position) => (position > 0 ? position - 1 : total + position)));
+    return [...wanted].filter((i) => i >= 0 && i < total).sort((a, b) => a - b)
       .map((i) => ({ base: bases[Math.floor(i / times.length)] + times[i % times.length], times: [0] }));
   };
 
@@ -186,6 +219,8 @@ function periodsOf(rawRule: CalendarRecurrenceRule, start: Date): Periods {
     const step = unit * interval;
     return {
       elapsed: true,
+      steps: 1 + picks,
+      baseOf,
       before: (position) => Math.floor((position - instant) / step) - 1,
       earliest: (n) => baseOf(instant + n * step),
       spans: (n) => {
@@ -215,24 +250,19 @@ function periodsOf(rawRule: CalendarRecurrenceRule, start: Date): Periods {
         .filter((m) => !rule.byMonth?.length || rule.byMonth.some((name) => name.replace('L', '') === String(m + 1)));
       return {
         elapsed: false,
+        steps: months.length * 31 + picks,
+        baseOf: startOfDay,
         before: (position) => Math.floor((new Date(position).getUTCFullYear() - year) / interval) - 1,
         earliest: (n) => wallFieldsAsUtc(year + n * interval, 0, 1),
-        spans: (n) => {
-          const y = year + n * interval;
-          if (!rule.byWeekNo?.length) return on(months.flatMap((m) => monthDaysOf(y, m)));
-          // The first and last week reach into the years beside this one.
-          const count = isoWeeksIn(y);
-          const january4 = wallFieldsAsUtc(y, 0, 4);
-          const firstMonday = january4 - ((new Date(january4).getUTCDay() + 6) % 7) * DAY_MS;
-          const wanted = new Set(rule.byWeekNo.map((week) => (week > 0 ? week : count + 1 + week)));
-          return on(daysFrom(firstMonday, count * 7).filter((day) => wanted.has(Math.floor((day - firstMonday) / (7 * DAY_MS)) + 1)));
-        },
+        spans: (n) => on(months.flatMap((m) => monthDaysOf(year + n * interval, m))),
         holds: null,
       };
     }
     case 'monthly':
       return {
         elapsed: false,
+        steps: 31 + picks,
+        baseOf: startOfDay,
         before: (position) => {
           const at = new Date(position);
           return Math.floor(((at.getUTCFullYear() - year) * 12 + at.getUTCMonth() - month) / interval) - 1;
@@ -249,6 +279,8 @@ function periodsOf(rawRule: CalendarRecurrenceRule, start: Date): Periods {
       const step = length * interval * DAY_MS;
       return {
         elapsed: false,
+        steps: length + picks,
+        baseOf: startOfDay,
         before: (position) => Math.floor((position - first) / step) - 1,
         earliest: (n) => first + n * step,
         spans: (n) => on(daysFrom(first + n * step, length)),
@@ -266,30 +298,38 @@ interface Walk {
   periods: Periods;
 }
 
-function walkOf(eventStart: Date, rule: CalendarRecurrenceRule): Walk {
+/** Null when the budget doesn't cover setting the rule up. */
+function walkOf(eventStart: Date, rule: CalendarRecurrenceRule, budget: StepBudget): Walk | null {
+  if (!spend(budget, setupSteps(rule))) return null;
   const periods = periodsOf(rule, eventStart);
   const position = periods.elapsed ? (date: Date) => date.getTime() : wallMs;
   const until = rule.until ? position(parseWall(rule.until)) : NaN;
   return { position, start: position(eventStart) - eventStart.getMilliseconds(), until: Number.isNaN(until) ? Infinity : until, periods };
 }
 
-/** Hands out the rule's dates from `low` up to, not including, `high`, in order, until `onSpan` returns false. */
+/**
+ * Hands out the rule's dates from `low` up to, not including, `high`, in
+ * order, until `onSpan` returns false. Returns the position from which on
+ * dates are missing because the budget ran out, else Infinity.
+ */
 function walk(
   { start, until, periods }: Walk,
   rule: CalendarRecurrenceRule,
   low: number,
   high: number,
   includeStartDate: boolean,
+  budget: StepBudget,
   onSpan: (span: Span) => boolean | void,
-): void {
+): number {
   const limit = rule.count || Infinity;
   let given = 0;
   // Without a `count` limit we can jump straight to the period containing the
   // range. With one, every occurrence since the start counts against it.
   const first = rule.count || start >= low ? 0 : Math.max(0, periods.before(low));
-  for (let n = first; n < first + MAX_PERIODS; n++) {
+  for (let n = first; ; n++) {
     const earliest = periods.earliest(n);
-    if (!(earliest < high) || earliest > until) return;
+    if (!(earliest < high) || earliest > until) return Infinity;
+    if (!spend(budget, periods.steps)) return earliest;
     for (const { base, times } of periods.spans(n)) {
       const from = lowerBound(times, start - base);
       if (from === times.length) continue;
@@ -301,8 +341,8 @@ function walk(
       const end = Math.min(until === Infinity ? times.length : lowerBound(times, until - base + 1), from + Math.max(0, limit - given));
       given += end - from;
       const span = { base, times, from: Math.max(from, lowerBound(times, low - base)), to: Math.min(end, lowerBound(times, high - base)) };
-      if (span.from < span.to && onSpan(span) === false) return;
-      if (given >= limit) return;
+      if (span.from < span.to && onSpan(span) === false) return Infinity;
+      if (given >= limit) return Infinity;
     }
   }
 }
@@ -310,7 +350,8 @@ function walk(
 /**
  * The dates `rule` gives a series that starts at `eventStart`, from
  * `rangeStart` up to, not including, `rangeEnd`: the first `maxOccurrences`
- * of them. The start always is one, unless `includeStartDate` is false.
+ * of them, and only the first ones when `budget` runs out. The start always
+ * is one, unless `includeStartDate` is false.
  */
 export function generateDates(
   eventStart: Date,
@@ -319,14 +360,16 @@ export function generateDates(
   rangeEnd: Date,
   includeStartDate = true,
   maxOccurrences = mostOccurrences(rangeStart, rangeEnd),
+  budget: StepBudget = { left: EVENT_STEPS },
 ): Date[] {
-  const steps = walkOf(eventStart, rule);
+  const steps = walkOf(eventStart, rule, budget);
+  if (!steps) return [];
   const { position, start, until, periods } = steps;
   const low = position(rangeStart);
   const high = position(rangeEnd);
   const dateAt = periods.elapsed ? (at: number) => new Date(at) : dateForWall;
   const dates: Date[] = [];
-  walk(steps, rule, low, high, includeStartDate, ({ base, times, from, to }) => {
+  walk(steps, rule, low, high, includeStartDate, budget, ({ base, times, from, to }) => {
     for (let i = from; i < to && dates.length < maxOccurrences; i++) dates.push(dateAt(base + times[i]));
     return dates.length < maxOccurrences;
   });
@@ -338,13 +381,15 @@ export function generateDates(
 
 /** How many dates `rule` gives a series that starts at `eventStart` before `before`, its start included. */
 export function countDates(eventStart: Date, rule: CalendarRecurrenceRule, before: Date): number {
-  const steps = walkOf(eventStart, rule);
+  const budget = { left: EVENT_STEPS };
+  const steps = walkOf(eventStart, rule, budget);
+  if (!steps) return 0;
   const { position, start, until } = steps;
   const high = position(before);
   if (!(start < high)) return 0;
   let count = 0;
   let startGiven = false;
-  walk(steps, rule, start, high, true, ({ base, times, from, to }) => {
+  walk(steps, rule, start, high, true, budget, ({ base, times, from, to }) => {
     if (count === 0) startGiven = base + times[from] === start;
     count += to - from;
   });
@@ -354,8 +399,9 @@ export function countDates(eventStart: Date, rule: CalendarRecurrenceRule, befor
 /**
  * Tells which dates between `rangeStart` and `rangeEnd` an excluding rule
  * takes out of a series that starts at `eventStart`; an all-day series loses
- * the whole day. The rule's own dates are never listed, so they can't run
- * out before the range does.
+ * the whole day. From where the budget ran out before the rule was worked
+ * out, the answer is yes: a date is rather missing than shown though it was
+ * deleted. Asking costs nothing here; the caller counts that.
  */
 export function excludedBy(
   eventStart: Date,
@@ -363,28 +409,38 @@ export function excludedBy(
   rangeStart: Date,
   rangeEnd: Date,
   allDay: boolean,
+  budget: StepBudget = { left: EVENT_STEPS },
 ): (date: Date) => boolean {
-  const steps = walkOf(eventStart, rule);
+  const steps = walkOf(eventStart, rule, budget);
+  if (!steps) return () => true;
   const { position, start, until, periods } = steps;
   if (periods.holds && !rule.count && !allDay) {
     const holds = periods.holds;
     return (date) => position(date) >= start && position(date) <= until && holds(position(date));
   }
-  const wallDay = (at: number) => startOfDay(periods.elapsed ? wallMs(new Date(at)) : at);
-  const spans = new Map<number, Span[]>();
-  walk(steps, rule, position(rangeStart), position(rangeEnd), false, (span) => {
-    const day = wallDay(span.base);
-    const others = spans.get(day);
-    if (others) others.push(span);
-    else spans.set(day, [span]);
+  const dayOf = (at: number) => startOfDay(periods.elapsed ? wallMs(new Date(at)) : at);
+  const days = new Set<number>();
+  const spans = new Map<number, Span>();
+  const missingFrom = walk(steps, rule, position(rangeStart), position(rangeEnd), false, budget, (span) => {
+    spend(budget, 1);
+    if (allDay) days.add(dayOf(span.base));
+    else spans.set(span.base, span);
   });
+  if (allDay) {
+    const missingFromDay = missingFrom === Infinity ? Infinity : dayOf(missingFrom);
+    return (date) => {
+      const day = startOfDay(wallMs(date));
+      return day >= missingFromDay || days.has(day);
+    };
+  }
+  const inSpan = (span: Span | undefined, at: number) => {
+    if (!span) return false;
+    const i = lowerBound(span.times, at - span.base);
+    return i >= span.from && i < span.to && span.times[i] === at - span.base;
+  };
   return (date) => {
-    const onDay = spans.get(startOfDay(wallMs(date)));
-    if (!onDay || allDay) return !!onDay;
-    return onDay.some(({ base, times, from, to }) => {
-      const at = position(date) - base;
-      const i = lowerBound(times, at);
-      return i >= from && i < to && times[i] === at;
-    });
+    const at = position(date);
+    // A pick of BYSETPOS is a span of its own, with nothing but its time.
+    return at >= missingFrom || inSpan(spans.get(periods.baseOf(at)), at) || inSpan(spans.get(at), at);
   };
 }

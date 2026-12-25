@@ -1,7 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, endOfDay } from "date-fns";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { dateForWall, parseWall, wallClockFieldsAsUtc, wallString } from "@/lib/calendar-zoned-time";
-import { generateDates } from "@/lib/recurrence-dates";
+import { EVENT_STEPS, generateDates } from "@/lib/recurrence-dates";
 import {
   fromWallClock,
   getEffectiveTimeZone,
@@ -332,8 +332,9 @@ export function groupTasksByDueDay(
       const overrides = (task.recurrenceOverrides || {}) as Record<string, TaskOverride>;
       const seenDates = new Set<string>();
       const given = new Set<string>();
+      const budget = { left: EVENT_STEPS };
       for (const rule of task.recurrenceRules) {
-        const starts = generateDates(anchor, rule, startsFrom, startsUntil, true);
+        const starts = generateDates(anchor, rule, startsFrom, startsUntil, true, undefined, budget);
         for (const occurrenceStart of starts) {
           seenDates.add(format(occurrenceStart, "yyyy-MM-dd"));
           const recurrenceId = taskRecurrenceId(task, occurrenceStart);

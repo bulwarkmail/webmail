@@ -17,11 +17,17 @@ import { parseDurationParts, parseDurationSeconds } from '@/lib/calendar-duratio
 import {
   endInstant, isSkippedWall, parseWall, wallClockFieldsAsUtc, wallMs, wallString, zonedWallTimeToUtc,
 } from '@/lib/calendar-zoned-time';
-import { BASE_OCCURRENCES, countDates, excludedBy, generateDates, mostOccurrences } from '@/lib/recurrence-dates';
+import {
+  BASE_OCCURRENCES, countDates, EVENT_STEPS, excludedBy, generateDates, mostOccurrences, type StepBudget,
+} from '@/lib/recurrence-dates';
 import { applyOverridePatch, isServerRecurrenceInstance } from '@/lib/recurrence-instances';
 
 /** Occurrences beyond BASE_OCCURRENCES that all series of one call share: a calendar full of crowded ones must not freeze the page. */
 const SHARED_OCCURRENCES = 20_000;
+/** Steps (see StepBudget) every series of a call gets: a counted daily one of some years, twice. */
+const BASE_STEPS = 5_000;
+/** Steps beyond BASE_STEPS that all series of one call share. */
+const SHARED_STEPS = 1_000_000;
 
 /**
  * Given a master event and a date range, return an array of "virtual" occurrence
@@ -44,6 +50,7 @@ export function expandRecurringEvents(
   const result: CalendarEvent[] = [];
   const most = maxOccurrences ?? mostOccurrences(start, end);
   let shared = SHARED_OCCURRENCES;
+  let sharedSteps = SHARED_STEPS;
 
   // Collect UIDs of master recurring events so we can skip their
   // server-returned override instances (which have recurrenceId set).
@@ -70,7 +77,10 @@ export function expandRecurringEvents(
       continue;
     }
 
-    const occurrences = expandEvent(event, start, end, Math.min(most, BASE_OCCURRENCES + shared));
+    const steps = Math.min(EVENT_STEPS, BASE_STEPS + sharedSteps);
+    const budget: StepBudget = { left: steps };
+    const occurrences = expandEvent(event, start, end, Math.min(most, BASE_OCCURRENCES + shared), budget);
+    sharedSteps -= Math.max(0, steps - Math.max(0, budget.left) - BASE_STEPS);
     shared -= Math.max(0, occurrences.length - BASE_OCCURRENCES);
     for (const occurrence of occurrences) result.push(occurrence);
   }
@@ -117,7 +127,8 @@ export function seriesOccursAt(
   if (isNaN(from.getTime()) || isNaN(at.getTime())) return false;
   if (wallMs(at) === wallMs(from)) return true;
   const until = new Date(at.getTime() + 1000);
-  return (rules ?? []).some((rule) => generateDates(from, rule, at, until).some((date) => wallMs(date) === wallMs(at)));
+  const budget: StepBudget = { left: EVENT_STEPS };
+  return (rules ?? []).some((rule) => generateDates(from, rule, at, until, true, undefined, budget).some((date) => wallMs(date) === wallMs(at)));
 }
 
 function occurrenceDateKey(master: CalendarEvent, date: Date): string {
@@ -130,6 +141,7 @@ function expandEvent(
   rangeStart: Date,
   rangeEnd: Date,
   maxOccurrences: number,
+  budget: StepBudget,
 ): CalendarEvent[] {
   const eventStart = parseWall(master.start);
   if (isNaN(eventStart.getTime())) return [];
@@ -139,19 +151,35 @@ function expandEvent(
   const occurrences: CalendarEvent[] = [];
   const seenDates = new Set<string>();
 
+  const datesByRule: Date[][] = [];
+  let planned = 0;
+  for (const rule of rules) {
+    const dates = generateDates(eventStart, rule, rangeStart, rangeEnd, true, maxOccurrences - planned, budget);
+    datesByRule.push(dates);
+    planned += dates.length;
+    if (planned >= maxOccurrences) break;
+  }
+
   // RFC 8984 §4.3.3: occurrences produced by excludedRecurrenceRules
   // (iCalendar EXRULE) are removed from the recurrence set.
-  const exclusions = (master.excludedRecurrenceRules || [])
-    .map((rule) => excludedBy(eventStart, rule, rangeStart, rangeEnd, !!master.showWithoutTime));
+  const excludingRules = planned > 0 ? master.excludedRecurrenceRules || [] : [];
+  // Set aside, so that rules that use up the rest leave the checks for the
+  // dates they were worked out for.
+  let checks = Math.min(planned * excludingRules.length, Math.max(0, budget.left) / 2);
+  budget.left -= checks;
+  const exclusions = excludingRules.map((rule) => excludedBy(eventStart, rule, rangeStart, rangeEnd, !!master.showWithoutTime, budget));
+  const isExcluded = (date: Date) => {
+    checks -= exclusions.length;
+    return checks < 0 || exclusions.some((excludes) => excludes(date));
+  };
 
-  for (const rule of rules) {
-    const dates = generateDates(eventStart, rule, rangeStart, rangeEnd, true, maxOccurrences - seenDates.size);
+  for (const dates of datesByRule) {
     const given = dates.some(isSkippedWall) ? new Set(dates.map(wallString)) : null;
     for (const date of dates) {
       const dateKey = occurrenceDateKey(master, date);
 
       if (seenDates.has(dateKey)) continue;
-      if (exclusions.some((excludes) => excludes(date))) continue;
+      if (isExcluded(date)) continue;
       seenDates.add(dateKey);
 
       let recurrenceId = wallString(date);
@@ -172,7 +200,6 @@ function expandEvent(
       const occurrence = createOccurrence(master, date, recurrenceId, override);
       if (isInRange(occurrence, date, override, rangeStart, rangeEnd)) occurrences.push(occurrence);
     }
-    if (seenDates.size >= maxOccurrences) break;
   }
 
   // Add overrides that define new dates not generated by rules (RDATE
