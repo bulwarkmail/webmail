@@ -15,6 +15,7 @@ interface IconPickerProps {
 
 export function IconPicker({ value, onChange, className }: IconPickerProps) {
   const t = useTranslations('sidebar_apps');
+  const tSidebar = useTranslations('sidebar');
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -31,7 +32,7 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
   useEffect(() => {
     if (!needAll || allIconNames) return;
     let live = true;
-    loadAllIconNames().then((names) => { if (live) setAllIconNames(names); });
+    loadAllIconNames().then((names) => { if (live) setAllIconNames(names); }, () => { /* The popular ones stay. */ });
     return () => { live = false; };
   }, [needAll, allIconNames]);
 
@@ -64,6 +65,8 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
           />
           {search && (
             <button
+              type="button"
+              aria-label={tSidebar('clear_search')}
               onClick={() => setSearch('')}
               className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
