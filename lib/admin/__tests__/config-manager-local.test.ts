@@ -151,3 +151,12 @@ describe('config manager picks up changes on disk', () => {
     expect(onDisk).toEqual({ appName: 'Second name', loginShowTotp: false });
   });
 });
+
+describe('a secret whose file cannot be read', () => {
+  it('shows as coming from the environment, where it is read from', async () => {
+    vi.stubEnv('SESSION_SECRET', 'from-the-environment');
+    await configManager.setAdminConfig({ sessionSecretFile: path.join(dir, 'missing') });
+    expect(configManager.get('sessionSecret')).toBe('from-the-environment');
+    expect(configManager.getAllWithSources().sessionSecret).toEqual({ value: 'from-the-environment', source: 'env' });
+  });
+});
