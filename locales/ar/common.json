@@ -4171,7 +4171,7 @@
       "open_address": "افتح العنوان لمعرفة السبب"
     },
     "auth": {
-      "subtitle": "تسجيل الدخول بكلمة المرور متاح دائمًا. OAuth/OIDC اختياري.",
+      "subtitle": "OAuth/OIDC اختياري.",
       "oauth": "تفعيل OAuth2 / OpenID Connect",
       "oauth_only": "OAuth فقط (إخفاء نموذج كلمة المرور)",
       "client_id": "معرّف عميل OAuth",

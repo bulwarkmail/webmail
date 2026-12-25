@@ -4177,7 +4177,7 @@
       "open_address": "Nedenini görmek için adresi açın"
     },
     "auth": {
-      "subtitle": "Parolayla oturum açma her zaman kullanılabilir. OAuth/OIDC isteğe bağlıdır.",
+      "subtitle": "OAuth/OIDC isteğe bağlıdır.",
       "oauth": "OAuth2 / OpenID Connect’i etkinleştir",
       "oauth_only": "Yalnızca OAuth (parola formunu gizle)",
       "client_id": "OAuth istemci kimliği",

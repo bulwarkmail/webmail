@@ -7659,7 +7659,7 @@
       "open_address": "เปิดที่อยู่เพื่อดูสาเหตุ"
     },
     "auth": {
-      "subtitle": "ลงชื่อเข้าใช้ด้วยรหัสผ่านได้เสมอ OAuth/OIDC เป็นตัวเลือก",
+      "subtitle": "OAuth/OIDC เป็นตัวเลือก",
       "oauth": "เปิดใช้ OAuth2 / OpenID Connect",
       "oauth_only": "OAuth เท่านั้น (ซ่อนฟอร์มรหัสผ่าน)",
       "client_id": "ID ไคลเอนต์ OAuth",

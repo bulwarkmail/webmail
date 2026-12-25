@@ -4176,7 +4176,7 @@
       "open_address": "Open het adres om de reden te zien"
     },
     "auth": {
-      "subtitle": "Aanmelden met wachtwoord kan altijd. OAuth/OIDC is optioneel.",
+      "subtitle": "OAuth/OIDC is optioneel.",
       "oauth": "OAuth2 / OpenID Connect inschakelen",
       "oauth_only": "Alleen OAuth (wachtwoordformulier verbergen)",
       "client_id": "OAuth-client-ID",

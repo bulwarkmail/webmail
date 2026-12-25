@@ -4178,7 +4178,7 @@
       "open_address": "Open the address to see the reason"
     },
     "auth": {
-      "subtitle": "Basic auth is always available. OAuth/OIDC is optional.",
+      "subtitle": "OAuth/OIDC is optional.",
       "oauth": "Enable OAuth2 / OpenID Connect",
       "oauth_only": "OAuth-only mode (hide the password form)",
       "client_id": "OAuth client ID",

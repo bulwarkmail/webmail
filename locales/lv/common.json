@@ -4175,7 +4175,7 @@
       "open_address": "Atvērt adresi, lai redzētu iemeslu"
     },
     "auth": {
-      "subtitle": "Pieteikšanās ar paroli ir pieejama vienmēr. OAuth/OIDC nav obligāts.",
+      "subtitle": "OAuth/OIDC nav obligāts.",
       "oauth": "Iespējot OAuth2 / OpenID Connect",
       "oauth_only": "Tikai OAuth (paslēpt paroles veidlapu)",
       "client_id": "OAuth klienta ID",

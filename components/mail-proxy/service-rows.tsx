@@ -81,7 +81,7 @@ export function ServiceRows({
                   type="button"
                   onClick={() => onOpen(service)}
                   aria-label={t('change_service', { service: name })}
-                  className="shrink-0 text-xs text-muted-foreground underline hover:text-foreground"
+                  className="shrink-0 text-xs leading-5 text-muted-foreground underline hover:text-foreground"
                 >
                   {t('change')}
                 </button>

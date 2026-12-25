@@ -4182,7 +4182,7 @@
       "open_address": "Abrir la dirección para ver el motivo"
     },
     "auth": {
-      "subtitle": "El inicio de sesión con contraseña siempre está disponible. OAuth/OIDC es opcional.",
+      "subtitle": "OAuth/OIDC es opcional.",
       "oauth": "Activar OAuth2 / OpenID Connect",
       "oauth_only": "Solo OAuth (ocultar el formulario de contraseña)",
       "client_id": "ID de cliente OAuth",

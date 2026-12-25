@@ -4173,7 +4173,7 @@
       "open_address": "Åpne adressen for å se årsaken"
     },
     "auth": {
-      "subtitle": "Pålogging med passord er alltid tilgjengelig. OAuth/OIDC er valgfritt.",
+      "subtitle": "OAuth/OIDC er valgfritt.",
       "oauth": "Slå på OAuth2 / OpenID Connect",
       "oauth_only": "Bare OAuth (skjul passordskjemaet)",
       "client_id": "OAuth-klient-ID",

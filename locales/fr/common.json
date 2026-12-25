@@ -4180,7 +4180,7 @@
       "open_address": "Ouvrir l’adresse pour voir la raison"
     },
     "auth": {
-      "subtitle": "La connexion par mot de passe est toujours disponible. OAuth/OIDC est facultatif.",
+      "subtitle": "OAuth/OIDC est facultatif.",
       "oauth": "Activer OAuth2 / OpenID Connect",
       "oauth_only": "Mode OAuth uniquement (masquer le formulaire de mot de passe)",
       "client_id": "ID client OAuth",

@@ -4174,7 +4174,7 @@
       "open_address": "주소를 열어 이유 확인"
     },
     "auth": {
-      "subtitle": "비밀번호 로그인은 항상 사용할 수 있어요. OAuth/OIDC는 선택 사항이에요.",
+      "subtitle": "OAuth/OIDC는 선택 사항이에요.",
       "oauth": "OAuth2 / OpenID Connect 사용",
       "oauth_only": "OAuth만 사용 (비밀번호 양식 숨기기)",
       "client_id": "OAuth 클라이언트 ID",

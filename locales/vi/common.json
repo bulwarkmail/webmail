@@ -4178,7 +4178,7 @@
       "open_address": "Mở địa chỉ để xem lý do"
     },
     "auth": {
-      "subtitle": "Xác thực cơ bản luôn có sẵn. OAuth/OIDC là tùy chọn.",
+      "subtitle": "OAuth/OIDC là tùy chọn.",
       "oauth": "Bật OAuth2 / OpenID Connect",
       "oauth_only": "Chế độ chỉ OAuth (ẩn biểu mẫu mật khẩu)",
       "client_id": "ID ứng dụng khách OAuth",

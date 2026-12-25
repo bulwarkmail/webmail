@@ -4174,7 +4174,7 @@
       "open_address": "Opne adressa for å sjå årsaka"
     },
     "auth": {
-      "subtitle": "Vanleg innlogging er alltid tilgjengeleg. OAuth/OIDC er valfritt.",
+      "subtitle": "OAuth/OIDC er valfritt.",
       "oauth": "Slå på OAuth2 / OpenID Connect",
       "oauth_only": "Berre OAuth (gøym passordskjemaet)",
       "client_id": "OAuth-klient-ID",

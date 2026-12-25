@@ -4179,7 +4179,7 @@
       "open_address": "Открыть адрес, чтобы увидеть причину"
     },
     "auth": {
-      "subtitle": "Вход по паролю доступен всегда. OAuth/OIDC — по желанию.",
+      "subtitle": "OAuth/OIDC — по желанию.",
       "oauth": "Включить OAuth2 / OpenID Connect",
       "oauth_only": "Только OAuth (скрыть форму пароля)",
       "client_id": "ID клиента OAuth",

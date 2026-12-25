@@ -4178,7 +4178,7 @@
       "open_address": "Відкрити адресу, щоб побачити причину"
     },
     "auth": {
-      "subtitle": "Вхід за паролем доступний завжди. OAuth/OIDC — за бажанням.",
+      "subtitle": "OAuth/OIDC — за бажанням.",
       "oauth": "Увімкнути OAuth2 / OpenID Connect",
       "oauth_only": "Лише OAuth (сховати форму пароля)",
       "client_id": "ID клієнта OAuth",

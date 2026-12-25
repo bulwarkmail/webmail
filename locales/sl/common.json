@@ -4180,7 +4180,7 @@
       "open_address": "Odpri naslov in poglej razlog"
     },
     "auth": {
-      "subtitle": "Osnovna prijava je vedno na voljo. OAuth/OIDC je neobvezen.",
+      "subtitle": "OAuth/OIDC je neobvezen.",
       "oauth": "Vklopi OAuth2 / OpenID Connect",
       "oauth_only": "Način samo OAuth (skrij obrazec za geslo)",
       "client_id": "ID odjemalca OAuth",

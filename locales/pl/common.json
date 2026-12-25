@@ -4176,7 +4176,7 @@
       "open_address": "Otwórz adres, aby zobaczyć przyczynę"
     },
     "auth": {
-      "subtitle": "Logowanie hasłem jest zawsze dostępne. OAuth/OIDC jest opcjonalne.",
+      "subtitle": "OAuth/OIDC jest opcjonalne.",
       "oauth": "Włącz OAuth2 / OpenID Connect",
       "oauth_only": "Tylko OAuth (ukryj formularz hasła)",
       "client_id": "ID klienta OAuth",

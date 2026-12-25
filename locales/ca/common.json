@@ -4176,7 +4176,7 @@
       "open_address": "Obre l’adreça per veure’n el motiu"
     },
     "auth": {
-      "subtitle": "L’inici de sessió amb contrasenya sempre està disponible. OAuth/OIDC és opcional.",
+      "subtitle": "OAuth/OIDC és opcional.",
       "oauth": "Activa OAuth2 / OpenID Connect",
       "oauth_only": "Només OAuth (amaga el formulari de contrasenya)",
       "client_id": "ID de client OAuth",

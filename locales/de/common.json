@@ -4177,7 +4177,7 @@
       "open_address": "Adresse öffnen, um den Grund zu sehen"
     },
     "auth": {
-      "subtitle": "Anmeldung mit Passwort ist immer möglich. OAuth/OIDC ist optional.",
+      "subtitle": "OAuth/OIDC ist optional.",
       "oauth": "OAuth2 / OpenID Connect aktivieren",
       "oauth_only": "Nur OAuth (Passwortformular ausblenden)",
       "client_id": "OAuth-Client-ID",

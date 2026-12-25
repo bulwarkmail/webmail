@@ -4173,7 +4173,7 @@
       "open_address": "Ava aadress, et näha põhjust"
     },
     "auth": {
-      "subtitle": "Parooliga sisselogimine on alati saadaval. OAuth/OIDC on valikuline.",
+      "subtitle": "OAuth/OIDC on valikuline.",
       "oauth": "Luba OAuth2 / OpenID Connect",
       "oauth_only": "Ainult OAuth (peida paroolivorm)",
       "client_id": "OAuth-i kliendi ID",

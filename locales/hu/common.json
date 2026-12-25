@@ -4172,7 +4172,7 @@
       "open_address": "A cím megnyitása az ok megtekintéséhez"
     },
     "auth": {
-      "subtitle": "A jelszavas bejelentkezés mindig elérhető. Az OAuth/OIDC nem kötelező.",
+      "subtitle": "Az OAuth/OIDC nem kötelező.",
       "oauth": "OAuth2 / OpenID Connect bekapcsolása",
       "oauth_only": "Csak OAuth (jelszó űrlap elrejtése)",
       "client_id": "OAuth-ügyfélazonosító",

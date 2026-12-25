@@ -4175,7 +4175,7 @@
       "open_address": "開啟該位址查看原因"
     },
     "auth": {
-      "subtitle": "密碼登入隨時可用。OAuth/OIDC 為選用。",
+      "subtitle": "OAuth/OIDC 為選用。",
       "oauth": "啟用 OAuth2 / OpenID Connect",
       "oauth_only": "僅限 OAuth（隱藏密碼表單）",
       "client_id": "OAuth 用戶端 ID",

@@ -4175,7 +4175,7 @@
       "open_address": "Otvoriť adresu a zistiť dôvod"
     },
     "auth": {
-      "subtitle": "Prihlásenie heslom je vždy k dispozícii. OAuth/OIDC je voliteľné.",
+      "subtitle": "OAuth/OIDC je voliteľné.",
       "oauth": "Zapnúť OAuth2 / OpenID Connect",
       "oauth_only": "Len OAuth (skryť formulár hesla)",
       "client_id": "ID klienta OAuth",

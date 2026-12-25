@@ -4119,7 +4119,7 @@
       "open_address": "פתיחת הכתובת כדי לראות את הסיבה"
     },
     "auth": {
-      "subtitle": "התחברות עם סיסמה זמינה תמיד. OAuth/OIDC הוא אופציונלי.",
+      "subtitle": "OAuth/OIDC הוא אופציונלי.",
       "oauth": "הפעלת OAuth2 / OpenID Connect",
       "oauth_only": "OAuth בלבד (הסתרת טופס הסיסמה)",
       "client_id": "מזהה לקוח OAuth",

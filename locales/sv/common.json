@@ -4181,7 +4181,7 @@
       "open_address": "Öppna adressen för att se orsaken"
     },
     "auth": {
-      "subtitle": "Grundläggande autentisering är alltid tillgänglig. OAuth/OIDC är valfritt.",
+      "subtitle": "OAuth/OIDC är valfritt.",
       "oauth": "Aktivera OAuth2 / OpenID Connect",
       "oauth_only": "Endast OAuth-läge (dölj lösenordsformuläret)",
       "client_id": "OAuth-klient-ID",

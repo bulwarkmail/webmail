@@ -4170,7 +4170,7 @@
       "open_address": "نشانی را باز کنید تا دلیل را ببینید"
     },
     "auth": {
-      "subtitle": "ورود با گذرواژه همیشه در دسترس است. OAuth/OIDC اختیاری است.",
+      "subtitle": "OAuth/OIDC اختیاری است.",
       "oauth": "فعال کردن OAuth2 / OpenID Connect",
       "oauth_only": "فقط OAuth (پنهان کردن فرم گذرواژه)",
       "client_id": "شناسهٔ کلاینت OAuth",

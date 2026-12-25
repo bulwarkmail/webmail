@@ -4176,7 +4176,7 @@
       "open_address": "Deschideți adresa pentru a vedea motivul"
     },
     "auth": {
-      "subtitle": "Autentificarea cu parolă este mereu disponibilă. OAuth/OIDC este opțional.",
+      "subtitle": "OAuth/OIDC este opțional.",
       "oauth": "Activați OAuth2 / OpenID Connect",
       "oauth_only": "Doar OAuth (ascunde formularul de parolă)",
       "client_id": "ID client OAuth",

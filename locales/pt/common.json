@@ -4179,7 +4179,7 @@
       "open_address": "Abrir o endereço para ver o motivo"
     },
     "auth": {
-      "subtitle": "A autenticação básica está sempre disponível. OAuth/OIDC é opcional.",
+      "subtitle": "OAuth/OIDC é opcional.",
       "oauth": "Ativar OAuth2 / OpenID Connect",
       "oauth_only": "Modo somente OAuth (ocultar o formulário de senha)",
       "client_id": "ID de cliente OAuth",

@@ -4171,7 +4171,7 @@
       "open_address": "Шалтгааныг харахын тулд хаягийг нээх"
     },
     "auth": {
-      "subtitle": "Нууц үгээр нэвтрэх нь үргэлж боломжтой. OAuth/OIDC заавал биш.",
+      "subtitle": "OAuth/OIDC заавал биш.",
       "oauth": "OAuth2 / OpenID Connect идэвхжүүлэх",
       "oauth_only": "Зөвхөн OAuth (нууц үгийн маягтыг нуух)",
       "client_id": "OAuth клиентийн ID",

@@ -4176,7 +4176,7 @@
       "open_address": "アドレスを開いて理由を確認"
     },
     "auth": {
-      "subtitle": "パスワードでのログインは常に使えます。OAuth/OIDC は任意です。",
+      "subtitle": "OAuth/OIDC は任意です。",
       "oauth": "OAuth2 / OpenID Connect を有効にする",
       "oauth_only": "OAuth のみ (パスワードフォームを隠す)",
       "client_id": "OAuth クライアント ID",

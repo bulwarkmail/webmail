@@ -4178,7 +4178,7 @@
       "open_address": "Apri l’indirizzo per vedere il motivo"
     },
     "auth": {
-      "subtitle": "L’accesso con password è sempre disponibile. OAuth/OIDC è facoltativo.",
+      "subtitle": "OAuth/OIDC è facoltativo.",
       "oauth": "Attiva OAuth2 / OpenID Connect",
       "oauth_only": "Solo OAuth (nascondi il modulo della password)",
       "client_id": "ID client OAuth",
