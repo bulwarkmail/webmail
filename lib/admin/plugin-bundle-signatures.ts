@@ -16,7 +16,7 @@
 
 import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
-import { deleteDocIfThere, pluginDocs } from './extension-store';
+import { deleteDocIfThere, pluginDocs, readDocText } from './extension-store';
 import { isStoreUnavailableError } from '@/lib/shared-store';
 import { getCachedBundle } from './bundle-cache';
 import { EXTENSION_ID_RE } from './extension-id';
@@ -141,16 +141,6 @@ export async function removeSignatures(id: string): Promise<void> {
   for (const doc of [ed25519SignatureId(id), hybridSignatureId(id)]) await deleteDocIfThere(pluginDocs(), doc);
 }
 
-async function readDoc(doc: string): Promise<string | null> {
-  try {
-    const stored = await pluginDocs().get(doc);
-    return stored ? stored.data.toString('utf-8') : null;
-  } catch (error) {
-    if (isStoreUnavailableError(error)) throw error;
-    return null;
-  }
-}
-
 /** An Ed25519 signature file's text; a blank or broken file counts as none. */
 export function parseEd25519Signature(text: string | null): string | null {
   const trimmed = text?.trim() ?? null;
@@ -172,13 +162,13 @@ export function parseHybridSignature(text: string | null): BundleSignature | nul
 /** The stored Ed25519 signature; a blank or broken file counts as none. */
 export async function readEd25519Signature(id: string): Promise<string | null> {
   if (!EXTENSION_ID_RE.test(id)) return null;
-  return parseEd25519Signature(await readDoc(ed25519SignatureId(id)));
+  return parseEd25519Signature(await readDocText(pluginDocs(), ed25519SignatureId(id)));
 }
 
 /** The stored hybrid signature with its statement, whatever it names; null when missing or broken. */
 export async function readHybridSignature(id: string): Promise<BundleSignature | null> {
   if (!EXTENSION_ID_RE.test(id)) return null;
-  return parseHybridSignature(await readDoc(hybridSignatureId(id)));
+  return parseHybridSignature(await readDocText(pluginDocs(), hybridSignatureId(id)));
 }
 
 /**
