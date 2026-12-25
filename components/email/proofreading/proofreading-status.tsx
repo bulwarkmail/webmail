@@ -11,7 +11,7 @@
 // The count is read out politely when it settles, never each underline.
 
 import { useEffect, useId, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, ArrowRight, Loader2, Lock, SpellCheck } from "@/components/icons";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { ToggleSwitch } from "@/components/settings/settings-section";
@@ -148,12 +148,13 @@ export function ProofreadingStatus({ proofreading, plainTextMode }: Props) {
 
 function PanelBody({ proofreading, plainTextMode, issues, onDone, onTurnedOn }: Props & { issues: Proofreading["issues"]; onDone: () => void; onTurnedOn: () => void }) {
   const t = useTranslations("proofreading");
+  const locale = useLocale();
   const { status, composerOn, setComposerOn } = proofreading;
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const noticeSeen = useSettingsStore((s) => s.proofreadingNoticeSeen);
   const adminNotice = useAdminProofreadingNotice();
   const checkers =(status.on ? status.activePlugins : status.availablePlugins);
-  const names = new Intl.ListFormat(undefined, { type: "conjunction" }).format(checkers.map((c) => c.label));
+  const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(checkers.map((c) => c.label));
 
   const turnOn = () => {
     updateSetting("proofreading", true);
