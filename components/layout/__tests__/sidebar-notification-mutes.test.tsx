@@ -37,6 +37,7 @@ const mailboxes: Mailbox[] = [
 function client(emailPush: boolean) {
   return {
     getAccountId: () => 'me',
+    getSieveAccountId: () => 'me',
     getCapabilities: () => (emailPush ? { 'urn:ietf:params:jmap:emailpush': {} } : {}),
   };
 }

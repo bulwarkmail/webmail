@@ -13,6 +13,7 @@ on:
       - lib/attachment-frame-document.ts
       - lib/base64url.ts
       - lib/browser-url.ts
+      - lib/css-chars.ts
       - lib/device-frame.ts
       - lib/email-data-uri-guard.ts
       - lib/email-external-resources.ts

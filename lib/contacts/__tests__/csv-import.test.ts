@@ -345,6 +345,11 @@ describe('Google Contacts', () => {
   });
 });
 
+it('loses one character, not every umlaut, to a broken byte in a file with a UTF-8 byte order mark', () => {
+  const file = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('Vorname;Ort\nJürgen;K'), 0xfc, 0x6c, 0x6e]);
+  expect(decodeText(file)).toBe('Vorname;Ort\nJürgen;K\ufffdln');
+});
+
 describe('column choices', () => {
   it('leaves out a column set to "Don\'t import" and uses one the user matched by hand', () => {
     const table: CsvTable = readCsv('Vorname,Spalte X,Mail\r\nAnna,Notiz,anna@example.org\r\n');

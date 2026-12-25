@@ -186,7 +186,8 @@ export function buildMime(mail: PstMailData, options: MimeOptions = {}): Uint8Ar
   const kept = mail.headers ? keptHeaders(mail.headers) : { text: "", names: new Set<string>() };
   if (kept.text) header.push(kept.text);
   const has = (name: string) => kept.names.has(name);
-  if (!has("date") && mail.date) header.push(`Date: ${rfc5322Date(mail.date)}`);
+  // The day without a leading zero, as always here: a message imported before is known by its bytes.
+  if (!has("date") && mail.date) header.push(`Date: ${rfc5322Date(mail.date).replace(", 0", ", ")}`);
   if (!has("from") && mail.from) header.push(`From: ${formatAddress(mail.from)}`);
   if (!has("to") && mail.to.length > 0) header.push(`To: ${addressList(mail.to)}`);
   if (!has("cc") && mail.cc.length > 0) header.push(`Cc: ${addressList(mail.cc)}`);

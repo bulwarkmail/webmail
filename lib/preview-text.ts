@@ -141,7 +141,7 @@ export function stripHtmlMarkup(text: string): string {
     return blockTag ? ' ' : '';
   });
   if (!hasMarkup) return text;
-  return decodeHtmlEntities(out).replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntities(out.replace(/&#(?:x0+|0+);/gi, '')).replace(/\s+/g, ' ').trim();
 }
 
 /** A message preview ready to show: no leading padding, HTML markup, style sheet or emphasis markers. */
