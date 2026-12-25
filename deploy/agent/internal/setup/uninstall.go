@@ -231,6 +231,7 @@ func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, 
 
 	if len(rec.Firewall) > 0 || rec.UFWEnabled {
 		undoFirewall(ctx, s, &rec, o)
+		rec.FirewallLeft = len(rec.Firewall) > 0 || rec.UFWEnabled
 		saveRecord()
 	}
 

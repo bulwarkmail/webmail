@@ -221,6 +221,9 @@ type SetupRecord struct {
 	// true when setup switched ufw on.
 	Firewall   []string `json:"firewall,omitempty"`
 	UFWEnabled bool     `json:"ufwEnabled,omitempty"`
+	// FirewallLeft is true when uninstall could not undo all of it, so what
+	// Firewall and UFWEnabled still say is setup's to undo.
+	FirewallLeft bool `json:"firewallLeft,omitempty"`
 	// Adopted is the compose container setup took over.
 	Adopted *AdoptedRecord `json:"adopted,omitempty"`
 	// Packages lists the apt packages setup installed.

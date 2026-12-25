@@ -212,3 +212,36 @@ func TestSetupForgetsTheFirewallOfAnUninstalledInstall(t *testing.T) {
 		}
 	})
 }
+
+// What uninstall could not undo is still setup's: a reinstall keeps it for
+// the next uninstall.
+func TestSetupKeepsTheFirewallUninstallCouldNotUndo(t *testing.T) {
+	for name, fails := range map[string]string{"ufw stays on": "--force disable", "a rule stays": "delete allow 80/tcp"} {
+		t.Run(name, func(t *testing.T) {
+			u := newUninstallRig(t, singleInstall(), SetupRecord{Firewall: []string{"22/tcp", "80/tcp"}, UFWEnabled: true})
+			u.command(t, "ufw", `[ "$*" != "`+fails+`" ]`)
+			if _, _, err := u.uninstall(false, "ufw"); err != nil {
+				t.Fatal(err)
+			}
+			left, err := LoadSetupRecord(u.record())
+			if err != nil || len(left.Firewall) == 0 {
+				t.Fatalf("after the uninstall: %+v, %v", left, err)
+			}
+			r := &run{env: Env{Version: "1.24.0"}, o: &out{w: io.Discard}, p: u.p}
+			if err := r.loadPrevious(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(r.rec.Firewall, left.Firewall) || r.rec.UFWEnabled != left.UFWEnabled {
+				t.Fatalf("setup goes on with %+v, want %+v", r.rec, left)
+			}
+			u.command(t, "ufw", "")
+			if _, _, err := u.uninstall(false, "ufw"); err != nil {
+				t.Fatal(err)
+			}
+			b, err := os.ReadFile(u.record())
+			if err != nil || strings.Contains(string(b), "firewall") || strings.Contains(string(b), "ufw") {
+				t.Fatalf("after undoing it: %s, %v", b, err)
+			}
+		})
+	}
+}

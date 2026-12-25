@@ -426,9 +426,10 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return fail("read setup.json", err, "Fix or remove /etc/bulwark/setup.json and run setup again.")
 	}
 	r.rec = rec
-	// An uninstall that left its firewall changes in setup.json has undone
-	// them. ufw is the admin's since then, and a later uninstall leaves it alone.
-	if r.prevInstall != nil && (rec.UFWEnabled || len(rec.Firewall) > 0) && uninstalled(r.p) {
+	// An uninstall that left firewall changes in setup.json without saying
+	// that they remain has undone them. ufw is the admin's since then, and a
+	// later uninstall leaves it alone.
+	if r.prevInstall != nil && !rec.FirewallLeft && (rec.UFWEnabled || len(rec.Firewall) > 0) && uninstalled(r.p) {
 		r.rec.Firewall, r.rec.UFWEnabled = nil, false
 		if err := r.rec.Save(r.setupRecordPath()); err != nil {
 			return fail("write setup.json", err, rerun)
