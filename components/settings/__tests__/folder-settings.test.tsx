@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FolderSettings } from '../folder-settings';
 import { useEmailStore } from '@/stores/email-store';
@@ -424,6 +424,23 @@ describe('FolderSettings, deleting a folder', () => {
     await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['error_delete_has_children']));
     expect(screen.queryByRole('button', { name: 'delete_folder' })).toBeNull();
     expect(deleteMailbox).not.toHaveBeenCalled();
+  });
+
+  it('drops a name being typed and the ticked folders when another account comes on screen', () => {
+    useAuthStore.setState({ activeAccountId: 'login-a' });
+    render(<FolderSettings />);
+    fireEvent.click(checkboxFor('Parent'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'rename' })[1]);
+    fireEvent.change(screen.getByDisplayValue('Plain'), { target: { value: 'Plain 2026' } });
+
+    // Its folders have the same ids.
+    act(() => {
+      useAuthStore.setState({ activeAccountId: 'login-b' });
+      useEmailStore.setState({ mailboxes: [makeMailbox({ id: 'parent', name: 'Clients' }), makeMailbox({ id: 'plain', name: 'Invoices' })] });
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(isTicked('Invoices')).toBe(false);
+    expect(isTicked('Clients')).toBe(false);
   });
 
   it('asks before it deletes one without', async () => {

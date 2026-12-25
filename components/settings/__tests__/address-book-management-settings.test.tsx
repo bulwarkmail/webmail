@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -60,6 +60,17 @@ describe('address books in Settings', () => {
     fireEvent.click(question.getByRole('button', { name: 'delete' }));
     await waitFor(() => expect(removeAddressBook).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'club' })));
   });
+});
+
+it('drops the rename of an address book when another account comes on screen', () => {
+  useAuthStore.setState({ activeAccountId: 'login-a' });
+  render(<AddressBookManagementSettings />);
+  const row = screen.getByText('Club').closest('.group') as HTMLElement;
+  fireEvent.click(within(row).getByRole('button', { name: 'rename' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'name_label' }), { target: { value: 'Choir' } });
+  // Its address books have the same ids.
+  act(() => useAuthStore.setState({ activeAccountId: 'login-b' }));
+  expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 describe('a new address book', () => {

@@ -160,7 +160,13 @@ function SortableFolderRow({ id, title, children }: { id: string; title: string;
   );
 }
 
+/** What is typed, ticked or unfolded here belongs to one account: the next one has other folders, with the same ids. */
 export function FolderSettings() {
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  return <FoldersOfAccount key={activeAccountId ?? ''} />;
+}
+
+function FoldersOfAccount() {
   const t = useTranslations('settings.folders');
   const tSidebar = useTranslations('sidebar');
   const tDelete = useTranslations('mailbox_context_menu');

@@ -79,7 +79,13 @@ function AddressBookEditRow({
   );
 }
 
+/** A name typed or a book shared here belongs to one account: the next one has other books, with the same ids. */
 export function AddressBookManagementSettings() {
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  return <BooksOfAccount key={activeAccountId ?? ""} />;
+}
+
+function BooksOfAccount() {
   const t = useTranslations("contacts.address_books");
   const tContacts = useTranslations("contacts");
   const tSettings = useTranslations("settings.contacts");
@@ -94,13 +100,10 @@ export function AddressBookManagementSettings() {
   const ask = useAskForAccount();
   const createButton = useRef<HTMLButtonElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // A name being typed belongs to the account it was started in: the next one has other books and categories.
-  const [editing, setEditing] = useState<{ login: string | null; keyword: string } | null>(null);
-  const editingKeyword = editing?.login === activeAccountId ? editing?.keyword ?? null : null;
-  const setEditingKeyword = (keyword: string | null) => setEditing(keyword === null ? null : { login: activeAccountId, keyword });
+  const [editingKeyword, setEditingKeyword] = useState<string | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
-  const [creatingFor, setCreatingFor] = useState<{ login: string | null } | null>(null);
-  const creating = !!creatingFor && creatingFor.login === activeAccountId;
+  const [creating, setCreating] = useState(false);
+  // A name field saves what was typed when it goes away, also with a switch to another account.
   const isStillFor = (login: string | null) => useAuthStore.getState().activeAccountId === login;
   const [isLoading, setIsLoading] = useState(false);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<AddressBook>();
@@ -365,14 +368,14 @@ export function AddressBookManagementSettings() {
             icon={<Book className="w-4 h-4 text-muted-foreground" />}
             indent="0.75rem"
             onSave={handleCreate}
-            onClose={() => setCreatingFor(null)}
+            onClose={() => setCreating(false)}
             returnFocusTo={() => createButton.current}
           />
         ) : (
           <button
             ref={createButton}
             type="button"
-            onClick={() => setCreatingFor({ login: activeAccountId })}
+            onClick={() => setCreating(true)}
             className="flex items-center gap-2 py-2.5 px-3 w-full rounded-md border border-dashed border-border text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <Book className="w-4 h-4 flex-shrink-0" />
