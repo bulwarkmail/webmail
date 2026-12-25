@@ -634,6 +634,7 @@ export function EmailComposer({
   const tOfflineDrafts = useTranslations('offlineDrafts');
   const tOffline = useTranslations('offline');
   const tRecent = useTranslations('desktopAttachRecent');
+  const tDeviceStorage = useTranslations('offlineStorage');
   const tOfflineNotes = useTranslations('offlineConflicts');
   const tSendGuards = useTranslations('send_guards');
   const tWords = useTranslations('compose_words');
@@ -2618,8 +2619,10 @@ export function EmailComposer({
         if (controller?.signal.aborted) continue;
         debug.error(`Failed to upload ${file.name}:`, error);
         // The error toast reads itself out (components/ui/toast.tsx).
-        // Too many uploads says so, with when to try again.
-        const reason = uploadRateLimitText(error);
+        // Too many uploads says so, with when to try again; so does a disk
+        // too full for the copy kept for plugins.
+        const reason = uploadRateLimitText(error)
+          ?? ((error as { name?: unknown } | null)?.name === 'QuotaExceededError' ? tDeviceStorage('storage_full_title') : null);
         if (reason) toast.error(t('upload_failed', { filename: file.name }), reason);
         else toast.error(t('upload_failed', { filename: file.name }));
 
@@ -2632,7 +2635,7 @@ export function EmailComposer({
         );
       }
     }
-  }, [client, t, tNotifications, uploadRateLimitText]);
+  }, [client, t, tNotifications, tDeviceStorage, uploadRateLimitText]);
 
   useEffect(() => {
     if (!client || !initialFiles || initialFiles.length === 0 || attachedInitialFiles.has(initialFiles)) return;

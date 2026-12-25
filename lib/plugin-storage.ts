@@ -52,20 +52,28 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
-async function putItem(storeName: string, key: string, value: string | Blob | File): Promise<void> {
+/**
+ * One change in a transaction of its own. It has failed once the transaction
+ * is aborted, which a full disk does without an error event.
+ */
+async function write(storeName: string, change: (store: IDBObjectStore) => void): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).put(value, key);
     tx.oncomplete = () => {
       db.close();
       resolve();
     };
-    tx.onerror = () => {
+    tx.onabort = () => {
       db.close();
-      reject(tx.error);
+      reject(tx.error ?? new Error('The browser did not store the data'));
     };
+    change(tx.objectStore(storeName));
   });
+}
+
+async function putItem(storeName: string, key: string, value: string | Blob | File): Promise<void> {
+  await write(storeName, (store) => store.put(value, key));
 }
 
 async function getItem<T = string>(storeName: string, key: string): Promise<T | null> {
@@ -76,7 +84,7 @@ async function getItem<T = string>(storeName: string, key: string): Promise<T | 
     request.onsuccess = () => resolve(request.result ?? null);
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
-    tx.onerror = () => db.close();
+    tx.onabort = () => db.close();
   });
 }
 
@@ -88,40 +96,16 @@ async function getKeys(storeName: string): Promise<string[]> {
     request.onsuccess = () => resolve((request.result ?? []).map(String));
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
-    tx.onerror = () => db.close();
+    tx.onabort = () => db.close();
   });
 }
 
 async function deleteItem(storeName: string, key: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).delete(key);
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
+  await write(storeName, (store) => store.delete(key));
 }
 
 async function clearItems(storeName: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).clear();
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
+  await write(storeName, (store) => store.clear());
 }
 
 // ─── Public API ──────────────────────────────────────────────
