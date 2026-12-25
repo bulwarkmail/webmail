@@ -218,7 +218,8 @@ function pushEvent(lines: string[], event: CalendarEvent, replaces?: { series: C
   const description = descriptionAsText(event);
   if (description) lines.push(`DESCRIPTION:${escapeIcsText(description)}`);
   if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`);
-  if (event.privacy) lines.push(`CLASS:${event.privacy.toUpperCase()}`);
+  // iCalendar's word for secret (RFC 5545 §3.8.1.3).
+  if (event.privacy) lines.push(`CLASS:${event.privacy === "secret" ? "CONFIDENTIAL" : event.privacy.toUpperCase()}`);
   if (event.freeBusyStatus) {
     lines.push(`TRANSP:${event.freeBusyStatus === "free" ? "TRANSPARENT" : "OPAQUE"}`);
   }

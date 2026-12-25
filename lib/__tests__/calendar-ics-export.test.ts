@@ -187,6 +187,11 @@ describe('eventToICS', () => {
     ]);
   });
 
+  it('writes a secret event as confidential, the word iCalendar has for it', () => {
+    expect(line(eventToICS(event({ privacy: 'secret' })), 'CLASS')).toBe('CLASS:CONFIDENTIAL');
+    expect(line(eventToICS(event({ privacy: 'private' })), 'CLASS')).toBe('CLASS:PRIVATE');
+  });
+
   it('writes every part of the rule', () => {
     const rule = (parts: object) => line(eventToICS(event({
       recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'monthly', ...parts }] as CalendarEvent['recurrenceRules'],
