@@ -6,6 +6,7 @@ import { useCalendarPushRefresh } from "@/hooks/use-calendar-push-refresh";
 import { useConnectionState } from "@/hooks/use-connection-state";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useProMultiAccountCalendars } from "@/hooks/use-pro-multi-account-calendars";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { isUnsubscribedShare } from "@/lib/calendar-visibility";
 import { debug } from "@/lib/debug";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -102,6 +103,6 @@ export function usePanelEventColor(): (event: CalendarEvent) => string {
   const paint = useCvdColor();
   return (event) => {
     const calendarId = Object.keys(event.calendarIds ?? {})[0];
-    return paint(event.color || calendars.find((c) => c.id === calendarId)?.color || "var(--color-primary)");
+    return paint(getEventColor(event, calendars.find((c) => c.id === calendarId)));
   };
 }

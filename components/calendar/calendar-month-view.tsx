@@ -15,6 +15,7 @@ import type { PendingEventPreview } from "./event-modal";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { dayKey } from "@/lib/calendar-scroll-window";
 import { PluginDayLabel } from "./plugin-day-label";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useReplyEmailsFor } from "@/hooks/use-reply-emails";
 import { isInMonthRange, type MonthRange } from "@/hooks/use-month-range-select";
@@ -318,7 +319,7 @@ function MonthDay({ grid, row, dayIndex, fit }: {
           {dayEvents.slice(0, 3).map((ev) => {
             const calId = getPrimaryCalendarId(ev);
             const cal = calId ? calendarMap.get(calId) : undefined;
-            const evColor = paint(ev.color || cal?.color || "#3b82f6");
+            const evColor = paint(getEventColor(ev, cal));
             const inactive = ev.status === "cancelled" || isDeclinedByUser(ev, replyEmailsFor(ev, cal));
             return (
               <span

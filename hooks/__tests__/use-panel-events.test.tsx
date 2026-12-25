@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { usePanelEvents, type PanelAccount } from '../use-panel-events';
+import { usePanelEventColor, usePanelEvents, type PanelAccount } from '../use-panel-events';
 import { useCalendarStore } from '@/stores/calendar-store';
 
 const event = (id: string, calendar = 'c') => ({ id, title: id, start: '2026-12-24T10:00:00', duration: 'PT1H', calendarIds: { [calendar]: true } });
@@ -30,5 +30,13 @@ describe('usePanelEvents', () => {
     await act(() => result.current.reload());
     expect(result.current.failed).toBe(true);
     expect(result.current.events).toHaveLength(1);
+  });
+});
+
+describe('usePanelEventColor', () => {
+  it('draws an event whose colour is no colour in its calendar\'s', () => {
+    useCalendarStore.setState({ calendars: [{ id: 'c', color: '#00aa00' }] as never });
+    const { result } = renderHook(() => usePanelEventColor());
+    expect(result.current({ ...event('a'), color: 'notacolor' } as never)).toBe('#00aa00');
   });
 });
