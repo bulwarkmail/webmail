@@ -36,7 +36,8 @@ import {
 } from './settings-state';
 import { ownSettings } from './settings-layer';
 import { migrateImportedSettings } from './settings-migrations';
-import { legacyExplicitSettings } from './settings-policy';
+import { legacyExplicitSettings, syncedSidebarApps } from './settings-policy';
+import { FALLBACK_KEYWORD_COLOR } from './settings-keywords';
 import { getLocalStamps, readThemePick, saveLocalStamps, syncBridges, syncedAccountId, withUnstampedWrites } from './settings-sync';
 import { isRecord } from '@/lib/is-record';
 
@@ -65,6 +66,18 @@ function isKnownValue(key: string, value: unknown): boolean {
   const allowed = CHECKED_VALUES.get(key);
   if (allowed === undefined) return true;
   return allowed ? allowed.includes(value) : typeof value === typeof DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS];
+}
+
+/** The entries of a blob's list this build can use: one it can't doesn't cost the others. */
+function usableEntries(key: string, list: unknown[]): unknown[] {
+  if (key === 'trustedSenders') return list.filter((entry) => typeof entry === 'string');
+  if (key === 'sidebarApps') return list.flatMap((entry) => syncedSidebarApps([entry]) ?? []);
+  if (key === 'emailKeywords') {
+    return list
+      .filter((entry) => isRecord(entry) && typeof entry.id === 'string' && entry.id !== '' && typeof entry.label === 'string')
+      .map((entry) => (isRecord(entry) && typeof entry.color !== 'string' ? { ...entry, color: FALLBACK_KEYWORD_COLOR } : entry));
+  }
+  return list;
 }
 
 /**
@@ -113,6 +126,9 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return SKIP;
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return SKIP;
   if (!isKnownValue(key, value)) return SKIP;
+  if (Array.isArray(DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS])) {
+    return Array.isArray(value) ? usableEntries(key, value) : SKIP;
+  }
   // Anything but a real true must not turn on deleting junk for good.
   if (key === 'permanentlyDeleteJunk' && typeof value !== 'boolean') return SKIP;
   return value;

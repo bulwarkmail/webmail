@@ -64,6 +64,28 @@ describe('settings export', () => {
     expect(imports({ permanentlyDeleteJunk: 'yes' })).toBe(true);
     expect(settings().permanentlyDeleteJunk).toBe(false);
   });
+
+  it.each(['trustedSenders', 'emailKeywords', 'sidebarApps', 'attachmentReminderKeywords'] as const)('keeps %s when the file has no list for it', (key) => {
+    const before = settings()[key];
+    for (const value of [null, 'x', { a: 1 }]) {
+      expect(imports({ [key]: value })).toBe(true);
+      expect(settings()[key]).toEqual(before);
+    }
+    expect(settings().isSenderTrusted('a@example.org')).toBe(false);
+  });
+
+  it('takes the usable entries of these lists and leaves the others out', () => {
+    const app = { id: 'wiki', name: 'Wiki', url: 'https://wiki.example.org/', icon: 'Globe', openMode: 'inline', showOnMobile: true };
+    const tag = { id: 'work', label: 'Work', color: '#aabbcc', visibility: 'unread', addedBy: 'plugin-a' };
+    expect(imports({
+      trustedSenders: ['a@example.org', null, 5, '@example.net'],
+      emailKeywords: [tag, null, { id: 7, label: 'No id' }, { id: 'plain', label: 'Plain' }],
+      sidebarApps: [app, null, { ...app, id: 'bad', url: 'javascript:alert(1)' }],
+    })).toBe(true);
+    expect(settings().trustedSenders).toEqual(['a@example.org', '@example.net']);
+    expect(settings().emailKeywords).toEqual([tag, { id: 'plain', label: 'Plain', color: 'gray' }]);
+    expect(settings().sidebarApps).toEqual([app]);
+  });
 });
 
 describe('per-login maps', () => {
