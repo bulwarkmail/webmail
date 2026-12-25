@@ -59,9 +59,10 @@ export function ReaderNotice({ icon: Icon, tone = "muted", label, children, acti
       {...rootProps}
       className={cn(NOTICE_ROW_CLASS, rootProps?.className)}
     >
-      <Icon aria-hidden className={cn(NOTICE_ICON_CLASS, NOTICE_TONES[tone])} />
+      {/* Beside a button, the icon and the first line stand level with its label. */}
+      <Icon aria-hidden className={cn(NOTICE_ICON_CLASS, actions && "mt-2.5", NOTICE_TONES[tone])} />
       <div className={NOTICE_BODY_CLASS}>
-        <div className={cn(NOTICE_TEXT_CLASS, NOTICE_TEXT_TONE(tone))}>{children}</div>
+        <div className={cn(NOTICE_TEXT_CLASS, actions && "py-2", NOTICE_TEXT_TONE(tone))}>{children}</div>
         {actions && <div className={NOTICE_ACTIONS_CLASS}>{actions}</div>}
       </div>
     </Root>
