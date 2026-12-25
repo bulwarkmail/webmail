@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { setStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { readSignInStamp, writeSignInStamp } from '@/lib/auth/session-age';
+import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
+import { isTokenServer, refreshTokenServer } from '@/lib/oauth/slot-renewal';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { configManager } from '@/lib/admin/config-manager';
 import { isBasicAuthHeader, passwordSignInDisabled } from '@/lib/auth/password-sign-in';
@@ -48,7 +50,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
   try {
     const json = await readJsonBody(request);
     if (json == null) return invalidJsonBody();
-    const { serverUrl, username, authHeader, slot: bodySlot } = json;
+    const { serverUrl, username, authHeader, slot: bodySlot, newSignIn } = json;
 
     if (!serverUrl || !username || typeof authHeader !== 'string' || !authHeader) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -119,18 +121,26 @@ export const POST = noStore(async function POST(request: NextRequest) {
     await recordStoredCredentialStatus(authHeader, 200);
     noteCredentialWorked(normalizedServerUrl, authHeader);
 
+    const cookieStore = await cookies();
+    // A sign-in with a password or a pasted token: the slot's token cookies
+    // are an earlier account's. A renewal and a restore don't say so, and
+    // keep them; so does an impersonation, which leaves the refresh token of
+    // the account it returns to in slot 0 (lib/impersonation/restore.ts).
+    if (newSignIn === true) clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
+
     // A token sign-in's stamp (lib/auth/session-age.ts) knows no account:
     // the token routes never see one. The first verified account names it,
     // so the maximum session length of its domain applies on renewal; a
     // configured server's later word replaces a name that was only typed. The
     // rest of the stamp stays as it is, the server that issued the token
-    // included (lib/oauth/slot-renewal.ts).
-    const cookieStore = await cookies();
-    const refreshToken = cookieStore.get(refreshTokenCookieName(slot))?.value;
+    // included (lib/oauth/slot-renewal.ts). Only a token of that server names
+    // it: any other credential belongs to somebody else.
+    const refreshToken = isBasicAuthHeader(authHeader) ? undefined : cookieStore.get(refreshTokenCookieName(slot))?.value;
     const stamp = refreshToken ? readSignInStamp(cookieStore, slot, refreshToken) : null;
     const account = address || accountName;
     if (refreshToken && stamp && (!stamp.account || (upstreamTrusted && stamp.account !== account))) {
-      writeSignInStamp(cookieStore, slot, {
+      const issuer = await refreshTokenServer(cookieStore, slot, refreshToken);
+      if (issuer && isTokenServer(issuer, normalizedServerUrl)) writeSignInStamp(cookieStore, slot, {
         signedInAt: stamp.signedInAt,
         refreshToken,
         account,

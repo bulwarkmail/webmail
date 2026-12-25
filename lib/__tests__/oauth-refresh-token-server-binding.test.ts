@@ -450,6 +450,7 @@ describe('a sign-in on a slot that still holds the cookies of an earlier account
       await post(await import('@/app/api/auth/desktop-handoff/redeem/route'), 'desktop-handoff/redeem', { code, code_verifier: verifier, allowed_servers: null });
     },
     'a pasted token': async () => post(await import('@/app/api/auth/session/route'), 'session', { serverUrl: 'https://default.example', username: 'me@default.example', token: 'AT-PASTED' }),
+    'a pasted token that is not kept': async () => post(await import('@/app/api/auth/stalwart-context/route'), 'stalwart-context', { serverUrl: 'https://default.example', username: 'me@default.example', authHeader: 'Bearer AT-PASTED', newSignIn: true }),
   };
 
   const cookiesOf = (slot: number) => [...jar].filter(([name]) => (slot === 0 ? !/_\d+$/.test(name) : name.endsWith(`_${slot}`)));
@@ -471,7 +472,18 @@ describe('a sign-in on a slot that still holds the cookies of an earlier account
     const reload = await PUT(new NextRequest('https://webmail.example/api/auth/token?slot=0', { method: 'PUT', headers: SAME_ORIGIN }));
     expect(JSON.stringify(await reload.json())).not.toContain('EARLIER');
     expect(sentAnywhere('EARLIER')).toEqual([]);
-    expect(reload.status).toBe(issues && name !== 'a pasted token' ? 200 : 401);
+    expect(reload.status).toBe(issues && !name.startsWith('a pasted token') ? 200 : 401);
+  });
+
+  it.each([
+    ['a password', 'https://earlier.example', 'Basic bWU6cHc='],
+    ['a token of another server', 'https://default.example', 'Bearer AT-PASTED'],
+  ])("%s sent as the slot's context leaves the token sign-in's record of its account alone", async (_name, serverUrl, authHeader) => {
+    await leaveBehind(0);
+    const stamp = jar.get('jmap_signed_in');
+    await post(await import('@/app/api/auth/stalwart-context/route'), 'stalwart-context', { serverUrl, username: 'me@default.example', authHeader });
+    expect(jar.get('jmap_signed_in')).toBe(stamp);
+    expect(jar.get('jmap_rt')).toBe('RT-EARLIER-0');
   });
 });
 

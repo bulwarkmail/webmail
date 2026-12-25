@@ -277,7 +277,8 @@ export async function activateSession(
     session.identities instanceof Promise
       ? session.identities.then((raw) => orderIdentities(raw, username))
       : session.identities,
-    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
+    // The routes that issue tokens cleared the slot themselves.
+    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: authMode !== 'oauth' }),
   ]);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);

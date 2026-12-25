@@ -102,6 +102,21 @@ describe('signing in with the box unticked', () => {
     expect(sessionWrites()[0].body).toMatchObject({ username: USER, password: 'pw', remember: false });
   });
 
+  it('has the server clear what an earlier account left in the slot when nothing is kept', async () => {
+    const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, 'pasted', false)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true })]);
+
+    calls.length = 0;
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true })]);
+
+    // The same account's new password is no new sign-in.
+    calls.length = 0;
+    await useAuthStore.getState().updateBasicPassword('pw2');
+    expect(contexts()).toEqual([expect.not.objectContaining({ newSignIn: true })]);
+  });
+
   it('keeps nothing with the setting off', async () => {
     expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);
     await new Promise((r) => setTimeout(r, 20));

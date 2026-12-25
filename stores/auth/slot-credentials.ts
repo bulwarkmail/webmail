@@ -111,11 +111,17 @@ async function settleSessionWrites(slots: ReadonlySet<number>): Promise<void> {
   }
 }
 
+/**
+ * Store the slot's sign-in context on the server. `newSignIn`: a password or
+ * pasted token was just signed in with, so whatever tokens the slot still has
+ * are an earlier account's, and go.
+ */
 export async function syncStalwartAuthContext(
   serverUrl: string,
   username: string,
   authHeader: string,
   slot: number,
+  { newSignIn = false }: { newSignIn?: boolean } = {},
 ): Promise<void> {
   // The passthrough context lives on the server; Lite has none. A slot being
   // signed out must not get its context back.
@@ -124,7 +130,7 @@ export async function syncStalwartAuthContext(
     const response = await trackSessionWrite(slot, (signal) => apiFetch('/api/auth/stalwart-context', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ serverUrl, username, authHeader, slot }),
+      body: JSON.stringify({ serverUrl, username, authHeader, slot, ...(newSignIn ? { newSignIn } : {}) }),
       signal,
     }));
 
