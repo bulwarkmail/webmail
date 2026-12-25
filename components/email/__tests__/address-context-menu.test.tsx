@@ -71,6 +71,13 @@ describe('right-click on an address in a message header', () => {
     expect(requestInternalMailto).toHaveBeenCalledWith('mailto:sam@example.org');
   });
 
+  it('writes to the whole address when it has a question mark in it', () => {
+    render(<RecipientPopover name="Sam Lee" email="sam?bcc=kim@example.org" />);
+    rightClickSender();
+    fireEvent.click(screen.getByTestId('address-menu-write'));
+    expect(requestInternalMailto).toHaveBeenCalledWith('mailto:sam%3Fbcc=kim@example.org');
+  });
+
   it('adds it to the contacts, with the name from the header', async () => {
     render(<RecipientPopover name="Sam Lee" email="sam@example.org" />);
     rightClickSender();

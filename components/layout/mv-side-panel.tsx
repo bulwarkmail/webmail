@@ -24,6 +24,7 @@ import { useTaskStore } from "@/stores/task-store";
 import { toast } from "@/stores/toast-store";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { mentionHref } from "@/lib/recipient-mentions";
 import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
@@ -508,7 +509,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
 
 /** A new message to `email`, by the mail page, or once that has loaded in its tab. */
 function writeTo(email: string): void {
-  if (!email || requestInternalMailto(`mailto:${email}`)) return;
+  if (!email || requestInternalMailto(mentionHref(email))) return;
   savePendingMailto({ to: [email], cc: [], bcc: [], subject: "", body: "", inApp: true });
   navigateInApp("/");
 }

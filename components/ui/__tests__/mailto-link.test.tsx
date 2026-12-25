@@ -54,16 +54,15 @@ describe('MailtoLink', () => {
     expect(click.defaultPrevented).toBe(true);
   });
 
-  it('passes subject and cc through when given a full mailto URL', () => {
+  it.each(['', 'mailto:'])('writes to the whole address, whatever characters are in it (%s)', (prefix) => {
     const { seen } = listenAndHandle();
-    render(<MailtoLink to="mailto:ada@example.com?subject=Hi&cc=bob@example.com">Email</MailtoLink>);
+    render(<MailtoLink to={`${prefix}ada?bcc=bob@example.com&subject=Hi`}>Email</MailtoLink>);
 
     screen.getByRole('link').dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
     );
 
-    expect(seen[0].subject).toBe('Hi');
-    expect(seen[0].cc).toEqual(['bob@example.com']);
+    expect(seen[0]).toMatchObject({ to: ['ada?bcc=bob@example.com&subject=Hi'], bcc: [], subject: '' });
   });
 
   it('leaves the click alone when no listener takes it', () => {

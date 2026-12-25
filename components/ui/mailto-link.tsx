@@ -2,9 +2,10 @@
 
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from "react";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { mentionHref } from "@/lib/recipient-mentions";
 
 interface MailtoLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick"> {
-  /** Bare address, or a full mailto: URL when subject/body are needed. */
+  /** An address, never a link with fields: anyone may have written it, so all of it is the recipient. */
   to: string;
   children: ReactNode;
 }
@@ -23,7 +24,7 @@ interface MailtoLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 
  * their existing behaviour.
  */
 export function MailtoLink({ to, children, ...anchorProps }: MailtoLinkProps) {
-  const href = to.toLowerCase().startsWith("mailto:") ? to : `mailto:${to}`;
+  const href = mentionHref(to.replace(/^mailto:/i, ""));
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     // Let the browser handle "open in new tab/window" style clicks.

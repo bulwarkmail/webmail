@@ -10,6 +10,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useToastStore } from '@/stores/toast-store';
 import type { CalendarTask } from '@/lib/jmap/types';
+import { INTERNAL_MAILTO_EVENT, type ParsedMailto } from '@/lib/protocol-handlers/mailto';
+import { useContactStore } from '@/stores/contact-store';
 
 // The app's language, whatever the browser's is.
 vi.mock('@/hooks/use-display-date-formatter', () => ({
@@ -71,6 +73,25 @@ describe('MvSidePanel', () => {
     expect(field).toHaveValue('Buy milk');
     useTaskStore.setState(before, true);
     useAuthStore.setState({ client: null });
+  });
+
+  it('writes to the whole address of a contact, also with a question mark in it', () => {
+    const before = useContactStore.getState();
+    useContactStore.setState({ contacts: [{ id: 'c1', name: { full: 'Sam Lee' }, emails: { e: { address: 'sam?bcc=kim@example.org' } } }] as never });
+    useAuthStore.setState({ client: { supportsContacts: () => true } as never });
+    const seen: ParsedMailto[] = [];
+    const take = (event: Event) => { seen.push((event as CustomEvent<ParsedMailto>).detail); event.preventDefault(); };
+    window.addEventListener(INTERNAL_MAILTO_EVENT, take);
+    try {
+      const { container } = render(<MvSidePanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'contacts' }));
+      fireEvent.click(container.querySelector('[data-mv-panel-contact]')!);
+      expect(seen).toMatchObject([{ to: ['sam?bcc=kim@example.org'], bcc: [] }]);
+    } finally {
+      window.removeEventListener(INTERNAL_MAILTO_EVENT, take);
+      useContactStore.setState(before, true);
+      useAuthStore.setState({ client: null });
+    }
   });
 
   it("draws the calendar's now line at the time in the zone set in Settings", () => {

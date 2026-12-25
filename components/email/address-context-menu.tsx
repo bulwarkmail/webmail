@@ -15,6 +15,7 @@ import { useMenuTarget } from "@/hooks/use-menu-target";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { mentionHref } from "@/lib/recipient-mentions";
 import type { ContactCard } from "@/lib/jmap/types";
 import { useContactStore, findContactByAddress } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
@@ -48,7 +49,7 @@ export function AddressContextMenu({ address, isOpen, position, onClose, menuRef
 
   const copy = () => copyWithToast(email, { copied: t("email_viewer.contact_sidebar.copied"), failed: t("email_viewer.contact_sidebar.copy_failed") });
   const write = () => {
-    const href = `mailto:${email}`;
+    const href = mentionHref(email);
     // No mail page here to take it (a message window): the system's handler.
     if (!requestInternalMailto(href)) window.location.href = href;
   };
