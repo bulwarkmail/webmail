@@ -83,6 +83,9 @@ function handleMailboxSet(args: MethodArgs, callId: string): MethodResult {
   const destroyed: string[] = [];
   const movedEmailIds: string[] = [];
 
+  /** A folder's id, or that of one created in this call (`#<key>`). */
+  const folderIdOf = (id: string) => (id.startsWith('#') ? created[id.slice(1)]?.id ?? id : id);
+
   const create = args.create as Record<string, Record<string, unknown>> | undefined;
   if (create) {
     for (const [key, data] of Object.entries(create)) {
@@ -91,6 +94,7 @@ function handleMailboxSet(args: MethodArgs, callId: string): MethodResult {
         id: newId,
         name: (data.name as string) || 'New Folder',
         role: null,
+        ...(data.parentId ? { parentId: folderIdOf(data.parentId as string) } : {}),
         sortOrder: mailboxes.length + 1,
         totalEmails: 0,
         unreadEmails: 0,
@@ -105,6 +109,7 @@ function handleMailboxSet(args: MethodArgs, callId: string): MethodResult {
       const mb = mailboxes.find((m) => m.id === id);
       if (mb) {
         if (changes.name !== undefined) mb.name = changes.name as string;
+        if (changes.parentId !== undefined) mb.parentId = changes.parentId ? folderIdOf(changes.parentId as string) : null;
         if (changes.sortOrder !== undefined) mb.sortOrder = changes.sortOrder as number;
         updated[id] = null;
       }

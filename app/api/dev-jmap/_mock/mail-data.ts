@@ -8,6 +8,7 @@ interface MockMailbox {
   id: string;
   name: string;
   role: string | null;
+  parentId?: string | null;
   sortOrder: number;
   totalEmails: number;
   unreadEmails: number;
