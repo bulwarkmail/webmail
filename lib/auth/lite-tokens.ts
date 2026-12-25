@@ -507,6 +507,12 @@ export function liteSignInMethod(slot: number): 'password' | 'oauth' | null {
   return typeof fields.tokenEndpoint === 'string' && fields.tokenEndpoint ? 'oauth' : 'password';
 }
 
+/** The server and login the slot's refresh token is for, from the readable fields of its record. */
+export function liteSlotSignIn(slot: number): { serverUrl: string; username: string } | null {
+  const fields: Partial<StoredRefreshToken> | undefined = findRecord(REFRESH_KEY_PREFIX, slot)?.record ?? heldRefresh.get(slot)?.value;
+  return typeof fields?.serverUrl === 'string' ? { serverUrl: fields.serverUrl, username: typeof fields.username === 'string' ? fields.username : '' } : null;
+}
+
 /** {@link readLiteRefreshToken}, unsealing the stored token when this page doesn't hold it. */
 async function loadLiteRefreshToken(slot: number): Promise<StoredRefreshToken | null> {
   const known = readLiteRefreshToken(slot);

@@ -34,7 +34,7 @@ import {
   storeIdToken,
 } from '@/lib/oauth/end-session';
 import { clearSlotSignIn } from '@/lib/oauth/provider-sign-in-cookies';
-import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, type TokenServer } from '@/lib/oauth/slot-renewal';
+import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, tokenServerUrl, type TokenServer } from '@/lib/oauth/slot-renewal';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
@@ -66,6 +66,7 @@ import {
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
+import { OTHER_SIGN_IN, SIGNED_IN_AT_HEADER } from '@/lib/session-policy/constants';
 
 function parseSlot(raw: string | null): number | null {
   if (raw === null) return null;
@@ -300,7 +301,23 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
         }, getSignInCookieOptions(age.stamp?.remember ?? remember));
       }
     }
-    const signedIn = age ? { signed_in_at: age.signedInAt } : {};
+    // Which sign-in the token is from. The page compares it with the account it
+    // asks for (stores/auth/slot-credentials.ts).
+    const server_url = tokenServerUrl(bound);
+    const signedIn = {
+      ...(age ? { signed_in_at: age.signedInAt } : {}),
+      // Null: a sign-in that got no name in ten minutes gets none any more.
+      ...(age?.stamp?.account ? { account: age.stamp.account } : age?.stamp && Date.now() - age.signedInAt > 10 * 60_000 ? { account: null } : {}),
+      // Without a readable stamp the time is only the limit's start, nobody's sign-in time.
+      ...(age && !age.stamp ? { unstamped: true } : {}),
+      ...(server_url ? { server_url } : {}),
+    };
+    // A page open since before the slot went to another sign-in: it gets no
+    // token, and the other sign-in's is not spent on its behalf.
+    const expected = request.headers.get(SIGNED_IN_AT_HEADER);
+    if (expected && age?.stamp && expected !== String(age.signedInAt)) {
+      return NextResponse.json({ error: OTHER_SIGN_IN, ...signedIn }, { status: 409 });
+    }
 
     // A session restore calls this to get its token back, not because the
     // current one expired. Serving the cached token avoids spending a refresh

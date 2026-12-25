@@ -136,16 +136,19 @@ export async function refreshTokenServer(
   return server;
 }
 
+/** The mail server a slot's token (refreshTokenServer) belongs to, or null when none is configured (any more). */
+export function tokenServerUrl(server: TokenServer): string | null {
+  try {
+    return server.upstream?.serverUrl ?? getRequiredConfig(server.serverId, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether a slot's token (refreshTokenServer) belongs to the mail server at `serverUrl`: it goes to no other one. */
 export function isTokenServer(server: TokenServer, serverUrl: string): boolean {
-  let issuedFor: string;
-  try {
-    issuedFor = server.upstream?.serverUrl ?? getRequiredConfig(server.serverId, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl;
-  } catch {
-    // No mail server configured (any more).
-    return false;
-  }
-  return normalizeUrl(issuedFor) === normalizeUrl(serverUrl);
+  const issuedFor = tokenServerUrl(server);
+  return issuedFor !== null && normalizeUrl(issuedFor) === normalizeUrl(serverUrl);
 }
 
 async function redeem(refreshToken: string, serverId: string | null, upstream: CustomUpstream | null): Promise<Redemption> {

@@ -3,18 +3,19 @@ import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { fetchConfig, getCachedConfig } from '@/hooks/use-config';
 import { debug } from '@/lib/debug';
 import { setServerAuthIssue } from '@/lib/server-auth-status';
-import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { generateAccountId, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { apiFetch } from '@/lib/browser-navigation';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { onConnectionsReset } from '@/lib/desktop/connections-reset';
 import { readDesktopClientId } from '@/lib/auth/parked-sign-in';
 import { isEmbedded } from '@/lib/iframe-bridge';
 import { clearSessionEnd, rememberSessionEnd } from '@/lib/session-policy/sign-out-reason';
-import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
+import { OTHER_SIGN_IN, SESSION_TOO_OLD, SIGNED_IN_AT_HEADER } from '@/lib/session-policy/constants';
 import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
-import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
+import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
+import { storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -377,7 +378,10 @@ export async function persistSession(slot: number, session: RememberedSession, r
  * the server's time in the browser too, so the server never refuses a
  * session before the browser warned (lib/auth/session-age.ts).
  */
-const serverSignedInAt = new Map<number, number>();
+const serverSignedInAt = new Map<number, { at: number; newUntil: number }>();
+
+/** How long an answer counts as the sign-in's that just happened. */
+const NEW_SIGN_IN_MS = 10 * 60 * 1000;
 
 /**
  * The server's sign-in time for a sign-in to `slot` that just happened, or
@@ -386,7 +390,8 @@ const serverSignedInAt = new Map<number, number>();
 export function signedInAtForSlot(slot: number | undefined): number {
   const now = Date.now();
   const server = slot !== undefined ? serverSignedInAt.get(slot) : undefined;
-  return server !== undefined && Math.abs(now - server) < 10 * 60 * 1000 ? server : now;
+  // By this computer's clock, or, when that is wrong, because the time was news a moment ago.
+  return server && (Math.abs(now - server.at) < NEW_SIGN_IN_MS || now < server.newUntil) ? server.at : now;
 }
 
 /**
@@ -404,8 +409,9 @@ export async function noteSessionAnswer(res: Response, slot: number | undefined)
       clearSessionEnd();
       const at = typeof data?.signedInAt === 'number' ? data.signedInAt : data?.signed_in_at;
       if (typeof at === 'number' && Number.isFinite(at) && slot !== undefined) {
-        serverSignedInAt.set(slot, at);
         const account = useAccountStore.getState().accounts.find((a) => a.cookieSlot === slot);
+        const before = serverSignedInAt.get(slot);
+        if (before?.at !== at) serverSignedInAt.set(slot, { at, newUntil: account?.signedInAt === at ? 0 : Date.now() + NEW_SIGN_IN_MS });
         if (account && account.signedInAt !== at) useAccountStore.getState().updateAccount(account.id, { signedInAt: at });
       }
     } else if (data?.error === SESSION_TOO_OLD && typeof data.maxHours === 'number') {
@@ -418,12 +424,95 @@ export async function noteSessionAnswer(res: Response, slot: number | undefined)
   return res;
 }
 
+/** `error` of an answer for an account whose slot now holds another account's sign-in. */
+export const SLOT_OF_OTHER_ACCOUNT = 'slot_of_other_account';
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url, window.location.origin).host;
+  } catch {
+    return null;
+  }
+}
+
+/** What an answer, or Lite's record, says about the sign-in a slot holds. */
+interface SlotSignIn {
+  at?: number;
+  serverUrl?: string;
+  /** The account's name: none while the sign-in is still under way, null when it never got one. */
+  name?: string | null;
+}
+
+async function signInOf(res: Response): Promise<SlotSignIn & { error?: unknown }> {
+  const data = await res.clone().json().catch(() => null) as Record<string, unknown> | null;
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+  const at = data?.signed_in_at ?? data?.signedInAt;
+  return {
+    at: typeof at === 'number' && data?.unstamped !== true ? at : undefined,
+    serverUrl: text(data?.server_url) ?? text(data?.serverUrl),
+    name: data?.account === null ? null : text(data?.account) ?? text(data?.username),
+    error: data?.error,
+  };
+}
+
+/**
+ * Whose the sign-in a slot holds is, asked for `account`. Another tab can
+ * sign the account out and somebody else in to its slot, while this tab goes
+ * on with the list it loaded: that account's token must not reach this one's
+ * client or server. The same sign-in time settles it. A later sign-in is the
+ * account's own when it names the account on its server, and unknown while it
+ * has no name yet. Only where the times can't be compared the stored list decides:
+ * every tab writes all of it, so an old tab can put its own view there.
+ */
+function ownerOf(account: AccountEntry, signIn: SlotSignIn, { lite = false } = {}): 'own' | 'other' | 'unknown' {
+  if (signIn.at !== undefined && signIn.at === account.signedInAt) return 'own';
+  const otherServer = signIn.serverUrl !== undefined && hostOf(signIn.serverUrl) !== hostOf(account.serverUrl);
+  const names = [account.id, ...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
+  const id = typeof signIn.name === 'string' ? generateAccountId(signIn.name, account.serverUrl).toLowerCase() : null;
+  const named = signIn.name === undefined ? null : names.some((name) => name.toLowerCase() === id);
+  const listed = storedSlotOwner(account.cookieSlot, account.id);
+  if (lite || (signIn.at !== undefined && account.signedInAt !== undefined)) {
+    if (otherServer || named === false) return 'other';
+    return named || (lite && listed === 'own') ? 'own' : 'unknown';
+  }
+  if (named && !otherServer) return 'own';
+  return listed === 'other' || (named === false && otherServer) ? 'other' : 'own';
+}
+
+/** The answer instead of a sign-in that isn't the account's: 409 for another account's, 503 (try again) for one without a name yet. */
+function refusal(owner: ReturnType<typeof ownerOf>): Response | null {
+  if (owner === 'own') return null;
+  return owner === 'other' ? jsonResponse({ error: SLOT_OF_OTHER_ACCOUNT }, 409) : jsonResponse({ error: 'sign_in_under_way' }, 503);
+}
+
+/** Runs a request for `entry`'s slot, and hands out no other account's sign-in. */
+async function onlyFor(entry: AccountEntry | null | undefined, request: (headers: Record<string, string>) => Promise<Response>): Promise<Response> {
+  if (!entry) return request({});
+  const account = useAccountStore.getState().getAccountById(entry.id) ?? entry;
+  let res = await request(account.signedInAt !== undefined ? { [SIGNED_IN_AT_HEADER]: String(account.signedInAt) } : {});
+  if (res.status === 409) {
+    const signIn = await signInOf(res);
+    if (signIn.error !== OTHER_SIGN_IN) return res;
+    const refused = refusal(ownerOf(account, signIn));
+    if (refused) return refused;
+    res = await request({});
+  }
+  return (res.ok && refusal(ownerOf(account, await signInOf(res)))) || res;
+}
+
+/** The same for Lite, whose record of the slot names the server and login in the clear. */
+function refusalInLite(account: AccountEntry | null | undefined, slot: number): Response | null {
+  const signIn = account ? liteSlotSignIn(slot) : null;
+  return account && signIn ? refusal(ownerOf(account, { serverUrl: signIn.serverUrl, name: signIn.username || undefined }, { lite: true })) : null;
+}
+
 /**
  * PUT /api/auth/token?slot=N - renew (or, unless `force`, reuse) the slot's
  * access token. `remember: false` keeps a rotated refresh token in a cookie
- * that ends with the browser session.
+ * that ends with the browser session. `account` is whose token it has to be:
+ * another account's is answered with 409 {@link SLOT_OF_OTHER_ACCOUNT}.
  */
-export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: boolean } = {}): Promise<Response> {
+export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: boolean; account?: AccountEntry | null } = {}): Promise<Response> {
   // Renewing would write the tokens of a slot being signed out back.
   if (closingSlots.has(slot)) return Promise.resolve(jsonResponse({ error: 'signed_out' }, 401));
   // Tracked from before the wait, so a sign-out can call off a renewal still
@@ -439,10 +528,12 @@ export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; reme
     if (!IS_LITE) {
       const query = `${force ? '&force=true' : ''}${opts.remember === false ? '&remember=false' : ''}`;
       const renewal = renewalSignal(signal);
-      return apiFetch(`/api/auth/token?slot=${slot}${query}`, { method: 'PUT', signal: renewal.signal })
+      return onlyFor(opts.account, (headers) => apiFetch(`/api/auth/token?slot=${slot}${query}`, { method: 'PUT', headers, signal: renewal.signal }))
         .then((res) => noteSessionAnswer(res, slot))
         .finally(renewal.done);
     }
+    const refused = refusalInLite(opts.account, slot);
+    if (refused) return refused;
     // Like the route's cookie cache: a restore resumes with the token it had,
     // since a renewal before the refresh token's `nbf` is refused (#552).
     if (!force) {
@@ -451,6 +542,9 @@ export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; reme
     }
     try {
       const tokens = await liteRefreshTokens(slot);
+      // Another tab may have signed somebody else in to the slot meanwhile.
+      const refusedNow = refusalInLite(opts.account, slot);
+      if (refusedNow) return refusedNow;
       return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn });
     } catch (err) {
       if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
@@ -459,10 +553,10 @@ export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; reme
   }, { signal }));
 }
 
-/** PUT /api/auth/session[?slot=N] - the slot's remembered password or access token. */
-export async function fetchSlotSession(slot?: number): Promise<Response> {
+/** PUT /api/auth/session[?slot=N] - the slot's remembered password or access token, `account`'s when one is given. */
+export async function fetchSlotSession(slot?: number, account?: AccountEntry): Promise<Response> {
   if (!IS_LITE) {
-    return apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' })
+    return onlyFor(account, () => apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' }))
       .then((res) => noteSessionAnswer(res, slot ?? 0));
   }
   const stored = await readLiteBasicSession(slot ?? 0);
@@ -609,12 +703,12 @@ export type SlotCredential =
  */
 export async function readSlotCredential(account: AccountEntry): Promise<{ credential: SlotCredential } | { credential: null; answer: Response }> {
   if (account.authMode === 'oauth') {
-    const answer = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+    const answer = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
     if (!answer.ok) return { credential: null, answer };
     const { access_token, expires_in } = await answer.json();
     return { credential: { accessToken: access_token, expiresIn: expires_in } };
   }
-  const answer = await fetchSlotSession(account.cookieSlot);
+  const answer = await fetchSlotSession(account.cookieSlot, account);
   if (!answer.ok) return { credential: null, answer };
   return { credential: { session: await answer.json() } };
 }

@@ -166,6 +166,13 @@ function otherSlotOwner(slot: number, targetId: string | undefined): SlotHolder 
   return stored && stored.id !== targetId ? stored : undefined;
 }
 
+/** Whose the stored list says `slot` is: `accountId`'s, another account's, or neither (null). */
+export function storedSlotOwner(slot: number, accountId: string): 'own' | 'other' | null {
+  const holders = storedAccounts()?.filter((account) => account.cookieSlot === slot) ?? [];
+  if (holders.some((account) => account.id === accountId)) return 'own';
+  return holders.length > 0 ? 'other' : null;
+}
+
 /** Who has `slot`, in this tab's list or in the stored one. */
 export function slotHolder(slot: number): SlotHolder | undefined {
   return otherSlotOwner(slot, undefined);
