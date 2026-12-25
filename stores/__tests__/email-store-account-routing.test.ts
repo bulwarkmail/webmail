@@ -2922,6 +2922,15 @@ describe('chained fetch switch', () => {
       expect(hidden()).toEqual([true]);
     });
 
+    it('not spam: a try after a failed one still goes to the folder it came from', async () => {
+      useEmailStore.setState({ spamUndoCache: new Map([['x', { emailId: 'x', originalMailboxId: 'archive' }]]) });
+      mk(a).undoSpam.mockRejectedValueOnce(new Error('offline'));
+      await expect(useEmailStore.getState().undoSpam(a, 'x')).rejects.toThrow('offline');
+      await useEmailStore.getState().undoSpam(a, 'x');
+      expect(mk(a).undoSpam.mock.calls.map((call) => call[1])).toEqual(['archive', 'archive']);
+      expect(useEmailStore.getState().spamUndoCache.size).toBe(0);
+    });
+
     it('not spam: A’s list and folders are not loaded into B', async () => {
       const before = await answerAfterSwitch('undoSpam', () => useEmailStore.getState().undoSpam(a, 'x'));
       expect(mk(a).getEmails.mock.calls.length).toBe(before.emails);
