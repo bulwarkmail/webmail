@@ -122,6 +122,11 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	if os.Geteuid() != 0 {
 		return nil, fail("not root", errors.New("uninstall changes the system and has to run as root"), "Run it with sudo: `sudo bulwark uninstall`.")
 	}
+	return removeInstall(ctx, env, opts, o, p)
+}
+
+// removeInstall is uninstall without the check for root.
+func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p layout.Paths) (*UninstallResult, error) {
 	var s sys
 	plan := UninstallPlan{Purge: opts.Purge}
 	if in, err := p.LoadInstall(); err == nil {
@@ -130,6 +135,13 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 		return nil, fail("read install.json", err, "Fix /etc/bulwark/install.json and run uninstall again.")
 	}
 	rec, _ := LoadSetupRecord(filepath.Join(p.EtcDir(), "setup.json"))
+	// What uninstall has undone leaves the record: a later setup reads it
+	// again, and what the admin does until then is not setup's to undo.
+	saveRecord := func() {
+		if err := rec.Save(filepath.Join(p.EtcDir(), "setup.json")); err != nil {
+			o.note("could not update setup.json: %v", err)
+		}
+	}
 	var current *state.Deployment
 	if st, err := state.Open(p.StateFile()); err == nil {
 		current = st.Get().Current
@@ -182,6 +194,8 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 				WriteIfChanged(caddyfile, old, 0o644)
 				os.Remove(rec.CaddyfileBackup)
 				s.systemctl(ctx, "reload-or-restart", "caddy")
+				rec.CaddyfileBackup = ""
+				saveRecord()
 				o.ok("put back the Caddyfile from before setup")
 			}
 		} else {
@@ -192,23 +206,8 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 
 	if len(rec.Firewall) > 0 || rec.UFWEnabled {
-		// ufw goes off first when setup switched it on, so removing the SSH
-		// rule never closes the port.
-		if rec.UFWEnabled {
-			s.Run(ctx, "ufw", "--force", "disable")
-		}
-		for _, r := range rec.Firewall {
-			// Keep the SSH rule while ufw stays on.
-			if !rec.UFWEnabled && r != "80/tcp" && r != "443/tcp" {
-				continue
-			}
-			s.Run(ctx, "ufw", "delete", "allow", r)
-		}
-		if rec.UFWEnabled {
-			o.ok("switched ufw off, as it was before setup, and removed its rules")
-		} else {
-			o.ok("removed the firewall rules setup added (the SSH rule stays)")
-		}
+		undoFirewall(ctx, s, &rec, o)
+		saveRecord()
 	}
 
 	for _, path := range plan.RemovePaths(p) {
@@ -247,6 +246,43 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 	o.note("Docker and Caddy stay installed. To remove them: apt-get purge docker-ce docker-ce-cli containerd.io caddy && rm %s %s %s %s", dockerList, dockerKeyring, caddyList, caddyKeyring)
 	return res, nil
+}
+
+// undoFirewall takes back what setup changed in ufw. rec keeps only what
+// could not be undone.
+func undoFirewall(ctx context.Context, s sys, rec *SetupRecord, o *out) {
+	rules, enabled := rec.Firewall, rec.UFWEnabled
+	if !s.Has("ufw") {
+		rec.Firewall, rec.UFWEnabled = nil, false
+		return
+	}
+	// ufw goes off first when setup switched it on, so removing the SSH
+	// rule never closes the port.
+	if enabled {
+		if _, err := s.Run(ctx, "ufw", "--force", "disable"); err != nil {
+			o.note("could not switch ufw off, so it stays on with its rules; `ufw disable` switches it off: %v", err)
+			return
+		}
+	}
+	rec.Firewall, rec.UFWEnabled = nil, false
+	for _, r := range rules {
+		// Keep the SSH rule while ufw stays on.
+		if !enabled && r != "80/tcp" && r != "443/tcp" {
+			continue
+		}
+		if _, err := s.Run(ctx, "ufw", "delete", "allow", r); err != nil {
+			rec.Firewall = append(rec.Firewall, r)
+			o.note("could not remove the firewall rule for %s; `ufw delete allow %s` removes it: %v", r, r, err)
+		}
+	}
+	if len(rec.Firewall) > 0 {
+		return
+	}
+	if enabled {
+		o.ok("switched ufw off, as it was before setup, and removed its rules")
+	} else {
+		o.ok("removed the firewall rules setup added (the SSH rule stays)")
+	}
 }
 
 // RunAgainCommand is a `docker run` that serves the kept data on
