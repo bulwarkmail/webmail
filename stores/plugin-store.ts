@@ -42,9 +42,9 @@ import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
-import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
-import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
-import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
+import { forgetSidebarSection, settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
+import { clearKeywordBadges, settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
+import { dropRememberedActions, settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { confirmGone } from '@/lib/plugin-gone';
@@ -732,6 +732,10 @@ function removePluginData(id: string): void {
   runtime?.forgetSlotOffers(id);
   forgetDeclaredHooks(id);
   forgetRememberedPages(id);
+  // What it gave last time, drawn before the plugins start.
+  forgetSidebarSection(id);
+  clearKeywordBadges(id);
+  dropRememberedActions(id);
   // The folded sidebar section, the side panel left open, and what the
   // account keeps for it in synced settings, on every browser.
   forgetHostKeysOf(id);

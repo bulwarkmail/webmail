@@ -120,6 +120,22 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
       [record({ id: 'notes' }), record({ id: 'gone', name: 'Gone' })],
       { notes: [{ id: 'list', title: 'Notes' }], gone: [{ id: 'x', title: 'X' }] },
     );
+    // Its sidebar section, badges and buttons are drawn from the last start too.
+    const { useAccountStore } = await import('@/stores/account-store');
+    const { sidebarSectionOf, showRememberedSidebarSectionsOf } = await import('@/lib/plugin-sandbox/sidebar-sections');
+    const { allKeywordBadges, showRememberedKeywordBadgesOf } = await import('@/lib/plugin-sandbox/keyword-badges');
+    const { actionsFor, restoreRememberedActions } = await import('@/lib/plugin-sandbox/actions');
+    const { writeAccountRecord } = await import('@/lib/plugin-sandbox/account-records');
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    writeAccountRecord('gone', 'sidebar-rows', JSON.stringify({ hash: HASH, section: { rows: [{ id: 'a', label: 'Ada' }] } }));
+    writeAccountRecord('gone', 'keyword-badges', JSON.stringify({ hash: HASH, badges: [{ keyword: '$a', label: 'A' }] }));
+    writeAccountRecord('gone', 'actions', JSON.stringify({ hash: HASH, surfaces: { 'email-toolbar': [{ id: 'go', label: 'Go' }] } }));
+    const gone = [record({ id: 'gone' })];
+    showRememberedSidebarSectionsOf(gone);
+    showRememberedKeywordBadgesOf(gone);
+    restoreRememberedActions('gone', 'Gone', HASH);
+    const drawn = () => [sidebarSectionOf('gone') !== undefined, allKeywordBadges().length, actionsFor('email-toolbar').length];
+    expect(drawn()).toEqual([true, 1, 1]);
     localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['notes', 'gone']));
     // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
     localStorage.setItem('plugin-gone-seen', JSON.stringify({ gone: Date.now() - 2 * 60_000 }));
@@ -130,6 +146,7 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
     await usePluginStore.getState().initializePlugins();
     expect(ids(allPages()).filter((id) => id.startsWith('gone/'))).toEqual([]);
     expect(localStorage.getItem('plugin-pages:gone')).toBeNull();
+    expect(drawn()).toEqual([false, 0, 0]);
   });
 
   it('are taken down once the plugins have started, for one that did not start', async () => {
