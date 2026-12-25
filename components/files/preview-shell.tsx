@@ -94,13 +94,16 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
 
   useEffect(() => {
     if (inPane) return;
+    // A dialog opened from the preview (Import to a mail folder…) sits on top:
+    // the keys are its own.
+    const inDialogAbove = (e: KeyboardEvent) => {
+      const above = e.target instanceof Element ? e.target.closest('[role="dialog"], [role="alertdialog"]') : null;
+      return !!above && !!shellRef.current && !shellRef.current.contains(above);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        // A dialog opened from the preview (Import to a mail folder…) sits on top
-        // and closes first; the preview stays.
-        const target = e.target instanceof Element ? e.target : null;
-        const above = target?.closest('[role="dialog"], [role="alertdialog"]');
-        if (above && shellRef.current && !shellRef.current.contains(above)) return;
+        // The dialog closes first; the preview stays.
+        if (inDialogAbove(e)) return;
         e.stopPropagation();
         onClose();
         return;
@@ -109,7 +112,7 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
     // The arrows after the content's own keys: a zoomed image pans with them
     // and takes the key (preventDefault), the frame goes to the next file.
     const onArrow = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !neighbours || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || !neighbours || e.ctrlKey || e.metaKey || e.altKey || inDialogAbove(e)) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
       const rtl = document.dir === "rtl";
