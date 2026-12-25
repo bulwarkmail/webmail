@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -367,5 +367,29 @@ describe('an app password no phone picks up, in one process', () => {
     await resumePairingCleanup();
     await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 2 * MINUTE);
     expect(disposed).toEqual([]);
+  });
+
+  it('is not handed to the phone when its clean-up note cannot be removed: a restart would delete it', async () => {
+    const pairing = await newCode(await stashGrant(APP_GRANT, OWNER), T0);
+    chmodSync(folder(), 0o500);
+    try {
+      expect(await redeemPairingCode(pairing.code)).toEqual({ ok: false, reason: 'expired' });
+      await vi.waitFor(() => expect(disposed).toEqual([APP_GRANT]));
+      expect(await getPairingStatus(pairing.statusId)).toBe('expired');
+      expect(await redeemPairingCode(pairing.code)).toEqual({ ok: false, reason: 'expired' });
+    } finally {
+      chmodSync(folder(), 0o700);
+    }
+  });
+
+  it('is handed to the phone when the state folder never took a note of it', async () => {
+    chmodSync(stateDir, 0o500);
+    try {
+      const pairing = await newCode(await stashGrant(APP_GRANT, OWNER), T0);
+      expect(await redeemPairingCode(pairing.code)).toMatchObject({ ok: true, grant: APP_GRANT });
+      expect(disposed).toEqual([]);
+    } finally {
+      chmodSync(stateDir, 0o700);
+    }
   });
 });

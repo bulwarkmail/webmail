@@ -187,11 +187,17 @@ async function noteDisposal(entry: DisposalEntry): Promise<void> {
   }
 }
 
-async function forgetDisposal(grantId: string): Promise<void> {
+/** Resolves to whether no note of the grant is left. */
+async function forgetDisposal(grantId: string): Promise<boolean> {
   try {
     await localDisposals().delete(grantId);
+    return true;
   } catch (error) {
-    logger.error('Pairing: could not remove a clean-up note from the pairing-disposals folder in the admin state dir; delete the file, or the app password it names is deleted at the next start', { file: `${grantId}.enc`, error: errorMessage(error) });
+    // There may never have been one, when the folder takes no writes at all.
+    const none = await localDisposals().get(grantId).then((note) => note === null, () => false);
+    if (none) return true;
+    logger.error('Pairing: could not remove a clean-up note from the pairing-disposals folder in the admin state dir; check that the folder is writable and the disk has room, then delete the file', { file: `${grantId}.enc`, error: errorMessage(error) });
+    return false;
   }
 }
 
@@ -199,7 +205,10 @@ async function forgetDisposal(grantId: string): Promise<void> {
 async function disposeLocal(entry: DisposalEntry, attempt = 0): Promise<void> {
   const done = await dispose(entry.grant);
   if (!needsDisposal(entry.grant)) return;
-  if (done) return forgetDisposal(entry.grantId);
+  if (done) {
+    await forgetDisposal(entry.grantId);
+    return;
+  }
   if (attempt < DISPOSAL_RETRY_MS.length) {
     runLater(() => void disposeLocal(entry, attempt + 1), DISPOSAL_RETRY_MS[attempt]);
   } else if (Date.now() >= entry.expiresAt + DISPOSAL_GIVE_UP_MS) {
@@ -338,7 +347,12 @@ async function redeemPairingCodeLocal(code: string, now: number): Promise<Redeem
     }
   }
   // Before the phone has it, so no restart deletes an app password in use.
-  if (needsDisposal(grant)) await forgetDisposal(record.grantId);
+  if (needsDisposal(grant) && !(await forgetDisposal(record.grantId))) {
+    logger.error('Pairing: refused the phone and deleting its app password, because the clean-up note could not be removed and the next start would sign the phone out');
+    record.state = 'superseded';
+    void disposeLocal({ grantId: record.grantId, expiresAt: grantRecord.expiresAt, grant });
+    return { ok: false, reason: 'expired' };
+  }
   return { ok: true, grant, webmailBase: record.webmailBase };
 }
 
