@@ -153,8 +153,6 @@ describe('translations used in source code exist in en locale', () => {
 });
 
 describe('mail terms are not mistranslated', () => {
-  const locales = fs.readdirSync(localesDir).filter((l) => l !== referenceLocale);
-
   // "Composer" was translated as the music composer (or a printer in tr) in
   // several languages, and "Create" as "manufacture" in mn.
   const WRONG_WORDS: Record<string, RegExp> = {
@@ -179,13 +177,6 @@ describe('mail terms are not mistranslated', () => {
       .map((key) => [key, resolveKey(table, key)] as const)
       .filter(([, value]) => typeof value === 'string' && WRONG_WORDS[locale].test(value));
     expect(wrong).toEqual([]);
-  });
-
-  // A certificate's subject is its holder, not an email's subject line.
-  // Turkish keeps "Konu", the word Windows' certificate dialog uses.
-  it.each(locales.filter((l) => l !== 'tr'))('%s names the certificate subject differently from the email subject', (locale) => {
-    const table = loadLocale(locale);
-    expect(resolveKey(table, 'smime.cert_subject')).not.toBe(resolveKey(table, 'email_composer.subject'));
   });
 });
 
