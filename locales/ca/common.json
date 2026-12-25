@@ -4974,10 +4974,6 @@
       "add_phone": "Afegeix un telèfon",
       "save": "Desa",
       "cancel": "Cancel·la",
-      "discard_title": "Voleu descartar els canvis?",
-      "discard_message": "Els canvis no s'han desat.",
-      "discard": "Descarta",
-      "keep_editing": "Continua editant",
       "remove_entry": "Elimina",
       "close": "Tanca",
       "remove_category": "Elimina {name}",
@@ -5380,10 +5376,6 @@
       "delete_all_tasks": "Suprimeix totes les tasques"
     },
     "discard": {
-      "title": "Voleu descartar els canvis?",
-      "message": "Els canvis no s'han desat.",
-      "keep": "Continua editant",
-      "confirm": "Descarta",
       "done": "Canvis descartats"
     },
     "delete_dialog": {

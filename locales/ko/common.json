@@ -4970,10 +4970,6 @@
       "add_phone": "전화번호 추가",
       "save": "저장",
       "cancel": "취소",
-      "discard_title": "변경 사항을 버릴까요?",
-      "discard_message": "변경 사항이 아직 저장되지 않았습니다.",
-      "discard": "버리기",
-      "keep_editing": "계속 수정하기",
       "remove_entry": "제거",
       "close": "닫기",
       "remove_category": "{name} 제거",
@@ -5378,10 +5374,6 @@
       "delete_all_tasks": "모든 작업 삭제"
     },
     "discard": {
-      "title": "변경 사항을 버릴까요?",
-      "message": "변경 사항이 아직 저장되지 않았습니다.",
-      "keep": "계속 수정하기",
-      "confirm": "버리기",
       "done": "변경 사항을 버렸습니다"
     },
     "delete_dialog": {

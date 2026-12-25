@@ -4975,10 +4975,6 @@
       "add_phone": "Adicionar telefone",
       "save": "Salvar",
       "cancel": "Cancelar",
-      "discard_title": "Descartar alterações?",
-      "discard_message": "Suas alterações não foram salvas.",
-      "discard": "Descartar",
-      "keep_editing": "Continuar editando",
       "remove_entry": "Remover",
       "close": "Fechar",
       "remove_category": "Remover {name}",
@@ -5383,10 +5379,6 @@
       "delete_all_tasks": "Excluir todas as tarefas"
     },
     "discard": {
-      "title": "Descartar alterações?",
-      "message": "Suas alterações não foram salvas.",
-      "keep": "Continuar editando",
-      "confirm": "Descartar",
       "done": "Alterações descartadas"
     },
     "delete_dialog": {

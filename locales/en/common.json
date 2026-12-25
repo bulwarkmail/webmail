@@ -4976,10 +4976,6 @@
       "add_phone": "Add phone",
       "save": "Save",
       "cancel": "Cancel",
-      "discard_title": "Discard changes?",
-      "discard_message": "Your changes haven't been saved.",
-      "discard": "Discard",
-      "keep_editing": "Keep editing",
       "remove_entry": "Remove",
       "close": "Close",
       "remove_category": "Remove {name}",
@@ -5382,10 +5378,6 @@
       "delete_all_tasks": "Delete all tasks"
     },
     "discard": {
-      "title": "Discard changes?",
-      "message": "Your changes haven't been saved.",
-      "keep": "Keep editing",
-      "confirm": "Discard",
       "done": "Changes discarded"
     },
     "delete_dialog": {

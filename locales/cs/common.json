@@ -4972,10 +4972,6 @@
       "add_phone": "Přidat telefon",
       "save": "Uložit",
       "cancel": "Zrušit",
-      "discard_title": "Zahodit změny?",
-      "discard_message": "Vaše změny nebyly uloženy.",
-      "discard": "Zahodit",
-      "keep_editing": "Pokračovat v úpravách",
       "remove_entry": "Odebrat",
       "close": "Zavřít",
       "remove_category": "Odebrat {name}",
@@ -5380,10 +5376,6 @@
       "delete_all_tasks": "Odstranit všechny úkoly"
     },
     "discard": {
-      "title": "Zahodit změny?",
-      "message": "Vaše změny nebyly uloženy.",
-      "keep": "Pokračovat v úpravách",
-      "confirm": "Zahodit",
       "done": "Změny zahozeny"
     },
     "delete_dialog": {

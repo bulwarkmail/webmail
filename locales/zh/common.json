@@ -4971,10 +4971,6 @@
       "add_phone": "添加电话",
       "save": "保存",
       "cancel": "取消",
-      "discard_title": "放弃更改？",
-      "discard_message": "你的更改尚未保存。",
-      "discard": "放弃",
-      "keep_editing": "继续编辑",
       "remove_entry": "移除",
       "close": "关闭",
       "remove_category": "移除 {name}",
@@ -5379,10 +5375,6 @@
       "delete_all_tasks": "删除所有任务"
     },
     "discard": {
-      "title": "放弃更改？",
-      "message": "你的更改尚未保存。",
-      "keep": "继续编辑",
-      "confirm": "放弃",
       "done": "已放弃更改"
     },
     "delete_dialog": {

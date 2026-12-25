@@ -4968,10 +4968,6 @@
       "add_phone": "افزودن تلفن",
       "save": "ذخیره",
       "cancel": "انصراف",
-      "discard_title": "تغییرات دور انداخته شود؟",
-      "discard_message": "تغییرات شما ذخیره نشده است.",
-      "discard": "دور انداختن",
-      "keep_editing": "ادامه ویرایش",
       "remove_entry": "حذف",
       "close": "بستن",
       "remove_category": "حذف {name}",
@@ -5374,10 +5370,6 @@
       "delete_all_tasks": "حذف همه وظایف"
     },
     "discard": {
-      "title": "تغییرات دور انداخته شود؟",
-      "message": "تغییرات شما ذخیره نشده است.",
-      "keep": "ادامه ویرایش",
-      "confirm": "دور انداختن",
       "done": "تغییرات دور انداخته شد"
     },
     "delete_dialog": {

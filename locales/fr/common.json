@@ -4976,10 +4976,6 @@
       "add_phone": "Ajouter un téléphone",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "discard_title": "Abandonner les modifications ?",
-      "discard_message": "Vos modifications n'ont pas été enregistrées.",
-      "discard": "Abandonner",
-      "keep_editing": "Continuer l'édition",
       "remove_entry": "Retirer",
       "close": "Fermer",
       "remove_category": "Retirer {name}",
@@ -5384,10 +5380,6 @@
       "delete_all_tasks": "Supprimer toutes les tâches"
     },
     "discard": {
-      "title": "Abandonner les modifications ?",
-      "message": "Vos modifications n'ont pas été enregistrées.",
-      "keep": "Continuer l'édition",
-      "confirm": "Abandonner",
       "done": "Modifications abandonnées"
     },
     "delete_dialog": {

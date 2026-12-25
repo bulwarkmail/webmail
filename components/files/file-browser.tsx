@@ -22,7 +22,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
 import type { AskInPlace } from "@/components/ui/ask-in-place";
-import { useRowAsk } from "@/components/email/mail-ask";
+import { useRowAsk } from "@/components/ui/ask-in-place";
 import { NewFileMenuItem, formatLabel, newFileChoices } from "@/components/files/new-file-menu";
 import { UploadConflictLine } from "@/components/files/upload-conflict-line";
 import type { UploadConflictQuestion } from "@/components/files/upload-conflict-dialog";

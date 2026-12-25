@@ -9,7 +9,6 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import type { AppCommand } from "@/lib/app-commands";
 import { getPathPrefix } from "@/lib/browser-navigation";
-import { leaveWhenAllowed } from "@/lib/leave-guard";
 import { isProShellUp } from "@/lib/pro-shell";
 import { runInApp } from "@/lib/run-in-app";
 import { useProTabStore } from "@/stores/pro-tab-store";
@@ -77,7 +76,7 @@ export function useRailMenu(onManageApps: (() => void) | undefined) {
                 key={command}
                 icon={MENU_BAR_ICONS[icon]}
                 label={t(label as Parameters<typeof t>[0])}
-                onClick={pick(() => leaveWhenAllowed(() => runInApp(data.app as "mail", command)))}
+                onClick={pick(() => runInApp(data.app as "mail", command))}
                 testId={`rail-${command}`}
               />
             ))}

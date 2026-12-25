@@ -384,12 +384,16 @@ export function AddressBookManagementSettings() {
           {sortedKeywords.map(([keyword, count]) => {
             if (editingKeyword === keyword) {
               return (
-                <AddressBookEditRow
+                <InlineNameField
                   key={keyword}
-                  initial={keyword}
+                  label={tContacts("rename_category")}
+                  defaultValue={keyword}
+                  icon={<Tag className="w-4 h-4 text-muted-foreground" />}
+                  indent="0.75rem"
+                  // Two categories with one name would become one for good.
+                  validate={(name) => (sortedKeywords.some(([other]) => other !== keyword && other.toLowerCase() === name.toLowerCase()) ? tContacts("category_taken") : null)}
                   onSave={(name) => handleRenameKeyword(keyword, name)}
-                  onCancel={() => setEditingKeyword(null)}
-                  isLoading={isLoading}
+                  onClose={() => setEditingKeyword(null)}
                 />
               );
             }

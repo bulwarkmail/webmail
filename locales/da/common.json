@@ -4969,10 +4969,6 @@
       "add_phone": "Tilføj telefon",
       "save": "Gem",
       "cancel": "Annuller",
-      "discard_title": "Kassér ændringer?",
-      "discard_message": "Dine ændringer er ikke gemt.",
-      "discard": "Kassér",
-      "keep_editing": "Fortsæt redigering",
       "remove_entry": "Fjern",
       "close": "Luk",
       "remove_category": "Fjern {name}",
@@ -5377,10 +5373,6 @@
       "delete_all_tasks": "Slet alle opgaver"
     },
     "discard": {
-      "title": "Kassér ændringer?",
-      "message": "Dine ændringer er ikke gemt.",
-      "keep": "Fortsæt redigering",
-      "confirm": "Kassér",
       "done": "Ændringer kasseret"
     },
     "delete_dialog": {

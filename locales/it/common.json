@@ -4974,10 +4974,6 @@
       "add_phone": "Aggiungi telefono",
       "save": "Salva",
       "cancel": "Annulla",
-      "discard_title": "Annullare le modifiche?",
-      "discard_message": "Le modifiche non sono state salvate.",
-      "discard": "Annulla modifiche",
-      "keep_editing": "Continua a modificare",
       "remove_entry": "Rimuovi",
       "close": "Chiudi",
       "remove_category": "Rimuovi {name}",
@@ -5382,10 +5378,6 @@
       "delete_all_tasks": "Elimina tutte le attività"
     },
     "discard": {
-      "title": "Annullare le modifiche?",
-      "message": "Le modifiche non sono state salvate.",
-      "keep": "Continua a modificare",
-      "confirm": "Annulla modifiche",
       "done": "Modifiche annullate"
     },
     "delete_dialog": {

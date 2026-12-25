@@ -4969,10 +4969,6 @@
       "add_phone": "إضافة هاتف",
       "save": "حفظ",
       "cancel": "إلغاء",
-      "discard_title": "تجاهل التغييرات؟",
-      "discard_message": "لم يتم حفظ تغييراتك.",
-      "discard": "تجاهل",
-      "keep_editing": "متابعة التعديل",
       "remove_entry": "إزالة",
       "close": "إغلاق",
       "remove_category": "إزالة {name}",
@@ -5375,10 +5371,6 @@
       "delete_all_tasks": "حذف جميع المهام"
     },
     "discard": {
-      "title": "تجاهل التغييرات؟",
-      "message": "لم يتم حفظ تغييراتك.",
-      "keep": "متابعة التعديل",
-      "confirm": "تجاهل",
       "done": "تم تجاهل التغييرات"
     },
     "delete_dialog": {

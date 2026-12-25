@@ -1041,8 +1041,9 @@ test('the storage page: usage, choices, clearing an account', async ({ browser }
   expect(before).toHaveLength(1);
 
   await page.getByTestId('offline-clear').click();
-  await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toContainText('Clear this account on this device?');
-  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  const question = page.locator('[data-inline-question]');
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Clear', exact: true }).click();
   // A new key and file, and the mail comes back by itself, with the window kept.
   await expect(async () => {
     const after = await storeFileNames(page);

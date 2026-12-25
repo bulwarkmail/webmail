@@ -4976,10 +4976,6 @@
       "add_phone": "Thêm điện thoại",
       "save": "Lưu",
       "cancel": "Hủy",
-      "discard_title": "Hủy thay đổi?",
-      "discard_message": "Những thay đổi của bạn chưa được lưu.",
-      "discard": "Loại bỏ",
-      "keep_editing": "Tiếp tục chỉnh sửa",
       "remove_entry": "Xóa",
       "close": "Đóng",
       "remove_category": "Xóa {name}",
@@ -5382,10 +5378,6 @@
       "delete_all_tasks": "Xóa tất cả tác vụ"
     },
     "discard": {
-      "title": "Hủy thay đổi?",
-      "message": "Những thay đổi của bạn chưa được lưu.",
-      "keep": "Tiếp tục chỉnh sửa",
-      "confirm": "Loại bỏ",
       "done": "Đã hủy thay đổi"
     },
     "delete_dialog": {

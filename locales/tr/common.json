@@ -4973,10 +4973,6 @@
       "add_phone": "Telefon ekle",
       "save": "Kaydet",
       "cancel": "İptal",
-      "discard_title": "Değişiklikler atılsın mı?",
-      "discard_message": "Değişiklikleriniz kaydedilmedi.",
-      "discard": "Değişiklikleri at",
-      "keep_editing": "Düzenlemeye devam et",
       "remove_entry": "Kaldır",
       "close": "Kapat",
       "remove_category": "{name} öğesini kaldır",
@@ -5381,10 +5377,6 @@
       "delete_all_tasks": "Tüm görevleri sil"
     },
     "discard": {
-      "title": "Değişiklikler atılsın mı?",
-      "message": "Değişiklikleriniz kaydedilmedi.",
-      "keep": "Düzenlemeye devam et",
-      "confirm": "Değişiklikleri at",
       "done": "Değişiklikler atıldı"
     },
     "delete_dialog": {

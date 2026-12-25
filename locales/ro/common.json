@@ -4974,10 +4974,6 @@
       "add_phone": "Adăugați numărul de telefon",
       "save": "Salvare",
       "cancel": "Anulează",
-      "discard_title": "Renunțați la modificări?",
-      "discard_message": "Modificările dvs. nu au fost salvate.",
-      "discard": "Renunțați",
-      "keep_editing": "Continuați editarea",
       "remove_entry": "Eliminați",
       "close": "Închideți",
       "remove_category": "Eliminați {name}",
@@ -5380,10 +5376,6 @@
       "delete_all_tasks": "Șterge toate sarcinile"
     },
     "discard": {
-      "title": "Renunțați la modificări?",
-      "message": "Modificările dvs. nu au fost salvate.",
-      "keep": "Continuați editarea",
-      "confirm": "Renunțați",
       "done": "Modificări abandonate"
     },
     "delete_dialog": {

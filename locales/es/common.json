@@ -4978,10 +4978,6 @@
       "add_phone": "Agregar teléfono",
       "save": "Guardar",
       "cancel": "Cancelar",
-      "discard_title": "¿Descartar los cambios?",
-      "discard_message": "Tus cambios no se han guardado.",
-      "discard": "Descartar",
-      "keep_editing": "Seguir editando",
       "remove_entry": "Quitar",
       "close": "Cerrar",
       "remove_category": "Quitar {name}",
@@ -5386,10 +5382,6 @@
       "delete_all_tasks": "Eliminar todas las tareas"
     },
     "discard": {
-      "title": "¿Descartar los cambios?",
-      "message": "Tus cambios no se han guardado.",
-      "keep": "Seguir editando",
-      "confirm": "Descartar",
       "done": "Cambios descartados"
     },
     "delete_dialog": {

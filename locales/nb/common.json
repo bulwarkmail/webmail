@@ -4971,10 +4971,6 @@
       "add_phone": "Legg til telefonnummer",
       "save": "Lagre",
       "cancel": "Avbryt",
-      "discard_title": "Vil du forkaste endringene?",
-      "discard_message": "Endringene dine er ikke lagret.",
-      "discard": "Forkast",
-      "keep_editing": "Fortsett å redigere",
       "remove_entry": "Fjern",
       "close": "Lukk",
       "remove_category": "Fjern {name}",
@@ -5377,10 +5373,6 @@
       "delete_all_tasks": "Slett alle oppgaver"
     },
     "discard": {
-      "title": "Vil du forkaste endringene?",
-      "message": "Endringene dine er ikke lagret.",
-      "keep": "Fortsett å redigere",
-      "confirm": "Forkast",
       "done": "Endringer forkastet"
     },
     "delete_dialog": {

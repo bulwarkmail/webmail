@@ -4973,10 +4973,6 @@
       "add_phone": "新增電話",
       "save": "儲存",
       "cancel": "取消",
-      "discard_title": "要捨棄變更嗎？",
-      "discard_message": "你的變更尚未儲存。",
-      "discard": "捨棄",
-      "keep_editing": "繼續編輯",
       "remove_entry": "移除",
       "close": "關閉",
       "remove_category": "移除 {name}",
@@ -5379,10 +5375,6 @@
       "delete_all_tasks": "刪除所有工作"
     },
     "discard": {
-      "title": "要捨棄變更嗎？",
-      "message": "你的變更尚未儲存。",
-      "keep": "繼續編輯",
-      "confirm": "捨棄",
       "done": "已捨棄變更"
     },
     "delete_dialog": {

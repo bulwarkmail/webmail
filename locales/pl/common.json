@@ -4972,10 +4972,6 @@
       "add_phone": "Dodaj telefon",
       "save": "Zapisz",
       "cancel": "Anuluj",
-      "discard_title": "Odrzucić zmiany?",
-      "discard_message": "Twoje zmiany nie zostały zapisane.",
-      "discard": "Odrzuć",
-      "keep_editing": "Kontynuuj edycję",
       "remove_entry": "Usuń",
       "close": "Zamknij",
       "remove_category": "Usuń {name}",
@@ -5380,10 +5376,6 @@
       "delete_all_tasks": "Usuń wszystkie zadania"
     },
     "discard": {
-      "title": "Odrzucić zmiany?",
-      "message": "Twoje zmiany nie zostały zapisane.",
-      "keep": "Kontynuuj edycję",
-      "confirm": "Odrzuć",
       "done": "Zmiany odrzucone"
     },
     "delete_dialog": {

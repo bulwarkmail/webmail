@@ -4973,10 +4973,6 @@
       "add_phone": "Pridať telefón",
       "save": "Uložiť",
       "cancel": "Zrušiť",
-      "discard_title": "Zahodiť zmeny?",
-      "discard_message": "Vaše zmeny neboli uložené.",
-      "discard": "Zahodiť",
-      "keep_editing": "Pokračovať v úprave",
       "remove_entry": "Odstrániť",
       "close": "Zavrieť",
       "remove_category": "Odstrániť {name}",
@@ -5379,10 +5375,6 @@
       "delete_all_tasks": "Odstrániť všetky úlohy"
     },
     "discard": {
-      "title": "Zahodiť zmeny?",
-      "message": "Vaše zmeny neboli uložené.",
-      "keep": "Pokračovať v úprave",
-      "confirm": "Zahodiť",
       "done": "Zmeny zahodené"
     },
     "delete_dialog": {

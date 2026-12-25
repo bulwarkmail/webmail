@@ -4970,10 +4970,6 @@
       "add_phone": "Telefon hozzáadása",
       "save": "Mentés",
       "cancel": "Mégse",
-      "discard_title": "Elveti a változtatásokat?",
-      "discard_message": "A változtatásai nincsenek mentve.",
-      "discard": "Elvetés",
-      "keep_editing": "Szerkesztés folytatása",
       "remove_entry": "Eltávolítás",
       "close": "Bezárás",
       "remove_category": "{name} eltávolítása",
@@ -5376,10 +5372,6 @@
       "delete_all_tasks": "Összes feladat törlése"
     },
     "discard": {
-      "title": "Elveti a változtatásokat?",
-      "message": "A változtatásai nincsenek mentve.",
-      "keep": "Szerkesztés folytatása",
-      "confirm": "Elvetés",
       "done": "Változtatások elvetve"
     },
     "delete_dialog": {

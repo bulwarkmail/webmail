@@ -4973,10 +4973,6 @@
       "add_phone": "Telefon hinzufügen",
       "save": "Speichern",
       "cancel": "Abbrechen",
-      "discard_title": "Änderungen verwerfen?",
-      "discard_message": "Ihre Änderungen wurden noch nicht gespeichert.",
-      "discard": "Verwerfen",
-      "keep_editing": "Weiter bearbeiten",
       "remove_entry": "Entfernen",
       "close": "Schließen",
       "remove_category": "{name} entfernen",
@@ -5381,10 +5377,6 @@
       "delete_all_tasks": "Alle Aufgaben löschen"
     },
     "discard": {
-      "title": "Änderungen verwerfen?",
-      "message": "Ihre Änderungen wurden noch nicht gespeichert.",
-      "keep": "Weiter bearbeiten",
-      "confirm": "Verwerfen",
       "done": "Änderungen verworfen"
     },
     "delete_dialog": {

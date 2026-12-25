@@ -4819,10 +4819,6 @@
       "add_phone": "הוסף טלפון",
       "save": "שמור",
       "cancel": "לְבַטֵל",
-      "discard_title": "לבטל את השינויים?",
-      "discard_message": "השינויים שלך לא נשמרו.",
-      "discard": "לבטל שינויים",
-      "keep_editing": "להמשיך לערוך",
       "remove_entry": "הסר",
       "close": "סגור",
       "remove_category": "הסר את {name}",
@@ -5241,10 +5237,6 @@
       "delete_all_tasks": "מחק את כל המשימות"
     },
     "discard": {
-      "title": "לבטל את השינויים?",
-      "message": "השינויים שלך לא נשמרו.",
-      "keep": "להמשיך לערוך",
-      "confirm": "לבטל שינויים",
       "done": "השינויים בוטלו"
     },
     "delete_dialog": {

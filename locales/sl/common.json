@@ -4978,10 +4978,6 @@
       "add_phone": "Dodaj telefon",
       "save": "Shrani",
       "cancel": "Prekliči",
-      "discard_title": "Zavržem spremembe?",
-      "discard_message": "Vaše spremembe niso shranjene.",
-      "discard": "Zavrzi",
-      "keep_editing": "Nadaljuj urejanje",
       "remove_entry": "Odstrani",
       "close": "Zapri",
       "remove_category": "Odstrani {name}",
@@ -5384,10 +5380,6 @@
       "delete_all_tasks": "Izbriši vsa opravila"
     },
     "discard": {
-      "title": "Zavržem spremembe?",
-      "message": "Vaše spremembe niso shranjene.",
-      "keep": "Nadaljuj urejanje",
-      "confirm": "Zavrzi",
       "done": "Spremembe zavržene"
     },
     "delete_dialog": {

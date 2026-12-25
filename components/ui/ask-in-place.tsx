@@ -218,6 +218,25 @@ export function useAskInPlace(): AskInPlace {
   };
 }
 
+/**
+ * Draws the rows of a long list, or what is asked in the place of one. The row comes
+ * without a wrapper while nothing is asked, since the list draws all of them on every
+ * change; so it is a new one after the question, and `rowOf` finds it to give it the focus.
+ */
+export function useRowAsk(ask: Pick<AskInPlace, "place" | "askingAt"> | null, rowOf: (at: string) => HTMLElement | null | undefined) {
+  const at = ask?.askingAt ?? null;
+  const askedAt = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const before = askedAt.current;
+    askedAt.current = at;
+    if (!before || at) return;
+    const row = rowOf(before);
+    // As in Place: at once, before the page looks for a place for the lost focus.
+    if (row && focusIsFree(row.ownerDocument)) row.focus({ preventScroll: true });
+  });
+  return (place: string, row: ReactNode, className?: string): ReactNode => (ask && at === place ? ask.place(place, row, className) : row);
+}
+
 interface PlaceProps {
   question: AskInPlaceOptions | null;
   className?: string;
@@ -228,12 +247,17 @@ interface PlaceProps {
   children: ReactNode;
 }
 
+/** Nothing in this document has the focus: it went with the question, nobody moved it on. */
+function focusIsFree(doc: Document): boolean {
+  return !doc.activeElement || doc.activeElement === doc.body;
+}
+
 /** Focuses the first of these that takes it. */
-function focusFirst(candidates: Array<HTMLElement | null>): void {
+function focusFirst(doc: Document, candidates: Array<HTMLElement | null>): void {
   for (const el of candidates) {
-    if (!el || el === document.body || !isShown(el)) continue;
+    if (!el || el.ownerDocument !== doc || el === doc.body || !isShown(el)) continue;
     el.focus({ preventScroll: true });
-    if (document.activeElement === el) return;
+    if (doc.activeElement === el) return;
   }
 }
 
@@ -255,9 +279,10 @@ function Place({ question, className, onAnswer, onGone, opener, shown, children 
     asked.current = false;
     // Back to the button that asked, else to the row: a menu it was opened from is gone.
     // At once, before the page looks for a place for the lost focus (focus-rescue.tsx).
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    focusFirst([opener.current, ...Array.from(rowRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]);
+    // In the row's own document: a dialog can be a window of its own (dialog-surface.tsx).
+    const row = rowRef.current;
+    if (!row || !focusIsFree(row.ownerDocument)) return;
+    focusFirst(row.ownerDocument, [opener.current, ...Array.from(row.querySelectorAll<HTMLElement>(FOCUSABLE))]);
   }, [question, onGone, opener, shown]);
 
   return (

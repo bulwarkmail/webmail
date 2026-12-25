@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useAskInPlace, type AskInPlace } from "@/components/ui/ask-in-place";
 import type { Email } from "@/lib/jmap/types";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
@@ -87,30 +87,7 @@ export function useMailAskHere(): { ask: MailAsk; around: (node: ReactNode) => R
 /** The confirm function the delete and archive helpers take, asking at `at`. */
 export const confirmAt = (confirm: MailAsk["confirm"], at: string): ConfirmFn => (options) => confirm({ ...options, at });
 
-/**
- * Draws list and folder rows, or what is asked in the place of one. The row comes without a
- * wrapper while nothing is asked, since a list draws all of them on every change; so it is
- * a new one after the question, and `rowOf` finds it to give it the focus back.
- */
-export function useRowAsk(ask: MailAsk | null, rowOf: (at: string) => HTMLElement | null | undefined) {
-  const at = ask?.askingAt ?? null;
-  const askedAt = useRef<string | null>(null);
-  const find = useRef(rowOf);
-  useEffect(() => { find.current = rowOf; });
-  useEffect(() => {
-    const before = askedAt.current;
-    askedAt.current = at;
-    if (!before || at) return;
-    const frame = requestAnimationFrame(() => {
-      const active = document.activeElement;
-      if (!active || active === document.body) find.current(before)?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [at]);
-  return (place: string, row: ReactNode, className?: string): ReactNode => (ask && at === place ? ask.place(place, row, className) : row);
-}
-
-/** One row of a list that uses useRowAsk, drawn by a component further down. */
+/** One row of a list that uses useRowAsk (components/ui/ask-in-place), drawn by a component further down. */
 export function AskRow({ at, className, children }: { at: string; className?: string; children: ReactNode }) {
   const ask = useMailAsk();
   return <>{ask?.askingAt === at ? ask.place(at, children, className) : children}</>;

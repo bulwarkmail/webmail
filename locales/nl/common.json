@@ -4972,10 +4972,6 @@
       "add_phone": "Telefoon toevoegen",
       "save": "Opslaan",
       "cancel": "Annuleren",
-      "discard_title": "Wijzigingen verwerpen?",
-      "discard_message": "Je wijzigingen zijn niet opgeslagen.",
-      "discard": "Verwerpen",
-      "keep_editing": "Doorgaan met bewerken",
       "remove_entry": "Verwijderen",
       "close": "Sluiten",
       "remove_category": "{name} verwijderen",
@@ -5380,10 +5376,6 @@
       "delete_all_tasks": "Alle taken verwijderen"
     },
     "discard": {
-      "title": "Wijzigingen verwerpen?",
-      "message": "Je wijzigingen zijn niet opgeslagen.",
-      "keep": "Doorgaan met bewerken",
-      "confirm": "Verwerpen",
       "done": "Wijzigingen verworpen"
     },
     "delete_dialog": {

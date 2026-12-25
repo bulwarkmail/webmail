@@ -4979,10 +4979,6 @@
       "add_phone": "Lägg till telefon",
       "save": "Spara",
       "cancel": "Avbryt",
-      "discard_title": "Ignorera ändringarna?",
-      "discard_message": "Dina ändringar har inte sparats.",
-      "discard": "Ignorera",
-      "keep_editing": "Fortsätt redigera",
       "remove_entry": "Ta bort",
       "close": "Stäng",
       "remove_category": "Ta bort {name}",
@@ -5385,10 +5381,6 @@
       "delete_all_tasks": "Ta bort alla uppgifter"
     },
     "discard": {
-      "title": "Ignorera ändringarna?",
-      "message": "Dina ändringar har inte sparats.",
-      "keep": "Fortsätt redigera",
-      "confirm": "Ignorera",
       "done": "Ändringarna ignorerades"
     },
     "delete_dialog": {

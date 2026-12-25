@@ -4962,10 +4962,6 @@
       "add_phone": "Pievienot tālruni",
       "save": "Saglabāt",
       "cancel": "Atcelt",
-      "discard_title": "Atmest izmaiņas?",
-      "discard_message": "Jūsu izmaiņas nav saglabātas.",
-      "discard": "Atmest",
-      "keep_editing": "Turpināt rediģēšanu",
       "remove_entry": "Noņemt",
       "close": "Aizvērt",
       "remove_category": "Noņemt {name}",
@@ -5378,10 +5374,6 @@
       "delete_all_tasks": "Dzēst visus uzdevumus"
     },
     "discard": {
-      "title": "Atmest izmaiņas?",
-      "message": "Jūsu izmaiņas nav saglabātas.",
-      "keep": "Turpināt rediģēšanu",
-      "confirm": "Atmest",
       "done": "Izmaiņas atmestas"
     },
     "delete_dialog": {

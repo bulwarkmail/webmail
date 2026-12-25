@@ -4972,10 +4972,6 @@
       "add_phone": "電話追加",
       "save": "保存",
       "cancel": "キャンセル",
-      "discard_title": "変更を破棄しますか？",
-      "discard_message": "変更はまだ保存されていません。",
-      "discard": "破棄",
-      "keep_editing": "編集を続ける",
       "remove_entry": "削除",
       "close": "閉じる",
       "remove_category": "{name} を削除",
@@ -5380,10 +5376,6 @@
       "delete_all_tasks": "すべてのタスクを削除"
     },
     "discard": {
-      "title": "変更を破棄しますか？",
-      "message": "変更はまだ保存されていません。",
-      "keep": "編集を続ける",
-      "confirm": "破棄",
       "done": "変更を破棄しました"
     },
     "delete_dialog": {

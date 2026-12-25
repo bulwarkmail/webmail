@@ -4971,10 +4971,6 @@
       "add_phone": "Lisa telefon",
       "save": "Salvesta",
       "cancel": "Tühista",
-      "discard_title": "Kas loobuda muudatustest?",
-      "discard_message": "Teie muudatusi pole salvestatud.",
-      "discard": "Loobu",
-      "keep_editing": "Jätka muutmist",
       "remove_entry": "Eemalda",
       "close": "Sulge",
       "remove_category": "Eemalda {name}",
@@ -5377,10 +5373,6 @@
       "delete_all_tasks": "Kustuta kõik ülesanded"
     },
     "discard": {
-      "title": "Kas loobuda muudatustest?",
-      "message": "Teie muudatusi pole salvestatud.",
-      "keep": "Jätka muutmist",
-      "confirm": "Loobu",
       "done": "Muudatustest loobuti"
     },
     "delete_dialog": {
