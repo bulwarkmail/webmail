@@ -116,7 +116,8 @@ export function ThreadEmailItem({
 
   const handleCheckboxClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    toggleEmailSelection(email);
+    if (e.shiftKey) selectRangeEmails(email);
+    else toggleEmailSelection(email);
   };
 
   const handleClick = (e: React.MouseEvent) => {
