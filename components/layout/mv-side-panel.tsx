@@ -45,6 +45,8 @@ import { useSidePanelState } from "@/components/layout/side-panel-toggle";
 import { TodayView } from "@/components/layout/today-view";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { PluginSidePanelBody, SidePanelButton, usePluginSidePanel, useSidePanelWidth } from "@/components/plugins/plugin-side-panels";
+import { useNow } from "@/hooks/use-now";
+import { displayNow, isDisplayToday } from "@/lib/timezone";
 
 const PANEL_IDS = ["today", "calendar", "tasks", "contacts"] as const;
 export type MvSidePanelId = (typeof PANEL_IDS)[number];
@@ -335,8 +337,8 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   const tCal = useTranslations("calendar");
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const { dateTime } = useDisplayDateFormatter();
-  const [day, setDay] = useState(() => startOfDay(new Date()));
-  const [now, setNow] = useState(() => new Date());
+  const [day, setDay] = useState(() => startOfDay(displayNow()));
+  const now = useNow();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const accounts = usePanelAccounts();
@@ -344,14 +346,9 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   const colorOf = usePanelEventColor();
   const eventMenu = usePanelEventMenu();
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
   // Open on the working part of the day: an hour before now, or 8:00.
   useEffect(() => {
-    const hour = isSameDay(day, new Date()) ? Math.max(0, new Date().getHours() - 1) : 8;
+    const hour = isDisplayToday(day) ? Math.max(0, displayNow().getHours() - 1) : 8;
     if (scrollRef.current) scrollRef.current.scrollTop = hour * HOUR_PX;
   }, [day]);
 
@@ -370,7 +367,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
       <div data-side-panel-bar="" className="flex items-center gap-1 px-3 pb-2">
         <button
           type="button"
-          onClick={() => setDay(startOfDay(new Date()))}
+          onClick={() => setDay(startOfDay(displayNow()))}
           data-button="outline"
           data-button-size="sm"
           className="h-9 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted"

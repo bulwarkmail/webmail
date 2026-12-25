@@ -1,5 +1,6 @@
 /** How an Email object becomes rows, and back. */
 
+import { dateMs } from '../../date-ms';
 import { baseSubject } from '../../subject-prefix';
 import { metaGet, metaSet } from '../engine/core-schema';
 import type { StorageAdapter } from '../storage';
@@ -45,12 +46,6 @@ function addressText(value: unknown): string {
   return (value as Address[]).map((a) => [a.name, a.email].filter(Boolean).join(' ')).join(' ');
 }
 
-function time(value: unknown): number | null {
-  if (typeof value !== 'string') return null;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
-}
-
 const SUBJECT_SORT_KEY = 'mail.subjectSort';
 /** Goes up when baseSubject strips more than it did. */
 const SUBJECT_SORT_VERSION = '2';
@@ -70,13 +65,13 @@ export function renewSubjectSort(db: StorageAdapter): void {
 
 /** Inserts or updates one message from its list properties. Keeps a body already stored. */
 export function upsertEmail(db: StorageAdapter, jmap: string, email: EmailObject, gen: number): number {
-  const receivedAt = time(email.receivedAt) ?? 0;
+  const receivedAt = dateMs(email.receivedAt) ?? 0;
   const subject = typeof email.subject === 'string' ? email.subject : '';
   const existing = db.get<{ rowid: number }>('SELECT rowid FROM email WHERE jmap = ? AND id = ?', [jmap, email.id]);
   const values = [
     typeof email.threadId === 'string' ? email.threadId : null,
     receivedAt,
-    time(email.sentAt),
+    dateMs(email.sentAt),
     typeof email.size === 'number' ? email.size : 0,
     email.hasAttachment ? 1 : 0,
     baseSubject(subject),

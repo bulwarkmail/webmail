@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import type { SettingFieldSchema } from '@/lib/plugin-types';
 import { createHash, randomBytes } from 'node:crypto';
@@ -173,10 +174,7 @@ interface RegistryGlobals {
 
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginRegistry');
 
-function registryGlobals(): RegistryGlobals {
-  const g = globalThis as typeof globalThis & { [GLOBAL_KEY]?: RegistryGlobals };
-  return (g[GLOBAL_KEY] ??= { queues: new Map(), lastGood: new Map(), parsed: new Map() });
-}
+const registryGlobals = () => processState<RegistryGlobals>(GLOBAL_KEY, () => ({ queues: new Map(), lastGood: new Map(), parsed: new Map() }));
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {

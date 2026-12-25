@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/is-record';
+
 /** Local checks on composed text and attachment metadata. Never return matching text. */
 export const detectors = ['any', 'payment-card', 'iban', 'phrase', 'attachment'] as const;
 export type Detector = typeof detectors[number];
@@ -16,15 +18,13 @@ export interface ProtectionRule {
 
 /** Reject invalid submitted lists before the general policy sanitizer can discard them. */
 export function validProtectionLists(policy: unknown): boolean {
-  const record = (value: unknown): value is Record<string, unknown> =>
-    !!value && typeof value === 'object' && !Array.isArray(value);
   const valid = (item: unknown) => {
-    if (!record(item) || !record(item.organisation) || !('dataProtection' in item.organisation)) return true;
+    if (!isRecord(item) || !isRecord(item.organisation) || !('dataProtection' in item.organisation)) return true;
     const config = item.organisation.dataProtection;
-    return record(config) && parseRules(config.rules) !== undefined;
+    return isRecord(config) && parseRules(config.rules) !== undefined;
   };
-  return valid(policy) && (!record(policy) || !Array.isArray(policy.scopes) ||
-    policy.scopes.every(scope => !record(scope) || valid(scope.policy)));
+  return valid(policy) && (!isRecord(policy) || !Array.isArray(policy.scopes) ||
+    policy.scopes.every(scope => !isRecord(scope) || valid(scope.policy)));
 }
 
 export function parseRules(raw: unknown): ProtectionRule[] | undefined {

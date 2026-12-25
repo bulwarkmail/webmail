@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { isStoreUnavailableError, type StoreUnavailableError } from '@/lib/shared-store/types';
+
+export { isStoreUnavailableError as isStoreUnavailable } from '@/lib/shared-store/types';
 
 /**
  * Answers for when the shared store (#1066) can't be reached. Sign-in limits
@@ -9,11 +10,6 @@ import { isStoreUnavailableError, type StoreUnavailableError } from '@/lib/share
  */
 
 export const STORE_RETRY_AFTER_SECONDS = 10;
-
-/** By name, as every bundle has its own copy of the error class (see isStoreUnavailableError). */
-export function isStoreUnavailable(error: unknown): error is StoreUnavailableError {
-  return isStoreUnavailableError(error);
-}
 
 export function storeUnavailableResponse(headers: Record<string, string> = {}): NextResponse {
   return NextResponse.json(

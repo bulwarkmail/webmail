@@ -16,6 +16,7 @@ import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-p
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { useFrameEscape } from './use-frame-escape';
 import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { readText, writeText } from '@/lib/browser-storage';
 
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
@@ -70,19 +71,6 @@ export interface SidePanelEntry {
   inRail: boolean;
 }
 
-function readStored(): string | null {
-  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-}
-
-function writeStored(pluginId: string | null): void {
-  try {
-    if (pluginId) localStorage.setItem(STORAGE_KEY, pluginId);
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage may be blocked; the panel is just shut next time.
-  }
-}
-
 /** The plugins offering a side panel, each with the title and icon it set (api.ui.setSidePanel). */
 export function usePluginSidePanelEntries(): SidePanelEntry[] {
   const offers = usePluginSlotOffers('side-panel');
@@ -108,13 +96,13 @@ export function usePluginSidePanelEntries(): SidePanelEntry[] {
  */
 export function usePluginSidePanel(onOpen?: () => void) {
   const entries = usePluginSidePanelEntries();
-  const [chosen, setChosen] = useState<string | null>(readStored);
+  const [chosen, setChosen] = useState<string | null>(() => readText(STORAGE_KEY));
   const [focusRequest, setFocusRequest] = useState(0);
   // A plugin that went away (disabled, removed) leaves its panel shut.
   const open = chosen && entries.some((e) => e.pluginId === chosen) ? chosen : null;
   const choose = useCallback((pluginId: string | null) => {
     setChosen(pluginId);
-    writeStored(pluginId);
+    writeText(STORAGE_KEY, pluginId || null);
   }, []);
   const state = useRef({ entries, open, onOpen });
   state.current = { entries, open, onOpen };

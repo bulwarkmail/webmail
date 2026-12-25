@@ -4,7 +4,7 @@ import { useState, useCallback, useMemo, useEffect, useReducer } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { cn } from "@/lib/cn";
 import { AlertTriangle } from "@/components/icons";
-import { getLuminance, parseColor } from "@/lib/color-transform";
+import { blackOrWhiteOn } from "@/lib/color-transform";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore, getContactPhotoIndex, getSharedContactPhotoIndex, type ContactPhotoRef } from "@/stores/contact-store";
 import { useAccountStore } from "@/stores/account-store";
@@ -231,18 +231,6 @@ interface AvatarProps {
   preferSharedContact?: boolean;
 }
 
-/**
- * White or black initials, whichever contrasts more with the background.
- * One of the two always reaches 4.58:1, so the initials pass 4.5:1 on every
- * generated colour (white alone failed on yellows and greens).
- */
-function initialsColor(background: string): string {
-  const rgb = parseColor(background);
-  if (!rgb) return '#ffffff';
-  const l = getLuminance(rgb.r, rgb.g, rgb.b);
-  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
-}
-
 export function Avatar({ name, email, contactPhoto, size = "md", className, disableImages = false, disableFavicon = false, fallbackColor, senderWarning, brandDomain, brandExact = false, title, preferSharedContact = false }: AvatarProps) {
   const [imgError, setImgError] = useQuietState(false);
   // After a sender icon didn't show: which ones to skip is in failedBrandDomains and failedFaviconDomains.
@@ -444,7 +432,7 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
       )}
       style={{
         backgroundColor: imgShown ? "transparent" : initialsBackground,
-        color: imgShown ? undefined : initialsColor(initialsBackground),
+        color: imgShown ? undefined : blackOrWhiteOn(initialsBackground),
       }}
       title={title === null ? undefined : (title ?? (name || email))}
     >

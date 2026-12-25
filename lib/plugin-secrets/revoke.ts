@@ -15,6 +15,7 @@ import { fetchPublicUrl } from '@/lib/security/url-guard';
 import { authHeaderFor, credentialOrigin, privateProxyOrigins, type CredentialSpec, type UserCredentialSpec } from './credentials';
 import { USER_AGENT } from './proxy';
 import { connectedAccountsOfPlugin, type StoredCredential } from './vault';
+import { settleInPool } from '@/lib/settle-in-pool';
 
 /** How long one revoke may take. */
 export const REVOKE_REQUEST_MS = 5_000;
@@ -88,21 +89,17 @@ export async function revokeConnectedAccounts(
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
   let revoked = 0;
-  let next = 0;
-  const worker = async () => {
-    while (next < work.length && !deadline.aborted) {
-      const { url, init, trusted } = work[next++];
-      try {
-        const res = await send(url, { ...init, signal: AbortSignal.any([deadline, AbortSignal.timeout(opts.requestMs ?? REVOKE_REQUEST_MS)]) }, trusted);
-        await res.body?.cancel().catch(() => {});
-        // 401/404: the secret was revoked already (or the user deleted it on the service).
-        if (res.ok || res.status === 401 || res.status === 404) revoked++;
-      } catch {
-        // Unreachable or too slow: that one stays valid on its server.
-      }
+  await settleInPool(work, REVOKE_CONCURRENCY, async ({ url, init, trusted }) => {
+    if (deadline.aborted) return;
+    try {
+      const res = await send(url, { ...init, signal: AbortSignal.any([deadline, AbortSignal.timeout(opts.requestMs ?? REVOKE_REQUEST_MS)]) }, trusted);
+      await res.body?.cancel().catch(() => {});
+      // 401/404: the secret was revoked already (or the user deleted it on the service).
+      if (res.ok || res.status === 401 || res.status === 404) revoked++;
+    } catch {
+      // Unreachable or too slow: that one stays valid on its server.
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(REVOKE_CONCURRENCY, work.length) }, worker));
+  });
   const outcome = { attempted: work.length, revoked };
   if (work.length > 0) logger.info('Revoked connected accounts of a removed plugin on their servers', { plugin: pluginId, ...outcome });
   return outcome;

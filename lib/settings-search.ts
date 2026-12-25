@@ -2,6 +2,8 @@
 // renders, extra keywords per tab, and the walker that turns those subtrees
 // into clickable sub-results. Kept free of React so it can be unit-tested.
 
+import { getByPath } from '@/lib/get-by-path';
+
 export type SettingsSearchTab =
   | 'account'
   | 'general'
@@ -667,16 +669,4 @@ export function matchesSubResult(result: SubResult, query: string): boolean {
     return matchesAllWords(`${result.label} ${result.keywords ?? ''}`, only);
   }
   return matchesAllWords(subResultText(result), query);
-}
-
-export function getByPath(obj: unknown, path: string): unknown {
-  let cur: unknown = obj;
-  for (const key of path.split('.')) {
-    if (cur && typeof cur === 'object' && key in (cur as Record<string, unknown>)) {
-      cur = (cur as Record<string, unknown>)[key];
-    } else {
-      return undefined;
-    }
-  }
-  return cur;
 }

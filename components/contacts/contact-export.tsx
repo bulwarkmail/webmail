@@ -8,27 +8,21 @@ import { getContactDisplayName } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
 import { exportFileStem } from "@/lib/export-filename";
+import { createListeners } from "@/lib/listeners";
 
 // On Stalwart 1.0 an export first downloads every photo, which takes a while
 // for a large address book; a second click meanwhile would start it all over.
 let exporting = false;
-const busyListeners = new Set<() => void>();
+const busyListeners = createListeners();
 
 function setExporting(value: boolean): void {
   exporting = value;
-  for (const listener of busyListeners) listener();
-}
-
-function subscribeExporting(listener: () => void): () => void {
-  busyListeners.add(listener);
-  return () => {
-    busyListeners.delete(listener);
-  };
+  busyListeners.notify();
 }
 
 /** Whether a vCard export is running; the export buttons show it and wait. */
 export function useContactExportBusy(): boolean {
-  return useSyncExternalStore(subscribeExporting, () => exporting, () => false);
+  return useSyncExternalStore(busyListeners.subscribe, () => exporting, () => false);
 }
 
 /**

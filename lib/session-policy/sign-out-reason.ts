@@ -3,6 +3,8 @@
  * Kept in sessionStorage: the tab that signed out shows it once.
  */
 
+import { writeStoredJson } from '@/lib/stored-record';
+
 export type SessionEndReason =
   | { kind: 'idle'; minutes: number; draftsUnsaved?: boolean }
   | { kind: 'max'; hours: number; draftsUnsaved?: boolean };
@@ -10,20 +12,12 @@ export type SessionEndReason =
 const KEY = 'session_end_reason';
 
 export function rememberSessionEnd(reason: SessionEndReason): void {
-  try {
-    window.sessionStorage.setItem(KEY, JSON.stringify(reason));
-  } catch {
-    /* storage unavailable */
-  }
+  writeStoredJson(KEY, reason, 'session');
 }
 
 /** Takes a reason back: an account is signed in after all. */
 export function clearSessionEnd(): void {
-  try {
-    window.sessionStorage.removeItem(KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  writeStoredJson(KEY, null, 'session');
 }
 
 /** The reason, once; null when the user wasn't signed out by a session limit. */

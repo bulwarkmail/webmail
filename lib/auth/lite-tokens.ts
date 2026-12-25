@@ -1,5 +1,6 @@
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '@/lib/oauth/pkce';
 import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import {
@@ -9,6 +10,11 @@ import {
   stalwartLoginBody,
   type StalwartLoginOutcome,
 } from '@/lib/auth/stalwart-login-request';
+import { browserStorage } from '@/lib/browser-storage';
+import { readStoredJson } from '@/lib/stored-record';
+import { promisify, transactionDone, deleteDatabase } from '@/lib/idb';
+import { withTimeout } from '@/lib/timeout';
+import { randomHex } from '@/lib/hex';
 
 /**
  * Cookie-free sessions for the static Lite build.
@@ -155,24 +161,6 @@ const BASIC_KEY_PREFIX = 'bulwark-lite:basic:';
  */
 const ACCESS_TOKEN_MIN_REMAINING_SECONDS = 60;
 
-function storage(kind: 'local' | 'session'): Storage | null {
-  try {
-    if (typeof window === 'undefined') return null;
-    return kind === 'local' ? window.localStorage : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-function readJson<T>(store: Storage | null, key: string): T | null {
-  try {
-    const raw = store?.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Whether the value was written. */
 function writeJson(store: Storage | null, key: string, value: unknown): boolean {
   try {
@@ -196,22 +184,22 @@ function remove(store: Storage | null, key: string): void {
 /** The slot's record under `prefix`: localStorage (remembered) first, then sessionStorage (this tab). */
 function findRecord(prefix: string, slot: number): { record: Record<string, unknown>; persistent: boolean } | null {
   for (const persistent of [true, false]) {
-    const record = readJson<unknown>(storage(persistent ? 'local' : 'session'), `${prefix}${slot}`);
+    const record = readStoredJson<unknown>(`${prefix}${slot}`, persistent ? 'local' : 'session');
     if (record && typeof record === 'object') return { record: record as Record<string, unknown>, persistent };
   }
   return null;
 }
 
 function removeRecords(prefix: string, slot: number): void {
-  remove(storage('local'), `${prefix}${slot}`);
-  remove(storage('session'), `${prefix}${slot}`);
+  remove(browserStorage('local'), `${prefix}${slot}`);
+  remove(browserStorage('session'), `${prefix}${slot}`);
 }
 
 /** Slots with a record under `prefix`, in either storage. */
 function slotsWithRecords(prefix: string): number[] {
   const slots = new Set<number>();
   for (const kind of ['local', 'session'] as const) {
-    const store = storage(kind);
+    const store = browserStorage(kind);
     try {
       for (let i = 0; store && i < store.length; i++) {
         const key = store.key(i);
@@ -283,45 +271,15 @@ function canSeal(): boolean {
   }
 }
 
-/** `work`, or a KeyDbUnavailableError once it has taken longer than the key database may. */
-function withinKeyDbTime<T>(work: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new KeyDbUnavailableError('timeout')), KEY_DB_TIMEOUT_MS);
-    work.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
-  });
-}
-
 // One step at a time, so deleting the key never overtakes a seal or an unseal
 // that came first. Every step has a time limit, so none can hold up the rest.
 let keyQueue: Promise<unknown> = Promise.resolve();
 
 function inKeyQueue<T>(work: () => Promise<T>): Promise<T> {
-  const step = () => withinKeyDbTime(Promise.resolve().then(work));
+  const step = () => withTimeout(Promise.resolve().then(work), KEY_DB_TIMEOUT_MS, () => new KeyDbUnavailableError('timeout'));
   const run = keyQueue.then(step, step);
   keyQueue = run.catch(() => undefined);
   return run;
-}
-
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-/** Resolves when a write is on disk; rejects when the transaction aborts (a quota error among others). */
-function transactionDone(tx: IDBTransaction): Promise<void> {
-  const done = new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error ?? new DOMException('The transaction was aborted', 'AbortError'));
-    tx.onerror = () => reject(tx.error ?? new DOMException('The transaction failed', 'UnknownError'));
-  });
-  // Whoever waits on a request of the transaction hears of the failure first.
-  done.catch(() => undefined);
-  return done;
 }
 
 async function withKeyDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
@@ -332,7 +290,7 @@ async function withKeyDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
       if (!open.result.objectStoreNames.contains(KEY_STORE)) open.result.createObjectStore(KEY_STORE);
     };
     // Blocked by another tab: the open waits, within the step's time limit.
-    db = await requestResult(open);
+    db = await promisify(open);
   } catch (error) {
     throw new KeyDbUnavailableError(error);
   }
@@ -350,16 +308,16 @@ async function withKeyDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
 /** The sealing key, made on first use when `create`. Not extractable: script can use it here, but not copy it out. */
 function tokenKey(create: boolean): Promise<CryptoKey | null> {
   return withKeyDb(async (db) => {
-    const found = await requestResult(db.transaction(KEY_STORE, 'readonly').objectStore(KEY_STORE).get(TOKEN_KEY_ID)) as CryptoKey | undefined;
+    const found = await promisify(db.transaction(KEY_STORE, 'readonly').objectStore(KEY_STORE).get(TOKEN_KEY_ID)) as CryptoKey | undefined;
     if (found || !create) return found ?? null;
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const tx = db.transaction(KEY_STORE, 'readwrite');
     const done = transactionDone(tx);
     const store = tx.objectStore(KEY_STORE);
     // Another tab may have made one meanwhile: keep theirs.
-    const raced = await requestResult(store.get(TOKEN_KEY_ID)) as CryptoKey | undefined;
+    const raced = await promisify(store.get(TOKEN_KEY_ID)) as CryptoKey | undefined;
     if (raced) return raced;
-    await requestResult(store.put(key, TOKEN_KEY_ID));
+    await promisify(store.put(key, TOKEN_KEY_ID));
     // Only a key that is on disk may seal what a later page load has to open.
     await done;
     return key;
@@ -369,19 +327,6 @@ function tokenKey(create: boolean): Promise<CryptoKey | null> {
 /** Counts a failure of the key database for the rest of this page. */
 function noteKeyDbFailure(error: unknown): void {
   if (error instanceof Error && error.name === 'KeyDbUnavailableError') keyDbUnavailable = true;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let text = '';
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text);
-}
-
-function fromBase64(text: string): Uint8Array<ArrayBuffer> {
-  const raw = atob(text);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
 }
 
 /** `text` sealed with the key (IV first), or null when this browser can't seal. */
@@ -395,7 +340,7 @@ function seal(text: string): Promise<string | null> {
     const out = new Uint8Array(iv.length + data.length);
     out.set(iv);
     out.set(data, iv.length);
-    return toBase64(out);
+    return bytesToBase64(out);
   }).catch((error: unknown) => {
     noteKeyDbFailure(error);
     return null;
@@ -412,7 +357,7 @@ function unseal(sealed: string): Promise<string | null> {
     const key = await tokenKey(false);
     if (!key) return null;
     try {
-      const bytes = fromBase64(sealed);
+      const bytes = base64ToBytes(sealed);
       return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
     } catch {
       return null;
@@ -432,29 +377,10 @@ function forgetKeyIfUnused(): void {
   if (!canSeal()) return;
   void inKeyQueue(async () => {
     if ([REFRESH_KEY_PREFIX, ACCESS_KEY_PREFIX, BASIC_KEY_PREFIX].some((prefix) => slotsWithRecords(prefix).length > 0)) return;
-    await new Promise<void>((resolve) => {
-      try {
-        const request = indexedDB.deleteDatabase(KEY_DB_NAME);
-        request.onsuccess = () => resolve();
-        request.onerror = () => resolve();
-        request.onblocked = () => resolve();
-      } catch {
-        resolve();
-      }
-    });
+    await deleteDatabase(KEY_DB_NAME);
   }).catch(() => {
     // Not answered in time: the key stays until the next sign-out tries again.
   });
-}
-
-function newRecordId(): string {
-  const bytes = new Uint8Array(12);
-  try {
-    crypto.getRandomValues(bytes);
-  } catch {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -473,8 +399,9 @@ function storeSealed<T>(
   persistent: boolean,
 ): Promise<void> {
   const key = `${prefix}${slot}`;
-  const store = storage(persistent ? 'local' : 'session');
-  const id = newRecordId();
+  const kind = persistent ? 'local' : 'session';
+  const store = browserStorage(kind);
+  const id = randomHex(12);
   removeRecords(prefix, slot);
   if (!canSeal() || !writeJson(store, key, { ...fields, id, sealed: null })) {
     held.set(slot, { id, value, persistent, pageOnly: true });
@@ -482,7 +409,7 @@ function storeSealed<T>(
   }
   held.set(slot, { id, value, persistent });
   return seal(secret).then((sealed) => {
-    const current = readJson<Record<string, unknown>>(store, key);
+    const current = readStoredJson<Record<string, unknown>>(key, kind);
     if (current?.id !== id) return;
     if (sealed && writeJson(store, key, { ...current, sealed })) return;
     remove(store, key);
@@ -633,7 +560,7 @@ export function nameLiteRefreshToken(slot: number, username: string): void {
   }
   const { record, persistent } = found;
   if (!isSealedRecord(record)) return;
-  if (record.username !== username) writeJson(storage(persistent ? 'local' : 'session'), `${REFRESH_KEY_PREFIX}${slot}`, { ...record, username });
+  if (record.username !== username) writeJson(browserStorage(persistent ? 'local' : 'session'), `${REFRESH_KEY_PREFIX}${slot}`, { ...record, username });
   if (holds(held, record)) held.value = { ...held.value, username };
 }
 
@@ -719,24 +646,24 @@ function hasPlainCredential(entry: Partial<StoredBasicSession>): entry is Stored
  * are stored; a sign-out meanwhile leaves nothing behind.
  */
 export async function saveLiteBasicSession(slot: number, entry: StoredBasicSession): Promise<void> {
-  const store = storage('session');
+  const store = browserStorage('session');
   const key = `${BASIC_KEY_PREFIX}${slot}`;
   const { password, token, ...rest } = entry;
   const fields = { ...rest, serverUrl: withoutTrailingSlashes(entry.serverUrl) };
   const plain = { ...fields, ...(token !== undefined ? { token } : { password }) };
-  const id = newRecordId();
+  const id = randomHex(12);
   if (!canSeal() || !writeJson(store, key, { ...fields, id, sealed: null })) {
     writeJson(store, key, plain);
     return;
   }
   const sealed = await seal(JSON.stringify(token !== undefined ? { token } : { password }));
-  if (readJson<Partial<SealedRecord>>(store, key)?.id !== id) return;
+  if (readStoredJson<Partial<SealedRecord>>(key, 'session')?.id !== id) return;
   // Without a seal the tab keeps it plain: the next reload has nothing else to sign in with.
   writeJson(store, key, sealed ? { ...fields, id, sealed } : plain);
 }
 
 export async function readLiteBasicSession(slot: number): Promise<StoredBasicSession | null> {
-  const stored = () => readJson<Partial<StoredBasicSession> & Partial<SealedRecord>>(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
+  const stored = () => readStoredJson<Partial<StoredBasicSession> & Partial<SealedRecord>>(`${BASIC_KEY_PREFIX}${slot}`, 'session');
   let entry = stored();
   // Still being sealed: a little while, as for the tokens.
   for (let attempt = 0; entry?.id && entry.sealed === null && attempt < SEAL_WAIT_ATTEMPTS; attempt++) {
@@ -758,7 +685,7 @@ export async function readLiteBasicSession(slot: number): Promise<StoredBasicSes
 }
 
 export function clearLiteBasicSession(slot: number): void {
-  remove(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
+  remove(browserStorage('session'), `${BASIC_KEY_PREFIX}${slot}`);
 }
 
 export function clearLiteSlot(slot: number): void {
@@ -896,7 +823,7 @@ export async function revokeAllLiteSessions(revoke = true): Promise<void> {
 
 export function clearAllLiteSessions(): void {
   for (const kind of ['local', 'session'] as const) {
-    const store = storage(kind);
+    const store = browserStorage(kind);
     if (!store) continue;
     const keys: string[] = [];
     try {

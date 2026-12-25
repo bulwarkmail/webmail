@@ -14,15 +14,9 @@ import { archiveIdentity, decryptArchive, type ArchiveOwner } from '@/lib/accoun
 import { fetchArchive, restoreArchive } from '@/lib/account-archive-client';
 import { toUnicodeEmail } from '@/lib/idn';
 import { archiveErrorText, restoreSummary } from '@/components/settings/account-archive-settings';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 
 const promptKey = (owner: ArchiveOwner) => `account-archive-prompt:${archiveIdentity(owner)}`;
-
-function wasOffered(owner: ArchiveOwner): boolean {
-  try { return localStorage.getItem(promptKey(owner)) !== null; } catch { return false; }
-}
-function markOffered(owner: ArchiveOwner) {
-  try { localStorage.setItem(promptKey(owner), 'offered'); } catch { /* storage unavailable */ }
-}
 
 /**
  * On a browser that knows only the account just signed in to, offers once to
@@ -43,7 +37,7 @@ export function AccountArchiveRestorePrompt() {
     // another account instead hides it (the check before rendering).
     if (!enabled || !signedIn || !onlyAccount || !username || !serverUrl) return;
     const candidate = { username, serverUrl };
-    if (wasOffered(candidate)) return;
+    if (hasStoredFlag(promptKey(candidate))) return;
     let cancelled = false;
     fetchArchive(candidate)
       .then(envelope => { if (!cancelled && envelope) setOwner(candidate); })
@@ -52,7 +46,7 @@ export function AccountArchiveRestorePrompt() {
   }, [enabled, signedIn, onlyAccount, username, serverUrl]);
 
   const close = useCallback(() => {
-    if (owner) markOffered(owner);
+    if (owner) storeFlag(promptKey(owner), true);
     setOwner(null);
   }, [owner]);
 

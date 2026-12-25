@@ -11,6 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { useId } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ModalWindow } from "@/components/ui/dialog-surface";
+import { hostOrText } from "@/lib/http-url";
 
 type ProtocolAccountPickerProps = {
   accounts: AccountEntry[];
@@ -22,14 +23,6 @@ type ProtocolAccountPickerProps = {
   | { kind: "mailto"; operation?: ParsedMailto }
   | { kind: "webcal"; operation?: ParsedWebcal }
 );
-
-function getHost(value: string): string {
-  try {
-    return new URL(value).hostname;
-  } catch {
-    return value;
-  }
-}
 
 export function ProtocolAccountPicker({
   kind,
@@ -50,7 +43,7 @@ export function ProtocolAccountPicker({
         ]
       : [
           { label: t("detail_calendar"), value: operation.suggestedName },
-          { label: t("detail_source"), value: getHost(operation.subscriptionUrl) },
+          { label: t("detail_source"), value: hostOrText(operation.subscriptionUrl) },
         ]
     : [];
 
@@ -151,7 +144,7 @@ export function ProtocolAccountPicker({
                       )}
                     </div>
                     {text.subtitle && <p className="truncate text-xs text-muted-foreground">{text.subtitle}</p>}
-                    <p className="truncate text-3xs text-muted-foreground">{getHost(account.serverUrl)}</p>
+                    <p className="truncate text-3xs text-muted-foreground">{hostOrText(account.serverUrl)}</p>
                   </div>
                 </button>
               );

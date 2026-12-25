@@ -26,6 +26,7 @@ import { replacedKey, type DraftGhost, type PendingDraft } from './calls';
 import { blobPartsOf, heldBlobsOf, withUploadedBlobs, type CreatePart } from './local-email';
 import type { DraftError, DraftVersion } from './pending';
 import { errorMessage } from '@/lib/error-message';
+import { stripMessageIdBrackets } from '@/lib/email-threading';
 
 export interface FoundCopy {
   id: string;
@@ -68,10 +69,6 @@ const CLOSE_TO_ATTEMPT_MS = 15 * 60 * 1000;
 /** A server's size counts headers and encoding, which only add to what the store counted: base64 about a third. */
 const SIZE_SLACK_BYTES = 64 * 1024;
 
-function bare(id: string): string {
-  return id.trim().replace(/^<|>$/g, '');
-}
-
 function isOutage(error: unknown, io: DraftFlushIo): boolean {
   if (error instanceof JmapMethodError) return RETRY_LATER.has(error.type);
   return !io.isRefusal(error);
@@ -104,7 +101,7 @@ async function copiesInDrafts(io: DraftFlushIo, jmap: string, since: number): Pr
   await readRecent(io, jmap, filter, ['id', 'messageId', 'mailboxIds', 'keywords', 'receivedAt', 'subject', 'size'], (list) => {
     for (const email of list as CopyFound[]) {
       for (const messageId of email.messageId ?? []) {
-        const key = bare(messageId);
+        const key = stripMessageIdBrackets(messageId);
         byMessageId.set(key, [...(byMessageId.get(key) ?? []), email]);
       }
     }
@@ -124,7 +121,7 @@ function isThatVersion(copy: CopyFound, drafts: string | null, version: DraftVer
 }
 
 function versionCopies(copies: Copies, version: DraftVersion): FoundCopy[] {
-  return (copies.byMessageId.get(bare(version.messageId)) ?? [])
+  return (copies.byMessageId.get(stripMessageIdBrackets(version.messageId)) ?? [])
     .filter((copy) => isThatVersion(copy, copies.drafts, version))
     .map((copy) => ({ id: copy.id, base: { keywords: copy.keywords ?? {}, mailboxIds: copy.mailboxIds ?? {} } }));
 }

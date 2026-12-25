@@ -5,7 +5,7 @@
  * public/sw.js (appBadgeFromPush) swap that share for the login's Inbox
  * unread count now, and badge the icon with the new total.
  */
-import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
+import { putPushState } from '@/lib/push-preferences';
 
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 
@@ -55,17 +55,6 @@ export function appBadgeWorkerKey(origin: string): string {
   return `${origin}${BASE_PATH}/__push-state/app-badge`;
 }
 
-export async function writeAppBadgeWorkerState(state: AppBadgeWorkerState): Promise<void> {
-  if (typeof window === 'undefined') return;
-  try {
-    // A frame sandboxed without allow-same-origin throws on any read of `caches`.
-    if (typeof caches === 'undefined') return;
-    const cache = await caches.open(PUSH_STATE_CACHE);
-    await cache.put(
-      appBadgeWorkerKey(window.location.origin),
-      new Response(JSON.stringify(state), { headers: { 'Content-Type': 'application/json' } }),
-    );
-  } catch {
-    // Without the store the worker leaves the icon as the page last set it.
-  }
+export function writeAppBadgeWorkerState(state: AppBadgeWorkerState): Promise<void> {
+  return putPushState(appBadgeWorkerKey, state);
 }

@@ -6,7 +6,6 @@ import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { positionsByAccount, fetchUnifiedEmails, fetchCrossViewEmails, resolveJmapTarget, unifiedEmptyTargets, type UnifiedAccountClient } from "@/lib/unified-mailbox";
-import { useAuthStore } from "@/stores/auth-store";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -14,6 +13,7 @@ import { projectUnifiedCounts } from "@/stores/email/unified-projection";
 import { loginClient } from "@/stores/email/routing";
 import { unifiedTeamFilterFor } from "@/stores/email/folder-list";
 import { errorMessage } from "@/lib/error-message";
+import { applyMailboxCounterUpdate } from "../counters";
 
 /**
  * The Trash (or Junk) folders an unified empty clears: the user's own
@@ -34,30 +34,10 @@ async function allowedEmptyTargets(accounts: UnifiedAccountClient[], role: Unifi
   return targets;
 }
 
-/**
- * An emptied folder's counters at zero, under the login the folder is in,
- * routed when written: the active login's folders live in `mailboxes`, every
- * other's in `accountMailboxes[clientAccountId]` (as liveListForAccount and
- * applyMailboxCounterUpdate route), so after an account switch that login's
- * list is one of `accountMailboxes`. A login with no published list keeps
- * having none.
- */
+/** An emptied folder's counters at zero, in the list of the login the folder is in. */
 function zeroedFolderPatch(state: EmailStore, clientAccountId: string, mailboxId: string): Partial<EmailStore> {
-  const zeroed = (mb: Mailbox) =>
-    mb.id === mailboxId
-      ? { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 }
-      : mb;
-  if (clientAccountId === useAuthStore.getState().activeAccountId) {
-    return { mailboxes: state.mailboxes.map(zeroed) };
-  }
-  const list = state.accountMailboxes[clientAccountId];
-  if (!list) return {};
-  return {
-    accountMailboxes: {
-      ...state.accountMailboxes,
-      [clientAccountId]: list.map(zeroed),
-    },
-  };
+  return applyMailboxCounterUpdate(state, { sourceClientAccountId: clientAccountId }, (mb) =>
+    mb.id === mailboxId ? { ...mb, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0 } : mb);
 }
 
 /** The open unified list without the deleted rows (`isGone`), `total` fewer in all. */

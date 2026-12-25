@@ -1,4 +1,5 @@
-import { headerValue } from '@/lib/message-priority';
+import { firstHeaderValue, type HeaderRecord } from '@/lib/header-value';
+
 
 /**
  * Whether a plain-text draft ends with the composer's own signature, kept in
@@ -16,9 +17,8 @@ export function draftSignatureProperty(atEnd: boolean | undefined): Record<strin
 }
 
 /** What a re-opened draft says: true for `end`, false for `none`, undefined when it says nothing. */
-export function draftSignatureAtEnd(headers: Record<string, string | string[]> | null | undefined): boolean | undefined {
-  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) return undefined;
-  const value = headerValue(headers, DRAFT_SIGNATURE_HEADER)?.toLowerCase();
+export function draftSignatureAtEnd(headers: HeaderRecord): boolean | undefined {
+  const value = firstHeaderValue(headers, DRAFT_SIGNATURE_HEADER)?.trim().toLowerCase();
   if (value === 'end') return true;
   if (value === 'none') return false;
   return undefined;

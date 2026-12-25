@@ -49,9 +49,13 @@ import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
+import { loadOnce } from '@/lib/load-once';
+import { whenIdle } from '@/lib/when-idle';
 import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
+import { waitUntil } from '@/lib/wait-until';
+import { removeKeys } from '@/lib/browser-storage';
 
 type SetPluginStore = (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void;
 
@@ -190,43 +194,37 @@ type PluginRuntime = typeof PluginRuntimeModule;
 
 /** Loaded with the first plugin to start; null until then, when no plugin runs. */
 let runtime: PluginRuntime | null = null;
-let runtimeLoading: Promise<PluginRuntime> | null = null;
 
 /**
  * The plugin loader and the sandbox bridge, as one chunk. Most people run no
  * plugin, and they were a few hundred kilobytes of the first page load.
  */
-function pluginRuntime(): Promise<PluginRuntime> {
-  runtimeLoading ??= import('@/lib/plugin-runtime').then((loaded) => {
-    loaded.setPluginStoreAccessor({
-      setPluginStatus: (...args) => usePluginStore.getState().setPluginStatus(...args),
-      markAutoDisabled: (id) => usePluginStore.setState(state => ({
-        plugins: state.plugins.map(p => (p.id === id
-          // enabled: false is persisted, so a reload doesn't start the
-          // failing plugin again behind the user's back.
-          // chosen: the admin's default must not start it again either.
-          ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false }
-          : p)),
-      })),
-    });
-    loaded.setupAutoDisable();
-    // The administrator removes a plugin while this page is open: on the next
-    // policy refresh the server says so, and the plugin gets its onUninstall
-    // before it goes, as on a removal the next start would find.
-    loaded.watchServerRemovals?.(
-      runningServerPluginIds,
-      (ids) => { void removeGoneServerPlugins(ids, runningServerPluginIds()); },
-      stopServerPlugins,
-    );
-    loaded.setSandboxLocale(getEffectiveLocale());
-    runtime = loaded;
-    return loaded;
-  }, (error) => {
-    runtimeLoading = null;
-    throw error;
+const pluginRuntime = loadOnce(async (): Promise<PluginRuntime> => {
+  const loaded = await import('@/lib/plugin-runtime');
+  loaded.setPluginStoreAccessor({
+    setPluginStatus: (...args) => usePluginStore.getState().setPluginStatus(...args),
+    markAutoDisabled: (id) => usePluginStore.setState(state => ({
+      plugins: state.plugins.map(p => (p.id === id
+        // enabled: false is persisted, so a reload doesn't start the
+        // failing plugin again behind the user's back.
+        // chosen: the admin's default must not start it again either.
+        ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false }
+        : p)),
+    })),
   });
-  return runtimeLoading;
-}
+  loaded.setupAutoDisable();
+  // The administrator removes a plugin while this page is open: on the next
+  // policy refresh the server says so, and the plugin gets its onUninstall
+  // before it goes, as on a removal the next start would find.
+  loaded.watchServerRemovals?.(
+    runningServerPluginIds,
+    (ids) => { void removeGoneServerPlugins(ids, runningServerPluginIds()); },
+    stopServerPlugins,
+  );
+  loaded.setSandboxLocale(getEffectiveLocale());
+  runtime = loaded;
+  return loaded;
+});
 
 /** How long plugins needed only around a message wait for an idle moment after the others started. */
 export const ON_DEMAND_IDLE_TIMEOUT_MS = 3000;
@@ -251,9 +249,7 @@ function whenNeeded(): Promise<void> {
       if (useEmailStore.getState().selectedEmail) return go();
       unsubscribe = useEmailStore.subscribe((s) => { if (s.selectedEmail) go(); });
     }).catch(() => {});
-    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(go, { timeout: ON_DEMAND_IDLE_TIMEOUT_MS });
-    else setTimeout(go, ON_DEMAND_IDLE_TIMEOUT_MS);
+    whenIdle(go, { timeout: ON_DEMAND_IDLE_TIMEOUT_MS, otherwise: ON_DEMAND_IDLE_TIMEOUT_MS });
   });
 }
 
@@ -746,15 +742,7 @@ function removePluginData(id: string): void {
   // those of every login in this browser go.
   cancelConnectFor(id);
   void forgetCredentialsOfAllAccounts(id);
-  if (typeof window !== 'undefined') {
-    const prefix = `plugin:${id}:`;
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(prefix)) keysToRemove.push(key);
-    }
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-  }
+  removeKeys((key) => key.startsWith(`plugin:${id}:`));
 }
 
 /**
@@ -1624,7 +1612,7 @@ export async function refreshPendingApprovals(): Promise<void> {
     }));
     if (status !== 'approved') continue;
     const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
-      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/settings-search'),
+      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/get-by-path'),
     ]);
     const messages = await messagesFor(getEffectiveLocale());
     const say = (key: string) => {
@@ -1674,17 +1662,8 @@ if (!IS_LITE) {
  * their hooks are registered), or after `timeoutMs`: whatever waits for
  * them never waits for ever, also where plugins are off.
  */
-export function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
-  if (usePluginStore.getState().initialized) return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      off();
-      resolve();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    const off = usePluginStore.subscribe((state) => { if (state.initialized) done(); });
-  });
+export async function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
+  await waitUntil(usePluginStore.subscribe, () => usePluginStore.getState().initialized, timeoutMs);
 }
 
 // The list for code that shouldn't import this store (lib/plugin-sandbox/known-plugins.ts).

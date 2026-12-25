@@ -11,7 +11,7 @@ import { type EmailRestoreBatch, type BatchActionTarget } from '@/stores/email/t
 import { useSettingsStore } from '@/stores/settings-store';
 import { isArchiveActionEnabled } from '../../archive-gate';
 import { recordUndo, runUndo } from '../../undo-history';
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
+import { KEYWORD_PREFIX, tagKeywords } from '../../thread-utils';
 import { WRITE_RATES } from '../api-method';
 import { readId, readObject, readString, sessionClient, withinRate } from '../host-api-input';
 import { MAX_PLUGIN_MOVES_PER_MINUTE } from '../host-api-mail';
@@ -45,12 +45,12 @@ function readIds(value: unknown, method: string): string[] {
   return [...new Set(value.map((id, i) => readId(id, method, `emailIds[${i}]`)))];
 }
 
-const hasTag = (email: Email, tagId: string) => !!(email.keywords?.[KEYWORD_PREFIX + tagId] || email.keywords?.[KEYWORD_PREFIX_LEGACY + tagId]);
+const hasTag = (email: Email, tagId: string) => tagKeywords(tagId).some((key) => email.keywords?.[key]);
 
 function withTag(email: Email, tagId: string, on: boolean): Email {
   const keywords = { ...email.keywords };
   if (on) keywords[KEYWORD_PREFIX + tagId] = true;
-  else { delete keywords[KEYWORD_PREFIX + tagId]; delete keywords[KEYWORD_PREFIX_LEGACY + tagId]; }
+  else for (const key of tagKeywords(tagId)) delete keywords[key];
   return { ...email, keywords };
 }
 

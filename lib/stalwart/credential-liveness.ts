@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { isBasicAuthHeader } from '@/lib/auth/password-sign-in';
@@ -8,6 +9,7 @@ import { sessionRedirectAllowed } from '@/lib/stalwart/jmap-api';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { acquireStoredCredential, isStoredCredentialRefused, storedCredentialRefusedLately, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * What the mail server says about a stored credential right now. `refused`
@@ -72,11 +74,7 @@ interface LivenessState {
 // On globalThis: one copy per process, not one per bundle.
 const STATE_KEY = Symbol.for('bulwark.credentialLiveness');
 
-function state(): LivenessState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: LivenessState };
-  g[STATE_KEY] ??= { checks: new Map(), pending: new Map() };
-  return g[STATE_KEY];
-}
+const state = () => processState<LivenessState>(STATE_KEY, () => ({ checks: new Map(), pending: new Map() }));
 
 const checkKey = (serverUrl: string, authHeader: string) =>
   createHash('sha256').update(`${withoutTrailingSlashes(serverUrl)}\n${authHeader}`).digest('base64url');
@@ -84,17 +82,12 @@ const checkKey = (serverUrl: string, authHeader: string) =>
 function remember(key: string, answer: CredentialLiveness, now: number, ttlMs: number): void {
   const { checks } = state();
   const refusedSince = checks.get(key)?.refusedSince;
-  checks.delete(key);
-  if (checks.size >= MAX_TRACKED) {
-    const oldest = checks.keys().next().value;
-    if (oldest !== undefined) checks.delete(oldest);
-  }
-  checks.set(key, {
+  setBounded(checks, key, {
     answer,
     until: now + ttlMs,
     ...(answer === 'refused' ? { refusedSince: refusedSince ?? now }
       : answer === 'unreachable' && refusedSince !== undefined ? { refusedSince } : {}),
-  });
+  }, MAX_TRACKED);
 }
 
 /** When a token says it ends: a JWT's `exp`, read without checking (it only shortens a wait). */

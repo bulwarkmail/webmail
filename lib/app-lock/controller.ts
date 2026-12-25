@@ -28,6 +28,7 @@ import { closePopoutWindow, isPopoutWindow } from '@/lib/popout/window-role';
 import { configureStoreKeys, getStore } from '@/lib/store/client/api';
 import { forgetAccountKey, listAccountRecords, rewrapAccountKey, StoreKeyLayerMissingError, type AccountRecord, type WrapLayer } from '@/lib/store/client/keys';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
+import { takeNotice } from '@/lib/stored-record';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { OWNER_LOCK } from '@/lib/store/worker/protocol';
 import type { ComposerDraftData } from '@/components/email/email-composer';
@@ -79,6 +80,7 @@ import {
 } from './vault';
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
+import { createListeners } from '@/lib/listeners';
 
 export type AppLockPhase =
   /** Off, or on and unlocked. */
@@ -111,7 +113,7 @@ const DOCUMENT_UNCONFIRMED_KEY = 'bulwark-app-lock-document-unconfirmed';
 
 let booted = false;
 let phase: AppLockPhase = 'open';
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 let hold: { promise: Promise<void>; release: () => void } | null = null;
 
 /** Only ever in this tab's memory. Can't be read back out. */
@@ -132,19 +134,14 @@ const desktopControls = shellControls;
 function setPhase(next: AppLockPhase): void {
   if (phase === next) return;
   phase = next;
-  for (const listener of [...listeners]) listener();
+  listeners.notify();
 }
 
 export function getAppLockPhase(): AppLockPhase {
   return phase;
 }
 
-export function subscribeAppLockPhase(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeAppLockPhase = listeners.subscribe;
 
 function newHold(): { promise: Promise<void>; release: () => void } {
   let release = () => {};
@@ -1350,16 +1347,6 @@ export async function forgetEverything(): Promise<boolean> {
   // This tab stays behind its lock screen until the new page: nothing of the app starts here.
   leaveForLogin();
   return true;
-}
-
-function takeNotice(key: string): boolean {
-  try {
-    if (sessionStorage.getItem(key) === null) return false;
-    sessionStorage.removeItem(key);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** A saved draft's notice, once, after the lock that saved it. */

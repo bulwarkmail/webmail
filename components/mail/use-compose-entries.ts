@@ -42,6 +42,7 @@ import { formatMailto } from "@/lib/protocol-handlers/mailto";
 import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { savedEmailFilenameOptions } from "@/hooks/use-message-file-actions";
 
 
 type ReplyMode = 'reply' | 'replyAll' | 'forward';
@@ -772,20 +773,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // in email-viewer.tsx), so the two actions produce consistent filenames
     // for the same message rather than the synthetic attachment silently
     // ignoring the user's configured naming template.
-    const {
-      emailDownloadTemplate,
-      filenameSpaceReplacement,
-      filenameLowercase,
-      filenameStripDiacritics,
-      filenameCollapseSeparators,
-    } = useSettingsStore.getState();
-    const payload = buildForwardAsAttachmentPayload(email, t('email_composer.prefix.forward'), {
-      template: emailDownloadTemplate,
-      spaceReplacement: filenameSpaceReplacement,
-      lowercase: filenameLowercase,
-      stripDiacritics: filenameStripDiacritics,
-      collapseSeparators: filenameCollapseSeparators,
-    });
+    const payload = buildForwardAsAttachmentPayload(email, t('email_composer.prefix.forward'), savedEmailFilenameOptions());
     if (!payload) return;
 
     const ok = await emailHooks.onBeforeForward.intercept({
@@ -833,14 +821,6 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     if (selected.length < 2) return; // menu only offers this for >1; guards future wiring
     await closeOpenComposer();
 
-    const {
-      emailDownloadTemplate,
-      filenameSpaceReplacement,
-      filenameLowercase,
-      filenameStripDiacritics,
-      filenameCollapseSeparators,
-    } = useSettingsStore.getState();
-
     const transformed: Email[] = [];
     for (const e of selected) {
       transformed.push(await emailHooks.onBeforeComposeOpenToForwardAsAttachment.transform(e));
@@ -849,13 +829,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       transformed,
       t('email_composer.prefix.forward'),
       (count) => t('email_composer.forward_batch_count', { count }),
-      {
-        template: emailDownloadTemplate,
-        spaceReplacement: filenameSpaceReplacement,
-        lowercase: filenameLowercase,
-        stripDiacritics: filenameStripDiacritics,
-        collapseSeparators: filenameCollapseSeparators,
-      },
+      savedEmailFilenameOptions(),
     );
     if (!payload) return; // nothing attachable - same silent no-op as the single flow
 

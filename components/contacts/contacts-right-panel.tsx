@@ -4,7 +4,7 @@ import { ContactSelectionView, contactAsPerson } from "@/components/contacts/con
 import { directoryKey } from "@/components/contacts/directory-browser";
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
 import { membersOfGroup } from "@/lib/contacts/merge";
-import { profileKey } from "@/lib/contacts/employee-directory";
+import { comparableAddress } from "@/lib/rfc5322-mailbox";
 import { requestPrint } from "@/stores/print-store";
 import { PluginActions } from "@/components/plugins/plugin-actions";
 import { ContactForm } from "@/components/contacts/contact-form";
@@ -124,7 +124,7 @@ export function ContactsRightPanel({
       <DirectoryEntryDetail
         entry={selectedPrincipal ?? null}
         profile={selectedPrincipal && (!selectedPrincipal.type || selectedPrincipal.type === "individual")
-          ? profiles.get(profileKey(selectedPrincipal.email)) : undefined}
+          ? profiles.get(comparableAddress(selectedPrincipal.email)) : undefined}
         onBrowseDepartment={key => {
           setDepartment(key);
           setDirectorySelection(new Set());

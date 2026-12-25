@@ -3,10 +3,12 @@
 // plugins again. A leaf module: the buses import it, and the surfaces read it,
 // without the two importing each other.
 
+import { createListeners } from '../listeners';
+
 export type SurfaceSignal = 'reader-notices' | 'detail-rows';
 
 const versions: Record<SurfaceSignal, number> = { 'reader-notices': 0, 'detail-rows': 0 };
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 export function surfaceSignalVersion(signal: SurfaceSignal): number {
   return versions[signal];
@@ -15,12 +17,7 @@ export function surfaceSignalVersion(signal: SurfaceSignal): number {
 /** A handler of the surface's hook came or went (or a plugin started giving data). */
 export function bumpSurfaceSignal(signal: SurfaceSignal): void {
   versions[signal] += 1;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
-export function subscribeSurfaceSignals(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeSurfaceSignals = listeners.subscribe;

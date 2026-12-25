@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { avatarInitials } from "@/components/ui/avatar";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/cn";
+import { readText, writeText } from "@/lib/browser-storage";
 
 const ROUND_MS = 30_000;
 const LIVES = 3;
@@ -127,20 +128,8 @@ function comboFor(streak: number): number {
 }
 
 function readBest(): number {
-  try {
-    const value = Number(localStorage.getItem(BEST_KEY));
-    return Number.isFinite(value) && value > 0 ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function writeBest(score: number) {
-  try {
-    localStorage.setItem(BEST_KEY, String(score));
-  } catch {
-    /* private mode: the best score just isn't kept */
-  }
+  const value = Number(readText(BEST_KEY));
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 function freshGame() {
@@ -268,7 +257,7 @@ export function SpamSiegeGame({ onClose }: { onClose: () => void }) {
     cancelAnimationFrame(rafRef.current);
     const previous = readBest();
     const newBest = g.score > previous;
-    if (newBest) writeBest(g.score);
+    if (newBest) writeText(BEST_KEY, String(g.score));
     setBest(Math.max(previous, g.score));
     setMails([]);
     setResult({

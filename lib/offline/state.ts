@@ -6,6 +6,7 @@
  * turns it on here.
  */
 
+import { isString, readStoredList, writeStoredJson, readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 import { create } from 'zustand';
 import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
@@ -107,33 +108,10 @@ interface OfflineState {
   lastSyncedAt: Record<string, number>;
 }
 
-function readEnabled(): string[] {
-  try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(OFFLINE_ACCOUNTS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+const readEnabled = () => readStoredList(OFFLINE_ACCOUNTS_KEY, isString);
 
 function readRecord<T>(key: string): Record<string, T> {
-  try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, T> : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeRecord(key: string, value: Record<string, unknown>): void {
-  try {
-    if (Object.keys(value).length > 0) localStorage.setItem(key, JSON.stringify(value));
-    else localStorage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
+  return readStoredRecord(key, (value) => value as T);
 }
 
 export const useOfflineStore = create<OfflineState>()(() => ({
@@ -165,7 +143,7 @@ export const useOfflineStore = create<OfflineState>()(() => ({
 export function writeChoice(account: string, patch: UserChoice): void {
   const choices = { ...useOfflineStore.getState().choices, [account]: { ...useOfflineStore.getState().choices[account], ...patch } };
   useOfflineStore.setState({ choices });
-  writeRecord(OFFLINE_SCOPE_KEY, choices);
+  writeStoredRecord(OFFLINE_SCOPE_KEY, choices);
 }
 
 export function forgetAccountState(account: string): void {
@@ -176,8 +154,8 @@ export function forgetAccountState(account: string): void {
     lastSyncedAt: without(lastSyncedAt), rekey: without(rekey), storeLost: storeLost.filter((id) => id !== account),
   };
   useOfflineStore.setState(next);
-  writeRecord(OFFLINE_SCOPE_KEY, next.choices);
-  writeRecord(OFFLINE_HEALTH_KEY, next.health);
+  writeStoredRecord(OFFLINE_SCOPE_KEY, next.choices);
+  writeStoredRecord(OFFLINE_HEALTH_KEY, next.health);
 }
 
 export function writeHealth(account: string, patch: AccountHealth): void {
@@ -186,7 +164,7 @@ export function writeHealth(account: string, patch: AccountHealth): void {
   if (current && Object.entries(patch).every(([key, value]) => current[key as keyof AccountHealth] === value)) return;
   const next = { ...health, [account]: { ...current, ...patch } };
   useOfflineStore.setState({ health: next });
-  writeRecord(OFFLINE_HEALTH_KEY, next);
+  writeStoredRecord(OFFLINE_HEALTH_KEY, next);
 }
 
 /** The state of other tabs, after a storage event. */
@@ -205,18 +183,13 @@ export function forgetAllAccountState(signedIn: readonly string[] = []): void {
     if (choice.on === false && signedIn.includes(account)) off[account] = { on: false };
   }
   useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], changesBy: {} });
-  writeRecord(OFFLINE_SCOPE_KEY, off);
-  writeRecord(OFFLINE_HEALTH_KEY, {});
+  writeStoredRecord(OFFLINE_SCOPE_KEY, off);
+  writeStoredRecord(OFFLINE_HEALTH_KEY, {});
 }
 
 export function writeEnabled(enabled: string[]): void {
   useOfflineStore.setState({ enabled });
-  try {
-    if (enabled.length) localStorage.setItem(OFFLINE_ACCOUNTS_KEY, JSON.stringify(enabled));
-    else localStorage.removeItem(OFFLINE_ACCOUNTS_KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  writeStoredJson(OFFLINE_ACCOUNTS_KEY, enabled.length ? enabled : null);
 }
 
 /** localStorage: accounts the app dropped by itself, and when. Their data waits for a new sign-in. */
@@ -225,33 +198,19 @@ export const OFFLINE_EVICTED_KEY = 'bulwark-offline-evicted';
 export const EVICTED_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function readEvicted(): Record<string, number> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(OFFLINE_EVICTED_KEY) ?? '{}') as unknown;
-    return parsed && typeof parsed === 'object' ? parsed as Record<string, number> : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeEvicted(evicted: Record<string, number>): void {
-  try {
-    if (Object.keys(evicted).length > 0) localStorage.setItem(OFFLINE_EVICTED_KEY, JSON.stringify(evicted));
-    else localStorage.removeItem(OFFLINE_EVICTED_KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  return readRecord<number>(OFFLINE_EVICTED_KEY);
 }
 
 /** Only an account that keeps mail here has anything to wait for. */
 export function markEvicted(account: string, now = Date.now()): void {
-  if (useOfflineStore.getState().enabled.includes(account)) writeEvicted({ ...readEvicted(), [account]: now });
+  if (useOfflineStore.getState().enabled.includes(account)) writeStoredRecord(OFFLINE_EVICTED_KEY, { ...readEvicted(), [account]: now });
 }
 
 export function clearEvicted(account: string): void {
   const evicted = readEvicted();
   if (!(account in evicted)) return;
   delete evicted[account];
-  writeEvicted(evicted);
+  writeStoredRecord(OFFLINE_EVICTED_KEY, evicted);
 }
 
 /**
@@ -296,7 +255,7 @@ export async function checkStoreOwner(account: string, jmap: string, serverUrl: 
   const otherServer = !!known && !sameStoreServer(known.server, server, keptFromBefore);
   if (known && (otherServer || (isEvicted(account) && known.jmap !== jmap))) await storeOwnerChanged?.(account);
   if (known?.jmap !== jmap || known?.server !== server) {
-    writeRecord(OFFLINE_OWNERS_KEY, { ...readStoreOwners(), [account]: { jmap, server } });
+    writeStoredRecord(OFFLINE_OWNERS_KEY, { ...readStoreOwners(), [account]: { jmap, server } });
   }
   // From this sign-in on the record names origin and path, and matches that path only.
   if (keptFromBefore) dropOriginOnlyOwner(account);
@@ -319,7 +278,7 @@ function originOnlyOwners(): Record<string, true> {
       for (const [account, owner] of Object.entries(readStoreOwners())) {
         if (owner?.server === originOf(owner.server)) kept[account] = true;
       }
-      writeRecord(OFFLINE_ORIGIN_ONLY_OWNERS_KEY, kept);
+      writeStoredRecord(OFFLINE_ORIGIN_ONLY_OWNERS_KEY, kept);
       localStorage.setItem(OFFLINE_OWNERS_FORMAT_KEY, '2');
     }
   } catch {
@@ -332,7 +291,7 @@ function dropOriginOnlyOwner(account: string): void {
   const kept = readRecord<true>(OFFLINE_ORIGIN_ONLY_OWNERS_KEY);
   if (!(account in kept)) return;
   delete kept[account];
-  writeRecord(OFFLINE_ORIGIN_ONLY_OWNERS_KEY, kept);
+  writeStoredRecord(OFFLINE_ORIGIN_ONLY_OWNERS_KEY, kept);
 }
 
 /**
@@ -381,14 +340,14 @@ export function readEvictedOwners(): Record<string, EvictedOwner> {
 }
 
 export function rememberEvictedOwner(account: string, owner: EvictedOwner): void {
-  writeRecord(OFFLINE_EVICTED_OWNERS_KEY, { ...readEvictedOwners(), [account]: { username: owner.username, serverUrl: owner.serverUrl } });
+  writeStoredRecord(OFFLINE_EVICTED_OWNERS_KEY, { ...readEvictedOwners(), [account]: { username: owner.username, serverUrl: owner.serverUrl } });
 }
 
 export function dropEvictedOwner(account: string): void {
   const owners = readEvictedOwners();
   if (!(account in owners)) return;
   delete owners[account];
-  writeRecord(OFFLINE_EVICTED_OWNERS_KEY, owners);
+  writeStoredRecord(OFFLINE_EVICTED_OWNERS_KEY, owners);
 }
 
 export function isEvicted(account: string): boolean {

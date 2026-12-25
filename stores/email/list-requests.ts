@@ -1,5 +1,5 @@
 import { useAuthStore } from "@/stores/auth-store";
-import { currentStoreEpoch } from "@/lib/store-epoch";
+import { currentStoreEpoch, setUntilSwitch } from "@/lib/store-epoch";
 import type { EmailStore, StoreSet, StoreGet } from "@/stores/email/types";
 
 export function captureEmailListView(get: StoreGet): () => boolean {
@@ -107,15 +107,5 @@ export function captureViewToken(get: StoreGet): () => boolean {
   return () => get().viewToken === token;
 }
 
-/**
- * `set` for an action's answer: once an account switch handed the stores to
- * another login (lib/store-epoch), it writes nothing, as the answer is about
- * the previous login's mail and folders, whose ids name other things in the
- * next login's.
- */
-export function setForThisLogin(set: StoreSet): StoreSet {
-  const epoch = currentStoreEpoch();
-  return (partial) => {
-    if (currentStoreEpoch() === epoch) set(partial);
-  };
-}
+/** `set` for an action's answer (setUntilSwitch). */
+export const setForThisLogin: (set: StoreSet) => StoreSet = setUntilSwitch;

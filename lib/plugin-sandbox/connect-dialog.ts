@@ -10,7 +10,7 @@ import type { UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { apiFetch } from '../browser-navigation';
 import { getAccountSlotsActiveFirst, getActiveAccountSlotHeaders } from '../auth/active-account-slot';
 import { appLifecycleHooks } from '../plugin-hooks';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface ConnectRequest {
   id: string;
@@ -35,7 +35,7 @@ export interface ConnectRequest {
 export type ConnectResult = { connected: boolean; origin?: string };
 
 let current: ConnectRequest | null = null;
-const listeners = listenerSet();
+const listeners = createListeners();
 
 export const subscribeConnect = listeners.subscribe;
 
@@ -46,7 +46,7 @@ export function currentConnect(): ConnectRequest | null {
 // Settings lists a plugin's connected accounts. A connect or disconnect made
 // elsewhere (the plugin's own Connect, api.proxy.disconnect, a sign-in flow
 // the server finished) redraws that list.
-const accountListeners = listenerSet<[pluginId: string]>();
+const accountListeners = createListeners<[pluginId: string]>();
 /** What the server said last about each plugin's accounts, to notice a change. */
 const seenAccounts = new Map<string, string>();
 

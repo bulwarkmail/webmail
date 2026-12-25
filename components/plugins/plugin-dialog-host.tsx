@@ -35,7 +35,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Puzzle, X } from '@/components/icons';
-import { useNamedIcon } from '@/components/icons/use-named-icon';
+import { NamedIcon } from '@/components/icons/use-named-icon';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useDeviceDetection } from '@/hooks/use-media-query';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
@@ -494,7 +494,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           className={cn('gap-1.5', phone && 'min-w-[7rem] grow basis-auto whitespace-nowrap px-4')}
           onClick={() => pressButton(b.id)}
         >
-          {b.busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <FooterIcon name={b.icon} />}
+          {b.busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <NamedIcon name={b.icon} className="w-4 h-4" aria-hidden="true" />}
           {b.label}
         </Button>
       ))}
@@ -887,11 +887,6 @@ function useVisibleHeight(on: boolean): number {
     return () => target.removeEventListener('resize', update);
   }, [on]);
   return height;
-}
-
-function FooterIcon({ name }: { name?: string }) {
-  const Glyph = useNamedIcon(name);
-  return Glyph ? <Glyph className="w-4 h-4" aria-hidden="true" /> : null;
 }
 
 /**

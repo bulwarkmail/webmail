@@ -88,7 +88,7 @@ import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
-import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
+import { copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
 import { ComposerTitle } from "./composer-title";
 import { ComposerIdentityOptions } from "./composer-identity-options";
@@ -188,7 +188,6 @@ import {
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
-  plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import { composerContextMode, composerMounted, composerUnmounted } from "@/lib/plugin-composer-hooks";
@@ -220,6 +219,8 @@ import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
+import { blobToDataUri } from "@/lib/data-uri";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -2304,17 +2305,7 @@ export function EmailComposer({
       return null;
     }
     try {
-      const readAsDataUrl = new Promise<string | null>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve((e.target?.result as string) ?? null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
-      });
-      const [{ blobId }, dataUrl] = await Promise.all([
-        uploadClient.uploadBlob(file),
-        readAsDataUrl,
-      ]);
-      if (!dataUrl) throw new Error('Failed to read image as data URL');
+      const [{ blobId }, dataUrl] = await Promise.all([uploadClient.uploadBlob(file), blobToDataUri(file)]);
       const cid = `${generateUUID()}@webmail`;
       inlineImagesRef.current.push({
         cid,
@@ -3473,7 +3464,7 @@ export function EmailComposer({
     // Before any blobId is read: forwarded parts may still sit on the account
     // that holds the original message.
     try {
-      const inlineCids = plainTextMode ? undefined : bodyInlineCids(body);
+      const inlineCids = plainTextMode ? undefined : collectInlineImageCids(body);
       const targetAccountId = attachmentsRef.current.some(att => att.sourceJmapAccountId)
         || inlineImagesRef.current.some(entry => inlineCids?.has(entry.cid) && entry.sourceJmapAccountId)
         ? (await composerClient?.resolveSendAccountId?.(sender.fromEmail)) ?? composerClient?.getAccountId?.()

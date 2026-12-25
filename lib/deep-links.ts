@@ -27,6 +27,7 @@ import {
   type Mailbox,
 } from '@/lib/jmap/types';
 import type { CalendarViewMode } from '@/stores/calendar/types';
+import { decodeSegment } from '@/lib/decode-segment';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
 
 /** Sentinel mailbox id for the virtual "Scheduled" view (see the mail page). */
@@ -89,16 +90,6 @@ export function appUrl(path: string, locale?: string): string {
 /** Percent-encodes an opaque id for use as a single path segment. */
 function encodeSegment(value: string): string {
   return encodeURIComponent(value);
-}
-
-function decodeSegment(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    // A malformed %-sequence is a broken link, not a crash: use it verbatim
-    // and let the surface's "not found" path handle it.
-    return value;
-  }
 }
 
 // ---------------------------------------------------------------------------

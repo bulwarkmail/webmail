@@ -1,5 +1,7 @@
 /** The text syntax of vCard (RFC 6350, and the 2.1/3.0 quirks): lines, parameters and escaped values. */
 
+import { utf8Bytes } from "@/lib/utf8-bytes";
+
 export function unfoldLines(vcf: string): string {
   // Normalize line endings first, then unfold continuation lines (RFC 6350 §3.2).
   // Continuation lines start with a single SPACE or TAB; we must handle both
@@ -229,14 +231,6 @@ export function hasUriScheme(value: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(value);
 }
 
-function utf8Length(char: string): number {
-  const code = char.codePointAt(0) ?? 0;
-  if (code < 0x80) return 1;
-  if (code < 0x800) return 2;
-  if (code < 0x10000) return 3;
-  return 4;
-}
-
 // What ends a line for some reader, and the other characters a line can't hold; TAB stays.
 // eslint-disable-next-line no-control-regex
 const NOT_IN_A_LINE = /[\x00-\x08\x0a-\x1f\x7f\u0085\u2028\u2029]/g;
@@ -252,7 +246,7 @@ export function foldLine(line: string): string {
   let current = "";
   let octets = 0;
   for (const char of line.replace(NOT_IN_A_LINE, "")) {
-    const size = utf8Length(char);
+    const size = utf8Bytes(char);
     const limit = out.length === 0 ? 75 : 74;
     if (octets + size > limit) {
       out.push(current);

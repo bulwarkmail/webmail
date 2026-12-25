@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { noStore } from '@/lib/api/no-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,12 +8,10 @@ export const dynamic = 'force-dynamic';
  * Stalwart or store outage never makes an orchestrator restart Bulwark.
  * Readiness is /api/health/ready. https://bulwarkmail.org/docs/deployment/monitoring#health
  */
-const HEADERS = { 'Cache-Control': 'no-store' };
+export const GET = noStore(function GET() {
+  return NextResponse.json({ status: 'ok' });
+});
 
-export function GET() {
-  return NextResponse.json({ status: 'ok' }, { headers: HEADERS });
-}
-
-export function HEAD() {
-  return new NextResponse(null, { status: 200, headers: HEADERS });
-}
+export const HEAD = noStore(function HEAD() {
+  return new NextResponse(null, { status: 200 });
+});

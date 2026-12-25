@@ -17,6 +17,7 @@
  */
 
 import type { StoreContext, SyncContext, Syncer } from '../area';
+import { withChunks } from '../chunked-blob';
 import { TransportError } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
 import { BLOB_CHUNK_BYTES, dropBlob, putBlob } from './records';
@@ -126,13 +127,8 @@ export function keptBlob(ctx: Pick<StoreContext, 'db' | 'scope'>, jmap: string, 
   if (!row) return null;
   const type = row.type ?? '';
   // A file from before chunks has its bytes in the row; a new one has none there.
-  let blob = new Blob(row.data?.byteLength ? [row.data as BlobPart] : [], { type });
-  for (let seq = 0; ; seq += 1) {
-    const chunk = ctx.db.get<{ data: Uint8Array }>('SELECT data FROM blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]);
-    if (!chunk) break;
-    // Each step only refers to the last Blob, so one chunk at a time is in memory here.
-    blob = new Blob([blob, chunk.data as BlobPart], { type });
-  }
+  const start = new Blob(row.data?.byteLength ? [row.data as BlobPart] : [], { type });
+  const blob = withChunks(start, (seq) => ctx.db.get<{ data: Uint8Array }>('SELECT data FROM blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]));
   // Better not there, and fetched again, than a file that reads as empty or cut short.
   if (blob.size !== Number(row.size)) {
     ctx.db.transaction(() => dropBlob(ctx.db, jmap, blobId));

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { calendarEmail } from "@/lib/calendar-address";
-import { collectUserCalendarAddresses } from "@/lib/calendar-participants";
+import { uniqueAddresses } from "@/lib/rfc5322-mailbox";
 import { useAccountPrincipalEmails } from "@/hooks/use-account-principal-emails";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -20,7 +20,7 @@ export function useUserCalendarAddresses(client: IJMAPClient | null): string[] {
   const accountEmails = useAccountPrincipalEmails(client);
   return useMemo(() => {
     const own = participantIdentities ?? [];
-    return collectUserCalendarAddresses(
+    return uniqueAddresses(
       own.filter((i) => i.isDefault).map((i) => calendarEmail(i.calendarAddress)),
       own.map((i) => calendarEmail(i.calendarAddress)),
       (identities ?? []).map((id) => id.email),

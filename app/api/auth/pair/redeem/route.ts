@@ -8,6 +8,7 @@ import { internalServerError } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 import { disposeUnusedGrant } from '@/lib/auth/pair-grant';
+import { noStore } from '@/lib/api/no-store';
 
 // Phone side of "Link mobile app". The app POSTs the code it scanned and gets
 // the sign-in the desktop's step-up minted for it (see /api/auth/pair/create):
@@ -21,22 +22,20 @@ import { disposeUnusedGrant } from '@/lib/auth/pair-grant';
 // primary_sign_in_required for a server that is only an extra account, which
 // the phone never gets (lib/auth/extra-account.ts).
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
     const body = (await readJsonBody(request)) ?? {};
     const pairingCode = body?.pairing_code;
     if (typeof pairingCode !== 'string' || !/^[0-9a-f]{64}$/.test(pairingCode)) {
-      return NextResponse.json({ error: 'invalid_code' }, { status: 400, headers: NO_STORE });
+      return NextResponse.json({ error: 'invalid_code' }, { status: 400 });
     }
 
     const result = await redeemPairingCode(pairingCode);
     if (!result.ok) {
       const status = result.reason === 'invalid' ? 400 : 410;
-      return NextResponse.json({ error: `${result.reason}_code` }, { status, headers: NO_STORE });
+      return NextResponse.json({ error: `${result.reason}_code` }, { status });
     }
 
     if (await phoneSignInRefused({ serverId: result.grant.flow === 'oauth' ? result.grant.serverId : null, serverUrl: result.grant.serverUrl })) {
@@ -50,10 +49,10 @@ export async function POST(request: NextRequest) {
       flow: bundle.flow,
       proxied: bundle.flow === 'oauth' && bundle.token_endpoint.endsWith(PAIR_TOKEN_PROXY_PATH),
     });
-    return NextResponse.json(bundle, { headers: NO_STORE });
+    return NextResponse.json(bundle);
   } catch (error) {
     // Nothing is redeemed without the shared store; the code stays valid.
-    if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
-    return internalServerError('Pair redeem error', error, { headers: NO_STORE });
+    if (isStoreUnavailable(error)) return storeUnavailableResponse();
+    return internalServerError('Pair redeem error', error);
   }
-}
+});

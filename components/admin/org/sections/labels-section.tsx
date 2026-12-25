@@ -20,6 +20,7 @@ import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { blockInputClass, labelClass, warningNoteClass } from '@/components/admin/config-items';
+import { moveItem } from '@/lib/move-item';
 
 type Labels = OrganisationPolicy['labels'];
 const KEYS = ['list', 'defaultId', 'required', 'extraHeader'] as const;
@@ -186,12 +187,7 @@ export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
   const add = () => setList([...list, { id: generateUUID().slice(0, 12), name: '', color: '#6b7280', description: '', marking: '', sensitivity: '', subjectPrefix: '', extraHeaderValue: '' }]);
   const change = (index: number, label: ClassificationLabel) => setList(list.map((l, i) => (i === index ? label : l)));
   const remove = (index: number) => setList(list.filter((_, i) => i !== index));
-  const move = (index: number, delta: -1 | 1) => {
-    const next = [...list];
-    const [item] = next.splice(index, 1);
-    next.splice(index + delta, 0, item);
-    setList(next);
-  };
+  const move = (index: number, delta: -1 | 1) => setList(moveItem(list, index, index + delta));
   const applyPreset = (presetId: string) => {
     const preset = LABEL_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;

@@ -1,4 +1,5 @@
-import { done, hasIdb, openDb, seenInMemory, SEEN_STORE } from "./checkpoints";
+import { openDb, seenInMemory, SEEN_STORE } from "./checkpoints";
+import { hasIndexedDb, promisify } from "@/lib/idb";
 import { withoutStateHeaders } from "./mbox-status";
 import type { ImportMessage } from "./sources";
 
@@ -39,24 +40,24 @@ export function localDedupe(scope: string, accountId: string): ImportDedupe {
 
   const has = async (key: string): Promise<boolean> => {
     if (seenInMemory.has(key)) return true;
-    if (!hasIdb()) return false;
+    if (!hasIndexedDb()) return false;
     try {
       const db = await openDb();
-      return (await done(db.transaction(SEEN_STORE, "readonly").objectStore(SEEN_STORE).getKey(key))) !== undefined;
+      return (await promisify(db.transaction(SEEN_STORE, "readonly").objectStore(SEEN_STORE).getKey(key))) !== undefined;
     } catch {
       return false;
     }
   };
 
   const add = async (keys: string[]): Promise<void> => {
-    if (!hasIdb()) {
+    if (!hasIndexedDb()) {
       for (const key of keys) seenInMemory.set(key, scope);
       return;
     }
     try {
       const db = await openDb();
       const store = db.transaction(SEEN_STORE, "readwrite").objectStore(SEEN_STORE);
-      await Promise.all(keys.map((key) => done(store.put({ key, scope }))));
+      await Promise.all(keys.map((key) => promisify(store.put({ key, scope }))));
     } catch {
       for (const key of keys) seenInMemory.set(key, scope);
     }

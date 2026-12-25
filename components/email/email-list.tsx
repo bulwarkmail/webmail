@@ -83,7 +83,7 @@ import { SearchChips } from "@/components/search/search-chips";
 import { isFilterEmpty, DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import { getRuleAccountAddresses, resolveQuickRuleTarget } from "@/lib/filters/quick-rule-target";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
-import { normalizeAddress } from "@/lib/filters/quick-rules";
+import { comparableAddress } from "@/lib/rfc5322-mailbox";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginListFilters, useFolderListFiltered } from "./plugin-list-filters";
 import { TeamListFilters } from "@/components/team-mailboxes/team-list-filters";
@@ -655,7 +655,7 @@ export const EmailList = memo(function EmailList({
     // The account's own addresses only: another signed-in account's mail is a sender here.
     const own = getRuleAccountAddresses(resolveQuickRuleTarget(emailStore.getState, contextMenuEmail)).own;
     const isOwn = (email: Email) =>
-      (email.from ?? []).length > 0 && (email.from ?? []).every((f) => own.has(normalizeAddress(f.email)));
+      (email.from ?? []).length > 0 && (email.from ?? []).every((f) => own.has(comparableAddress(f.email)));
     if (!isOwn(contextMenuEmail)) return undefined;
     const thread = threadGroups.find((group) => emailKeyFor(group.latestEmail) === emailKeyFor(contextMenuEmail));
     if (!thread) return undefined;

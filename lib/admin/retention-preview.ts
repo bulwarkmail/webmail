@@ -1,4 +1,5 @@
-import { domainPatternMatches, isRecord } from './policy-scopes';
+import { domainPatternMatches } from './policy-scopes';
+import { isRecord } from '@/lib/is-record';
 
 export const scopes = ['organization', 'server', 'domain', 'group', 'user', 'mailbox', 'folder', 'classification'] as const;
 export const actions = ['retain', 'indefinite', 'exclude', 'review', 'archive', 'delete'] as const;

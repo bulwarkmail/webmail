@@ -18,6 +18,7 @@
 // when the store is down every function rejects with StoreUnavailableError
 // and the step-up is refused.
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
 
@@ -34,11 +35,7 @@ interface Entry {
   dayStart: number;
 }
 
-function store(): Map<string, Entry> {
-  const g = globalThis as typeof globalThis & { [STORE_KEY]?: Map<string, Entry> };
-  if (!g[STORE_KEY]) g[STORE_KEY] = new Map();
-  return g[STORE_KEY];
-}
+const store = () => processState<Map<string, Entry>>(STORE_KEY, () => new Map());
 
 /** The limiter key for an account: its server and login name. */
 export function pairAttemptKey(serverUrl: string, accountName: string): string {

@@ -11,6 +11,8 @@
  * server, so no React in here. Icons live in the shell.
  */
 
+import { decodeSegment } from '@/lib/decode-segment';
+
 export const ADMIN_PAGE_IDS = [
   'settings',
   'auth',
@@ -340,9 +342,7 @@ export function parseAdminPath(pathname: string): AdminLocation | null {
     .slice(ADMIN_ROOT.length)
     .split('/')
     .filter(Boolean)
-    .map((segment) => {
-      try { return decodeURIComponent(segment); } catch { return segment; }
-    });
+    .map(decodeSegment);
   if (segments.length === 0) return { page: null, detail: null };
   const [first, ...rest] = segments;
   if (!isAdminPageId(first)) return { page: null, detail: null };

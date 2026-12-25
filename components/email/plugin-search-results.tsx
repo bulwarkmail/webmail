@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { usePluginStore } from "@/stores/plugin-store";
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
+import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
 
 /** The active login's own account. */
 function ownAccountId(): string | undefined {
@@ -84,20 +85,8 @@ function writeShare(share: number | null) {
   } catch { /* storage blocked */ }
 }
 
+/** Set when the user chose one line per entry. */
 const COMPACT_KEY = "pluginSearchResultsCompact";
-
-/** Whether the user chose one line per entry. */
-function readCompact(): boolean {
-  if (typeof window === "undefined") return false;
-  try { return localStorage.getItem(COMPACT_KEY) === "1"; } catch { return false; }
-}
-
-function writeCompact(compact: boolean) {
-  try {
-    if (compact) localStorage.setItem(COMPACT_KEY, "1");
-    else localStorage.removeItem(COMPACT_KEY);
-  } catch { /* storage blocked */ }
-}
 
 /** The snippet as plain text, for a compact row's tooltip. */
 function snippetText(snippet: string): string {
@@ -178,7 +167,7 @@ export function PluginSearchResults({ onOpenEmail }: PluginSearchResultsProps) {
   const tFold = useTranslations('settings.folders');
   const idPrefix = useId();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const [compact, setCompact] = useState(readCompact);
+  const [compact, setCompact] = useState(() => hasStoredFlag(COMPACT_KEY));
   const [share, setShare] = useState<number | null>(readShare);
   // For the search it was chosen in: another query, other filters or another
   // folder scope, and one begun after this one was left, start with the shares.
@@ -275,7 +264,7 @@ export function PluginSearchResults({ onOpenEmail }: PluginSearchResultsProps) {
                 {index === 0 && (
                   <button
                     type="button"
-                    onClick={() => setCompact((was) => { writeCompact(!was); return !was; })}
+                    onClick={() => setCompact((was) => { storeFlag(COMPACT_KEY, !was); return !was; })}
                     aria-pressed={compact}
                     aria-label={t('compact_plugin_results')}
                     title={t('compact_plugin_results')}

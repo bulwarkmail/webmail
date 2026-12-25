@@ -9,6 +9,7 @@ import type { Calendar, CalendarEvent, CalendarParticipant, Principal } from "@/
 import { accountOwnerOf, resolveAnswerTargets, type AccountOwner, type AnswerTarget, type AnswerView } from "@/lib/calendar-delegate";
 import { getUserParticipantId } from "@/lib/calendar-participants";
 import { RsvpButtons } from "./rsvp-buttons";
+import { mapFor } from '@/lib/map-for';
 
 type Status = CalendarParticipant["participationStatus"];
 
@@ -20,18 +21,13 @@ const owners = new WeakMap<IJMAPClient, Map<string, Promise<Principal | null>>>(
  * the server's parallel-request limit on a calendar with many shared accounts.
  */
 function loadAccountOwners(client: IJMAPClient, accountIds: readonly string[]): Promise<Array<Principal | null>> {
-  let cache = owners.get(client);
-  if (!cache) {
-    cache = new Map();
-    owners.set(client, cache);
-  }
+  const cache = mapFor(owners, client);
   const missing = accountIds.filter((id, index) => !cache.has(id) && accountIds.indexOf(id) === index);
   if (missing.length > 0) {
-    const asked = cache;
     // A failed lookup is no answer: it shows the account name now and is asked again next time.
     const found = client.getAccountOwners
       ? client.getAccountOwners(missing, { throwOnError: true }).catch(() => {
-          for (const id of missing) asked.delete(id);
+          for (const id of missing) cache.delete(id);
           return {} as Record<string, Principal>;
         })
       : Promise.resolve({} as Record<string, Principal>);

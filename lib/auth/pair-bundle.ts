@@ -1,5 +1,6 @@
 import { encryptPayload, decryptPayload } from '@/lib/auth/crypto';
 import type { PairingGrant } from '@/lib/auth/pairing-store';
+import { hostnameOf } from '@/lib/http-url';
 
 // What a paired phone receives, and how it renews its access token.
 //
@@ -49,16 +50,8 @@ export function openPhoneRefreshToken(sealed: string): SealedRefresh | null {
   return { refreshToken: r, serverId: s, clientId: c, tokenEndpoint: e, trusted: t === true };
 }
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return '';
-  }
-}
-
 function isLoopbackHttp(url: string): boolean {
-  const host = hostOf(url);
+  const host = hostnameOf(url);
   return url.toLowerCase().startsWith('http://') && (host === 'localhost' || host === '127.0.0.1' || host === '10.0.2.2');
 }
 
@@ -77,9 +70,9 @@ export function appAcceptsServerUrl(serverUrl: string): boolean {
  */
 export function appAcceptsTokenEndpoint(tokenEndpoint: string, serverUrl: string, webmailBase: string | null): boolean {
   if (!tokenEndpoint.toLowerCase().startsWith('https://') && !isLoopbackHttp(tokenEndpoint)) return false;
-  const host = hostOf(tokenEndpoint);
+  const host = hostnameOf(tokenEndpoint);
   if (!host) return false;
-  const allowed = [hostOf(serverUrl), webmailBase ? hostOf(webmailBase) : ''].filter(Boolean);
+  const allowed = [hostnameOf(serverUrl) ?? '', hostnameOf(webmailBase ?? '') ?? ''].filter(Boolean);
   return allowed.some((h) => host === h || host.endsWith(`.${h}`) || h.endsWith(`.${host}`));
 }
 

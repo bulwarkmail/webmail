@@ -4,7 +4,8 @@
 
 import type { AttachmentImageView } from './b.types';
 import { MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
-import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage, toBase64 } from '@/lib/image-shrink';
+import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage } from '@/lib/image-shrink';
+import { bytesToBase64 } from '@/lib/base64url';
 import { readPhotoExif } from '@/lib/exif';
 import { readBoolean, readInteger } from '../host-api-input';
 
@@ -52,7 +53,7 @@ export async function imageView(
     type: shrunk.type,
     width: shrunk.width ?? 0,
     height: shrunk.height ?? 0,
-    data: toBase64(shrunk.bytes),
+    data: bytesToBase64(shrunk.bytes),
     status: 'ok',
     ...(alt ? { alt } : {}),
     ...(exif && Object.keys(exif).length ? { exif } : {}),

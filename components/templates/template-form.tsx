@@ -15,7 +15,8 @@ import { isValidEmail } from '@/lib/validation';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { plainTextToComposerBody, splitRecipients } from '@/lib/email-composer-utils';
+import { splitRecipients } from '@/lib/email-composer-utils';
+import { plainTextToComposerBody } from '@/lib/text-to-paragraph-html';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import type { Editor } from '@tiptap/react';
 

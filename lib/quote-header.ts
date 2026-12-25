@@ -24,10 +24,10 @@ export interface QuoteHeaderLabels {
   ccLabel?: string;
 }
 
-type HeaderAddress = { email?: string; name?: string };
+type HeaderAddress = { email?: string | null; name?: string | null };
 
-/** "Name <address>, address", as the forward header's From line writes one. */
-function formatAddressList(list: HeaderAddress[] | undefined): string {
+/** "Name <address>, address": the name left out where it is the address, an entry without an address too. */
+export function formatAddressList(list: readonly HeaderAddress[] | null | undefined): string {
   return (list ?? [])
     .filter((r) => r.email)
     .map((r) => (r.name && r.name !== r.email ? `${r.name} <${r.email}>` : r.email as string))

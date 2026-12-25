@@ -6,9 +6,11 @@
  * who removes it gets nothing either: a start looks for the vault before it goes on
  * (lib/app-lock/controller.ts).
  *
- * Imports nothing, so anything may import it: lib/popout/channel.ts, the store's
+ * Imports no store, so anything may import it: lib/popout/channel.ts, the store's
  * flush and the auth store all ask here.
  */
+
+import { writeStoredJson } from '../stored-record';
 
 export const APP_LOCK_KEY = 'bulwark-app-lock';
 /** When someone last used a window or tab. Shared by all of them. */
@@ -57,13 +59,9 @@ export function readAppLockFile(): AppLockFile {
   }
 }
 
+/** Storage blocked: this tab's memory below still says what it knows. */
 export function writeAppLockFile(next: AppLockFile): void {
-  try {
-    if (next.on) localStorage.setItem(APP_LOCK_KEY, JSON.stringify(next));
-    else localStorage.removeItem(APP_LOCK_KEY);
-  } catch {
-    // Storage blocked: this tab's memory below still says what it knows.
-  }
+  writeStoredJson(APP_LOCK_KEY, next.on ? next : null);
 }
 
 /** Set while this tab is on its way to locked, or shows the lock screen. */

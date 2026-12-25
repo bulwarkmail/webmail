@@ -13,23 +13,9 @@ import { Input } from '@/components/ui/input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { SettingsSection } from './settings-section';
+import { ownDomains } from '@/lib/sieve/vacation-audience';
 
 const PAGE_SIZE = 10;
-
-/**
- * Domains of the account's own addresses, as its identities list them.
- * Stalwart only accepts a masked address domain the account has an address
- * on, so these are the useful choices (#1703).
- */
-export function maskedAddressDomains(emails: readonly string[]): string[] {
-  const domains = new Set<string>();
-  for (const email of emails) {
-    const at = email.lastIndexOf('@');
-    const domain = at > 0 ? email.slice(at + 1).trim().toLowerCase() : '';
-    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) domains.add(domain);
-  }
-  return [...domains].sort();
-}
 
 type View = { context: MaskedEmailManager | null; status: 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error'; addresses: MaskedAddress[] };
 
@@ -116,7 +102,9 @@ export function MaskedAddressesSection() {
   const [website, setWebsite] = useState('');
   const [emailDomain, setEmailDomain] = useState('');
   const identities = useIdentityStore(s => s.identities);
-  const domains = useMemo(() => maskedAddressDomains(identities.map(identity => identity.email)), [identities]);
+  // Stalwart only accepts a masked address domain the account has an address
+  // on, so these are the useful choices (#1703).
+  const domains = useMemo(() => ownDomains(identities.map(identity => identity.email)).sort(), [identities]);
   const labelId = useId();
   const { confirm, dialogProps } = useConfirmDialog();
   const closeConfirmation = dialogProps.onClose;

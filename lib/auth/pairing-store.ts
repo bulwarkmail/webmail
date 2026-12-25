@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash, randomBytes } from 'crypto';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { getStore, isSharedMode, isStoreUnavailableError } from '@/lib/shared-store';
@@ -112,13 +113,7 @@ interface Store {
 
 const STORE_KEY = '__bulwarkPairingStore';
 
-function store(): Store {
-  const g = globalThis as typeof globalThis & { [STORE_KEY]?: Store };
-  if (!g[STORE_KEY]) {
-    g[STORE_KEY] = { grants: new Map(), codes: new Map(), statusIndex: new Map() };
-  }
-  return g[STORE_KEY];
-}
+const store = () => processState<Store>(STORE_KEY, () => ({ grants: new Map(), codes: new Map(), statusIndex: new Map() }));
 
 /**
  * Clean-up for grants that die without being redeemed: an app password

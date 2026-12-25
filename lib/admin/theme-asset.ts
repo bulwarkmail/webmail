@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getThemeCSS, getThemeRegistry, getThemeSkin } from './plugin-registry';
 import { logger } from '@/lib/logger';
-import { storeUnavailableResponse } from './store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 /**
@@ -35,7 +35,7 @@ export async function serveThemeAsset(id: string, kind: 'css' | 'skin'): Promise
       },
     });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     logger.error('Theme asset serve error', { kind, error: error instanceof Error ? error.message : 'Unknown error' });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

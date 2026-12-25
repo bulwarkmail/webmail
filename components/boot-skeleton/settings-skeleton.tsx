@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronRight, LogOut, MoreVertical, Search, Settings } from 
 import { SETTINGS_NAV_GROUPS, SETTINGS_TAB_ICONS } from "@/components/settings/settings-tab-icons";
 import type { SettingsSearchTab } from "@/lib/settings-search";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
+import { Bar, Block, Circle, Line, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 
 /**
@@ -30,15 +30,6 @@ const OPTIONAL: Partial<Record<SettingsSearchTab, string>> = {
   desktop: "hidden boot-settings-desktop:flex",
   troubleshooting: "hidden boot-settings-troubleshooting:flex",
 };
-
-/** A line of text as tall as its line box, so rows keep the real height. */
-function Line({ className, bar, w }: { className?: string; bar: string; w: string }) {
-  return (
-    <span className={cn("flex items-center h-[1lh]", className)}>
-      <Bar className={bar} w={w} />
-    </span>
-  );
-}
 
 /** The search field (ToolbarSearch): an h-8 input with the magnifier at its start. */
 function SearchField() {

@@ -44,7 +44,7 @@ import { fileStorage } from '@/lib/plugin-storage';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import { apiFetch } from '@/lib/browser-navigation';
 import { markSignedOut } from '@/lib/auto-sso-guards';
-import { SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker } from '@/lib/app-update';
 import { devicesForAccount, devicesForNoOne } from '@/lib/device-policy';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
@@ -92,6 +92,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { onCredentialsRejected, type ForcedSignOutKind } from './credentials-rejected';
 import { forgetEvictedSecrets } from './evicted-secrets';
+import { deleteDatabase as deleteAnyway } from '@/lib/idb';
 // Offline mode itself only when a wipe runs: the check that runs on every start
 // (startDeviceWipe) doesn't need it, and it's a big module.
 const offlineMode = () => import('./offline-mode');
@@ -99,6 +100,7 @@ import { clearEvicted, isEvicted, readEvicted, readEvictedOwners, serverKey, use
 import { runWipeCleaners } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
+import { removeKeys } from '@/lib/browser-storage';
 
 /** How long a start holds the local copy back for the instance's answer. Offline, it doesn't wait at all. */
 export const BOOT_CHECK_IN_BUDGET_MS = 1_000;
@@ -258,24 +260,6 @@ async function forgetPluginSystem(): Promise<void> {
   await forgetPluginsOnDevice();
 }
 
-function removeLocalKeys(keys: string[], prefixes: string[]): void {
-  try {
-    const doomed = [...keys];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (key && prefixes.some((prefix) => key.startsWith(prefix))) doomed.push(key);
-    }
-    for (const key of doomed) localStorage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-async function pushRegistration(): Promise<ServiceWorkerRegistration | null> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
-  return (await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null)) ?? null;
-}
-
 /** An entry that only waits for a sign-in keeps nothing on this device for anyone. */
 function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
   return !entry.awaitingSignIn;
@@ -284,10 +268,10 @@ function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
 /** The subscription is the browser's, shared by every account on this origin. */
 async function endWebPushIfNobodyLeft(): Promise<void> {
   if (useAccountStore.getState().accounts.some(isSignedIn)) return;
-  const registration = await pushRegistration();
+  const registration = await appServiceWorker();
   const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
   await subscription?.unsubscribe();
-  removeLocalKeys([], ['bulwark.push.']);
+  removeKeys((key) => key.startsWith('bulwark.push.'));
 }
 
 /** With nobody left after this there's nothing to lock for, and a next person shouldn't meet it. */
@@ -436,11 +420,7 @@ async function scrubShared(account: string | null, leaving?: LeavingLogin, nobod
   await fileStorage.clearFiles().catch(() => {});
   await clearAllCheckpoints().catch(() => {});
   await sweepPrivateExports({ force: true }).catch(() => {});
-  try {
-    indexedDB.deleteDatabase('bulwark-company-calendars');
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteAnyway('bulwark-company-calendars');
   clearHandoffs();
   clearSessionHandoffs();
   clearRescuedDrafts();
@@ -451,7 +431,8 @@ async function scrubShared(account: string | null, leaving?: LeavingLogin, nobod
   await closeShownNotifications().catch(() => {});
   await scrubPushState(account, leaving).catch(() => {});
   if (nobodyStays) await forgetTemplates(null).catch(() => {});
-  removeLocalKeys(nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS, SHARED_LOCAL_PREFIXES);
+  const keys = nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS;
+  removeKeys((key) => keys.includes(key) || SHARED_LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
 /**

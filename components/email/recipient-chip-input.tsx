@@ -21,34 +21,8 @@ import {
   splitPastedRecipients,
   type Recipient,
 } from "@/lib/email-composer-utils";
-
-/**
- * Build a floating drag image showing the recipient's address, mirroring the
- * email-list drag preview so dragging a chip feels consistent. The element is
- * positioned off-screen; the browser snapshots it for the drag cursor.
- */
-function createChipDragPreview(label: string): HTMLElement {
-  const preview = document.createElement("div");
-  preview.className = "drag-preview";
-  preview.style.cssText = `
-    position: fixed;
-    top: -9999px;
-    left: 0;
-    padding: 4px 12px;
-    background-color: var(--color-primary, #3b82f6);
-    color: var(--color-primary-foreground, #ffffff);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    font-size: 13px;
-    font-weight: 500;
-    z-index: 9999;
-    white-space: nowrap;
-    pointer-events: none;
-  `;
-  preview.textContent = label;
-  document.body.appendChild(preview);
-  return preview;
-}
+import { setTextDragImage } from "@/lib/drag-image";
+import { moveItem } from "@/lib/move-item";
 
 const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
   id: string;
@@ -549,10 +523,7 @@ export function RecipientChipInput({
       // Removing the source before `to` shifts the target left by one.
       const insertAt = to > from ? to - 1 : to;
       if (insertAt === from) return; // dropped onto its own position
-      const next = [...chips];
-      const [moved] = next.splice(from, 1);
-      next.splice(insertAt, 0, moved);
-      onChipsChange(next);
+      onChipsChange(moveItem(chips, from, insertAt));
     } else {
       onMoveChip(recipient, fromField, field, to);
     }
@@ -617,9 +588,7 @@ export function RecipientChipInput({
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('application/x-recipient-chip', JSON.stringify({ recipient: chip, fromField: field, fromIndex: i }));
                 // Show the address while dragging, matching the email-list drag preview.
-                const dragPreview = createChipDragPreview(chip.group ? chipDisplay : chip.email);
-                e.dataTransfer.setDragImage(dragPreview, 0, 0);
-                requestAnimationFrame(() => dragPreview.remove());
+                setTextDragImage(e.dataTransfer, chip.group ? chipDisplay : chip.email, "padding: 4px 12px; font-size: 13px;");
                 setDraggingIndex(i);
               }}
               onDragEnd={() => { setDraggingIndex(null); setDropIndex(null); }}

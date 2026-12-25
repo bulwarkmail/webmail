@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, replicaId } from '@/lib/shared-store';
 import { onSharedChange, storeLostItsData } from '@/lib/shared-store/changes';
@@ -41,10 +42,7 @@ interface LeaderGlobals {
 
 const KEY = Symbol.for('bulwark.schedulerLeader');
 
-function globals(): LeaderGlobals {
-  const g = globalThis as typeof globalThis & { [KEY]?: LeaderGlobals };
-  return (g[KEY] ??= { jobs: [], started: new Set(), leading: false });
-}
+const globals = () => processState<LeaderGlobals>(KEY, () => ({ jobs: [], started: new Set(), leading: false }));
 
 /** True while this process runs the background jobs. */
 export function isSchedulerLeader(): boolean {

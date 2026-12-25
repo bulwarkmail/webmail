@@ -1,5 +1,5 @@
 import { forgetAppLockAtSignOut } from '@/lib/app-lock/sign-out';
-import { SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker } from '@/lib/app-update';
 import { fileStorage } from '@/lib/plugin-storage';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import { clearAllCheckpoints } from '@/lib/mail-import/checkpoints';
@@ -8,6 +8,8 @@ import { sweepPrivateExports } from '@/lib/mail-export/sinks';
 import { shownNotifications } from '@/lib/notifications/shown';
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
+import { deleteDatabase } from '@/lib/idb';
+import { removeKeys } from '@/lib/browser-storage';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -209,7 +211,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
       /* storage unavailable */
     }
   }
-  removeByPrefix(window.localStorage, SIGNED_OUT_STORAGE_PREFIXES);
+  removeKeys((key) => SIGNED_OUT_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
   clearRescuedDrafts();
@@ -218,11 +220,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   void fileStorage.clearFiles().catch(() => {});
   // Company calendar events (lib/company-calendars.ts), also when the
   // calendar was never opened in this tab.
-  try {
-    window.indexedDB?.deleteDatabase('bulwark-company-calendars');
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteDatabase('bulwark-company-calendars');
   // Where mail imports stopped: file names and folders of the accounts.
   void clearAllCheckpoints().catch(() => {});
   // Mail exports written to the browser's private files and not deleted yet.
@@ -232,11 +230,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   // database of older versions, in case it wasn't moved yet.
   if (!options.keepLocalStore) {
     void purgeStoreFiles().catch(() => {});
-    try {
-      window.indexedDB?.deleteDatabase('bulwark-offline');
-    } catch {
-      /* storage unavailable */
-    }
+    void deleteDatabase('bulwark-offline');
     forgetOfflineShell();
   }
   // With no store left, the app lock has nothing to guard, and a next person shouldn't meet it.
@@ -256,23 +250,9 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   }
 }
 
-function removeByPrefix(storage: Storage, prefixes: readonly string[]): void {
-  try {
-    const doomed: string[] = [];
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index);
-      if (key && prefixes.some((prefix) => key.startsWith(prefix))) doomed.push(key);
-    }
-    for (const key of doomed) storage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
 /** Senders, subjects and event titles can sit on screen, and in the system's list, long after the sign-out. */
 export async function closeShownNotifications(): Promise<void> {
-  if (typeof navigator === 'undefined' || typeof navigator.serviceWorker?.getRegistration !== 'function') return;
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => undefined);
+  const registration = await appServiceWorker();
   if (!registration?.getNotifications) return;
   for (const notification of await shownNotifications(registration) ?? []) notification.close();
 }

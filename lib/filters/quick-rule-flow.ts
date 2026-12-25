@@ -50,6 +50,7 @@ import {
 import { knownSpamBypass, loadListIds, type QuickRuleTarget } from './quick-rule-target';
 import { applyRuleToScope, planRuleForScope, trashedBy, type ApplyScope } from './rule-scope';
 import { mainMailView } from '@/stores/email/store-handle';
+import { refreshFilterStore } from './refresh-filter-store';
 
 /** Translators for the namespaces the flow speaks in. */
 export interface QuickRuleText {
@@ -91,14 +92,6 @@ export function ensureFiltersStatus(target: QuickRuleTarget): void {
   readAccountFilters(target.client, target.sieveAccountId)
     .then(f => useQuickRuleStore.getState().setStatus(target.key, f.parsed.isOpaque ? 'opaque' : 'ready'))
     .catch(() => useQuickRuleStore.getState().setStatus(target.key, 'error'));
-}
-
-/** Let the Settings panel show the new state when it holds this account. */
-function refreshFilterStore(target: QuickRuleTarget): void {
-  const filters = useFilterStore.getState();
-  if (useAuthStore.getState().client === target.client && filters.selectedAccountId === target.sieveAccountId) {
-    void filters.fetchFilters(target.client, target.sieveAccountId);
-  }
 }
 
 function reportWriteError(error: unknown, target: QuickRuleTarget, text: QuickRuleText): void {
@@ -345,7 +338,7 @@ function editAction(target: QuickRuleTarget, rule: FilterRule, sourceMailboxId: 
 async function undoChange(target: QuickRuleTarget, change: FiltersChange, text: QuickRuleText): Promise<void> {
   try {
     await restoreAccountFilters(target.client, change);
-    refreshFilterStore(target);
+    refreshFilterStore(target.client, target.sieveAccountId);
     toast.success(text.notifications('rule_undone'));
   } catch (error) {
     toast.error(error instanceof FiltersChangedError
@@ -405,7 +398,7 @@ export async function runPresetRule(params: {
     return;
   }
 
-  refreshFilterStore(target);
+  refreshFilterStore(target.client, target.sieveAccountId);
   const plan = await planSafely(target, outcome.added, sourceMailboxId);
   const added = outcome.added;
   toast.success(
@@ -449,7 +442,7 @@ export async function saveEditorRule(
   }
   if (!change) return;
   useQuickRuleStore.getState().setStatus(target.key, 'ready');
-  refreshFilterStore(target);
+  refreshFilterStore(target.client, target.sieveAccountId);
 
   if (editor.mode === 'edit') {
     toast.success(text.notifications('filters_saved'));

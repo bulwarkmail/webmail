@@ -5,6 +5,8 @@
  * folder they can go in.
  */
 
+import { createListeners } from '../listeners';
+
 export interface FilesUpload {
   files: File[];
   /** A dropped folder: the files carry their paths, and the upload keeps them. */
@@ -23,7 +25,7 @@ interface FilesTarget {
 
 let target: FilesTarget | null = null;
 let waiting: FilesUpload | null = null;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 export function setFilesDropTarget(next: FilesTarget | null): () => void {
   target = next;
@@ -43,7 +45,7 @@ export function filesDropTarget(pane?: Element | null): FilesTarget | null {
 /** Files for the Files screen to upload when it's ready. A newer drop replaces an older one nobody took. */
 export function queueFilesUpload(upload: FilesUpload): void {
   waiting = upload;
-  for (const listener of listeners) listener();
+  listeners.notify();
 }
 
 export function takeQueuedFilesUpload(): FilesUpload | null {
@@ -56,9 +58,4 @@ export function hasQueuedFilesUpload(): boolean {
   return waiting !== null;
 }
 
-export function subscribeQueuedFilesUpload(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeQueuedFilesUpload = listeners.subscribe;

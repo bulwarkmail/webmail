@@ -17,6 +17,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { emailSummary, emailToReadView } from '../plugin-projection';
 import { MAX_PLUGIN_FETCH_BYTES, readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate } from './host-api-input';
 import { frontMailView } from '@/stores/email/front-view';
+import { mailboxToView } from '@/lib/plugin-mail-hooks';
 
 /** Most messages one api.email.list call returns. */
 export const MAX_PLUGIN_EMAIL_PAGE = 100;
@@ -93,17 +94,6 @@ export async function doEmailGet(id: unknown, accountArg?: unknown): Promise<Ema
   if (accountId === null) return null;
   const email = await loadEmail(client, emailId, accountId, accountArg !== undefined);
   return email ? emailToReadView(email, accountId ?? client.getAccountId()) : null;
-}
-
-function mailboxToView(mailbox: Mailbox): MailboxView {
-  return {
-    id: mailbox.id,
-    name: mailbox.name,
-    role: mailbox.role ?? null,
-    parentId: mailbox.parentId ?? null,
-    totalEmails: mailbox.totalEmails ?? 0,
-    unreadEmails: mailbox.unreadEmails ?? 0,
-  };
 }
 
 export async function knownMailboxes(client: IJMAPClient): Promise<Mailbox[]> {

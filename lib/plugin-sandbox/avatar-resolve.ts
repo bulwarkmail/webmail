@@ -23,7 +23,10 @@
 import { knownPlugins, knownPluginsRead, subscribeKnownPlugins } from './known-plugins';
 import { AVATARS_PREFIX } from './host-keys';
 import { onForgetPluginAccount } from './storage-scope';
-import { listenerSet } from './listener-set';
+import { setBounded } from '@/lib/bounded-map';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
+import { createListeners } from '../listeners';
+import { removeKeys } from '@/lib/browser-storage';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -58,7 +61,7 @@ type Asker = (email: string, name: string | undefined) => Promise<unknown>;
 const records = new Map<string, AccountRecord | null>();
 const watched = new Map<string, { account: string; email: string; name?: string; count: number }>();
 const inflight = new Set<string>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let asker: Asker | null = null;
 let handlerIds: string[] = [];
 let settleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -119,10 +122,6 @@ function presenceIn(sig: string): string {
 
 function keyOf(account: string, email: string): string {
   return `${account}\u0000${email}`;
-}
-
-function normal(email: string): string {
-  return email.trim().toLowerCase();
 }
 
 /** A picture kept across page loads: a web address (a blob: link dies with the page, a data: image is too big). */
@@ -209,7 +208,7 @@ export function pluginAvatarFor(account: string, email: string | undefined): str
   if (!email || !knownPluginsRead()) return null;
   const rec = load(account);
   if (!rec) return null;
-  return rec.entries.get(normal(email))?.url ?? null;
+  return rec.entries.get(comparableAddress(email))?.url ?? null;
 }
 
 function due(rec: AccountRecord | null, email: string, now: number): boolean {
@@ -243,14 +242,8 @@ function ask(account: string, email: string, name: string | undefined): void {
       records.set(account, rec);
     }
     const before = rec.entries.get(email)?.url ?? null;
-    rec.entries.delete(email);
-    rec.entries.set(email, { url, at: Date.now() });
+    setBounded(rec.entries, email, { url, at: Date.now() }, MAX_ENTRIES);
     rec.stale.delete(email);
-    while (rec.entries.size > MAX_ENTRIES) {
-      const oldest = rec.entries.keys().next().value;
-      if (oldest === undefined) break;
-      rec.entries.delete(oldest);
-    }
     save(account);
     if (url !== before) listeners.notify();
   });
@@ -261,7 +254,7 @@ function ask(account: string, email: string, name: string | undefined): void {
  * remembered. Returns the call that says it is gone.
  */
 export function watchAvatar(account: string, email: string, name?: string): () => void {
-  const address = normal(email);
+  const address = comparableAddress(email);
   const key = keyOf(account, address);
   const w = watched.get(key);
   if (w) w.count += 1;
@@ -361,16 +354,7 @@ export function forgetAvatars(account: string | null): void {
     epochs.set(a, (epochs.get(a) ?? 0) + 1);
   }
   for (const key of [...inflight]) if (account === null || key.startsWith(`${account}\u0000`)) inflight.delete(key);
-  try {
-    const doomed: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(AVATARS_PREFIX) && (account === null || key === AVATARS_PREFIX + account)) doomed.push(key);
-    }
-    for (const key of doomed) localStorage.removeItem(key);
-  } catch {
-    // Storage blocked: nothing was kept.
-  }
+  removeKeys((key) => (account === null ? key.startsWith(AVATARS_PREFIX) : key === AVATARS_PREFIX + account));
   listeners.notify();
 }
 

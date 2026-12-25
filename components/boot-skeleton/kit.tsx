@@ -54,6 +54,15 @@ export function Bar({ className, w }: ShapeProps) {
   );
 }
 
+/** A bar in a line box: as tall as a line of its text, or as the height class it is given. */
+export function Line({ className, bar, w }: { className?: string; bar: string; w: string }) {
+  return (
+    <span className={cn("flex items-center h-[1lh]", className)}>
+      <Bar className={bar} w={w} />
+    </span>
+  );
+}
+
 /** A placeholder for an avatar or a round button: give it a size (w-8 h-8). */
 export function Circle({ className }: Omit<ShapeProps, "w">) {
   return <span aria-hidden="true" className={cn("sk-shape block shrink-0 rounded-full", className)} />;

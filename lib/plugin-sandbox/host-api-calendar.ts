@@ -45,8 +45,10 @@ import { isValidEmail } from '../validation';
 import { getEffectiveTimeZone, isValidTimeZone } from '../timezone';
 import { generateUUID } from '../uuid';
 import {
-  isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
+  readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';
+import { utcDate } from '@/lib/utc-date';
+import { isRecord } from '@/lib/is-record';
 
 /** Longest range calendar.getEvents covers in one call. */
 export const MAX_PLUGIN_EVENT_RANGE_DAYS = 366;
@@ -629,10 +631,6 @@ function readInstant(value: unknown, method: string, field: string): string {
   return `${when.date}T${when.time}Z`;
 }
 
-function utcNow(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
 /**
  * `{ key: value | null }` → its entries, each value read by `read`. A key
  * set must pass `keyOk`; a key removed (null) may be any key the task could
@@ -648,7 +646,7 @@ function readMapChange<T>(
   read: (value: unknown, field: string) => T,
 ): MapChange<T> {
   if (value === null) return null;
-  if (!isPlainRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
+  if (!isRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
   const entries = Object.entries(value);
   if (entries.length > max) throw new Error(`${method}: ${field} may name at most ${max} entries`);
   return entries.map(([key, entry]) => {
@@ -663,7 +661,7 @@ function readMapChange<T>(
 }
 
 function readTrigger(value: unknown, method: string, field: string): CalendarEventAlert['trigger'] {
-  if (isPlainRecord(value) && Object.hasOwn(value, 'at')) {
+  if (isRecord(value) && Object.hasOwn(value, 'at')) {
     const t = readObject(value, method, field, ['at']);
     return { '@type': 'AbsoluteTrigger', when: readInstant(t.at, method, `${field}.at`) };
   }
@@ -1051,7 +1049,7 @@ export async function doTasksAcknowledgeAlert(id: unknown, alertId: unknown, whe
   const method = 'tasks.acknowledgeAlert';
   const taskId = readId(id, method);
   const key = readId(alertId, method, 'alertId');
-  const acknowledged = when === undefined ? utcNow() : when === null ? null : readInstant(when, method, 'when');
+  const acknowledged = when === undefined ? utcDate(new Date()) : when === null ? null : readInstant(when, method, 'when');
   const client = sessionClient(method);
   await oneAtATime(taskId, async () => {
     const task = await withServerMaps(client, await requireTask(client, method, taskId));

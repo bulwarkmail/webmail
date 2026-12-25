@@ -26,7 +26,7 @@ import { canUserRsvp, getEventEditability, type EditabilityContext } from "@/lib
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
-import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
+import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
@@ -45,6 +45,7 @@ import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { eventAttachments } from "@/lib/calendar-attachments";
 import { EventAttachmentsRow, useEventAttachmentDownload } from "./event-attachments";
+import { hostOrText } from "@/lib/http-url";
 
 interface EventDetailPopoverProps {
   event: CalendarEvent;
@@ -588,11 +589,7 @@ function EventDetailCard({
               dir="auto"
               title={locationName}
             >
-              {/^https?:\/\//i.test(locationName)
-                ? (() => {
-                  try { return new URL(locationName).hostname; } catch { return locationName; }
-                })()
-                : locationName}
+              {/^https?:\/\//i.test(locationName) ? hostOrText(locationName) : locationName}
             </a>
             <button
               type="button"
@@ -619,7 +616,7 @@ function EventDetailCard({
               className="text-sm text-primary hover:underline truncate"
               title={virtualLocation}
             >
-              {meetingLinkText(virtualLocation)}
+              {hostOrText(virtualLocation)}
             </a>
           </div>
         )}

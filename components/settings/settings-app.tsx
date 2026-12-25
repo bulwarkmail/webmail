@@ -19,6 +19,7 @@ import { SETTINGS_TAB_ICONS, type SettingsTabGroup } from '@/components/settings
 import { SettingsSkeleton, SettingsSkeletonBody } from '@/components/boot-skeleton/settings-skeleton';
 import { useSkeletonLabels } from '@/components/boot-skeleton/use-skeleton-labels';
 import { writeSettingsHints } from '@/lib/boot-skeleton/hints';
+import { isEditableEventTarget } from '@/lib/keyboard';
 import { useRegisterCommands } from '@/lib/command-registry';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -92,7 +93,6 @@ import {
   type SettingsSearchEntry,
   type SettingsSearchTab,
   type SubResult,
-  getByPath,
   matchesAllWords,
   matchesSubResult,
   settingsSubResults,
@@ -115,6 +115,7 @@ import { useDesktopWindowName } from '@/lib/desktop/window-name';
 import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { scrollBehavior } from '@/lib/reduced-motion';
+import { getByPath } from '@/lib/get-by-path';
 
 type Tab = SettingsSearchTab;
 
@@ -250,13 +251,6 @@ const SCROLL_RESTORE_KEY = 'settings-scroll-restore';
 export interface SettingsAppProps {
   /** Path segments after `/settings` - `['<tabId>']`. */
   linkSegments?: string[];
-}
-
-/** A field, editor or list that takes typed characters itself. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
 
 /** Settings pages that share their name with an app in the palette's Go to group. */
@@ -682,7 +676,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (!slash && !find) return;
       const field = searchFieldRef.current;
       if (!field || document.activeElement === field) return;
-      if (slash && isTypingTarget(event.target)) return;
+      if (slash && isEditableEventTarget(event)) return;
       // A dialog on top keeps its keys.
       if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return;
       if (focusSettingsSearch()) event.preventDefault();

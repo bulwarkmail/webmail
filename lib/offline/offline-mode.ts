@@ -93,7 +93,8 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-import { hasIndexedDb, keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { deleteDatabase, hasIndexedDb } from '@/lib/idb';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
@@ -1162,11 +1163,7 @@ export async function wipeEverything(): Promise<void> {
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
   await purgeStoreFiles();
-  try {
-    indexedDB.deleteDatabase(LEGACY_DB_NAME);
-  } catch {
-    /* no IndexedDB */
-  }
+  void deleteDatabase(LEGACY_DB_NAME);
   await tellServiceWorker(false);
   await deleteShellCaches();
   clearHandoffs();

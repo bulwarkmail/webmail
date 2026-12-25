@@ -21,6 +21,7 @@ import {
   escapeSieveString,
   isConditionField,
   singleLine,
+  valueList,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
@@ -45,13 +46,6 @@ function conditionHeaderName(condition: FilterCondition): string {
     : HEADER_BY_FIELD[condition.field as keyof typeof HEADER_BY_FIELD];
 }
 
-// Normalise the condition value to a non-empty string array. Single-value
-// conditions stay one-element; arrays are filtered for empty strings.
-function toValueList(value: string | string[]): string[] {
-  const arr = Array.isArray(value) ? value : [value];
-  return arr.map((v) => (v ?? '').toString()).filter((v) => v.length > 0);
-}
-
 // Render one or many strings as a Sieve string-literal-or-list. Sieve treats
 // `header :contains "From" ["a", "b"]` as "any of a, b" (built-in OR within
 // the condition); the single-string form is emitted unchanged when len === 1
@@ -65,14 +59,14 @@ function formatStringArg(values: string[], transform: (s: string) => string = (s
 
 /** A file extension as it is matched: ".pdf" and "*.pdf" are "pdf". */
 function attachmentExtensions(value: string | string[]): string[] {
-  return toValueList(value).map((v) => v.replace(/^[.*]+/, '').trim()).filter(Boolean);
+  return valueList(value).map((v) => v.replace(/^[.*]+/, '').trim()).filter(Boolean);
 }
 
 /** Whether a condition compares with a text and has none: its value list would be empty, which Sieve does not allow. */
 function lacksValue({ field, comparator, value }: FilterCondition): boolean {
   if (field === 'all' || field === 'size') return false;
   if (field === 'attachment') return comparator !== 'has_any' && attachmentExtensions(value).length === 0;
-  return toValueList(value).length === 0;
+  return valueList(value).length === 0;
 }
 
 function generateCondition(condition: FilterCondition): string {
@@ -91,7 +85,7 @@ function generateCondition(condition: FilterCondition): string {
     return `size ${op} ${sizeValue}`;
   }
 
-  const values = toValueList(value);
+  const values = valueList(value);
 
   if (field === 'body') return matchTest('body :', '', comparator, values);
 

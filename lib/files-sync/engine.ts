@@ -22,6 +22,7 @@ import type { DiskNaming } from './names';
 import { RemoteTree, type FilesRemote } from './remote';
 import { RootSync, type AccountLink, type ActivityInput } from './root-sync';
 import type { FilesFlushOptions, FilesFlushOutcome, FilesSyncActivity, FilesSyncCoverage, FilesSyncItemStatus, FilesSyncRootStatus } from './types';
+import { joinBytes } from '@/lib/bytes';
 
 /** Lines kept per account (files-p3-11). */
 export const ACTIVITY_LIMIT = 200;
@@ -710,7 +711,7 @@ export class FilesSyncEngine {
     const STOP = 'files-sync:fetch-stopped';
     const flush = (all: boolean) => {
       if (pendingBytes === 0 || (!all && pendingBytes < PIECE)) return;
-      const piece = joinParts(pending, pendingBytes);
+      const piece = joinBytes(pending);
       pending = [];
       pendingBytes = 0;
       const offset = sent;
@@ -754,15 +755,4 @@ function capPerAccount(lines: FilesSyncActivity[]): FilesSyncActivity[] {
     counts.set(key, count);
     return count <= ACTIVITY_LIMIT;
   });
-}
-
-function joinParts(parts: Uint8Array[], size: number): Uint8Array {
-  if (parts.length === 1) return parts[0];
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
 }

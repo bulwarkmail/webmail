@@ -62,7 +62,7 @@ export interface FailureBudget {
 }
 
 /** A client address as a counter key: as it is when it's short and printable, else hashed. */
-function clientKey(client: string): string {
+export function clientKey(client: string): string {
   return /^[\x21-\x7e]{1,128}$/.test(client) ? client : `h:${createHash('sha256').update(client).digest('base64url')}`;
 }
 

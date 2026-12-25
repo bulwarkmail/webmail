@@ -9,7 +9,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { get as getActivePlugin } from './registry';
 import { MAX_NOTICE_HEIGHT } from './slot-layout';
 import { generateUUID } from '../uuid';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface NoticeRequest {
   id: string;
@@ -32,7 +32,7 @@ export const MAX_NOTICE_TITLE = 200;
 export const MIN_NOTICE_HEIGHT = 40;
 
 let shown: readonly NoticeRequest[] = [];
-const listeners = listenerSet();
+const listeners = createListeners();
 const recentByPlugin = new Map<string, number[]>();
 const lifetimes = new Map<string, { signal: AbortSignal; release: () => void }>();
 

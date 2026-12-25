@@ -3,11 +3,9 @@ import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
 import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { hostBranding } from '@/lib/admin/host-branding';
+import { parseColor } from '@/lib/color-transform';
+import { parseHexColor } from '@/lib/tag-hex-color';
 
 /**
  * Link-preview (OpenGraph / Twitter card) image.
@@ -41,22 +39,6 @@ type Rgb = { r: number; g: number; b: number };
 
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
-/** Parse `#rgb` / `#rrggbb`. Returns null for anything else so callers can fall back. */
-function parseHexColor(value: string): Rgb | null {
-  const hex = value.trim().replace(/^#/, '');
-  if (hex.length === 3) {
-    const [r, g, b] = hex.split('').map((c) => parseInt(c + c, 16));
-    return Number.isNaN(r! + g! + b!) ? null : { r: r!, g: g!, b: b! };
-  }
-  if (hex.length === 6) {
-    const r = parseInt(hex.slice(0, 2), 16);
-    const g = parseInt(hex.slice(2, 4), 16);
-    const b = parseInt(hex.slice(4, 6), 16);
-    return Number.isNaN(r + g + b) ? null : { r, g, b };
-  }
-  return null;
-}
-
 /** Perceived brightness (0-255) - decides whether the light or dark logo reads better. */
 function isDarkColor({ r, g, b }: Rgb): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
@@ -73,11 +55,7 @@ const FALLBACK_CACHE = 'public, max-age=300';
 export async function GET(req: NextRequest) {
   await configManager.ensureLoaded();
 
-  const host = pickRequestHost(req);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const sources = configManager.getAllWithSources();
   /** Configured value for `key`, ignoring built-in defaults (those are placeholders, not branding). */
   const configured = (key: keyof typeof domainOverrides): string => {
@@ -87,7 +65,8 @@ export async function GET(req: NextRequest) {
     return entry && entry.source !== 'default' ? ((entry.value as string) ?? '') : '';
   };
 
-  const background = parseHexColor(configured('pwaBackgroundColor')) ?? WHITE;
+  const colour = parseHexColor(configured('pwaBackgroundColor'));
+  const background: Rgb = (colour && parseColor(colour)) || WHITE;
   const dark = isDarkColor(background);
 
   // Prefer the app logo for the matching background, then the other logo

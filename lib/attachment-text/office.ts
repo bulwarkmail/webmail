@@ -19,6 +19,7 @@ import {
   type ExtractedText, type TextFormat,
 } from './types';
 import { TextSink } from './sink';
+import { joinBytes } from '@/lib/bytes';
 
 export type OfficeFormat = Extract<TextFormat, 'docx' | 'xlsx' | 'pptx' | 'odt' | 'ods' | 'odp'>;
 type Result = Omit<ExtractedText, 'format'>;
@@ -68,13 +69,7 @@ class Unpacker {
       if (this.used > this.cap || total > this.partCap) throw new TooBig();
       chunks.push(chunk);
     }
-    const out = new Uint8Array(total);
-    let at = 0;
-    for (const chunk of chunks) {
-      out.set(chunk, at);
-      at += chunk.byteLength;
-    }
-    return out;
+    return joinBytes(chunks);
   }
 
   async xml(name: string): Promise<Document | null> {

@@ -14,6 +14,7 @@
 import { runTransaction, type SqlRow, type SqlValue, type StorageAdapter } from '../storage';
 import { POOL_DIRECTORY } from '../worker/protocol';
 import type { StoreCopy } from '../worker/host';
+import { withTimeout } from '@/lib/timeout';
 
 const VFS = 'multipleciphers-opfs-sahpool';
 const INIT_TIMEOUT_MS = 30_000;
@@ -39,19 +40,6 @@ export class StoreKeyError extends Error {
     super('The local store could not be opened with this key');
     this.name = 'StoreKeyError';
   }
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
-    promise.then((value) => {
-      clearTimeout(timer);
-      resolve(value);
-    }, (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-  });
 }
 
 class WasmAdapter implements StorageAdapter {
@@ -135,7 +123,7 @@ export class WasmStorage {
   static async install(moduleUrl: string): Promise<WasmStorage> {
     const { default: init } = await import(/* webpackIgnore: true */ moduleUrl) as { default: (o: unknown) => Promise<any> };
     // A failed wasm load never settles the promise from the module's init.
-    const sqlite3 = await withTimeout(init({ print() {}, printErr() {} }), INIT_TIMEOUT_MS, 'Loading the store engine');
+    const sqlite3 = await withTimeout(init({ print() {}, printErr() {} }), INIT_TIMEOUT_MS, () => new Error('Loading the store engine timed out'));
     let lastError: unknown;
     for (let attempt = 0; attempt < 20; attempt += 1) {
       try {

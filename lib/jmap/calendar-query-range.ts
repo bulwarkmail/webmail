@@ -51,10 +51,6 @@ export const MAX_EXPANDED_CHUNKS = 64;
 // what later chunks return past the limit is dropped.
 export const LIMITED_CHUNKS_PER_REQUEST = 4;
 
-export function isAbortError(error: unknown): boolean {
-  return (error as { name?: unknown } | null)?.name === 'AbortError';
-}
-
 /** The range of an expanded CalendarEvent/query, and its filter for other bounds. */
 export interface QueryRange {
   after?: string;

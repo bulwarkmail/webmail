@@ -30,6 +30,7 @@ import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { reconcileIcsUtcTimes } from '@/lib/ics-utc-times';
+import { deleteDatabase } from '@/lib/idb';
 
 export const COMPANY_CALENDAR_PREFIX = '__company-calendar__:';
 
@@ -190,12 +191,7 @@ const memory = new Map<string, FeedCacheEntry>();
 export function clearCompanyCalendarCache(): void {
   memory.clear();
   inFlight.clear();
-  if (typeof indexedDB === 'undefined') return;
-  try {
-    indexedDB.deleteDatabase(DB_NAME);
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteDatabase(DB_NAME);
 }
 
 onFullSignOut(clearCompanyCalendarCache);

@@ -1,5 +1,6 @@
 import { format, isSameDay } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
+import { dateFormatter } from "@/lib/format-date-range";
 import { timeZoneCity } from "@/lib/time-zone-choices";
 import {
   canonicalTimeZone,
@@ -71,12 +72,6 @@ export function wallFields(date: string, time: string): WallClock {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   return { year, month, day, hour: hour || 0, minute: minute || 0, second: 0 };
-}
-
-/** The clock fields `ms` later, by the clock. */
-export function addToWall(w: WallClock, ms: number): WallClock {
-  const d = new Date(Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second) + ms);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), second: d.getUTCSeconds() };
 }
 
 /** Clock fields compared as a clock reads them: negative, 0 or positive. */
@@ -156,12 +151,7 @@ export function zonedTimesText(
   locale: string,
 ): { times: string; local: string } {
   const time = (d: Date) => format(d, timeFormat);
-  let weekday: Intl.DateTimeFormat;
-  try {
-    weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
-  } catch {
-    weekday = new Intl.DateTimeFormat("en", { weekday: "short" });
-  }
+  const weekday = dateFormatter(locale, { weekday: "short" });
   const day = (d: Date) => weekday.format(d);
   const span = (from: Date, to: Date, withDay: boolean) => (isSameDay(from, to)
     ? `${withDay ? `${day(from)} ` : ""}${time(from)}–${time(to)}`

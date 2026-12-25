@@ -3,9 +3,9 @@ import { decryptPayload, decryptSession, encryptPayload, sessionAuthHeader, type
 import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { isPastMaxAge, limitsEnforcedSince, readSignInStamp } from '@/lib/auth/session-age';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
+import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 
 const STALWART_AUTH_CONTEXT_COOKIE = 'jmap_stalwart_ctx';
 
@@ -61,11 +61,6 @@ function isValidContext(payload: unknown): payload is StalwartAuthContext {
     && (candidate.accountName === undefined || typeof candidate.accountName === 'string')
     && (candidate.address === undefined || typeof candidate.address === 'string')
     && (candidate.signedInAt === undefined || (typeof candidate.signedInAt === 'number' && Number.isFinite(candidate.signedInAt)));
-}
-
-function getSessionCookieOptions() {
-  const { maxAge: _maxAge, ...cookieOptions } = getCookieOptions();
-  return cookieOptions;
 }
 
 export function readStalwartAuthContextFromStore(
@@ -173,7 +168,7 @@ export function setStalwartAuthContextInStore(
   cookieStore.set(
     stalwartAuthContextCookieName(slot),
     encryptPayload({ ...credential, ...(signedInAt !== undefined ? { signedInAt } : {}) }, 'session-context'),
-    getSessionCookieOptions(),
+    getSignInCookieOptions(false),
   );
 }
 

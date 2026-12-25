@@ -1,4 +1,5 @@
 import { canonicalTimeZone } from './timezone';
+import { setBounded } from './bounded-map';
 
 /**
  * The time zone list in Settings: each zone by its city and UTC offset
@@ -78,39 +79,27 @@ const MAX_FORMATTER_CACHE = 4096;
 const MAX_CHOICES_CACHE = 32;
 const CHOICES_BUCKET_MS = 60_000;
 
-const offsetFormatters = new Map<string, Intl.DateTimeFormat | null>();
-const nameFormatters = new Map<string, Intl.DateTimeFormat | null>();
+const formatters = new Map<string, Intl.DateTimeFormat | null>();
 const choicesCache = new Map<string, { common: TimeZoneChoice[]; all: TimeZoneChoice[] }>();
 
-function getOffsetFormatter(id: string): Intl.DateTimeFormat | null {
-  if (offsetFormatters.has(id)) return offsetFormatters.get(id) ?? null;
+/** A formatter for zone `id` in `locale`, kept for the next call; null for a zone the browser refuses. */
+function zoneFormatter(id: string, locale: string | undefined, timeZoneName: 'longOffset' | 'longGeneric'): Intl.DateTimeFormat | null {
+  const key = `${timeZoneName}\0${locale ?? ''}\0${id}`;
+  const cached = formatters.get(key);
+  if (cached !== undefined) return cached;
   let fmt: Intl.DateTimeFormat | null = null;
   try {
-    fmt = new Intl.DateTimeFormat('en-US', { timeZone: id, timeZoneName: 'longOffset' });
+    fmt = new Intl.DateTimeFormat(locale, { timeZone: id, timeZoneName });
   } catch {
-    fmt = null;
+    // Not a zone of this browser.
   }
-  if (offsetFormatters.size >= MAX_FORMATTER_CACHE) offsetFormatters.clear();
-  offsetFormatters.set(id, fmt);
-  return fmt;
-}
-
-function getNameFormatter(id: string, locale: string | undefined): Intl.DateTimeFormat | null {
-  const key = `${locale ?? ''}\0${id}`;
-  if (nameFormatters.has(key)) return nameFormatters.get(key) ?? null;
-  let fmt: Intl.DateTimeFormat | null = null;
-  try {
-    fmt = new Intl.DateTimeFormat(locale, { timeZone: id, timeZoneName: 'longGeneric' });
-  } catch {
-    fmt = null;
-  }
-  if (nameFormatters.size >= MAX_FORMATTER_CACHE) nameFormatters.clear();
-  nameFormatters.set(key, fmt);
+  if (formatters.size >= MAX_FORMATTER_CACHE) formatters.clear();
+  formatters.set(key, fmt);
   return fmt;
 }
 
 function offsetOf(id: string, now: Date): { offset: string; minutes: number } {
-  const fmt = getOffsetFormatter(id);
+  const fmt = zoneFormatter(id, 'en-US', 'longOffset');
   if (!fmt) return { offset: 'GMT', minutes: 0 };
   try {
     const part = fmt
@@ -126,7 +115,7 @@ function offsetOf(id: string, now: Date): { offset: string; minutes: number } {
 }
 
 function zoneName(id: string, locale: string | undefined, now: Date): string | undefined {
-  const fmt = getNameFormatter(id, locale);
+  const fmt = zoneFormatter(id, locale, 'longGeneric');
   if (!fmt) return undefined;
   try {
     return fmt
@@ -179,12 +168,8 @@ export function timeZoneChoices(
     if (choice && !common.includes(choice)) common.push({ ...choice, common: true });
   }
 
-  if (choicesCache.size >= MAX_CHOICES_CACHE) {
-    const oldest = choicesCache.keys().next().value;
-    if (oldest !== undefined) choicesCache.delete(oldest);
-  }
   const result = { common, all };
-  choicesCache.set(cacheKey, result);
+  setBounded(choicesCache, cacheKey, result, MAX_CHOICES_CACHE);
   return { common: common.slice(), all: all.slice() };
 }
 

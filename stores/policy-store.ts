@@ -10,6 +10,10 @@ import { resolvePolicy, type PolicySubject } from '@/lib/admin/policy-scopes';
 import { ALL_DEVICE_LIMITS, DEFAULT_ORGANISATION_POLICY, sanitizeOrganisationPolicy, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { persistedAuthState } from '@/lib/persisted-auth';
+import { writeStoredJson } from '@/lib/stored-record';
+import { waitUntil } from '@/lib/wait-until';
+import { isRecord } from '@/lib/is-record';
 
 interface PolicyState {
   /**
@@ -156,20 +160,10 @@ function readCachedPolicyWithLogin(): { policy: Record<string, unknown>; login: 
   }
 }
 
+/** Storage full or blocked: the in-memory policy still applies. */
 function writeCachedPolicy(data: unknown, login = persistedActiveLogin()): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      localStorage.setItem(POLICY_CACHE_KEY, JSON.stringify(login ? { ...data, [POLICY_CACHE_LOGIN]: login } : data));
-    } else {
-      localStorage.removeItem(POLICY_CACHE_KEY);
-    }
-  } catch {
-    // Storage full or blocked: the in-memory policy still applies.
-  }
+  writeStoredJson(POLICY_CACHE_KEY, isRecord(data) ? (login ? { ...data, [POLICY_CACHE_LOGIN]: login } : data) : null);
 }
-
-const isRecord = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * The kept copy to draw the first render with: only when the same login is
@@ -196,16 +190,7 @@ export async function whenPolicySettled(timeoutMs = 5000): Promise<void> {
     const { fetching, loaded } = usePolicyStore.getState();
     return loaded || !fetching;
   };
-  if (settled()) return;
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => { unsubscribe(); resolve(); }, timeoutMs);
-    const unsubscribe = usePolicyStore.subscribe(() => {
-      if (!settled()) return;
-      clearTimeout(timer);
-      unsubscribe();
-      resolve();
-    });
-  });
+  await waitUntil(usePolicyStore.subscribe, settled, timeoutMs);
 }
 
 /** An answer to a policy request, with its body when that is a policy. */
@@ -308,23 +293,10 @@ function resolved(rawPolicy: SettingsPolicy, subject: PolicySubject | null) {
   return { rawPolicy, policy: resolvePolicy(rawPolicy, subject).policy };
 }
 
-/** The session auth-store keeps, read without importing it. */
-function persistedSignedIn(): boolean {
-  try {
-    return JSON.parse(localStorage.getItem('auth-storage') ?? 'null')?.state?.isAuthenticated === true;
-  } catch {
-    return false;
-  }
-}
-
 /** The active login auth-store keeps, read without importing it. */
 function persistedActiveLogin(): string | null {
-  try {
-    const state = JSON.parse(localStorage.getItem('auth-storage') ?? 'null')?.state;
-    return state?.isAuthenticated === true && typeof state.activeAccountId === 'string' ? state.activeAccountId : null;
-  } catch {
-    return null;
-  }
+  const state = persistedAuthState();
+  return state?.isAuthenticated === true && typeof state.activeAccountId === 'string' ? state.activeAccountId : null;
 }
 
 /**
@@ -350,7 +322,7 @@ let beforeMissing: SettingsPolicy | null = null;
  */
 let publicPartIsAnswer = false;
 
-const signedIn = () => signedInHere ?? persistedSignedIn();
+const signedIn = () => signedInHere ?? persistedAuthState()?.isAuthenticated === true;
 
 /** Whether this page holds to the strict values when it can't get a policy (see `missing`). */
 function strictWithoutPolicy(): boolean {

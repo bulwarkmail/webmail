@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import {
   isOrganizer,
-  collectUserCalendarAddresses,
   getUserParticipantId,
   getUserStatus,
   isDeclinedByUser,
@@ -18,6 +17,7 @@ import {
   userOrganizes,
 } from '@/lib/calendar-participants';
 import { jmapError, jmapSetError } from '@/lib/jmap/core/errors';
+import { uniqueAddresses } from '@/lib/rfc5322-mailbox';
 
 function makeEvent(
   participants: Record<string, Partial<CalendarParticipant>> | null = null,
@@ -151,7 +151,7 @@ describe('isOrganizer', () => {
   it('matches an alias organizer once the alias is included in the address list', () => {
     const event = makeEvent({ att1: attendeeParticipant });
     event.organizerCalendarAddress = 'mailto:info@example.com';
-    const addresses = collectUserCalendarAddresses(['alice@example.com'], ['info@example.com']);
+    const addresses = uniqueAddresses(['alice@example.com'], ['info@example.com']);
     expect(isOrganizer(event, addresses)).toBe(true);
   });
 
@@ -159,29 +159,29 @@ describe('isOrganizer', () => {
     const event = makeEvent({
       org: { ...orgParticipant, email: 'info@example.com', sendTo: { imip: 'mailto:info@example.com' } },
     });
-    const addresses = collectUserCalendarAddresses(['alice@example.com'], ['INFO@example.com']);
+    const addresses = uniqueAddresses(['alice@example.com'], ['INFO@example.com']);
     expect(isOrganizer(event, addresses)).toBe(true);
   });
 });
 
-describe('collectUserCalendarAddresses', () => {
+describe('uniqueAddresses', () => {
   it('merges identity and alias addresses', () => {
-    expect(collectUserCalendarAddresses(['alice@example.com'], ['info@example.com', 'sales@example.com']))
+    expect(uniqueAddresses(['alice@example.com'], ['info@example.com', 'sales@example.com']))
       .toEqual(['alice@example.com', 'info@example.com', 'sales@example.com']);
   });
 
   it('de-duplicates case-insensitively, keeping the first-seen casing', () => {
-    expect(collectUserCalendarAddresses(['Alice@Example.com'], ['alice@example.com', 'INFO@example.com']))
+    expect(uniqueAddresses(['Alice@Example.com'], ['alice@example.com', 'INFO@example.com']))
       .toEqual(['Alice@Example.com', 'INFO@example.com']);
   });
 
   it('drops empty, undefined and whitespace-only entries', () => {
-    expect(collectUserCalendarAddresses(['alice@example.com', '', '  ', undefined, null], []))
+    expect(uniqueAddresses(['alice@example.com', '', '  ', undefined, null], []))
       .toEqual(['alice@example.com']);
   });
 
   it('trims surrounding whitespace', () => {
-    expect(collectUserCalendarAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
+    expect(uniqueAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
   });
 });
 

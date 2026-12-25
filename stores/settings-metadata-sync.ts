@@ -30,7 +30,7 @@ import { IS_LITE } from '@/lib/lite';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { isAllowedSettingValue, SETTINGS_SCHEMA } from '@/lib/settings-schema';
 import {
-  MAX_PLAIN_VALUE_BYTES, METADATA_SETTING_NAMES, hasOwnEntry, planSettingsSync, readRemoteSettings, sameJson,
+  MAX_PLAIN_VALUE_BYTES, METADATA_SETTING_NAMES, hasOwnEntry, planSettingsSync, readRemoteSettings,
   settingsWrites, type LocalSetting, type SettingPush,
 } from '@/lib/settings-metadata-sync';
 import { useAccountStore } from './account-store';
@@ -48,6 +48,7 @@ import { ownSettings } from './settings-layer';
 import { useSettingsStore } from './settings-store';
 import { CROSS_ACCOUNT_VIEW_KEYS } from './settings-state';
 import { useThemeStore } from './theme-store';
+import { sameJson } from '@/lib/same-json';
 
 const CHANGE_DELAY_MS = 2000;
 /**

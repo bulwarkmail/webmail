@@ -17,7 +17,7 @@ import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
   buildKeywordTree,
   countKeywordNodes,
-  filterKeywordTree,
+  filterTree,
   hasChildKeywords,
   type KeywordNode,
 } from "@/lib/keyword-nesting";
@@ -497,7 +497,7 @@ function SidebarImpl({
     }
     return true;
   };
-  const visibleTagTree = filterKeywordTree(tagTree, isTagVisible);
+  const visibleTagTree = filterTree(tagTree, isTagVisible);
   const hiddenTagCount = emailKeywords.length - countKeywordNodes(visibleTagTree);
 
   // Multi-account mode (Pro shell): render every connected account as its

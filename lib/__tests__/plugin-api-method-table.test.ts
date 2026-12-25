@@ -9,11 +9,15 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 vi.mock('@/lib/plugin-sandbox/host-api-input', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../plugin-sandbox/host-api-input')>();
+  const withinRate = (kind: string, pluginId: string) => {
+    rateKinds.set(pluginId, [...(rateKinds.get(pluginId) ?? []), kind]);
+    return pluginId.startsWith('setup');
+  };
   return {
     ...actual,
-    withinRate: (kind: string, pluginId: string) => {
-      rateKinds.set(pluginId, [...(rateKinds.get(pluginId) ?? []), kind]);
-      return pluginId.startsWith('setup');
+    withinRate,
+    assertWithinRate: (method: string, kind: string, pluginId: string, max: number, what: string) => {
+      if (!withinRate(kind, pluginId)) throw new Error(`${method}: at most ${max} ${what}`);
     },
   };
 });

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
-import { SESSION_COOKIE_MAX_AGE, sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { sessionCookieName } from '@/lib/auth/session-cookie';
+import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import {
   clearStalwartAuthContextInStore,
@@ -39,19 +39,6 @@ import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
-
-/**
- * A remembered session keeps its cookie for 30 days. One signed in with
- * "Remember me" unticked (BROWSER_SESSION_SIGN_IN) gets no expiry, so the
- * browser drops it when its session ends.
- */
-function sessionCookieOptions(remember = true) {
-  if (!remember) return getSignInCookieOptions(false);
-  return {
-    ...getCookieOptions(),
-    maxAge: SESSION_COOKIE_MAX_AGE,
-  };
-}
 
 /**
  * A session sealed around the impersonation master password. Handoffs made
@@ -295,7 +282,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const remembered = remember !== false;
     const token = encryptSession(normalizedServerUrl, username, accessToken ? { token: accessToken } : password, signedInAt, accountName, remembered, address);
     const cookieStore = await cookies();
-    cookieStore.set(cookieName, token, sessionCookieOptions(remembered));
+    cookieStore.set(cookieName, token, getSignInCookieOptions(remembered));
     setStalwartAuthContextInStore(cookieStore, slot, {
       serverUrl: normalizedServerUrl,
       username,

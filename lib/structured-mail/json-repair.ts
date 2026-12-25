@@ -6,6 +6,8 @@
  * comes out; never throws.
  */
 
+import { decodeHtmlEntities } from '@/lib/preview-text';
+
 const MAX_BLOCK_LENGTH = 200_000;
 
 function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
@@ -24,18 +26,6 @@ function stripWrappers(text: string): string {
     .replace(/^<!\[CDATA\[/, '')
     .replace(/\]\]>$/, '')
     .trim();
-}
-
-const NAMED_ENTITIES: Record<string, string> = { quot: '"', amp: '&', lt: '<', gt: '>', apos: "'", nbsp: ' ' };
-
-function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
-    if (body[0] === '#') {
-      const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    }
-    return NAMED_ENTITIES[body.toLowerCase()] ?? match;
-  });
 }
 
 /**
@@ -120,7 +110,7 @@ export function parseLenientJson(input: string): unknown {
   if (attempt.ok) return attempt.value;
 
   if (/&(quot|#34|#x22);/i.test(text)) {
-    text = decodeEntities(text);
+    text = decodeHtmlEntities(text);
     attempt = tryParse(text);
     if (attempt.ok) return attempt.value;
   }

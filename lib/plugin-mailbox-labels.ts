@@ -1,10 +1,7 @@
 import type { InstalledPlugin } from '@/lib/plugin-types';
+import { isRecord } from '@/lib/is-record';
 
 export type MailboxLabels = Array<[locale: string, name: string, label: string]>;
-
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 function safeText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 128 &&
@@ -16,10 +13,10 @@ export function parseMailboxLabels(input: unknown): MailboxLabels | undefined {
   if (typeof input !== 'string' || input.length > 16384) return;
   let table: unknown;
   try { table = JSON.parse(input); } catch { return; }
-  if (!record(table)) return;
+  if (!isRecord(table)) return;
   const labels: MailboxLabels = [];
   for (const [locale, entries] of Object.entries(table)) {
-    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$/i.test(locale) || !record(entries)) return;
+    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$/i.test(locale) || !isRecord(entries)) return;
     for (const [name, label] of Object.entries(entries)) {
       if (!safeText(name) || !safeText(label) || labels.length >= 256) return;
       labels.push([locale.toLowerCase(), name, label]);

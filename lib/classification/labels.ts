@@ -22,9 +22,10 @@
  */
 
 import type { ClassificationLabel, OrganisationPolicy } from '@/lib/admin/organisation-policy';
-import { getLuminance } from '@/lib/color-transform';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
 import { escapeRegExp } from '@/lib/escape-regexp';
+import { firstHeaderValue, type HeaderRecord } from '@/lib/header-value';
+import { blackOrWhiteOn } from '@/lib/color-transform';
 
 export type LabelsPolicy = OrganisationPolicy['labels'];
 
@@ -37,14 +38,6 @@ export const NO_LABEL = 'none';
 /** The marking a label writes: its own, else its name. */
 export function labelMarking(label: Pick<ClassificationLabel, 'marking' | 'name'>): string {
   return (label.marking || label.name).trim();
-}
-
-/** Black or white, whichever reads better on `bg` (#rrggbb). */
-export function textColorOn(bg: string): '#000000' | '#ffffff' {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(bg);
-  if (!m) return '#ffffff';
-  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16));
-  return getLuminance(r, g, b) > 0.179 ? '#000000' : '#ffffff';
 }
 
 // RFC 2231 attribute-char: anything but specials, space, controls, *, ' and %.
@@ -84,7 +77,7 @@ function markingParameters(marking: string): string[] {
 
 /** The SIO-Label value after "SIO-Label:", folded (leading space included). */
 export function sioLabelValue(label: Pick<ClassificationLabel, 'marking' | 'name' | 'color'>): string {
-  const params = [...markingParameters(labelMarking(label)), `fgcolor=${textColorOn(label.color)}`, `bgcolor=${label.color}`];
+  const params = [...markingParameters(labelMarking(label)), `fgcolor=${blackOrWhiteOn(label.color)}`, `bgcolor=${label.color}`];
   // "SIO-Label: " is 11 characters; fold between parameters past 78.
   let line = 11;
   let out = '';
@@ -172,26 +165,13 @@ export function draftLabelProperty(choice: string | null | undefined): Record<st
   return { [`header:${DRAFT_LABEL_HEADER}:asText`]: choice ?? NO_LABEL };
 }
 
-type HeaderRecord = Record<string, string | string[]> | null | undefined;
-
-function header(headers: HeaderRecord, name: string): string | undefined {
-  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) return undefined;
-  const lower = name.toLowerCase();
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() !== lower) continue;
-    const first = Array.isArray(value) ? value[0] : value;
-    if (typeof first === 'string') return first;
-  }
-  return undefined;
-}
-
 /**
  * The choice a re-opened draft carries: a label id, null for "no label",
  * undefined when the draft says nothing (a draft of another client, or one
  * saved before labels).
  */
 export function draftLabelChoice(headers: HeaderRecord): string | null | undefined {
-  const value = header(headers, DRAFT_LABEL_HEADER)?.trim();
+  const value = firstHeaderValue(headers, DRAFT_LABEL_HEADER)?.trim();
   if (!value) return undefined;
   return value === NO_LABEL ? null : value;
 }
@@ -284,14 +264,14 @@ const normalise = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().
  */
 export function receivedLabel(headers: HeaderRecord, policy: LabelsPolicy | null | undefined): ClassificationLabel | null {
   if (!policy || policy.list.length === 0) return null;
-  const marking = parseSioLabelMarking(header(headers, SIO_LABEL_HEADER));
+  const marking = parseSioLabelMarking(firstHeaderValue(headers, SIO_LABEL_HEADER));
   if (marking) {
     const wanted = normalise(marking);
     const byMarking = policy.list.find((label) => normalise(labelMarking(label)) === wanted);
     if (byMarking) return byMarking;
   }
   if (policy.extraHeader) {
-    const raw = header(headers, policy.extraHeader);
+    const raw = firstHeaderValue(headers, policy.extraHeader);
     if (raw) {
       const wanted = normalise(decodeEncodedWords(raw.replace(/\r?\n[ \t]+/g, ' ')));
       const byExtra = policy.list.find((label) => label.extraHeaderValue && normalise(label.extraHeaderValue) === wanted);

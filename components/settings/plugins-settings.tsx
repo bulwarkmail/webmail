@@ -29,6 +29,7 @@ import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sa
 import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
 import { pluginFieldGroups, type Translate } from './plugin-fields';
+import { goToSettings } from './settings-link-row';
 
 /** Errors the store records as codes, so they can be shown translated. */
 const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approval-denied', 'approval-pending', 'auto-disabled', PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR]);
@@ -36,10 +37,6 @@ const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approv
 /** The Settings page of one plugin: `plugin:<id>`. */
 export function pluginSettingsTab(pluginId: string): `plugin:${string}` {
   return `plugin:${pluginId}`;
-}
-
-function openPluginPage(pluginId: string) {
-  window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: pluginSettingsTab(pluginId) }));
 }
 
 /** A plugin's own translations for its texts in the app's language; text without an entry as written. */
@@ -219,7 +216,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
     <div data-search-label={name} className="flex items-start gap-3 border-b border-border py-3 last:border-b-0">
       <button
         type="button"
-        onClick={() => openPluginPage(plugin.id)}
+        onClick={() => goToSettings(pluginSettingsTab(plugin.id))}
         aria-label={tPage('open', { name })}
         className="group flex min-w-0 flex-1 items-start gap-2 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -399,7 +396,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
             // The plugin may take a few seconds to clean up (onUninstall).
             const { id } = plugin;
             void uninstallPlugin(id).then(() => toast.info(t('toast_removed', { name })));
-            window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'addons', section: 'plugins' } }));
+            goToSettings('addons', 'plugins');
           } else if (confirm === 'reset') {
             const defaults: Record<string, unknown> = {};
             for (const [key, field] of Object.entries(schema)) defaults[key] = field.default;

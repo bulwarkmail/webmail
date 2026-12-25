@@ -16,6 +16,7 @@ import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 
 import { markWelcomeTipsSeen, ONBOARDING_KEY } from "@/lib/welcome-tips";
+import { hasStoredFlag } from "@/lib/stored-record";
 
 /** Whether the welcome tips are due on this device. Read after mount: localStorage. */
 export function useWelcomeBannerDue(): boolean {
@@ -23,17 +24,9 @@ export function useWelcomeBannerDue(): boolean {
   const showOnboardingOnNewDevices = useSettingsStore((s) => s.showOnboardingOnNewDevices);
   const [due, setDue] = useState(false);
   useEffect(() => {
-    setDue(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, seenOnThisDevice()));
+    setDue(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, hasStoredFlag(ONBOARDING_KEY)));
   }, [onboardingCompleted, showOnboardingOnNewDevices]);
   return due;
-}
-
-function seenOnThisDevice(): boolean {
-  try {
-    return localStorage.getItem(ONBOARDING_KEY) === "true";
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -88,16 +81,11 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
     // One-time migration: if the legacy per-device flag is set but the synced
     // setting isn't yet, mirror it into synced state so the user isn't shown
     // the banner again on this device after the upgrade.
-    try {
-      const legacy = localStorage.getItem(ONBOARDING_KEY) === "true";
-      if (legacy && !onboardingCompleted) {
-        updateSetting("onboardingCompleted", true);
-      }
-    } catch { /* localStorage unavailable */ }
+    if (!onboardingCompleted && hasStoredFlag(ONBOARDING_KEY)) updateSetting("onboardingCompleted", true);
   }, [onboardingCompleted, updateSetting]);
 
   useEffect(() => {
-    setVisible(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, seenOnThisDevice()));
+    setVisible(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, hasStoredFlag(ONBOARDING_KEY)));
   }, [onboardingCompleted, showOnboardingOnNewDevices]);
 
   const dismiss = useCallback(() => {

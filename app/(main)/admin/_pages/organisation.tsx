@@ -13,6 +13,8 @@ import { EVERYONE, useOrgPolicyDraft, type OrgPolicyDraft } from '@/components/a
 import { DOMAIN_PATTERN_RE, GROUP_RE, resolvePolicy, type PolicyScope } from '@/lib/admin/policy-scopes';
 import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { moveItem } from '@/lib/move-item';
+import { getByPath } from '@/lib/get-by-path';
 
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 
@@ -67,9 +69,7 @@ function ListField({ label, value, placeholder, valid, onCommit }: {
 function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scope: PolicyScope; index: number; count: number }) {
   const t = useTranslations('admin.organisation');
   const move = (delta: number) => draft.update((p) => {
-    const list = p.scopes ?? [];
-    const [item] = list.splice(index, 1);
-    list.splice(index + delta, 0, item);
+    if (p.scopes) p.scopes = moveItem(p.scopes, index, index + delta);
   });
   const overrides = Object.keys(scope.policy.features ?? {}).length
     + Object.keys(scope.policy.restrictions ?? {}).length
@@ -135,14 +135,6 @@ function sourceLabel(source: string, scopes: PolicyScope[], everyone: string): s
   return scopes.find((s) => s.id === source)?.label ?? source;
 }
 
-function valueAt(policy: Record<string, unknown>, path: string): unknown {
-  const [root, ...rest] = path.split('.');
-  // Keys of features, restrictions and defaults never contain dots; organisation paths are section.key.
-  let value: unknown = policy[root];
-  for (const part of rest) value = (value as Record<string, unknown> | undefined)?.[part];
-  return value;
-}
-
 /** A value for the table; `empty` (admin.organisation.empty) stands for an empty text. */
 function formatValue(value: unknown, empty: string): string {
   if (typeof value === 'string') return value.length > 60 ? `${value.slice(0, 60)}…` : value || empty;
@@ -203,7 +195,7 @@ function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
                   {rows.map(([path, source]) => (
                     <tr key={path} className="border-t border-border">
                       <td className="px-3 py-1.5 font-mono text-xs break-all">{path}</td>
-                      <td className="px-3 py-1.5 font-mono text-xs break-all"><div className="min-w-[5ch]">{formatValue(valueAt(resolved.policy as unknown as Record<string, unknown>, path), t('empty'))}</div></td>
+                      <td className="px-3 py-1.5 font-mono text-xs break-all"><div className="min-w-[5ch]">{formatValue(getByPath(resolved.policy, path), t('empty'))}</div></td>
                       <td className="px-3 py-1.5 text-xs">{sourceLabel(source, draft.scopes, everyone)}</td>
                     </tr>
                   ))}

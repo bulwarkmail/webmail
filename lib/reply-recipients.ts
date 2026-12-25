@@ -1,4 +1,4 @@
-import { comparableAddress, comparableBaseAddress } from '@/lib/rfc5322-mailbox';
+import { comparableAddress, comparableBaseAddress, uniqueAddresses } from '@/lib/rfc5322-mailbox';
 
 export interface ReplyAddress {
   email?: string;
@@ -42,17 +42,7 @@ export function ownReplyAddresses(
   identityEmails: (string | undefined | null)[],
   accountAddresses: (string | undefined | null)[] = [],
 ): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const email of [...identityEmails, ...accountAddresses]) {
-    const trimmed = email?.trim();
-    if (!trimmed || !trimmed.includes('@')) continue;
-    const key = comparableAddress(trimmed);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(trimmed);
-  }
-  return result;
+  return uniqueAddresses(identityEmails, accountAddresses).filter((email) => email.includes('@'));
 }
 
 /**

@@ -17,7 +17,7 @@
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
-import { newPopoutId } from './channel';
+import { generateUUID } from '@/lib/uuid';
 import type { ComposePopoutPayload } from './compose-payload';
 import { openComposerWindow } from './open';
 
@@ -131,7 +131,7 @@ export function keepDiscarded(payload: ComposePopoutPayload, login: string | nul
     if (oldest === undefined) break;
     forget(oldest, true);
   }
-  const token = newPopoutId();
+  const token = generateUUID();
   const timer = setTimeout(() => forget(token, true), DISCARDED_KEEP_MS);
   kept.set(token, { payload, login, trashed, timer });
   return token;

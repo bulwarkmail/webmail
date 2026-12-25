@@ -6,9 +6,9 @@
 import type { CalendarEvent, CalendarParticipant, Email } from '@/lib/jmap/types';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
 import { htmlToPlainText } from '@/lib/html-to-text';
+import { consumePending, savePending } from '@/lib/pending-handoff';
 
 const DRAFT_KEY = 'bulwark:pending-event-draft';
-const DRAFT_TTL_MS = 5 * 60 * 1000;
 /** The message's text in the description is cut here. */
 export const MAX_DESCRIPTION_CHARS = 4000;
 /** Most people the event starts with. */
@@ -82,27 +82,17 @@ export function eventDraftFromEmail(
   };
 }
 
+function isEnvelope(value: unknown): value is { draft: Partial<CalendarEvent> } {
+  const draft = (value as { draft?: unknown } | null)?.draft;
+  return !!draft && typeof draft === 'object' && !Array.isArray(draft);
+}
+
 /** Park the draft for the calendar page. */
 export function savePendingEventDraft(draft: Partial<CalendarEvent>): void {
-  try {
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, createdAt: Date.now() }));
-  } catch {
-    // Storage can be unavailable in hardened or private browser modes.
-  }
+  savePending(DRAFT_KEY, { draft });
 }
 
 /** The parked draft, once: null when there is none or it is old. */
 export function consumePendingEventDraft(): Partial<CalendarEvent> | null {
-  try {
-    const raw = sessionStorage.getItem(DRAFT_KEY);
-    sessionStorage.removeItem(DRAFT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { draft?: unknown; createdAt?: unknown };
-    if (typeof parsed.createdAt !== 'number' || Date.now() - parsed.createdAt > DRAFT_TTL_MS) return null;
-    const draft = parsed.draft;
-    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return null;
-    return draft as Partial<CalendarEvent>;
-  } catch {
-    return null;
-  }
+  return consumePending(DRAFT_KEY, isEnvelope)?.draft ?? null;
 }

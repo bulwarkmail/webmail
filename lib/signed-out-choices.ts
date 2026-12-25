@@ -10,17 +10,13 @@
  * forgets the list.
  */
 
+import { isString, readStoredList } from '@/lib/stored-record';
+
 const KEY = 'signed-out-choices';
 
 /** The settings chosen while signed out, since the last sign-in. */
 export function signedOutChoices(): string[] {
-  try {
-    if (typeof window === 'undefined') return [];
-    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((key): key is string => typeof key === 'string') : [];
-  } catch {
-    return [];
-  }
+  return readStoredList(KEY, isString);
 }
 
 /** Remember that these settings were chosen while signed out. */

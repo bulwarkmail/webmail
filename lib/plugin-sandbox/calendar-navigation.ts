@@ -11,8 +11,8 @@ import type { CalendarViewMode, TeamViewMode } from '@/stores/calendar/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { buildCalendarPath } from '../deep-links';
-import { readObject, withinRate } from './host-api-input';
-import { pluginHasPermission } from './permissions';
+import { readObject, assertWithinRate } from './host-api-input';
+import { needPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
 
 const METHOD = 'ui.openCalendar';
@@ -44,15 +44,10 @@ export function requestCalendarView(plugin: InstalledPlugin, input: unknown): bo
     throw new Error(`${METHOD}: view must be one of ${Object.keys(VIEW_PERMISSIONS).join(', ')}`);
   }
   const mode = view as keyof typeof VIEW_PERMISSIONS;
-  const perms = VIEW_PERMISSIONS[mode];
-  if (!perms.some((perm) => pluginHasPermission(plugin, perm))) {
-    throw new Error(`Plugin "${plugin.id}" lacks permission "${perms.join('" or "')}"`);
-  }
+  needPermission(plugin, ...VIEW_PERMISSIONS[mode]);
   if (mode === 'tasks' && !useSettingsStore.getState().enableCalendarTasks) return false;
   if (!canNavigateInApp()) return false;
-  if (!withinRate('open-calendar', plugin.id, CALENDAR_OPENS_PER_MINUTE)) {
-    throw new Error(`${METHOD}: at most ${CALENDAR_OPENS_PER_MINUTE} a minute`);
-  }
+  assertWithinRate(METHOD, 'open-calendar', plugin.id, CALENDAR_OPENS_PER_MINUTE, 'a minute');
   useCalendarStore.getState().setViewMode(mode);
   return navigateInApp(buildCalendarPath({ view: mode, date: null }));
 }

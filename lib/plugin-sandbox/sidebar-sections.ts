@@ -16,9 +16,10 @@ import { preloadIcons } from '@/components/icons/named';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
-import { normalHash } from './bundle-integrity';
+import { bundleOf, readBundleRecord, type PluginKey } from './bundle-record';
+import { graceTimers } from './grace-timers';
 
 export interface SidebarSectionRow {
   id: string;
@@ -151,7 +152,7 @@ function preloadSectionIcons(section: PluginSidebarSection): void {
 // ─── Store ────────────────────────────────────────────────────
 
 const sections = new Map<string, DrawnSidebarSection>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let snapshot: readonly DrawnSidebarSection[] | null = null;
 const EMPTY: readonly DrawnSidebarSection[] = Object.freeze([]);
 
@@ -170,35 +171,20 @@ export function sidebarSections(): readonly DrawnSidebarSection[] {
   return snapshot;
 }
 
-type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {
-  const hash = normalHash(plugin.bundleHash);
-  return hash ? { hash } : { version: plugin.version };
-}
-
 function remember(plugin: PluginKey, section: PluginSidebarSection | null): void {
   writeAccountRecord(plugin.id, 'sidebar-rows', section ? JSON.stringify({ ...bundleOf(plugin), section }) : null);
 }
 
 /** The section this bundle of the plugin gave last time, checked again, or null. */
 export function rememberedSidebarSectionOf(plugin: PluginKey): PluginSidebarSection | null {
-  try {
-    const raw = readAccountRecord(plugin.id, 'sidebar-rows', SIDEBAR_ROWS_PREFIX + plugin.id);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; section?: unknown };
-    const want = bundleOf(plugin);
-    const same = 'hash' in want ? rec.hash === want.hash : rec.version === want.version;
-    return same ? checkSidebarSection(rec.section) : null;
-  } catch {
-    return null;
-  }
+  const read = () => readAccountRecord(plugin.id, 'sidebar-rows', SIDEBAR_ROWS_PREFIX + plugin.id);
+  return readBundleRecord(read, bundleOf(plugin), (record) => checkSidebarSection(record.section));
 }
 
 /** `api.ui.setSidebarSection(section | null)`. */
 export function setSidebarSection(plugin: PluginKey, value: unknown): void {
   const section = checkSidebarSection(value);
-  clearTimeout(graceTimers.get(plugin.id));
-  graceTimers.delete(plugin.id);
+  grace.cancel(plugin.id);
   if (section) {
     sections.set(plugin.id, { ...section, pluginId: plugin.id, remembered: false });
     watchRunning();
@@ -225,29 +211,17 @@ export function showRememberedSidebarSectionsOf(plugins: readonly InstalledPlugi
   if (any) changed();
 }
 
-const graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const grace = graceTimers(REMEMBERED_SECTION_GRACE_MS);
 
 /**
  * Once the plugins have started: a remembered section of a plugin that is not
  * running goes now; a running one has REMEMBERED_SECTION_GRACE_MS to give its own.
  */
 export function settleRememberedSidebarSections(plugins: readonly Pick<InstalledPlugin, 'id' | 'status'>[]): void {
-  for (const plugin of plugins) {
-    if (!sections.get(plugin.id)?.remembered) continue;
-    if (plugin.status !== 'running') {
-      sections.delete(plugin.id);
-      changed();
-      continue;
-    }
-    clearTimeout(graceTimers.get(plugin.id));
-    graceTimers.set(plugin.id, setTimeout(() => {
-      graceTimers.delete(plugin.id);
-      if (sections.get(plugin.id)?.remembered) {
-        sections.delete(plugin.id);
-        changed();
-      }
-    }, REMEMBERED_SECTION_GRACE_MS));
-  }
+  grace.settle(plugins, (id) => !!sections.get(id)?.remembered, (id) => {
+    sections.delete(id);
+    changed();
+  });
 }
 
 /** The plugin stopped: its live section goes (a remembered one waits for settling). */
@@ -287,7 +261,6 @@ function watchRunning(): void {
 export function resetSidebarSections(): void {
   sections.clear();
   seenRunning.clear();
-  for (const t of graceTimers.values()) clearTimeout(t);
-  graceTimers.clear();
+  grace.reset();
   changed();
 }

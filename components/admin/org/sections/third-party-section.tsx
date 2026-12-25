@@ -11,6 +11,7 @@ import type { OutgoingHost } from '@/lib/admin/outgoing-hosts-registry';
 import type { ReachableHost } from '@/lib/admin/reachable-hosts';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { revertConfig, saveConfig } from '@/components/admin/save-config';
 
 interface OutgoingHostsState {
   noThirdPartyTraffic: boolean;
@@ -181,47 +182,19 @@ export function ThirdPartySection({ draft }: { draft: OrgPolicyDraft }) {
 
   async function save(on: boolean) {
     setSaving(true);
-    try {
-      const res = await apiFetch('/api/admin/config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ noThirdPartyTraffic: on }),
-      });
-      if (res.ok) {
-        setMessage({
-          type: 'success',
-          text: on ? t('saved_on') : t('saved_off'),
-        });
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || t('save_failed') });
-      }
-    } catch {
-      setMessage({ type: 'error', text: t('save_failed') });
-    } finally {
-      await load();
-      setSaving(false);
-    }
+    const result = await saveConfig({ noThirdPartyTraffic: on });
+    if (result.ok) setMessage({ type: 'success', text: on ? t('saved_on') : t('saved_off') });
+    else setMessage({ type: 'error', text: result.error || t('save_failed') });
+    await load();
+    setSaving(false);
   }
 
   async function revert() {
     setSaving(true);
-    try {
-      const res = await apiFetch('/api/admin/config', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: 'noThirdPartyTraffic' }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || t('revert_failed') });
-      }
-    } catch {
-      setMessage({ type: 'error', text: t('revert_failed') });
-    } finally {
-      await load();
-      setSaving(false);
-    }
+    const result = await revertConfig('noThirdPartyTraffic');
+    if (!result.ok) setMessage({ type: 'error', text: result.error || t('revert_failed') });
+    await load();
+    setSaving(false);
   }
 
   const on = !!state?.noThirdPartyTraffic;

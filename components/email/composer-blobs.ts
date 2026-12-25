@@ -2,6 +2,7 @@ import { parseHtmlSafely } from "@/lib/email-text";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useAuthStore } from "@/stores/auth-store";
 import type { ComposerAttachment } from "@/components/email/composer-attachments";
+import { base64ToBytes } from '@/lib/base64url';
 
 /**
  * An image in the body: dropped or pasted into this composer (`uploadedAt`
@@ -91,17 +92,11 @@ export async function refreshInlineUploads(target: IJMAPClient, inlineImages: In
   for (const entry of inlineImages) {
     if (!inlineCids.has(entry.cid) || !entry.uploadedAt || !entry.dataUrl) continue;
     if (Date.now() - entry.uploadedAt < INLINE_UPLOAD_REFRESH_MS) continue;
-    const bytes = Uint8Array.from(atob(entry.dataUrl.slice(entry.dataUrl.indexOf(',') + 1)), c => c.charCodeAt(0));
+    const bytes = base64ToBytes(entry.dataUrl.slice(entry.dataUrl.indexOf(',') + 1));
     const { blobId } = await target.uploadBlob(new File([bytes], entry.name, { type: entry.type }));
     entry.blobId = blobId;
     entry.uploadedAt = Date.now();
   }
-}
-
-/** The cids of the inline images (tagged with data-cid) the body still shows. */
-export function bodyInlineCids(html: string): Set<string> {
-  const doc = parseHtmlSafely(`<body>${html}</body>`);
-  return new Set(Array.from(doc.querySelectorAll('img[data-cid]'), (img) => img.getAttribute('data-cid') ?? ''));
 }
 
 /**

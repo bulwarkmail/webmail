@@ -13,11 +13,12 @@ import { WRITE_RATES, type ApiMethods } from '../api-method';
 import { useAuthStore } from '@/stores/auth-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { doVacationGet, doVacationSet } from '../host-api-settings';
-import { isPlainRecord, sessionClient } from '../host-api-input';
+import { sessionClient } from '../host-api-input';
 import { pluginHasPermission } from '../permissions';
 import { doFiltersCreate, doFiltersList, doFiltersUndo } from './c.filters';
 import { doEmailBatch, doEmailUndoBatch } from './c.batch';
 import type { AreaHostFeaturesC, VacationForwardField } from './c.types';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * Whether the out-of-office forwards mail while it is on: true, false, or
@@ -43,7 +44,7 @@ async function doVacationGetWithForward(): Promise<VacationView & VacationForwar
  */
 async function doVacationSetGuarded(input: unknown): Promise<VacationView | null> {
   const method = 'vacation.set';
-  if (isPlainRecord(input) && input.isEnabled === true) {
+  if (isRecord(input) && input.isEnabled === true) {
     const client = sessionClient(method);
     await useVacationStore.getState().fetchVacationResponse(client);
     const forward = forwardActive();

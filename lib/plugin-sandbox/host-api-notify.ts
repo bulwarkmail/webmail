@@ -11,7 +11,7 @@
 import type { InstalledPlugin, NotificationInput } from '../plugin-types';
 import { toast as appToast } from '@/stores/toast-store';
 import { toastHooks } from '../plugin-hooks';
-import { readObject, readString, withinRate } from './host-api-input';
+import { readObject, readString, assertWithinRate } from './host-api-input';
 import { recordNotification } from '@/stores/notification-center-store';
 import { credentialOverview } from './connect-dialog';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -54,9 +54,7 @@ export async function doNotificationsShow(plugin: InstalledPlugin, input: unknow
     tag = data.tag;
   }
   const action = data.action === undefined ? undefined : readAction(method, data.action);
-  if (!withinRate('notifications', plugin.id, NOTIFICATIONS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${NOTIFICATIONS_PER_MINUTE} notifications a minute`);
-  }
+  assertWithinRate(method, 'notifications', plugin.id, NOTIFICATIONS_PER_MINUTE, 'notifications a minute');
   if (action && !(await pluginOrigins(plugin)).has(new URL(action.url).origin)) {
     throw new Error(`${method}: action.url must be on a server the plugin talks to (its httpOrigins or a proxy credential's server)`);
   }

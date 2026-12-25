@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { whenIdle } from "@/lib/when-idle";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { useFirstRunStore } from "@/lib/desktop/first-run";
 import { LEGACY_DB_NAME } from "@/lib/offline/legacy-db-name";
@@ -97,8 +98,7 @@ function scheduleBoot(): void {
       void wait.then(done);
       return;
     }
-    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(done, { timeout: IDLE_TIMEOUT_MS });
-    else window.setTimeout(done, 200);
+    whenIdle(done, { timeout: IDLE_TIMEOUT_MS, otherwise: 200 });
   });
 }
 
@@ -121,16 +121,7 @@ function AfterBoot({ name, children }: { name: string; children: React.ReactNode
 /** Idle wait regardless of sign-in route, for security wipe while locked. */
 function useAfterIdle(): boolean {
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    const done = () => { if (!cancelled) setReady(true); };
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(done, { timeout: IDLE_TIMEOUT_MS });
-      return () => { cancelled = true; window.cancelIdleCallback(id); };
-    }
-    const timer = window.setTimeout(done, 200);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, []);
+  useEffect(() => whenIdle(() => setReady(true), { timeout: IDLE_TIMEOUT_MS, otherwise: 200 }), []);
   return ready;
 }
 

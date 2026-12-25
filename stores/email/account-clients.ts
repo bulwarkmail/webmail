@@ -10,6 +10,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { loginClient, mailboxesInView, resolveActionClient, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
+import { mapFor } from '@/lib/map-for';
 
 /**
  * Folder lists of the logins in the unified scope, shared between builds.
@@ -49,11 +50,7 @@ async function unifiedMailboxesFor(
   client: IJMAPClient,
   includeGroup: boolean,
 ): Promise<{ mailboxes: Mailbox[]; fresh: boolean; failedAccountIds?: string[] }> {
-  let perClient = unifiedMailboxCache.get(client);
-  if (!perClient) {
-    perClient = new Map();
-    unifiedMailboxCache.set(client, perClient);
-  }
+  const perClient = mapFor(unifiedMailboxCache, client);
   const hit = perClient.get(includeGroup);
   if (hit && hit.generation === unifiedMailboxGeneration && Date.now() - hit.at < UNIFIED_MAILBOX_TTL_MS) {
     return { mailboxes: await hit.promise, fresh: false };
@@ -69,8 +66,7 @@ async function unifiedMailboxesFor(
     }),
   };
   perClient.set(includeGroup, entry);
-  const slot = perClient;
-  const drop = () => { if (slot.get(includeGroup) === entry) slot.delete(includeGroup); };
+  const drop = () => { if (perClient.get(includeGroup) === entry) perClient.delete(includeGroup); };
   entry.promise.catch(drop);
   const mailboxes = await entry.promise;
   // A list that lacks an account is not kept: the next one asks again.

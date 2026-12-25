@@ -3,6 +3,8 @@
 // Uninstalling a plugin removes them (forgetHostKeysOf), and the host's own
 // records under the prefix (`plugin:<id>:!<name>:@<account>:`).
 
+import { matchingKeys, removeKeys } from '@/lib/browser-storage';
+
 /** `<prefix><pluginId>` = "1" while the plugin's sidebar section is folded. */
 export const SIDEBAR_SECTION_COLLAPSED_PREFIX = 'plugin-sidebar-section-collapsed:';
 /** The id of the plugin whose side panel was open last. */
@@ -37,26 +39,13 @@ const PLUGIN_LIST_KEY = 'plugin-storage';
 
 /** Remove every key of the plugin system (a wipe of the whole device). */
 export function forgetAllPluginHostKeys(): void {
-  try {
-    const doomed = [...PLUGIN_SYSTEM_KEYS];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key !== PLUGIN_LIST_KEY && PLUGIN_SYSTEM_PREFIXES.some((prefix) => key.startsWith(prefix))) doomed.push(key);
-    }
-    for (const key of doomed) localStorage.removeItem(key);
-  } catch {
-    // Storage blocked: nothing was kept.
-  }
+  removeKeys((key) => PLUGIN_SYSTEM_KEYS.includes(key)
+    || (key !== PLUGIN_LIST_KEY && PLUGIN_SYSTEM_PREFIXES.some((prefix) => key.startsWith(prefix))));
 }
 
 /** Remove the remembered sender pictures a plugin helped resolve, in every account. */
 function forgetAvatarsOf(pluginId: string): void {
-  const keys: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(AVATARS_PREFIX)) keys.push(key);
-  }
-  for (const key of keys) {
+  for (const key of matchingKeys((stored) => stored.startsWith(AVATARS_PREFIX))) {
     try {
       const rec = JSON.parse(localStorage.getItem(key) ?? 'null') as { resolvers?: unknown } | null;
       if (!rec || !Array.isArray(rec.resolvers) || rec.resolvers.includes(pluginId)) localStorage.removeItem(key);
@@ -80,13 +69,7 @@ export function forgetHostKeysOf(pluginId: string): void {
     forgetAvatarsOf(pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
     // The host's records kept per account (account-records.ts, storage-scope.ts hostOnlyPluginKey).
-    const hostOnly = `plugin:${pluginId}:!`;
-    const doomed: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(hostOnly)) doomed.push(key);
-    }
-    for (const key of doomed) localStorage.removeItem(key);
+    removeKeys((key) => key.startsWith(`plugin:${pluginId}:!`));
   } catch {
     // Storage blocked: nothing was kept.
   }

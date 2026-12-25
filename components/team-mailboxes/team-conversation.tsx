@@ -38,6 +38,7 @@ import {
 import { isOwnNote } from '@/lib/team-mailboxes/note-format';
 import { NoteCard, PendingNoteCard, TeamOnlyLine, TimelineLine, displayName } from './note-cards';
 import { NoteField, type NoteFieldHandle } from './note-field';
+import { useBrowserOnline } from '@/hooks/use-browser-online';
 import { useDirectoryPeople, useTeamPeople } from '@/hooks/use-team-people';
 import { mentionsIn } from '@/lib/team-mailboxes/mentions';
 import { useMentionPicker } from './mention-picker';
@@ -46,7 +47,6 @@ import {
   conversationKeys,
   useConversationNotes,
   useNoteFieldRequest,
-  useOnline,
   useTeamOf,
   useTeamState,
   type TeamContext,
@@ -182,7 +182,7 @@ function useTeamNotesValue(context: TeamContext | null, team: TeamState | undefi
   useEffect(() => { setFieldOpen(false); setTargetId(null); }, [anchor]);
 
   // Back online: notes that couldn't load because of it load now.
-  const online = useOnline();
+  const online = useBrowserOnline();
   const teamStatus = team?.status;
   useEffect(() => {
     if (!online || !key) return;
@@ -319,7 +319,7 @@ export function TeamNoteArea({ className, messages, docked = false }: { classNam
   const emailStore = useEmailStoreApi();
   const value = useContext(TeamNotesContext);
   const t = useTranslations('team_mailboxes');
-  const online = useOnline();
+  const online = useBrowserOnline();
   const field = useRef<NoteFieldHandle>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const key = value?.context.ref.key ?? '';

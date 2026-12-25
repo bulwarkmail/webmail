@@ -14,6 +14,7 @@ import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigTextItem, ConfigNote } from '@/components/admin/config-items';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
+import { revertConfig, saveConfig } from '@/components/admin/save-config';
 
 interface ConfigEntry {
   value?: unknown;
@@ -110,47 +111,28 @@ export function MonitoringPage() {
   async function handleSave() {
     if (Object.keys(edits).length === 0) return;
     setSaving(true);
-    try {
-      const res = await apiFetch('/api/admin/config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(edits),
-      });
-      if (res.ok) {
-        setMessage({ type: 'success', text: t('saved') });
-        setEdits({});
-        await load();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
-      }
-    } catch {
-      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
-    } finally {
-      setSaving(false);
+    const result = await saveConfig(edits);
+    if (result.ok) {
+      setMessage({ type: 'success', text: t('saved') });
+      setEdits({});
+      await load();
+    } else {
+      setMessage({ type: 'error', text: result.error || tAdminCommon('save_failed') });
     }
+    setSaving(false);
   }
 
   async function handleRevert(key: string) {
-    try {
-      const res = await apiFetch('/api/admin/config', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key }),
+    const result = await revertConfig(key);
+    if (result.ok) {
+      setEdits((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
       });
-      if (res.ok) {
-        setEdits((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-        await load();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
-      }
-    } catch {
-      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
+      await load();
+    } else {
+      setMessage({ type: 'error', text: result.error || tAdminCommon('save_failed') });
     }
   }
 

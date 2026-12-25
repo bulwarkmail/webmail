@@ -7,6 +7,7 @@
  * browser can't claim a group it isn't in.
  */
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import type { PolicySubject } from './policy-scopes';
 import { reportedAddress } from '@/lib/auth/account-address';
@@ -27,11 +28,7 @@ interface SessionAccount {
 
 // One cache per process, not per bundle copy.
 const CACHE_KEY = Symbol.for('bulwark.serverPolicySubjects');
-function cache(): Map<string, { at: number; subject: Promise<PolicySubject> }> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, { at: number; subject: Promise<PolicySubject> }> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, { at: number; subject: Promise<PolicySubject> }>>(CACHE_KEY, () => new Map());
 
 /** The account's address when its session doesn't say one with a domain, or can't be read. */
 const knownEmail = (creds: Creds) => (creds.address || creds.accountName || creds.username).trim().toLowerCase();

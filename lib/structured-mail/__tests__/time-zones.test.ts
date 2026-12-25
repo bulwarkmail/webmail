@@ -4,13 +4,13 @@ import table from '../data/airport-timezones.json';
 import {
   countryZone,
   fixedOffsetZone,
-  isValidTimeZone,
   loadAirportZones,
   resolveZone,
   wallClockAt,
   zonedTimeToUtc,
   zoneOffsetAt,
 } from '../time-zones';
+import { isValidTimeZone } from '../../timezone-core';
 
 const utc = (iso: string) => Date.parse(iso);
 

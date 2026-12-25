@@ -5,7 +5,7 @@
 // plugin opens its panel itself (api.ui.openPanel / togglePanel), e.g. from
 // a top bar action.
 
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface SidePanelLook {
   title?: string;
@@ -19,7 +19,7 @@ export const MAX_SIDE_PANEL_TITLE = 40;
 const ICON_RE = /^[A-Za-z0-9-]{1,40}$/;
 
 let looks: ReadonlyMap<string, SidePanelLook> = new Map();
-const listeners = listenerSet();
+const listeners = createListeners();
 
 /** Check and store a panel's title and icon (null clears both); throws with a message the plugin sees. */
 export function setSidePanel(pluginId: string, value: unknown): void {

@@ -1,3 +1,4 @@
+import { whenIdle } from '@/lib/when-idle';
 import { matchSurface } from '@/lib/deep-links';
 import { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -129,14 +130,7 @@ export function initializeFeatureStores(client: IJMAPClient): void {
   // paint/idle so mail list chunks and rendering never contend with calendar,
   // contacts, vacation or filter code.
   if (typeof window !== 'undefined' && (surface === null || surface === 'mail')) {
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      win.requestIdleCallback(runDeferred, { timeout: 1000 });
-    } else {
-      setTimeout(runDeferred, 150);
-    }
+    whenIdle(runDeferred, { timeout: 1000, otherwise: 150 });
   } else {
     runDeferred();
   }

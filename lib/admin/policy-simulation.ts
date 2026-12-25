@@ -15,11 +15,9 @@ import { DEFAULT_FEATURE_GATES, type SettingRestriction, type SettingsPolicy } f
 import { sanitizeOrganisationPolicy } from './organisation-policy';
 import {
   GLOBAL_ONLY_FEATURES,
-  isRecord,
   matchingScopes,
   organisationDefaultLeaf,
   resolvePolicy,
-  sameJson,
   sanitizeScopes,
   type PolicyScope,
   type PolicySource,
@@ -30,6 +28,8 @@ import { hasOwn, presettableSetting } from './policy-settings';
 import { summarizePolicyChange } from './policy-diff';
 import { UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
 import { adminPolicyPatch } from '@/stores/settings-policy';
+import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const ADDRESS_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;

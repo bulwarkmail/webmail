@@ -10,11 +10,14 @@
  * the plugin store says how to read and apply plugins (connectSyncedPrefs).
  */
 
+import { writeStoredJson } from '@/lib/stored-record';
 import {
   MAX_SYNCED_STORAGE_PER_PLUGIN, mergePluginSync, parsePluginSync, parsePluginSyncKey, pluginSyncKey, syncedStorageSize,
   type PluginSyncEntries, type PluginSyncEntry,
 } from '../plugin-sync';
 import { PLUGIN_SYNC_RECORD_PREFIX as RECORD_PREFIX, pluginStoragePrefix } from './storage-scope';
+import { createListeners } from '../listeners';
+import { matchingKeys } from '@/lib/browser-storage';
 
 /** The oldest a change can be: it loses to anything the account has. */
 const OLDEST = 1;
@@ -35,7 +38,7 @@ let connection: Connection | null = null;
 // What arrived from the account before the plugin store was there to take it.
 let pending: { pluginId: string; on?: boolean; settings?: Record<string, unknown> }[] = [];
 let targetAccount: () => string | null = () => null;
-const changeListeners = new Set<() => void>();
+const changeListeners = createListeners();
 
 export function connectSyncedPrefs(next: Connection | null): void {
   connection = next;
@@ -54,10 +57,7 @@ export function setPluginSyncAccount(source: () => string | null): void {
 }
 
 /** Called after each change here that should go up. */
-export function onPluginSyncChange(listener: () => void): () => void {
-  changeListeners.add(listener);
-  return () => { changeListeners.delete(listener); };
-}
+export const onPluginSyncChange = changeListeners.subscribe;
 
 type StorageApplied = (pluginId: string, accountId: string, key: string, serialized: string | null) => void;
 let storageApplied: StorageApplied | null = null;
@@ -80,13 +80,7 @@ function readRecord(accountId: string): PluginSyncEntries {
   }
 }
 
-function writeRecord(accountId: string, entries: PluginSyncEntries): void {
-  try {
-    localStorage.setItem(recordKey(accountId), JSON.stringify(entries));
-  } catch {
-    // Storage full or blocked: this page still has it.
-  }
-}
+const writeRecord = (accountId: string, entries: PluginSyncEntries) => writeStoredJson(recordKey(accountId), entries);
 
 /** A change time later than `previous`, so two changes in one millisecond still order. */
 function nextAt(previous: number | undefined): number {
@@ -97,7 +91,7 @@ function stamp(accountId: string, key: string, entry: Omit<PluginSyncEntry, 'at'
   const record = readRecord(accountId);
   record[key] = { ...entry, at: at ?? nextAt(record[key]?.at) };
   writeRecord(accountId, record);
-  for (const listener of changeListeners) listener();
+  changeListeners.notify();
 }
 
 /** The user turned an admin's plugin on or off here. */
@@ -162,12 +156,9 @@ export function stampSyncedStorage(pluginId: string, accountId: string, key: str
 export function forgetSyncedPlugin(pluginId: string): void {
   let accounts: string[] = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(RECORD_PREFIX)) accounts.push(decodeURIComponent(key.slice(RECORD_PREFIX.length)));
-    }
+    accounts = matchingKeys((key) => key.startsWith(RECORD_PREFIX)).map((key) => decodeURIComponent(key.slice(RECORD_PREFIX.length)));
   } catch {
-    accounts = [];
+    // Storage blocked: only the account syncing now is known.
   }
   const target = targetAccount();
   if (target && !accounts.includes(target)) accounts.push(target);

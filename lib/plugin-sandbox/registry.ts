@@ -10,7 +10,7 @@ import type { Disposable, InstalledPlugin, SlotName, PluginTier } from '../plugi
 import type { SandboxInstance } from './host-bridge';
 import type { BundleSignature } from './protocol';
 import { offersNow, subscribeSlotNarrowing } from './slot-narrowing';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface SlotOffer {
   name: SlotName;
@@ -60,7 +60,7 @@ export interface ResolvedSlotOffer {
 }
 
 const active = new Map<string, ActivePlugin>();
-const listeners = listenerSet();
+const listeners = createListeners();
 
 // Per-slot snapshot cache. Cleared on any registry mutation.
 const offersCache = new Map<SlotName, readonly ResolvedSlotOffer[]>();

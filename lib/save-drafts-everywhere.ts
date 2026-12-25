@@ -1,5 +1,6 @@
 import { flushComposers, hasOpenWork } from '@/lib/compose-flush-registry';
-import { newPopoutId, openPopoutChannel } from '@/lib/popout/channel';
+import { openPopoutChannel } from '@/lib/popout/channel';
+import { generateUUID } from '@/lib/uuid';
 
 /**
  * A sign-out ends every window of this browser at once: by the time the others hear of
@@ -19,7 +20,7 @@ export function answerSaveRequests(): () => void {
     if (message.type !== 'save-drafts' || !hasOpenWork()) return;
     const { requestId, timeoutMs } = message;
     if (asked.has(requestId)) return;
-    const windowId = newPopoutId();
+    const windowId = generateUUID();
     channel?.post({ type: 'drafts-saving', requestId, windowId });
     void flushComposers(timeoutMs).then(({ failed, timedOut, documents }) => {
       channel?.post({ type: 'drafts-saved', requestId, windowId, ok: failed === 0 && !timedOut, documents });
@@ -37,7 +38,7 @@ export interface SavedEverywhere {
 
 /** Saves the open messages and documents of this window and of every other one. */
 export async function saveDraftsEverywhere(timeoutMs: number): Promise<SavedEverywhere> {
-  const requestId = newPopoutId();
+  const requestId = generateUUID();
   asked.add(requestId);
   const answers = new Map<string, boolean | null>();
   const documents = new Set<string>();

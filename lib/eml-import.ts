@@ -1,4 +1,5 @@
 import { MAX_FUTURE_SENT_AT_MS } from "./email-date";
+import { utcDate } from "@/lib/utc-date";
 
 /** Longest Date value read; a real one, comment included, takes about 40 characters. */
 const MAX_DATE_CHARS = 200;
@@ -18,5 +19,5 @@ export function dateFromHeaderBlock(head: string, now: number = Date.now()): str
   const value = match[1].slice(0, MAX_DATE_CHARS).replace(/\([^)]*\)/g, " ").trim();
   const time = Date.parse(value);
   if (Number.isNaN(time) || time - now > MAX_FUTURE_SENT_AT_MS) return undefined;
-  return new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return utcDate(new Date(time));
 }

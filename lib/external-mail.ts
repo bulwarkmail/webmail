@@ -22,7 +22,9 @@ import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-sto
 import { isCollectedAddressesBook, isOnlyInBooks } from '@/lib/contacts/collected-addresses';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
+import { subjectForAccount } from '@/lib/org/account-subjects';
 import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
+import { isOtherAccount } from '@/lib/login-client';
 
 export type ExternalMailPolicy = OrganisationPolicy['externalMail'];
 
@@ -173,11 +175,17 @@ function switchOnAnywhere(key: 'senderLabel' | 'recipientWarning'): boolean {
   return (raw.scopes ?? []).some((scope) => scope.policy.organisation?.externalMail?.[key] === true);
 }
 
-/** Whether `localAccountId` names another signed-in account than the active one. */
-export function isOtherAccount(localAccountId: string | null | undefined): localAccountId is string {
-  if (!localAccountId) return false;
-  const auth = useAuthStore.getState();
-  return localAccountId !== auth.activeAccountId && !!auth.getClientForAccount(localAccountId);
+/**
+ * The same for the account `localAccountId`, the active one without, from
+ * what is loaded already: identities nobody read yet are missing.
+ */
+export function loadedExternalMailContext(localAccountId: string | null | undefined): ExternalMailContext {
+  if (!isOtherAccount(localAccountId)) return activeExternalMailContext();
+  const { organisation } = usePolicyStore.getState().resolveFor(subjectForAccount(localAccountId));
+  return {
+    policy: (organisation ?? DEFAULT_ORGANISATION_POLICY).externalMail,
+    identityEmails: (cachedIdentitiesForAccount(localAccountId) ?? []).map((identity) => identity.email),
+  };
 }
 
 /**

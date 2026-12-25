@@ -4,7 +4,7 @@ import { isBundleMismatch } from '@/lib/admin/plugin-registry';
 import { frameSignatures, getPluginHybridSignature, getPluginSignature, statementFor } from '@/lib/admin/plugin-bundle-signatures';
 import { hasHybridKey, isSigningKeyMismatch, signBytes, signStatementHybrid } from '@/lib/admin/plugin-signing';
 import { servedBundle } from '@/lib/admin/plugin-bundle-serving';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import type { BundleSignature } from '@/lib/plugin-sandbox/protocol';
 import { ALG_ED25519 } from '@/lib/pqc/ids';
 
@@ -49,7 +49,7 @@ export async function GET(
     try {
       await hasHybridKey();
     } catch (error) {
-      if (isSigningKeyMismatch(error) || storeUnavailableResponse(error)) throw error;
+      if (isSigningKeyMismatch(error) || storedDataUnavailableResponse(error)) throw error;
       return NextResponse.json(
         { error: 'Plugin signing does not work on this server; the administrator sees why on the Plugins page.' },
         { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
@@ -78,7 +78,7 @@ export async function GET(
         { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
       );
     }
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }

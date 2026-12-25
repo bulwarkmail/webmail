@@ -232,6 +232,24 @@ export const KEYWORD_PREFIX = "$label:";
 /** Legacy prefix still recognised when reading */
 export const KEYWORD_PREFIX_LEGACY = "$color:";
 
+const isTagKeyword = (key: string) => key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY);
+
+/** The keywords that name a tag when read; new ones are written with the first. */
+export function tagKeywords(tagId: string): string[] {
+  return [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId];
+}
+
+/**
+ * The keywords a click on a tag changes on a message with `keywords`: the tag
+ * goes in every spelling that is set, or is added when none is. `null`, "no
+ * tags", takes them all off. Other keywords ($seen, $answered) are left out.
+ */
+export function tagChanges(keywords: Record<string, boolean>, tagId: string | null): Record<string, boolean> {
+  const present = (tagId === null ? Object.keys(keywords).filter(isTagKeyword) : tagKeywords(tagId)).filter((key) => keywords[key]);
+  if (tagId !== null && present.length === 0) return { [KEYWORD_PREFIX + tagId]: true };
+  return Object.fromEntries(present.map((key) => [key, false]));
+}
+
 /**
  * Gets every tag id set on a message.
  * Reads both the current $label: prefix and the legacy $color: prefix.
@@ -241,7 +259,7 @@ export function getEmailTagIds(keywords: Record<string, boolean> | undefined): s
   if (!keywords) return [];
   const tags = new Set<string>();
   for (const key of Object.keys(keywords)) {
-    if ((key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY)) && keywords[key] === true) {
+    if (isTagKeyword(key) && keywords[key] === true) {
       tags.add(
         key.startsWith(KEYWORD_PREFIX)
           ? key.slice(KEYWORD_PREFIX.length)

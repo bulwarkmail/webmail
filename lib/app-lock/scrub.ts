@@ -12,6 +12,7 @@ import { openSealedLocal, sealDraft, sealLocal } from './vault';
 import { readSealedStorageAgain } from './sealed-stores';
 import { FILES_ACTIVITY_KEY } from '@/lib/files-sync/activity-store';
 import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
+import { removeKeys } from '@/lib/browser-storage';
 
 /**
  * Subjects and senders: a list snapshot for a fast start. And which
@@ -31,10 +32,7 @@ const SESSION_KEYS = ['pro-tabs', 'bulwark-offline-lost', 'bulwark:pending-event
 const SESSION_PREFIXES = ['bulwark-popout-compose:'];
 const RESCUED_KEY = 'bulwark-rescued-drafts';
 
-function localKeysWith(prefix: string): string[] {
-  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-    .filter((key): key is string => !!key && key.startsWith(prefix));
-}
+const namedOrWithPrefix = (keys: string[], prefixes: string[]) => (key: string) => keys.includes(key) || prefixes.some((prefix) => key.startsWith(prefix));
 
 /**
  * Seals the user's own work (lib/app-lock/own-work.ts). Unlike the rest, what can't be sealed stays
@@ -67,14 +65,6 @@ function storageEntries(rows: Array<[string, string]>): Map<string, string> {
   return entries;
 }
 
-function removeSessionKeys(): void {
-  for (const key of SESSION_KEYS) sessionStorage.removeItem(key);
-  for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
-    const key = sessionStorage.key(index);
-    if (key && SESSION_PREFIXES.some((prefix) => key.startsWith(prefix))) sessionStorage.removeItem(key);
-  }
-}
-
 /**
  * Takes out of plain storage what a lock covers, sealed. A lock of a running page never waits for
  * the X-Wing code (it seals with P-256 without it); the lock at a start may wait `waitForCodeMs`,
@@ -83,16 +73,8 @@ function removeSessionKeys(): void {
  */
 export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs?: number } = {}): Promise<void> {
   // What needs no sealing goes at once, wait or no wait.
-  try {
-    removeSessionKeys();
-  } catch {
-    // Storage blocked: nothing was kept there either.
-  }
-  try {
-    for (const key of [...LOCAL_KEYS, ...LOCAL_PREFIXES.flatMap(localKeysWith)]) localStorage.removeItem(key);
-  } catch {
-    // As above.
-  }
+  removeKeys(namedOrWithPrefix(SESSION_KEYS, SESSION_PREFIXES), 'session');
+  removeKeys(namedOrWithPrefix(LOCAL_KEYS, LOCAL_PREFIXES));
   const pqc = waitForCodeMs > 0 ? await waitForSealing(waitForCodeMs) : sealingNow();
   if (!isAppLockedNow()) return;
   try {
@@ -117,7 +99,7 @@ export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs
       if (sealed === false) continue;
       localStorage.removeItem(key);
     } catch {
-      // As above.
+      // Storage blocked: nothing was kept there either.
     }
   }
   if (waitForCodeMs > 0 && (await unlockedElsewhere())) return;

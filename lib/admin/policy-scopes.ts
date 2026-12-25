@@ -26,6 +26,9 @@ import {
 } from './organisation-policy';
 import { sanitizePolicyDefaults } from './policy-defaults';
 import { sanitizeDefaultSidebarApps } from '@/lib/sidebar-apps';
+import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
+import { getByPath } from '@/lib/get-by-path';
 
 export interface PolicyScopeOverrides {
   features?: Partial<FeatureGates>;
@@ -95,10 +98,6 @@ export const GLOBAL_ONLY_FEATURES: ReadonlySet<string> = new Set([
   'remoteContentProxyEnabled',
 ]);
 const FEATURE_KEYS = new Set(Object.keys(DEFAULT_FEATURE_GATES).filter((key) => !GLOBAL_ONLY_FEATURES.has(key)));
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isSafeKey(key: string): boolean {
   return key !== '__proto__' && key !== 'constructor' && key !== 'prototype';
@@ -235,11 +234,8 @@ function organisationLeaves(value: DeepPartial<OrganisationPolicy>): Record<stri
   return out;
 }
 
-export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 export function organisationDefaultLeaf(path: string): unknown {
-  const [section, key] = path.split('.');
-  return (DEFAULT_ORGANISATION_POLICY as unknown as Record<string, Record<string, unknown>>)[section]?.[key];
+  return getByPath(DEFAULT_ORGANISATION_POLICY, path);
 }
 
 /**

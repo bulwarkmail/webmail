@@ -52,6 +52,7 @@ import { visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
 import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 import { errorMessage } from '@/lib/error-message';
+import { webLocks } from '@/lib/web-locks';
 
 export interface FlushDeps {
   notify: (notice: OfflineNotice) => void;
@@ -191,13 +192,10 @@ async function sendEntry(account: string, client: JMAPClient, entry: OutboxEntry
 
 /** Sends what waits for an account, one tab at a time. */
 export async function flushQueue(account: string, client: JMAPClient, deps: FlushDeps): Promise<void> {
-  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-  const run = () => flushLocked(account, client, deps, Boolean(locks?.request));
-  if (locks?.request) {
-    await locks.request(`bulwark-offline-flush:${account}`, run);
-    return;
-  }
-  await run();
+  const locks = webLocks();
+  const run = () => flushLocked(account, client, deps, locks !== null);
+  if (locks) await locks.request(`bulwark-offline-flush:${account}`, run);
+  else await run();
 }
 
 /** A file attached offline to something that was then discarded goes after this long. */

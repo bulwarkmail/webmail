@@ -4,7 +4,8 @@ import { logger } from '@/lib/logger';
 import { configManager } from '@/lib/admin/config-manager';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { loginClientAddress } from '@/lib/auth/client-address';
-import { JmapRedirectError, fetchJmapSession, postJmap, rebaseApiUrl } from '@/lib/stalwart/jmap-api';
+import { JmapRedirectError } from '@/lib/stalwart/jmap-api';
+import { postJmapToServer } from '@/lib/stalwart/server-jmap';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import { UpstreamBodyTooLargeError, readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
@@ -54,21 +55,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     const body = await request.text();
 
-    const fetchOptions = { trusted: creds.trusted, clientIp: loginClientAddress(request) };
-    const directUrl = `${creds.serverUrl}/jmap/`;
-    let response = await postJmap(directUrl, creds.authHeader, body, fetchOptions);
-
-    if (response.status === 404) {
-      // `${serverUrl}/jmap/` is not the API endpoint on this deployment
-      // (path prefix, non-Stalwart URL layout). Resolve the session's
-      // advertised apiUrl on the same host and retry once.
-      const session = await fetchJmapSession(creds.serverUrl, creds.authHeader, fetchOptions);
-      const apiUrl = rebaseApiUrl(session, creds.serverUrl);
-      if (apiUrl && apiUrl !== directUrl) {
-        response = await postJmap(apiUrl, creds.authHeader, body, fetchOptions);
-      }
-    }
-
+    const response = await postJmapToServer(creds.serverUrl, creds.authHeader, body, { trusted: creds.trusted, clientIp: loginClientAddress(request) });
     if (!response.ok) {
       logger.warn('Stalwart JMAP passthrough upstream error', {
         status: response.status,

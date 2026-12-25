@@ -9,9 +9,10 @@ import { cn } from "@/lib/cn";
 import { parseVCard } from "@/lib/vcard/parse";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
 import {
-  CSV_TARGET_GROUPS, csvToContacts, decodeCsvBytes, isCsvFile, matchColumns, readCsv,
+  CSV_TARGET_GROUPS, csvToContacts, isCsvFile, matchColumns, readCsv,
   type CsvColumn, type CsvTable, type CsvTarget,
 } from "@/lib/contacts/csv-import";
+import { decodeText } from "@/lib/decode-text";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
 import { isOfflineNow } from "@/lib/offline/state";
@@ -106,7 +107,7 @@ export function ContactImportDialog({
 
     if (isCsvFile(file)) {
       try {
-        const table = readCsv(decodeCsvBytes(new Uint8Array(await file.arrayBuffer())));
+        const table = readCsv(decodeText(new Uint8Array(await file.arrayBuffer())));
         if (table.headers.length === 0 || table.rows.length === 0) {
           setError(t("import.no_contacts"));
           return;

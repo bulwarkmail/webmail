@@ -34,7 +34,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { buildForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, tagChanges } from "@/lib/thread-utils";
 import { withStar } from "@/lib/flag-colors";
 import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -51,7 +51,7 @@ import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-repl
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import { canExport } from '@/lib/device-policy';
-import { useEmailExport, useSourceRequestStore } from '@/hooks/use-message-file-actions';
+import { savedEmailFilenameOptions, useEmailExport, useSourceRequestStore } from '@/hooks/use-message-file-actions';
 import { phishingMarkedNow } from '@/hooks/use-phishing-report';
 import { senderCheckFailed } from '@/lib/sender-doubt';
 import { useOpenEmailInWindow } from '@/hooks/use-popouts-available';
@@ -616,20 +616,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   // wiring rather than falling out of the page.tsx fix automatically.
   const handleForwardAsAttachment = useCallback(() => {
     if (!email) return;
-    const {
-      emailDownloadTemplate,
-      filenameSpaceReplacement,
-      filenameLowercase,
-      filenameStripDiacritics,
-      filenameCollapseSeparators,
-    } = useSettingsStore.getState();
-    const payload = buildForwardAsAttachmentPayload(email, t('email_composer.prefix.forward'), {
-      template: emailDownloadTemplate,
-      spaceReplacement: filenameSpaceReplacement,
-      lowercase: filenameLowercase,
-      stripDiacritics: filenameStripDiacritics,
-      collapseSeparators: filenameCollapseSeparators,
-    });
+    const payload = buildForwardAsAttachmentPayload(email, t('email_composer.prefix.forward'), savedEmailFilenameOptions());
     if (!payload) return;
 
     openComposeTab({
@@ -811,24 +798,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     // Toggle one tag, or clear them all, as the mail page does, down to
     // reaching tags this client cannot name. Only the tag keywords change.
     const keywords = email.keywords ?? {};
-    const changes: Record<string, boolean> = {};
-    if (tagId === null) {
-      for (const key of Object.keys(keywords)) {
-        if (keywords[key] && (key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY))) {
-          changes[key] = false;
-        }
-      }
-    } else {
-      const activeKeys = [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId]
-        .filter(key => keywords[key]);
-      if (activeKeys.length > 0) {
-        for (const key of activeKeys) {
-          changes[key] = false;
-        }
-      } else {
-        changes[KEYWORD_PREFIX + tagId] = true;
-      }
-    }
+    const changes = tagChanges(keywords, tagId);
     const tagged = { ...email, keywords: { ...keywords, ...changes } };
     void patchEmailKeywords(client, email.id, changes, emailKeyFor(email), { ...actionSource, email })
       .then((done) => {

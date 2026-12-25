@@ -2,7 +2,7 @@
 // a holiday name under the day header, a dot in the small month calendar.
 // Data only; the host draws them.
 
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface DayLabel {
   /** YYYY-MM-DD */
@@ -46,7 +46,7 @@ export function checkDayLabels(value: unknown): DayLabel[] {
 }
 
 const byPlugin = new Map<string, RegisteredDayLabel[]>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let snapshot: Map<string, RegisteredDayLabel[]> | null = null;
 
 function changed(): void {

@@ -1,15 +1,19 @@
 import { escapeHtml } from '@/lib/html-escape';
 
+/** Plain text as paragraphs, everything escaped: a blank line starts a new one, a single newline is a line break. */
+export function plainTextToComposerBody(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
 /**
- * Plain text as the formatting editor takes it: a paragraph per block of
- * lines, a line break per single newline, everything escaped. Used where a
- * text-only out-of-office reply or signature opens in the editor.
+ * The same without blank lines around the text. Used where a text-only
+ * out-of-office reply or signature opens in the editor.
  */
 export function textToParagraphHtml(text: string): string {
-  const trimmed = text.replace(/\r\n?/g, '\n').trim();
-  if (!trimmed) return '';
-  return trimmed
-    .split(/\n{2,}/)
-    .map((block) => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
-    .join('');
+  return plainTextToComposerBody(text.trim());
 }

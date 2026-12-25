@@ -4,25 +4,14 @@
 // name a picture without looking at it.
 
 import type { Email } from '@/lib/jmap/types';
+import { decodeHtmlEntities } from '@/lib/preview-text';
 import type { AttachmentExtrasB, EmailReadViewExtrasB } from './b.types';
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-
-function decodeEntities(value: string): string {
-  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-    if (name[0] === '#') {
-      const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole;
-    }
-    return ENTITIES[name.toLowerCase()] ?? whole;
-  });
-}
 
 /** The value of one attribute of a tag's source, or null. */
 function attribute(tag: string, name: string): string | null {
   const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
   if (!m) return null;
-  return decodeEntities(m[1] ?? m[2] ?? m[3] ?? '');
+  return decodeHtmlEntities(m[1] ?? m[2] ?? m[3] ?? '');
 }
 
 /** "<logo1@aa>", "logo1@aa", "cid:logo1%40aa" → "logo1@aa" (lower case, for comparing). */

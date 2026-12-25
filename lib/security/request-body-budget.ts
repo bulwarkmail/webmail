@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import diagnostics from 'node:diagnostics_channel';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { logger } from '@/lib/logger';
@@ -182,10 +183,7 @@ interface GuardState {
 }
 
 const KEY = Symbol.for('bulwark.security.request-body-budget');
-function state(): GuardState {
-  const g = globalThis as typeof globalThis & { [KEY]?: GuardState };
-  return (g[KEY] ??= { installed: false, budget: null });
-}
+const state = () => processState<GuardState>(KEY, () => ({ installed: false, budget: null }));
 
 /** Start counting. Once per process, from instrumentation.node.ts. */
 export function installBodyBudget(): BodyBudget {

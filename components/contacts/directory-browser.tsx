@@ -14,13 +14,15 @@ import {
   departmentPathOf,
   inDepartment,
   matchesDirectorySearch,
-  profileKey,
   type DirectoryProfile,
 } from "@/lib/contacts/employee-directory";
 import { useAddressMenu } from "@/components/email/address-context-menu";
 import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
 import { useContactStore, type DirectoryEntry } from "@/stores/contact-store";
 import { DirectoryListPrint } from "./contact-print-views";
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
 
 export const DIRECTORY_PAGE_SIZE = 50;
 
@@ -40,7 +42,7 @@ export function filterDirectory(
   profiles?: ReadonlyMap<string, DirectoryProfile>,
 ): DirectoryEntry[] {
   const matched = query.trim()
-    ? entries.filter((e) => matchesDirectorySearch(e, profiles?.get(profileKey(e.email)), query))
+    ? entries.filter((e) => matchesDirectorySearch(e, profiles?.get(comparableAddress(e.email)), query))
     : entries;
   const collator = new Intl.Collator(locale, { sensitivity: "base" });
   return [...matched].sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.email, b.email));
@@ -176,7 +178,7 @@ export function DirectoryBrowser({
   const filtered = useMemo(() => {
     const byType = filterDirectoryByType(entries, activeType);
     const inScope = activeDepartment
-      ? byType.filter((e) => inDepartment(profiles.get(profileKey(e.email)), activeDepartment))
+      ? byType.filter((e) => inDepartment(profiles.get(comparableAddress(e.email)), activeDepartment))
       : byType;
     return filterDirectory(inScope, query, locale, profiles);
   }, [entries, activeType, activeDepartment, profiles, query, locale]);
@@ -205,25 +207,24 @@ export function DirectoryBrowser({
     onSelectedChange(next);
   };
 
+  const retry = <Button variant="outline" size="sm" onClick={refresh}>{t("retry")}</Button>;
   let placeholder: React.ReactNode = null;
   if (entries.length === 0 && ownEntries) {
-    placeholder = <StatePanel icon={<Building className="w-12 h-12" stroke={1.5} />} title={labels?.emptyTitle ?? t("empty_title")} hint={labels?.emptyHint} />;
+    placeholder = <EmptyState compact icon={Building} title={labels?.emptyTitle ?? t("empty_title")} description={labels?.emptyHint} />;
   } else if (entries.length === 0) {
     if (loading) {
-      placeholder = (
-        <StatePanel icon={<Loader2 className="w-12 h-12 animate-spin" />} title={t("loading")} />
-      );
+      placeholder = <EmptyState compact className="[&_svg]:animate-spin" icon={Loader2} title={t("loading")} />;
     } else if (status === "unavailable" || !client) {
-      placeholder = <StatePanel icon={<Building className="w-12 h-12" stroke={1.5} />} title={t("unavailable_title")} hint={t("unavailable_hint")} />;
+      placeholder = <EmptyState compact icon={Building} title={t("unavailable_title")} description={t("unavailable_hint")} />;
     } else if (status === "forbidden") {
-      placeholder = <StatePanel icon={<Lock className="w-12 h-12" stroke={1.5} />} title={t("forbidden_title")} hint={t("forbidden_hint")} onRetry={refresh} retryLabel={t("retry")} />;
+      placeholder = <EmptyState compact icon={Lock} title={t("forbidden_title")} description={t("forbidden_hint")} actions={retry} />;
     } else if (status === "error") {
-      placeholder = <StatePanel icon={<AlertCircle className="w-12 h-12" stroke={1.5} />} title={t("error_title")} hint={t("error_hint")} onRetry={refresh} retryLabel={t("retry")} />;
+      placeholder = <EmptyState compact icon={AlertCircle} title={t("error_title")} description={t("error_hint")} actions={retry} />;
     } else {
-      placeholder = <StatePanel icon={<Building className="w-12 h-12" stroke={1.5} />} title={t("empty_title")} hint={t("empty_hint")} />;
+      placeholder = <EmptyState compact icon={Building} title={t("empty_title")} description={t("empty_hint")} />;
     }
   } else if (filtered.length === 0) {
-    placeholder = <StatePanel icon={<Search className="w-12 h-12" stroke={1.5} />} title={labels?.noMatch ?? t("no_match")} />;
+    placeholder = <EmptyState compact icon={Search} title={labels?.noMatch ?? t("no_match")} />;
   }
 
   return (
@@ -325,7 +326,7 @@ export function DirectoryBrowser({
           const key = directoryKey(entry);
           const checked = selected.has(key);
           // A person's job title says more in a list than the address the name came from.
-          const jobTitle = profiles.get(profileKey(entry.email))?.titles[0];
+          const jobTitle = profiles.get(comparableAddress(entry.email))?.titles[0];
           const secondLine = jobTitle ?? (entry.name !== entry.email ? entry.email : null);
           return (
             <div
@@ -399,31 +400,6 @@ export function DirectoryBrowser({
         </div>
       )}
       {printing && <DirectoryListPrint entries={filtered} searchQuery={query} />}
-    </div>
-  );
-}
-
-function StatePanel({ icon, title, hint, onRetry, retryLabel }: {
-  icon: React.ReactNode;
-  title: string;
-  hint?: string;
-  onRetry?: () => void;
-  retryLabel?: string;
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center text-center gap-2 px-6 py-12 text-muted-foreground">
-      {icon}
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      {hint && <p className="text-xs max-w-xs">{hint}</p>}
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-1 text-xs font-medium text-primary hover:underline"
-        >
-          {retryLabel}
-        </button>
-      )}
     </div>
   );
 }

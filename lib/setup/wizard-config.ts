@@ -1,4 +1,5 @@
 import { formatDomainList, rowToServerEntry, type JmapServerRow } from '@/lib/admin/jmap-server-rows';
+import { bytesToBase64 } from '@/lib/base64url';
 
 /** The setup wizard's settings, and the checks it runs on them before saving. */
 
@@ -76,11 +77,7 @@ export const MIN_SESSION_SECRET_LENGTH = 32;
 
 export function generateSessionSecret(): string {
   // 32 random bytes, base64-encoded - same shape as `openssl rand -base64 32`.
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
+  return bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 

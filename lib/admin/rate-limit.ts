@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { clientKey } from '@/lib/auth/verify-budget';
 import { getStore } from '@/lib/shared-store';
 
 /**
@@ -42,17 +43,12 @@ export interface RateLimitResult {
   retryAfterMs: number;
 }
 
-/** A counter key for a client-supplied value: as is when it is short and plain, hashed otherwise. */
-function keyPart(value: string): string {
-  return /^[\x21-\x7e]{1,128}$/.test(value) ? value : `h:${createHash('sha256').update(value).digest('base64url')}`;
-}
-
 /**
  * Check if the IP is rate limited, and count the attempt when it isn't.
  */
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:ip:${keyPart(ip)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
+    { key: `admin-login:ip:${clientKey(ip)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
     { key: GLOBAL_KEY, max: GLOBAL_MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
   if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
@@ -73,8 +69,8 @@ export type PasswordTry =
  */
 export async function reservePasswordTry(client: { deviceId: string | null; ip: string }, admin: string): Promise<PasswordTry> {
   const keys = [
-    client.deviceId ? `admin-login:device:${keyPart(client.deviceId)}` : `admin-login:ip:${keyPart(client.ip)}`,
-    `admin-password-change:${keyPart(admin)}`,
+    client.deviceId ? `admin-login:device:${clientKey(client.deviceId)}` : `admin-login:ip:${clientKey(client.ip)}`,
+    `admin-password-change:${clientKey(admin)}`,
   ];
   const result = await getStore().counters.reserve(keys.map((key) => ({ key, max: MAX_ATTEMPTS, windowMs: WINDOW_MS })), Date.now());
   if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
@@ -91,7 +87,7 @@ export async function reservePasswordTry(client: { deviceId: string | null; ip: 
  */
 export async function claimBlockedAuditLine(client: string): Promise<boolean> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:blocked-logged:${keyPart(client)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `admin-login:blocked-logged:${clientKey(client)}`, max: 1, windowMs: WINDOW_MS },
     { key: `admin-login:blocked-logged:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;
@@ -99,7 +95,7 @@ export async function claimBlockedAuditLine(client: string): Promise<boolean> {
 
 /** Whether the end of admin session `sid` gets its audit line: true once, however many of its requests notice together. */
 export async function claimEndedAuditLine(sid: string): Promise<boolean> {
-  return (await getStore().counters.reserve([{ key: `admin-login:ended:${keyPart(sid)}`, max: 1, windowMs: WINDOW_MS }], Date.now())).ok;
+  return (await getStore().counters.reserve([{ key: `admin-login:ended:${clientKey(sid)}`, max: 1, windowMs: WINDOW_MS }], Date.now())).ok;
 }
 
 /** Bound repeat decisions per verified account without sharing a budget across colleagues. */
@@ -108,7 +104,7 @@ export async function claimScheduleAuditLine(issuer: string, account: string, ip
   const subject = createHash('sha256').update(JSON.stringify([issuer, account])).digest('base64url');
   const prefix = `admin-login:hours:${decision}:${subject}`;
   const result = await getStore().counters.reserve([
-    { key: `${prefix}:ip:${keyPart(ip)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `${prefix}:ip:${clientKey(ip)}`, max: 1, windowMs: WINDOW_MS },
     { key: `${prefix}:all`, max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;
@@ -121,7 +117,7 @@ export async function claimScheduleAuditLine(issuer: string, account: string, ip
  */
 export async function checkDeviceRateLimit(deviceId: string): Promise<RateLimitResult> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:device:${keyPart(deviceId)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
+    { key: `admin-login:device:${clientKey(deviceId)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
   if (!result.ok) return { allowed: false, retryAfterMs: result.retryAfterMs };
   return { allowed: true, retryAfterMs: 0 };

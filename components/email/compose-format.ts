@@ -1,7 +1,8 @@
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
-import { extractUserAuthoredText, plainTextToComposerBody } from "@/lib/email-composer-utils";
+import { extractUserAuthoredText } from "@/lib/email-composer-utils";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import {
   appendPlainTextSignature,

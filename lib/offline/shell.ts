@@ -5,7 +5,7 @@
  */
 
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
-import { currentBuildId, SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker, currentBuildId } from '@/lib/app-update';
 import { activeServiceWorker } from '@/lib/sw-register';
 
 /** The app's pages kept for a start without the network. */
@@ -30,12 +30,7 @@ export async function shellFiles(): Promise<string[]> {
 
 async function activeWorker(): Promise<ServiceWorker | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
-  try {
-    const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE);
-    return registration?.active ?? navigator.serviceWorker.controller ?? null;
-  } catch {
-    return null;
-  }
+  return (await appServiceWorker())?.active ?? navigator.serviceWorker.controller ?? null;
 }
 
 /** How long turning the shell on waits for the worker to say it has kept it. */

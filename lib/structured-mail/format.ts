@@ -6,8 +6,10 @@
  * The local date and time are formatted as if they were UTC, with
  * `timeZone: 'UTC'`, so neither the browser's zone nor DST can move them.
  */
+import { dateFormatter } from '@/lib/format-date-range';
 import { zoneOffsetAt } from './time-zones';
 import type { Address, Item, Moment, Place, Shipment, TransportBooking, TransportLeg } from './types';
+import { parseHttpUrl } from '@/lib/http-url';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -34,11 +36,7 @@ export function wallClockDate(m: Moment): Date | null {
 }
 
 function formatter(options: Intl.DateTimeFormatOptions, opts: FormatOptions): Intl.DateTimeFormat {
-  try {
-    return new Intl.DateTimeFormat(opts.locale, { ...options, timeZone: 'UTC' });
-  } catch {
-    return new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' });
-  }
+  return dateFormatter(opts.locale, { ...options, timeZone: 'UTC' });
 }
 
 function clockOptions(opts: FormatOptions): Intl.DateTimeFormatOptions {
@@ -247,11 +245,5 @@ export function summarizeItems(items: Item[], max = 3): { shown: Item[]; more: n
 
 /** Whether a link may be shown and opened: http(s) only, checked again here. */
 export function isWebLink(link: { url: string } | undefined): boolean {
-  if (!link) return false;
-  try {
-    const { protocol } = new URL(link.url);
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return !!link && parseHttpUrl(link.url) !== null;
 }

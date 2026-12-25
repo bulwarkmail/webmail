@@ -1,8 +1,9 @@
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
-import { singleLine } from '@/lib/sieve/strings';
+import { singleLine, valueList } from '@/lib/sieve/strings';
 import { subjectPrefixStripper } from '@/lib/subject-prefix';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 /**
  * Rules made from a message: "Always move messages from Anna to…", "Block
@@ -44,10 +45,6 @@ export interface QuickRuleSubject {
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-export function normalizeAddress(address: string | null | undefined): string {
-  return (address ?? '').trim().toLowerCase();
-}
-
 export function addressDomain(address: string): string | null {
   const at = address.lastIndexOf('@');
   if (at <= 0 || at === address.length - 1) return null;
@@ -73,7 +70,7 @@ export function collectSenders(emails: Array<Pick<Email, 'from'>>, ownAddresses:
   const byAddress = new Map<string, RuleSender>();
   for (const email of emails) {
     for (const from of email.from ?? []) {
-      const address = normalizeAddress(from.email);
+      const address = comparableAddress(from.email);
       if (!RULE_ADDRESS.test(address) || ownAddresses.has(address)) continue;
       const existing = byAddress.get(address);
       const name = from.name?.trim() || undefined;
@@ -345,7 +342,7 @@ export function addSendersToRule(
   senders: RuleSender[],
 ): { rule: FilterRule; added: string[] } {
   const addresses = [...new Set(senders
-    .map(sender => normalizeAddress(sender.email))
+    .map(sender => comparableAddress(sender.email))
     .filter(address => address.includes('@')))];
   if (addresses.length === 0 || !takesSenders(rule)) return { rule, added: [] };
 
@@ -382,10 +379,6 @@ export function replaceOrInsertRule(rules: FilterRule[], rule: FilterRule): Filt
   return rules.some(r => r.id === rule.id)
     ? rules.map(r => (r.id === rule.id ? rule : r))
     : insertRuleAtTop(rules, rule);
-}
-
-export function valueList(value: string | string[]): string[] {
-  return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
 }
 
 function sameConditionKind(a: FilterCondition, b: FilterCondition): boolean {
@@ -582,14 +575,14 @@ export function buildSuggestions(
     suggestions.push({ id: 'list', label: t('suggest_list'), condition: listIdCondition(subject.listId) });
   }
 
-  const isOwn = (a: { email?: string | null }) => ownAddresses.has(normalizeAddress(a.email));
+  const isOwn = (a: { email?: string | null }) => ownAddresses.has(comparableAddress(a.email));
   const inTo = (anchor.to ?? []).find(isOwn);
   const inCc = inTo ? undefined : (anchor.cc ?? []).find(isOwn);
   const delivered = inTo ?? inCc;
   const recipient = delivered
-    ? (mainAddresses.has(normalizeAddress(delivered.email)) ? null : { field: inTo ? 'to' as const : 'cc' as const, address: normalizeAddress(delivered.email) })
+    ? (mainAddresses.has(comparableAddress(delivered.email)) ? null : { field: inTo ? 'to' as const : 'cc' as const, address: comparableAddress(delivered.email) })
     : (() => {
-        const first = (anchor.to ?? []).map(a => normalizeAddress(a.email)).find(a => a.includes('@'));
+        const first = (anchor.to ?? []).map(a => comparableAddress(a.email)).find(a => a.includes('@'));
         return first ? { field: 'to' as const, address: first } : null;
       })();
   if (recipient) {

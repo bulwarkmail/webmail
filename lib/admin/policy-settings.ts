@@ -407,7 +407,7 @@ function scopeOf(policy: SettingsPolicy, scopeId: string) {
   return scopeId === EVERYONE_SCOPE ? null : (policy.scopes ?? []).find((s) => s.id === scopeId) ?? null;
 }
 
-export const hasOwn = (obj: unknown, key: string) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+export const hasOwn = (obj: unknown, key: string) => !!obj && Object.hasOwn(obj, key);
 
 export function restrictionAt(policy: SettingsPolicy, scopeId: string, key: string): ScopedValue<SettingRestriction | undefined> {
   const everyone = policy.restrictions?.[key];

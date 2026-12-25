@@ -9,6 +9,7 @@ import { useConfig } from "@/hooks/use-config";
 import { withBasePath } from "@/lib/browser-navigation";
 import { useUIStore } from "@/stores/ui-store";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
+import { readText, writeText } from "@/lib/browser-storage";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -21,19 +22,7 @@ const SNOOZED_UNTIL_KEY = "pwa-install-snoozed-until";
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isDismissed(): boolean {
-  try {
-    if (localStorage.getItem(DISMISSED_KEY)) return true;
-    const snoozedUntil = Number(localStorage.getItem(SNOOZED_UNTIL_KEY));
-    return snoozedUntil > Date.now();
-  } catch {
-    return false;
-  }
-}
-
-function remember(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch { /* localStorage may be unavailable */ }
+  return !!readText(DISMISSED_KEY) || Number(readText(SNOOZED_UNTIL_KEY)) > Date.now();
 }
 
 export const PWA_INSTALL_PROMPT_VISIBILITY_EVENT =
@@ -109,12 +98,12 @@ export function PWAInstallPrompt() {
   };
 
   const handleDismiss = () => {
-    remember(SNOOZED_UNTIL_KEY, String(Date.now() + SNOOZE_MS));
+    writeText(SNOOZED_UNTIL_KEY, String(Date.now() + SNOOZE_MS));
     setShowPrompt(false);
   };
 
   const handleDismissForever = () => {
-    remember(DISMISSED_KEY, "1");
+    writeText(DISMISSED_KEY, "1");
     setShowPrompt(false);
   };
 

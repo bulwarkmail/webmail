@@ -17,6 +17,7 @@
  */
 
 import type { ContactAddress, ContactCard, ContactPhone, Principal } from '@/lib/jmap/types';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 /** The directory entry a profile is built for (stores/contact-store DirectoryEntry). */
 export interface ProfileTarget {
@@ -56,11 +57,6 @@ export interface ProfileScope {
    * nothing about it.
    */
   localAccountId?: string | null;
-}
-
-/** Key of a directory entry: its address, lowercase. */
-export function profileKey(email: string): string {
-  return email.trim().toLowerCase();
 }
 
 function isPrivate(entry: { contexts?: Record<string, boolean> }): boolean {
@@ -110,7 +106,7 @@ function richness(profile: Omit<DirectoryProfile, 'departmentPath'>): number {
 }
 
 /**
- * The profile of each directory entry that has one, by profileKey. Cards
+ * The profile of each directory entry that has one, by its comparable address. Cards
  * count when they are a person's, sit in a shared address book of the
  * directory's login and carry the entry's address. People only: a group,
  * room or resource keeps the principal's own details.
@@ -122,7 +118,7 @@ export function buildDirectoryProfiles(
 ): Map<string, DirectoryProfile> {
   const wanted = new Set<string>();
   for (const entry of entries) {
-    if (!entry.type || entry.type === 'individual') wanted.add(profileKey(entry.email));
+    if (!entry.type || entry.type === 'individual') wanted.add(comparableAddress(entry.email));
   }
   const found = new Map<string, Omit<DirectoryProfile, 'departmentPath'>>();
   if (wanted.size === 0) return new Map();
@@ -138,7 +134,7 @@ export function buildDirectoryProfiles(
   for (const card of cards) {
     const keys = new Set(Object.values(card.emails ?? {})
       .filter(e => typeof e?.address === 'string' && !isPrivate(e))
-      .map(e => profileKey(e.address)));
+      .map(e => comparableAddress(e.address)));
     for (const key of keys) {
       if (!key || !wanted.has(key)) continue;
       const candidate = profileOf(card);

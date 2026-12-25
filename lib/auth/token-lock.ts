@@ -11,9 +11,7 @@
  * work runs anyway: never worse than having no lock.
  */
 
-interface LockManagerLike {
-  request<T>(name: string, options: { signal?: AbortSignal; ifAvailable?: boolean }, callback: (lock: unknown) => T | Promise<T>): Promise<T>;
-}
+import { webLocks } from '@/lib/web-locks';
 
 /** How long a renewal waits for another window's before going ahead. Above the route's own timeouts. */
 export const TOKEN_LOCK_WAIT_MS = 30_000;
@@ -29,11 +27,6 @@ export interface TokenLockTurn {
   contended: boolean;
 }
 
-function lockManager(): LockManagerLike | null {
-  const locks = typeof navigator !== 'undefined' ? (navigator as { locks?: LockManagerLike }).locks : undefined;
-  return locks && typeof locks.request === 'function' ? locks : null;
-}
-
 export function tokenLockName(slot: number): string {
   return `bulwark-token-refresh:${slot}`;
 }
@@ -43,7 +36,7 @@ export async function withTokenLock<T>(
   work: (turn: TokenLockTurn) => Promise<T>,
   options: { waitMs?: number; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const locks = lockManager();
+  const locks = webLocks();
   if (!locks) return work({ contended: false });
 
   const name = tokenLockName(slot);
@@ -58,10 +51,10 @@ export async function withTokenLock<T>(
   options.signal?.addEventListener('abort', forwardAbort);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const first = await locks.request<T | typeof NOT_HELD>(name, { ifAvailable: true }, (lock) => (lock ? run(false) : NOT_HELD));
+    const first = await locks.request(name, { ifAvailable: true }, (lock) => (lock ? run(false) : NOT_HELD));
     if (first !== NOT_HELD) return first as T;
     timer = setTimeout(() => gaveUp.abort(), options.waitMs ?? TOKEN_LOCK_WAIT_MS);
-    return await locks.request<T>(name, { signal: gaveUp.signal }, () => {
+    return await locks.request(name, { signal: gaveUp.signal }, () => {
       clearTimeout(timer);
       return run(true);
     });

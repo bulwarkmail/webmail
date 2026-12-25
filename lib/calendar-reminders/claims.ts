@@ -12,6 +12,8 @@
  * it rang and snoozed can still be missed.
  */
 
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
+
 export const CLAIMS_STORAGE_KEY = 'calendar-alert-claims';
 const LOCK = 'bulwark-calendar-alert-claim';
 const KEEP_MS = 24 * 60 * 60 * 1000;
@@ -24,23 +26,15 @@ export function claimKey(account: string | null | undefined, uid: string, alertI
 }
 
 function readClaims(): Record<string, number> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CLAIMS_STORAGE_KEY) ?? '{}') as unknown;
-    return parsed && typeof parsed === 'object' ? parsed as Record<string, number> : {};
-  } catch {
-    return {};
-  }
+  return readStoredRecord(CLAIMS_STORAGE_KEY, (fire) => (typeof fire === 'number' ? fire : undefined));
 }
 
 function writeClaim(claims: Record<string, number>, key: string, fireTimeMs: number): void {
   const now = Date.now();
   const kept = Object.fromEntries(Object.entries(claims).filter(([, fire]) => now - fire < KEEP_MS));
   kept[key] = fireTimeMs;
-  try {
-    localStorage.setItem(CLAIMS_STORAGE_KEY, JSON.stringify(kept));
-  } catch {
-    // Without storage each tab is on its own, as it always was.
-  }
+  // Without storage each tab is on its own.
+  writeStoredRecord(CLAIMS_STORAGE_KEY, kept);
 }
 
 /** True for the first to ask. */
@@ -85,9 +79,5 @@ export function claimAlert(key: string, fireTimeMs: number, won: () => void): vo
 
 /** A sign-out: the next person starts with a clean slate. */
 export function clearClaims(): void {
-  try {
-    localStorage.removeItem(CLAIMS_STORAGE_KEY);
-  } catch {
-    // Nothing was kept, then.
-  }
+  writeStoredRecord(CLAIMS_STORAGE_KEY, {});
 }

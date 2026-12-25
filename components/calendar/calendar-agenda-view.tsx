@@ -24,6 +24,7 @@ import { readableTextOn } from "@/lib/color-transform";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { PhoneWeekStrip } from "./phone-week-strip";
 import { EventPrivacyIcon, eventPrivacyLabel } from "./event-privacy-icon";
+import { useNow } from "@/hooks/use-now";
 
 /**
  * Where an agenda row's card opens. The row spans the whole list, so beside
@@ -205,12 +206,7 @@ function useAgenda(props: CalendarAgendaViewProps) {
     return ev.status === "cancelled" || isDeclinedByUser(ev, emails) || gridReplyState(ev, emails) !== null;
   }, [replyEmailsFor]);
   // The now line sits before today's first event that is still to start.
-  const [nowMs, setNowMs] = useState(() => displayNow().getTime());
-  useEffect(() => {
-    if (!phone) return;
-    const timer = setInterval(() => setNowMs(displayNow().getTime()), 60_000);
-    return () => clearInterval(timer);
-  }, [phone]);
+  const nowMs = useNow(phone).getTime();
 
   const formatDateHeader = (date: Date): string => {
     if (isDisplayToday(date)) return t("events.today_header");

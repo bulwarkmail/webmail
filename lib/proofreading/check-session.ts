@@ -22,6 +22,7 @@ import { validateAnnotations, readCheckResult, MAX_ANNOTATIONS, type Annotation 
 import { OBJECT_CHAR, type Segment } from './segments';
 import type { CheckerSpec } from '@/lib/plugin-sandbox/checkers';
 import { errorMessage } from '@/lib/error-message';
+import { withTimeout } from '@/lib/timeout';
 
 export const CHECK_TIMEOUT_MS = 15_000;
 export const MAX_CHARS = 20_000;
@@ -278,7 +279,7 @@ export class CheckSession {
     let result: unknown;
     let failed: string | null = null;
     try {
-      result = await withTimeout(this.deps.send(request), this.deps.timeoutMs ?? CHECK_TIMEOUT_MS);
+      result = await withTimeout(this.deps.send(request), this.deps.timeoutMs ?? CHECK_TIMEOUT_MS, () => new Error('the checker took too long'));
     } catch (err) {
       failed = errorMessage(err);
     }
@@ -315,11 +316,4 @@ export class CheckSession {
     if (wasFull) this.sentEpoch = -1;
     this.deps.onChange();
   }
-}
-
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the checker took too long')), ms);
-    p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
-  });
 }

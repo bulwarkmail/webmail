@@ -1,5 +1,6 @@
 import { toast } from '@/stores/toast-store';
 import type { BlobFetchOptions } from '@/lib/jmap/core/blobs';
+import { isAbort } from '@/lib/error-message';
 
 /**
  * How long a download runs before its toast appears: most attachments
@@ -58,6 +59,4 @@ export async function withDownloadProgress<T>(
 }
 
 /** The download was stopped from its toast, or the folder picker was closed. */
-export function isDownloadCancelled(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
-}
+export const isDownloadCancelled = isAbort;

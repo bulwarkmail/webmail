@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from '@/components/icons';
-import { moveItem, useListReorder } from '@/hooks/use-list-reorder';
+import { useListReorder } from '@/hooks/use-list-reorder';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -24,6 +24,7 @@ import {
   type SortDirection,
   type SortLevel,
 } from '@/lib/message-list-order';
+import { moveItem } from '@/lib/move-item';
 
 /** Semantic direction labels per criterion: [desc, asc] translation keys. */
 const DIRECTION_LABELS: Record<SortCriterion, [string, string]> = {

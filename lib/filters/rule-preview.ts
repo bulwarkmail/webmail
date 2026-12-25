@@ -6,6 +6,7 @@ import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isSpamBypassedStatus } from './quick-rules';
 import { retroProperties, ruleMatches, TEXT_COMPARATORS, toRetroMessage } from './retroactive';
 import { sizeInBytes } from './rule-editor-model';
+import { utcDate } from '@/lib/utc-date';
 
 export interface RulePreviewItem {
   id: string;
@@ -138,10 +139,6 @@ function excludedMailboxes(mailboxes: Mailbox[], includeJunk = false): string[] 
     .map((m) => m.originalId || m.id);
 }
 
-function utcSeconds(time: number): string {
-  return new Date(time).toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
 function scopeFilters(rule: FilterRule, mailboxes: Mailbox[], folderId?: string, includeJunk = false): Record<string, unknown>[] {
   const serverId = (m: Mailbox) => m.originalId || m.id;
   const parts: Record<string, unknown>[] = [];
@@ -151,8 +148,8 @@ function scopeFilters(rule: FilterRule, mailboxes: Mailbox[], folderId?: string,
   }
   const excluded = excludedMailboxes(mailboxes, includeJunk);
   if (excluded.length > 0) parts.push({ operator: 'NOT', conditions: excluded.map((id) => ({ inMailbox: id })) });
-  if (isPeriodBoundary(rule.activeFrom)) parts.push({ after: utcSeconds(Date.parse(rule.activeFrom)) });
-  if (isPeriodBoundary(rule.activeUntil)) parts.push({ before: utcSeconds(Date.parse(rule.activeUntil) + 1000) });
+  if (isPeriodBoundary(rule.activeFrom)) parts.push({ after: utcDate(new Date(rule.activeFrom)) });
+  if (isPeriodBoundary(rule.activeUntil)) parts.push({ before: utcDate(new Date(Date.parse(rule.activeUntil) + 1000)) });
   return parts;
 }
 

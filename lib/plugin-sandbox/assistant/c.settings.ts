@@ -20,17 +20,20 @@ import { noThirdPartyTraffic } from '../../third-party-mode';
 import { toastDurationAtLeast } from '../../accessibility-settings';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { settingForPlugins, settingFromPlugin } from '@/lib/hover-actions';
-import { getByPath, settingsTabLabelKey } from '../../settings-search';
+import { settingsTabLabelKey } from '../../settings-search';
 import {
   DENIED_SETTINGS, PAGE_GATES, SETTINGS_SCHEMA, isAllowedSettingValue, settingValueLabelKey,
   type SettingSchemaEntry,
 } from '../../settings-schema';
-import { isPlainRecord, sessionClient } from '../host-api-input';
+import { sessionClient } from '../host-api-input';
 import { messagesFor } from '../host-api-app';
 import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';
 import type {
   SettingDescription, SettingRefusal, SettingValue, SettingsChangeResult, SettingsUndoResult,
 } from './c.types';
+import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
+import { getByPath } from '@/lib/get-by-path';
 
 /** Most settings one call names. */
 export const MAX_PLUGIN_SETTINGS = 20;
@@ -50,8 +53,6 @@ export function currentSettingValue(entry: SettingSchemaEntry): SettingValue | n
   if (Array.isArray(value)) return [...value] as SettingValue;
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : null;
 }
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * app.getSettings names two settings after what they mean to a reader
@@ -101,7 +102,7 @@ function restrictionRefusal(entry: SettingSchemaEntry, value: unknown): SettingR
   const key = entry.key;
   const restriction = entry.store === 'settings' ? usePolicyStore.getState().getRestriction(key) : undefined;
   if (!restriction) return null;
-  if (restriction.allowedValues && !restriction.allowedValues.some((v) => same(v, value))) return 'bad_value';
+  if (restriction.allowedValues && !restriction.allowedValues.some((v) => sameJson(v, value))) return 'bad_value';
   if (typeof value === 'number') {
     if (key === 'toastDuration' && typeof restriction.min === 'number') {
       if (!toastDurationAtLeast(value, restriction.min)) return 'bad_value';
@@ -117,12 +118,8 @@ function format(messages: Messages, key: string, params: Record<string, string> 
   return raw.replace(/\{(\w+)\}/g, (all, name: string) => params[name] ?? all);
 }
 
-function userLocale(): string {
-  return getEffectiveLocale();
-}
-
 /** A value in the user's words: the page's own label, else a formatted value. */
-export function settingValueLabel(entry: SettingSchemaEntry, value: unknown, messages: Messages, locale = userLocale()): string {
+export function settingValueLabel(entry: SettingSchemaEntry, value: unknown, messages: Messages, locale = getEffectiveLocale()): string {
   if (value === null || value === undefined) return '';
   const key = settingValueLabelKey(entry, value);
   if (key) {
@@ -152,7 +149,7 @@ export function settingValueLabel(entry: SettingSchemaEntry, value: unknown, mes
 }
 
 function readChanges(arg: unknown, method: string): Record<string, unknown> {
-  if (!isPlainRecord(arg)) throw new Error(`${method}: changes must be an object of setting names and values`);
+  if (!isRecord(arg)) throw new Error(`${method}: changes must be an object of setting names and values`);
   const keys = Object.keys(arg);
   if (keys.length === 0 || keys.length > MAX_PLUGIN_SETTINGS) throw new Error(`${method}: name 1 to ${MAX_PLUGIN_SETTINGS} settings`);
   return arg;
@@ -171,7 +168,7 @@ export async function doDescribeSettings(arg: unknown): Promise<Record<string, S
   if (Object.keys(changes).length === 0 || Object.keys(changes).length > MAX_PLUGIN_SETTINGS) {
     throw new Error(`${method}: name 1 to ${MAX_PLUGIN_SETTINGS} settings`);
   }
-  const locale = userLocale();
+  const locale = getEffectiveLocale();
   const messages = await messagesFor(locale);
   const out: Record<string, SettingDescription> = {};
   for (const [key, next] of Object.entries(changes)) {
@@ -220,14 +217,14 @@ function write(entry: SettingSchemaEntry, value: unknown): void {
 /** Writes and reads back: false when the value didn't stick (another plugin stopped it). */
 async function writeAndCheck(entry: SettingSchemaEntry, value: unknown): Promise<boolean> {
   write(entry, value);
-  if (same(currentSettingValue(entry), value)) return true;
+  if (sameJson(currentSettingValue(entry), value)) return true;
   // With another plugin's onBeforeSettingChange the store applies the change
   // once that plugin answered, or never.
   if (entry.store !== 'settings' || settingsHooks.onBeforeSettingChange.size === 0) return false;
   const until = Date.now() + VETO_WAIT_MS;
   while (Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, 50));
-    if (same(currentSettingValue(entry), value)) return true;
+    if (sameJson(currentSettingValue(entry), value)) return true;
   }
   return false;
 }
@@ -249,7 +246,7 @@ export async function doSetSettings(pluginId: string, arg: unknown): Promise<Set
     if (reason) { refused[key] = reason; continue; }
     const entry = SETTINGS_SCHEMA[canonicalSetting(key)];
     const old = currentSettingValue(entry);
-    if (same(old, value)) { applied[key] = { old, new: value as SettingValue }; continue; }
+    if (sameJson(old, value)) { applied[key] = { old, new: value as SettingValue }; continue; }
     if (!(await writeAndCheck(entry, value))) { refused[key] = 'stopped'; continue; }
     applied[key] = { old, new: value as SettingValue };
     previous[entry.key] = old;
@@ -284,7 +281,7 @@ async function restoreSettings(previous: Record<string, SettingValue | null>): P
     // the user had it.
     const reason = settingRefusal(key) ?? restrictionRefusal(entry, old);
     if (reason) { refused[key] = reason; continue; }
-    if (same(currentSettingValue(entry), old) || (await writeAndCheck(entry, old))) restored.push(key);
+    if (sameJson(currentSettingValue(entry), old) || (await writeAndCheck(entry, old))) restored.push(key);
     else refused[key] = 'stopped';
   }
   return { restored, refused };

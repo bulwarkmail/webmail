@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/browser-navigation';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
-import { putPolicy } from './put-policy';
+import { putPolicy } from '@/components/admin/put-policy';
 
 const asLoaded = (policy: SettingsPolicy) => policy;
 

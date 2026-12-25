@@ -1,6 +1,7 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { MAX_LICENSE_TEXT_LENGTH, type License, type LicenseValidity, type LicenseVerifyFailure, type LicenseVerifyResult } from './types';
+import { isRealDay } from '@/lib/real-day';
 
 /**
  * A licence is one line of text, in one of two formats:
@@ -79,11 +80,7 @@ export const BUILT_IN_KEYS: readonly TrustedKey[] = [
 const BWL1_ACCEPTED_UNTIL_SETTING: string | null = null;
 
 /** Whether `value` is a real day written as `YYYY-MM-DD`, the only form the cut-off takes. */
-export function isBwl1CutoffDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const time = Date.parse(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
-}
+export const isBwl1CutoffDate = isRealDay;
 
 /**
  * The cut-off as it is used. A value that isn't a date fails loudly in development and tests. In

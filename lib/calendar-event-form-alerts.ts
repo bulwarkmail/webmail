@@ -1,43 +1,5 @@
 import type { CalendarEvent, CalendarEventAlert } from "@/lib/jmap/types";
-import {
-  alertRowToOffset,
-  describeAlert,
-  newAlertRow,
-  withOwnAlertIds,
-  type AlertAction,
-  type AlertRow as EditableAlertRow,
-  type AlertUnit,
-} from "@/lib/calendar-alerts";
-
-/**
- * An editor row, with the event alert it was read from: a row left as it was
- * keeps that alert, under its id.
- */
-export interface AlertRow extends EditableAlertRow {
-  source?: { alertId: string; value: number; unit: AlertUnit; action: AlertAction };
-}
-
-/**
- * The editor rows for an event's alerts, and the alerts the rows cannot
- * show (absolute triggers, offsets after the start or relative to the end),
- * which a save keeps as they are.
- */
-export function alertRowsOf(alerts: CalendarEvent["alerts"] | undefined): {
-  rows: AlertRow[];
-  preserved: Record<string, CalendarEventAlert>;
-} {
-  const rows: AlertRow[] = [];
-  const preserved: Record<string, CalendarEventAlert> = {};
-  for (const [id, alert] of Object.entries(alerts ?? {})) {
-    const row = describeAlert(alert);
-    if (!row) {
-      preserved[id] = alert;
-      continue;
-    }
-    rows.push({ ...newAlertRow(row.value, row.unit, row.action), source: { alertId: id, ...row } });
-  }
-  return { rows, preserved };
-}
+import { alertRowToOffset, withOwnAlertIds, type AlertRow } from "@/lib/calendar-alerts";
 
 /**
  * What a save sends for the alerts the user set themselves: nothing when

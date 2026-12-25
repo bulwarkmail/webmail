@@ -22,7 +22,7 @@ import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import { captureComposer, composerHandle, type ComposerHandle } from './composer-registry';
 import { textToEditorHtml } from './editor-html';
-import { MAX_PLUGIN_FETCH_BYTES, readBoolean, readId, readObject, readString, withinRate } from './host-api-input';
+import { MAX_PLUGIN_FETCH_BYTES, readBoolean, readId, readObject, readString, assertWithinRate } from './host-api-input';
 
 const MAX_CONTENT = 512 * 1024;
 const EDITS_PER_MINUTE = 60;
@@ -45,9 +45,7 @@ function readContent(method: string, value: unknown): { html: string; text: stri
 }
 
 function rateLimited(method: string, plugin: InstalledPlugin): void {
-  if (!withinRate('composer-edit', plugin.id, EDITS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${EDITS_PER_MINUTE} edits a minute`);
-  }
+  assertWithinRate(method, 'composer-edit', plugin.id, EDITS_PER_MINUTE, 'edits a minute');
 }
 
 export function doComposerGetBody(_plugin: InstalledPlugin, id: unknown): { html: string; text: string } {

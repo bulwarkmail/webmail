@@ -4,6 +4,7 @@ import { fetchDiscoveryDocument } from '@/lib/oauth/discovery';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { discoverSignIn, getDiscoveryValidator, getRequiredConfig } from '@/lib/oauth/token-exchange';
+import { setBounded } from '@/lib/bounded-map';
 
 /*
  * What the identity provider says about a sign-in's token: its userinfo
@@ -33,11 +34,8 @@ const endpointCache = new Map<string, { endpoint: string | null; expiresAt: numb
 const trimSlashes = (value: string) => value.replace(/\/+$/, '');
 
 function rememberEndpoint(base: string, endpoint: string | null): string | null {
-  if (endpointCache.size >= DOCUMENT_CACHE_MAX) {
-    const oldest = endpointCache.keys().next().value;
-    if (oldest !== undefined) endpointCache.delete(oldest);
-  }
-  endpointCache.set(base, { endpoint, expiresAt: Date.now() + (endpoint ? DOCUMENT_TTL_MS : DOCUMENT_FAILURE_TTL_MS) });
+  const expiresAt = Date.now() + (endpoint ? DOCUMENT_TTL_MS : DOCUMENT_FAILURE_TTL_MS);
+  setBounded(endpointCache, base, { endpoint, expiresAt }, DOCUMENT_CACHE_MAX);
   return endpoint;
 }
 

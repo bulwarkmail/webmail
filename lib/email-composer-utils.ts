@@ -1,5 +1,4 @@
 import { isValidEmail } from "@/lib/validation";
-import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { boundNesting } from "@/lib/html-nesting";
 import { parseHtmlSafely } from "@/lib/email-text";
@@ -8,6 +7,7 @@ import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
+import { blobToDataUri } from "@/lib/data-uri";
 
 /**
  * Picks the plain-text and HTML bodies of an original message for seeding a
@@ -75,16 +75,6 @@ function quoteBodiesOf(
   };
 }
 
-export function plainTextToComposerBody(text: string): string {
-  if (!text) return "";
-
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
-    .join("");
-}
-
 // Transparent 1x1 GIF used as a stand-in src while the real inline image is
 // being fetched from JMAP. Browsers cannot render `cid:` URLs directly, so
 // without this swap the editor would show a broken-image icon (issue #163).
@@ -144,13 +134,7 @@ export async function inlineImageDataUrl(
     ? declaredType!
     : sniffImageMime(new Uint8Array(buffer));
   if (!type) return null;
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(new Blob([buffer], { type }));
-  });
-  return { dataUrl, type };
+  return { dataUrl: await blobToDataUri(new Blob([buffer], { type })), type };
 }
 
 /**

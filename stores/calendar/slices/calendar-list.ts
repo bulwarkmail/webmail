@@ -7,7 +7,8 @@ import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 import { prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
 import { subscriptionOwner, withTaskKinds, prunedTaskKinds } from '@/stores/calendar/calendar-kinds';
-import { loginOfClient, migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
+import { loginOfClient } from '@/lib/account-utils';
+import { migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
 
 /**
  * A calendar one login sees as shared that another signed-in login owns

@@ -23,6 +23,7 @@
  */
 
 import { dotsSvg } from '@/components/icons/markup';
+import { escapeHtml } from './html-escape';
 import { boundNesting } from './html-nesting';
 import { parseHtmlSafely } from './email-text';
 
@@ -338,9 +339,6 @@ export function setupQuoteCollapse(
   return true;
 }
 
-const escapeAttr = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-
 /**
  * Collapse the trailing ">"-quoted block of a plain-text email.
  *
@@ -407,7 +405,7 @@ export function collapsePlainTextQuotes(
   // Same pill look as the HTML-path toggle button; list-style:none hides the
   // native disclosure triangle.
   const summary =
-    `<summary title="${escapeAttr(labels.show)}" style="display:inline-block;` +
+    `<summary title="${escapeHtml(labels.show)}" style="display:inline-block;` +
     'list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;' +
     'background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;' +
     `letter-spacing:2px;cursor:pointer;">•••</summary>`;

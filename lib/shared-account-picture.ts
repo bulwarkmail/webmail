@@ -10,6 +10,7 @@
  */
 
 import { remembered } from '@/lib/remembered';
+import { blobToDataUri } from '@/lib/data-uri';
 
 /** Longest picture kept, in characters of its URI; a bigger one is drawn but not kept. */
 export const MAX_SHARED_PICTURE_CHARS = 32_000;
@@ -50,12 +51,7 @@ export async function rememberSharedPicture(loginId: string, email: string, src:
   try {
     const blob = await (await fetch(src)).blob();
     if (blob.size > MAX_SHARED_PICTURE_BLOB_BYTES || !RASTER_TYPES.has(blob.type)) return;
-    const uri = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('unreadable')));
-      reader.onerror = () => reject(reader.error ?? new Error('unreadable'));
-      reader.readAsDataURL(blob);
-    });
+    const uri = await blobToDataUri(blob);
     if (keepable(uri)) pictures.set(loginId, id, uri);
   } catch {
     // The photo went from the cache, or can't be read: nothing kept.

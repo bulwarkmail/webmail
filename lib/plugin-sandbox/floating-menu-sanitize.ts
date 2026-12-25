@@ -29,7 +29,8 @@ function num(v: unknown, min: number, max: number): number | null {
   return Math.min(Math.max(v, min), Math.max(min, max));
 }
 
-function rectIn(r: unknown, frameW: number, frameH: number): FloatingDropdownRect | null {
+/** A trigger's box, clamped to the frame. */
+export function rectIn(r: unknown, frameW: number, frameH: number): FloatingDropdownRect | null {
   if (!r || typeof r !== 'object') return null;
   const o = r as Record<string, unknown>;
   const left = num(o.left, 0, frameW);

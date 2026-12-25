@@ -25,34 +25,19 @@ import { cn } from '@/lib/cn';
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
+import { remembered } from '@/lib/remembered';
 
 const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
 // The empty line starts where the rows' labels do: the row's 2px start
 // border, its padding, the chevron's slot, the 16px icon and the 8px gap.
 const EMPTY_INDENT = 2 + FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT + 16 + 8;
 
-function readCollapsed(pluginId: string): boolean {
-  try {
-    return localStorage.getItem(STORAGE_PREFIX + pluginId) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(pluginId: string, collapsed: boolean): void {
-  try {
-    if (collapsed) localStorage.setItem(STORAGE_PREFIX + pluginId, '1');
-    else localStorage.removeItem(STORAGE_PREFIX + pluginId);
-  } catch {
-    // Storage may be blocked; the section just opens expanded next time.
-  }
-}
-
 function useCollapsed(pluginId: string): [boolean, () => void] {
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(pluginId));
+  const [collapsed, setCollapsed] = useState(() => hasStoredFlag(STORAGE_PREFIX + pluginId));
   const toggle = () => {
     setCollapsed((prev) => {
-      writeCollapsed(pluginId, !prev);
+      storeFlag(STORAGE_PREFIX + pluginId, !prev);
       return !prev;
     });
   };
@@ -227,10 +212,10 @@ function CalendarDot({ calendarId, color }: { calendarId?: string; color?: numbe
     if (calendarId !== undefined && failed) retryCalendars();
   }, [calendarId, failed]);
   useEffect(() => {
-    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), fromCalendar);
+    if (calendarId !== undefined && fromCalendar) dotColors.set(account ?? '', calendarId, fromCalendar);
   }, [account, calendarId, fromCalendar]);
   const hex = calendarId !== undefined
-    ? fromCalendar ?? rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color)
+    ? fromCalendar ?? dotColors.get(account ?? '', calendarId) ?? paletteColor(color)
     : paletteColor(color);
   return (
     <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">
@@ -255,48 +240,16 @@ function retryCalendars(): void {
   }, CALENDARS_RETRY_MS);
 }
 
-/** Calendar ids repeat across accounts. */
-function dotKey(account: string | null, calendarId: string): string {
-  return `${account ?? ''}|${calendarId}`;
-}
-
-const DOT_COLORS_KEY = 'plugin-sidebar-calendar-colors';
-const MAX_DOT_COLORS = 50;
-let dotColors: Record<string, string> | null = null;
+const dotColors = remembered<string>({
+  key: 'plugin-sidebar-calendar-colors',
+  max: 50,
+  parse: (raw) => (typeof raw === 'string' ? sanitizeColor(raw, '') || undefined : undefined),
+});
 
 // The colours name the account's calendars: they go with a sign-out (and
 // with every full one through lib/sign-out-cleanup.ts, where this module
 // may not be loaded).
-onForgetPluginAccount(() => {
-  dotColors = null;
-  try { localStorage.removeItem(DOT_COLORS_KEY); } catch { /* nothing kept */ }
-});
-
-function dotColorsNow(): Record<string, string> {
-  if (dotColors) return dotColors;
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DOT_COLORS_KEY) ?? '{}') as unknown;
-    dotColors = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
-  } catch {
-    dotColors = {};
-  }
-  return dotColors;
-}
-
-function rememberedDotColor(key: string): string | undefined {
-  const value = dotColorsNow()[key];
-  return typeof value === 'string' ? sanitizeColor(value, '') || undefined : undefined;
-}
-
-function rememberDotColor(calendar: string, hex: string): void {
-  const colors = dotColorsNow();
-  if (colors[calendar] === hex) return;
-  delete colors[calendar];
-  colors[calendar] = hex;
-  const keys = Object.keys(colors);
-  for (const key of keys.slice(0, Math.max(0, keys.length - MAX_DOT_COLORS))) delete colors[key];
-  try { localStorage.setItem(DOT_COLORS_KEY, JSON.stringify(colors)); } catch { /* the next load reads the calendars */ }
-}
+onForgetPluginAccount(() => dotColors.clear());
 
 /**
  * The `sidebar-section` slot and the `sidebar-rows` data surface: one

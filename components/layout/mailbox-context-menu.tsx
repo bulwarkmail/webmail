@@ -38,6 +38,7 @@ import { FolderRulesSubMenu, UnifiedRulesSubMenu } from "@/components/email/rule
 import { openMailExport } from "@/stores/mail-transfer-store";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useConnectionState } from "@/hooks/use-connection-state";
+import { cutText } from "@/lib/cut-text";
 
 interface Position {
   x: number;
@@ -78,13 +79,7 @@ export function unreadInTree(mailbox: Mailbox, mailboxes: Mailbox[]): number | u
   return visit(mailbox) ? total : undefined;
 }
 const MAX_PATH_LENGTH = 40;
-const MAX_SEGMENT_LENGTH = 16;
-
-function truncateSegment(name: string): string {
-  return name.length > MAX_SEGMENT_LENGTH
-    ? `${name.slice(0, MAX_SEGMENT_LENGTH - 1)}…`
-    : name;
-}
+const truncateSegment = (name: string) => cutText(name, 16);
 
 function renderPathSegments(segments: string[]): React.ReactNode {
   return (

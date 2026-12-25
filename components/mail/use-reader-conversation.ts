@@ -10,6 +10,7 @@ import { threadKeyFor, emailKeyFor, withoutTrashed } from "@/lib/thread-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { sourceStamps } from "@/lib/source-stamps";
 
 /**
  * How long opening a Mountain View message waits for its conversation once the
@@ -78,14 +79,9 @@ export function useReaderConversation({
       const ids = thread?.emailIds ?? [];
       if (ids.length < 2) return null;
       const emails = await threadClient.getSomeEmails(ids, accountId);
-      for (const e of emails) {
-        // Carry the open message's source stamps, so opening one of these
-        // in a merged view reaches the right account.
-        e.accountId = ref.accountId;
-        e.accountLabel = ref.accountLabel;
-        e.sourceClientAccountId = ref.sourceClientAccountId;
-        e.sourceAccountId = ref.sourceAccountId;
-      }
+      // Carry the open message's source stamps, so opening one of these
+      // in a merged view reaches the right account.
+      for (const e of emails) Object.assign(e, sourceStamps(ref));
       const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
       const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
       conversationDraftsRef.current = {
@@ -234,13 +230,7 @@ export function useReaderConversation({
     if (!threadClient) return null;
     const fetched = await threadClient.getEmail(target.id, accountId);
     if (!fetched) return null;
-    const full: Email = {
-      ...fetched,
-      accountId: target.accountId,
-      accountLabel: target.accountLabel,
-      sourceClientAccountId: target.sourceClientAccountId,
-      sourceAccountId: target.sourceAccountId,
-    };
+    const full: Email = { ...fetched, ...sourceStamps(target) };
     patchMvConversation(target, (e) => ({ ...full, keywords: e.keywords }));
     return full;
   };

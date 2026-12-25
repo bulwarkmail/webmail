@@ -3,6 +3,7 @@
 import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ExternalLink } from "@/components/icons";
+import { loadOnce } from "@/lib/load-once";
 import { toAsciiDomain } from "@/lib/idn";
 import { openExternalLink } from "@/lib/plugin-hook-result";
 import { getRootDomain } from "@/lib/root-domain";
@@ -12,6 +13,7 @@ import { resolveTimeZone } from "@/lib/timezone";
 import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { ReaderNotice } from "@/components/email/reader-banners";
+import { createListeners } from "@/lib/listeners";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 
@@ -375,59 +377,32 @@ function scriptCount(labels: readonly string[]): number {
 }
 
 let topLevelDomains: ReadonlySet<string> | undefined;
-let topLevelDomainsLoad: Promise<void> | undefined;
 let registrable: ((host: string) => string) | undefined;
-let publicSuffixesLoad: Promise<void> | undefined;
-const listListeners = new Set<() => void>();
-const listLoaded = () => { for (const listener of listListeners) listener(); };
+const listListeners = createListeners();
 
 /** Loads the whole list of public suffixes (lib/public-suffixes.ts), once, when a card first compares two domains. */
-export function loadPublicSuffixes(): Promise<void> {
-  publicSuffixesLoad ??= import("@/lib/public-suffixes").then(
-    (mod) => {
-      registrable = mod.registrableDomain;
-      listLoaded();
-    },
-    (error: unknown) => {
-      publicSuffixesLoad = undefined;
-      throw error;
-    },
-  );
-  return publicSuffixesLoad;
-}
+export const loadPublicSuffixes = loadOnce(async () => {
+  registrable = (await import("@/lib/public-suffixes")).registrableDomain;
+  listListeners.notify();
+});
 
 /**
  * Loads the list of top-level domains (lib/top-level-domains.ts), once. It is
  * only needed where cards are drawn, so it stays out of the first script of
  * every page. Until it is there, every label counts as a top-level domain.
  */
-export function loadTopLevelDomains(): Promise<void> {
-  topLevelDomainsLoad ??= import("@/lib/top-level-domains").then(
-    (mod) => {
-      topLevelDomains = mod.TOP_LEVEL_DOMAINS;
-      listLoaded();
-    },
-    (error: unknown) => {
-      topLevelDomainsLoad = undefined;
-      throw error;
-    },
-  );
-  return topLevelDomainsLoad;
-}
+export const loadTopLevelDomains = loadOnce(async () => {
+  topLevelDomains = (await import("@/lib/top-level-domains")).TOP_LEVEL_DOMAINS;
+  listListeners.notify();
+});
 // Started with the card code, so the list is there by the time a card is drawn.
 loadTopLevelDomains().catch(() => {});
 
-function subscribeLists(onLoad: () => void): () => void {
-  listListeners.add(onLoad);
-  return () => {
-    listListeners.delete(onLoad);
-  };
-}
 const listsLoaded = () => (topLevelDomains ? 1 : 0) + (registrable ? 1 : 0);
 
 /** How many of the lists of top-level domains and public suffixes have loaded; the component draws again with each. */
 export function useDomainListsLoaded(): number {
-  return useSyncExternalStore(subscribeLists, listsLoaded, listsLoaded);
+  return useSyncExternalStore(listListeners.subscribe, listsLoaded, listsLoaded);
 }
 
 /**

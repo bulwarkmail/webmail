@@ -16,7 +16,7 @@ import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
 import type { ContactCard } from "@/lib/jmap/types";
-import { useContactStore } from "@/stores/contact-store";
+import { useContactStore, findContactByAddress } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 
 export interface MenuAddress {
@@ -35,17 +35,12 @@ interface AddressContextMenuProps {
   onViewContact?: (contact: ContactCard | null, email: string) => void;
 }
 
-function contactFor(contacts: ContactCard[], email: string): ContactCard | undefined {
-  const wanted = email.toLowerCase();
-  return contacts.find((c) => c.emails && Object.values(c.emails).some((e) => e.address.toLowerCase() === wanted));
-}
-
 export function AddressContextMenu({ address, isOpen, position, onClose, menuRef, onViewContact }: AddressContextMenuProps) {
   const t = useTranslations();
   const contacts = useContactStore((s) => s.contacts);
   if (!address) return null;
   const { email, name } = address;
-  const contact = contactFor(contacts, email);
+  const contact = findContactByAddress(contacts, email);
   const run = (action: () => void) => () => {
     onClose();
     action();

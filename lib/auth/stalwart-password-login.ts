@@ -14,6 +14,7 @@ import {
 } from '@/lib/auth/stalwart-login-request';
 import { errorMessage } from '@/lib/error-message';
 import { OAUTH_ANSWER_MAX_BYTES, TYPED_SERVER_DOCUMENT_MAX_BYTES, readJsonCapped, readTextCapped } from '@/lib/security/capped-body';
+import { setBounded } from '@/lib/bounded-map';
 
 export { STALWART_LOOPBACK_REDIRECT_URI };
 
@@ -172,11 +173,7 @@ function cachedDefaultClient(base: string): LoginClient | null {
 }
 
 function rememberDefaultClient(base: string, client: LoginClient): void {
-  if (!defaultClients.has(base) && defaultClients.size >= DEFAULT_CLIENT_CACHE_MAX) {
-    const oldest = defaultClients.keys().next().value;
-    if (oldest !== undefined) defaultClients.delete(oldest);
-  }
-  defaultClients.set(base, { client, expiresAt: Date.now() + DEFAULT_CLIENT_TTL_MS });
+  setBounded(defaultClients, base, { client, expiresAt: Date.now() + DEFAULT_CLIENT_TTL_MS }, DEFAULT_CLIENT_CACHE_MAX);
 }
 
 /** Test hook. */

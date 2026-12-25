@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
+import { base64UrlToBytes, bytesToBase64, bytesToBase64Url } from '@/lib/base64url';
 
 describe('base64url', () => {
   it('encodes like Node, without padding and in the URL-safe alphabet', () => {
@@ -20,5 +20,13 @@ describe('base64url', () => {
 
   it('throws on text outside the alphabet', () => {
     expect(() => base64UrlToBytes('a$b')).toThrow();
+  });
+});
+
+describe('bytesToBase64', () => {
+  it('encodes large byte arrays', () => {
+    const bytes = new Uint8Array(100_000).map((_, i) => i % 256);
+    expect(atob(bytesToBase64(bytes)).length).toBe(100_000);
+    expect(bytesToBase64(new Uint8Array([104, 105]))).toBe('aGk=');
   });
 });
