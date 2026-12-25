@@ -263,15 +263,15 @@ export const useThemeStore = create<ThemeState>()(
               applyCustomThemeCSS(t, resolvedTheme);
             } else {
               pluginStorage.getThemeCSS(effectiveThemeId).then(css => {
-                if (css) {
-                  injectThemeCSS(css);
-                  // Update the in-memory cache
-                  set({
-                    installedThemes: installedThemes.map(
-                      it => it.id === effectiveThemeId ? { ...it, css } : it
-                    ),
-                  });
-                }
+                if (!css) return;
+                // Update the in-memory cache
+                set((state) => ({
+                  installedThemes: state.installedThemes.map(
+                    it => it.id === effectiveThemeId ? { ...it, css } : it
+                  ),
+                }));
+                // Another theme may have been picked while it was read.
+                if (get().activeThemeId === effectiveThemeId) applyCustomThemeCSS({ ...t, css }, get().resolvedTheme);
               });
             }
           }
