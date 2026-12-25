@@ -6,6 +6,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { loginFingerprint } from './login-fingerprint';
 import { vetoHooksRegistered } from './plugin-veto';
 import { useSettingsStore } from '@/stores/settings-store';
+import { folderRoles } from '@/lib/folder-roles';
 
 /** What the service worker posts when a notification's button is clicked (public/sw.js). */
 export interface NotificationActionRequest {
@@ -143,11 +144,8 @@ export async function runNotificationAction(
     }
     // Since the notification it may have gone to Trash or Junk: not for a toast
     // to bring back or to mark. The app opens it.
-    const inBin = Object.keys(email?.mailboxIds ?? {}).some((id) => {
-      const mailbox = mailboxes.find((m) => m.id === id || m.originalId === id);
-      return mailbox?.role === 'trash' || mailbox?.role === 'junk';
-    });
-    if (inBin) {
+    const roles = email ? folderRoles(email, mailboxes) : [];
+    if (roles.includes('trash') || roles.includes('junk')) {
       answer('failed');
       return;
     }
