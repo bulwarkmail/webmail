@@ -43,6 +43,13 @@ describe('offline wipes and handoffs', () => {
     expect(pendingHandoffs()).toHaveLength(0);
   });
 
+  it('disableOffline forgets the last sync and the warnings of that account only', async () => {
+    writeEnabled(['acc', 'other']);
+    useOfflineStore.setState({ lastSyncedAt: { acc: 1, other: 2 }, storeLost: ['acc', 'other'], rekey: { acc: 'failed', other: 40 } });
+    await disableOffline('acc');
+    expect(useOfflineStore.getState()).toMatchObject({ lastSyncedAt: { other: 2 }, storeLost: ['other'], rekey: { other: 40 } });
+  });
+
   it('enforcePolicy clears them when the organisation forbids offline mode', async () => {
     writeEnabled(['acc']);
     waiting();

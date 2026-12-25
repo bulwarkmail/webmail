@@ -171,9 +171,12 @@ export function writeChoice(account: string, patch: UserChoice): void {
 }
 
 export function forgetAccountState(account: string): void {
-  const { choices, health, usage, storageFull, progress } = useOfflineStore.getState();
+  const { choices, health, usage, storageFull, progress, lastSyncedAt, rekey, storeLost } = useOfflineStore.getState();
   const without = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => id !== account));
-  const next = { choices: without(choices), health: without(health), usage: without(usage), storageFull: without(storageFull), progress: without(progress) };
+  const next = {
+    choices: without(choices), health: without(health), usage: without(usage), storageFull: without(storageFull), progress: without(progress),
+    lastSyncedAt: without(lastSyncedAt), rekey: without(rekey), storeLost: storeLost.filter((id) => id !== account),
+  };
   useOfflineStore.setState(next);
   writeRecord(OFFLINE_SCOPE_KEY, next.choices);
   writeRecord(OFFLINE_HEALTH_KEY, next.health);
@@ -203,7 +206,7 @@ export function forgetAllAccountState(signedIn: readonly string[] = []): void {
   for (const [account, choice] of Object.entries(useOfflineStore.getState().choices)) {
     if (choice.on === false && signedIn.includes(account)) off[account] = { on: false };
   }
-  useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, areaConflicts: [], changesBy: {} });
+  useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], changesBy: {} });
   writeRecord(OFFLINE_SCOPE_KEY, off);
   writeRecord(OFFLINE_HEALTH_KEY, {});
 }
