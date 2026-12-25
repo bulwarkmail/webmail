@@ -232,7 +232,7 @@ describe('server-side SSO for the mobile app', () => {
     sessionWrites = [];
     fireEvent.click(await ssoButton());
     await waitFor(() => expect(navigatedTo).toEqual(['https://mail.example.org/authorize?from=server']), { timeout: 10000 });
-    expect(sessionWrites).toEqual(['set mobile_redirect_uri', 'set mobile_state', 'remove oauth_reauthenticate_account']);
+    expect(sessionWrites.filter((write) => !write.startsWith('remove '))).toEqual(['set mobile_redirect_uri', 'set mobile_state']);
     const start = fetched.find(({ url }) => url.includes('/api/auth/sso/start'))!;
     expect(start.body).toEqual({
       redirect_uri: `${realLocation.origin}/en/auth/callback`,
@@ -288,6 +288,19 @@ describe('automatic SSO', () => {
     await waitFor(() => expect(navigatedTo).toEqual(['https://mail.example.org/authorize?from=server']), { timeout: 10000 });
     const start = fetched.find(({ url }) => url.includes('/api/auth/sso/start'))!;
     expect(start.body).toEqual({ redirect_uri: `${realLocation.origin}/en/auth/callback`, locale: 'en', remember: true });
+  }, 30_000);
+
+  it('drops what an abandoned sign-in parked in the tab, so the answer is taken for this one', async () => {
+    sessionStorage.setItem('oauth_state', 'abandoned');
+    sessionStorage.setItem('oauth_code_verifier', 'abandoned');
+    sessionStorage.setItem('mobile_redirect_uri', 'bulwarkmobile://auth/callback');
+    sessionStorage.setItem('mobile_state', 'abandoned');
+    config.current = { oauthOnly: true, autoSsoEnabled: true };
+    render(<LoginPage />);
+    await waitFor(() => expect(navigatedTo).toHaveLength(1), { timeout: 10000 });
+    for (const key of ['oauth_state', 'oauth_code_verifier', 'mobile_redirect_uri', 'mobile_state']) {
+      expect(sessionStorage.getItem(key)).toBeNull();
+    }
   }, 30_000);
 
   it('does not start after the provider sent the browser back with an error', async () => {

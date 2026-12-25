@@ -4,7 +4,7 @@ import { useRef, useCallback, useEffect } from "react";
 import { jmapServerAllowedByDesktopPolicy } from "@/lib/desktop/policy";
 import { webAppHandoffNeeded, newWebAppVerifier, type PendingWebAppSignIn, WEB_APP_PENDING_MS, saveWebAppSignIn, readWebAppSignIn } from "@/lib/auth/web-app-handoff-client";
 import { getPathPrefix, apiFetch } from "@/lib/browser-navigation";
-import { parkMobileHandoff, parkSignInTarget } from "@/lib/auth/parked-sign-in";
+import { clearClientOAuthFlow, clearMobileHandoff, parkMobileHandoff, parkSignInTarget } from "@/lib/auth/parked-sign-in";
 import { loginHintFrom } from "@/lib/auth/login-hint";
 import { freshLoginRequired } from "@/lib/app-lock/sign-out";
 import { consumeSignedOut, claimAutoSsoAttempt } from "@/lib/auto-sso-guards";
@@ -40,7 +40,10 @@ export function useLoginServerSso(page: LoginShell & LoginTarget & LoginHandoff 
       // redirect into the app rather than into /mail. Stash the params in
       // sessionStorage so the same-tab callback can read them - the SSO
       // pending cookie carries the authoritative copy server-side too.
+      // What an abandoned sign-in left in this tab must not claim the answer to this one.
+      clearClientOAuthFlow();
       if (isMobileHandoff) parkMobileHandoff(mobileRedirectUri, mobileState);
+      else clearMobileHandoff();
       parkSignInTarget(reauthenticateAccount?.id);
       const res = await apiFetch('/api/auth/sso/start', {
         method: 'POST',
