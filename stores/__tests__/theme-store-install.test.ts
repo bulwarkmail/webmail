@@ -102,6 +102,15 @@ describe('a theme whose stylesheet is read from storage after a reload', () => {
     expect(pageCSS()).not.toContain('--stored');
   });
 
+  it('stays off when Default was picked right after it', async () => {
+    start(stored(), 'light');
+    useThemeStore.getState().activateTheme('other');
+    useThemeStore.getState().activateTheme(null);
+    await vi.waitFor(() => expect(customThemes()[0].css).not.toBe(''));
+    expect(useThemeStore.getState().activeThemeId).toBeNull();
+    expect(pageCSS()).not.toContain('--stored');
+  });
+
   it('comes with its skin', async () => {
     vi.mocked(pluginStorage.getThemeSkin).mockResolvedValueOnce('.x{color:red}');
     start(stored(), 'light');

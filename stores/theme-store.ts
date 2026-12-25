@@ -408,14 +408,13 @@ export const useThemeStore = create<ThemeState>()(
           pluginStorage.getThemeCSS(id).then((css) => {
             if (!css) return;
 
-            const hydratedTheme = { ...theme, css };
-            applyCustomThemeCSS(hydratedTheme, get().resolvedTheme);
             set((state) => ({
-              activeThemeId: id,
               installedThemes: state.installedThemes.map((item) =>
                 item.id === id ? { ...item, css } : item
               ),
             }));
+            // Another theme may have been picked while it was read.
+            if (get().activeThemeId === id) applyCustomThemeCSS({ ...theme, css }, get().resolvedTheme);
           });
           set({ activeThemeId: id, themeChoiceMade, awaitedThemeId });
           return;
