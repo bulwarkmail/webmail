@@ -41,6 +41,7 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { installVersion, rollbackVersion, withdrawnNote } from './marketplace';
 import { offerToTurnOnPlugins, turnOnNote, type TurnOnOutcome } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
+import { connectedAccountsNote, type ExtensionEntry } from './extension-detail';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useLatestRequest } from '@/hooks/use-latest-request';
@@ -268,11 +269,26 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     }
   }
 
+  /** The accounts the installed plugin connects; the version on show may declare others. */
+  async function installedCredentials(): Promise<unknown> {
+    try {
+      const res = await apiFetch('/api/admin/plugins');
+      const installed = res.ok ? ((await res.json()) as ExtensionEntry[]).find((e) => e.id === slug) : undefined;
+      if (installed) return installed.credentials;
+    } catch {
+      // Below: what the version on show declares.
+    }
+    return data?.bundle.manifest?.credentials;
+  }
+
   async function handleUninstall() {
     if (!data) return;
     const ok = await confirm({
       title: tExtension('remove_title', { name: data.extension.name }),
-      message: t('uninstall_message'),
+      // A plugin's settings, keys and connected accounts go with it; a theme has none.
+      message: data.extension.type === 'theme'
+        ? t('uninstall_message')
+        : tExtension('remove_plugin_message') + connectedAccountsNote({ credentials: await installedCredentials() }, tExtension),
       confirmText: tExtension('remove'),
       variant: 'destructive',
     });
