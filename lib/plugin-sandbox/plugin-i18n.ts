@@ -57,9 +57,8 @@ export function lookup(tables: LocaleTables, locale: string, key: string): strin
 /** Replace `{name}` placeholders. */
 export function interpolate(text: string, vars?: Record<string, string | number>): string {
   if (!vars) return text;
-  let out = text;
-  for (const [k, v] of Object.entries(vars)) out = out.split('{' + k + '}').join(String(v));
-  return out;
+  // In one pass: a value may hold braces of its own.
+  return text.replace(/\{([^{}]*)\}/g, (placeholder, name: string) => (Object.hasOwn(vars, name) ? String(vars[name]) : placeholder));
 }
 
 /** Keys a plugin's translations (manifest `locales`) give its own name and description under. */
