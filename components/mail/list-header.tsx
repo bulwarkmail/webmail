@@ -36,7 +36,10 @@ export function ListHeader({ name, total, menu }: { name: string; total: number 
   };
   useEffect(() => (mine ? onLayoutCommand("quick-filter", () => {
     setOpen(!useSettingsStore.getState().quickFilter);
-    if (useSettingsStore.getState().quickFilter) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-pro-tab-focused] [data-quick-filter-text], [data-quick-filter-text]")?.focus());
+    if (useSettingsStore.getState().quickFilter) requestAnimationFrame(() => {
+      const field = "[data-quick-filter-text]";
+      (document.querySelector<HTMLElement>(`[data-pro-tab-focused] ${field}`) ?? document.querySelector<HTMLElement>(field))?.focus();
+    });
   }) : undefined));
 
   return (
