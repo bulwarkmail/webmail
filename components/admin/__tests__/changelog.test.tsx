@@ -26,6 +26,12 @@ describe('parseChangelog', () => {
     ]);
   });
 
+  it('keeps brackets in a link address', () => {
+    expect(parseChangelog('[a](https://[::1]/x[1]?y=(z)')).toEqual([
+      { t: 'para', c: [{ t: 'link', href: 'https://[::1]/x[1]?y=(z', c: [{ t: 'text', v: 'a' }] }] },
+    ]);
+  });
+
   it('splits a numbered list from a bulleted one', () => {
     expect(parseChangelog('1. One\n2. Two\n- Three').map((b) => b.t === 'list' && b.ordered)).toEqual([true, false]);
   });
@@ -48,6 +54,7 @@ describe('parseChangelog', () => {
     ['a heading with many gaps before #', (n: number) => `# a${' #'.repeat(n / 2)}b`],
     ['a list item with a long gap', (n: number) => `-${' '.repeat(n)}a\u2028b`],
     ['unclosed link brackets', (n: number) => '['.repeat(n)],
+    ['unclosed link addresses', (n: number) => '[a]('.repeat(n / 4)],
   ])('reads %s in linear time', (label, text) => {
     expectLinear(label, (n) => { parseChangelog(text(n)); }, 4500);
   });

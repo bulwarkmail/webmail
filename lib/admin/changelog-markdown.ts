@@ -19,7 +19,9 @@ export type Block =
   | { t: 'code'; v: string };
 
 const MAX_LENGTH = 20_000;
-const INLINE = /`([^`\n]+)`|\*\*(.+?)\*\*|\[([^[\]\n]+)\]\(([^)\s]+)\)/g;
+// A link's address ends before the next "](": one that ran on to the end of the
+// text would read all of it again for every link that is never closed.
+const INLINE = /`([^`\n]+)`|\*\*(.+?)\*\*|\[([^[\]\n]+)\]\(((?:[^)\s\]]|\](?!\())+)\)/g;
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
