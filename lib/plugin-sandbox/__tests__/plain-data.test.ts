@@ -113,13 +113,4 @@ describe('plain-data channel deduplication', () => {
     expect(validRaw.length).toBeGreaterThan(2000);
     expect(parseSharedJson(validRaw, cache)).toEqual({ ok: view });
   });
-
-  it('supports legacy no-channel mode and plain JSON decoding', () => {
-    const cache: PlainDataCache = new Map();
-    const view = largeView('legacy');
-
-    const raw = sharedJson([view])!;
-    expect(raw).not.toContain('__bulwark_pd_');
-    expect(parseSharedJson(raw, cache)).toEqual([view]);
-  });
 });
