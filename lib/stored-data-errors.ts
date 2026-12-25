@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { isStoreUnavailableError } from '@/lib/shared-store/types';
+import { isStoreUnavailableError as isStoreUnavailable } from '@/lib/shared-store/types';
+
+export { isStoreUnavailable };
 
 /**
  * A user's stored document exists but can't be read: it doesn't decrypt
@@ -19,11 +21,6 @@ export class StoredDataUnreadableError extends Error {
 // module, so the store's error class may not be the one this file imports.
 function named(error: unknown, name: string): boolean {
   return error instanceof Error && error.name === name;
-}
-
-/** The shared store couldn't be reached (StoreUnavailableError from lib/shared-store). */
-export function isStoreUnavailable(error: unknown): boolean {
-  return isStoreUnavailableError(error);
 }
 
 export function isStoredDataUnreadable(error: unknown): boolean {

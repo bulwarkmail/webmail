@@ -38,7 +38,7 @@
 import { createHash, generateKeyPairSync, createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify, KeyObject } from 'node:crypto';
 import { readFile, writeFile, chmod } from 'node:fs/promises';
 import { ensureConfigDir, getConfigPath, assertWritable, isConfigReadOnly } from './paths';
-import { getStore, isSharedMode, StoreUnavailableError } from '@/lib/shared-store';
+import { getStore, isSharedMode, isStoreUnavailableError, StoreUnavailableError } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
 import { FRAME_BUNDLE_SIGNATURE_PREFIX, type BundleSignature } from '@/lib/plugin-sandbox/protocol';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS, type SignatureContext } from '@/lib/pqc/ids';
@@ -172,14 +172,10 @@ async function withRemedy<T>(kind: KeySource, load: () => Promise<T>): Promise<T
   try {
     return await load();
   } catch (err) {
-    if (isStoreUnavailable(err)) throw err;
+    if (isStoreUnavailableError(err)) throw err;
     const message = errorMessage(err);
     throw new Error(`${message.replace(/\.?$/, '.')} ${PQ_KEY_REMEDY[kind]} Until then no plugin can be installed or updated.`, { cause: err });
   }
-}
-
-function isStoreUnavailable(error: unknown): boolean {
-  return (error as Error | null)?.name === 'StoreUnavailableError';
 }
 
 async function loadOrCreate(): Promise<Loaded<KeyPair>> {
@@ -513,7 +509,7 @@ export async function signingState(): Promise<SigningState> {
     const keys = await currentKeys();
     return { state: keys.composite ? 'hybrid' : 'ed25519-only', sources: keys.sources };
   } catch (err) {
-    if (isStoreUnavailable(err) && !isSigningKeyMismatch(err)) throw err;
+    if (isStoreUnavailableError(err) && !isSigningKeyMismatch(err)) throw err;
     return { state: 'broken', message: errorMessage(err) };
   }
 }
