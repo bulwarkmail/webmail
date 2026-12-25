@@ -26,6 +26,34 @@ function renderEditor(content: string, onSave = vi.fn()) {
 // The Save button stays "Save": it never turns into "Save anyway" and never
 // needs a second click. Only a save that would drop the visual builder's
 // rules asks, once, in a confirm dialog.
+describe('SieveEditorModal after a save that was refused', () => {
+  it('switches between the current script and what was typed, and loses neither', () => {
+    const onCurrentShown = vi.fn();
+    const editor = (conflict: { script: string } | null) => (
+      <SieveEditorModal content="# theirs" conflict={conflict} onCurrentShown={onCurrentShown} onSave={vi.fn()} onClose={() => {}} onValidate={vi.fn()} />
+    );
+    const { rerender } = render(editor(null));
+    const text = () => screen.getByLabelText('script_content');
+    fireEvent.change(text(), { target: { value: '# mine' } });
+    expect(screen.queryByText('changed')).toBeNull();
+
+    rerender(editor({ script: '# theirs' }));
+    expect(screen.getByText('changed')).toBeInTheDocument();
+    expect(text()).toHaveValue('# mine');
+    expect(onCurrentShown).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'show_current' }));
+    expect(text()).toHaveValue('# theirs');
+    expect(onCurrentShown).toHaveBeenCalledTimes(1);
+    fireEvent.change(text(), { target: { value: '# theirs, edited' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'show_mine' }));
+    expect(text()).toHaveValue('# mine');
+    fireEvent.click(screen.getByRole('button', { name: 'show_current' }));
+    expect(text()).toHaveValue('# theirs, edited');
+  });
+});
+
 describe('SieveEditorModal save', () => {
   it('saves at once when the visual rules are not lost', () => {
     const onSave = renderEditor(handWritten);

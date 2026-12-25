@@ -3372,6 +3372,8 @@
         "save": "Saglabāt",
         "overwrite_title": "Aizstāt vizuālās kārtulas?",
         "overwrite_message": "Šajā skriptā vairs nav vizuālajā redaktorā izveidoto kārtulu. Saglabājot tās tiks aizstātas, un to nevar atsaukt.",
+        "show_current": "Rādīt pašreizējo skriptu",
+        "show_mine": "Rādīt manu tekstu",
         "validation_failed": "Pārbaudes pieprasījuma kļūda"
       },
       "and_more": "un vēl {count}",

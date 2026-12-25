@@ -489,9 +489,12 @@ export function FilterSettings() {
   // at a time, dropped when the dialog is closed before it went out.
   const dialogScript = useRef("");
   const dialogSave = useRef<object | null>(null);
+  // The raw editor's save was refused: the script is this one by now.
+  const [sieveConflict, setSieveConflict] = useState<{ script: string } | null>(null);
   const openSieveEditor = () => {
     dialogScript.current = rawScript;
     dialogSave.current = null;
+    setSieveConflict(null);
     setShowSieveEditor(true);
   };
   const closeSieveEditor = () => {
@@ -513,9 +516,10 @@ export function FilterSettings() {
   /**
    * Makes the filters ready for a dialog's save, once a running read is done.
    * False when it can't go out: the dialog then stays open with what was typed.
+   * `report` says why.
    */
   const readyForDialogSave = useCallback(
-    async (fits: () => boolean): Promise<boolean> => {
+    async (fits: () => boolean, report: (error: unknown) => void = reportSaveFailed): Promise<boolean> => {
       if (!client) return true;
       if (dialogSave.current) return false;
       const save = {};
@@ -533,7 +537,7 @@ export function FilterSettings() {
       } catch (error) {
         if (dialogSave.current === save) {
           dialogSave.current = null;
-          reportSaveFailed(error);
+          report(error);
         }
         return false;
       }
@@ -550,11 +554,13 @@ export function FilterSettings() {
         if (byHand) return false;
         if (!editingRule || now === dialogScript.current) return true;
         const rule = current.find((r) => r.id === editingRule.id);
-        if (!rule) return false;
         // The dialog may have opened on a change that was still being saved:
         // the rule is then as it was shown, or as before when that save failed.
         const before = parseScript(dialogScript.current).rules.find((r) => r.id === editingRule.id);
-        return isSameRule(rule, editingRule) || (!!before && isSameRule(rule, before));
+        if (rule && (isSameRule(rule, editingRule) || (!!before && isSameRule(rule, before)))) return true;
+        // The user is told; saving once more puts this rule in all the same.
+        dialogScript.current = now;
+        return false;
       };
       if (!(await readyForDialogSave(fits))) return;
       const { rules: previousRules } = useFilterStore.getState();
@@ -590,8 +596,14 @@ export function FilterSettings() {
 
   const handleSaveSieve = useCallback(
     async (content: string) => {
-      // It replaces the whole script: only the one it was typed over.
-      if (!(await readyForDialogSave(() => useFilterStore.getState().rawScript === dialogScript.current))) return;
+      // The editor itself says so and offers the current script.
+      const report = (error: unknown) => {
+        if (error instanceof FiltersChangedError) setSieveConflict({ script: useFilterStore.getState().rawScript });
+        else reportSaveFailed(error);
+      };
+      // It replaces the whole script: only the one it was typed over, or the
+      // one shown in the editor since.
+      if (!(await readyForDialogSave(() => useFilterStore.getState().rawScript === dialogScript.current, report))) return;
       const save = dialogSave.current;
       const stillThere = watchFilterReads();
       const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore } = useFilterStore.getState();
@@ -605,7 +617,7 @@ export function FilterSettings() {
         } catch (error) {
           // Nothing changed on the server. The editor keeps what was typed.
           if (stillThere()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore });
-          reportSaveFailed(error);
+          report(error);
         } finally {
           if (dialogSave.current === save) dialogSave.current = null;
         }
@@ -937,6 +949,8 @@ export function FilterSettings() {
       {showSieveEditor && (
         <SieveEditorModal
           content={rawScript}
+          conflict={sieveConflict}
+          onCurrentShown={() => { if (sieveConflict) dialogScript.current = sieveConflict.script; }}
           onSave={handleSaveSieve}
           onClose={closeSieveEditor}
           onValidate={handleValidate}

@@ -18,6 +18,10 @@ function hasVisualRules(script: string): boolean {
 
 interface SieveEditorModalProps {
   content: string;
+  /** A save was refused, because the script on the server is this one by now. A new object for each refusal. */
+  conflict?: { script: string } | null;
+  /** The user has seen the script of the conflict: what is saved next may replace it. */
+  onCurrentShown?: () => void;
   onSave: (content: string) => void;
   onClose: () => void;
   onValidate: (content: string) => Promise<{ isValid: boolean; errors?: string[] }>;
@@ -25,12 +29,15 @@ interface SieveEditorModalProps {
 
 export function SieveEditorModal({
   content,
+  conflict = null,
+  onCurrentShown,
   onSave,
   onClose,
   onValidate,
 }: SieveEditorModalProps) {
   const t = useTranslations("settings.filters.sieve_editor");
   const tSettings = useTranslations("settings");
+  const tConflict = useTranslations("offlineConflicts");
   const [script, setScript] = useState(content);
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{
@@ -39,7 +46,26 @@ export function SieveEditorModal({
   } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const dirty = script !== content;
+  // After a refused save the editor switches between what was typed and the
+  // current script; the one not shown waits here, with what was edited in it.
+  const [knownConflict, setKnownConflict] = useState(conflict);
+  const [other, setOther] = useState<{ text: string; isMine: boolean } | null>(null);
+  if (conflict !== knownConflict) {
+    setKnownConflict(conflict);
+    // Refused again over the same script: what waits here stays.
+    if (!conflict || !other || conflict.script !== knownConflict?.script) {
+      setOther(conflict && { text: conflict.script, isMine: false });
+    }
+  }
+  const switchText = () => {
+    if (!other) return;
+    if (!other.isMine) onCurrentShown?.();
+    setOther({ text: script, isMine: !other.isMine });
+    setScript(other.text);
+    setValidationResult(null);
+  };
+
+  const dirty = script !== content || (!!other && other.text !== content);
   const { confirmDiscard, discardDialog } = useDiscardChanges();
   // Escape, the X, Cancel: an edited script is only dropped when the user
   // says so; a click outside is ignored while it is edited.
@@ -163,6 +189,15 @@ export function SieveEditorModal({
               aria-label={t("script_content")}
             />
           </div>
+
+          {other && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p role="alert">{other.isMine ? null : tConflict("changed")}</p>
+              <Button variant="outline" size="sm" onClick={switchText}>
+                {t(other.isMine ? "show_mine" : "show_current")}
+              </Button>
+            </div>
+          )}
 
           {validationResult && (
             <div

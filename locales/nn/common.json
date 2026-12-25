@@ -3378,6 +3378,8 @@
         "save": "Lagre",
         "overwrite_title": "Erstatte dei visuelle reglane dine?",
         "overwrite_message": "Dette skriptet inneheld ikkje lenger reglane du laga i den visuelle byggjaren. Viss du lagrar det, vert dei erstatta, og dette kan ikkje angrast.",
+        "show_current": "Vis gjeldande skript",
+        "show_mine": "Vis teksten min",
         "validation_failed": "Valideringsførespurnaden feila"
       },
       "and_more": "og {count} til",

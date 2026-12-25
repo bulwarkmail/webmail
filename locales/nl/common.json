@@ -3373,6 +3373,8 @@
         "save": "Opslaan",
         "overwrite_title": "Je visuele regels vervangen?",
         "overwrite_message": "Dit script bevat de regels die je in de visuele editor hebt gemaakt niet meer. Opslaan vervangt ze, en dit kan niet ongedaan worden gemaakt.",
+        "show_current": "Huidig script tonen",
+        "show_mine": "Mijn tekst tonen",
         "validation_failed": "Validatieverzoek mislukt"
       },
       "and_more": "en nog {count}",

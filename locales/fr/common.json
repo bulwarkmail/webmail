@@ -3377,6 +3377,8 @@
         "save": "Enregistrer",
         "overwrite_title": "Remplacer vos règles visuelles ?",
         "overwrite_message": "Ce script ne contient plus les règles créées dans l'éditeur visuel. L'enregistrer les remplace, et c'est irréversible.",
+        "show_current": "Afficher le script actuel",
+        "show_mine": "Afficher mon texte",
         "validation_failed": "Échec de la requête de validation"
       },
       "and_more": "et {count} de plus",

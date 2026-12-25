@@ -3382,6 +3382,8 @@
         "save": "Lưu",
         "overwrite_title": "Thay thế các quy tắc trực quan của bạn?",
         "overwrite_message": "Tập lệnh này không còn giữ các quy tắc bạn đã tạo bằng giao diện trực quan. Lưu tập lệnh sẽ thay thế các quy tắc đó và không thể hoàn tác.",
+        "show_current": "Hiện script hiện tại",
+        "show_mine": "Hiện văn bản của tôi",
         "validation_failed": "Yêu cầu xác thực không thành công"
       },
       "and_more": "và {count} mục khác",

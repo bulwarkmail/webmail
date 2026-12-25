@@ -399,6 +399,9 @@ describe('a change made while the filters are read again', () => {
       expect(server.content()).toBe(elsewhere);
       expect(screen.getByLabelText('rule_name')).toHaveValue('Bills');
     }
+    // The user was told: once more puts it in all the same.
+    save();
+    await waitFor(() => expect(stored()).toEqual(['Rule a', 'Bills']));
   });
 
   describe('a rule opened while its own save is still running', () => {
@@ -478,7 +481,7 @@ describe('a change made while the filters are read again', () => {
     let endRead = await startRead();
     saveTyped();
     await endRead();
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'changed'));
+    expect(await screen.findByText('changed')).toBeInTheDocument();
     expect(server.content()).toBe(elsewhere);
     expect(screen.getByLabelText('script_content')).toHaveValue(typed);
 
@@ -487,5 +490,27 @@ describe('a change made while the filters are read again', () => {
     saveTyped();
     await endRead();
     await waitFor(() => expect(server.content()).toBe(typed));
+  });
+
+  it('saves the raw script after a refusal once the current one was shown', async () => {
+    await openPage();
+    const typed = `${script(a, b)}\n# mine\n`;
+    const save = () => fireEvent.click(within(screen.getByRole('dialog')).getByText('save'));
+    fireEvent.click(screen.getByTestId('filter-raw-editor'));
+    fireEvent.change(screen.getByLabelText('script_content'), { target: { value: typed } });
+    const elsewhere = script(a, b, c);
+    server.put('filters', elsewhere);
+    save();
+    const show = await screen.findByRole('button', { name: 'show_current' });
+    save();
+    await act(async () => {});
+    expect(server.content()).toBe(elsewhere);
+
+    fireEvent.click(show);
+    expect(screen.getByLabelText('script_content')).toHaveValue(elsewhere);
+    fireEvent.click(screen.getByRole('button', { name: 'show_mine' }));
+    save();
+    await waitFor(() => expect(server.content()).toBe(typed));
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

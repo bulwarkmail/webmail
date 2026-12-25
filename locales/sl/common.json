@@ -3384,6 +3384,8 @@
         "save": "Shrani",
         "overwrite_title": "Zamenjam vaša vizualna pravila?",
         "overwrite_message": "Ta skripta ne vsebuje več pravil, ki ste jih ustvarili v vizualnem urejevalniku. Shranjevanje jih zamenja in tega ni mogoče razveljaviti.",
+        "show_current": "Pokaži trenutni skript",
+        "show_mine": "Pokaži moje besedilo",
         "validation_failed": "Zahteva za preverjanje ni uspela"
       },
       "and_more": "in še {count}",

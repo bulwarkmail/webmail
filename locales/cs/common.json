@@ -3373,6 +3373,8 @@
         "save": "Uložit",
         "overwrite_title": "Nahradit vizuální pravidla?",
         "overwrite_message": "Tento skript neobsahuje pravidla, která jste vytvořili ve vizuálním editoru. Uložením je nahradíte a nelze to vrátit zpět.",
+        "show_current": "Zobrazit aktuální skript",
+        "show_mine": "Zobrazit můj text",
         "validation_failed": "Požadavek na ověření selhal"
       },
       "and_more": "a {count} dalších",

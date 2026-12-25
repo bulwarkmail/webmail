@@ -3372,6 +3372,8 @@
         "save": "Mentés",
         "overwrite_title": "Lecseréli a vizuális szabályokat?",
         "overwrite_message": "Ez a szkript már nem tartalmazza a vizuális szerkesztőben létrehozott szabályokat. Mentéskor felülírja őket, és ez nem vonható vissza.",
+        "show_current": "Jelenlegi szkript megjelenítése",
+        "show_mine": "Saját szöveg megjelenítése",
         "validation_failed": "Ellenőrzési kérés sikertelen"
       },
       "and_more": "és még {count}",
