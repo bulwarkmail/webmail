@@ -214,17 +214,22 @@ ${section.text.trimEnd()}
 export interface KnownScript {
   id: string | null;
   content: string;
+  /** The server's own vacation script was the active one, instead of the filters. */
+  vacationActive: boolean;
 }
 
 /**
- * Whether the account's filters script on the server is still `known`. Line
- * ends and what is blank at the end don't count, should a server store them
+ * Whether the account's filters script on the server is still `known`, and
+ * the auto-reply still runs or not next to it: a save activates the filters,
+ * which switches off a vacation script they don't include. Line ends and what is blank at the end don't count, should a server store them
  * its own way. Throws FiltersNotLoadedError when it cannot be read.
  */
 export async function isScriptUnchanged(client: IJMAPClient, accountId: string, known: KnownScript): Promise<boolean> {
   const plain = (content: string) => content.replace(/\r\n/g, '\n').trimEnd();
   try {
-    const scripts = (await client.getSieveScripts(accountId, { fresh: true })).filter(s => !isServerVacationScript(s.name));
+    const allScripts = await client.getSieveScripts(accountId, { fresh: true });
+    if (allScripts.some(s => s.isActive && isServerVacationScript(s.name)) !== known.vacationActive) return false;
+    const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
     // Still there under its id, and no other script made the active one.
     const active = scripts.find(s => s.isActive);
     const script = active ?? scripts.find(s => s.id === known.id) ?? scripts[0];

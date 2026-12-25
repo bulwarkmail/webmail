@@ -194,10 +194,12 @@ export function watchFilterReads(): () => boolean {
 
 /**
  * The save that runs now. The next one waits for it and goes by the script it
- * left, which is a change of this page's own. `left` never rejects.
+ * left, which is a change of this page's own. `left` never rejects; it has
+ * the `error` of a save that failed.
  */
 let runningSave: {
-  client: IJMAPClient; accountId: string | null; generation: number; left: Promise<KnownScript | null>;
+  client: IJMAPClient; accountId: string | null; generation: number;
+  left: Promise<{ script: KnownScript | null; error?: unknown }>;
 } | null = null;
 
 /**
@@ -292,8 +294,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
       // Saving activates the filters script, which switches off an active
       // server vacation script. Include it instead so both keep working.
-      const vacationActive =
-        allScripts.some(s => s.isActive && isServerVacationScript(s.name)) && supportsInclude(capabilities);
+      const vacationTookOver = allScripts.some(s => s.isActive && isServerVacationScript(s.name));
+      const vacationActive = vacationTookOver && supportsInclude(capabilities);
 
       const activeScript = scripts.find(s => s.isActive) || scripts.find(s => s.name === FILTERS_SCRIPT_NAME) || scripts[0];
       if (!activeScript) {
@@ -305,7 +307,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           rawScript: '',
           isOpaque: false,
           loadedFrom: { client, accountId: resolvedId },
-          serverScript: { id: null, content: '' },
+          serverScript: { id: null, content: '', vacationActive: vacationTookOver },
           vacationSettings: null,
           externalRequires: [],
           includeVacation: vacationActive,
@@ -334,7 +336,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       set({
         isLoading: false,
         loadedFrom: { client, accountId: resolvedId },
-        serverScript: { id: activeScript.id, content },
+        serverScript: { id: activeScript.id, content, vacationActive: vacationTookOver },
         vacationScriptName: vacationScriptToInclude(allScripts, result),
         ...stateFromScript(result, vacationActive),
         vacationAudienceIdle: audienceIdle,
@@ -392,9 +394,12 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     // What the server has to have for this save to go out.
     let known = serverScript;
     const before = runningSave?.client === client && runningSave.accountId === selectedAccountId ? runningSave : null;
-    let finish = (_left: KnownScript | null) => {};
-    const own = { client, accountId: selectedAccountId, generation, left: new Promise<KnownScript | null>((resolve) => { finish = resolve; }) };
+    type Left = { script: KnownScript | null; error?: unknown };
+    let finish = (_left: Left) => {};
+    const own = { client, accountId: selectedAccountId, generation, left: new Promise<Left>((resolve) => { finish = resolve; }) };
     runningSave = own;
+    let failure: unknown;
+    let followsFailed = false;
     try {
       // Throws FiltersSaveVetoedError (handled below like any failed save,
       // so the settings UI puts its optimistic change back).
@@ -423,7 +428,14 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       if (before) {
         const left = await before.left;
         // Its change is in these rules, unless they were read again since.
-        if (before.generation === generation) known = left;
+        // One that failed must not go out with them after all.
+        if (before.generation === generation) {
+          known = left.script;
+          if (left.error !== undefined) {
+            followsFailed = true;
+            throw left.error;
+          }
+        }
       }
       const expected = known;
       const assertUnchanged = async () => {
@@ -433,7 +445,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       const written = await writeFiltersScript(
         client, selectedAccountId || null, content, expected ? expected.id : activeScriptId, assertUnchanged,
       );
-      known = { id: written.scriptId, content: written.content };
+      known = { id: written.scriptId, content: written.content, vacationActive: false };
       if (isOnScreen()) set({ activeScriptId: written.scriptId, serverScript: known });
 
       if (isOpaque) {
@@ -451,15 +463,18 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       // A read that began during the save may have brought the script from before it.
       if (generation !== fetchGeneration && isOnScreen()) void get().fetchFilters(client);
     } catch (error) {
+      failure = error;
       debug.error('Failed to save filters:', error);
       // Not `error`: that one says the filters could not be loaded. The caller
       // reports this one and puts its change back.
       setHere({ isSaving: false });
-      // Shows what is there now, for the change to be made again.
-      if (error instanceof FiltersChangedError && isOnScreen()) await get().fetchFilters(client);
+      // Shows what is there now, for the change to be made again. After two
+      // saves that failed, what each puts back would not fit together.
+      const readAgain = followsFailed ? generation === fetchGeneration : error instanceof FiltersChangedError;
+      if (readAgain && isOnScreen()) await get().fetchFilters(client);
       throw error;
     } finally {
-      finish(known);
+      finish({ script: known, error: failure });
       if (runningSave === own) runningSave = null;
     }
   },
@@ -528,7 +543,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     } else if (!state.isOpaque) {
       set({
         rules, rawScript: written.content, activeScriptId: written.scriptId,
-        serverScript: { id: written.scriptId, content: written.content },
+        serverScript: { id: written.scriptId, content: written.content, vacationActive: false },
       });
     }
     return { changed, unhandled };

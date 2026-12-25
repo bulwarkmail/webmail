@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { filtersReady, useFilterStore } from '../filter-store';
+import { filtersReady, useFilterStore, watchFilterReads } from '../filter-store';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -925,6 +925,49 @@ describe('a save when the filters were not read', () => {
     store().toggleRule('r1');
     await store().saveFilters(server.client);
     expect(parseScript(server.content()).rules.map((r) => [r.name, r.enabled])).toEqual([['Receipts', false], ['Theirs', true]]);
+  });
+
+  it('does not write a change the server refused with the one made right after it', async () => {
+    const server = mockStalwartAccount('a', [{ name: 'filters', content: generateScript([receiptsRule(), receiptsRule({ id: 'r2', name: 'News' })]), isActive: true }], ['fileinto', 'mailbox']);
+    await store().fetchFilters(server.client, 'a');
+    const stored = server.content();
+    server.client.updateSieveScript.mockRejectedValueOnce(new Error('refused'));
+    // As the page does it: a switch goes back when its save fails.
+    const toggle = async (id: string) => {
+      const stillThere = watchFilterReads();
+      store().toggleRule(id);
+      try {
+        await store().saveFilters(server.client);
+        return 'saved';
+      } catch {
+        if (stillThere()) store().toggleRule(id);
+        return 'failed';
+      }
+    };
+
+    expect(await Promise.all([toggle('r1'), toggle('r2')])).toEqual(['failed', 'failed']);
+    expect(server.content()).toBe(stored);
+    expect(store().rules.map((r) => r.enabled)).toEqual([true, true]);
+
+    expect(await toggle('r2')).toBe('saved');
+    expect(parseScript(server.content()).rules.map((r) => r.enabled)).toEqual([true, false]);
+  });
+
+  it.each([false, true])('leaves an auto-reply on that another client turned on since the read (Stalwart 1.2: %s)', async (managedScript) => {
+    const server = mockStalwartAccount('a', [{ name: 'filters', content: SCRIPT, isActive: true }], ['fileinto', 'mailbox', 'include'], { managedScript });
+    await store().fetchFilters(server.client, 'a');
+    await server.client.setVacationResponse({ isEnabled: true });
+    const name = managedScript ? 'managed' : 'vacation';
+    expect(server.active()).toBe(name);
+
+    store().toggleRule('r1');
+    await expect(store().saveFilters(server.client)).rejects.toBeInstanceOf(FiltersChangedError);
+    expect(server.active()).toBe(name);
+
+    store().toggleRule('r1');
+    await store().saveFilters(server.client);
+    expect(server.active()).toBe('filters');
+    expect(server.content()).toContain(`include :personal :optional "${name}";`);
   });
 
   it('writes nothing when the script on the server cannot be read before the save', async () => {
