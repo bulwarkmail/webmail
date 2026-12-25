@@ -31,6 +31,7 @@ import {
   destroyBrowserOccurrence,
 } from '@/stores/calendar/occurrences';
 import { refetchAfterOccurrenceMutation } from '@/stores/calendar/slices/event-range';
+import { pointerToken } from '@/lib/jmap/patch-pointer';
 
 function getStoreEventDebugSnapshot(event: Partial<CalendarEvent> | null | undefined): Record<string, unknown> | null {
   if (!event) {
@@ -331,7 +332,7 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
           );
         } else {
           // Escape per RFC 6901 (JSON Pointer): ~ → ~0, / → ~1
-          const escapedId = participantId.replace(/~/g, '~0').replace(/\//g, '~1');
+          const escapedId = pointerToken(participantId);
           const patchKey = `participants/${escapedId}/participationStatus`;
           const patch: Record<string, unknown> = { [patchKey]: status };
           if (sentBy !== undefined) patch[`participants/${escapedId}/sentBy`] = sentBy;
