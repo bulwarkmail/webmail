@@ -7,7 +7,7 @@
  */
 
 import { create } from 'zustand';
-import { DEFAULT_SCOPE, NO_TOTAL_LIMIT, type StoreScope, type StoreUsage } from '@/lib/store/area';
+import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
 import type { OutboxError } from '@/lib/store/outbox/items';
 import type { PersistState } from './storage-health';
@@ -93,7 +93,6 @@ interface OfflineState {
   localDrafts: LocalDraftRow[];
   /** A local draft the user asked to open, for the mail page to pick up. */
   draftToOpen: { account: string; jmap: string; id: string } | null;
-  usageBytes: number;
   usage: Record<string, StoreUsage>;
   choices: Record<string, UserChoice>;
   health: Record<string, AccountHealth>;
@@ -153,7 +152,6 @@ export const useOfflineStore = create<OfflineState>()(() => ({
   changesBy: {},
   localDrafts: [],
   draftToOpen: null,
-  usageBytes: 0,
   usage: {},
   choices: readRecord<UserChoice>(OFFLINE_SCOPE_KEY),
   health: readRecord<AccountHealth>(OFFLINE_HEALTH_KEY),
@@ -218,17 +216,6 @@ export function writeEnabled(enabled: string[]): void {
     else localStorage.removeItem(OFFLINE_ACCOUNTS_KEY);
   } catch {
     /* storage unavailable */
-  }
-}
-
-/** What the user chose, over the defaults. The organisation's caps come on top: scopeForAccount in offline-mode.ts. */
-export function offlineScopeFor(account: string): StoreScope {
-  try {
-    const { on: _on, ...chosen } = (JSON.parse(localStorage.getItem(OFFLINE_SCOPE_KEY) ?? '{}') as Record<string, UserChoice>)[account] ?? {};
-    const { maxTotalBytes, ...rest } = chosen;
-    return { ...DEFAULT_SCOPE, ...rest, ...(maxTotalBytes !== undefined && { maxTotalBytes: maxTotalBytes ?? NO_TOTAL_LIMIT }) };
-  } catch {
-    return DEFAULT_SCOPE;
   }
 }
 

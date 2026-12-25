@@ -33,7 +33,7 @@ function likeTerm(value: unknown): string {
  * (`d`) at hand, conditions read it instead of the message's own row, which
  * saves reading the message at all when nothing else needs it.
  */
-function filterSql(filter: Filter, jmap: string, drivenBy: string | null = null, folderRow = drivenBy !== null, sets?: TermSets): Sql {
+function filterSql(filter: Filter, jmap: string, drivenBy: string | null, folderRow: boolean, sets: TermSets): Sql {
   const rowid = folderRow ? 'd.email_rowid' : 'e.rowid';
   const receivedAt = folderRow ? 'd.received_at' : 'e.received_at';
   if (typeof filter.operator === 'string') {

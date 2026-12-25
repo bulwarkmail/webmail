@@ -7,7 +7,7 @@ import type { StoreArea, StoreEvent } from '../area';
 import { AccountEngine } from '../engine/account-engine';
 import { FetchTransport, type StoreSession } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
-import type { OpenAccountParams, StoreRpc, StoreStatus } from './protocol';
+import type { OpenAccountParams, StoreRpc } from './protocol';
 
 /** Files in the pool that belong to no key. A name that isn't a store file's is left alone. */
 export function storeFilesToPrune(files: readonly string[], keep: readonly string[]): string[] {
@@ -55,13 +55,13 @@ export interface StoreHostOptions {
   needAuth(account: string): void;
 }
 
-/** The owner hasn't opened this account yet. The caller may try again shortly. */
 function rekeyStopped(): Error {
   const error = new Error('The re-encryption was stopped');
   error.name = 'StoreRekeyStoppedError';
   return error;
 }
 
+/** The owner hasn't opened this account yet. The caller may try again shortly. */
 function accountClosed(): Error {
   const error = new Error('The local store is not open for this account');
   error.name = 'StoreAccountClosedError';
@@ -71,7 +71,6 @@ function accountClosed(): Error {
 export class StoreHost {
   private readonly accounts = new Map<string, OpenAccount>();
   private online = true;
-  private readonly synced = new Map<string, number>();
 
   constructor(private readonly options: StoreHostOptions) {}
 
@@ -121,7 +120,6 @@ export class StoreHost {
       scope: params.scope,
       invertedKeywordSort: params.invertedKeywordSort ?? undefined,
       emit: (event) => {
-        if (event.type === 'synced') this.synced.set(event.account, event.at);
         this.options.emit(event);
       },
     });
@@ -243,7 +241,6 @@ export class StoreHost {
 
   async removeAccount(account: string, file: string): Promise<boolean> {
     await this.closeAccount(account);
-    this.synced.delete(account);
     const removed = this.options.storage.remove(file);
     this.options.emit({ type: 'removed', account });
     return removed;
@@ -278,10 +275,6 @@ export class StoreHost {
         for (const open of this.accounts.values()) open.engine.setOnline(online);
         return undefined;
       }
-      case 'status': {
-        const { account } = params as Parameters<StoreRpc['status']>[0];
-        return this.status(account);
-      }
       case 'area': {
         const { account, name, params: callParams } = params as Parameters<StoreRpc['area']>[0];
         const open = this.accounts.get(account);
@@ -301,17 +294,5 @@ export class StoreHost {
       default:
         throw new Error(`Unknown store call ${String(method)}`);
     }
-  }
-
-  private status(account: string): StoreStatus | null {
-    const open = this.accounts.get(account);
-    if (!open) return null;
-    return {
-      account,
-      open: true,
-      emails: Number(open.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM email')?.n ?? 0),
-      bodies: Number(open.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM email_body')?.n ?? 0),
-      lastSyncedAt: this.synced.get(account) ?? null,
-    };
   }
 }

@@ -53,8 +53,7 @@ describe('file listing offline', () => {
     expect(fileNodeKind(byName.get('Docs') as never)).toBe('directory');
     expect(fileNodeKind(byName.get('note.txt') as never)).toBe('file');
     expect(byName.get('note.txt')).toMatchObject({ parentId: folder.id, type: 'text/plain', size: 10 });
-    expect((await client.listFileNodes(folder.id)).map((n) => n.name)).toEqual(['note.txt']);
-    expect((await client.listFileNodes(null)).map((n) => n.name)).toEqual(['Docs']);
+    expect(nodes.filter((n) => (n.parentId ?? null) === null).map((n) => n.name)).toEqual(['Docs']);
   });
 
   it('lists an account larger than one /get, ending its paging cleanly', async () => {

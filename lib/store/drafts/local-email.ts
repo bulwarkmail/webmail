@@ -5,6 +5,7 @@
  * save and matches attachments by name and size.
  */
 
+import { leafParts } from '../mail/records';
 import { isLocalBlobId } from '../outbox/items';
 import type { StorageAdapter } from '../storage';
 
@@ -32,14 +33,10 @@ function blobSize(db: StorageAdapter, jmap: string, blobId: string): number {
   return Number(row?.size ?? 0);
 }
 
-function leaves(part: CreatePart): CreatePart[] {
-  return part.subParts ? part.subParts.flatMap(leaves) : [part];
-}
-
 /** Every blob part a create names, wherever it put them. */
 export function blobPartsOf(create: DraftCreate): CreatePart[] {
   const listed = (create.attachments ?? []) as CreatePart[];
-  const tree = create.bodyStructure ? leaves(create.bodyStructure as CreatePart) : [];
+  const tree = create.bodyStructure ? leafParts(create.bodyStructure as CreatePart) : [];
   return [...listed, ...tree].filter((part) => typeof part.blobId === 'string');
 }
 
@@ -86,7 +83,7 @@ export function localEmailFrom(db: StorageAdapter, jmap: string, id: string, cre
   const values = (create.bodyValues ?? {}) as Record<string, { value?: string }>;
   const valueOf = (part: CreatePart) => values[part.partId ?? '']?.value ?? '';
   const asBodyPart = (part: CreatePart, type: string): BodyPart => ({ partId: part.partId, type: part.type ?? type, size: valueOf(part).length });
-  const tree = create.bodyStructure ? leaves(create.bodyStructure as CreatePart) : [];
+  const tree = create.bodyStructure ? leafParts(create.bodyStructure as CreatePart) : [];
   const textParts = (tree.length ? tree.filter((part) => part.partId && part.type === 'text/plain') : (create.textBody ?? []) as CreatePart[]).map((part) => asBodyPart(part, 'text/plain'));
   const htmlParts = (tree.length ? tree.filter((part) => part.partId && part.type === 'text/html') : (create.htmlBody ?? []) as CreatePart[]).map((part) => asBodyPart(part, 'text/html'));
   const attachments: BodyPart[] = blobPartsOf(create).map((part) => ({

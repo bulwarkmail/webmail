@@ -7,6 +7,7 @@
  * can't give changes and refuse long ranges. Occurrences are made when read.
  */
 
+import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
 import { SYNTHETIC_ID_PROBE } from '@/lib/recurrence-instances';
 import type { ScopeChange, StoreContext, StoreScope, SyncContext, Syncer } from '../area';
@@ -15,7 +16,7 @@ import { metaGet, metaSet, putObject } from '../engine/core-schema';
 import { requestLimits } from '../engine/limits';
 import { JmapMethodError, responseFor, TransportError } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
-import { isPassingError, sendPending, type FlushTally } from './flush';
+import { sendPending, type FlushTally } from './flush';
 import {
   CALENDAR_PROPERTIES,
   CALENDARS_CAPABILITY,
@@ -27,7 +28,7 @@ import {
   isSeries,
   type CalendarObject,
 } from './records';
-import { applyServerDestroy, applyServerEvent, isStandIn, pendingChain, recordConflict, type PendingRow } from './writes';
+import { applyServerDestroy, applyServerEvent, pendingChain, recordConflict, type PendingRow } from './writes';
 
 /** Events one get may ask for: the server refuses more. */
 function pageSize(ctx: SyncContext): number {
@@ -162,7 +163,7 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
 async function finishFullList(ctx: SyncContext, jmap: string, cursor: ListCursor): Promise<boolean> {
   const unseen = ctx.db.all<{ id: string }>('SELECT id FROM calendar_event WHERE jmap = ? AND gen < ?', [jmap, cursor.gen])
     .map((row) => row.id)
-    .filter((id) => !isStandIn(id));
+    .filter((id) => !isStandInId(id));
   const found: CalendarObject[] = [];
   const gone: string[] = [];
   const size = pageSize(ctx);
@@ -346,7 +347,7 @@ export function flushCalendar(ctx: SyncContext): Promise<FlushResult> {
         // No network, no credentials: no point in trying the other accounts.
         if (error instanceof TransportError && (error.kind === 'network' || error.kind === 'auth')) break;
         // Anything else is about this account, whose writes stay pending.
-        if (!(error instanceof TransportError) && !(error instanceof JmapMethodError) && !isPassingError(error)) throw error;
+        if (!(error instanceof TransportError) && !(error instanceof JmapMethodError)) throw error;
       }
     }
     const pending = Number(ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM calendar_pending')?.n ?? 0);

@@ -15,7 +15,6 @@ import {
   type PageToWorker,
   type RpcReply,
   type StoreRpc,
-  type StoreStatus,
   type WorkerToPage,
 } from '../worker/protocol';
 
@@ -277,10 +276,6 @@ export class StoreClient {
     return this.direct({ kind: 'rekey', id: crypto.randomUUID(), account, file, keyHex }, SYNC_TIMEOUT_MS);
   }
 
-  closeAccount(account: string): Promise<void> {
-    return this.direct({ kind: 'close-account', id: crypto.randomUUID(), account });
-  }
-
   setAuth(account: string, auth: string | null): void {
     this.post({ kind: 'set-auth', account, auth });
   }
@@ -347,10 +342,6 @@ export class StoreClient {
 
   setOnline(online: boolean): Promise<void> {
     return this.rpc('setOnline', { online });
-  }
-
-  status(account: string): Promise<StoreStatus | null> {
-    return this.rpc('status', { account });
   }
 
   area<T = unknown>(account: string, name: string, params?: unknown): Promise<T> {

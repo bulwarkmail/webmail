@@ -3,6 +3,7 @@
 import { MethodError, type MethodContext, type MethodHandler, type MethodResult } from '../area';
 import { listObjects } from '../engine/core-schema';
 import type { SqlValue } from '../storage';
+import { quote } from '../mail/search';
 import { queueCreate, queueDestroy, queueUpdate, resolveCardId, type SetError } from './pending';
 import { CONTACTS_CAPABILITY, foldText } from './records';
 import type { JsonObject, Patch } from './patch';
@@ -31,10 +32,6 @@ function pick(object: Record<string, unknown>, properties: unknown): Record<stri
   const out: Record<string, unknown> = { id: object.id };
   for (const property of properties as string[]) if (property in object) out[property] = object[property];
   return out;
-}
-
-function quote(term: string): string {
-  return `"${term.replace(/"/g, '""')}"`;
 }
 
 function terms(text: string): string[] {

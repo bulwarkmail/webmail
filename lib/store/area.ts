@@ -145,8 +145,6 @@ export interface MethodContext extends StoreContext {
   defaultJmap: string;
   /** Whether keyword sort comparators arrive inverted from this client. */
   invertedKeywordSort: boolean;
-  /** Earlier responses in this request, for creation-id references. */
-  createdIds: Map<string, string>;
   /** The whole request this call came in. */
   calls: readonly MethodCall[];
 }

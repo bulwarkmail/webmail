@@ -101,7 +101,7 @@ export function upsertEmail(db: StorageAdapter, jmap: string, email: EmailObject
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...values, jmap, email.id],
     ).lastInsertRowid;
-    indexEmail(db, rowid, email, '');
+    indexHead(db, rowid, email);
   }
   for (const [box, on] of Object.entries((email.mailboxIds ?? {}) as Record<string, boolean>)) {
     if (on) db.run('INSERT INTO email_mailbox (email_rowid, jmap, mailbox_id, received_at) VALUES (?, ?, ?, ?)', [rowid, jmap, box, receivedAt]);
@@ -251,11 +251,6 @@ function indexBody(db: StorageAdapter, rowid: number, body: string): void {
   db.run('INSERT INTO email_fts_body_tri (rowid, body) VALUES (?, ?)', [rowid, body.slice(0, TRIGRAM_BODY_CHARS)]);
 }
 
-export function indexEmail(db: StorageAdapter, rowid: number, email: Record<string, unknown>, body: string): void {
-  indexHead(db, rowid, email);
-  indexBody(db, rowid, body);
-}
-
 /** A message's files go with it, unless another kept message has the same one. */
 function forgetParts(db: StorageAdapter, rowid: number): void {
   const parts = db.all<{ jmap: string; blob_id: string }>('SELECT jmap, blob_id FROM email_part WHERE email_rowid = ?', [rowid]);
@@ -275,7 +270,8 @@ interface MimePart {
   subParts?: MimePart[];
 }
 
-function leafParts(part: MimePart): MimePart[] {
+/** The parts of a MIME tree that hold no others. */
+export function leafParts<P extends { subParts?: P[] }>(part: P): P[] {
   return part.subParts ? part.subParts.flatMap(leafParts) : [part];
 }
 

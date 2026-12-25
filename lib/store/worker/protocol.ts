@@ -29,21 +29,12 @@ export interface StoreRpc {
   sync(params: { account: string }): void;
   noteStateChange(params: { account: string; changed: Record<string, Record<string, string>> }): void;
   setOnline(params: { online: boolean }): void;
-  status(params: { account: string }): StoreStatus | null;
   /** A non-JMAP call into an area of the store. */
   area(params: { account: string; name: string; params: unknown }): unknown;
   /** Closes an account and deletes its file. The name holds no account data. */
   removeAccount(params: { account: string; file: string }): boolean;
   /** How far back to keep mail, and what else. Any tab may say, since a policy reaches every tab. */
   setScope(params: { account: string; scope: StoreScope }): void;
-}
-
-export interface StoreStatus {
-  account: string;
-  open: boolean;
-  emails: number;
-  bodies: number;
-  lastSyncedAt: number | null;
 }
 
 export type RpcRequest<K extends keyof StoreRpc = keyof StoreRpc> = {
@@ -77,7 +68,6 @@ export type ChannelMessage =
 export type PageToWorker =
   | { kind: 'init'; clientId: string; moduleUrl: string }
   | { kind: 'open'; id: string; params: OpenAccountParams }
-  | { kind: 'close-account'; id: string; account: string }
   | { kind: 'prune-files'; id: string; keep: string[] }
   | { kind: 'set-auth'; account: string; auth: string | null }
   | { kind: 'set-inverted'; account: string; inverted: boolean }

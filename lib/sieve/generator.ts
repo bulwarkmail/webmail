@@ -526,9 +526,7 @@ function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailbo
   const conditions = rule.conditions.map(generateCondition);
   let conditionStr: string;
 
-  if (conditions.length === 0) {
-    conditionStr = 'true';
-  } else if (conditions.length === 1) {
+  if (conditions.length === 1) {
     conditionStr = conditions[0];
   } else {
     const wrapper = rule.matchType === 'all' ? 'allof' : 'anyof';
