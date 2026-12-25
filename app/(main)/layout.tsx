@@ -41,8 +41,9 @@ import "../login.css";
 // Accept-Language) when the path carries no locale segment.
 async function resolveRequestLocale(): Promise<string> {
   const pathname = (await headers()).get("x-pathname") || "";
-  const seg = pathname.split("/").find((s) => (locales as readonly string[]).includes(s));
-  return seg ?? (await getLocale());
+  // Only the first part: a folder in /files/ar can be named like a locale.
+  const seg = pathname.split("/")[1];
+  return (locales as readonly string[]).includes(seg) ? seg : await getLocale();
 }
 
 // The "Flat fields" theme's family. Not preloaded and no metric-adjusted

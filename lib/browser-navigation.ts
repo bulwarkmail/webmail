@@ -15,6 +15,23 @@ export function replaceWindowLocation(url: string): void {
 // helpers below use the same value so client code stays consistent.
 const STATIC_BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 
+// Pages whose next segments are names or ids from the user's data, which can
+// read like a locale (a folder "ar" in /files/ar). `mail` can also be what the
+// app is mounted at, so it only counts with the kind of link after it.
+const DATA_SURFACES: readonly string[] = ['files', 'contacts', 'calendar', 'tasks'];
+const MAIL_LINK_KINDS: readonly string[] = ['folder', 'message', 'thread'];
+
+/**
+ * Where the locale is among a URL's path segments (after any mount prefix),
+ * or -1. `locale` names the one to look for, else any known one counts.
+ */
+export function localeSegmentIndex(segments: readonly string[], locale?: string): number {
+  const at = segments.findIndex((s) => (locale ? s === locale : (locales as readonly string[]).includes(s)));
+  const data = segments.findIndex((s, i) =>
+    DATA_SURFACES.includes(s) || (s === 'mail' && MAIL_LINK_KINDS.includes(segments[i + 1])));
+  return data !== -1 && data < at ? -1 : at;
+}
+
 /**
  * Returns the mount prefix the app is served at.
  *
@@ -38,16 +55,7 @@ export function getPathPrefix(locale?: string): string {
   if (liteMount !== null) return liteMount;
 
   const segments = window.location.pathname.split('/').filter(Boolean);
-
-  let localeIndex: number;
-  if (locale) {
-    localeIndex = segments.indexOf(locale);
-  } else {
-    localeIndex = segments.findIndex(s =>
-      (locales as readonly string[]).includes(s)
-    );
-  }
-
+  const localeIndex = localeSegmentIndex(segments, locale);
   if (localeIndex <= 0) return '';
   return '/' + segments.slice(0, localeIndex).join('/');
 }
@@ -135,8 +143,5 @@ export function getLocaleFromPath(): string {
   if (typeof window === 'undefined') return 'en';
 
   const segments = window.location.pathname.split('/').filter(Boolean);
-  const locale = segments.find(s =>
-    (locales as readonly string[]).includes(s)
-  );
-  return locale || 'en';
+  return segments[localeSegmentIndex(segments)] ?? 'en';
 }

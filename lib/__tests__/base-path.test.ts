@@ -95,3 +95,23 @@ describe('toRouterPath — router.push paths under a subpath', () => {
     expect(toRouterPath('/en')).toBe('/en');
   });
 });
+
+describe('a mount prefix read from the address', () => {
+  afterEach(() => { window.history.replaceState(null, '', '/'); });
+
+  it.each([
+    ['/webmail/de/files/ar', '/webmail', 'de'],
+    ['/mail/de/calendar', '/mail', 'de'],
+    ['/de/files/ar', '', 'de'],
+    // A folder, contact or mailbox named like a locale is not one.
+    ['/files/ar', '', 'en'],
+    ['/files/Projects/de', '', 'en'],
+    ['/contacts/de', '', 'en'],
+    ['/mail/folder/de', '', 'en'],
+  ])('%s', async (path, prefix, locale) => {
+    window.history.replaceState(null, '', path);
+    const { getPathPrefix, getLocaleFromPath } = await loadNav(undefined);
+    expect(getPathPrefix()).toBe(prefix);
+    expect(getLocaleFromPath()).toBe(locale);
+  });
+});
