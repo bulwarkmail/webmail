@@ -25,7 +25,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useFileStore } from '@/stores/file-store';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
-import { TRASH_FOLDER_NAME, findTrashFolder, trashBatchName, trashSubtreeIds } from '@/lib/files-trash';
+import { TRASH_FOLDER_NAME, findTrashFolder, subtreeIds, trashBatchName, trashSubtreeIds } from '@/lib/files-trash';
 import { fileNameProblem, type FileNameProblem } from '@/lib/file-name-rules';
 import { invalidateFileSearchCache, nodesById, pathOfNode } from '@/lib/global-search/providers/files';
 import { saveBlobsToFiles } from '@/lib/files-save';
@@ -207,11 +207,7 @@ export async function doFilesFind(_plugin: InstalledPlugin, queryArg?: unknown):
   if (folderId !== null) {
     const folder = findNode(method, nodes, folderId);
     if (!isFolder(folder)) throw new Error(`${method}: "${folder.name}" is not a folder`);
-    below = new Set([folder.id]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const n of nodes) if (n.parentId && below.has(n.parentId) && !below.has(n.id)) { below.add(n.id); grew = true; }
-    }
+    below = subtreeIds(nodes, [folder.id]);
     below.delete(folder.id);
   }
   const hits = nodes.filter((node) => {
