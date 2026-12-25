@@ -649,6 +649,17 @@ describe('file-store "Shared with me"', () => {
     expect(linkedPreviewResource([], { name: 'plan.pdf', sharedId: 'owner:p2' }, 'owner:*')).toBeUndefined();
   });
 
+  it('gives a file listed under a number its own name back when a rename is undone', async () => {
+    const client = withSharedDrive([shared('p1', 'plan.pdf', 'a', 'b1'), shared('p2', 'plan.pdf', 'b', 'b2')]);
+    const updateFileNode = vi.fn(async () => {});
+    Object.assign(client, { updateFileNode });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(sharedFilesLocation('owner'), 'Files from Owner');
+    await useFileStore.getState().renameResource('plan (1).pdf', 'budget.pdf');
+    await useFileStore.getState().undoLastAction();
+    expect(updateFileNode.mock.calls).toEqual([['owner:p2', { name: 'budget.pdf' }], ['owner:p2', { name: 'plan.pdf' }]]);
+  });
+
   it('moves files cut on their owner\'s page back to their own folders on undo, not to the page', async () => {
     const client = withSharedDrive(drive10());
     const moves: Array<[string, unknown]> = [];

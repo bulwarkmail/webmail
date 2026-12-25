@@ -1491,7 +1491,7 @@ export const useFileStore = create<FileState>((set, get) => ({
         login,
         client,
         type: 'rename',
-        entries: [{ id: resource.id, from: { name: oldName }, to: { name: newName } }],
+        entries: [{ id: resource.id, from: { name: resource.serverName ?? oldName }, to: { name: newName } }],
         sourceParentId: null,
       },
     });
