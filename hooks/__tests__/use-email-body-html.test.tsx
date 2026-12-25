@@ -63,7 +63,7 @@ describe('a message with several body parts', () => {
     const message = received([part('1', 'text/plain'), photo, part('3', 'text/plain')], { 1: 'Before <1>\nsecond line', 3: 'After' });
     const { shown } = show(message);
     expect(shown.isHtml).toBe(true);
-    expect(shown.html).toMatch(/Before &lt;1&gt;<br>second line[\s\S]*<img[^>]*src="blob:app\/photo"[\s\S]*After/);
+    expect(shown.html).toMatch(/Before &lt;1&gt;\nsecond line[\s\S]*<img[^>]*src="blob:app\/photo"[\s\S]*After/);
     expect(conversationVisibleAttachments(message, true, false).map((att) => att.name)).toEqual(['photo.png']);
 
     const plain = show(message, true).shown;
@@ -81,7 +81,7 @@ describe('a message with several body parts', () => {
   it("shows the plain-text footer a mailing list adds to an HTML message", () => {
     const { shown } = show(received([part('1', 'text/html'), part('2', 'text/plain')],
       { 1: '<p>Hello <b>list</b></p>', 2: '____\nUnsubscribe: https://list.example/x' }));
-    expect(textOf(shown.html)).toContain('Hello list____Unsubscribe: https://list.example/x');
+    expect(textOf(shown.html)).toContain('Hello list____\nUnsubscribe: https://list.example/x');
   });
 
   it('joins parts of plain text as plain text', () => {
@@ -100,8 +100,8 @@ describe('a message with several body parts', () => {
     const { shown } = show(received([part('1', 'text/html'), part('2', 'text/html')], { 1: open, 2: '<p id="next">two</p>' }));
     const doc = new DOMParser().parseFromString(shown.html, 'text/html');
     const next = Array.from(doc.querySelectorAll('p')).find((el) => el.textContent === 'two');
-    // In a place of its own next to the first part, not inside anything it opened.
-    expect(next?.parentElement?.parentElement).toBe(doc.body);
+    // Next to the first part, not inside anything it opened.
+    expect(next?.parentElement).toBe(doc.body);
   });
 
   describe('with a quote in one of them', () => {
@@ -129,7 +129,7 @@ describe('a message with several body parts', () => {
     it('folds the quote of a plain-text part when a photo follows', () => {
       const { found, open, hidden } = folded(received([part('1', 'text/plain'), photo], { 1: 'My reply\n\nBob wrote:\n> Old words\n> more\n' }));
       expect({ found, open }).toEqual({ found: true, open: false });
-      expect(hidden).toBe('> Old words> more');
+      expect(hidden).toBe('> Old words\n> more');
     });
 
     it('folds the quote of plain text when a list footer follows', () => {
@@ -177,13 +177,24 @@ describe('a message with several body parts', () => {
     expect(message.attachments?.map((att) => att.partId)).toEqual(['4']);
   });
 
-  it("keeps each part's style sheet to its own part", () => {
-    const sheet = '<!-- @import "x.css"; @font-face{font-family:F} body, td {color:red} body>div+div{display:none} @media print{p{color:blue}} } div{display:none} --> p{margin:0';
-    const { shown } = show(received([part('1', 'text/html'), part('2', 'text/plain')], { 1: `<style>${sheet}</style><p>one</p>`, 2: 'footer' }));
-    const css = new DOMParser().parseFromString(shown.html, 'text/html').querySelector('[data-body-part] > style')!.textContent!;
-    // Only what names no element stands outside the scope; the rule after the stray brace is gone.
-    expect(css.replace(/\s+/g, ' ').trim()).toBe(
-      '@font-face{font-family:F} @scope { :where(:scope), td {color:red} body>div+div{display:none} @media print{p{color:blue}} p{margin:0 }');
+  it('leaves the HTML part and its style sheet as they are, right in the body', () => {
+    const html = '<style>body{background:#eee}body>table{margin:0}</style><table><tbody><tr><td>one</td></tr></tbody></table>';
+    const alone = show(received([part('1', 'text/html')], { 1: html })).shown.html;
+    const { html: joined } = show(received([part('1', 'text/html'), part('2', 'text/plain')], { 1: html, 2: 'footer' })).shown;
+    expect(joined.startsWith(alone)).toBe(true);
+  });
+
+  it("does not take a mark of the sender's own for the app's", () => {
+    for (const parts of [[part('1', 'text/html')], [part('1', 'text/html'), part('2', 'text/plain')]]) {
+      const { html } = show(received(parts, { 1: '<p>a</p><div data-body-part="" data-body-quote="end">b</div>', 2: 'footer' })).shown;
+      expect(new DOMParser().parseFromString(html, 'text/html').querySelector('[data-body-quote], div[data-body-part]')).toBeNull();
+    }
+  });
+
+  it('reads each part by itself as plain text: the quote before a footer folds, and lines stay lines', () => {
+    const { html } = show(received([part('1', 'text/html'), part('2', 'text/plain'), part('3', 'text/plain')],
+      { 1: '<p>Hello</p>', 2: 'Bob wrote:\n> old', 3: 'List\nfooter' }), true).shown;
+    expect(html).toMatch(/^Hello\nBob wrote:\n<details>[\s\S]*old<\/details>\nList\nfooter$/);
   });
 
   it('does not take text for a reference to a picture', () => {

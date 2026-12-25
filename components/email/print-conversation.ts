@@ -2,7 +2,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { collectReferencedCids, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { bodyTextState } from "@/lib/body-parts";
-import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { getPlainTextBody, getRenderableHtmlBody, joinedBody, joinTexts } from "@/lib/email-body-selection";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { formatFileSize } from "@/lib/file-size";
@@ -107,6 +107,7 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
     let html = isHtml
       ? sanitizeEmailBodyForIframe(decoded ? rawHtml : await inlineImages(rawHtml, email, source), externalBlocked, remoteProxyBase).html
       : plainTextToSafeHtml((decoded ? decoded.text : getPlainTextBody(email, !!rawHtml))
+        || (!decoded && joinedBody(email) ? joinTexts(joinedBody(email)!.readable) : '')
         || (rawHtml ? htmlToReadableText(sanitizeEmailBodyForIframe(rawHtml, true).html) : ''));
     if (phishingMarkedNow(email)) html = turnOffLinks(html, options.linksOffText);
 

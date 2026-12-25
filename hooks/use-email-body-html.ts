@@ -194,14 +194,15 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
   // body shown is the message's own, else the HTML converted (link targets
   // and image alt text kept).
   const readableText = useCallback(() => {
+    const joined = body === ownBody && email ? joinedBody(email) : null;
+    if (joined) return joinTexts(joined.readable);
     const text = body === ownBody && email ? getPlainTextBody(email, true) : null;
     return text?.trim() ? text : htmlToReadableText(body.html);
   }, [body, ownBody, email]);
 
   const shown = useMemo<EmailBodyHtml>(() => {
-    const ownTexts = body === ownBody && email ? joinedBody(email)?.texts : undefined;
     const view = !plainView || !body.isHtml ? body : {
-      html: joinTexts((ownTexts?.length ? ownTexts : [readableText()]).map((text) =>
+      html: joinTexts(((body === ownBody && email && joinedBody(email)?.readable) || [readableText()]).map((text) =>
         collapsePlainTextQuotes(plainTextToSafeHtml(text), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }))),
       isHtml: false,
       hasStyleTag: false,

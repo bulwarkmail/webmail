@@ -966,6 +966,7 @@ export function ConversationEmailBody({
       lang: bodyLanguage,
       readingKey: reading.frameKey,
       readingCss: reading.frameCss,
+      ownText: reading.ownText,
       recolorDark: isDark,
       ownDarkStyles,
       surfaceId: activeThemeId,
@@ -974,7 +975,7 @@ export function ConversationEmailBody({
       noPrint: devices.noPrint,
       noDownloads: devices.noDownloads,
     });
-  }, [emailContent.isHtml, emailContent.html, emailContent.externalBlocked, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
+  }, [emailContent.isHtml, emailContent.html, emailContent.externalBlocked, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, reading.ownText, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
   useLayoutEffect(() => { setHtmlBodyEl(null); }, [emailIframeSrcDoc]);
   // One object per body: React writes innerHTML again whenever this object
   // changes, dropping whatever was mounted in the body.

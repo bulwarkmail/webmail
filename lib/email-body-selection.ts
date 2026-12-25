@@ -1,13 +1,13 @@
 import type { Email, EmailBodyPart } from '@/lib/jmap/types';
 import { normalizeCid } from '@/lib/attachment-visibility';
 import { bodyPartKind, cidsInHtmlParts, hasSeveralBodyParts, partsInBody, placedPictureCids } from '@/lib/body-parts';
-import { scopeSheetToPart } from '@/lib/email-part-css';
 import { parseHtmlSafely, plainTextToSafeHtml } from '@/lib/email-text';
 import { escapeHtml } from '@/lib/html-escape';
 import { htmlToReadableText } from '@/lib/html-to-readable-text';
 import { htmlDeclaredLanguage } from '@/lib/mail-language';
 import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
-import { BODY_PART_ATTR, markPlainTextQuote } from '@/lib/quote-collapse';
+import { OWN_GAP, ownPart } from '@/lib/own-body-parts';
+import { markPlainTextQuote } from '@/lib/quote-collapse';
 
 type BodySource = Pick<Email, 'htmlBody' | 'textBody' | 'bodyValues'> & Partial<Pick<Email, 'attachments' | 'bodyStructure'>>;
 
@@ -19,7 +19,7 @@ type Piece =
 export interface JoinedBody {
   /** The parts to show as one HTML body, in order; null when they are all plain text. */
   html: string | null;
-  /** `html` as the reader shows it: each part marked, for folding quotes part by part. */
+  /** `html` as the reader shows it: HTML parts right in the body, everything else in elements of the app's own (lib/own-body-parts.ts). */
   readerHtml: string | null;
   /** `html` without the pictures the app placed in it, for a reply's quote; null when plain text is left. */
   htmlWithoutPictures: string | null;
@@ -27,6 +27,8 @@ export interface JoinedBody {
   text: string | null;
   /** The parts `text` is joined from. */
   texts: string[];
+  /** Each part shown as plain text: its own, or its HTML converted. */
+  readable: string[];
   /** The HTML parts alone, one after the other as the sender wrote them. */
   ownHtml: string;
   /** The plain-text parts alone, whichever body they are shown in. */
@@ -38,11 +40,12 @@ export interface JoinedBody {
 /** `cid:` in what is only text, written so that nothing takes it for a reference. */
 const noCidReference = (escaped: string) => escaped.replace(/\b(cid):/gi, '$1&#58;');
 
-/** Whether what comes after `markup` in its own element stays outside of it. */
+/** Whether what comes after `markup` stays outside of it. */
 function endsWhereItEnds(markup: string): boolean {
-  const { body } = parseHtmlSafely(`<div>${markup}</div><hr>`);
-  const last = body.lastElementChild;
-  return body.children.length === 2 && body.firstElementChild?.tagName === 'DIV' && last?.tagName === 'HR';
+  // With a text in it, which would reopen a <b> or an <a> left open.
+  // Parsed as it is: `markup` was written from a document whose CSS is bounded already.
+  const last = new DOMParser().parseFromString(`${markup}<section title="end">.</section>`, 'text/html').body.lastElementChild;
+  return last?.outerHTML === '<section title="end">.</section>';
 }
 
 /**
@@ -50,9 +53,8 @@ function endsWhereItEnds(markup: string): boolean {
  * written out again, every tag, comment and style in it is closed. What
  * could be read differently the second time goes first: scripts, templates,
  * SVG and MathML, none of which the sanitizer lets through, and <plaintext>,
- * which has no end and becomes the <pre> it looks like. Its style sheets
- * reach this part only. A part that still doesn't hold together is shown as
- * its text.
+ * which has no end and becomes the <pre> it looks like. A part that still
+ * doesn't hold together is shown as its text.
  */
 function closedHtml(html: string): string {
   const doc = parseHtmlSafely(html);
@@ -62,34 +64,38 @@ function closedHtml(html: string): string {
     pre.append(...el.childNodes);
     el.replaceWith(pre);
   }
-  const styles = Array.from(doc.querySelectorAll('style'), (style) => {
-    style.remove();
-    style.textContent = scopeSheetToPart(style.textContent ?? '');
-    return style.textContent ? style.outerHTML : '';
-  }).join('');
+  const styles = Array.from(doc.head?.querySelectorAll('style') ?? [], (style) => style.outerHTML).join('');
   const markup = styles + (doc.body?.innerHTML ?? '');
-  return endsWhereItEnds(markup) ? markup : textMarkup(htmlToReadableText(html));
+  return endsWhereItEnds(markup) ? markup : `<div>${textMarkup(htmlToReadableText(html))}</div>`;
 }
 
 const textMarkup = (text: string) => noCidReference(plainTextToSafeHtml(text)).replace(/\r?\n/g, '<br>');
 
-/** `forReader`: with the app's marks, which don't go out with a quote. */
-function pieceMarkup(piece: Piece, forReader: boolean): string {
-  const mark = forReader ? ` ${BODY_PART_ATTR}=""` : '';
-  if (piece.kind === 'picture') {
-    const alt = noCidReference(escapeHtml(piece.part.name || ''));
-    return `<div${mark}><img src="cid:${escapeHtml(piece.cid)}" alt="${alt}" style="max-width:100%;height:auto"></div>`;
-  }
-  if (piece.kind === 'html') return `<div${mark}>${piece.closed ??= closedHtml(piece.value)}</div>`;
-  const text = forReader ? markPlainTextQuote(noCidReference(plainTextToSafeHtml(piece.value))) : textMarkup(piece.value);
-  return `<div${mark} style="white-space:pre-wrap">${text}</div>`;
+function pictureMarkup(piece: Extract<Piece, { kind: 'picture' }>): string {
+  const alt = noCidReference(escapeHtml(piece.part.name || ''));
+  return `<img src="cid:${escapeHtml(piece.cid)}" alt="${alt}" style="max-width:100%;height:auto">`;
 }
 
-function joinHtml(pieces: Piece[], forReader = false): string {
+/** The parts as one body to quote, forward or edit. */
+function joinHtml(pieces: Piece[]): string {
+  if (pieces.length === 1 && pieces[0].kind === 'html') return pieces[0].value;
+  return pieces.map((piece) => {
+    if (piece.kind === 'picture') return `<div>${pictureMarkup(piece)}</div>`;
+    if (piece.kind === 'html') return `<div>${piece.closed ??= closedHtml(piece.value)}</div>`;
+    return `<div style="white-space:pre-wrap">${textMarkup(piece.value)}</div>`;
+  }).join('');
+}
+
+/** The parts as the reader's frame shows them. */
+function joinForReader(pieces: Piece[]): string {
   if (pieces.length === 1 && pieces[0].kind === 'html') return pieces[0].value;
   const first = pieces.find((piece) => piece.kind === 'html');
   const lang = first?.kind === 'html' ? htmlDeclaredLanguage(first.value) : null;
-  const body = pieces.map((piece) => pieceMarkup(piece, forReader)).join('');
+  const body = pieces.map((piece, i) => {
+    if (piece.kind === 'picture') return ownPart(pictureMarkup(piece));
+    if (piece.kind === 'html') return `${pieces[i - 1]?.kind === 'html' ? OWN_GAP : ''}${piece.closed ??= closedHtml(piece.value)}`;
+    return ownPart(markPlainTextQuote(noCidReference(plainTextToSafeHtml(piece.value))), 'white-space:pre-wrap');
+  }).join('');
   return lang ? `<html lang="${escapeHtml(lang)}">${body}</html>` : body;
 }
 
@@ -142,14 +148,21 @@ function joinBody(email: BodySource): JoinedBody | null {
   let plainHtml: string | undefined;
   let readerHtml: string | undefined;
   let withoutPictures: string | undefined;
+  let readable: string[] | undefined;
   return {
     get html() { return rich ? plainHtml ??= joinHtml(shown) : null; },
-    get readerHtml() { return rich ? readerHtml ??= joinHtml(shown, true) : null; },
+    get readerHtml() { return rich ? readerHtml ??= joinForReader(shown) : null; },
     get htmlWithoutPictures() {
       return shown.some(isHtml) && !bareBesideText ? withoutPictures ??= joinHtml(shown.filter((piece) => !isPicture(piece))) : null;
     },
     text: textHasHtml ? null : ownText || null,
     texts: textHasHtml ? [] : texts,
+    get readable() {
+      return readable ??= !textHasHtml && texts.length > 0 ? texts : shown.flatMap((piece) => {
+        if (piece.kind === 'picture') return [];
+        return [piece.kind === 'html' ? htmlToReadableText(piece.value) : piece.value];
+      });
+    },
     ownHtml: html.flatMap((piece) => (piece.kind === 'html' ? [piece.value] : [])).join('\n'),
     ownText,
     hasPicture: shown.some(isPicture),

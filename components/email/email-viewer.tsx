@@ -1198,6 +1198,7 @@ export function EmailViewer({
       lang: bodyLanguage,
       readingKey: reading.frameKey,
       readingCss: reading.frameCss,
+      ownText: reading.ownText,
       recolorDark,
       ownDarkStyles: emailHasNativeDarkMode,
       surfaceId: activeThemeId,
@@ -1205,7 +1206,7 @@ export function EmailViewer({
       noPrint: devices.noPrint,
       noDownloads: devices.noDownloads,
     });
-  }, [effectiveEmailContent.html, effectiveEmailContent.isHtml, effectiveEmailContent.hasStyleTag, effectiveEmailContent.externalBlocked, recolorDark, activeThemeId, emailHasNativeDarkMode, messageSpacing, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
+  }, [effectiveEmailContent.html, effectiveEmailContent.isHtml, effectiveEmailContent.hasStyleTag, effectiveEmailContent.externalBlocked, recolorDark, activeThemeId, emailHasNativeDarkMode, messageSpacing, bodyLanguage, reading.frameKey, reading.frameCss, reading.ownText, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
 
   // Unblocking external content is handled by rebuilding the iframe srcDoc:
   // toggling allowExternalContent (both "Load images" and "Trust sender" set

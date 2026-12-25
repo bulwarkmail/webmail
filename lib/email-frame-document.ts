@@ -3,6 +3,8 @@ import { DARK_PENDING_CLASS, emailColorScheme, emailDarkModeCss, resolveColorSch
 import { HELD_LINK_CSS, holdFrameLinks } from './email-frame-links';
 import { framePolicyStyle, restrictMediaControls } from './device-frame';
 import { hasFullBleedCanvas } from './email-full-bleed';
+import { namesTag } from './html-nesting';
+import { protectOwnParts } from './own-body-parts';
 
 /**
  * The srcdoc document a sanitized message body renders in: its CSP and
@@ -24,6 +26,8 @@ export interface EmailFrameDocument {
   /** useMailReading's frameKey (in a comment, see frameKeyComment) and frameCss. */
   readingKey: string;
   readingCss: string;
+  /** useMailReading's ownText: the user's font and colours for text the app itself puts into the frame. */
+  ownText?: string;
   /** Our dark recolouring runs after load (applyEmailDarkMode); this keeps the body hidden until then. */
   recolorDark: boolean;
   /** The mail has its own `prefers-color-scheme: dark` styles. */
@@ -55,7 +59,12 @@ function isWordHtml(html: string): boolean {
 
 export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
   const { recolorDark } = frame;
-  const html = restrictMediaControls(frame.html, frame.noDownloads);
+  const ownStyled = protectOwnParts(restrictMediaControls(frame.html, frame.noDownloads), {
+    // A mail with a style sheet often sets the page's margins to nothing; the card brings its own.
+    padding: frame.spacing === 'edge' ? '8px 0' : namesTag(frame.html, 'style') ? '16px 20px' : '0',
+    text: frame.ownText,
+  });
+  const html = ownStyled.html;
 
   // Dark mode rewrites the mail's colours after load (applyEmailDarkMode);
   // this only sets the fallback colours and keeps the body hidden until that
@@ -95,7 +104,7 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
 <meta http-equiv="Content-Security-Policy" content="${frame.csp}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
-${framePolicyStyle(frame.noPrint, frame.noDownloads)}<style>
+${framePolicyStyle(frame.noPrint, frame.noDownloads)}${ownStyled.css}<style>
   /* Force content height: some emails set html/body { height: 100% }, which -
      combined with overflow:hidden and our scrollHeight-based auto-resize -
      collapses the measured height and clips everything below the fold. The
