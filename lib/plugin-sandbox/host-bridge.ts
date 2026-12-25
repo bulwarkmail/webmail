@@ -40,12 +40,12 @@ import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import { thrownText } from '../error-message';
-import { sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
+import { rectIn, sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
   FloatingDropdownSelectMsg, FloatingDropdownHighlightMsg, FloatingDropdownDismissMsg,
-  FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
+  FloatingDropdownOption, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
 } from './protocol';
 import { isPlainData, sharedJson, type PlainDataChannel } from './plain-data';
 
@@ -60,23 +60,6 @@ const MAX_DROPDOWN_TEXT = 500;
 
 function str(v: unknown, max = MAX_DROPDOWN_TEXT): string | undefined {
   return typeof v === 'string' ? v.slice(0, max) : undefined;
-}
-
-function clamp(v: unknown, min: number, max: number): number | null {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-  return Math.min(Math.max(v, min), Math.max(min, max));
-}
-
-function cleanRect(r: unknown, frameW: number, frameH: number): FloatingDropdownRect | null {
-  if (!r || typeof r !== 'object') return null;
-  const o = r as Record<string, unknown>;
-  const left = clamp(o.left, 0, frameW);
-  const top = clamp(o.top, 0, frameH);
-  if (left === null || top === null) return null;
-  const bottom = clamp(o.bottom, top, frameH);
-  const width = clamp(o.width, 0, frameW - left);
-  if (bottom === null || width === null) return null;
-  return { left, top, bottom, width, height: bottom - top };
 }
 
 function cleanOptions(v: unknown): FloatingDropdownOption[] | null {
@@ -115,7 +98,7 @@ export function sanitizeFloatingDropdownMsg(
   const highlighted = typeof msg.highlightedIndex === 'number' && Number.isInteger(msg.highlightedIndex)
     ? msg.highlightedIndex : undefined;
   if (msg.type === 'floating-dropdown-open') {
-    const rect = cleanRect(msg.rect, frameW, frameH);
+    const rect = rectIn(msg.rect, frameW, frameH);
     const options = cleanOptions(msg.options);
     if (!rect || !options) return null;
     return {
@@ -128,7 +111,7 @@ export function sanitizeFloatingDropdownMsg(
     };
   }
   const out: FloatingDropdownUpdateMsg = { type: 'floating-dropdown-update', id };
-  if (msg.rect !== undefined) { const r = cleanRect(msg.rect, frameW, frameH); if (r) out.rect = r; }
+  if (msg.rect !== undefined) { const r = rectIn(msg.rect, frameW, frameH); if (r) out.rect = r; }
   if (msg.options !== undefined) { const o = cleanOptions(msg.options); if (o) out.options = o; }
   if (msg.selectedValues !== undefined) { const v = cleanValues(msg.selectedValues); if (v) out.selectedValues = v; }
   if (typeof msg.multiple === 'boolean') out.multiple = msg.multiple;
