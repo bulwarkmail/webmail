@@ -995,8 +995,9 @@ screen_login_customization() {
 
     echo -e "  ${BOLD}Extension Directory${RESET}"
     echo -e "    ${DIM}URL of the BulwarkMail extension directory for the admin marketplace.${RESET}"
-    echo -e "    ${DIM}Set this to enable browsing and installing plugins/themes.${RESET}"
-    echo -e "    ${DIM}Leave blank to disable the marketplace.${RESET}"
+    echo -e "    ${DIM}Leave blank to use the official one, https://extensions.bulwarkmail.org.${RESET}"
+    echo -e "    ${DIM}To turn the marketplace off, leave this blank and add NO_THIRD_PARTY_TRAFFIC=true${RESET}"
+    echo -e "    ${DIM}to .env.local after the setup. The server then contacts no outside services.${RESET}"
     prompt_value "Extension directory URL" "$CFG_EXTENSION_DIRECTORY_URL" "CFG_EXTENSION_DIRECTORY_URL"
 
     if [[ -z "$CFG_APP_SHORT_NAME" && -z "$CFG_APP_DESCRIPTION" && -z "$CFG_LOGIN_COMPANY_NAME" && -z "$CFG_LOGIN_LOGO_LIGHT_URL" && -z "$CFG_LOGIN_LOGO_DARK_URL" && -z "$CFG_FAVICON_URL" && -z "$CFG_PWA_ICON_URL" && -z "$CFG_PWA_THEME_COLOR" && -z "$CFG_PWA_BACKGROUND_COLOR" && -z "$CFG_APP_LOGO_LIGHT_URL" && -z "$CFG_APP_LOGO_DARK_URL" && -z "$CFG_LOGIN_WEBSITE_URL" && -z "$CFG_LOGIN_IMPRINT_URL" && -z "$CFG_LOGIN_PRIVACY_POLICY_URL" && -z "$CFG_EXTENSION_DIRECTORY_URL" ]]; then
