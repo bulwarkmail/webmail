@@ -74,6 +74,25 @@ describe('host side', { timeout: 30_000 }, () => {
     await waitFor(() => expect(configChanges()).toEqual([{ type: 'config-change', config: { threshold: 10 } }]));
   });
 
+  it('keeps the settings when the server fails, and brings the new ones at the next check', async () => {
+    const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
+    const { checkConfigRevisions } = await import('@/lib/plugin-sandbox/config-events');
+    await dispatchApiCall(plugin, 'plugin.watchConfig', []);
+    await checkConfigRevisions();
+
+    revision = 'r2';
+    config = { threshold: 10 };
+    const answer = fetchSpy.getMockImplementation()!;
+    fetchSpy.mockImplementation(async (url: string, init?: RequestInit) => (
+      String(url).includes('/config?public=1') ? new Response('{}', { status: 502 }) : answer(url, init)));
+    await checkConfigRevisions();
+    expect(configChanges()).toEqual([]);
+
+    fetchSpy.mockImplementation(answer);
+    await checkConfigRevisions();
+    expect(configChanges()).toEqual([{ type: 'config-change', config: { threshold: 10 } }]);
+  });
+
   it('asks the server nothing while no plugin listens', async () => {
     policyRefreshLands();
     const { checkConfigRevisions } = await import('@/lib/plugin-sandbox/config-events');

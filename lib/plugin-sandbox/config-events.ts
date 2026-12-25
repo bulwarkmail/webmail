@@ -28,19 +28,27 @@ let goneWatch: { known: () => string[]; onGone: (ids: string[]) => void; onStopp
 let subscribed = false;
 let checking: Promise<void> | null = null;
 
-/** The plugin's settings any user may read (as plugin.getConfig). */
-export async function readPublicConfig(pluginId: string): Promise<Record<string, unknown>> {
+/** The server's answer to a plugin's settings, or null when it gave none. */
+async function askPublicConfig(pluginId: string): Promise<Record<string, unknown> | null> {
   const res = await apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
-  if (!res.ok) return {};
-  return res.json();
+  return res.ok ? res.json() : null;
 }
 
-/** Push the plugin's current settings to every frame of it, when one listens. */
-export async function pushConfig(pluginId: string): Promise<void> {
-  if (!watched.has(pluginId)) return;
-  const config = await readPublicConfig(pluginId).catch(() => null);
-  if (!config) return;
+/** The plugin's settings any user may read (as plugin.getConfig). */
+export async function readPublicConfig(pluginId: string): Promise<Record<string, unknown>> {
+  return await askPublicConfig(pluginId) ?? {};
+}
+
+/**
+ * Push the plugin's current settings to every frame of it, when one listens.
+ * False when the server didn't give them: the frames keep what they have.
+ */
+export async function pushConfig(pluginId: string): Promise<boolean> {
+  if (!watched.has(pluginId)) return true;
+  const config = await askPublicConfig(pluginId).catch(() => null);
+  if (!config) return false;
   forEachInstance(pluginId, (instance) => instance.sendConfigChange(config));
+  return true;
 }
 
 async function fetchRevisions(known: string[]): Promise<{ plugins: Record<string, { config?: string }>; gone: string[]; stopped: string[] } | null> {
@@ -69,10 +77,16 @@ export function checkConfigRevisions(): Promise<void> {
     for (const [pluginId, seen] of watched) {
       const revision = typeof plugins[pluginId]?.config === 'string' ? plugins[pluginId].config as string : null;
       if (revision === seen) continue;
-      watched.set(pluginId, revision);
       // The first answer only sets the baseline: the plugin read its
       // settings when it started.
-      if (seen !== null && revision !== null) pushes.push(pushConfig(pluginId));
+      if (seen === null || revision === null) {
+        watched.set(pluginId, revision);
+        continue;
+      }
+      // Seen once the settings arrived, so a failed read is tried again at the next check.
+      pushes.push(pushConfig(pluginId).then((delivered) => {
+        if (delivered && watched.has(pluginId)) watched.set(pluginId, revision);
+      }));
     }
     await Promise.all(pushes);
     if (answer.gone.length) goneWatch?.onGone(answer.gone);
