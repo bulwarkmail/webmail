@@ -1045,11 +1045,20 @@ describe("anniversary dates (issue #224)", () => {
     });
   });
 
-  it("round-trips a day/month-only birthday", () => {
-    const exported = generateVCard([parseOne("BDAY:--0412")]);
-    expect(exported).toContain("BDAY:--0412");
-    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date)
-      .toEqual({ month: 4, day: 12 });
+  it.each([
+    ["BDAY:--0412", { month: 4, day: 12 }],
+    ["BDAY:--04", { month: 4 }],
+    ["BDAY:---12", { day: 12 }],
+  ])("round-trips a birthday without a year (%s)", (line, date) => {
+    const exported = generateVCard([parseOne(line)]);
+    expect(exported).toContain(`${line}\r\n`);
+    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date).toEqual(date);
+  });
+
+  it("leaves out a date with nothing in it", () => {
+    const card = parseOne("NOTE:x");
+    card.anniversaries = { a0: { kind: "birth", date: {} } };
+    expect(generateVCard([card])).not.toContain("BDAY");
   });
 });
 
