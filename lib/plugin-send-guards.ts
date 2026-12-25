@@ -147,6 +147,8 @@ export function downSendGuards(): DownSendGuard[] {
   if (pluginsOff) return [];
   const out: DownSendGuard[] = [];
   for (const plugin of plugins) {
+    // The server doesn't hand it out now: nobody here can turn it on again.
+    if (plugin.stoppedByServer) continue;
     const required = forced(plugin);
     if (!plugin.holdsSends && !(required && guardsSending(plugin))) continue;
     if (required) {

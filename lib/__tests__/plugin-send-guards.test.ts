@@ -292,4 +292,12 @@ describe("a user's signing plugin turned off because it kept failing", () => {
       expect(await send()).toBe('allowed');
     });
   });
+
+  it('holds nothing once the administrator turned it off for everyone, unlike one waiting for approval', async () => {
+    const held = { ...signer(), enabled: false, status: 'error' as const, holdsSends: true };
+    usePluginStore.setState({ plugins: [{ ...held, error: 'approval-pending' }] });
+    expect(await send()).toBe('vetoed');
+    usePluginStore.setState({ plugins: [{ ...held, error: 'admin-off', stoppedByServer: 'admin-off' }] });
+    expect(await send()).toBe('allowed');
+  });
 });
