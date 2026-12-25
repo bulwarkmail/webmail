@@ -74,6 +74,7 @@ import { preloadSealing, sealingNow, waitForSealing, type Pqc } from './sealing-
 import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
 import { base64ToBytes } from '@/lib/base64url';
+import { promisify, transactionDone, withDb } from '@/lib/idb';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
@@ -203,21 +204,6 @@ export interface AttemptsRecord {
   blockedUntil: number;
 }
 
-function promisify<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
 function openDb(): Promise<IDBDatabase> {
   const request = indexedDB.open(VAULT_DB, DB_VERSION);
   request.onupgradeneeded = () => {
@@ -228,17 +214,8 @@ function openDb(): Promise<IDBDatabase> {
   return promisify(request);
 }
 
-async function withDb<T>(run: (db: IDBDatabase) => Promise<T>): Promise<T> {
-  const db = await openDb();
-  try {
-    return await run(db);
-  } finally {
-    db.close();
-  }
-}
-
 async function readRecord<T>(id: string): Promise<T | null> {
-  return withDb(async (db) => (await promisify(db.transaction(RECORDS, 'readonly').objectStore(RECORDS).get(id)) as T | undefined) ?? null);
+  return withDb(openDb, async (db) => (await promisify(db.transaction(RECORDS, 'readonly').objectStore(RECORDS).get(id)) as T | undefined) ?? null);
 }
 
 /**
@@ -247,7 +224,7 @@ async function readRecord<T>(id: string): Promise<T | null> {
  * since its caller read it. True when written.
  */
 async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): Promise<boolean> {
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const tx = db.transaction(RECORDS, 'readwrite');
     const store = tx.objectStore(RECORDS);
     let written = false;
@@ -260,7 +237,7 @@ async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): 
         written = true;
       }
     };
-    await done(tx);
+    await transactionDone(tx);
     return written;
   });
 }
@@ -449,7 +426,7 @@ export async function createVault(pin: string): Promise<Uint8Array> {
     if (await readVault()) return false;
     // Rows an older build's sign-out left behind, sealed to a key that's gone.
     await clearXWingRows();
-    return withDb(async (db) => {
+    return withDb(openDb, async (db) => {
       const tx = db.transaction(RECORDS, 'readwrite');
       let added = false;
       // add, not put: a vault another window made meanwhile stays.
@@ -458,7 +435,7 @@ export async function createVault(pin: string): Promise<Uint8Array> {
         added = true;
       };
       request.onerror = (event) => event.preventDefault();
-      await done(tx).catch(() => undefined);
+      await transactionDone(tx).catch(() => undefined);
       return added;
     });
   });
@@ -499,10 +476,10 @@ export async function pinBlockedUntil(now = Date.now()): Promise<number> {
 }
 
 async function resetAttempts(): Promise<void> {
-  await withDb(async (db) => {
+  await withDb(openDb, async (db) => {
     const tx = db.transaction(RECORDS, 'readwrite');
     tx.objectStore(RECORDS).put({ id: ATTEMPTS_ID, failures: 0, blockedUntil: 0 } satisfies AttemptsRecord);
-    await done(tx);
+    await transactionDone(tx);
   });
 }
 
@@ -511,7 +488,7 @@ async function resetAttempts(): Promise<void> {
  * screens guessing at once each count. Throws while a wait is due.
  */
 async function countAttempt(now: number): Promise<void> {
-  const blockedUntil = await withDb(async (db) => {
+  const blockedUntil = await withDb(openDb, async (db) => {
     const tx = db.transaction(RECORDS, 'readwrite');
     const store = tx.objectStore(RECORDS);
     let blocked = 0;
@@ -525,7 +502,7 @@ async function countAttempt(now: number): Promise<void> {
       const failures = attempts.failures + 1;
       store.put({ id: ATTEMPTS_ID, failures, blockedUntil: now + waitAfter(failures) } satisfies AttemptsRecord);
     };
-    await done(tx);
+    await transactionDone(tx);
     return blocked;
   });
   if (blockedUntil) throw new PinBlockedError(blockedUntil);
@@ -998,7 +975,7 @@ async function inRows<T>(which: RowStore, mode: IDBTransactionMode, run: (store:
     const tx = db.transaction(name, mode);
     const request = run(tx.objectStore(name));
     const result = request ? promisify(request) : Promise.resolve(undefined);
-    await done(tx);
+    await transactionDone(tx);
     return await result;
   } finally {
     db.close();
@@ -1039,7 +1016,7 @@ async function addRow(which: RowStore, row: SealedRow, { keepEqual = false }: { 
         id = added.result as number;
       };
     }
-    await done(tx);
+    await transactionDone(tx);
     return id;
   } finally {
     db.close();

@@ -1,3 +1,5 @@
+import { promisify, withDb } from '@/lib/idb';
+
 /**
  * The per-account database keys, as the page sees them.
  *
@@ -51,13 +53,6 @@ export interface AccountRecord {
   leftover?: string;
 }
 
-function promisify<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
 function openDb(): Promise<IDBDatabase> {
   const request = indexedDB.open(DB_NAME, DB_VERSION);
   request.onupgradeneeded = () => {
@@ -66,15 +61,6 @@ function openDb(): Promise<IDBDatabase> {
     if (!db.objectStoreNames.contains(ACCOUNTS)) db.createObjectStore(ACCOUNTS, { keyPath: 'account' });
   };
   return promisify(request);
-}
-
-async function withDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
-  const db = await openDb();
-  try {
-    return await fn(db);
-  } finally {
-    db.close();
-  }
 }
 
 async function wrapKey(db: IDBDatabase): Promise<CryptoKey> {
@@ -105,14 +91,14 @@ export function newStoreFileName(): string {
 
 /** The file of every account with a key. Any other file in the pool can't be read by anyone. */
 export async function knownStoreFiles(): Promise<string[]> {
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const records = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).getAll()) as AccountRecord[];
     return records.map((record) => record.file);
   });
 }
 
 export async function getAccountRecord(account: string): Promise<AccountRecord | null> {
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const found = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).get(account)) as AccountRecord | undefined;
     return found ?? null;
   });
@@ -120,7 +106,7 @@ export async function getAccountRecord(account: string): Promise<AccountRecord |
 
 export async function listAccountRecords(onlyIfThere = false): Promise<AccountRecord[]> {
   if (onlyIfThere && !(await keyDatabaseExists())) return [];
-  return withDb((db) => promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).getAll()) as Promise<AccountRecord[]>);
+  return withDb(openDb, (db) => promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).getAll()) as Promise<AccountRecord[]>);
 }
 
 function sameLayers(names: readonly string[], layers: readonly WrapLayer[]): boolean {
@@ -137,7 +123,7 @@ function hasMore(from: readonly string[], to: readonly string[]): boolean {
  * and the key comes anyway since what's stored is no worse than it was. The caller says so.
  */
 export async function openAccountKey(account: string, layers: readonly WrapLayer[] = []): Promise<{ keyHex: string; record: AccountRecord; fresh: boolean; wrapFailed?: boolean }> {
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const wrapping = await wrapKey(db);
     const found = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).get(account)) as AccountRecord | undefined;
     if (found) {
@@ -191,7 +177,7 @@ export async function rewrapAccountKey(
   to: readonly WrapLayer[],
   options: { rekey?: boolean } = {},
 ): Promise<void> {
-  await withDb(async (db) => {
+  await withDb(openDb, async (db) => {
     const found = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).get(account)) as AccountRecord | undefined;
     if (!found) return;
     let data = found.wrapped;
@@ -223,7 +209,7 @@ export function newStoreKey(): { keyHex: string; file: string } {
 
 /** The account's data is whole under this key in this file now. One write, so a crash leaves one or the other. */
 export async function replaceAccountKey(account: string, keyHex: string, file: string, layers: readonly WrapLayer[] = []): Promise<void> {
-  await withDb(async (db) => {
+  await withDb(openDb, async (db) => {
     const wrapping = await wrapKey(db);
     const found = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).get(account)) as AccountRecord | undefined;
     if (!found) return;
@@ -240,7 +226,7 @@ export async function replaceAccountKey(account: string, keyHex: string, file: s
 
 /** The old file is gone. */
 export async function clearLeftover(account: string): Promise<void> {
-  await withDb(async (db) => {
+  await withDb(openDb, async (db) => {
     const found = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).get(account)) as AccountRecord | undefined;
     if (!found?.leftover) return;
     const { leftover: _gone, ...rest } = found;
@@ -250,7 +236,7 @@ export async function clearLeftover(account: string): Promise<void> {
 
 /** Forgets the account's key. The app can't read the database file after this. */
 export async function forgetAccountKey(account: string): Promise<void> {
-  await withDb((db) => promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).delete(account)).then(() => undefined));
+  await withDb(openDb, (db) => promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).delete(account)).then(() => undefined));
 }
 
 /**
@@ -277,19 +263,19 @@ const DEVICE_RECORD_PREFIX = 'device:';
 const DEVICE_RECORD_END = 'device;';
 
 export async function getDeviceRecord(account: string): Promise<DeviceRecord | null> {
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const found = await promisify(db.transaction(KEYS, 'readonly').objectStore(KEYS).get(DEVICE_RECORD_PREFIX + account)) as { record: DeviceRecord } | undefined;
     return found?.record ?? null;
   });
 }
 
 export async function putDeviceRecord(record: DeviceRecord): Promise<void> {
-  await withDb((db) => promisify(db.transaction(KEYS, 'readwrite').objectStore(KEYS).put({ id: DEVICE_RECORD_PREFIX + record.account, record })).then(() => undefined));
+  await withDb(openDb, (db) => promisify(db.transaction(KEYS, 'readwrite').objectStore(KEYS).put({ id: DEVICE_RECORD_PREFIX + record.account, record })).then(() => undefined));
 }
 
 export async function deleteDeviceRecord(account: string): Promise<void> {
   if (!(await keyDatabaseExists())) return;
-  await withDb((db) => promisify(db.transaction(KEYS, 'readwrite').objectStore(KEYS).delete(DEVICE_RECORD_PREFIX + account)).then(() => undefined));
+  await withDb(openDb, (db) => promisify(db.transaction(KEYS, 'readwrite').objectStore(KEYS).delete(DEVICE_RECORD_PREFIX + account)).then(() => undefined));
 }
 
 /** Opening the database makes it, so a browser that can say it isn't there doesn't open it. */
@@ -300,7 +286,7 @@ async function keyDatabaseExists(): Promise<boolean> {
 
 export async function listDeviceRecords(onlyIfThere = true): Promise<DeviceRecord[]> {
   if (onlyIfThere && !(await keyDatabaseExists())) return [];
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const range = IDBKeyRange.bound(DEVICE_RECORD_PREFIX, DEVICE_RECORD_END, false, true);
     const rows = await promisify(db.transaction(KEYS, 'readonly').objectStore(KEYS).getAll(range)) as Array<{ record: DeviceRecord }>;
     return rows.map((row) => row.record);

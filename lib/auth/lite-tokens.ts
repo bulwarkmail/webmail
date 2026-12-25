@@ -11,6 +11,7 @@ import {
   type StalwartLoginOutcome,
 } from '@/lib/auth/stalwart-login-request';
 import { browserStorage, readStoredJson } from '@/lib/stored-record';
+import { promisify, transactionDone } from '@/lib/idb';
 
 /**
  * Cookie-free sessions for the static Lite build.
@@ -289,25 +290,6 @@ function inKeyQueue<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-/** Resolves when a write is on disk; rejects when the transaction aborts (a quota error among others). */
-function transactionDone(tx: IDBTransaction): Promise<void> {
-  const done = new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error ?? new DOMException('The transaction was aborted', 'AbortError'));
-    tx.onerror = () => reject(tx.error ?? new DOMException('The transaction failed', 'UnknownError'));
-  });
-  // Whoever waits on a request of the transaction hears of the failure first.
-  done.catch(() => undefined);
-  return done;
-}
-
 async function withKeyDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
   let db: IDBDatabase;
   try {
@@ -316,7 +298,7 @@ async function withKeyDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
       if (!open.result.objectStoreNames.contains(KEY_STORE)) open.result.createObjectStore(KEY_STORE);
     };
     // Blocked by another tab: the open waits, within the step's time limit.
-    db = await requestResult(open);
+    db = await promisify(open);
   } catch (error) {
     throw new KeyDbUnavailableError(error);
   }
@@ -334,16 +316,16 @@ async function withKeyDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
 /** The sealing key, made on first use when `create`. Not extractable: script can use it here, but not copy it out. */
 function tokenKey(create: boolean): Promise<CryptoKey | null> {
   return withKeyDb(async (db) => {
-    const found = await requestResult(db.transaction(KEY_STORE, 'readonly').objectStore(KEY_STORE).get(TOKEN_KEY_ID)) as CryptoKey | undefined;
+    const found = await promisify(db.transaction(KEY_STORE, 'readonly').objectStore(KEY_STORE).get(TOKEN_KEY_ID)) as CryptoKey | undefined;
     if (found || !create) return found ?? null;
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const tx = db.transaction(KEY_STORE, 'readwrite');
     const done = transactionDone(tx);
     const store = tx.objectStore(KEY_STORE);
     // Another tab may have made one meanwhile: keep theirs.
-    const raced = await requestResult(store.get(TOKEN_KEY_ID)) as CryptoKey | undefined;
+    const raced = await promisify(store.get(TOKEN_KEY_ID)) as CryptoKey | undefined;
     if (raced) return raced;
-    await requestResult(store.put(key, TOKEN_KEY_ID));
+    await promisify(store.put(key, TOKEN_KEY_ID));
     // Only a key that is on disk may seal what a later page load has to open.
     await done;
     return key;

@@ -1,3 +1,5 @@
+import { promisify } from "@/lib/idb";
+
 /**
  * Where an import stopped, per file, so a cancelled, crashed or paused import
  * of a large file continues instead of importing every message again
@@ -84,16 +86,9 @@ export function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-export function done<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
 async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb();
-  return done(run(db.transaction(STORE, mode).objectStore(STORE)));
+  return promisify(run(db.transaction(STORE, mode).objectStore(STORE)));
 }
 
 /**
@@ -106,7 +101,7 @@ export async function readStoredJob<T>(scope: string): Promise<T | null> {
   if (!hasIdb()) return inMemory();
   try {
     const db = await openDb();
-    const found = (await done(db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).get(scope))) as { value: T } | undefined;
+    const found = (await promisify(db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).get(scope))) as { value: T } | undefined;
     return found?.value ?? null;
   } catch {
     return inMemory();
@@ -120,8 +115,8 @@ export async function writeStoredJob(scope: string, value: unknown): Promise<voi
   try {
     const db = await openDb();
     const store = db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE);
-    if (value === null) await done(store.delete(scope));
-    else await done(store.put({ key: scope, value }));
+    if (value === null) await promisify(store.delete(scope));
+    else await promisify(store.put({ key: scope, value }));
   } catch {
     /* kept in memory for this window */
   }
@@ -133,7 +128,7 @@ export async function clearStoredJobs(): Promise<void> {
   if (!hasIdb()) return;
   try {
     const db = await openDb();
-    await done(db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE).clear());
+    await promisify(db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE).clear());
   } catch {
     /* nothing stored */
   }
@@ -187,9 +182,9 @@ export async function clearCheckpointsFor(scope: string): Promise<void> {
     const db = await openDb();
     for (const name of [STORE, SEEN_STORE]) {
       const tx = db.transaction(name, "readwrite");
-      const keys = await done(tx.objectStore(name).index("scope").getAllKeys(scope));
+      const keys = await promisify(tx.objectStore(name).index("scope").getAllKeys(scope));
       const store = db.transaction(name, "readwrite").objectStore(name);
-      await Promise.all(keys.map((k) => done(store.delete(k))));
+      await Promise.all(keys.map((k) => promisify(store.delete(k))));
     }
   } catch {
     /* nothing stored */
