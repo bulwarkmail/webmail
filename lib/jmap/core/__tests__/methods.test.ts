@@ -4,6 +4,7 @@ import { call, invoke, sendBatch } from '../batch';
 import { answerFor, assertQuerySucceeded, assertSetSucceeded, expectResult, methodErrorMessage, methodErrorOf, methodResult, requireResult } from '../calls';
 import { isJmapSetError, jmapErrorType } from '../errors';
 import { changesOf, getObjects, setObjects } from '../methods';
+import { setVacationResponse } from '../identities';
 import type { JmapResponse } from '../protocol';
 import { createSieveScript, getSieveScripts } from '../sieve';
 import { emailSubmissionChanges, getEmailSubmissions } from '../submission';
@@ -200,6 +201,18 @@ describe('Sieve scripts', () => {
       return new Response(JSON.stringify({ blobId: 'b1' }));
     };
     await expect(createSieveScript(transport, 'filters', 'keep;')).resolves.toMatchObject({ id: 'new' });
+  });
+
+  it('reads the list again after the auto-reply was saved, which can make another script the active one', async () => {
+    let active = 'filters';
+    const { transport } = fakeTransport((calls) => calls.map(([method, , id]) => {
+      if (method === 'SieveScript/get') return [method, { list: ['filters', 'vacation'].map((name) => ({ id: name, name, blobId: name, isActive: name === active })) }, id];
+      active = 'vacation';
+      return [method, { updated: { singleton: null } }, id];
+    }));
+    await getSieveScripts(transport);
+    await setVacationResponse(transport, 'a1', { isEnabled: true }, { onError: 'throw', message: 'm' });
+    expect((await getSieveScripts(transport)).find((s) => s.isActive)?.name).toBe('vacation');
   });
 
   it('asks the server for the list a write goes by, also right after another read', async () => {

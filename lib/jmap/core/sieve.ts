@@ -4,6 +4,7 @@
  * the default; a shared or group account's scripts live in that account.
  */
 import { answerAt, expectResult, methodErrorOf, requireResult, resultOf, type GetResult } from './calls';
+import { invalidateSieveScriptsCache, sieveScriptsCache } from './sieve-script-cache';
 import type { JmapTransport } from './transport';
 import { SIEVE_CAPABILITY, usingCapabilities, type JmapResponse } from './protocol';
 
@@ -30,11 +31,6 @@ const SIEVE_SCRIPT_PROPERTIES = ["id", "name", "blobId", "isActive"] as const;
 
 const SIEVE_USING = usingCapabilities(SIEVE_CAPABILITY);
 const SIEVE_CACHE_TTL_MS = 3_000;
-const sieveScriptsCache = new WeakMap<JmapTransport, Map<string, { at: number; promise: Promise<SieveScript[]> }>>();
-
-function invalidateSieveScriptsCache(t: JmapTransport, accountId: string): void {
-  sieveScriptsCache.get(t)?.delete(accountId);
-}
 
 export function getSieveCapabilities(t: JmapTransport, accountId?: string): SieveCapabilities | null {
   const accountInfo = t.account(accountId || t.accountFor(SIEVE_CAPABILITY));
