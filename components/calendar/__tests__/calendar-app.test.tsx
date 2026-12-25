@@ -593,6 +593,17 @@ describe('CalendarApp dragging', () => {
     await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(1));
     expect(store.updateEvent.mock.calls[0][2]).toMatchObject({ start: '2026-10-14T10:00:00' });
     expect(store.updateEvent.mock.calls[0][3]).toBe(true);
+    expect(store.updateEvent.mock.calls[0][2].participants.a.participationStatus).toBe('needs-action');
+
+    // Undo puts the answers back with the time.
+    const moved = await waitFor(() => {
+      const found = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_moved');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    moved.action!.onClick();
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(2));
+    expect(store.updateEvent.mock.calls[1][2]).toMatchObject({ start: '2026-10-12T10:00:00', participants: event.participants });
   });
 
   it('tells an attendee that only their copy moves', async () => {
