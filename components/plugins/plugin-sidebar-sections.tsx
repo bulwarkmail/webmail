@@ -25,34 +25,18 @@ import { cn } from '@/lib/cn';
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 
 const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
 // The empty line starts where the rows' labels do: the row's 2px start
 // border, its padding, the chevron's slot, the 16px icon and the 8px gap.
 const EMPTY_INDENT = 2 + FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT + 16 + 8;
 
-function readCollapsed(pluginId: string): boolean {
-  try {
-    return localStorage.getItem(STORAGE_PREFIX + pluginId) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(pluginId: string, collapsed: boolean): void {
-  try {
-    if (collapsed) localStorage.setItem(STORAGE_PREFIX + pluginId, '1');
-    else localStorage.removeItem(STORAGE_PREFIX + pluginId);
-  } catch {
-    // Storage may be blocked; the section just opens expanded next time.
-  }
-}
-
 function useCollapsed(pluginId: string): [boolean, () => void] {
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(pluginId));
+  const [collapsed, setCollapsed] = useState(() => hasStoredFlag(STORAGE_PREFIX + pluginId));
   const toggle = () => {
     setCollapsed((prev) => {
-      writeCollapsed(pluginId, !prev);
+      storeFlag(STORAGE_PREFIX + pluginId, !prev);
       return !prev;
     });
   };

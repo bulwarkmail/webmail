@@ -39,3 +39,22 @@ export function readStoredRecord<T>(key: string, read: (value: unknown) => T | u
     return {};
   }
 }
+
+/** Whether a yes was kept under `key` with storeFlag, whatever it was written as. False when storage is blocked. */
+export function hasStoredFlag(key: string): boolean {
+  try {
+    return (browserStorage()?.getItem(key) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Keeps a yes under `key` in localStorage, or takes it out. Blocked storage forgets it with the page. */
+export function storeFlag(key: string, on: boolean): void {
+  try {
+    if (on) browserStorage()?.setItem(key, '1');
+    else browserStorage()?.removeItem(key);
+  } catch {
+    // Full or blocked.
+  }
+}

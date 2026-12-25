@@ -28,6 +28,7 @@ import {
   isPWAInstallPromptVisible,
   PWA_INSTALL_PROMPT_VISIBILITY_EVENT,
 } from "@/components/pwa-install-prompt";
+import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
 
 const DISMISSED_KEY_PREFIX = "bulwark.push.onboarding.dismissed.v1.";
 export const PUSH_NOTIFICATION_PROMPT_DELAY_MS = 1_000;
@@ -72,23 +73,6 @@ function isExcludedPath(pathname: string): boolean {
   return /(^|\/)settings(?:\/|$)/.test(pathname)
     || /(^|\/)setup(?:\/|$)/.test(pathname)
     || /(^|\/)login(?:\/|$)/.test(pathname);
-}
-
-function wasDismissed(accountId: string): boolean {
-  try {
-    return localStorage.getItem(dismissedKey(accountId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function dismissPermanently(accountId: string): void {
-  try {
-    localStorage.setItem(dismissedKey(accountId), "1");
-  } catch {
-    // Storage may be unavailable in hardened/private browser contexts. The
-    // prompt still closes for the current session.
-  }
 }
 
 export function PushNotificationPrompt() {
@@ -270,7 +254,7 @@ export function PushNotificationPrompt() {
       || isExcludedPath(pathname)
       || sessionDismissedAccountIds.has(accountId)
       || pwaPromptVisible
-      || wasDismissed(accountId)
+      || hasStoredFlag(dismissedKey(accountId))
       || !isWebPushSupported()
       || Notification.permission === "denied"
       || !relayBaseUrl
@@ -340,7 +324,7 @@ export function PushNotificationPrompt() {
 
   const handleDismissForever = () => {
     if (accountId) {
-      dismissPermanently(accountId);
+      storeFlag(dismissedKey(accountId), true);
       dismissForSession(accountId);
     }
     setShowPrompt(false);

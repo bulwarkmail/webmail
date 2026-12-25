@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { writeAppLockFile } from './state';
 import { deleteVault } from './vault';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 
 /** The session cookies are HttpOnly, so only the server can delete them, and it may be out of reach. */
 export const COOKIES_TO_CLEAR_KEY = 'bulwark-cookies-to-clear';
@@ -36,26 +37,9 @@ export async function forgetAppLockAtSignOut(): Promise<void> {
   await gone;
 }
 
-function mark(key: string, on: boolean): void {
-  try {
-    if (on) localStorage.setItem(key, '1');
-    else localStorage.removeItem(key);
-  } catch {
-    // Storage blocked: nothing was kept there either.
-  }
-}
-
-function marked(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-
 /** Before anything else in a forgotten PIN: from here on a leftover cookie mustn't sign anyone in. */
 export function markCookiesToClear(): void {
-  mark(COOKIES_TO_CLEAR_KEY, true);
+  storeFlag(COOKIES_TO_CLEAR_KEY, true);
 }
 
 /**
@@ -63,13 +47,13 @@ export function markCookiesToClear(): void {
  * false, a cookie may still be there, and nothing may adopt it (stores/auth/start-up.ts).
  */
 export async function clearPendingCookies(): Promise<boolean> {
-  if (!marked(COOKIES_TO_CLEAR_KEY)) return true;
+  if (!hasStoredFlag(COOKIES_TO_CLEAR_KEY)) return true;
   const asked = Promise.all(['/api/auth/session?all=true', '/api/auth/token?all=true'].map((path) => (
     apiFetch(path, { method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(COOKIE_CLEAR_MS) })
   ))).then((answers) => answers.every((answer) => answer.ok)).catch(() => false);
   // A server that hangs mustn't keep a start or a way out waiting.
   const cleared = await Promise.race([asked, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), COOKIE_CLEAR_MS))]);
-  if (cleared) mark(COOKIES_TO_CLEAR_KEY, false);
+  if (cleared) storeFlag(COOKIES_TO_CLEAR_KEY, false);
   return cleared;
 }
 
@@ -81,13 +65,13 @@ export async function clearPendingCookies(): Promise<boolean> {
  * may ignore that, and the settings text doesn't promise more than asking.
  */
 export function requireFreshLogin(): void {
-  mark(FRESH_LOGIN_KEY, true);
+  storeFlag(FRESH_LOGIN_KEY, true);
 }
 
 export function freshLoginRequired(): boolean {
-  return marked(FRESH_LOGIN_KEY);
+  return hasStoredFlag(FRESH_LOGIN_KEY);
 }
 
 export function freshLoginDone(): void {
-  mark(FRESH_LOGIN_KEY, false);
+  storeFlag(FRESH_LOGIN_KEY, false);
 }
