@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateSettings } from '../settings-migrations';
+import { useAccountStore } from '../account-store';
+import { useAuthStore } from '../auth-store';
+import { settleSettingsLoad, writeSettingsOwner } from '../settings-owner';
 import { useSettingsStore } from '../settings-store';
 import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '../contact-store';
 import type { ContactCard } from '@/lib/jmap/types';
@@ -138,6 +141,75 @@ describe('filing the list kept on the device', () => {
 
     expect(server.client.createContact).not.toHaveBeenCalled();
     expect(useSettingsStore.getState().trustedSenders).toEqual(['a@example.org']);
+  });
+});
+
+// Settings are one list per browser: with sync they are swapped for the
+// account's own after a switch, without it every account shares them.
+describe('filing the list with several accounts signed in', () => {
+  const signedIn = (activeAccountId: string, ...ids: string[]) =>
+    useAccountStore.setState({ activeAccountId, accounts: ids.map((id) => ({ id })) as never });
+  const loadBook = (server: ReturnType<typeof makeServer>) => useContactStore.getState().loadTrustedSendersBook(server.client as never);
+
+  beforeEach(() => {
+    writeSettingsOwner(null);
+    useSettingsStore.setState({ trustedSenders: ['both@example.org', 'mine@example.org'] });
+  });
+  afterEach(() => {
+    useAuthStore.setState({ client: null });
+    useAccountStore.setState({ activeAccountId: null, accounts: [] });
+    writeSettingsOwner(null);
+  });
+
+  it('waits for the settings of the account on screen, then files its list', async () => {
+    signedIn('sync-b', 'sync-a', 'sync-b');
+    writeSettingsOwner('sync-a');
+    const server = makeServer([card('c1', 'both@example.org')]);
+    useAuthStore.setState({ client: server.client as never });
+    await loadBook(server);
+    expect(server.client.createContact).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().trustedSenders).toEqual(['both@example.org', 'mine@example.org']);
+
+    writeSettingsOwner('sync-b');
+    useSettingsStore.setState({ trustedSenders: ['b@example.org'] });
+    settleSettingsLoad('sync-b', 'copy');
+    await vi.waitFor(() => expect(useSettingsStore.getState().trustedSenders).toEqual([]));
+    expect(addressesIn(server.cards())).toEqual(['b@example.org', 'both@example.org']);
+  });
+
+  it('leaves another account\'s settings alone, also when it was loaded before', async () => {
+    signedIn('seen-b', 'seen-a', 'seen-b');
+    settleSettingsLoad('seen-b', 'copy');
+    writeSettingsOwner('seen-a');
+    const server = makeServer();
+    await loadBook(server);
+    expect(server.client.createContact).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().trustedSenders).toHaveLength(2);
+  });
+
+  it('keeps a list that several accounts share on the device', async () => {
+    signedIn('off-b', 'off-a', 'off-b');
+    const server = makeServer([card('c1', 'both@example.org')]);
+    await loadBook(server);
+    expect(server.client.createContact).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().trustedSenders).toEqual(['both@example.org', 'mine@example.org']);
+
+    signedIn('off-b', 'off-b');
+    await loadBook(server);
+    expect(addressesIn(server.cards())).toEqual(['both@example.org', 'mine@example.org']);
+    expect(useSettingsStore.getState().trustedSenders).toEqual([]);
+  });
+
+  it('keeps a sender trusted from an open message of an account without address books', async () => {
+    signedIn('off-b', 'off-a', 'off-b');
+    useAuthStore.setState({ client: makeServer().client as never });
+    const other = makeServer([], { supportsContacts: () => false });
+    await useContactStore.getState().addToTrustedSendersBook(other.client as never, 'new@example.org');
+    expect(useSettingsStore.getState().trustedSenders).toContain('new@example.org');
+
+    writeSettingsOwner('off-b');
+    await expect(useContactStore.getState().addToTrustedSendersBook(other.client as never, 'late@example.org')).rejects.toThrow(/Switch to it/);
+    expect(useSettingsStore.getState().trustedSenders).not.toContain('late@example.org');
   });
 });
 

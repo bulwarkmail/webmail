@@ -9,6 +9,8 @@ import { generateUUID } from '@/lib/uuid';
 import { debug } from '@/lib/debug';
 import { calendarHooks, contactHooks, settingsHooks } from '@/lib/plugin-hooks';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
+import { useAccountStore } from './account-store';
+import { isSettingsLoadSettled, onSettingsLoadSettled, readSettingsOwner } from './settings-owner';
 import { useSettingsStore } from './settings-store';
 import { useIdentityStore } from './identity-store';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
@@ -320,6 +322,19 @@ let trustedSendersClient: object | null = null;
 function isOtherLogin(client: IJMAPClient): boolean {
   const active = getActiveClient();
   return active !== null && active !== client;
+}
+
+/**
+ * Whether the senders trusted on this device are those of the account on
+ * screen alone, so they may go into its address book. With settings sync the
+ * browser's settings are swapped for the account's own some time after a
+ * switch. Without it, all accounts signed in here share them.
+ */
+function deviceSendersAreOwn(): boolean {
+  const { activeAccountId, accounts } = useAccountStore.getState();
+  const owner = readSettingsOwner();
+  if (activeAccountId && isSettingsLoadSettled(activeAccountId)) return owner === activeAccountId;
+  return accounts.length <= 1 && (owner === null || owner === activeAccountId);
 }
 
 /** Lookups of another login's trusted senders book, shared while they run so the book is made once. */
@@ -1864,12 +1879,13 @@ export const useContactStore = create<ContactStore>()(
             // book now holds leaves the device's list (it syncs to the
             // other devices, which then have nothing left to file).
             if (useSettingsStore.getState().trustedSendersAddressBook) {
-              const merged = await mergeLocalTrustedSenders(client, bookId, contacts, emails, useSettingsStore.getState().trustedSenders);
+              const own = deviceSendersAreOwn();
+              const merged = await mergeLocalTrustedSenders(client, bookId, contacts, emails, own ? useSettingsStore.getState().trustedSenders : []);
               if (!current()) return;
               emails = merged.emails;
               const inBook = new Set(emails);
               const local = useSettingsStore.getState().trustedSenders;
-              const remaining = local.filter((address) => !inBook.has(address.toLowerCase().trim()));
+              const remaining = !own ? local : local.filter((address) => !inBook.has(address.toLowerCase().trim()));
               if (remaining.length !== local.length) useSettingsStore.setState({ trustedSenders: remaining });
             }
 
@@ -1897,7 +1913,12 @@ export const useContactStore = create<ContactStore>()(
           emails: { email: { address: emailAddress } },
         });
         if (isOtherLogin(client)) {
-          if (!client.supportsContacts?.()) throw new Error('The sender could not be added to the trusted senders: that account has no address book. Switch to it and trust the sender again.');
+          if (!client.supportsContacts?.()) {
+            // Settings that sync are the ones of the account on screen.
+            if (readSettingsOwner() !== null) throw new Error('The sender could not be added to the trusted senders: that account has no address book. Switch to it and trust the sender again.');
+            useSettingsStore.getState().addTrustedSender(emailAddress);
+            return;
+          }
           const book = await trustedBookOfOtherLogin(client);
           if (book.addresses.has(emailAddress)) return;
           // Taken before the request, so the same sender asked for meanwhile gets no second card.
@@ -2162,6 +2183,17 @@ export function forgetLoginContacts(localAccountId: string): void {
   });
 }
 
+// The book is often in before the account's settings are. The senders trusted
+// on the device wait for those, and go into the book now.
+onSettingsLoadSettled((accountId) => {
+  const { trustedSendersLoaded, trustedSendersBookUnavailable, loadTrustedSendersBook } = useContactStore.getState();
+  const { trustedSendersAddressBook, trustedSenders } = useSettingsStore.getState();
+  if (accountId !== useAccountStore.getState().activeAccountId || !trustedSendersLoaded || trustedSendersBookUnavailable) return;
+  // A whole domain has no card: it stays on the device.
+  if (!trustedSendersAddressBook || !trustedSenders.some((entry) => !entry.startsWith('@')) || !deviceSendersAreOwn()) return;
+  const client = getActiveClient();
+  if (client) void loadTrustedSendersBook(client);
+});
 
 registerAccountStore('contact', {
   snapshot: () => {
