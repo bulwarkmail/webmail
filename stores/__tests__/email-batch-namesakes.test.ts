@@ -124,6 +124,14 @@ describe('batch actions with a namesake in another account', () => {
     expect(rowB.keywords.$seen).toBe(true);
   });
 
+  it('marks a folder read without the messages of a folder with the same id elsewhere', async () => {
+    const inbox = (account: string) => twin(account, { mailboxIds: { inbox: true } });
+    Object.assign(clientA, { getAccountId: () => 'account-a', markMailboxAsRead: vi.fn().mockResolvedValue(1), getTagCounts: vi.fn().mockResolvedValue({}) });
+    useEmailStore.setState({ emails: [inbox('account-a'), inbox('account-b')], mailboxes: [mailbox({ role: 'inbox', accountId: 'account-a' })] });
+    await useEmailStore.getState().markMailboxAsRead(clientA, 'inbox');
+    expect(useEmailStore.getState().emails.map((e) => e.keywords.$seen)).toEqual([true, undefined]);
+  });
+
   it('copies the ticked account copy from its own account', async () => {
     const crossAccountMoveEmails = vi.fn().mockResolvedValue(undefined);
     useEmailStore.setState({ crossAccountMoveEmails });

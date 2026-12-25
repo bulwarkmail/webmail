@@ -20,7 +20,7 @@ import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/delete
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -133,6 +133,24 @@ async function settlePartialEmpty(empty: FolderEmpty, error: IncompleteDeleteErr
     const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
     patchBrowsedFolders(browsed, mb => mb.id === changed.id ? { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads } : mb, set, get);
   }
+}
+
+/**
+ * The list and the loaded conversations once folder `mailboxId` of `login`
+ * and `account` is read. Folder ids repeat across accounts, so a list of
+ * several accounts goes by the source of each row.
+ */
+function readFolderRows(state: EmailStore, mailboxId: string, mailbox: Mailbox | undefined, login: string | undefined, account: string): Partial<EmailStore> {
+  const sourceOf = listRowSource(state);
+  const isInFolder = (e: Email) => {
+    if (!(mailbox ? emailInMailbox(e, mailbox) : e.mailboxIds?.[mailboxId])) return false;
+    const source = sourceOf(e);
+    return source.login === login && source.account === account;
+  };
+  return {
+    ...withRowKeywords(state, isInFolder, setKeyword(KEYWORD_SEEN, true)),
+    threadEmailsCache: withCachedKeyword(state.threadEmailsCache, isInFolder, KEYWORD_SEEN, true),
+  };
 }
 
 export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setMailboxes' | 'setAccountMailboxes' | 'clearAccountMailboxes' | 'setViewingAccount' | 'selectAccountMailbox' | 'fetchAccountMailboxes' | 'selectMailbox' | 'fetchMailboxes' | 'applyMailboxDelta' | 'createMailbox' | 'renameMailbox' | 'deleteMailbox' | 'setMailboxSubscribed' | 'setMailboxRole' | 'reorderMailboxes' | 'moveMailbox' | 'moveMailboxes' | 'emptyMailbox' | 'markAllMailboxesAsRead' | 'markMailboxAsRead' | 'setQuota' | 'fetchQuota'> {
@@ -882,9 +900,12 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const viewing = get().viewingAccountId;
         const epoch = currentStoreEpoch();
         const isSameList = captureEmailListView(get);
+        const folderClient = resolveActionClient(get, client);
+        const login = viewing ?? useAuthStore.getState().activeAccountId ?? undefined;
+        const account = accountId ?? folderClient.getAccountId();
 
         const count = await markReadAskingPlugins(
-          resolveActionClient(get, client), { inMailbox: jmapMailboxId }, accountId,
+          folderClient, { inMailbox: jmapMailboxId }, accountId,
           (actionClient) => actionClient.markMailboxAsRead(jmapMailboxId, accountId),
         );
         if (count === null) return null;
@@ -893,12 +914,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
         // Update local state: mark all emails currently visible in this mailbox as read,
         // and zero-out the mailbox unread counter.
-        const isInFolder = (e: Email) => !!e.mailboxIds?.[mailboxId];
         set((state) => ({
-          ...(isSameList() ? {
-            ...withRowKeywords(state, isInFolder, setKeyword(KEYWORD_SEEN, true)),
-            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, isInFolder, KEYWORD_SEEN, true),
-          } : {}),
+          ...(isSameList() ? readFolderRows(state, mailboxId, mailbox, login, account) : {}),
           // In the folder list of the login the folder is from.
           ...patchViewedFolders(state, viewing, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
         }));
