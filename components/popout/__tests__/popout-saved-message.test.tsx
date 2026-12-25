@@ -90,7 +90,7 @@ beforeEach(() => {
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,
   });
   useEmailStore.setState({
-    mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-a' }, { id: 'shared-1', name: 'Team', role: null, accountId: 'acc-team' }] as never,
+    mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-a' }, { id: 'acc-team:shared-1', originalId: 'shared-1', name: 'Team', role: null, accountId: 'acc-team', isShared: true }] as never,
     fetchMailboxes: vi.fn(async () => {}) as never,
   });
 });
@@ -164,7 +164,7 @@ describe('a message from a file in its own window', () => {
   it('a folder of another account: imported there, and opened there', async () => {
     show();
     await settle();
-    await act(async () => viewer?.onMoveToMailbox?.('shared-1'));
+    await act(async () => viewer?.onMoveToMailbox?.('acc-team:shared-1'));
     await settle();
     expect(client.importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'shared-1': true }, { $seen: true, $imported: true }, 'acc-team');
     expect(onImported).toHaveBeenCalledWith({ emailId: 'new-id', ownerAccountId: 'acc-team' });

@@ -16,6 +16,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { announceMailChanged } from "@/lib/popout/channel";
 import { closePopoutWindow } from "@/lib/popout/window-role";
 import { buildForwardSubject, buildReplySubject } from "@/lib/subject-prefix";
+import { jmapIdOf } from "@/lib/unified-mailbox";
 import type { Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -138,7 +139,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
     try {
       // The file drop overlay's import: the message as it is, marked read.
       const raw = await client.fetchBlob(blobId, name, "message/rfc822");
-      const emailId = await client.importRawEmail(raw, { [mailbox.id]: true }, importKeywords(mailbox.role), mailbox.accountId);
+      const emailId = await client.importRawEmail(raw, { [jmapIdOf(mailbox)]: true }, importKeywords(mailbox.role), mailbox.accountId);
       toast.success(tDrop("import_done", { count: 1, folder }));
       announceMailChanged(login ?? null);
       const own = client.getAccountId?.();
