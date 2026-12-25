@@ -4,7 +4,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ComponentType, type HTMLAtt
 import { useTranslations } from "next-intl";
 import type { Email } from "@/lib/jmap/types";
 import { Button } from "@/components/ui/button";
-import { CalendarClock, CalendarX, FilePen, Image, Pencil } from "@/components/icons";
+import { CalendarClock, CalendarX, FilePen, Image, Pencil, ShieldAlert } from "@/components/icons";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { cn } from "@/lib/cn";
 
@@ -177,6 +177,20 @@ export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender, onTru
       ) : undefined}
     >
       {blockedByOrg ? tThirdParty('remote_content_blocked') : t('external_content_warning')}
+    </ReaderNotice>
+  );
+}
+
+/** The message's signature covers only some of its text, and the body shows that alone until `onShowAll`. */
+export function PartlySignedNotice({ onShowAll }: { onShowAll?: () => void }) {
+  const t = useTranslations('email_viewer');
+  return (
+    <ReaderNotice
+      icon={ShieldAlert}
+      testId="partly-signed-notice"
+      actions={onShowAll && <ReaderNoticeAction onClick={onShowAll}>{t('partly_signed_show_all')}</ReaderNoticeAction>}
+    >
+      {t('partly_signed')}
     </ReaderNotice>
   );
 }

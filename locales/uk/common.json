@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Пауза",
     "read_aloud_resume": "Продовжити",
     "read_aloud_stop": "Зупинити читання",
-    "reader_view": "Режим читання"
+    "reader_view": "Режим читання",
+    "partly_signed": "Частина цього повідомлення не захищена його підписом.",
+    "partly_signed_show_all": "Показати все"
   },
   "reader_actions": {
     "restore": "Відновити",

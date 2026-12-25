@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "暫停",
     "read_aloud_resume": "繼續",
     "read_aloud_stop": "停止朗讀",
-    "reader_view": "閱讀檢視"
+    "reader_view": "閱讀檢視",
+    "partly_signed": "這封郵件的一部分不在其簽章範圍內。",
+    "partly_signed_show_all": "全部顯示"
   },
   "reader_actions": {
     "restore": "復原",

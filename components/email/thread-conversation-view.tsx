@@ -893,7 +893,7 @@ export function ConversationEmailBody({
   // "Show mail as plain text" (Settings > Accessibility): the message's own
   // text/plain part, or a readable conversion of the HTML.
   const mailViewMode = useSettingsStore((state) => state.mailViewMode);
-  const { body, shown: emailContent } = useEmailBodyHtml({
+  const { body, shown: emailContent, partlySigned } = useEmailBodyHtml({
     email,
     cidUrls: cidBlobUrls,
     blockExternal: !allowExternal,
@@ -1053,6 +1053,24 @@ export function ConversationEmailBody({
          openDecodedPart, phishingMarked, setAttachmentsExpanded, setSaveToFilesTarget, shownAttachments, source, t,
          visibleAttachments, wopiStatus,
       })}
+      {partlySigned && (
+        <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm" data-testid="partly-signed-notice">
+          <span className="text-muted-foreground min-w-0 flex-1 basis-48">{t("email_viewer.partly_signed")}</span>
+          {partlySigned.showAll && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-auto min-h-9 py-1.5 text-start"
+              onClick={(e) => {
+                e.stopPropagation();
+                partlySigned.showAll?.();
+              }}
+            >
+              {t("email_viewer.partly_signed_show_all")}
+            </Button>
+          )}
+        </div>
+      )}
       {/* External content warning */}
       {hasBlockedContent && !bodyExternalAllowed && !pluginBody.blockExternal && emailContent.isHtml && (
         // The actions go under the text, and the second one under the

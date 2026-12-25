@@ -2398,7 +2398,9 @@
     "read_aloud_pause": "หยุดชั่วคราว",
     "read_aloud_resume": "อ่านต่อ",
     "read_aloud_stop": "หยุดอ่าน",
-    "reader_view": "มุมมองการอ่าน"
+    "reader_view": "มุมมองการอ่าน",
+    "partly_signed": "บางส่วนของข้อความนี้ไม่ได้รับการรับรองด้วยลายมือชื่อดิจิทัล",
+    "partly_signed_show_all": "แสดงทั้งหมด"
   },
   "reader_actions": {
     "restore": "กู้คืน",

@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pausar",
     "read_aloud_resume": "Reanudar",
     "read_aloud_stop": "Detener la lectura",
-    "reader_view": "Vista de lectura"
+    "reader_view": "Vista de lectura",
+    "partly_signed": "Una parte de este mensaje no está cubierta por su firma.",
+    "partly_signed_show_all": "Mostrar todo"
   },
   "reader_actions": {
     "restore": "Restaurar",

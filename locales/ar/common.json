@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "إيقاف مؤقت",
     "read_aloud_resume": "استئناف",
     "read_aloud_stop": "إيقاف القراءة",
-    "reader_view": "عرض القراءة"
+    "reader_view": "عرض القراءة",
+    "partly_signed": "جزء من هذه الرسالة لا يشمله توقيعها.",
+    "partly_signed_show_all": "عرض الكل"
   },
   "reader_actions": {
     "restore": "استعادة",

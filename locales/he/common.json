@@ -1054,7 +1054,9 @@
     "read_aloud_pause": "השהיה",
     "read_aloud_resume": "המשך",
     "read_aloud_stop": "עצירת ההקראה",
-    "reader_view": "תצוגת קריאה"
+    "reader_view": "תצוגת קריאה",
+    "partly_signed": "חלק מההודעה הזו אינו מכוסה בחתימה שלה.",
+    "partly_signed_show_all": "הצג הכול"
   },
   "reader_actions": {
     "restore": "שחזור",

@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pauzeren",
     "read_aloud_resume": "Hervatten",
     "read_aloud_stop": "Voorlezen stoppen",
-    "reader_view": "Leesweergave"
+    "reader_view": "Leesweergave",
+    "partly_signed": "Een deel van dit bericht valt niet onder de handtekening.",
+    "partly_signed_show_all": "Alles tonen"
   },
   "reader_actions": {
     "restore": "Terugzetten",

@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pauză",
     "read_aloud_resume": "Reluați",
     "read_aloud_stop": "Opriți citirea",
-    "reader_view": "Vizualizare pentru citire"
+    "reader_view": "Vizualizare pentru citire",
+    "partly_signed": "O parte din acest mesaj nu este acoperită de semnătura sa.",
+    "partly_signed_show_all": "Afișează tot"
   },
   "reader_actions": {
     "restore": "Restaurează",

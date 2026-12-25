@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Wstrzymaj",
     "read_aloud_resume": "Wznów",
     "read_aloud_stop": "Zakończ czytanie",
-    "reader_view": "Widok do czytania"
+    "reader_view": "Widok do czytania",
+    "partly_signed": "Część tej wiadomości nie jest objęta jej podpisem.",
+    "partly_signed_show_all": "Pokaż wszystko"
   },
   "reader_actions": {
     "restore": "Przywróć",

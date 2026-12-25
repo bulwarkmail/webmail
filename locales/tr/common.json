@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Duraklat",
     "read_aloud_resume": "Devam et",
     "read_aloud_stop": "Okumayı durdur",
-    "reader_view": "Okuma görünümü"
+    "reader_view": "Okuma görünümü",
+    "partly_signed": "Bu iletinin bir bölümü imzasının kapsamında değil.",
+    "partly_signed_show_all": "Tümünü göster"
   },
   "reader_actions": {
     "restore": "Geri yükle",

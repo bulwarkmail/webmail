@@ -4,7 +4,7 @@
 // attachment setting, the "No downloads" device policy, and remote content
 // that no sender's trust covers.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 const policy = vi.hoisted(() => ({ noDownloads: false, saved: [] as string[] }));
@@ -35,6 +35,7 @@ vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 const { ConversationEmailBody } = await import('../thread-conversation-view');
 const { useConversationExternalContent } = await import('../use-conversation-external-content');
 const { prepareConversationPrint } = await import('../print-conversation');
+const { getQuoteBodies } = await import('@/lib/email-composer-utils');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
@@ -167,6 +168,42 @@ describe('remote content set to Block', () => {
     const { result } = renderHook(() => useConversationExternalContent());
     act(() => result.current.allow('e1'));
     expect(result.current.isAllowedUntrusted(forwarded as never)).toBe(false);
+  });
+});
+
+describe('a message only partly covered by its signature', () => {
+  const p = (partId: string, type: string) => ({ partId, blobId: `b-${partId}`, size: 10, type });
+  const [plea, ok] = [p('1', 'text/plain'), p('2', 'text/plain')];
+  const partly = (id: string) => ({
+    ...forwarded, id, attachments: [], textBody: [plea, ok], htmlBody: [plea, ok],
+    bodyStructure: { type: 'multipart/mixed', subParts: [plea, { type: 'multipart/signed', subParts: [ok, p('3', 'application/pgp-signature')] }] },
+    bodyValues: { 1: { value: 'please bring the contract' }, 2: { value: 'OK. Anna' } },
+  });
+
+  it('shows the signed text, says so, and shows and quotes all of it on request until it is opened again', () => {
+    const message = partly('p1');
+    const { container, unmount } = render(<ConversationEmailBody email={message as never} allowExternal onAllowExternal={() => {}} />);
+    expect(container).toHaveTextContent('OK. Anna');
+    expect(container).not.toHaveTextContent('please bring the contract');
+    expect(getQuoteBodies(message as never).body).toBe('OK. Anna');
+    const notice = screen.getByTestId('partly-signed-notice');
+    expect(notice).toHaveTextContent('partly_signed');
+
+    fireEvent.click(within(notice).getByRole('button'));
+    expect(container.textContent).toMatch(/please bring the contract\s*OK\. Anna/);
+    expect(getQuoteBodies(message as never).body).toBe('please bring the contract\nOK. Anna');
+    // Still said, with nothing left to show.
+    expect(within(screen.getByTestId('partly-signed-notice')).queryByRole('button')).toBeNull();
+
+    unmount();
+    render(<ConversationEmailBody email={message as never} allowExternal onAllowExternal={() => {}} />);
+    expect(document.body).not.toHaveTextContent('please bring the contract');
+  });
+
+  it('says nothing where the signature covers all of it', () => {
+    const whole = { ...partly('p2'), bodyStructure: { type: 'multipart/signed', subParts: [{ type: 'multipart/mixed', subParts: [plea, ok] }, p('3', 'application/pgp-signature')] } };
+    render(<ConversationEmailBody email={whole as never} allowExternal onAllowExternal={() => {}} />);
+    expect(screen.queryByTestId('partly-signed-notice')).toBeNull();
   });
 });
 

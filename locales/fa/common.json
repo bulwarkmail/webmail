@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "توقف",
     "read_aloud_resume": "ادامه",
     "read_aloud_stop": "پایان خواندن",
-    "reader_view": "نمای مطالعه"
+    "reader_view": "نمای مطالعه",
+    "partly_signed": "بخشی از این پیام تحت پوشش امضای آن نیست.",
+    "partly_signed_show_all": "نمایش همه"
   },
   "reader_actions": {
     "restore": "بازیابی",

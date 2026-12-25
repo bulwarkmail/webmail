@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pause",
     "read_aloud_resume": "Hald fram",
     "read_aloud_stop": "Stopp opplesinga",
-    "reader_view": "Lesevisning"
+    "reader_view": "Lesevisning",
+    "partly_signed": "Ein del av denne meldinga er ikkje dekt av signaturen.",
+    "partly_signed_show_all": "Vis alt"
   },
   "reader_actions": {
     "restore": "Gjenopprett",

@@ -95,21 +95,30 @@ export interface PartsInBody {
   apart: EmailBodyPart[];
 }
 
+const isText = (part: EmailBodyPart) => ['html', 'text'].includes(bodyPartKind(part, 'text'));
+/** Text that isn't blank; one the server sent no value for may well be. */
+const hasText = (part: EmailBodyPart, values: BodyLists['bodyValues']) => isText(part) && values?.[part.partId]?.value?.trim() !== '';
+
+/** Whether the body leaves out text that its signature doesn't cover. */
+export function leavesTextOut(email: BodyLists): boolean {
+  return partsInBody(email).apart.some((part) => hasText(part, email.bodyValues));
+}
+
 /**
  * The body lists without the parts that must not run together with the rest.
  * Where a signature covers only some of the parts (a mailing list adds its
  * footer around a signed message, or a line above it), text outside it must
  * not look like signed text, nor the other way round: the body is then the
- * signed text. Without any, it is what no signature covers.
+ * signed text. Without any, it is what no signature covers. The reader says
+ * when text was left out, and `all` puts every part in, once the user asks.
  */
-export function partsInBody(email: BodyLists): PartsInBody {
+export function partsInBody(email: BodyLists, all = false): PartsInBody {
   const html = email.htmlBody ?? [];
   const text = email.textBody ?? [];
-  if (!hasSeveralBodyParts(email)) return { html, text, apart: [] };
+  if (all || !hasSeveralBodyParts(email)) return { html, text, apart: [] };
   const { count, signatureOf } = signedParts(email.bodyStructure);
   if (count === 0) return { html, text, apart: [] };
-  const isText = (part: EmailBodyPart) => ['html', 'text'].includes(bodyPartKind(part, 'text'));
-  const side = signatureOf.get([...html, ...text].find((part) => isText(part) && signatureOf.has(part.partId))?.partId ?? '');
+  const side = signatureOf.get([...html, ...text].find((part) => signatureOf.has(part.partId) && hasText(part, email.bodyValues))?.partId ?? '');
   const together = (part: EmailBodyPart) => signatureOf.get(part.partId) === side;
   return {
     html: html.filter(together),
@@ -130,9 +139,9 @@ export function cidsInHtmlParts(parts: readonly EmailBodyPart[], values: BodyLis
   return cids;
 }
 
-/** Whether the text the body shows is there and whole. An attached text file cut short doesn't count. */
+/** Whether the text the body shows, or can show on request, is there and whole. An attached text file cut short doesn't count. */
 export function bodyTextState(email: BodyLists): { truncated: boolean; missing: boolean; cutText: string | null } {
-  const { html, text } = partsInBody(email);
+  const { html, text } = partsInBody(email, true);
   const parts = [...html.map((part) => ({ part, kind: bodyPartKind(part, 'html') })), ...text.map((part) => ({ part, kind: bodyPartKind(part, 'text') }))]
     .filter(({ part, kind }) => !!part.partId && (kind === 'html' || kind === 'text'));
   const cut = parts.map(({ part }) => email.bodyValues?.[part.partId]).find((value) => value?.isTruncated);

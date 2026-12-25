@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "일시 중지",
     "read_aloud_resume": "다시 시작",
     "read_aloud_stop": "읽기 중지",
-    "reader_view": "읽기 보기"
+    "reader_view": "읽기 보기",
+    "partly_signed": "이 메시지의 일부는 서명에 포함되지 않습니다.",
+    "partly_signed_show_all": "모두 보기"
   },
   "reader_actions": {
     "restore": "복원",

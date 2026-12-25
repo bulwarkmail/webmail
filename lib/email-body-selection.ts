@@ -1,4 +1,5 @@
 import type { Email, EmailBodyPart } from '@/lib/jmap/types';
+import { allPartsShown } from '@/lib/all-parts-shown';
 import { normalizeCid } from '@/lib/attachment-visibility';
 import { bodyPartKind, cidsInHtmlParts, hasSeveralBodyParts, partsInBody, placedPictureCids } from '@/lib/body-parts';
 import { parseHtmlSafely, plainTextToSafeHtml } from '@/lib/email-text';
@@ -106,9 +107,9 @@ export function joinTexts(texts: string[]): string {
 
 const textsOf = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.kind === 'text' ? [piece.value] : []));
 
-function joinBody(email: BodySource): JoinedBody | null {
+function joinBody(email: BodySource, all: boolean): JoinedBody | null {
   const values = email.bodyValues ?? {};
-  const { html: htmlList, text: textList } = partsInBody(email);
+  const { html: htmlList, text: textList } = partsInBody(email, all);
   const inHtmlList = new Set(htmlList.map((part) => part.partId));
   const linked = cidsInHtmlParts([...htmlList, ...textList.filter((part) => part.type)], values);
   const pictureCid = placedPictureCids(email.attachments);
@@ -176,7 +177,9 @@ const joinedBodies = new WeakMap<object, { inputs: unknown[]; joined: JoinedBody
  * parts to show (RFC 8621 section 4.1.4), joined in order: HTML parts as they are,
  * plain text escaped with its line breaks, inline pictures at their place as
  * `cid:` references. Null for every other message, whose one part (or text
- * and HTML alternative) the callers read as it is.
+ * and HTML alternative) the callers read as it is. Of a message only partly
+ * covered by its signature it is the signed text, or all of it once the user
+ * asked for that (allPartsShown).
  *
  * The result is mail content like the parts themselves: it goes through the
  * sanitizer before it is shown.
@@ -185,11 +188,12 @@ export function joinedBody(email: BodySource): JoinedBody | null {
   const { bodyValues } = email;
   if (!bodyValues || !hasSeveralBodyParts(email)) return null;
   // The reader, its attachment list and the reply ask for the same body.
-  const inputs = [email.htmlBody, email.textBody, email.attachments, email.bodyStructure,
+  const all = allPartsShown(email);
+  const inputs = [all, email.htmlBody, email.textBody, email.attachments, email.bodyStructure,
     ...[...(email.htmlBody ?? []), ...(email.textBody ?? [])].map((part) => bodyValues[part.partId]?.value)];
   const known = joinedBodies.get(bodyValues);
   if (known && known.inputs.length === inputs.length && known.inputs.every((input, i) => input === inputs[i])) return known.joined;
-  const joined = joinBody(email);
+  const joined = joinBody(email, all);
   joinedBodies.set(bodyValues, { inputs, joined });
   return joined;
 }

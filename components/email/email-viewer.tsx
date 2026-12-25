@@ -58,7 +58,7 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore, useSourceRe
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
-import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
+import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
@@ -1046,7 +1046,7 @@ export function EmailViewer({
   // own, or a crypto plugin's, a winmail.dat's or an attached message's in
   // its place. HTML mail as plain text with the per-message switch or
   // Settings > Accessibility; its links off when reported as phishing.
-  const { body: decodedEmailContent, shown: effectiveEmailContent, readableText } = useEmailBodyHtml({
+  const { body: decodedEmailContent, shown: effectiveEmailContent, readableText, partlySigned } = useEmailBodyHtml({
     email,
     cidUrls: cidBlobUrls,
     blockExternal: shouldBlockExternal,
@@ -2094,12 +2094,15 @@ export function EmailViewer({
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
         {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || !allowExternalContent)) ||
+          (partlySigned && !isBodyLoading) ||
           hasCalendarInvitation ||
           (askForReadReceipt && shouldOfferReadReceipt) ||
           structuredCards.length > 0) && (
           <div className="border-b border-border bg-muted/30 isolate" data-notice-bar="" data-reader-notices="" data-plugin-list-avoid="">
             <div className="px-6 py-1.5">
               <div className="flex flex-col gap-3 isolate">
+                {partlySigned && !isBodyLoading && <PartlySignedNotice onShowAll={partlySigned.showAll} />}
+
                 {/* External Content Controls */}
                 {/* externalBlocked: gone once trust applies (e.g. the
                     policy finished loading after the first paint). */}

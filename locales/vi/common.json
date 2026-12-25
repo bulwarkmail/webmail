@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Tạm dừng",
     "read_aloud_resume": "Tiếp tục",
     "read_aloud_stop": "Dừng đọc",
-    "reader_view": "Chế độ đọc"
+    "reader_view": "Chế độ đọc",
+    "partly_signed": "Một phần của thư này không nằm trong phạm vi chữ ký.",
+    "partly_signed_show_all": "Hiện tất cả"
   },
   "reader_actions": {
     "restore": "Khôi phục",

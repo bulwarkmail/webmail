@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pauzēt",
     "read_aloud_resume": "Turpināt",
     "read_aloud_stop": "Beigt nolasīšanu",
-    "reader_view": "Lasīšanas skats"
+    "reader_view": "Lasīšanas skats",
+    "partly_signed": "Daļu no šī ziņojuma neaptver tā paraksts.",
+    "partly_signed_show_all": "Rādīt visu"
   },
   "reader_actions": {
     "restore": "Atjaunot",

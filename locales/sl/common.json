@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Premor",
     "read_aloud_resume": "Nadaljuj",
     "read_aloud_stop": "Ustavi branje",
-    "reader_view": "Bralni pogled"
+    "reader_view": "Bralni pogled",
+    "partly_signed": "Del tega sporočila ni zajet v njegovem podpisu.",
+    "partly_signed_show_all": "Pokaži vse"
   },
   "reader_actions": {
     "restore": "Obnovi",

@@ -7,6 +7,8 @@ import { escapeHtmlText } from "@/lib/html-escape";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { plainTextToSafeHtml } from "@/lib/email-text";
+import { useAllPartsShown } from "@/lib/all-parts-shown";
+import { leavesTextOut } from "@/lib/body-parts";
 import { getPlainTextBody, getRenderableHtmlBody, getShownText, joinedBody, joinTexts } from "@/lib/email-body-selection";
 import { rewriteCidReferences } from "@/lib/attachment-visibility";
 import { namesTag } from "@/lib/html-nesting";
@@ -71,13 +73,18 @@ const NO_DECODED: DecodedBodies = {};
  *
  * `body` is the decoded body, `shown` what goes on screen (plain view and
  * the phishing link block applied), `readableText` the body as plain text.
+ * `partlySigned`: the message's own body is shown, and its signature leaves
+ * out some of its text; `showAll` puts that in, until it is in.
  */
-export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockExternal = blockExternal, proxyBase, decoded = NO_DECODED, plainView, phishing }: EmailBodyHtmlInput) {
+export function useEmailBodyHtml({ email: message, cidUrls, blockExternal, decodedBlockExternal = blockExternal, proxyBase, decoded = NO_DECODED, plainView, phishing }: EmailBodyHtmlInput) {
   const t = useTranslations('email_viewer');
   const tPhishing = useTranslations('phishing_report');
   // "Always collapse quoted text" (Settings > Reading).
   const alwaysCollapseQuotes = useSettingsStore((state) => state.alwaysCollapseQuotes);
   const { pluginHtml, pluginText, tnefHtml, tnefText, embeddedHtml, embeddedText } = decoded;
+  const { all, showAll } = useAllPartsShown(message);
+  // Another object once all parts are shown: everything below is worked out again.
+  const email = useMemo(() => (message && all ? { ...message } : message), [message, all]);
 
   // The message's own body.
   const ownBody = useMemo<EmailBodyHtml>(() => {
@@ -211,5 +218,8 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
     return phishing ? { ...view, html: turnOffLinks(view.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : view;
   }, [plainView, body, ownBody, email, readableText, t, phishing, tPhishing, alwaysCollapseQuotes]);
 
-  return { body, shown, readableText };
+  const partlySigned = useMemo(() => (body === ownBody && !!email && leavesTextOut(email) ? { showAll: all ? undefined : showAll } : null),
+    [body, ownBody, email, all, showAll]);
+
+  return { body, shown, readableText, partlySigned };
 }

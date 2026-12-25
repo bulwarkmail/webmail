@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Anhalten",
     "read_aloud_resume": "Fortsetzen",
     "read_aloud_stop": "Vorlesen beenden",
-    "reader_view": "Leseansicht"
+    "reader_view": "Leseansicht",
+    "partly_signed": "Ein Teil dieser Nachricht ist nicht von der Signatur abgedeckt.",
+    "partly_signed_show_all": "Alles anzeigen"
   },
   "reader_actions": {
     "restore": "Wiederherstellen",

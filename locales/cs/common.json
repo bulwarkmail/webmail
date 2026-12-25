@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pozastavit",
     "read_aloud_resume": "Pokračovat",
     "read_aloud_stop": "Ukončit předčítání",
-    "reader_view": "Zobrazení pro čtení"
+    "reader_view": "Zobrazení pro čtení",
+    "partly_signed": "Část této zprávy není pokryta jejím podpisem.",
+    "partly_signed_show_all": "Zobrazit vše"
   },
   "reader_actions": {
     "restore": "Obnovit",

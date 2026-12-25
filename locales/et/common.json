@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Peata",
     "read_aloud_resume": "Jätka",
     "read_aloud_stop": "Lõpeta ettelugemine",
-    "reader_view": "Lugemisvaade"
+    "reader_view": "Lugemisvaade",
+    "partly_signed": "Osa sellest kirjast ei ole selle allkirjaga kaetud.",
+    "partly_signed_show_all": "Näita kõike"
   },
   "reader_actions": {
     "restore": "Taasta",

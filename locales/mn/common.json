@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Түр зогсоох",
     "read_aloud_resume": "Үргэлжлүүлэх",
     "read_aloud_stop": "Уншихыг зогсоох",
-    "reader_view": "Унших харагдац"
+    "reader_view": "Унших харагдац",
+    "partly_signed": "Энэ зурвасын зарим хэсэг гарын үсэгт нь хамрагдаагүй байна.",
+    "partly_signed_show_all": "Бүгдийг харуулах"
   },
   "reader_actions": {
     "restore": "Сэргээх",

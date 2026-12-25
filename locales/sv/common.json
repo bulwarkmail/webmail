@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pausa",
     "read_aloud_resume": "Fortsätt",
     "read_aloud_stop": "Sluta läsa",
-    "reader_view": "Läsarläge"
+    "reader_view": "Läsarläge",
+    "partly_signed": "En del av det här meddelandet omfattas inte av dess signatur.",
+    "partly_signed_show_all": "Visa allt"
   },
   "reader_actions": {
     "restore": "Återställ",

@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "一時停止",
     "read_aloud_resume": "再開",
     "read_aloud_stop": "読み上げを停止",
-    "reader_view": "リーダー表示"
+    "reader_view": "リーダー表示",
+    "partly_signed": "このメッセージの一部は署名の対象に含まれていません。",
+    "partly_signed_show_all": "すべて表示"
   },
   "reader_actions": {
     "restore": "元に戻す",

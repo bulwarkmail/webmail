@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "暂停",
     "read_aloud_resume": "继续",
     "read_aloud_stop": "停止朗读",
-    "reader_view": "阅读视图"
+    "reader_view": "阅读视图",
+    "partly_signed": "此邮件的一部分不在其签名范围内。",
+    "partly_signed_show_all": "全部显示"
   },
   "reader_actions": {
     "restore": "恢复",

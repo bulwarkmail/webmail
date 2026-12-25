@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Szünet",
     "read_aloud_resume": "Folytatás",
     "read_aloud_stop": "Felolvasás leállítása",
-    "reader_view": "Olvasó nézet"
+    "reader_view": "Olvasó nézet",
+    "partly_signed": "Az üzenet egy részére nem terjed ki az aláírása.",
+    "partly_signed_show_all": "Összes megjelenítése"
   },
   "reader_actions": {
     "restore": "Visszaállítás",

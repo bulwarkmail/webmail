@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Pause",
     "read_aloud_resume": "Fortsæt",
     "read_aloud_stop": "Stop oplæsning",
-    "reader_view": "Læsevisning"
+    "reader_view": "Læsevisning",
+    "partly_signed": "En del af denne besked er ikke dækket af dens signatur.",
+    "partly_signed_show_all": "Vis alt"
   },
   "reader_actions": {
     "restore": "Gendan",

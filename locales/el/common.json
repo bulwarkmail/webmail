@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Παύση",
     "read_aloud_resume": "Συνέχιση",
     "read_aloud_stop": "Διακοπή εκφώνησης",
-    "reader_view": "Προβολή ανάγνωσης"
+    "reader_view": "Προβολή ανάγνωσης",
+    "partly_signed": "Ένα μέρος αυτού του μηνύματος δεν καλύπτεται από την υπογραφή του.",
+    "partly_signed_show_all": "Εμφάνιση όλων"
   },
   "reader_actions": {
     "restore": "Επαναφορά",

@@ -1110,7 +1110,9 @@
     "read_aloud_pause": "Пауза",
     "read_aloud_resume": "Продолжить",
     "read_aloud_stop": "Остановить чтение",
-    "reader_view": "Режим чтения"
+    "reader_view": "Режим чтения",
+    "partly_signed": "Часть этого сообщения не защищена его подписью.",
+    "partly_signed_show_all": "Показать всё"
   },
   "reader_actions": {
     "restore": "Восстановить",
