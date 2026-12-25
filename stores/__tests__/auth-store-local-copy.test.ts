@@ -26,37 +26,21 @@ vi.mock('@/lib/offline/offline-mode', () => ({
 
 let connectGate: Promise<void> = Promise.resolve();
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     offlineOnly = false;
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer() { throw new Error('not used'); }
     static fromOfflineSession(serverUrl: string, username: string) {
       offline.order.push('local client');
-      const client = new JMAPClient(serverUrl, username, '');
+      const client = new this(serverUrl, username);
       client.offlineOnly = true;
       return client;
     }
     isOfflineOnly() { return this.offlineOnly; }
     async connect() { offline.order.push('connect'); await connectGate; }
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() {
-      return this.offlineOnly ? offline.localIdentities : [{ id: 'a', email: this.username, name: this.username, mayDelete: false }];
-    }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
+    async getIdentities() { return this.offlineOnly ? offline.localIdentities : super.getIdentities(); }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

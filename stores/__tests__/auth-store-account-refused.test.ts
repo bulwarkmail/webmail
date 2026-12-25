@@ -12,14 +12,10 @@ const IDS: Record<string, Array<{ id: string; email: string; name: string; mayDe
 };
 const refusedCallbacks = new Map<string, () => void>();
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     private refused = false;
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer() { throw new Error('not used'); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
     // The switch's session check is the first request after the deletion.
     async getIdentities() {
       if (REFUSED.has(this.username) && !this.refused) {
@@ -30,19 +26,8 @@ vi.mock('@/lib/jmap/client', () => {
     }
     isAccessRefused() { return this.refused; }
     onAccessRefused(callback: () => void) { refusedCallbacks.set(this.username, callback); }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 const navigation = vi.hoisted(() => ({ replaced: [] as string[] }));

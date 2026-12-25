@@ -2,15 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useCalendarStore } from '../calendar-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
-
-function cal(overrides: Partial<Calendar>): Calendar {
-  return {
-    id: 'c', name: 'Cal', color: null, sortOrder: 0, isSubscribed: true, isVisible: true,
-    isDefault: false, includeInAvailability: 'all', timeZone: null, shareWith: null,
-    myRights: null,
-    ...overrides,
-  } as unknown as Calendar;
-}
+import { makeCalendar } from './helpers/calendars';
 
 const names = () => useCalendarStore.getState().calendars.map((c) => c.name);
 
@@ -23,9 +15,9 @@ describe('calendar order', () => {
     const client = {
       getAllCalendarsWithFailures: vi.fn().mockResolvedValue({
         calendars: [
-          cal({ id: 'b', name: 'Default', sortOrder: 20 }),
-          cal({ id: 'n', name: 'Holidays', sortOrder: 30 }),
-          cal({ id: 'e', name: 'Work', sortOrder: 1 }),
+          makeCalendar({ id: 'b', name: 'Default', sortOrder: 20 }),
+          makeCalendar({ id: 'n', name: 'Holidays', sortOrder: 30 }),
+          makeCalendar({ id: 'e', name: 'Work', sortOrder: 1 }),
         ],
         failedAccountIds: [],
       }),
@@ -38,7 +30,7 @@ describe('calendar order', () => {
 
   it('updateCalendar re-sorts when a calendar is renamed', async () => {
     useCalendarStore.setState({
-      calendars: [cal({ id: 'a', name: 'Alpha' }), cal({ id: 'b', name: 'Beta' })],
+      calendars: [makeCalendar({ id: 'a', name: 'Alpha' }), makeCalendar({ id: 'b', name: 'Beta' })],
     });
     const client = { updateCalendar: vi.fn().mockResolvedValue(undefined) } as unknown as IJMAPClient;
 
@@ -50,9 +42,9 @@ describe('calendar order', () => {
   it('reorderCalendars writes only the sortOrders that change and re-sorts at once', async () => {
     useCalendarStore.setState({
       calendars: [
-        cal({ id: 'a', name: 'A', sortOrder: 1 }),
-        cal({ id: 'b', name: 'B', sortOrder: 2 }),
-        cal({ id: 'c', name: 'C', sortOrder: 3 }),
+        makeCalendar({ id: 'a', name: 'A', sortOrder: 1 }),
+        makeCalendar({ id: 'b', name: 'B', sortOrder: 2 }),
+        makeCalendar({ id: 'c', name: 'C', sortOrder: 3 }),
       ],
     });
     const updateCalendar = vi.fn().mockResolvedValue(undefined);
@@ -74,8 +66,8 @@ describe('calendar order', () => {
   it('reorderCalendars sends shared-account calendars their raw id and account', async () => {
     useCalendarStore.setState({
       calendars: [
-        cal({ id: 'x:a', originalId: 'a', name: 'A', sortOrder: 1, isShared: true, accountId: 'x' }),
-        cal({ id: 'x:b', originalId: 'b', name: 'B', sortOrder: 2, isShared: true, accountId: 'x' }),
+        makeCalendar({ id: 'x:a', originalId: 'a', name: 'A', sortOrder: 1, isShared: true, accountId: 'x' }),
+        makeCalendar({ id: 'x:b', originalId: 'b', name: 'B', sortOrder: 2, isShared: true, accountId: 'x' }),
       ],
     });
     const updateCalendar = vi.fn().mockResolvedValue(undefined);
@@ -91,9 +83,9 @@ describe('calendar order', () => {
   it('after a failed write, shows the order the server holds and rethrows', async () => {
     useCalendarStore.setState({
       calendars: [
-        cal({ id: 'a', name: 'A', sortOrder: 1 }),
-        cal({ id: 'b', name: 'B', sortOrder: 2 }),
-        cal({ id: 'c', name: 'C', sortOrder: 3 }),
+        makeCalendar({ id: 'a', name: 'A', sortOrder: 1 }),
+        makeCalendar({ id: 'b', name: 'B', sortOrder: 2 }),
+        makeCalendar({ id: 'c', name: 'C', sortOrder: 3 }),
       ],
     });
     const updateCalendar = vi.fn()
@@ -111,7 +103,7 @@ describe('calendar order', () => {
   });
 
   it('reorderCalendars does nothing when the order is unchanged', async () => {
-    useCalendarStore.setState({ calendars: [cal({ id: 'a', sortOrder: 1 }), cal({ id: 'b', sortOrder: 2 })] });
+    useCalendarStore.setState({ calendars: [makeCalendar({ id: 'a', sortOrder: 1 }), makeCalendar({ id: 'b', sortOrder: 2 })] });
     const updateCalendar = vi.fn();
 
     await useCalendarStore.getState().reorderCalendars({ updateCalendar } as unknown as IJMAPClient, ['a', 'b']);
@@ -124,12 +116,12 @@ describe('new calendars after a reorder', () => {
   it('createCalendar puts a new calendar after the reordered own calendars', async () => {
     useCalendarStore.setState({
       calendars: [
-        cal({ id: 'a', name: 'A', sortOrder: 1 }),
-        cal({ id: 'b', name: 'B', sortOrder: 2 }),
-        cal({ id: 's', name: 'Shared', sortOrder: 9, isShared: true, accountId: 'other' }),
+        makeCalendar({ id: 'a', name: 'A', sortOrder: 1 }),
+        makeCalendar({ id: 'b', name: 'B', sortOrder: 2 }),
+        makeCalendar({ id: 's', name: 'Shared', sortOrder: 9, isShared: true, accountId: 'other' }),
       ],
     });
-    const createCalendar = vi.fn(async (c: Partial<Calendar>) => cal({ ...c, id: 'n' }));
+    const createCalendar = vi.fn(async (c: Partial<Calendar>) => makeCalendar({ ...c, id: 'n' }));
     const client = { createCalendar } as unknown as IJMAPClient;
 
     await useCalendarStore.getState().createCalendar(client, { name: 'Aardvark' });
@@ -139,8 +131,8 @@ describe('new calendars after a reorder', () => {
   });
 
   it('createCalendar leaves sortOrder unset while nothing was reordered', async () => {
-    useCalendarStore.setState({ calendars: [cal({ id: 'a', name: 'A' })] });
-    const createCalendar = vi.fn(async (c: Partial<Calendar>) => cal({ ...c, id: 'n' }));
+    useCalendarStore.setState({ calendars: [makeCalendar({ id: 'a', name: 'A' })] });
+    const createCalendar = vi.fn(async (c: Partial<Calendar>) => makeCalendar({ ...c, id: 'n' }));
     const client = { createCalendar } as unknown as IJMAPClient;
 
     await useCalendarStore.getState().createCalendar(client, { name: 'B' });

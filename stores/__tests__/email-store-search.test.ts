@@ -8,27 +8,13 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { SEARCH_SCOPE_ALL_FOLDERS } from '@/lib/search-scope-folders';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { resolveUnstampedEmailAccountId } from '@/stores/email/routing';
-import { clearAllHooks } from '@/lib/plugin-hooks';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient, SearchEmailsResult } from '@/lib/jmap/client-interface';
 import type { SearchSnippetResult } from '@/lib/search-snippet';
+import { freshStores } from './helpers/fresh-stores';
+import { makeMailbox } from './helpers/mail-rows';
 
 // Quick and advanced search in the email store: scope, accounts, races and results.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('search accounts', () => {
   beforeAll(freshStores);
@@ -106,27 +92,32 @@ describe('search accounts', () => {
     return client;
   }
 
+  /** Signs in a login whose own Inbox is open, with `mailboxes` in its folder list. */
+  function signIn(mailboxes: Mailbox[]) {
+    const client = makeClient();
+    useAuthStore.setState({
+      activeAccountId: 'login',
+      getClientForAccount: ((id: string) => (id === 'login' ? client : undefined)) as never,
+      getAllConnectedClients: (() => new Map([['login', client]])) as never,
+    } as never);
+    useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState());
+    useSettingsStore.setState({
+      emailsPerPage: 50, messageListOrder: [], messageListOrderScope: 'inbox', emailKeywords: [],
+    } as never);
+    useEmailStore.setState({
+      ...useEmailStore.getInitialState(),
+      selectedMailbox: ownInbox.id,
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+      mailboxes,
+    });
+    return client;
+  }
+
   describe('"All folders" search across the own and group accounts (#1082)', () => {
     let client: ReturnType<typeof makeClient>;
 
     beforeEach(() => {
-      client = makeClient();
-      useAuthStore.setState({
-        activeAccountId: 'login',
-        getClientForAccount: ((id: string) => (id === 'login' ? client : undefined)) as never,
-        getAllConnectedClients: (() => new Map([['login', client]])) as never,
-      } as never);
-      useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState());
-      useSettingsStore.setState({
-        emailsPerPage: 50, messageListOrder: [], messageListOrderScope: 'inbox', emailKeywords: [],
-      } as never);
-      useEmailStore.setState({
-        ...useEmailStore.getInitialState(),
-        selectedMailbox: ownInbox.id,
-        searchMailboxId: '',
-        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        mailboxes: [ownInbox, ownSent, groupInbox],
-      });
+      client = signIn([ownInbox, ownSent, groupInbox]);
     });
 
     it('finds mail that exists only in the group account', async () => {
@@ -255,22 +246,7 @@ describe('search accounts', () => {
     ]);
 
     beforeEach(() => {
-      client = makeClient();
-      useAuthStore.setState({
-        activeAccountId: 'login',
-        getClientForAccount: ((id: string) => (id === 'login' ? client : undefined)) as never,
-        getAllConnectedClients: (() => new Map([['login', client]])) as never,
-      } as never);
-      useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState());
-      useSettingsStore.setState({
-        emailsPerPage: 50, messageListOrder: [], messageListOrderScope: 'inbox', emailKeywords: [],
-      } as never);
-      useEmailStore.setState({
-        ...useEmailStore.getInitialState(),
-        selectedMailbox: ownInbox.id,
-        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        mailboxes: [ownInbox, ownTrash, ownJunk, groupInbox, groupTrash],
-      });
+      client = signIn([ownInbox, ownTrash, ownJunk, groupInbox, groupTrash]);
     });
 
     it('defaults to leaving every account\'s Spam and Trash out', async () => {
@@ -685,21 +661,6 @@ describe('search race', () => {
   // string in one go and you get the (correct) empty result, which reads as "the
   // same search works sometimes and not others".
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    } as Mailbox;
-  }
-
   function makeEmail(id: string): Email {
     return { id, subject: id, receivedAt: '2026-01-01T00:00:00Z', mailboxIds: { inbox: true } } as unknown as Email;
   }
@@ -859,21 +820,6 @@ describe('search scope', () => {
   // open folder every time the panel was reopened. The scope now lives in its own
   // `searchMailboxId` ("" = all folders), independent of the mail list.
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    } as Mailbox;
-  }
-
   function makeClient() {
     return makeClientDouble({
       searchEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
@@ -885,38 +831,43 @@ describe('search scope', () => {
     }) as unknown as IJMAPClient;
   }
 
+  /** Signs in a login with an own Inbox and Sent Items and a shared Inbox; `selectedMailbox` is open. */
+  function signIn(selectedMailbox: string, searchMailboxId: string): IJMAPClient {
+    const client = makeClient();
+    useAuthStore.setState({
+      activeAccountId: 'account-a',
+      getClientForAccount: (id: string) => (id === 'account-a' ? client : undefined) as never,
+    } as never);
+    useSettingsStore.setState({ emailsPerPage: 50 } as never);
+    useEmailStore.setState({
+      isUnifiedView: false,
+      unifiedRole: null,
+      crossView: null,
+      viewingAccountId: null,
+      selectedKeyword: null,
+      selectedMailbox,
+      searchMailboxId,
+      searchScopeFollowsFolder: false,
+      searchQuery: '',
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS },
+      searchAbortController: null,
+      emails: [],
+      mailboxes: [
+        makeMailbox({ id: 'inbox', role: 'inbox' }),
+        makeMailbox({ id: 'sent', name: 'Sent Items', role: 'sent' }),
+        makeMailbox({ id: 'owner-x:x-inbox', originalId: 'x-inbox', name: 'Shared Inbox', role: 'inbox', isShared: true, accountId: 'owner-x' }),
+      ],
+      accountMailboxes: {},
+    });
+    return client;
+  }
+
   describe('search folder scope (#788)', () => {
     let client: IJMAPClient;
 
     beforeEach(() => {
-      client = makeClient();
-
-      useAuthStore.setState({
-        activeAccountId: 'account-a',
-        getClientForAccount: (id: string) => (id === 'account-a' ? client : undefined) as never,
-      } as never);
-
-      useSettingsStore.setState({ emailsPerPage: 50 } as never);
-
       // The user is looking at Sent Items, the case from the bug report.
-      useEmailStore.setState({
-        isUnifiedView: false,
-        unifiedRole: null,
-        crossView: null,
-        viewingAccountId: null,
-        selectedMailbox: 'sent',
-        searchMailboxId: '',
-        searchQuery: '',
-        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        searchAbortController: null,
-        emails: [],
-        mailboxes: [
-          makeMailbox({ id: 'inbox', role: 'inbox' }),
-          makeMailbox({ id: 'sent', name: 'Sent Items', role: 'sent' }),
-          makeMailbox({ id: 'owner-x:x-inbox', originalId: 'x-inbox', name: 'Shared Inbox', role: 'inbox', isShared: true, accountId: 'owner-x' }),
-        ],
-        accountMailboxes: {},
-      });
+      client = signIn('sent', '');
     });
 
     it('honours an explicitly chosen folder that differs from the open one', async () => {
@@ -1004,32 +955,8 @@ describe('search scope', () => {
     let client: IJMAPClient;
 
     beforeEach(() => {
-      client = makeClient();
-      useAuthStore.setState({
-        activeAccountId: 'account-a',
-        getClientForAccount: (id: string) => (id === 'account-a' ? client : undefined) as never,
-      } as never);
-      useSettingsStore.setState({ emailsPerPage: 50, searchDefaultScope: 'folder' } as never);
-      useEmailStore.setState({
-        isUnifiedView: false,
-        unifiedRole: null,
-        crossView: null,
-        viewingAccountId: null,
-        selectedKeyword: null,
-        selectedMailbox: 'inbox',
-        searchMailboxId: 'inbox',
-        searchScopeFollowsFolder: false,
-        searchQuery: '',
-        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        searchAbortController: null,
-        emails: [],
-        mailboxes: [
-          makeMailbox({ id: 'inbox', role: 'inbox' }),
-          makeMailbox({ id: 'sent', name: 'Sent Items', role: 'sent' }),
-          makeMailbox({ id: 'owner-x:x-inbox', originalId: 'x-inbox', name: 'Shared Inbox', role: 'inbox', isShared: true, accountId: 'owner-x' }),
-        ],
-        accountMailboxes: {},
-      });
+      useSettingsStore.setState({ searchDefaultScope: 'folder' } as never);
+      client = signIn('inbox', 'inbox');
     });
 
     afterEach(() => {
@@ -1113,38 +1040,11 @@ describe('search scope', () => {
     let client: IJMAPClient;
 
     beforeEach(() => {
-      client = makeClient();
-      useAuthStore.setState({
-        activeAccountId: 'account-a',
-        getClientForAccount: (id: string) => (id === 'account-a' ? client : undefined) as never,
-      } as never);
-      useSettingsStore.setState({ emailsPerPage: 50 } as never);
-      useEmailStore.setState({
-        isUnifiedView: false,
-        unifiedRole: null,
-        crossView: null,
-        viewingAccountId: null,
-        selectedKeyword: null,
-        selectedMailbox: 'sent',
-        searchMailboxId: '',
-        searchScopeFollowsFolder: false,
-        searchQuery: '',
-        searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        searchAbortController: null,
-        emails: [],
-        mailboxes: [
-          makeMailbox({ id: 'inbox', role: 'inbox' }),
-          makeMailbox({ id: 'sent', name: 'Sent Items', role: 'sent' }),
-          makeMailbox({ id: 'owner-x:x-inbox', originalId: 'x-inbox', name: 'Shared Inbox', role: 'inbox', isShared: true, accountId: 'owner-x' }),
-        ],
-        accountMailboxes: {},
-      });
+      client = signIn('sent', '');
     });
 
-    // What a click on a folder's unread count used to do with the store. The
-    // count is plain text now (usability test 2026-11-04, mail-8); the store
-    // keeps the folder-following scope.
-    async function clickUnreadBadge(mailboxId: string) {
+    // What the Unread quick filter does with the store (quick-filter-bar.tsx).
+    async function openWithUnreadFilter(mailboxId: string) {
       const store = useEmailStore.getState();
       store.selectMailbox(mailboxId);
       store.clearSearchFilters();
@@ -1156,7 +1056,7 @@ describe('search scope', () => {
     const searchCalls = () => (client.advancedSearchEmails as ReturnType<typeof vi.fn>).mock.calls;
 
     it('lists the unread mail of that folder, not of every folder and account', async () => {
-      await clickUnreadBadge('inbox');
+      await openWithUnreadFilter('inbox');
 
       expect(searchCalls()).toHaveLength(1);
       const [filter, accountId] = searchCalls()[0];
@@ -1168,7 +1068,7 @@ describe('search scope', () => {
     });
 
     it('moves to the next folder the user opens instead of listing the old one there', async () => {
-      await clickUnreadBadge('inbox');
+      await openWithUnreadFilter('inbox');
       useEmailStore.getState().selectMailbox('sent');
 
       expect(useEmailStore.getState().searchMailboxId).toBe('sent');
@@ -1180,7 +1080,7 @@ describe('search scope', () => {
     });
 
     it('stops following once the user picks a scope', async () => {
-      await clickUnreadBadge('inbox');
+      await openWithUnreadFilter('inbox');
       useEmailStore.getState().setSearchMailboxId('owner-x:x-inbox');
       useEmailStore.getState().selectMailbox('sent');
 
@@ -1190,7 +1090,7 @@ describe('search scope', () => {
     // mail-8: the scope stayed on Inbox and a later search for mail in
     // Archive found nothing.
     it('drops the following scope when a new search is typed', async () => {
-      await clickUnreadBadge('inbox');
+      await openWithUnreadFilter('inbox');
       useEmailStore.getState().setSearchQuery('O');
       useEmailStore.getState().setSearchQuery('Old conversation');
 
@@ -1206,7 +1106,7 @@ describe('search scope', () => {
     });
 
     it('stops following once the filters are cleared', async () => {
-      await clickUnreadBadge('inbox');
+      await openWithUnreadFilter('inbox');
       useEmailStore.getState().clearSearchFilters();
       useEmailStore.getState().selectMailbox('sent');
 
@@ -1227,18 +1127,12 @@ describe('search snippets', () => {
     receivedAt: '2026-10-01T00:00:00Z', from: [], to: [], preview: '', size: 1, hasAttachment: false,
   } as Email);
 
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    const promise = new Promise<T>((r) => { resolve = r; });
-    return { promise, resolve };
-  }
-
   describe('interactive search with deferred snippets', () => {
     let client: IJMAPClient;
-    let snippets: ReturnType<typeof deferred<SearchSnippetResult[] | undefined>>;
+    let snippets: PromiseWithResolvers<SearchSnippetResult[] | undefined>;
 
     beforeEach(() => {
-      snippets = deferred();
+      snippets = Promise.withResolvers();
       client = {
         searchEmails: vi.fn(async () => ({ emails: [hit('e1'), hit('e2')], hasMore: false, total: 2, snippets: snippets.promise })),
         advancedSearchEmails: vi.fn(),

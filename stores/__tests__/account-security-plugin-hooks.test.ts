@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/stalwart/jmap-passthrough', () => ({
+vi.mock('@/lib/stalwart/jmap-passthrough', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stalwart/jmap-passthrough')>()),
   stalwartJmap: vi.fn(),
-  requireResult: <T,>(responses: Array<[string, unknown, string]>, method: string): T => {
-    const match = responses.find(r => r[0] === method);
-    if (!match) throw new Error(`Missing ${method}`);
-    return match[1] as T;
-  },
 }));
 
 vi.mock('@/stores/auth-store', () => ({

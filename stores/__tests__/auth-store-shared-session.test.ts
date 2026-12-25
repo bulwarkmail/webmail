@@ -10,46 +10,26 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 const made: Array<{ header: string; refresh?: () => Promise<string | null> }> = [];
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    authHeader = '';
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    authHeader = `Basic ${this.password}`;
     onTokenRefresh?: () => Promise<string | null>;
-    constructor(public serverUrl: string, public username: string, public password: string) {
-      this.authHeader = `Basic ${password}`;
-    }
     static withBearer(serverUrl: string, token: string, username: string, refresh?: () => Promise<string | null>) {
-      const client = new JMAPClient(serverUrl, username, '');
-      client.authHeader = `Bearer ${token}`;
-      client.onTokenRefresh = refresh;
-      made.push({ header: client.authHeader, refresh });
-      return client;
+      return this.withSharedAuth(serverUrl, username, `Bearer ${token}`, refresh);
     }
     static withSharedAuth(serverUrl: string, username: string, header: string, refresh?: () => Promise<string | null>) {
-      const client = new JMAPClient(serverUrl, username, '');
+      const client = new this(serverUrl, username);
       client.authHeader = header;
       client.onTokenRefresh = refresh;
       made.push({ header, refresh });
       return client;
     }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'i', email: this.username, name: this.username, mayDelete: false }]; }
     getAuthHeader() { return this.authHeader; }
     updateAccessToken(token: string) { this.authHeader = `Bearer ${token}`; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
     isOfflineOnly() { return false; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -70,6 +50,14 @@ let fetched: Array<{ url: string; method?: string }>;
 let tokenAnswers: Response[];
 let main: PopoutChannel | null;
 let requests: Array<{ accountId?: string; rejectedFingerprint?: string }>;
+
+/** Web locks this window always gets at once. */
+function grantedLocks() {
+  const locks = { request: vi.fn((_name: string, _options: object, callback: (lock: unknown) => Promise<unknown>) => callback({})) };
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+  return locks;
+}
+const clearLocks = () => Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
 
 function startMainWindow(answer: (request: { accountId?: string; rejectedFingerprint?: string }) => { activeAccountId: string; sessions: unknown[] } | null) {
   main = openPopoutChannel((message) => {
@@ -229,12 +217,11 @@ describe('a token the server refused in a pop-out', () => {
     const refresh = await started();
     main?.close();
     main = null;
-    const locks = { request: vi.fn((_name: string, _options: object, callback: (lock: unknown) => Promise<unknown>) => callback({})) };
-    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+    const locks = grantedLocks();
     try {
       await expect(noMainWindowAnswers(refresh())).resolves.toBe('cookie-token');
     } finally {
-      Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
+      clearLocks();
     }
     expect(locks.request.mock.calls[0][0]).toBe('bulwark-token-refresh:0');
     expect(tokenCalls()).toHaveLength(1);
@@ -266,14 +253,8 @@ describe('a token the server refused in a pop-out', () => {
 
 describe('renewals in a main window', () => {
   it('take the same lock, so a main window and a pop-out never race', async () => {
-    window.history.replaceState(null, '', '/mail');
-    const locks = { request: vi.fn((_name: string, _options: object, callback: (lock: unknown) => Promise<unknown>) => callback({})) };
-    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
-    try {
-      await useAuthStore.getState().refreshAccessToken({ accountId: 'alice', allowCached: true });
-    } finally {
-      Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
-    }
+    const locks = grantedLocks();
+    await useAuthStore.getState().refreshAccessToken({ accountId: 'alice', allowCached: true });
     expect(locks.request.mock.calls.map((call) => call[0])).toContain('bulwark-token-refresh:0');
   });
 
@@ -288,7 +269,6 @@ describe('renewals in a main window', () => {
     Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
     return { release: () => release() };
   }
-  const clearLocks = () => Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/mail');
@@ -296,8 +276,7 @@ describe('renewals in a main window', () => {
   afterEach(clearLocks);
 
   it('force a renewal when nobody else was at it', async () => {
-    const locks = { request: vi.fn((_name: string, _options: object, callback: (lock: unknown) => Promise<unknown>) => callback({})) };
-    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+    grantedLocks();
     await useAuthStore.getState().refreshAccessToken({ accountId: 'alice' });
     expect(tokenCalls()[0].url).toContain('force=true');
   });

@@ -5,27 +5,12 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // leaves no connected client behind under an account that doesn't exist.
 const disconnected = vi.hoisted(() => [] as string[]);
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string) {}
-    static withBearer(serverUrl: string, token: string) { return new JMAPClient(serverUrl, token); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: `id-${this.username}`, email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
+vi.mock('@/lib/jmap/client', async () => {
+  const { TokenLoginClient } = await import('./helpers/login-client');
+  class Client extends TokenLoginClient {
     disconnect() { disconnected.push(this.username); }
-    getAccountId() { return `acct-${this.username}`; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -60,12 +45,7 @@ beforeEach(() => {
 });
 
 it('holds no client for a sign-in the account limit turns away', async () => {
-  for (let i = 0; i < getMaxAccounts(); i++) {
-    useAccountStore.getState().addAccount({
-      label: `u${i}`, serverUrl: SERVER, username: `u${i}@example.com`, authMode: 'basic', rememberMe: true,
-      displayName: `u${i}`, email: `u${i}@example.com`, lastLoginAt: 1, isConnected: false, hasError: false, isDefault: i === 0,
-    });
-  }
+  fillAccountList();
   const extra = 'extra@example.com';
 
   // OAuth learns the account only once connected, so the limit turns it away there.

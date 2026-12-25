@@ -11,34 +11,35 @@ import { SERVER_RULES_BEGIN } from '@/lib/sieve/server-rules';
 import { clearAllHooks, vacationHooks } from '@/lib/plugin-hooks';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
+const rule = (id: string, extra: Partial<FilterRule> = {}): FilterRule => ({
+  id,
+  name: `Rule ${id}`,
+  enabled: true,
+  matchType: 'all',
+  conditions: [{ field: 'from', comparator: 'contains', value: `${id}@example.net` }],
+  actions: [{ type: 'mark_read' }],
+  stopProcessing: false,
+  ...extra,
+});
+
+const initialVacation = useVacationStore.getState();
+const initialFilters = useFilterStore.getState();
+afterEach(() => {
+  useVacationStore.setState(initialVacation, true);
+  useFilterStore.setState(initialFilters, true);
+});
+
 describe('who the auto-reply is for', () => {
   const EXTENSIONS = ['fileinto', 'imap4flags', 'include', 'envelope'];
   const INCLUDE = 'include :personal :optional "vacation";';
   const external: VacationAudience = { only: 'external', domains: ['example.com'] };
   const NARROWED = 'if not envelope :domain :is "from" ["example.com"] {';
 
-  const rule = (id: string): FilterRule => ({
-    id,
-    name: `Rule ${id}`,
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: `${id}@example.net` }],
-    actions: [{ type: 'mark_read' }],
-    stopProcessing: false,
-  });
-
   const filters = (rules: FilterRule[], options: Parameters<typeof generateScript>[2] = {}) =>
     generateScript(rules, undefined, { extensions: EXTENSIONS, ...options });
   const stalwart = (initial: Parameters<typeof mockStalwartAccount>[1], extensions = EXTENSIONS) =>
     mockStalwartAccount('b', initial, extensions);
   const vacationScript = (isActive: boolean) => ({ name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive });
-
-  const initialVacation = useVacationStore.getState();
-  const initialFilters = useFilterStore.getState();
-  afterEach(() => {
-    useVacationStore.setState(initialVacation, true);
-    useFilterStore.setState(initialFilters, true);
-  });
 
   describe('syncVacationWithFilters with a narrowed auto-reply', () => {
     it('runs it from the filters script even without rules: on its own it would answer everyone', async () => {
@@ -217,39 +218,19 @@ describe('forwarding with the auto-reply', () => {
     ...extra,
   });
 
-  const rule = (id: string, extra: Partial<FilterRule> = {}): FilterRule => ({
-    id,
-    name: `Rule ${id}`,
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: `${id}@example.net` }],
-    actions: [{ type: 'mark_read' }],
-    stopProcessing: false,
-    ...extra,
-  });
-
   const filters = (rules: FilterRule[], options: Parameters<typeof generateScript>[2] = {}) =>
     generateScript(rules, undefined, { extensions: EXTENSIONS, ...options });
-
-  const VACATION_SCRIPT = STALWART_VACATION_SCRIPT;
 
   const stalwart = (
     initial: Parameters<typeof mockStalwartAccount>[1],
     options: { extensions?: string[]; maxNumberRedirects?: number } = {},
   ) => mockStalwartAccount('b', initial, options.extensions ?? EXTENSIONS, options);
 
-  const initialVacation = useVacationStore.getState();
-  const initialFilters = useFilterStore.getState();
-  afterEach(() => {
-    useVacationStore.setState(initialVacation, true);
-    useFilterStore.setState(initialFilters, true);
-  });
-
   describe('syncVacationWithFilters with forwarding', () => {
     it('runs forwarding next to the auto-reply even when there is no filter rule', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([]), isActive: false },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: true },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
       ]);
       await syncVacationWithFilters(server.client, true, 'b', forward());
       expect(server.active()).toBe('filters');
@@ -260,7 +241,7 @@ describe('forwarding with the auto-reply', () => {
     });
 
     it('creates the filters script for forwarding when there is none', async () => {
-      const server = stalwart([{ name: 'vacation', content: VACATION_SCRIPT, isActive: true }]);
+      const server = stalwart([{ name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true }]);
       await syncVacationWithFilters(server.client, true, 'b', forward());
       expect(server.active()).toBe('filters');
       expect(server.content('filters')).toContain(INCLUDE);
@@ -270,7 +251,7 @@ describe('forwarding with the auto-reply', () => {
     it('brings the stored forwarding back without any rule when the auto-reply took over again', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([], { includeVacation: true, vacationForward: forward() }), isActive: false },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: true },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
       ]);
       await syncVacationWithFilters(server.client, true, 'b');
       expect(server.active()).toBe('filters');
@@ -280,7 +261,7 @@ describe('forwarding with the auto-reply', () => {
     it('moves the forwarding to new vacation dates', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       const later = forward({ activeFrom: '2026-11-02T07:00:00.000Z', activeUntil: '2026-11-13T17:00:00.000Z' });
       await syncVacationWithFilters(server.client, true, 'b', later);
@@ -293,7 +274,7 @@ describe('forwarding with the auto-reply', () => {
     it('keeps forwarding when the auto-reply is turned off', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await syncVacationWithFilters(server.client, false, 'b', forward());
       const written = server.content('filters');
@@ -315,7 +296,7 @@ describe('forwarding with the auto-reply', () => {
     it('switches the filters back on for forwarding when the auto-reply was the only active script', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([], { vacationForward: forward() }), isActive: false },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await syncVacationWithFilters(server.client, false, 'b');
       expect(server.active()).toBe('filters');
@@ -334,7 +315,7 @@ describe('forwarding with the auto-reply', () => {
     it('removes forwarding that was cleared', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await syncVacationWithFilters(server.client, true, 'b', null);
       const written = server.content('filters');
@@ -346,7 +327,7 @@ describe('forwarding with the auto-reply', () => {
     it('leaves the auto-reply on its own without rules or forwarding, as before', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([]), isActive: false },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: true },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
       ]);
       await syncVacationWithFilters(server.client, true, 'b');
       await syncVacationWithFilters(server.client, true, 'b', null);
@@ -358,14 +339,14 @@ describe('forwarding with the auto-reply', () => {
       const handEdited = '/* @metadata:begin\n{not json\n@metadata:end */\nkeep;\n';
       const server = stalwart([
         { name: 'filters', content: handEdited, isActive: false },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: true },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
       ]);
       await expect(syncVacationWithFilters(server.client, true, 'b', forward())).rejects.toBeInstanceOf(OpaqueFiltersError);
       expect(server.writes()).toBe(0);
     });
 
     it('refuses forwarding where the server cannot include the auto-reply', async () => {
-      const server = stalwart([{ name: 'vacation', content: VACATION_SCRIPT, isActive: true }], { extensions: ['fileinto'] });
+      const server = stalwart([{ name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true }], { extensions: ['fileinto'] });
       await expect(syncVacationWithFilters(server.client, true, 'b', forward())).rejects.toThrow(/"include"/);
       expect(server.writes()).toBe(0);
     });
@@ -373,7 +354,7 @@ describe('forwarding with the auto-reply', () => {
     it('moves the stored forwarding to the vacation dates without it being sent again', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await syncVacationWithFilters(server.client, true, 'b', undefined, undefined, {
         from: '2026-11-02T07:00:00.000Z', until: null,
@@ -387,7 +368,7 @@ describe('forwarding with the auto-reply', () => {
     it('takes the same moment, written another way, as no change', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       // The server hands the vacation's dates back without milliseconds.
       await syncVacationWithFilters(server.client, true, 'b', undefined, undefined, {
@@ -412,7 +393,7 @@ describe('forwarding with the auto-reply', () => {
       const forwarding = rule('f', { actions: [{ type: 'forward', value: 'chef@example.com' }] });
       const server = stalwart([
         { name: 'filters', content: filters([forwarding, rule('off', { ...forwarding, enabled: false })], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       expect(await readVacationFilters(server.client, 'b')).toEqual({
         includesVacation: true,
@@ -467,7 +448,7 @@ describe('forwarding with the auto-reply', () => {
     it('says when forwarding that is on does not run, and when it does', async () => {
       const read = async (filtersActive: boolean, vacationActive: boolean, f = forward()) => (await readVacationFilters(stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: f }), isActive: filtersActive },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: vacationActive },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: vacationActive },
       ]).client, 'b')).notRunning;
       // Stalwart's own script took over: it answers, nothing forwards.
       expect(await read(false, true)).toBe(true);
@@ -482,7 +463,7 @@ describe('forwarding with the auto-reply', () => {
   describe('every other write keeps the forwarding', () => {
     const withForwarding = () => stalwart([
       { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-      { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+      { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
     ]);
 
     it('a rule made from a message', async () => {
@@ -511,7 +492,7 @@ describe('forwarding with the auto-reply', () => {
     it('loads the forwarding along with the auto-reply', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await useVacationStore.getState().fetchVacationResponse(server.client);
       expect(useVacationStore.getState()).toMatchObject({
@@ -548,7 +529,7 @@ describe('forwarding with the auto-reply', () => {
     });
 
     it('turns the auto-reply off and forwarding on in one save, even when the auto-reply ran alone', async () => {
-      const server = stalwart([{ name: 'vacation', content: VACATION_SCRIPT, isActive: true }]);
+      const server = stalwart([{ name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true }]);
       await useVacationStore.getState().fetchVacationResponse(server.client);
       expect(useVacationStore.getState().isEnabled).toBe(true);
       await useVacationStore.getState().updateVacationResponse(server.client, {
@@ -593,7 +574,7 @@ describe('forwarding with the auto-reply', () => {
     it('says when a save cut short leaves the forwarding idle, and the next save sets it right', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await useVacationStore.getState().fetchVacationResponse(server.client);
       expect(useVacationStore.getState()).toMatchObject({ isEnabled: true, notRunning: false });
@@ -616,7 +597,7 @@ describe('forwarding with the auto-reply', () => {
     it('leaves forwarding it was not asked to change as the server has it, in the vacation period', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward({ enabled: false }) }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       await useVacationStore.getState().fetchVacationResponse(server.client);
       // Another tab switched it on since this one loaded.
@@ -632,7 +613,7 @@ describe('forwarding with the auto-reply', () => {
     it('drops what a load finds once a later load or an account switch outdated it', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: true },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: false },
+        { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
       ]);
       const other = { fromDate: null, toDate: null, subject: 'Other account', textBody: 'x', htmlBody: null, isEnabled: false };
       let answer: (value: typeof other) => void = () => {};
@@ -656,26 +637,9 @@ describe('forwarding with the auto-reply', () => {
 describe('the auto-reply in a managed script', () => {
   const EXTENSIONS = ['fileinto', 'mailbox', 'mailboxid', 'imap4flags', 'include', 'envelope', 'copy', 'date', 'relational', 'spamtestplus'];
 
-  const rule = (id: string): FilterRule => ({
-    id,
-    name: `Rule ${id}`,
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: `${id}@example.net` }],
-    actions: [{ type: 'mark_read' }],
-    stopProcessing: false,
-  });
-
   const filters = (rules: FilterRule[]) => generateScript(rules, undefined, { extensions: EXTENSIONS });
   const include = (name: string) => `include :personal :optional "${name}";`;
   const ruleIds = (content: string) => parseScript(content).rules.map((r) => r.id);
-
-  const initialVacation = useVacationStore.getState();
-  const initialFilters = useFilterStore.getState();
-  afterEach(() => {
-    useVacationStore.setState(initialVacation, true);
-    useFilterStore.setState(initialFilters, true);
-  });
 
   // Up to 1.1 Stalwart runs the auto-reply from its "vacation" script. From
   // 1.2 it runs it from "managed", which takes no client write and which
@@ -1435,24 +1399,11 @@ describe('server rules next to the filters', () => {
   const HOST_SCRIPT = 'require ["fileinto"];\nif address :is "from" "spam@example.net" { discard; stop; }\n';
   const INCLUDE = 'include :personal :optional "vacation";';
 
-  const rule = (id: string): FilterRule => ({
-    id,
-    name: `Rule ${id}`,
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: `${id}@example.net` }],
-    actions: [{ type: 'mark_read' }],
-    stopProcessing: false,
-  });
-
   const filters = (rules: FilterRule[], includeVacation = false) =>
     generateScript(rules, undefined, { extensions: EXTENSIONS, serverRules: SERVER, includeVacation });
 
   const stalwart = (initial: Parameters<typeof mockStalwartAccount>[1]) =>
     mockStalwartAccount('b', initial, EXTENSIONS);
-
-  const initialFilters = useFilterStore.getState();
-  afterEach(() => useFilterStore.setState(initialFilters, true));
 
   describe('server rules next to the auto-reply', () => {
     it('turns the filters back on when the auto-reply took over, though there is no rule', async () => {
@@ -1559,11 +1510,6 @@ describe('the auto-reply of a shared account', () => {
     return { ...account, client };
   }
 
-  const initial = useVacationStore.getState();
-  afterEach(() => {
-    useVacationStore.setState(initial, true);
-  });
-
   describe('vacation on a shared account (#1263)', () => {
     it('leaves Sieve alone when the account does not list it', async () => {
       const server = accountB(false);
@@ -1612,70 +1558,64 @@ describe('vacation plugin hooks', () => {
     };
   }
 
-  const initial = useVacationStore.getState();
-  afterEach(() => {
-    useVacationStore.setState(initial, true);
-    clearAllHooks();
+  afterEach(() => clearAllHooks());
+
+  it('reports the loaded reply, and nothing when loading failed', async () => {
+    const loaded = vi.fn();
+    vacationHooks.onVacationLoaded.register('test', loaded);
+    const client = mockClient();
+
+    client.getVacationResponse.mockRejectedValueOnce(new Error('down'));
+    await useVacationStore.getState().fetchVacationResponse(client as unknown as IJMAPClient);
+    expect(loaded).not.toHaveBeenCalled();
+
+    await useVacationStore.getState().fetchVacationResponse(client as unknown as IJMAPClient);
+    expect(loaded).toHaveBeenCalledWith({
+      isEnabled: false, subject: 'Away', htmlBody: '', textBody: 'Back soon', fromDate: null, toDate: null,
+    });
   });
 
-  describe('vacation plugin hooks', () => {
-    it('reports the loaded reply, and nothing when loading failed', async () => {
-      const loaded = vi.fn();
-      vacationHooks.onVacationLoaded.register('test', loaded);
-      const client = mockClient();
-
-      client.getVacationResponse.mockRejectedValueOnce(new Error('down'));
-      await useVacationStore.getState().fetchVacationResponse(client as unknown as IJMAPClient);
-      expect(loaded).not.toHaveBeenCalled();
-
-      await useVacationStore.getState().fetchVacationResponse(client as unknown as IJMAPClient);
-      expect(loaded).toHaveBeenCalledWith({
-        isEnabled: false, subject: 'Away', htmlBody: '', textBody: 'Back soon', fromDate: null, toDate: null,
-      });
-    });
-
-    it('asks before saving, then reports the saved reply', async () => {
-      const client = mockClient();
-      await useVacationStore.getState().fetchVacationResponse(client as unknown as IJMAPClient);
-      const before = vi.fn(() => {
-        expect(client.setVacationResponse).not.toHaveBeenCalled();
-        return true;
-      });
-      const updated = vi.fn();
-      vacationHooks.onBeforeVacationUpdate.register('test', before);
-      vacationHooks.onVacationUpdate.register('test', updated);
-
-      const saved = await useVacationStore.getState().updateVacationResponse(client as unknown as IJMAPClient, { isEnabled: true });
-
-      const expected = { isEnabled: true, subject: 'Away', htmlBody: '', textBody: 'Back soon', fromDate: null, toDate: null };
-      expect(saved).toBe(true);
-      expect(before).toHaveBeenCalledWith(expected);
-      expect(updated).toHaveBeenCalledWith(expected);
-    });
-
-    it('leaves the reply alone when a plugin says no', async () => {
-      const client = mockClient();
-      const updated = vi.fn();
-      vacationHooks.onBeforeVacationUpdate.register('test', () => false);
-      vacationHooks.onVacationUpdate.register('test', updated);
-
-      const saved = await useVacationStore.getState().updateVacationResponse(client as unknown as IJMAPClient, { isEnabled: true });
-
-      expect(saved).toBe(false);
+  it('asks before saving, then reports the saved reply', async () => {
+    const client = mockClient();
+    await useVacationStore.getState().fetchVacationResponse(client as unknown as IJMAPClient);
+    const before = vi.fn(() => {
       expect(client.setVacationResponse).not.toHaveBeenCalled();
-      expect(useVacationStore.getState().isEnabled).toBe(false);
-      expect(useVacationStore.getState().isSaving).toBe(false);
-      expect(updated).not.toHaveBeenCalled();
+      return true;
     });
+    const updated = vi.fn();
+    vacationHooks.onBeforeVacationUpdate.register('test', before);
+    vacationHooks.onVacationUpdate.register('test', updated);
 
-    it('does not report a save the server refused', async () => {
-      const client = mockClient();
-      client.setVacationResponse.mockRejectedValueOnce(new Error('refused'));
-      const updated = vi.fn();
-      vacationHooks.onVacationUpdate.register('test', updated);
+    const saved = await useVacationStore.getState().updateVacationResponse(client as unknown as IJMAPClient, { isEnabled: true });
 
-      await expect(useVacationStore.getState().updateVacationResponse(client as unknown as IJMAPClient, { isEnabled: true })).rejects.toThrow();
-      expect(updated).not.toHaveBeenCalled();
-    });
+    const expected = { isEnabled: true, subject: 'Away', htmlBody: '', textBody: 'Back soon', fromDate: null, toDate: null };
+    expect(saved).toBe(true);
+    expect(before).toHaveBeenCalledWith(expected);
+    expect(updated).toHaveBeenCalledWith(expected);
+  });
+
+  it('leaves the reply alone when a plugin says no', async () => {
+    const client = mockClient();
+    const updated = vi.fn();
+    vacationHooks.onBeforeVacationUpdate.register('test', () => false);
+    vacationHooks.onVacationUpdate.register('test', updated);
+
+    const saved = await useVacationStore.getState().updateVacationResponse(client as unknown as IJMAPClient, { isEnabled: true });
+
+    expect(saved).toBe(false);
+    expect(client.setVacationResponse).not.toHaveBeenCalled();
+    expect(useVacationStore.getState().isEnabled).toBe(false);
+    expect(useVacationStore.getState().isSaving).toBe(false);
+    expect(updated).not.toHaveBeenCalled();
+  });
+
+  it('does not report a save the server refused', async () => {
+    const client = mockClient();
+    client.setVacationResponse.mockRejectedValueOnce(new Error('refused'));
+    const updated = vi.fn();
+    vacationHooks.onVacationUpdate.register('test', updated);
+
+    await expect(useVacationStore.getState().updateVacationResponse(client as unknown as IJMAPClient, { isEnabled: true })).rejects.toThrow();
+    expect(updated).not.toHaveBeenCalled();
   });
 });

@@ -12,29 +12,15 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { createStore } from 'zustand/vanilla';
 import { bootEmailSnapshot, settleStartMailLink } from '@/stores/email/snapshot';
 import { forgetMailSnapshot, useOfflineStore } from '@/lib/offline/state';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Mailbox, Email, CollectionChanges } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import type { SortLevel } from '@/lib/message-list-order';
 import type { EmailStore } from '@/stores/email/types';
+import { freshStores } from './helpers/fresh-stores';
 
 // Loading the message list: first load, delta sync, remembered folders, account switches and the boot snapshot.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('initial data', () => {
   beforeAll(freshStores);
@@ -157,6 +143,22 @@ describe('initial loading', () => {
   });
 });
 
+const makeEmail = (id: string, extra: Partial<Email> = {}): Email =>
+  ({
+    id,
+    threadId: `t-${id}`,
+    mailboxIds: { inbox: true },
+    keywords: {},
+    from: [{ email: 'a@example.com' }],
+    to: [{ email: 'b@example.com' }],
+    subject: `mail ${id}`,
+    receivedAt: '2026-08-29T10:00:00Z',
+    preview: '',
+    hasAttachment: false,
+    size: 1,
+    ...extra,
+  }) as unknown as Email;
+
 describe('delta sync', () => {
   beforeAll(freshStores);
 
@@ -167,22 +169,6 @@ describe('delta sync', () => {
    * tree. The full refresh stays the fallback whenever the delta cannot be
    * applied safely.
    */
-
-  const makeEmail = (id: string, extra: Partial<Email> = {}): Email =>
-    ({
-      id,
-      threadId: `t-${id}`,
-      mailboxIds: { inbox: true },
-      keywords: {},
-      from: [{ email: 'a@example.com' }],
-      to: [{ email: 'b@example.com' }],
-      subject: `mail ${id}`,
-      receivedAt: '2026-08-29T10:00:00Z',
-      preview: '',
-      hasAttachment: false,
-      size: 1,
-      ...extra,
-    }) as unknown as Email;
 
   const inbox = {
     id: 'inbox',
@@ -542,15 +528,15 @@ describe('draft threads', () => {
     receivedAt: '2026-10-01T00:00:00Z', from: [], to: [], preview: '', size: 1, hasAttachment: false,
   } as Email);
 
-  function makeClient(draftThreads?: Record<string, string>) {
+  function makeClient(page: { draftThreads?: Record<string, string>; threadCounts?: Record<string, number> }) {
     return makeClientDouble({
-      getEmails: vi.fn(async () => ({ emails: [row('e1', 't1'), row('e2', 't2')], hasMore: false, total: 2, state: 's1', threadCounts: { t1: 2, t2: 1 }, draftThreads })),
-      getThreads: vi.fn(async () => []),
+      getEmails: vi.fn(async () => ({ emails: [row('e1', 't1'), row('e2', 't2')], hasMore: false, total: 2, state: 's1', threadCounts: { t1: 2, t2: 1 }, ...page })),
+      getThreads: vi.fn(async () => [{ id: 't1', emailIds: ['e1', 'a'] }, { id: 't2', emailIds: ['e2'] }]),
       getAccountId: () => 'me',
     }) as unknown as IJMAPClient;
   }
 
-  describe('draft conversations with the folder page', () => {
+  describe('draft conversations and thread sizes with the folder page', () => {
     beforeEach(() => {
       useSettingsStore.setState({ emailsPerPage: 50 } as never);
       useEmailStore.setState({
@@ -573,7 +559,7 @@ describe('draft threads', () => {
     }
 
     it('stores the drafts the page brought', async () => {
-      const client = makeClient({ d1: 't1' });
+      const client = makeClient({ draftThreads: { d1: 't1' } });
       connect(client);
       await useEmailStore.getState().fetchEmails(client, 'inbox');
       expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual({ d1: 't1' });
@@ -583,6 +569,27 @@ describe('draft threads', () => {
       useEmailStore.setState({ draftThreads: new Map([['d1', 't1']]) });
       useEmailStore.getState().selectMailbox('sent');
       expect(useEmailStore.getState().draftThreads.size).toBe(0);
+    });
+
+    // Thread/get is chained onto the list request; only a page without the
+    // sizes sends the separate one.
+    it('stores the counts the page brought and sends no Thread/get of its own', async () => {
+      const client = makeClient({ threadCounts: { t1: 4, t2: 1 } });
+      connect(client);
+
+      await useEmailStore.getState().fetchEmails(client, 'inbox');
+
+      expect(Object.fromEntries(useEmailStore.getState().threadEmailCounts)).toEqual({ t1: 4, t2: 1 });
+      expect(client.getThreads).not.toHaveBeenCalled();
+    });
+
+    it('asks for the counts separately when the page came without them', async () => {
+      const client = makeClient({ threadCounts: undefined });
+      connect(client);
+
+      await useEmailStore.getState().fetchEmails(client, 'inbox');
+      await vi.waitFor(() => expect(client.getThreads).toHaveBeenCalled());
+      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get('t1')).toBe(2));
     });
   });
 
@@ -625,22 +632,6 @@ describe('folder list cache', () => {
    * does not empty a folder that had mail a moment ago.
    */
 
-  const makeEmail = (id: string, extra: Partial<Email> = {}): Email =>
-    ({
-      id,
-      threadId: `t-${id}`,
-      mailboxIds: { inbox: true },
-      keywords: {},
-      from: [{ email: 'a@example.com' }],
-      to: [{ email: 'b@example.com' }],
-      subject: `mail ${id}`,
-      receivedAt: '2026-10-08T10:00:00Z',
-      preview: '',
-      hasAttachment: false,
-      size: 1,
-      ...extra,
-    }) as unknown as Email;
-
   const folder = (id: string, role: string | null) =>
     ({
       id,
@@ -671,16 +662,6 @@ describe('folder list cache', () => {
     };
   }
 
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (error: unknown) => void;
-    const promise = new Promise<T>((res, rej) => {
-      resolve = res;
-      reject = rej;
-    });
-    return { promise, resolve, reject };
-  }
-
   const ids = () => useEmailStore.getState().emails.map((e) => e.id);
 
   async function open(client: IJMAPClient, mailboxId: string) {
@@ -688,30 +669,30 @@ describe('folder list cache', () => {
     return useEmailStore.getState().fetchEmails(client, mailboxId);
   }
 
-  describe('remembered folder lists', () => {
-    beforeEach(() => {
-      forgetFolderLists();
-      useSettingsStore.setState({ emailsPerPage: 50 });
-      useEmailStore.setState({
-        selectedMailbox: 'inbox',
-        mailboxes: [folder('inbox', 'inbox'), folder('work', null)],
-        accountMailboxes: {},
-        viewingAccountId: null,
-        emails: [],
-        totalEmails: 0,
-        hasMoreEmails: false,
-        emailListSync: null,
-        isUnifiedView: false,
-        isScheduledView: false,
-        selectedKeyword: null,
-        searchQuery: '',
-        isLoading: false,
-        error: null,
-      });
+  beforeEach(() => {
+    forgetFolderLists();
+    useSettingsStore.setState({ emailsPerPage: 50 });
+    useEmailStore.setState({
+      selectedMailbox: 'inbox',
+      mailboxes: [folder('inbox', 'inbox'), folder('work', null)],
+      accountMailboxes: {},
+      viewingAccountId: null,
+      emails: [],
+      totalEmails: 0,
+      hasMoreEmails: false,
+      emailListSync: null,
+      isUnifiedView: false,
+      isScheduledView: false,
+      selectedKeyword: null,
+      searchQuery: '',
+      isLoading: false,
+      error: null,
     });
+  });
 
+  describe('remembered folder lists', () => {
     it('paints a visited folder at once and replaces it when the fresh page lands', async () => {
-      const fresh = deferred<Page>();
+      const fresh = Promise.withResolvers<Page>();
       let inboxCalls = 0;
       const { client } = makeClient({
         inbox: () =>
@@ -771,7 +752,7 @@ describe('folder list cache', () => {
     });
 
     it('shows the spinner for a folder never opened in this tab', async () => {
-      const fresh = deferred<Page>();
+      const fresh = Promise.withResolvers<Page>();
       const { client } = makeClient({
         inbox: async () => ({ emails: [makeEmail('a')], hasMore: false, total: 1, state: 's1' }),
         work: () => fresh.promise,
@@ -788,27 +769,6 @@ describe('folder list cache', () => {
   });
 
   describe('remembered folder lists with Email/changes', () => {
-    beforeEach(() => {
-      forgetFolderLists();
-      useSettingsStore.setState({ emailsPerPage: 50 });
-      useEmailStore.setState({
-        selectedMailbox: 'inbox',
-        mailboxes: [folder('inbox', 'inbox'), folder('work', null)],
-        accountMailboxes: {},
-        viewingAccountId: null,
-        emails: [],
-        totalEmails: 0,
-        hasMoreEmails: false,
-        emailListSync: null,
-        isUnifiedView: false,
-        isScheduledView: false,
-        selectedKeyword: null,
-        searchQuery: '',
-        isLoading: false,
-        error: null,
-      });
-    });
-
     function clientWithChanges(changes: { created?: string[]; updated?: string[]; destroyed?: string[] }) {
       const { client, getEmails } = makeClient({
         inbox: async () => ({ emails: [makeEmail('a'), makeEmail('b')], hasMore: false, total: 2, state: 's1', threadCounts: { 't-a': 3, 't-b': 1 } } as Page),
@@ -891,22 +851,16 @@ describe('list ownership', () => {
       maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
     },
   });
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-  }
   type Read = {
     method: string;
     account: string;
     args: unknown[];
-    reply: ReturnType<typeof deferred<ReturnType<typeof page>>>;
+    reply: PromiseWithResolvers<ReturnType<typeof page>>;
   };
   let reads: Read[];
   function client(account: string): JMAPClient {
     const request = (method: string) => vi.fn((...args: unknown[]) => {
-      const reply = deferred<ReturnType<typeof page>>();
+      const reply = Promise.withResolvers<ReturnType<typeof page>>();
       reads.push({ method, account, args, reply });
       return reply.promise;
     });
@@ -1086,7 +1040,7 @@ describe('list ownership', () => {
         visible(['b-visible'], { viewing: 'login-b', query: 'invoice', error: 'B error' });
       });
       it(`${kind}: checks ownership after onSearch before dispatching reads`, async () => {
-        const transformed = deferred<{ query: string; filters: typeof DEFAULT_SEARCH_FILTERS }>();
+        const transformed = Promise.withResolvers<{ query: string; filters: typeof DEFAULT_SEARCH_FILTERS }>();
         emailHooks.onSearch.register('ownership-test', () => transformed.promise);
         const old = load(kind);
         store.getState().selectAccountMailbox('login-b', 'inbox');
@@ -1104,8 +1058,8 @@ describe('list ownership', () => {
 
     for (const kind of kinds) {
       it(`${kind}: checks ownership after an awaited onEmailsFetched transform`, async () => {
-        const transformed = deferred<Email[]>();
-        const entered = deferred<void>();
+        const transformed = Promise.withResolvers<Email[]>();
+        const entered = Promise.withResolvers<void>();
         emailHooks.onEmailsFetched.register('ownership-test', (emails: Email[]) => {
           if (emails[0]?.id !== 'old') return emails;
           entered.resolve();
@@ -1454,66 +1408,6 @@ describe('switch repaint', () => {
       expect(getEmails).toHaveBeenCalled();
       expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['b', 'a']);
       expect(useEmailStore.getState().listOrder).toEqual(UNREAD_FIRST);
-    });
-  });
-});
-
-describe('thread counts', () => {
-  beforeAll(freshStores);
-
-  // A folder page that brings its thread sizes along (Thread/get chained onto
-  // the list request) is stored with them, and only a page without them sends
-  // the separate Thread/get.
-
-  const row = (id: string, threadId: string): Email => ({
-    id, threadId, mailboxIds: { inbox: true }, keywords: {}, subject: id,
-    receivedAt: '2026-10-01T00:00:00Z', from: [], to: [], preview: '', size: 1, hasAttachment: false,
-  } as Email);
-
-  function makeClient(threadCounts?: Record<string, number>) {
-    return makeClientDouble({
-      getEmails: vi.fn(async () => ({ emails: [row('e1', 't1'), row('e2', 't2')], hasMore: false, total: 2, state: 's1', threadCounts })),
-      getThreads: vi.fn(async () => [{ id: 't1', emailIds: ['e1', 'a'] }, { id: 't2', emailIds: ['e2'] }]),
-      getAccountId: () => 'me',
-    }) as unknown as IJMAPClient;
-  }
-
-  describe('thread sizes with the folder page', () => {
-    beforeEach(() => {
-      useSettingsStore.setState({ emailsPerPage: 50 } as never);
-      useEmailStore.setState({
-        isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
-        selectedMailbox: 'inbox', searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        emails: [], threadEmailCounts: new Map(),
-        mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 2, unreadEmails: 0 } as Mailbox],
-        accountMailboxes: {},
-      });
-    });
-
-    function connect(client: IJMAPClient) {
-      useAuthStore.setState({
-        activeAccountId: 'account-a', client,
-        getClientForAccount: (id: string) => (id === 'account-a' ? client : undefined) as never,
-      } as never);
-    }
-
-    it('stores the counts the page brought and sends no Thread/get of its own', async () => {
-      const client = makeClient({ t1: 4, t2: 1 });
-      connect(client);
-
-      await useEmailStore.getState().fetchEmails(client, 'inbox');
-
-      expect(Object.fromEntries(useEmailStore.getState().threadEmailCounts)).toEqual({ t1: 4, t2: 1 });
-      expect(client.getThreads).not.toHaveBeenCalled();
-    });
-
-    it('asks for the counts separately when the page came without them', async () => {
-      const client = makeClient(undefined);
-      connect(client);
-
-      await useEmailStore.getState().fetchEmails(client, 'inbox');
-      await vi.waitFor(() => expect(client.getThreads).toHaveBeenCalled());
-      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get('t1')).toBe(2));
     });
   });
 });
