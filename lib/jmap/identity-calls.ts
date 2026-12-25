@@ -15,13 +15,14 @@ const NO_IDENTITIES: GetResult<identities.JmapIdentity> = { accountId: '', state
 export class IdentitySteps {
   constructor(private readonly c: ClientHost) {}
 
-  /** Reads a failure as no identities, unless `failures` asks for the error. */
+  /**
+   * Reads a failure as no identities, unless `failures` asks for the error of a request that got no
+   * answer. A server that refuses the call has none to give either way: asking again changes nothing.
+   */
   async getIdentities(options?: { background?: boolean; failures?: 'throw' }): Promise<Identity[]> {
     try {
       const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
-      const result = await identities.getIdentities(transport, this.c.accountId, options?.failures === 'throw'
-        ? { onError: 'throw', message: 'Failed to get identities' }
-        : { onError: 'empty', empty: NO_IDENTITIES });
+      const result = await identities.getIdentities(transport, this.c.accountId, { onError: 'empty', empty: NO_IDENTITIES });
       // Stalwart may send an identity's name in RFC 5322 mailbox form,
       // "Name <addr>"; re-sent as from.name it doubles the address.
       return (result.list || []).map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));
