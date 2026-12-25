@@ -171,7 +171,7 @@ func (s *script) AskTimeout(ctx context.Context, q, def string, d time.Duration)
 	}
 	return a, false, nil
 }
-func (s *script) AskSecret(q string) (string, error) { return s.AskNoDefault(q) }
+func (s *script) AskSecret(ctx context.Context, q string) (string, error) { return s.AskNoDefault(q) }
 
 func (s *script) Private(text, instead string) { s.Write([]byte(text)) }
 func (s *script) AskNoDefault(q string) (string, error) {
@@ -376,6 +376,16 @@ func TestFirstbootChangeInterruptsOnce(t *testing.T) {
 	fb.getAnswers(context.Background())
 	if changed() {
 		t.Fatal("the file getAnswers read is reported as changed")
+	}
+}
+
+// The stop signal ends the wait for a password, so the service stops at once.
+func TestAskSecretEndsWithItsContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	c := &Console{lines: make(chan consoleLine), Log: io.Discard}
+	if _, err := c.AskSecret(ctx, "Password"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v", err)
 	}
 }
 

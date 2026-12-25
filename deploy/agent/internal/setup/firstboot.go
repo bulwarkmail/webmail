@@ -38,7 +38,7 @@ var firstbootSteps = []string{stepSystem, stepAnswers, stepUpdates, stepSetup}
 type Prompter interface {
 	io.Writer
 	AskTimeout(ctx context.Context, question, def string, d time.Duration) (string, bool, error)
-	AskSecret(question string) (string, error)
+	AskSecret(ctx context.Context, question string) (string, error)
 	// Private shows text on the console; the journal gets instead.
 	Private(text, instead string)
 }
@@ -521,7 +521,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 			fb.printf("ok    SSH stays off\n")
 			return nil
 		case "p":
-			pw, err := fb.con.AskSecret("Password for admin (at least 10 characters)")
+			pw, err := fb.con.AskSecret(ctx, "Password for admin (at least 10 characters)")
 			if err != nil {
 				return err
 			}
@@ -529,7 +529,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 				fb.printf("That password is too short.\n")
 				continue
 			}
-			again, err := fb.con.AskSecret("The same password again")
+			again, err := fb.con.AskSecret(ctx, "The same password again")
 			if err != nil {
 				return err
 			}
