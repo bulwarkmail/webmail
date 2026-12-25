@@ -163,10 +163,23 @@ describe('an upload of a name that is taken', () => {
     await act(async () => { await new Promise((done) => requestAnimationFrame(done)); });
     expect(popup()).toBeNull();
     await go('d1', 'Docs');
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    // The folder it was started in, not the one on screen by now.
+    expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription('my_files conflict_file_hint');
     expect(screen.queryByTestId('upload-conflict')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'replace' }));
     await waitFor(() => expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('f1', 'up'));
+  });
+
+  it('names the open folder and the one the files were dropped on', async () => {
+    nodes = [...nodes, node('d2', 'Bills', 'd1', null), node('f3', 'notes.txt', 'd2', 'b3')];
+    open();
+    await row('notes.txt');
+    await go('d1', 'Docs');
+    const files = [new File(['x'], 'notes.txt', { type: 'text/plain' })];
+    fireEvent.drop(await row('Bills'), { dataTransfer: { files, types: ['Files'], items: [], getData: () => '' } });
+    await screen.findByTestId('upload-conflict');
+    await go(null);
+    expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription('my_files / Docs / Bills conflict_file_hint');
   });
 
   it('uploads it as new when the file to replace was deleted while it asked', async () => {

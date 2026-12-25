@@ -6,7 +6,8 @@ import { FileNoPreview } from '../file-no-preview';
 import { EmptyFolder } from '../file-empty-state';
 import { FileBrowser } from '../file-browser';
 import { sharedNodeLink } from '../share-message';
-import type { FileResource } from '@/stores/file-store';
+import { useAccountStore } from '@/stores/account-store';
+import { useFileStore, type FileResource } from '@/stores/file-store';
 import { browserProps, showRoot } from './helpers/file-browser';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
@@ -26,7 +27,7 @@ afterEach(cleanup);
 describe('the upload conflict question (pim-10)', () => {
   const conflict = { name: 'report.txt', kind: 'file' as const };
   const ask = (question: Partial<UploadConflictQuestion>): UploadConflictQuestion =>
-    ({ conflict, remaining: 1, answer: vi.fn(), login: null, folderId: null, placed: { current: false }, ...question });
+    ({ conflict, remaining: 1, answer: vi.fn(), login: null, folderId: null, folderPath: 'my_files', placed: { current: false }, ...question });
 
   it('stands in the list with the focus on Skip, and the cross and Escape call the upload off', () => {
     const answer = vi.fn();
@@ -68,6 +69,19 @@ describe('the upload conflict question (pim-10)', () => {
     expect(answer).toHaveBeenLastCalledWith({ choice: 'skip', applyToAll: true });
     fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
     expect(answer).toHaveBeenLastCalledWith(null);
+  });
+
+  it('says which folder it means, and whose once another account is on screen', () => {
+    useAccountStore.setState({ accounts: [{ id: 'login-a', label: 'Work', email: 'work@example.org' }] as never });
+    useFileStore.setState({ currentAccountId: 'login-a' });
+    render(<UploadConflictDialog question={ask({ login: 'login-a', folderPath: 'my_files / Docs' })} />);
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('my_files / Docs conflict_file_hint');
+    act(() => useFileStore.setState({ currentAccountId: 'login-b' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Work / my_files / Docs conflict_file_hint');
+    act(() => {
+      useAccountStore.setState({ accounts: [] });
+      useFileStore.setState({ currentAccountId: null });
+    });
   });
 
   it('explains Replace for a folder as a merge', () => {

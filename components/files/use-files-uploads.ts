@@ -101,7 +101,10 @@ export function useFilesUploads(shell: FilesShell) {
     };
   }, []);
   const conflictResolver = useCallback((into?: FileResource): UploadConflictResolver => {
-    const { currentAccountId: login, currentParentId: folderId } = useFileStore.getState();
+    const { currentAccountId: login, currentParentId: folderId, currentPath, pathStack } = useFileStore.getState();
+    // As the breadcrumbs say it: a folder someone shared starts there.
+    const top = pathStack[1]?.id?.includes(":") ? t("shared_with_me") : t("my_files");
+    const folderPath = [top, ...currentPath.split("/").filter(Boolean), ...(into ? [into.name] : [])].join(" / ");
     return (conflicts) => {
       const answers = asked.current.then(() => resolveConflictsInTurn(
         conflicts,
@@ -116,13 +119,13 @@ export function useFilesUploads(shell: FilesShell) {
             resolve(given);
           };
           openAnswer.current = answer;
-          setConflictQuestion({ conflict, remaining: total - index, answer, login, folderId, into: into?.name, placed: { current: false } });
+          setConflictQuestion({ conflict, remaining: total - index, answer, login, folderId, into: into?.name, folderPath, placed: { current: false } });
         }),
       ));
       asked.current = answers;
       return answers;
     };
-  }, []);
+  }, [t]);
 
   const handleUploadFiles = useCallback(async (files: File[], into?: FileResource) => {
     if (maxSizeUpload > 0) {

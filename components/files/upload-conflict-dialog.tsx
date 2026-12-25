@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Folder } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { ConflictAnswer, UploadConflict, UploadConflictChoice } from "@/lib/files-upload-conflicts";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
+import { useAccountStore } from "@/stores/account-store";
 import { useFileStore } from "@/stores/file-store";
 
 export interface UploadConflictQuestion {
@@ -18,6 +20,8 @@ export interface UploadConflictQuestion {
   folderId: string | null;
   /** The folder in that list the files go into, when it isn't the open one. */
   into?: string;
+  /** The folder the files go into, from the top: the dialog asks where that folder isn't on screen. */
+  folderPath: string;
   /** Whether a list shows the question. */
   placed: { current: boolean };
 }
@@ -51,10 +55,17 @@ export function UploadConflictDialog({ question }: { question: UploadConflictQue
   const [applyToAll, setApplyToAll] = useState(false);
   const checkboxId = useId();
   const replaceRef = useRef<HTMLButtonElement>(null);
+  // The account only where another one is on screen by now.
+  const loginOnScreen = useFileStore((s) => s.currentAccountId);
+  const elsewhere = question && question.login !== loginOnScreen ? question.login : null;
+  const accountName = useAccountStore((s) => {
+    const account = elsewhere ? s.accounts.find((a) => a.id === elsewhere) : undefined;
+    return account?.label || account?.email;
+  });
   // Each question starts unticked.
   useEffect(() => setApplyToAll(false), [question]);
   if (!question) return null;
-  const { conflict, remaining, answer } = question;
+  const { conflict, folderPath, remaining, answer } = question;
   const choose = (choice: UploadConflictChoice) => answer({ choice, applyToAll: applyToAll && remaining > 1 });
   return (
     <Dialog
@@ -62,7 +73,16 @@ export function UploadConflictDialog({ question }: { question: UploadConflictQue
       onClose={() => answer(null)}
       role="alertdialog"
       title={t("conflict_title", { name: conflict.name })}
-      description={conflict.kind === "folder" ? t("conflict_folder_hint") : t("conflict_file_hint")}
+      description={
+        <>
+          <span className="mb-2 flex items-start gap-1.5 text-foreground">
+            <Folder className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 wrap-anywhere">{accountName ? `${accountName} / ${folderPath}` : folderPath}</span>
+          </span>
+          {" "}
+          {conflict.kind === "folder" ? t("conflict_folder_hint") : t("conflict_file_hint")}
+        </>
+      }
       showClose={false}
       initialFocus={replaceRef}
       testId="upload-conflict-dialog"
