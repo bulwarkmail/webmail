@@ -143,6 +143,8 @@ describe('field values', () => {
     expect(fieldProblem(schema.token, '  ')).toEqual({ code: 'required' });
     expect(fieldProblem(schema.note, '')).toBeNull();
     expect(fieldProblem(schema.domains, ['example.org', 'https://x.org/path'])).toEqual({ code: 'domain', entry: 'https://x.org/path' });
+    expect(fieldProblem(schema.domains, ['example.xn--p1ai', 'müller.de', 'उदाहरण.भारत'])).toBeNull();
+    expect(fieldProblem(schema.domains, ['10.0.0.1'])).toEqual({ code: 'domain', entry: '10.0.0.1' });
     expect(fieldProblem({ type: 'list', label: 'L', items: 'email' }, ['a@b'])).toEqual({ code: 'email', entry: 'a@b' });
   });
 
