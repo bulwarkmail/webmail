@@ -27,6 +27,45 @@ const SENSITIVE_PLACEHOLDERS = new Set(['your-secret-key-here']);
 /** The settings that decide who gets into the dashboard (lib/admin/sign-in-options.ts wayInProblem). */
 const WAY_IN_KEYS = ['adminPasswordLogin', 'stalwartAdminAccess', 'allowCustomJmapEndpoint'] as const;
 
+/** The settings a mail account's own way in hangs on (lib/admin/sign-in-options.ts mailWayInProblem). */
+const MAIL_WAY_IN_KEYS = ['allowCustomJmapEndpoint', 'jmapServerUrl', 'jmapServers'] as const;
+
+/**
+ * Turning off Stalwart admin auto-login without a Bulwark admin password
+ * would leave the dashboard with no way in at all (#870).
+ */
+async function stalwartAccessProblem(mode: unknown): Promise<string | null> {
+  if (mode === 'auto') return null;
+  await initAdminPassword();
+  if (isAdminEnabled()) return null;
+  return 'Set an admin password (ADMIN_PASSWORD) before restricting Stalwart admin access, or the dashboard would become unreachable.';
+}
+
+/**
+ * A mail account's session ends when its server is no longer configured
+ * or mail accounts stop counting; without an admin password that would
+ * leave nobody to undo the change.
+ */
+async function ownWayInProblem(session: { slot?: number; server?: string }, after: (key: string) => unknown): Promise<string | null> {
+  if (session.slot === undefined) return null;
+  await initAdminPassword();
+  if (isAdminEnabled() && isAdminPasswordLoginOn()) return null;
+  return mailWayInProblem({
+    customEndpoints: after('allowCustomJmapEndpoint'),
+    serverUrls: configuredServerUrls(after('jmapServerUrl'), after('jmapServers')),
+    sessionServer: session.server,
+  });
+}
+
+/** Why the server list can't become `next`: a domain signs in to a server it takes away. */
+function serverListProblem(next: unknown): string | null {
+  return boundServerProblem(
+    configManager.get<unknown>('domainBranding', []),
+    parseJmapServers(configManager.get<unknown>('jmapServers', [])),
+    parseJmapServers(next),
+  );
+}
+
 /** A key of the settings map itself, never one it inherits (`constructor`, `__proto__`). */
 function isConfigKey(key: string): boolean {
   return Object.hasOwn(CONFIG_ENV_MAP, key);
@@ -165,15 +204,9 @@ export async function PATCH(request: NextRequest) {
       if (!ok) return NextResponse.json({ error: 'jmapInternalServerUrl must be an http(s) URL' }, { status: 400 });
     }
 
-    // Turning off Stalwart admin auto-login without a Bulwark admin password
-    // would leave the dashboard with no way in at all (#870).
-    if ('stalwartAdminAccess' in updates && updates.stalwartAdminAccess !== 'auto') {
-      await initAdminPassword();
-      if (!isAdminEnabled()) {
-        return NextResponse.json({
-          error: 'Set an admin password (ADMIN_PASSWORD) before restricting Stalwart admin access, or the dashboard would become unreachable.',
-        }, { status: 400 });
-      }
+    if ('stalwartAdminAccess' in updates) {
+      const problem = await stalwartAccessProblem(updates.stalwartAdminAccess);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     }
 
     // With the admin password turned off, mail accounts are the only way in:
@@ -218,20 +251,9 @@ export async function PATCH(request: NextRequest) {
       updates.jmapServers = sanitized;
     }
 
-    // A mail account's session ends when its server is no longer configured
-    // or mail accounts stop counting; without an admin password that would
-    // leave nobody to undo the change.
-    if (result.payload.slot !== undefined && ['allowCustomJmapEndpoint', 'jmapServerUrl', 'jmapServers'].some((key) => key in updates)) {
-      await initAdminPassword();
-      if (!isAdminEnabled() || !isAdminPasswordLoginOn()) {
-        const after = (key: string) => (key in updates ? updates[key] : configManager.get(key));
-        const problem = mailWayInProblem({
-          customEndpoints: after('allowCustomJmapEndpoint'),
-          serverUrls: configuredServerUrls(after('jmapServerUrl'), after('jmapServers')),
-          sessionServer: result.payload.server,
-        });
-        if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-      }
+    if (MAIL_WAY_IN_KEYS.some((key) => key in updates)) {
+      const problem = await ownWayInProblem(result.payload, (key) => (key in updates ? updates[key] : configManager.get(key)));
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     }
 
     // Admin accounts are each tied to a configured mail server: the ones in
@@ -289,11 +311,7 @@ export async function PATCH(request: NextRequest) {
       if (problem) return NextResponse.json({ error: problem }, { status: 400 });
       updates.domainBranding = sanitized;
     } else if ('jmapServers' in updates) {
-      const problem = boundServerProblem(
-        configManager.get<unknown>('domainBranding', []),
-        parseJmapServers(configManager.get<unknown>('jmapServers', [])),
-        parseJmapServers(updates.jmapServers),
-      );
+      const problem = serverListProblem(updates.jmapServers);
       if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     }
 
@@ -359,14 +377,23 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: SESSION_SECRET_REFUSED }, { status: 400 });
     }
 
-    // The same rule as for a change: what the key falls back to must not
-    // close the last way in.
+    // The same rules as for a change: what the key falls back to must not
+    // close the last way in, or take away a server a domain signs in to.
+    const after = (k: string) => (k === key ? configManager.getWithoutOverride(k) : configManager.get(k));
+    if (key === 'stalwartAdminAccess') {
+      const problem = await stalwartAccessProblem(after(key));
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
+    if ((MAIL_WAY_IN_KEYS as readonly string[]).includes(key)) {
+      const problem = await ownWayInProblem(result.payload, after);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
+    if (key === 'jmapServers') {
+      const problem = serverListProblem(after(key));
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
     if ((WAY_IN_KEYS as readonly string[]).includes(key)) {
-      const mapping = CONFIG_ENV_MAP[key];
-      const env = mapping.envVar ? process.env[mapping.envVar] : undefined;
-      const fallback = env === undefined ? mapping.defaultValue : mapping.type === 'boolean' ? env === 'true' : env;
-      const after = (k: string) => (k === key ? fallback : configManager.get(k));
-      const turningOff = key === 'adminPasswordLogin' && fallback === false && configManager.get(key) !== false;
+      const turningOff = key === 'adminPasswordLogin' && after(key) === false && configManager.get(key) !== false;
       const problem = wayInProblem({
         passwordLogin: after('adminPasswordLogin'),
         mode: after('stalwartAdminAccess'),

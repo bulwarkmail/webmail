@@ -343,6 +343,13 @@ class ConfigManager {
     return ConfigManager.resolve(this.adminConfig, key, defaultValue);
   }
 
+  /** The value `key` has once its admin override is removed: env var > default. */
+  getWithoutOverride<T>(key: string): T {
+    const { [key]: _override, ...rest } = this.adminConfig;
+    void _override;
+    return ConfigManager.resolve(rest, key);
+  }
+
   /** A value as get() reads it, from the admin overrides in `adminConfig`. */
   private static resolve<T>(adminConfig: Record<string, unknown>, key: string, defaultValue?: T): T {
     // Admin override (highest priority)

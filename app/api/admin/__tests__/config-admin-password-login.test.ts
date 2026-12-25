@@ -11,14 +11,15 @@ import { NextRequest } from 'next/server';
 // session a mail account opened may turn the password off.
 
 const session = vi.hoisted(() => ({ slot: undefined as number | undefined }));
+const password = vi.hoisted(() => ({ set: true }));
 vi.mock('@/lib/admin/session', () => ({
-  requireAdminAuth: vi.fn(async () => ({ payload: { role: 'admin', ...(session.slot === undefined ? {} : { slot: session.slot }) } })),
+  requireAdminAuth: vi.fn(async () => ({ payload: { role: 'admin', ...(session.slot === undefined ? {} : { slot: session.slot, server: 'https://mail.example.com' }) } })),
   getClientIP: () => '127.0.0.1',
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn(async () => {}) }));
 vi.mock('@/lib/admin/password', () => ({
   initAdminPassword: vi.fn(async () => true),
-  isAdminEnabled: () => true,
+  isAdminEnabled: () => password.set,
 }));
 
 import { configManager } from '@/lib/admin/config-manager';
@@ -42,6 +43,8 @@ async function start(stored: Record<string, unknown> = {}) {
 
 beforeEach(async () => {
   session.slot = undefined;
+  password.set = true;
+  for (const name of ['JMAP_SERVER_URL', 'JMAP_SERVERS', 'ALLOW_CUSTOM_JMAP_ENDPOINT']) vi.stubEnv(name, undefined);
   vi.stubEnv('ADMIN_PASSWORD_LOGIN', '');
   vi.stubEnv('STALWART_ADMIN_ACCESS', '');
   delete process.env.ADMIN_PASSWORD_LOGIN;
@@ -145,5 +148,46 @@ describe('reverting adminPasswordLogin', () => {
     await start({ adminPasswordLogin: false });
     expect((await call('DELETE', { key: 'adminPasswordLogin' })).status).toBe(200);
     expect(configManager.get('adminPasswordLogin')).toBe(true);
+  });
+});
+
+describe('a revert without an admin password, from a session a mail account opened', () => {
+  const servers = [{ id: 'own', label: 'Own', url: 'https://mail.example.com' }];
+
+  beforeEach(() => {
+    session.slot = 0;
+    password.set = false;
+  });
+
+  it.each([
+    ['the server URL', 'jmapServerUrl', {}, {}],
+    ['the server list', 'jmapServers', { jmapServerUrl: '', jmapServers: servers }, {}],
+    ['custom JMAP endpoints', 'allowCustomJmapEndpoint', { allowCustomJmapEndpoint: false }, { ALLOW_CUSTOM_JMAP_ENDPOINT: 'true' }],
+    ['Stalwart admin access', 'stalwartAdminAccess', { stalwartAdminAccess: 'auto' }, { STALWART_ADMIN_ACCESS: 'off' }],
+  ])('is refused for %s when it would lock the admin out', async (_what, key, stored, env) => {
+    await start(stored);
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    const before = configManager.get(key);
+    const res = await call('DELETE', { key });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/admin password/i);
+    expect(configManager.get(key)).toEqual(before);
+  });
+
+  it('works when the setting falls back to the same server', async () => {
+    vi.stubEnv('JMAP_SERVER_URL', 'https://mail.example.com');
+    expect((await call('DELETE', { key: 'jmapServerUrl' })).status).toBe(200);
+  });
+});
+
+describe('reverting the server list', () => {
+  it('is refused while a domain signs in to one of its servers', async () => {
+    await start({
+      jmapServers: [{ id: 'org1', label: 'Org 1', url: 'https://jmap.org1.example' }],
+      domainBranding: [{ host: 'mail.org1.example', loginServerId: 'org1' }],
+    });
+    const res = await call('DELETE', { key: 'jmapServers' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('mail.org1.example');
   });
 });
