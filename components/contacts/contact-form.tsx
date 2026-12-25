@@ -21,13 +21,14 @@ import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
 import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywords";
 import { OrganizationInput } from "./organization-input";
 import {
-  PHONE_FEATURES, PHONE_LABEL, anniversaryDateToString, compact, contextOf, contextsToSave, entriesToSave,
+  PHONE_FEATURES, PHONE_LABEL, compact, contextOf, contextsToSave, entriesToSave,
   firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, shownTitleKey, stringToPartialDate, titlesToSave, unitsToSave,
   type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
   type PhoneEntry, type PhotoEdit,
 } from "./contact-form-model";
 import { processImageFile } from "./contact-photo-file";
 import { CategoryComboBox } from "./category-combo-box";
+import { anniversaryDateToString } from "@/lib/vcard/dates";
 
 const CONTEXTS = ["work", "private"];
 /** Fields the form adds with a link of their own under the essentials. */
