@@ -377,19 +377,10 @@ export class MailListSteps {
 
     throw new Error(methodErrorMessage(response, 'Failed to get emails'));
   }
-  // Concurrent folder loads can share the same scan. Don't reuse it
-  // once it settles: a reply may have been saved or sent since.
-  readonly #draftReads = new Map<string, Promise<Record<string, string> | undefined>>();
-
+  /** The account's draft markers, read separately without holding up a folder page. */
   async getDraftThreads(accountId?: string): Promise<Record<string, string> | undefined> {
-    const owner = accountId || this.c.accountId;
-    const pending = this.#draftReads.get(owner);
-    if (pending) return pending;
-    const read = sendBatch(this.c.backgroundTransport, draftThreadCalls(owner))
-      .then(response => draftThreadsFrom(response.methodResponses))
-      .finally(() => this.#draftReads.delete(owner));
-    this.#draftReads.set(owner, read);
-    return read;
+    const response = await sendBatch(this.c.backgroundTransport, draftThreadCalls(accountId || this.c.accountId));
+    return draftThreadsFrom(response.methodResponses);
   }
   async getEmailsInMailbox(mailboxId: string): Promise<Email[]> {
     const allEmails: Email[] = [];

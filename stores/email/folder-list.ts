@@ -255,12 +255,35 @@ export function threadCountsPatch(
   return { threadEmailCounts: merged };
 }
 
-/** Load optional row markers without holding up the list or overwriting a newer delta. */
+// Only the list knows if a delta has replaced its draft markers. A save can
+// also advance the account's Email state before the delta reaches the list.
+const pendingDraftReads = new WeakMap<StoreGet, {
+  client: IJMAPClient;
+  owner: string;
+  state: string | undefined;
+  markers: ReadonlyMap<string, string>;
+  promise: ReturnType<IJMAPClient['getDraftThreads']>;
+}>();
+
+/** Share a pending scan only while it describes the same list and draft state. */
 export function loadDraftThreads(client: IJMAPClient, accountId: string | undefined, isCurrentView: () => boolean, set: StoreSet, get: StoreGet): void {
-  const previous = get().draftThreads;
-  void client.getDraftThreads(accountId).then(drafts => {
-    if (drafts && isCurrentView() && get().draftThreads === previous) set(draftThreadsPatch(drafts));
-  }).catch(() => { /* Keep the page and any known markers. */ });
+  const owner = accountId || client.getAccountId();
+  const state = client.getKnownState?.('Email', owner);
+  const markers = get().draftThreads;
+  const pending = pendingDraftReads.get(get);
+  const promise = pending?.client === client && pending.owner === owner
+    && pending.state === state && pending.markers === markers
+    ? pending.promise
+    : client.getDraftThreads(accountId);
+  // Even when sharing a scan, only the latest caller owns the result and cleanup.
+  const read = { client, owner, state, markers, promise };
+  pendingDraftReads.set(get, read);
+  function finish(drafts?: Record<string, string>) {
+    if (pendingDraftReads.get(get) !== read) return;
+    pendingDraftReads.delete(get);
+    if (drafts && isCurrentView() && get().draftThreads === markers) set(draftThreadsPatch(drafts));
+  }
+  void promise.then(finish, () => finish());
 }
 
 /** The drafts' conversations a page brought along (#1798); nothing when it brought none. */
