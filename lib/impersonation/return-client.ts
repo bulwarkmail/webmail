@@ -1,6 +1,7 @@
 import { evictAll } from '@/lib/account-state-manager';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { apiFetch, getLocaleFromPath, getPathPrefix, replaceWindowLocation } from '@/lib/browser-navigation';
+import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { IS_LITE } from '@/lib/lite';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -62,12 +63,15 @@ export interface AccountRegistrySnapshot {
  * Hand the account list to the server before the handoff's reconcile drops
  * it, so returning can bring it back. Not when it is an impersonation's own
  * list: the server keeps the first one it got, and this one is not the
- * user's. Sent with keepalive, as the page reloads right after.
+ * user's. Sent with keepalive, as the page reloads right after. Its slots are
+ * noted for accounts added until then.
  */
 export function sendAccountRegistry(): void {
   if (IS_LITE) return;
   const { accounts, activeAccountId, defaultAccountId } = useAccountStore.getState();
-  if (accounts.length === 0 || accounts.some((account) => account.impersonated)) return;
+  if (accounts.some((account) => account.impersonated)) return;
+  noteParkedSlots(accounts.map((account) => account.cookieSlot));
+  if (accounts.length === 0) return;
   const snapshot: AccountRegistrySnapshot = { accounts, activeAccountId, defaultAccountId };
   try {
     void apiFetch(RETURN_URL, {
@@ -132,6 +136,7 @@ export async function returnToOwnAccount(): Promise<void> {
   const body = await res.json().catch(() => null) as { registry?: unknown } | null;
   const registry = parseAccountRegistry(body?.registry);
   dropPersistedAccountState();
+  noteParkedSlots([]);
   if (registry) {
     // Written to storage only: the live store still shows the target until
     // the reload, and its writes go nowhere now.

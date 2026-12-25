@@ -158,9 +158,10 @@ function refuseNewAccountPastLimit(username: string, serverUrl: string): void {
 }
 
 /**
- * A provider sign-in learns its account only once it is redeemed. With every
- * slot in use the next number is past the last one, which the routes would
- * take as slot 0, someone else's: refused before anything is written.
+ * With every slot in use the next number is past the last one, which the
+ * routes would take as slot 0, someone else's: refused before anything is
+ * written. A provider sign-in learns its account only once it is redeemed,
+ * and in a support session the accounts set aside hold slots too.
  */
 function refuseSlotPastLast(slot: number): void {
   if (slot >= MAX_ACCOUNT_SLOTS) throw new Error(`Maximum of ${MAX_ACCOUNT_SLOTS} accounts reached`);
@@ -199,6 +200,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const cookieSlot = accountStore.hasAccount(username, serverUrl)
           ? (accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot())
           : accountStore.getNextCookieSlot();
+        refuseSlotPastLast(cookieSlot);
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
 
@@ -274,6 +276,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountId = generateAccountId(username, serverUrl);
         if (!target) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
+        refuseSlotPastLast(cookieSlot);
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
 

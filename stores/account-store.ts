@@ -6,6 +6,7 @@ import { forgetDesktopServer } from '@/lib/desktop/bridge';
 import { generateAccountId, getMaxAccounts, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
+import { readParkedSlots } from '@/lib/impersonation/parked-slots';
 import { createListeners } from '@/lib/listeners';
 import { waitUntil } from '@/lib/wait-until';
 
@@ -306,7 +307,10 @@ export const useAccountStore = create<AccountState>()(
       },
 
       getNextCookieSlot: () => {
-        const used = new Set(get().accounts.map((a) => a.cookieSlot));
+        const { accounts } = get();
+        const used = new Set(accounts.map((a) => a.cookieSlot));
+        // The admin's own accounts come back after a support session.
+        if (accounts.some((a) => a.impersonated)) for (const slot of readParkedSlots()) used.add(slot);
         let i = 0;
         while (used.has(i)) i++;
         return i;

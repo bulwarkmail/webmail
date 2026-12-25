@@ -18,6 +18,7 @@ import * as nav from '@/lib/browser-navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
+import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 
 const SERVER = 'https://mail.example.com';
@@ -74,6 +75,17 @@ it('refuses a new account past the limit before a password sign-in writes anythi
   expect(await useAuthStore.getState().login(SERVER, 'extra@example.com', 'fake-password', undefined, true)).toBe(false);
 
   expect(requests.filter((r) => r.includes(`slot=${slot}`) || r.includes('stalwart-context'))).toEqual([]);
+});
+
+it("writes nothing for a password sign-in in a support session when the accounts set aside hold every other slot", async () => {
+  fillAccountList(MAX_ACCOUNT_SLOTS);
+  noteParkedSlots(useAccountStore.getState().accounts.map((account) => account.cookieSlot));
+  useAccountStore.setState((state) => ({ accounts: [{ ...state.accounts[0], impersonated: true }] }));
+
+  expect(await useAuthStore.getState().login(SERVER, 'extra@example.com', 'fake-password', undefined, true)).toBe(false);
+  expect(await useAuthStore.getState().loginWithToken(SERVER, 'extra@example.com', true)).toBe(false);
+
+  expect(requests.filter((r) => r.startsWith('POST /api/auth/') && r !== 'POST /api/auth/verify')).toEqual([]);
 });
 
 it('clears the slot an OAuth sign-in wrote when the account limit turns it away', async () => {
