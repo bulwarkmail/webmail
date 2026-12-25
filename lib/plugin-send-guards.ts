@@ -8,8 +8,8 @@
  * for it and then stays blocked.
  *
  * Doesn't count: a plugin that never runs on purpose, because Bulwark
- * refused it (the no-third-party mode, the admin's approval or user-plugin
- * rules, a tier it may not have). The Security page lists those for the
+ * refused it (the admin turned it off, the no-third-party mode, the admin's
+ * approval or user-plugin rules, a tier it may not have). The Security page lists those for the
  * admin. And a plugin the user turned on themselves: that is their choice.
  *
  * Which plugins guard sending: those the last start saw registering
@@ -57,6 +57,7 @@ export interface DownSendGuard {
 
 /** Errors that mean Bulwark refused to start the plugin, not that it broke. */
 const REFUSALS = new Set([
+  'admin-off',
   'third-party-off',
   'device-policy',
   'user-plugins-off',
