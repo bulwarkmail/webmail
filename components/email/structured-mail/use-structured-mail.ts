@@ -14,6 +14,7 @@ import {
 import { getStructuredMailTrust, structuredHtmlPart } from '@/lib/structured-mail/trust';
 import { useStructuredMailEnabled } from '@/lib/structured-mail-gate';
 import { parseHtmlSafely } from '@/lib/email-text';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailBlobContext } from '@/stores/email/types';
@@ -69,7 +70,9 @@ export function useStructuredMail(email: Email | null | undefined, blobSource?: 
 
   const immediate = useMemo(() => resolveCards(markup.filter((card) => card.kind !== 'flight')), [markup]);
   const [settled, setSettled] = useState<{ key: string; cards: StructuredCard[] } | null>(null);
-  const settleKey = `${email?.id ?? ''}|${trusted}|${markup.length}|${askSources}`;
+  // Ids repeat across accounts: the login and the account are part of the key.
+  const account = `${blobSource?.clientAccountId ?? ''}|${blobSource?.accountId ?? ''}`;
+  const settleKey = `${account}|${email ? emailKeyFor(email) : ''}|${trusted}|${markup.length}|${askSources}`;
 
   useEffect(() => {
     if (!trusted || !email) return;
