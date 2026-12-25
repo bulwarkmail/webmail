@@ -6,6 +6,7 @@ import type { SettingsPolicy } from '@/lib/admin/types';
 import { accountSubjectPending, policyForAccount, useAccountSubjects } from '@/lib/org/account-subjects';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { isOtherAccount } from '@/lib/login-client';
 
 /**
  * Whether the browser must stay off built-in outside hosts (#903), as React
@@ -33,12 +34,6 @@ function externalContentLockedToBlock(policy: SettingsPolicy): boolean {
     ? restriction.value
     : policy.defaults?.externalContentPolicy;
   return value === 'block';
-}
-
-/** Another signed-in account than the active one. */
-function isOtherAccount(accountId: string | null | undefined): accountId is string {
-  const auth = useAuthStore.getState();
-  return !!accountId && accountId !== auth.activeAccountId && !!auth.getClientForAccount?.(accountId);
 }
 
 /**

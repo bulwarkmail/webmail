@@ -8,13 +8,13 @@ import {
   externalMailContextFor,
   externalSenders,
   internalDomains,
-  isOtherAccount,
   type ExternalMailContext,
   type ExternalSender,
 } from '@/lib/external-mail';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { isOtherAccount } from '@/lib/login-client';
 
 type FromList = readonly { email?: string | null }[] | null | undefined;
 
