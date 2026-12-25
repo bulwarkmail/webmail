@@ -11,8 +11,8 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, string>) => (values ? `${key} ${JSON.stringify(values)}` : key),
 }));
 vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => (email: string) => email }));
-const requestInternalMailto = vi.hoisted(() => vi.fn((_href: string) => true));
-vi.mock('@/lib/protocol-handlers/mailto', () => ({ requestInternalMailto }));
+const requestComposeTo = vi.hoisted(() => vi.fn((_address: string, _href: string) => true));
+vi.mock('@/lib/protocol-handlers/mailto', () => ({ requestComposeTo }));
 const added = vi.hoisted(() => vi.fn(async (_email: string, _name?: string) => true));
 vi.mock('@/lib/contacts/add-from-address', () => ({ addAddressToContacts: added }));
 
@@ -35,7 +35,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   useContactStore.setState({ contacts: [] });
   useToastStore.getState().clearToasts();
-  requestInternalMailto.mockClear();
+  requestComposeTo.mockClear();
   added.mockClear();
 });
 
@@ -68,14 +68,14 @@ describe('right-click on an address in a message header', () => {
     render(<RecipientPopover name="Sam Lee" email="sam@example.org" />);
     rightClickSender();
     fireEvent.click(screen.getByTestId('address-menu-write'));
-    expect(requestInternalMailto).toHaveBeenCalledWith('mailto:sam@example.org');
+    expect(requestComposeTo).toHaveBeenCalledWith('sam@example.org', 'mailto:sam@example.org');
   });
 
-  it('writes to the whole address when it has a question mark in it', () => {
-    render(<RecipientPopover name="Sam Lee" email="sam?bcc=kim@example.org" />);
+  it('writes to the whole address, whatever characters are in it', () => {
+    render(<RecipientPopover name="Sam Lee" email="sam@example.org, kim@example.org" />);
     rightClickSender();
     fireEvent.click(screen.getByTestId('address-menu-write'));
-    expect(requestInternalMailto).toHaveBeenCalledWith('mailto:sam%3Fbcc=kim@example.org');
+    expect(requestComposeTo).toHaveBeenCalledWith('sam@example.org, kim@example.org', expect.stringMatching(/^mailto:/));
   });
 
   it('adds it to the contacts, with the name from the header', async () => {

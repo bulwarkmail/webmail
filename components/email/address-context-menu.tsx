@@ -14,7 +14,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
-import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { requestComposeTo } from "@/lib/protocol-handlers/mailto";
 import { mentionHref } from "@/lib/recipient-mentions";
 import type { ContactCard } from "@/lib/jmap/types";
 import { useContactStore, findContactByAddress } from "@/stores/contact-store";
@@ -51,7 +51,7 @@ export function AddressContextMenu({ address, isOpen, position, onClose, menuRef
   const write = () => {
     const href = mentionHref(email);
     // No mail page here to take it (a message window): the system's handler.
-    if (!requestInternalMailto(href)) window.location.href = href;
+    if (!requestComposeTo(email, href)) window.location.href = href;
   };
   const save = () => {
     void addAddressToContacts(email, name).then((created) => {

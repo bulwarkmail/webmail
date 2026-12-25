@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MailtoLink } from '../mailto-link';
 import { INTERNAL_MAILTO_EVENT } from '@/lib/protocol-handlers/mailto';
+import { formatRecipientList, parseRecipientList } from '@/lib/email-composer-utils';
+import { isValidEmail } from '@/lib/validation';
 import type { ParsedMailto } from '@/lib/protocol-handlers/mailto';
 
 /**
@@ -63,6 +65,19 @@ describe('MailtoLink', () => {
     );
 
     expect(seen[0]).toMatchObject({ to: ['ada?bcc=bob@example.com&subject=Hi'], bcc: [], subject: '' });
+  });
+
+  it.each(['ada@example.com, bob@example.com', 'Team: ada@example.com, bob@example.com;', 'ada>, bob@example.com'])('is one recipient in the composer, never several: %s', (address) => {
+    const { seen } = listenAndHandle();
+    render(<MailtoLink to={address}>Email</MailtoLink>);
+    fireEvent.click(screen.getByRole('link'));
+
+    // As the composer reads them, also after a draft was written and opened again.
+    const chips = parseRecipientList(seen[0].to.join(', '));
+    expect(chips).toHaveLength(1);
+    expect(chips[0].group).toBeUndefined();
+    expect(isValidEmail(chips[0].email)).toBe(false);
+    expect(parseRecipientList(formatRecipientList(chips))).toEqual(chips);
   });
 
   it('leaves the click alone when no listener takes it', () => {

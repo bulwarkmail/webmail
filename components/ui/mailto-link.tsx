@@ -1,7 +1,7 @@
 "use client";
 
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from "react";
-import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { requestComposeTo } from "@/lib/protocol-handlers/mailto";
 import { mentionHref } from "@/lib/recipient-mentions";
 
 interface MailtoLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick"> {
@@ -24,13 +24,14 @@ interface MailtoLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 
  * their existing behaviour.
  */
 export function MailtoLink({ to, children, ...anchorProps }: MailtoLinkProps) {
-  const href = mentionHref(to.replace(/^mailto:/i, ""));
+  const address = to.replace(/^mailto:/i, "");
+  const href = mentionHref(address);
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     // Let the browser handle "open in new tab/window" style clicks.
     if (event.defaultPrevented || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!requestInternalMailto(href)) return;
+    if (!requestComposeTo(address, href)) return;
     event.preventDefault();
   };
 

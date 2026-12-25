@@ -434,6 +434,20 @@ export function parseRecipientList(value: string): Recipient[] {
 }
 
 /**
+ * One address as an entry of a recipient list that stays one recipient, for
+ * an address anyone may have written (a contact card). One that reads as
+ * several, or as a group, goes in angle brackets: the composer then shows it
+ * whole and marks it as not valid.
+ */
+export function soleRecipient(address: string): string {
+  // eslint-disable-next-line no-control-regex
+  const entry = address.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  const read = parseRecipientList(entry);
+  if (read.length <= 1 && !read[0]?.group) return entry;
+  return `<${entry.replace(/[<>]/g, '')}>`;
+}
+
+/**
  * Formats a single composer recipient, using RFC 5322 group syntax for
  * contact-group chips so they survive the composer's string boundaries
  * (draft data, dirty compare, the contacts-page hand-off).
