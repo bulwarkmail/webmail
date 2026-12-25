@@ -14,10 +14,6 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: 'en' }),
   useSearchParams: () => new URLSearchParams(query),
 }));
-vi.mock('next-intl', () => {
-  const t = (key: string) => key;
-  return { useTranslations: () => t, useLocale: () => 'en' };
-});
 
 const apiFetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({}), { status: 200 }));
 vi.mock('@/lib/browser-navigation', async (importOriginal) => ({

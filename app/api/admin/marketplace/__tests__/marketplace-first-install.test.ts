@@ -8,9 +8,7 @@
  * listed it; a wider entry does not stand for a narrower one.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { NextRequest } from 'next/server';
-import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
+import { bundle, directory, installRequest } from './helpers/directory';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
 
@@ -45,32 +43,7 @@ vi.mock('@/lib/admin/csp-frame-origins', async (orig) => ({
 
 import { POST } from '../route';
 
-async function bundle(manifest: Record<string, unknown>, code = 'module.exports = {};'): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('manifest.json', JSON.stringify(manifest));
-  zip.file('index.js', code);
-  const buf = await zip.generateAsync({ type: 'uint8array' });
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-}
-
-function directory(bytes: ArrayBuffer, meta: Record<string, unknown> = {}) {
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: [], size: 0, sha256, yanked: null, downloadUrl: '', ...meta } });
-    }
-    return new Response(bytes);
-  }));
-}
-
-function install(body: Record<string, unknown>) {
-  return POST(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  }));
-}
+const install = (body: Record<string, unknown>) => POST(installRequest(body));
 
 const BASE = { name: 'Pretty Dates', version: '1.0.0', author: 'x', description: 'd', type: 'hook', entrypoint: 'index.js' };
 const first = { slug: 'pretty-dates', version: '1.0.0', type: 'plugin' };

@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordSessionWrites } from './helpers/leaving-the-page';
 
 // What each way through the login form asks the auth store for, what it
 // keeps in the browser, what it shows and where it goes next. The values
@@ -48,23 +49,13 @@ const realActions = { login: useAuthStore.getState().login, loginWithToken: useA
 
 /** sessionStorage writes, in order. */
 let sessionWrites: string[];
-const setItem = Storage.prototype.setItem;
-const removeItem = Storage.prototype.removeItem;
 
 beforeEach(() => {
   query.value = '';
   config.current = {};
   sessionStorage.clear();
   localStorage.clear();
-  sessionWrites = [];
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-    if (this === sessionStorage) sessionWrites.push(`set ${key}=${value}`);
-    return setItem.call(this, key, value);
-  });
-  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-    if (this === sessionStorage) sessionWrites.push(`remove ${key}`);
-    return removeItem.call(this, key);
-  });
+  sessionWrites = recordSessionWrites({ values: true });
   login.mockReset().mockImplementation(async () => {
     useAuthStore.setState({ isAuthenticated: true });
     return true;
@@ -164,7 +155,7 @@ describe('password sign-in', () => {
 
   it('opens the page the user was sent here from, once', async () => {
     sessionStorage.setItem('redirect_after_login', '/en/mail/folder/archive');
-    sessionWrites = [];
+    sessionWrites.length = 0;
     render(<LoginPage />);
     await fillAndSubmit();
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/en/mail/folder/archive'));
