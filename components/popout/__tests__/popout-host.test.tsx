@@ -1,5 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DISCARDED_KEEP_MS } from '@/lib/popout/discarded-undo';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { setLockedHere } from '@/lib/app-lock/state';
 import { announceMovedToMainWindow, openPopoutChannel, requestWindowSession, watchMainWindow, askRescuedDraftId, type PopoutMessage, type PopoutMovedNotice, type RescuedDraft } from '@/lib/popout/channel';
@@ -546,12 +547,16 @@ describe('PopoutHost', () => {
       window2.close();
     });
 
-    it('destroys the draft in Trash when the page goes before an Undo', async () => {
+    it('destroys the draft in Trash once Undo has run out, and leaves it there when the page goes first', async () => {
       render(<PopoutHost />);
       await settle();
+      const timers = vi.spyOn(globalThis, 'setTimeout');
       popout.post({ type: 'draft-kept', requestId: 'k7', notice: { draftId: 'd7', localAccountId: 'alice', discarded: true, restore: RESTORE } });
       await settle();
       await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+      await settle();
+      expect(client.deleteEmail).not.toHaveBeenCalled();
+      await act(async () => { (timers.mock.calls.find(([, ms]) => ms === DISCARDED_KEEP_MS)![0] as () => void)(); });
       await settle();
       expect(client.deleteEmail).toHaveBeenCalledWith('d7', undefined);
     });
@@ -559,10 +564,11 @@ describe('PopoutHost', () => {
     it('keeps a draft that was moved from Trash back to Drafts by hand', async () => {
       render(<PopoutHost />);
       await settle();
+      const timers = vi.spyOn(globalThis, 'setTimeout');
       popout.post({ type: 'draft-kept', requestId: 'k8', notice: { draftId: 'd8', localAccountId: 'alice', discarded: true, restore: RESTORE } });
       await settle();
       client.getEmail.mockResolvedValue({ id: 'd8', mailboxIds: { 'drafts-box': true } });
-      await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+      await act(async () => { (timers.mock.calls.find(([, ms]) => ms === DISCARDED_KEEP_MS)![0] as () => void)(); });
       await settle();
       expect(client.getEmail).toHaveBeenCalledWith('d8', undefined, { throwOnError: true });
       expect(client.deleteEmail).not.toHaveBeenCalled();

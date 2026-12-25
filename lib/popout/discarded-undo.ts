@@ -8,9 +8,10 @@
  * does, so Drafts no longer lists it and its attachments stay on the server: a draft's
  * attachments are parts of that message, and destroying it takes them along. Undo moves
  * it back to Drafts and opens quick compose with the text, the attachments and the send
- * options as they were. Kept in this page's memory only, for an hour; then, or when the
- * page goes, the draft is destroyed if it is still in Trash. One the user moved out of
- * Trash meanwhile is kept, and so is one whose folder can't be read.
+ * options as they were. Kept in this page's memory only, for an hour; then the draft is
+ * destroyed if it is still in Trash. One the user moved out of Trash meanwhile is kept,
+ * and so is one whose folder can't be read. When the page goes first, the draft stays in
+ * Trash: there is no time left to look where it is.
  */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';
@@ -39,7 +40,6 @@ interface Kept {
 }
 
 const kept = new Map<string, Kept>();
-let leaving = false;
 
 function newToken(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -71,7 +71,7 @@ async function onlyInTrash(client: IJMAPClient, { draftId, accountId }: TrashedD
   return folders.length > 0 && folders.every((id) => id === trash || id === `${accountId}:${trash}`);
 }
 
-/** Gone for good: the Undo ran out, or the page is going. */
+/** Gone for good: the Undo ran out. */
 async function destroy({ login, trashed }: Kept, check = true): Promise<void> {
   const client = trashed && clientFor(login);
   if (!client) return;
@@ -90,15 +90,6 @@ function forget(token: string, destroyDraft: boolean): Kept | null {
   kept.delete(token);
   if (destroyDraft) void destroy(entry);
   return entry;
-}
-
-function watchLeaving(): void {
-  if (leaving || typeof window === 'undefined') return;
-  leaving = true;
-  // As the in-app Undo did: nothing is left behind in Trash when the page goes.
-  window.addEventListener('pagehide', () => {
-    for (const token of [...kept.keys()]) forget(token, true);
-  });
 }
 
 /**
@@ -141,7 +132,6 @@ export function restoredPayload(payload: ComposePopoutPayload, trashed?: Trashed
 
 /** Keeps a discarded composer for Undo. Returns the token the notification hands back. */
 export function keepDiscarded(payload: ComposePopoutPayload, login: string | null, trashed?: TrashedDraft): string {
-  watchLeaving();
   while (kept.size >= MAX_KEPT) {
     const oldest = kept.keys().next().value;
     if (oldest === undefined) break;
