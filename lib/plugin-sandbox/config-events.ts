@@ -13,6 +13,7 @@
 // same store, so it doesn't matter which one answers. A change a plugin makes
 // itself (admin.setConfig in this tab) goes out at once.
 
+import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '../browser-navigation';
 import { forEachInstance } from './host-bridge';
@@ -28,10 +29,31 @@ let goneWatch: { known: () => string[]; onGone: (ids: string[]) => void; onStopp
 let subscribed = false;
 let checking: Promise<void> | null = null;
 
-/** The server's answer to a plugin's settings, or null when it gave none. */
-async function askPublicConfig(pluginId: string): Promise<Record<string, unknown> | null> {
-  const res = await apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
-  return res.ok ? res.json() : null;
+function askPublicConfig(pluginId: string): Promise<Response> {
+  return apiFetch(`/api/admin/plugins/${encodeURIComponent(pluginId)}/config?public=1`);
+}
+
+/** The settings in an answer. Throws when there are none in it, such as a proxy's own page. */
+async function settingsIn(res: Response): Promise<Record<string, unknown>> {
+  if (!res.ok) throw new Error(`The plugin's settings could not be read: the server answered with HTTP ${res.status}. Try again.`);
+  const config: unknown = await res.json().catch(() => null);
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+    throw new Error("The plugin's settings could not be read: the server did not answer with settings. Try again.");
+  }
+  return config as Record<string, unknown>;
+}
+
+/**
+ * Whether the plugin has no settings on the server: one the server doesn't
+ * have (the user installed it), or any in the demo, which has no session
+ * there. The route's own 404 is JSON; a proxy's page says nothing about the
+ * plugin.
+ */
+async function hasNoSettings(res: Response): Promise<boolean> {
+  if (res.status === 401) return useAuthStore.getState().isDemoMode;
+  if (res.status !== 404) return false;
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof body?.error === 'string';
 }
 
 /**
@@ -39,9 +61,13 @@ async function askPublicConfig(pluginId: string): Promise<Record<string, unknown
  * also when this browser holds an admin session: the route hands an admin
  * every field, and a plugin read the Safe Browsing key that way. Secrets go only to the server
  * proxy (api.proxy), never into a plugin frame.
+ *
+ * Throws when the server didn't give them: a plugin that took them for empty
+ * would drop the administrator's rules.
  */
 export async function readPublicConfig(pluginId: string): Promise<Record<string, unknown>> {
-  return await askPublicConfig(pluginId) ?? {};
+  const res = await askPublicConfig(pluginId);
+  return await hasNoSettings(res) ? {} : settingsIn(res);
 }
 
 /**
@@ -50,7 +76,7 @@ export async function readPublicConfig(pluginId: string): Promise<Record<string,
  */
 export async function pushConfig(pluginId: string): Promise<boolean> {
   if (!watched.has(pluginId)) return true;
-  const config = await askPublicConfig(pluginId).catch(() => null);
+  const config = await askPublicConfig(pluginId).then(settingsIn).catch(() => null);
   if (!config) return false;
   forEachInstance(pluginId, (instance) => instance.sendConfigChange(config));
   return true;
