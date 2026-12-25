@@ -30,6 +30,7 @@ import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduled
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 
 // List requests can finish after navigation. Never apply an old folder/tag
 // response (or error) to the view the user has since selected.
@@ -109,7 +110,7 @@ async function fetchTagFirstPage(client: IJMAPClient, selectedKeyword: string, i
   const { searchQuery: tagQuery } = get();
   const tagFilters = askedFilters(get, get().searchFilters);
   const tagFilter = !isFilterEmpty(tagFilters)
-    ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds())
+    ? buildJMAPFilter(tagQuery, tagFilters, undefined, knownTagIds(), getEffectiveTimeZone())
     : tagQuery
       ? textFilter(tagQuery)
       : undefined;
@@ -411,7 +412,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
     const result = await fetchTagEmails(
       tagViewAccounts(get, client), `$label:${selectedKeyword}`, emailsPerPage, positionsByAccount(emails), getMessageListOrderFor(null),
       hasFilters
-        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds())
+        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone())
         : textFilter(searchQuery),
     );
     if (!isCurrentView()) return undefined;
@@ -425,7 +426,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
     const built = tagViewAccounts(get, client);
     const scope = acrossAccountsSearchOptions(searchMailboxId);
     const result = hasFilters
-      ? await advancedSearchAcrossAccounts(built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, positionsByAccount(emails), scope)
+      ? await advancedSearchAcrossAccounts(built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, positionsByAccount(emails), scope)
       : await searchAcrossAccounts(built, searchQuery, emailsPerPage, positionsByAccount(emails), scope);
     if (!isCurrentView()) return undefined;
     set({ unifiedErrors: result.errors });
@@ -435,7 +436,7 @@ async function nextSearchPage(client: IJMAPClient, effectiveClient: IJMAPClient,
   const jmapMailboxId = mailbox?.originalId || searchMailboxId;
   const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
   if (hasFilters) {
-    const filter = buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds());
+    const filter = buildJMAPFilter(searchQuery, searchFilters, jmapMailboxId, knownTagIds(), getEffectiveTimeZone());
     return await effectiveClient.advancedSearchEmails(filter, accountId, emailsPerPage, emails.length);
   }
   return await effectiveClient.searchEmails(searchQuery, jmapMailboxId, accountId, emailsPerPage, emails.length);

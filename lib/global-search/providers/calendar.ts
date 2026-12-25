@@ -4,6 +4,7 @@ import type { CalendarHit, SearchAccount, SearchProvider } from '@/lib/global-se
 import { endOfSearchDay, startOfSearchDay, textConditions } from '@/lib/jmap/search-utils';
 import type { Calendar, CalendarEvent, CalendarEventFilter } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { getEffectiveTimeZone } from '@/lib/timezone';
 
 /** The text an event is found by: title, description, places and participants. */
 export function eventFields(event: CalendarEvent): string[] {
@@ -62,8 +63,8 @@ function toHit(event: CalendarEvent, account: SearchAccount, source: 'local' | '
  */
 export function calendarFilterFor(parsed: ParsedQuery): CalendarEventFilter {
   const instant = (date: Date | null) => date?.toISOString().replace(/\.\d+Z$/, 'Z');
-  const after = parsed.after ? instant(startOfSearchDay(parsed.after)) : undefined;
-  const before = parsed.before ? instant(endOfSearchDay(parsed.before)) : undefined;
+  const after = parsed.after ? instant(startOfSearchDay(parsed.after, getEffectiveTimeZone())) : undefined;
+  const before = parsed.before ? instant(endOfSearchDay(parsed.before, getEffectiveTimeZone())) : undefined;
   const texts = textConditions(parsed.text).map(({ text }): CalendarEventFilter => ({ text }));
   if (texts.length === 1) {
     const filter = texts[0];

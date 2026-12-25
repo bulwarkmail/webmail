@@ -1,4 +1,4 @@
-import { fromDisplayDate } from '@/lib/timezone';
+import { fromZonedDisplayDate, getBrowserTimeZone } from '@/lib/timezone-core';
 
 export interface SearchFilters {
   from: string;
@@ -185,24 +185,25 @@ export function normalizePluginFilter(what: string, query: unknown): Record<stri
   return filter;
 }
 
-function searchInstant(value: string, time: string): Date | null {
+function searchInstant(value: string, time: string, timeZone: string): Date | null {
   const isDay = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const date = new Date(isDay ? `${value}T${time}` : value);
   if (isNaN(date.getTime())) return null;
-  return isDay ? fromDisplayDate(date) : date;
+  return isDay && timeZone !== getBrowserTimeZone() ? fromZonedDisplayDate(date, timeZone) : date;
 }
 
 /**
- * When a search day (`yyyy-mm-dd`) starts in the user's time zone, or null for
- * no date. `new Date("yyyy-mm-dd")` alone is midnight UTC.
+ * When a search day (`yyyy-mm-dd`) starts in `timeZone`, or null for no date.
+ * `new Date("yyyy-mm-dd")` alone is midnight UTC. The app passes the zone it
+ * shows dates in: the settings import this module, so it can't ask them.
  */
-export function startOfSearchDay(value: string): Date | null {
-  return searchInstant(value, "00:00:00");
+export function startOfSearchDay(value: string, timeZone = getBrowserTimeZone()): Date | null {
+  return searchInstant(value, "00:00:00", timeZone);
 }
 
-/** The last millisecond of a search day in the user's time zone, or null for no date. */
-export function endOfSearchDay(value: string): Date | null {
-  return searchInstant(value, "23:59:59.999");
+/** The last millisecond of a search day in `timeZone`, or null for no date. */
+export function endOfSearchDay(value: string, timeZone = getBrowserTimeZone()): Date | null {
+  return searchInstant(value, "23:59:59.999", timeZone);
 }
 
 /** The KB size field as a positive byte count, or null when unset/invalid. */
@@ -332,7 +333,8 @@ export function buildJMAPFilter(
   textQuery: string,
   filters: SearchFilters,
   mailboxId?: string,
-  tagIds: readonly string[] = []
+  tagIds: readonly string[] = [],
+  timeZone?: string,
 ): Record<string, unknown> {
   const conditions: Record<string, unknown>[] = [];
 
@@ -366,12 +368,12 @@ export function buildJMAPFilter(
   }
 
   if (filters.dateAfter) {
-    const start = startOfSearchDay(filters.dateAfter);
+    const start = startOfSearchDay(filters.dateAfter, timeZone);
     if (start) conditions.push({ after: start.toISOString() });
   }
 
   if (filters.dateBefore) {
-    const end = endOfSearchDay(filters.dateBefore);
+    const end = endOfSearchDay(filters.dateBefore, timeZone);
     if (end) conditions.push({ before: end.toISOString() });
   }
 

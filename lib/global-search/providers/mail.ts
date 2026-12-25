@@ -11,6 +11,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { accountFolders, listRowSource } from '@/stores/email/routing';
 import { buildUnifiedAccountClients } from '@/stores/email/account-clients';
 import { useSettingsStore } from '@/stores/settings-store';
+import { getEffectiveTimeZone } from '@/lib/timezone';
 
 function addressFields(addresses: Email['from']): string[] {
   const out: string[] = [];
@@ -49,8 +50,8 @@ export function emailMatchesFilters(email: Email, parsed: ParsedQuery): boolean 
   if (mail.isStarred !== null && Boolean(email.keywords?.$flagged) !== mail.isStarred) return false;
   if (mail.untagged && hasKnownTag(email)) return false;
   const received = new Date(email.receivedAt ?? '').getTime();
-  if (mail.dateAfter && !(received >= Number(startOfSearchDay(mail.dateAfter)))) return false;
-  if (mail.dateBefore && received > Number(endOfSearchDay(mail.dateBefore))) return false;
+  if (mail.dateAfter && !(received >= Number(startOfSearchDay(mail.dateAfter, getEffectiveTimeZone())))) return false;
+  if (mail.dateBefore && received > Number(endOfSearchDay(mail.dateBefore, getEffectiveTimeZone()))) return false;
   return true;
 }
 
@@ -84,7 +85,7 @@ type JmapFilter = Record<string, unknown>;
  * exclusion. An account without the requested role has nothing to search.
  */
 export function mailFilterFor(parsed: ParsedQuery, entry: UnifiedAccountClient): JmapFilter | null {
-  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds());
+  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds(), getEffectiveTimeZone());
   if (parsed.mailboxRole) {
     const mailbox = findMailboxByRole(entry.mailboxes, parsed.mailboxRole);
     return mailbox ? andFilters(base, { inMailbox: jmapMailboxIdOf(entry, mailbox) }) : null;

@@ -20,6 +20,7 @@ import { VIRTUAL_SCHEDULED_MAILBOX_ID, prepareFetchedRows } from "@/stores/email
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import { loadThreadEmails } from "@/stores/email/thread-emails";
 import type { EmailListSync, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /** A refreshed page: the rows and what the server said about the view. */
 interface RefreshPage {
@@ -96,7 +97,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
     const result = await fetchTagEmails(
       built, `$label:${selectedKeyword}`, emailsPerPage, 0, getMessageListOrderFor(null),
       hasFilters
-        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds())
+        ? buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone())
         : searchQuery
           ? textFilter(searchQuery)
           : undefined,
@@ -112,13 +113,13 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
       // search ran, so a change in a group account reaches the list (#1082).
       const built = tagViewAccounts(get, client);
       const result = await advancedSearchAcrossAccounts(
-        built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, 0,
+        built, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, 0,
         acrossAccountsSearchOptions(searchMailboxId),
       );
       return { ...query, page: result, unifiedErrors: result.errors };
     }
     const scopeMailbox = mailboxes.find(mb => mb.id === searchMailboxId);
-    const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds());
+    const filter = buildJMAPFilter(searchQuery, searchFilters, scopeMailbox?.originalId || searchMailboxId, knownTagIds(), getEffectiveTimeZone());
     const scopeAccountId = scopeMailbox?.isShared ? scopeMailbox.accountId : undefined;
     return { ...query, page: await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0) };
   }

@@ -19,6 +19,7 @@ import { emailStoreOf } from "@/stores/email/store-handle";
 import { acrossAccountsSearchOptions, currentSearchScopeDefault, pluginSearchResultIds, transformSearch, withSnippetBatches } from "@/stores/email/search-helpers";
 import { cancelEmailSearch, forgetProvidedSearchResults, highlightWhenSnippetsArrive, startProvidedSearchResults } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /** A page of search results, from one account or several. */
 interface SearchPage {
@@ -93,7 +94,7 @@ async function findSearchPage(
   const { isUnifiedView, unifiedRole, crossView, searchMailboxId, selectedKeyword } = view;
   const { query, filters, advanced } = terms;
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-  const fieldFilter = (mailboxId?: string) => buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds());
+  const fieldFilter = (mailboxId?: string) => buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(), getEffectiveTimeZone());
   if (isUnifiedView && crossView) {
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;
