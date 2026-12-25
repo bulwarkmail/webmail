@@ -19,8 +19,10 @@ const SERVER = 'https://mail.example.com';
 const T = 't@example.com';
 const B = 'b@example.com';
 let requests: string[] = [];
+/** Who signs in on the provider's page. */
+let ssoUser = T;
 let onContextRequest: (() => void) | null = null;
-let renewal: () => Response = () => new Response('{}', { status: 200 });
+let renewal: (url: string) => Response = () => new Response('{}', { status: 200 });
 let session: () => Response = () => new Response('{}', { status: 200 });
 
 beforeEach(() => {
@@ -29,6 +31,7 @@ beforeEach(() => {
   // A page that starts again keeps its slot closing; here the page stays.
   closingSlots.clear();
   requests = [];
+  ssoUser = T;
   onContextRequest = null;
   renewal = () => new Response('{}', { status: 200 });
   session = () => new Response(JSON.stringify({ error: 'No session' }), { status: 401 });
@@ -40,8 +43,9 @@ beforeEach(() => {
     const url = String(input);
     if (!url.includes('/api/config')) requests.push(`${init?.method ?? 'GET'} ${url}`);
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
-    if (url.startsWith('/api/auth/token') && init?.method === 'PUT') return renewal();
+    if (url.startsWith('/api/auth/token') && init?.method === 'PUT') return renewal(url);
     if (url.startsWith('/api/auth/session') && init?.method === 'PUT') return session();
+    if (url === '/api/auth/sso/complete') return new Response(JSON.stringify({ access_token: ssoUser, expires_in: 3600, remember: true }), { status: 200 });
     if (url === '/api/auth/stalwart-context') onContextRequest?.();
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });
@@ -209,5 +213,68 @@ describe('an account on renewed tokens that another tab signs in to with its pas
     await useAuthStore.getState().refreshAccessToken({ accountId: id });
     await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/token?slot=0'));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+});
+
+describe('an account another tab signed in again to another slot, with the list written over by this tab', () => {
+  const inSlot1 = (url: string) => (url.includes('slot=1')
+    ? new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 })
+    : new Response(JSON.stringify({ error: 'No refresh token' }), { status: 401 }));
+
+  /** T on its password in slot 0 signs in again through SSO, in slot 1. Then the list is this tab's again. */
+  async function movedElsewhere(authMode: 'basic' | 'oauth'): Promise<string> {
+    expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    const id = useAuthStore.getState().activeAccountId!;
+    useAccountStore.getState().updateAccount(id, { authMode });
+    const { accounts } = useAccountStore.getState();
+    expect(await useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state')).toBe(true);
+    expect(useAccountStore.getState().getAccountById(id)?.cookieSlot).toBe(1);
+    await vi.waitFor(() => expect(closingSlots.size).toBe(0));
+    useAccountStore.setState({ accounts });
+    renewal = inSlot1;
+    requests = [];
+    return id;
+  }
+
+  it('goes on there when its renewal is refused', async () => {
+    const id = await movedElsewhere('oauth');
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBe(T);
+
+    expect(useAccountStore.getState().accounts).toMatchObject([{ id, cookieSlot: 1 }]);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(requests.filter((r) => r.startsWith('DELETE'))).toEqual([]);
+  });
+
+  it.each(['basic', 'oauth'] as const)('opens from there when the page is loaded, listed as %s', async (authMode) => {
+    const id = await movedElsewhere(authMode);
+    clients.clear();
+    useAuthStore.setState({ isAuthenticated: false, client: null });
+    const contexts: unknown[] = [];
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input) === '/api/auth/stalwart-context') contexts.push(JSON.parse(String(init?.body)).slot);
+      return answer(input, init);
+    });
+
+    await useAuthStore.getState().checkAuth();
+
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, authMode: 'oauth', activeAccountId: id });
+    expect(useAccountStore.getState().accounts).toMatchObject([{ id, cookieSlot: 1 }]);
+    expect(contexts).toEqual([1]);
+    expect(requests.filter((r) => r.startsWith('DELETE'))).toEqual([]);
+  });
+
+  it('forgets where an account signed in once it signs out', async () => {
+    const stored = () => localStorage.getItem('account-sign-ins') ?? '';
+    expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    expect(await useAuthStore.getState().login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+    expect(stored()).toContain(T);
+    useAuthStore.getState().removeAccount(`${T}@mail.example.com`);
+    expect(stored()).not.toContain(T);
+    expect(stored()).toContain(B);
+    await useAuthStore.getState().logout();
+    expect(stored()).not.toContain(B);
   });
 });

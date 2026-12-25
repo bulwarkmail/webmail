@@ -20,7 +20,7 @@ import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
+import { buildServerIdentifiers, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -379,4 +379,5 @@ export async function activateSession(
   }
   void resumeSettingsSync(set, { id: accountId, username, serverUrl });
   notifySignedIn(get());
+  noteSlotSignIn(accountId);
 }

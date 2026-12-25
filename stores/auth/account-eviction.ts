@@ -9,6 +9,7 @@ import type { AuthSet } from './types';
 import { closingSlots, clearSlotCredentials } from './slot-credentials';
 import { clients } from './connected-clients';
 import { clearRefreshTimer } from './refresh-schedule';
+import { forgetSlotSignIn } from './session-ownership';
 
 /**
  * A login that is removed, or has no client for longer: its mail rows, cards,
@@ -51,6 +52,7 @@ export async function requireAccountSignIn(accountId: string, activeClient: IJMA
   evictAccount(accountId);
   forgetAccountRows(accountId, activeClient);
   accountStore.requireSignIn(accountId);
+  forgetSlotSignIn(accountId);
   forgetPrincipals(accountId);
   clearPluginStorageForAccount(accountId);
   closingSlots.add(account.cookieSlot);

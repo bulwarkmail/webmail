@@ -38,7 +38,7 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
         }
         // Connected by the caller, with no renewal timer of its own.
         if (!read.credential.session) {
-          await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${read.credential.accessToken}`, account.cookieSlot);
+          await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${read.credential.accessToken}`, accountStore.getAccountById(account.id)?.cookieSlot ?? account.cookieSlot);
         }
         return clientForSlot(get, account, read.credential);
       };

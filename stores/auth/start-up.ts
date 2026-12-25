@@ -25,6 +25,7 @@ import { notifySignInAgain } from './token-refresh';
 import { connectSlotClient, slotRestoreFailure, startOfflineClient, startLocalCopyClient, withoutLocalCopy } from './slot-restore';
 import { signedInState, initializeFeatureStores, getClientRateLimitState } from './session-activation';
 import { DEMO_SERVER_URL } from './demo-session';
+import { forgetSlotSignIn } from './session-ownership';
 import { settleInPool } from '@/lib/settle-in-pool';
 
 /* Restoring every remembered login when the app starts. */
@@ -110,6 +111,7 @@ function forgetUnrememberedLogin(account: AccountEntry, tally: RestoreTally): vo
   // Not when the app lock is on: its reload ended this page, not the session, so
   // the mail and the outbox wait for the next sign-in.
   useAccountStore.getState().removeAccount(account.id, isAppLockOn() ? 'evicted' : 'explicit');
+  forgetSlotSignIn(account.id);
   if (account.authMode === 'oauth') void clearSlotCredentials(account.cookieSlot);
 }
 

@@ -5,6 +5,7 @@ import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { IS_LITE } from '@/lib/lite';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { SLOT_SIGN_INS_KEY } from '@/stores/auth/session-ownership';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useContactStore } from '@/stores/contact-store';
@@ -50,6 +51,11 @@ export function dropPersistedAccountState(): void {
     } catch {
       /* ignore storage access errors */
     }
+  }
+  try {
+    localStorage.removeItem(SLOT_SIGN_INS_KEY);
+  } catch {
+    /* ignore storage access errors */
   }
 }
 

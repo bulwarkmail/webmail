@@ -27,6 +27,8 @@ import { removeKeys } from '@/lib/browser-storage';
  * suggestions.
  */
 const SIGNED_OUT_STORAGE_KEYS = [
+  // Which account signed in to each cookie slot (stores/auth/session-ownership.ts): their ids are addresses.
+  'account-sign-ins',
   'email-snapshot',
   'identity-storage',
   'contact-storage',

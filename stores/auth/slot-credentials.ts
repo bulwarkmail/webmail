@@ -15,7 +15,7 @@ import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
 import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { storedSlotOwner } from './session-ownership';
+import { signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -399,9 +399,9 @@ export function signedInAtForSlot(slot: number | undefined): number {
  * the server's sign-in time, or that it refused the session because it
  * reached the organisation's maximum length. The login page says so only
  * when no other account stays signed in here; a later successful restore
- * takes the reason back.
+ * takes the reason back. `accountId`: whose answer it is, when that is known.
  */
-export async function noteSessionAnswer(res: Response, slot: number | undefined): Promise<Response> {
+export async function noteSessionAnswer(res: Response, slot: number | undefined, accountId?: string): Promise<Response> {
   if (!res.ok && res.status !== 401) return res;
   try {
     const data = await res.clone().json() as { error?: unknown; maxHours?: unknown; signedInAt?: unknown; signed_in_at?: unknown };
@@ -409,7 +409,7 @@ export async function noteSessionAnswer(res: Response, slot: number | undefined)
       clearSessionEnd();
       const at = typeof data?.signedInAt === 'number' ? data.signedInAt : data?.signed_in_at;
       if (typeof at === 'number' && Number.isFinite(at) && slot !== undefined) {
-        const account = useAccountStore.getState().accounts.find((a) => a.cookieSlot === slot);
+        const account = useAccountStore.getState().accounts.find((a) => (accountId ? a.id === accountId : a.cookieSlot === slot));
         const before = serverSignedInAt.get(slot);
         if (before?.at !== at) serverSignedInAt.set(slot, { at, newUntil: account?.signedInAt === at ? 0 : Date.now() + NEW_SIGN_IN_MS });
         if (account && account.signedInAt !== at) useAccountStore.getState().updateAccount(account.id, { signedInAt: at });
@@ -529,7 +529,7 @@ export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; reme
       const query = `${force ? '&force=true' : ''}${opts.remember === false ? '&remember=false' : ''}`;
       const renewal = renewalSignal(signal);
       return onlyFor(opts.account, (headers) => apiFetch(`/api/auth/token?slot=${slot}${query}`, { method: 'PUT', headers, signal: renewal.signal }))
-        .then((res) => noteSessionAnswer(res, slot))
+        .then((res) => noteSessionAnswer(res, slot, opts.account?.id))
         .finally(renewal.done);
     }
     const refused = refusalInLite(opts.account, slot);
@@ -557,7 +557,7 @@ export function fetchSlotAccessToken(slot: number, opts: { force?: boolean; reme
 export async function fetchSlotSession(slot?: number, account?: AccountEntry): Promise<Response> {
   if (!IS_LITE) {
     return onlyFor(account, () => apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' }))
-      .then((res) => noteSessionAnswer(res, slot ?? 0));
+      .then((res) => noteSessionAnswer(res, slot ?? 0, account?.id));
   }
   const stored = await readLiteBasicSession(slot ?? 0);
   return stored ? jsonResponse(stored) : jsonResponse({ error: 'no_session' }, 401);
@@ -749,9 +749,22 @@ export type SlotCredential =
 /**
  * The slot's credential: an access token for an OAuth login (the cached one
  * while it lasts), the remembered password or token otherwise. Without one,
- * the server's answer, for the caller to tell an outage from a refusal.
+ * the server's answer, for the caller to tell an outage from a refusal. When
+ * another tab signed the account in again elsewhere, its entry and the
+ * credential are that sign-in's.
  */
-export async function readSlotCredential(account: AccountEntry): Promise<{ credential: SlotCredential } | { credential: null; answer: Response }> {
+export async function readSlotCredential(account: AccountEntry): Promise<SlotRead> {
+  const read = await readCredentialOf(account);
+  if (read.credential || (read.answer.status !== 401 && read.answer.status !== 409)) return read;
+  const elsewhere = signInElsewhere(account);
+  if (!elsewhere) return read;
+  useAccountStore.getState().updateAccount(account.id, elsewhere);
+  return readSlotCredential({ ...account, ...elsewhere });
+}
+
+type SlotRead = { credential: SlotCredential } | { credential: null; answer: Response };
+
+async function readCredentialOf(account: AccountEntry): Promise<SlotRead> {
   if (account.authMode === 'oauth') {
     const answer = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
     if (!answer.ok) {

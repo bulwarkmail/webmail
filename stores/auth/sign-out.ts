@@ -31,6 +31,7 @@ import { resumeSettingsSync, identityFields } from './identities';
 import { finishSignOut } from './login-redirect';
 import { clearRefreshTimer, clearAllRefreshTimers } from './refresh-schedule';
 import { initializeFeatureStores, signedInState } from './session-activation';
+import { forgetSlotSignIn } from './session-ownership';
 import { DEMO_SERVER_URL } from './demo-session';
 
 /** Signing out of one account or of all. */
@@ -149,6 +150,7 @@ function letGoOfActiveLogin(
   evictAccount(accountId);
   if (keepLocalData && !demo) useAccountStore.getState().requireSignIn(accountId);
   else useAccountStore.getState().removeAccount(accountId);
+  forgetSlotSignIn(accountId);
   forgetPrincipals(accountId);
   if (!demo) clearPluginStorageForAccount(accountId);
   if (!keepLocalData) {
@@ -324,6 +326,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       evictAccount(accountId);
       forgetLoginRows(set, accountId, get().client);
       accountStore.removeAccount(accountId, reason);
+      forgetSlotSignIn(accountId);
       clearDesktopCertificateChoices({ account: accountId });
       forgetPrincipals(accountId);
       clearPluginStorageForAccount(accountId);

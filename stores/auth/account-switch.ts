@@ -145,7 +145,7 @@ function acceptSwitchTarget(
     debug.error(`switchAccount: slot ${targetAccount.cookieSlot} for ${accountId} resolved to [${connectedCandidates.join(", ")}] — forcing re-auth`);
     clients.delete(accountId);
     try { targetClient.disconnect(); } catch { /* noop */ }
-    void clearSlotCredentials(targetAccount.cookieSlot);
+    void clearSlotCredentials(accountStore.getAccountById(accountId)?.cookieSlot ?? targetAccount.cookieSlot);
     accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: 'session_mismatch' });
     set({ isLoading: false, error: 'connection_failed', activeAccountId: previousAccountId });
     replaceWindowLocation(getLocaleLoginPath());

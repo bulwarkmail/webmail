@@ -9,6 +9,8 @@ import { mainWindowStorage } from '@/lib/popout/window-role';
 
 /** Where the account store keeps its list (stores/account-store.ts). */
 const ACCOUNT_LIST_KEY = 'account-registry';
+/** The last sign-in of each cookie slot, for the accounts still signed in (lib/sign-out-cleanup.ts clears it). */
+export const SLOT_SIGN_INS_KEY = 'account-sign-ins';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
@@ -139,26 +141,70 @@ function storedAccounts(): SlotHolder[] | null {
   try {
     const raw = mainWindowStorage().getItem(ACCOUNT_LIST_KEY);
     if (!raw) return null;
-    const accounts = (JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts;
-    if (!Array.isArray(accounts)) return null;
-    return accounts.filter((entry): entry is SlotHolder => !!entry && typeof entry === 'object'
-      && typeof (entry as SlotHolder).id === 'string' && typeof (entry as SlotHolder).cookieSlot === 'number');
+    return slotHolders((JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts);
   } catch {
     return null;
   }
 }
 
+function slotHolders(entries: unknown): SlotHolder[] | null {
+  if (!Array.isArray(entries)) return null;
+  return entries.filter((entry): entry is SlotHolder => !!entry && typeof entry === 'object'
+    && typeof (entry as SlotHolder).id === 'string' && typeof (entry as SlotHolder).cookieSlot === 'number');
+}
+
 /**
- * What the stored list says about an account another tab signed in again:
- * with a password or a pasted token, or to another slot. The slot this tab
- * knows has no refresh token any more then, which says nothing against that
- * sign-in. Null when the list knows of none.
+ * Who signed in to each slot last. Only a sign-in and a sign-out write it, so
+ * unlike the list it never holds an old tab's view. Empty for sign-ins from
+ * before it was kept: the stored list decides then.
+ */
+function slotSignIns(): SlotHolder[] {
+  try {
+    return slotHolders(JSON.parse(mainWindowStorage().getItem(SLOT_SIGN_INS_KEY) ?? '[]')) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSlotSignIns(entries: SlotHolder[]): void {
+  try {
+    if (entries.length > 0) mainWindowStorage().setItem(SLOT_SIGN_INS_KEY, JSON.stringify(entries));
+    else mainWindowStorage().removeItem(SLOT_SIGN_INS_KEY);
+  } catch {
+    /* no storage: the account list isn't shared between tabs either */
+  }
+}
+
+/** The account has just signed in, to the slot its entry names. */
+export function noteSlotSignIn(accountId: string): void {
+  const account = useAccountStore.getState().getAccountById(accountId);
+  if (!account) return;
+  const { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt } = account;
+  writeSlotSignIns([
+    ...slotSignIns().filter((entry) => entry.id !== id && entry.cookieSlot !== cookieSlot),
+    { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt },
+  ]);
+}
+
+/** The account signed out. */
+export function forgetSlotSignIn(accountId: string): void {
+  const entries = slotSignIns();
+  if (entries.some((entry) => entry.id === accountId)) writeSlotSignIns(entries.filter((entry) => entry.id !== accountId));
+}
+
+/**
+ * A sign-in of the account in another tab that this tab doesn't know of: with
+ * a password or a pasted token, or to another slot. The slot this tab
+ * knows has no credentials any more then, which says nothing against that
+ * sign-in. Null when there is none.
  */
 export function signInElsewhere(account: AccountEntry): Partial<AccountEntry> | null {
-  const stored = storedAccounts()?.find((entry) => entry.id === account.id);
+  const recorded = slotSignIns().find((entry) => entry.id === account.id);
+  const stored = recorded ?? storedAccounts()?.find((entry) => entry.id === account.id);
   if (!stored?.authMode) return null;
-  const moved = stored.cookieSlot !== account.cookieSlot && !stored.awaitingSignIn && !otherSlotOwner(stored.cookieSlot, account.id);
-  if (stored.authMode === 'oauth' && !moved) return null;
+  const moved = stored.cookieSlot !== account.cookieSlot
+    && (!!recorded || (!stored.awaitingSignIn && !otherSlotOwner(stored.cookieSlot, account.id)));
+  if (!moved && (stored.authMode === 'oauth' || stored.authMode === account.authMode)) return null;
   const { authMode, cookieSlot, rememberMe = account.rememberMe, providerSession, signedInAt } = stored;
   return { authMode, cookieSlot: moved ? cookieSlot : account.cookieSlot, rememberMe, providerSession, signedInAt };
 }
