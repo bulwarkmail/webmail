@@ -127,6 +127,8 @@ export function useRefreshGesture({ onRefresh, enabled: wanted = true, forTabsWi
       timers.add(timer);
     };
 
+    // The refresh is over and only its spinner is still up.
+    let settling = false;
     const trigger = () => {
       if (runningRef.current) return;
       runningRef.current = true;
@@ -140,7 +142,9 @@ export function useRefreshGesture({ onRefresh, enabled: wanted = true, forTabsWi
           // Refresh failures are reported by the caller; the indicator just
           // needs to stop spinning.
         } finally {
+          settling = true;
           later(() => {
+            settling = false;
             runningRef.current = false;
             store.set({ phase: "finishing", distance: 0 });
             later(() => store.set({ phase: "idle", distance: 0 }), SETTLE_MS);
@@ -268,6 +272,7 @@ export function useRefreshGesture({ onRefresh, enabled: wanted = true, forTabsWi
       window.removeEventListener("touchcancel", cancelPull);
       timers.forEach(clearTimeout);
       timers.clear();
+      if (settling) runningRef.current = false;
       if (triggerRef.current === trigger) triggerRef.current = null;
       store.set({ phase: "idle", distance: 0 });
     };

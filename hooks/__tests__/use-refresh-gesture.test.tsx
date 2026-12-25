@@ -288,3 +288,16 @@ describe('Ctrl+R under Thunderbird\'s keys', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('leaving the page while the spinner is still up', () => {
+  it('refreshes again once the page is back', async () => {
+    const onRefresh = vi.fn();
+    const { rerender } = render(<Harness onRefresh={onRefresh} />);
+    const f5 = () => act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F5', cancelable: true })); });
+    await f5();
+    rerender(<Harness onRefresh={onRefresh} enabled={false} />);
+    rerender(<Harness onRefresh={onRefresh} />);
+    await f5();
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+  });
+});
