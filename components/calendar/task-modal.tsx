@@ -265,10 +265,12 @@ function taskChanges(form: TaskForm) {
     description: description.trim() || "",
     due,
     showWithoutTime,
-    priority: levelToPriority(priority),
     progress,
     calendarIds: { [calendarId]: true },
   };
+  // The field has three levels for the nine a task can have: one that still
+  // shows the task's own level keeps the exact value another app gave it.
+  if (!task || priority !== priorityToLevel(task.priority ?? 0)) data.priority = levelToPriority(priority);
   // A task being edited keeps the relatedTo it has, also other apps' links.
   if (newParent) data.relatedTo = subtaskRelatedTo(newParent);
 
