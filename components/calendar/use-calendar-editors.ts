@@ -330,7 +330,7 @@ export function useCalendarDismissal(
   // the editor, and clearing it first would let the Back guard above take
   // its history step back over the navigation.
   useLeaveGuard(
-    () => editorsInView && (eventEditorDirtyRef.current || taskEditorDirtyRef.current),
+    (closingTab) => (editorsInView || !!closingTab) && (eventEditorDirtyRef.current || taskEditorDirtyRef.current),
     () => confirmAction({
       title: t("discard.title"),
       message: t("discard.message"),
