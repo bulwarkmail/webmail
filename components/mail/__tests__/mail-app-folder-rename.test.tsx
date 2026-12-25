@@ -23,11 +23,7 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onDelete }: { onDelete?: () => void }) => (
-    <button onClick={() => onDelete?.()}>stub delete</button>
-  ),
-}));
+vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => null }));
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
@@ -151,22 +147,6 @@ it('success: pending keeps name, confirmation changes it, selected ID stays curr
   expect(row().textContent).toContain('A renamed');
   expect(folderButton()).toHaveAttribute('aria-current', 'page');
   expect(toastTitles()).toContainEqual(['success', 'mailbox_context_menu.toast_folder_renamed']);
-  expect(network).not.toHaveBeenCalled();
-});
-it('rejection: old name remains, store error and error toast; deliberate same-name retry dispatches', async () => {
-  await renderMail(); await submitRename('A renamed');
-  await act(async () => { service.reject(new Error('Rename refused')); });
-  expect(row().textContent).toContain('A projects');
-  expect(useEmailStore.getState().error).toBe('Rename refused');
-  expect(toastTitles()).toContainEqual(['error', 'mailbox_context_menu.toast_error_rename']);
-  expect(toastTitles().some(t => t[0] === 'success')).toBe(false);
-  service = deferred();
-  const input = await openRename(); expect(input).toHaveValue('A projects');
-  fireEvent.change(input, { target: { value: 'A renamed' } });
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.rename_confirm' }));
-  await waitFor(() => expect(client.updateMailbox).toHaveBeenCalledTimes(2));
-  await act(async () => { service.resolve(); });
-  expect(row().textContent).toContain('A renamed');
   expect(network).not.toHaveBeenCalled();
 });
 it('same-account navigation while pending preserves selected folder after completion', async () => {

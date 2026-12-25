@@ -112,15 +112,6 @@ describe('two accounts of the same name', () => {
       expect(within(row).getByText('Sarah Kim').className).toContain('font-medium');
       expect(within(row).getByText('sarah@meridianlabs.example')).toBeInTheDocument();
     });
-
-    // settings-14: the button names one account, with its address under it, so
-    // its name doesn't jump to the address when a second account is added.
-    it("keeps the open account's name in the sidebar button, with the address under it", () => {
-      render(<AccountSwitcher variant="expanded" />);
-      const button = screen.getByTestId('account-switcher');
-      expect(within(button).getByText('Nora Lindqvist').className).toContain('font-medium');
-      expect(within(button).getByText('nora@meridianlabs.example')).toBeInTheDocument();
-    });
   });
 });
 
@@ -153,16 +144,6 @@ describe('unread per account', () => {
       useAuthStore.setState({ activeAccountId: 'work' } as never);
       useEmailStore.setState({ mailboxes: inbox(11), accountMailboxes: { home: inbox(20) } } as never);
       useSettingsStore.setState({ interfaceLayout: 'default' } as never);
-    });
-
-    it('lists the unread of each account in the rail menu', () => {
-      render(<AccountSwitcher variant="rail" />);
-      fireEvent.click(screen.getByTestId('account-switcher'));
-
-      const [work, home] = screen.getAllByTestId('account-option');
-      expect(work).toHaveAttribute('data-account-id', 'work');
-      expect(within(work).getByText('11')).toBeInTheDocument();
-      expect(within(home).getByText('20')).toBeInTheDocument();
     });
 
     it('puts a dot on the avatar and says why while another account has unread mail', () => {

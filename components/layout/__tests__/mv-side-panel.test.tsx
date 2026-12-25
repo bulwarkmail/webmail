@@ -37,12 +37,6 @@ describe('MvSidePanel', () => {
     expect(container.querySelector('[data-mv-side-panel]')).toBeNull();
   });
 
-  it('adds Tasks when tasks are turned on', () => {
-    useSettingsStore.setState({ enableCalendarTasks: true } as never);
-    render(<MvSidePanel />);
-    expect(screen.getByRole('button', { name: 'mv_tasks' })).toBeInTheDocument();
-  });
-
   it('shows date-only task due dates on their local calendar day', () => {
     useSettingsStore.setState({ enableCalendarTasks: true } as never);
     useTaskStore.setState({

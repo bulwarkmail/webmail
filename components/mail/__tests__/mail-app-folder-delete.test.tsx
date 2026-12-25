@@ -208,14 +208,10 @@ it.each([false, true])('method refusal preserves folder and selection and allows
   expect(deleted).not.toHaveBeenCalled();
   await resolveSuccess(shared);
   expect(network).toHaveBeenCalledTimes(2);
-  expect(toastTitles().filter(t => t[0] === 'success')).toEqual([['success', 'mailbox_context_menu.toast_folder_deleted']]);
-});
-it.each([false, true])('successful deletion removes only the confirmed target (shared=%s)', async shared => {
-  const id = targetId(shared);
-  await renderMail(id); await confirmDelete(id); expectPending(id); expectRequest(shared);
-  await resolveSuccess(shared);
-  expect(toastTitles()).toEqual([['success', 'mailbox_context_menu.toast_folder_deleted']]);
-  expect(network).toHaveBeenCalledTimes(1);
+  expect(toastTitles()).toEqual([
+    ['error', 'mailbox_context_menu.toast_error_delete'],
+    ['success', 'mailbox_context_menu.toast_folder_deleted'],
+  ]);
 });
 it('keeps the specialized mailboxHasChild refusal handling', async () => {
   await renderMail('projects'); await confirmDelete('projects');

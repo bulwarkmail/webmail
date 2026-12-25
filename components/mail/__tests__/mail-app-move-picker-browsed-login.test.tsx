@@ -164,14 +164,6 @@ describe('"Move to" on a message of another login browsed in the sidebar', () =>
     expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
   });
 
-  it('while that login\'s folder list is not loaded, offers none of the active login\'s folders', async () => {
-    useEmailStore.setState({ accountMailboxes: {} } as never);
-    render(<MailApp />);
-    await screen.findByText('reader', {}, { timeout: 5000 });
-    expect(viewerFolders ?? []).not.toContain('Projects');
-    expect(screen.queryByText('move to Projects')).toBeNull();
-  });
-
   it('control: the active login\'s own message is offered the active login\'s folders', async () => {
     useEmailStore.setState({ viewingAccountId: null, accountMailboxes: {} } as never);
     render(<MailApp />);

@@ -15,7 +15,6 @@ import { CONTROLS_ATTRIBUTE, ROW_RIGHT_ATTRIBUTE, markWindowRows } from '@/lib/w
 // bar's X is its own button and deletes the saved draft, with Undo; another
 // message closes the composer the way its X does (it keeps the draft).
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
 const PARKED = { subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' };
 const stub = vi.hoisted(() => ({
   requestClose: null as null | ((afterClose?: () => void) => void),
@@ -55,9 +54,7 @@ vi.mock('@/components/email/email-composer', async () => {
     },
   };
 });
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ onCancelScheduledForEdit }: { onCancelScheduledForEdit?: () => void }) => (
     <button onClick={() => onCancelScheduledForEdit?.()}>message viewer</button>
@@ -80,7 +77,7 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => device.current,
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
@@ -103,7 +100,6 @@ let moveToTrash: ReturnType<typeof vi.fn>;
 let client: Record<string, unknown>;
 
 beforeEach(() => {
-  device.current = { isMobile: false, isTablet: false, isDesktop: true };
   stub.requestClose = null;
   stub.offered = false;
   stub.saved = { ...PARKED };

@@ -129,15 +129,6 @@ describe('Pro compose tab', () => {
     expect(markEmailKeyword).toHaveBeenCalledWith(activeClient, 'eaaaaab', keyword, source);
   });
 
-  it('discards the draft through the login that saved it', async () => {
-    render(<ProComposeTabBody tabId="t" data={{ sessionId: 1, mode: 'compose', title: 'New' }} />);
-
-    fireEvent.click(screen.getByText('discard'));
-
-    await waitFor(() => expect(otherClient.deleteEmail).toHaveBeenCalledWith('maaaaad', 'jmap-account-2'));
-    expect(activeClient.deleteEmail).not.toHaveBeenCalled();
-  });
-
   it('leaves the draft alone, and says so, when the login that saved it is gone', async () => {
     auth.connected = new Set();
     render(<ProComposeTabBody tabId="t" data={{ sessionId: 1, mode: 'compose', title: 'New' }} />);

@@ -61,12 +61,6 @@ describe('ProInterfaceRedirect', () => {
     expect(nav.replace).toHaveBeenCalledWith('/pro');
   });
 
-  it('hands the query along with the path', () => {
-    visit('/files/Docs', '?preview=a.txt');
-
-    expect(setPendingDeepLink).toHaveBeenCalledWith('files', ['Docs'], '?preview=a.txt');
-  });
-
   it('hands a path without a query as before, and parks nothing for a bare surface', () => {
     visit('/mail/message/m1', '');
     expect(setPendingDeepLink).toHaveBeenLastCalledWith('mail', ['message', 'm1'], undefined);

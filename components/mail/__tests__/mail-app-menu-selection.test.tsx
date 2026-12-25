@@ -16,38 +16,7 @@ import { useMoveDialogStore } from '@/components/email/move-to-dialog';
 // of them, or isn't offered. Reply to one of seven, or Move for the open one only, acts on
 // mail nobody picked (usability pass 2, desktop-p2-3).
 
-const seen = vi.hoisted(() => ({ sourceEmailId: undefined as string | undefined }));
-
-
-vi.mock('@/components/email/email-composer', async () => {
-  const { useEffect, useRef, useState } = await import('react');
-  const { registerComposeFlush } = await import('@/lib/compose-flush-registry');
-  return {
-    EmailComposer: ({ initialData, onSaveState, onSend, sourceEmailId }: {
-      initialData?: { subject?: string; mode?: string } | null;
-      onSaveState: (data: { subject: string; mode?: string }) => void;
-      onSend: (data: { to: string[]; cc: string[]; bcc: string[]; subject: string; body: string }) => Promise<unknown>;
-      sourceEmailId?: string;
-    }) => {
-      seen.sourceEmailId = sourceEmailId;
-      useEffect(() => registerComposeFlush(async () => {}), []);
-      const [subject, setSubject] = useState(initialData?.subject ?? '');
-      const initial = useRef(subject);
-      const latest = useRef(subject);
-      latest.current = subject;
-      useEffect(() => () => {
-        if (latest.current !== initial.current) onSaveState({ subject: latest.current, mode: initialData?.mode });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, []);
-      return (
-        <>
-          <input aria-label="stub subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-          <button onClick={() => void onSend({ to: ['a@example.org'], cc: [], bcc: [], subject, body: 'x' })}>stub send</button>
-        </>
-      );
-    },
-  };
-});
+vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
