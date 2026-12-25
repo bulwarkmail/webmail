@@ -145,6 +145,23 @@ describe('folder lists of the unified scope', () => {
       expect(state.accountSharedMailboxes.b.map((m) => m.id)).toEqual(['g1-inbox']);
     });
 
+    it('keeps the folders of a shared account that could not answer, and asks again next time (#2400)', async () => {
+      const b = fakeClient('b');
+      const shared = { ...inbox('g1-inbox', 2), isShared: true, accountId: 'g1', accountName: 'Support' } as Mailbox;
+      connect({ b });
+      useEmailStore.setState({ accountSharedMailboxes: { b: [shared] } });
+      (b.getAllMailboxes as Mock).mockImplementationOnce(async (options?: { onFailedAccounts?: (ids: string[]) => void }) => {
+        options?.onFailedAccounts?.(['g1']);
+        return [inbox('b-inbox', 1)];
+      });
+
+      await loadAccountMailboxes(b as unknown as IJMAPClient, 'b', { withShared: true });
+      expect(useEmailStore.getState().accountSharedMailboxes.b.map((m) => m.id)).toEqual(['g1-inbox']);
+
+      await loadAccountMailboxes(b as unknown as IJMAPClient, 'b', { withShared: true });
+      expect(b.getAllMailboxes).toHaveBeenCalledTimes(2);
+    });
+
     it('retries a login whose fetch failed', async () => {
       const a = fakeClient('a');
       a.getMailboxes.mockRejectedValueOnce(new Error('offline'));

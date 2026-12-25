@@ -19,7 +19,7 @@ import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { seedUnifiedMailboxes } from "@/stores/email/account-clients";
+import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
 import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
@@ -40,15 +40,6 @@ function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Ma
   } else {
     set({ mailboxes: get().mailboxes.map(update) });
   }
-}
-
-/** The fetched folders, with the ones shown now for the accounts that couldn't answer, each account where it was. */
-function withUnansweredAccounts(fetched: { mailboxes: Mailbox[]; failedAccountIds?: string[] }, shown: Mailbox[]): Mailbox[] {
-  const failed = new Set(fetched.failedAccountIds);
-  const kept = shown.filter((mb) => mb.accountId !== undefined && failed.has(mb.accountId));
-  if (kept.length === 0) return fetched.mailboxes;
-  const order = [...new Set([...shown, ...fetched.mailboxes].map((mb) => mb.accountId))];
-  return [...fetched.mailboxes, ...kept].sort((a, b) => order.indexOf(a.accountId) - order.indexOf(b.accountId));
 }
 
 /**

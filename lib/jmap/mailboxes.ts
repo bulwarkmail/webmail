@@ -94,8 +94,10 @@ export class MailboxSteps {
       throw error instanceof Error ? error : new Error('Failed to get mailboxes');
     }
   }
-  async getAllMailboxes(): Promise<Mailbox[]> {
-    return (await this.getAllMailboxesWithState()).mailboxes;
+  async getAllMailboxes(options?: { onFailedAccounts?: (accountIds: string[]) => void }): Promise<Mailbox[]> {
+    const { mailboxes, failedAccountIds } = await this.getAllMailboxesWithState();
+    if (failedAccountIds) options?.onFailedAccounts?.(failedAccountIds);
+    return mailboxes;
   }
   /**
    * Like getAllMailboxes, but also returns the Mailbox collection `state`

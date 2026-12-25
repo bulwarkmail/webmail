@@ -28,6 +28,15 @@ const UNIFIED_MAILBOX_TTL_MS = 60_000;
 
 let unifiedMailboxGeneration = 0;
 
+/** The fetched folders, with the ones shown now for the accounts that couldn't answer, each account where it was. */
+export function withUnansweredAccounts(fetched: { mailboxes: Mailbox[]; failedAccountIds?: string[] }, shown: Mailbox[]): Mailbox[] {
+  const failed = new Set(fetched.failedAccountIds);
+  const kept = shown.filter((mb) => mb.accountId !== undefined && failed.has(mb.accountId));
+  if (kept.length === 0) return fetched.mailboxes;
+  const order = [...new Set([...shown, ...fetched.mailboxes].map((mb) => mb.accountId))];
+  return [...fetched.mailboxes, ...kept].sort((a, b) => order.indexOf(a.accountId) - order.indexOf(b.accountId));
+}
+
 const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; generation: number; state?: string; promise: Promise<Mailbox[]> }>>();
 
 /**
@@ -39,7 +48,7 @@ const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; gener
 async function unifiedMailboxesFor(
   client: IJMAPClient,
   includeGroup: boolean,
-): Promise<{ mailboxes: Mailbox[]; fresh: boolean }> {
+): Promise<{ mailboxes: Mailbox[]; fresh: boolean; failedAccountIds?: string[] }> {
   let perClient = unifiedMailboxCache.get(client);
   if (!perClient) {
     perClient = new Map();
@@ -49,21 +58,24 @@ async function unifiedMailboxesFor(
   if (hit && hit.generation === unifiedMailboxGeneration && Date.now() - hit.at < UNIFIED_MAILBOX_TTL_MS) {
     return { mailboxes: await hit.promise, fresh: false };
   }
+  let failedAccountIds: string[] | undefined;
   const entry: { at: number; generation: number; state?: string; promise: Promise<Mailbox[]> } = {
     at: Date.now(),
     generation: unifiedMailboxGeneration,
     state: client.getKnownState?.('Mailbox'),
-    promise: (includeGroup ? client.getAllMailboxes() : client.getMailboxes()).then((list) => {
+    promise: (includeGroup ? client.getAllMailboxes({ onFailedAccounts: (ids) => { failedAccountIds = ids; } }) : client.getMailboxes()).then((list) => {
       entry.state = client.getKnownState?.('Mailbox') ?? entry.state;
       return list;
     }),
   };
   perClient.set(includeGroup, entry);
   const slot = perClient;
-  entry.promise.catch(() => {
-    if (slot.get(includeGroup) === entry) slot.delete(includeGroup);
-  });
-  return { mailboxes: await entry.promise, fresh: true };
+  const drop = () => { if (slot.get(includeGroup) === entry) slot.delete(includeGroup); };
+  entry.promise.catch(drop);
+  const mailboxes = await entry.promise;
+  // A list that lacks an account is not kept: the next one asks again.
+  if (failedAccountIds?.length) drop();
+  return { mailboxes, fresh: true, failedAccountIds };
 }
 
 /**
@@ -78,7 +90,7 @@ export async function loadAccountMailboxes(
 ): Promise<boolean> {
   const withShared = opts.withShared ?? false;
   try {
-    const { mailboxes, fresh } = await unifiedMailboxesFor(client, withShared);
+    const { mailboxes, fresh, failedAccountIds } = await unifiedMailboxesFor(client, withShared);
     // Signed out meanwhile: the list is that session's, not the next one's.
     if (loginClient(accountId) !== client) return true;
     const state = emailState();
@@ -89,7 +101,10 @@ export async function loadAccountMailboxes(
     setEmailState((state) => ({
       accountMailboxes: { ...state.accountMailboxes, [accountId]: own },
       ...(withShared
-        ? { accountSharedMailboxes: { ...state.accountSharedMailboxes, [accountId]: mailboxes.filter((m) => m.isShared) } }
+        ? { accountSharedMailboxes: {
+            ...state.accountSharedMailboxes,
+            [accountId]: withUnansweredAccounts({ mailboxes: mailboxes.filter((m) => m.isShared), failedAccountIds }, state.accountSharedMailboxes[accountId] ?? []),
+          } }
         : {}),
     }));
     return true;
