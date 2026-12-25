@@ -1,5 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
+// The answers to a list: the ids in the index, and one reply per EXISTS.
+const server = vi.hoisted(() => ({ ids: [] as string[], exists: [] as Array<[Error | null, unknown]>, removed: [] as string[] }));
+vi.mock('ioredis', () => ({
+  default: class {
+    defineCommand() {}
+    on() { return this; }
+    async smembers() { return server.ids; }
+    pipeline() { return { exists: () => {}, exec: async () => server.exists }; }
+    async srem(_key: string, ...ids: string[]) { server.removed.push(...ids); return ids.length; }
+  },
+}));
+
 describe('isStoreUnavailableError', () => {
   it('recognises the error from another module copy, where instanceof does not', async () => {
     const first = await import('../types');
@@ -43,5 +55,23 @@ describe('redis store error mapping', () => {
     let thrown: unknown;
     try { unavailable(bug); } catch (e) { thrown = e; }
     expect(thrown).toBe(bug);
+  });
+});
+
+describe('listing a collection of the redis store', () => {
+  const devices = async () => (await import('../redis')).createRedisStore({ url: 'redis://:pw@valkey:6379/0' }).collection('devices', { local: { dir: () => '/unused' } });
+
+  it('is unavailable, and forgets nothing, when the store did not answer for every document', async () => {
+    const { isStoreUnavailableError } = await import('../types');
+    Object.assign(server, { ids: ['a', 'b'], exists: [[null, 1], [new Error('Command timed out'), undefined]], removed: [] });
+    const answer = await (await devices()).list().catch((error: unknown) => error);
+    expect(isStoreUnavailableError(answer)).toBe(true);
+    expect(server.removed).toEqual([]);
+  });
+
+  it('drops the ids of expired documents from the index', async () => {
+    Object.assign(server, { ids: ['b', 'gone', 'a'], exists: [[null, 1], [null, 0], [null, 1]], removed: [] });
+    expect(await (await devices()).list()).toEqual(['a', 'b']);
+    expect(server.removed).toEqual(['gone']);
   });
 });

@@ -338,14 +338,19 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
         const ids = (await call(() => client.smembers(k.idx(name)))).filter((id) => id.startsWith(prefix));
         if (ids.length === 0) return [];
         // Expired documents (TTL collections) leave their id in the index.
-        const exists = await call(() => {
+        const exists = await call(async () => {
           const pipeline = client.pipeline();
           for (const id of ids) pipeline.exists(k.doc(name, id));
-          return pipeline.exec();
+          const replies = await pipeline.exec();
+          // Each command has its own error. One that failed says nothing about its document.
+          return ids.map((_, i) => {
+            const [error, found] = replies?.[i] ?? [new Error('No answer to EXISTS'), undefined];
+            if (error) throw error;
+            return found === 1;
+          });
         });
-        const live: string[] = [];
-        const stale: string[] = [];
-        ids.forEach((id, i) => ((exists?.[i]?.[1] as number) === 1 ? live : stale).push(id));
+        const live = ids.filter((_, i) => exists[i]);
+        const stale = ids.filter((_, i) => !exists[i]);
         if (stale.length) await call(() => client.srem(k.idx(name), ...stale));
         return live.sort();
       },
