@@ -8,6 +8,7 @@ import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
+import { readJsonCapped, sessionDocumentMaxBytes } from '@/lib/security/capped-body';
 
 const VERIFY_TIMEOUT_MS = 10000;
 const MAX_REDIRECTS = 3;
@@ -387,7 +388,7 @@ async function fetchIdentityEmails(
         response.status,
       );
     }
-    const body = await response.json().catch(() => null) as { methodResponses?: unknown } | null;
+    const body = await readJsonCapped(response, sessionDocumentMaxBytes(options.trusted === true)).catch(() => null) as { methodResponses?: unknown } | null;
     const responses = Array.isArray(body?.methodResponses) ? body.methodResponses : null;
     if (!responses) {
       throw new JmapAuthVerificationError('Invalid JMAP response', 502);
@@ -496,7 +497,7 @@ async function fetchVerifiedSession(
       );
     }
 
-    const session = await response.json().catch(() => null) as
+    const session = await readJsonCapped(response, sessionDocumentMaxBytes(options.trusted === true)).catch(() => null) as
       { apiUrl?: unknown; accounts?: unknown; username?: unknown; primaryAccounts?: unknown } | null;
     if (!session || typeof session.apiUrl !== 'string' || typeof session.accounts !== 'object' || session.accounts === null) {
       throw new JmapAuthVerificationError('Invalid JMAP session response', 502);

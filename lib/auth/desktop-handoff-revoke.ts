@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import type { ParkedHandoff } from '@/lib/auth/handoff-store';
 import { discoverOAuth } from '@/lib/oauth/discovery';
+import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { buildOAuthParams, DEFAULT_CLIENT_ID, getDiscoveryValidator, getRequiredConfig } from '@/lib/oauth/token-exchange';
 
 const REVOCATION_TIMEOUT_MS = 3000;
@@ -19,13 +20,13 @@ export async function revokeParkedTokens(parked: ParkedHandoff): Promise<void> {
     if (!metadata?.revocation_endpoint) return;
     const params = buildOAuthParams({ token: parked.refresh_token, token_type_hint: 'refresh_token' }, parked.server_id, options);
     // The body holds the refresh token: no redirect is followed with it.
-    const response = await fetch(metadata.revocation_endpoint, {
+    const response = await fetchProviderEndpoint(metadata.revocation_endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
-    });
+    }, { discoveryUrl });
     if (!response.ok) logger.warn('Declined token revocation returned error', { status: response.status });
   } catch (error) {
     logger.warn('Declined token revocation failed', { error: error instanceof Error ? error.message : 'Unknown error' });

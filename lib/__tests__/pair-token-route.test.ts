@@ -95,6 +95,8 @@ beforeEach(() => {
   configuredEndpoint = PROVIDER;
   for (const key of Object.keys(config)) delete config[key];
   config.oauthClientSecret = 'webmail-client-secret';
+  config.jmapServerUrl = 'https://mail.example.net';
+  config.oauthIssuerUrl = 'https://idp.example.net/realms/acme';
   vi.stubEnv('OAUTH_CLIENT_SECRET', '');
   vi.stubEnv('OAUTH_CLIENT_SECRET_FILE', '');
   // A fresh Response per call: a body can only be read once.
@@ -195,7 +197,7 @@ describe('pair/token renewal', () => {
   });
 
   it('uses the secret of the server the grant was minted for', async () => {
-    config.jmapServers = [{ id: 'main', label: 'Main', url: 'https://mail.example.org', oauth: { clientSecret: 'per-server-secret' } }];
+    config.jmapServers = [{ id: 'main', label: 'Main', url: 'https://mail.example.org', oauth: { issuerUrl: 'https://idp.example.net/realms/acme', clientSecret: 'per-server-secret' } }];
     await refreshWith({ ...SEALED, serverId: 'main' });
     expect(upstreamParams().client_secret).toBe('per-server-secret');
   });
@@ -260,6 +262,14 @@ describe('pair/token renewal', () => {
     expect(await refreshWith()).toMatchObject({ status: 503, body: { error: 'temporarily_unavailable' } });
     upstream.mockResolvedValue(json({ token_type: 'Bearer' }));
     expect(await refreshWith()).toMatchObject({ status: 503, body: { error: 'temporarily_unavailable' } });
+  });
+
+  it('renews at an endpoint the configured provider names on another host through the rebinding-safe fetch', async () => {
+    config.oauthIssuerUrl = 'https://login.example.net';
+    expect((await refreshWith()).status).toBe(200);
+    expect(publicFetch.mock.calls.map(([url]) => url)).toEqual([PROVIDER]);
+    expect(upstreamParams(publicFetch)).toHaveProperty('client_secret');
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   it('renews a grant from a user-chosen server only through the rebinding-safe fetch', async () => {

@@ -14,7 +14,7 @@ import { fetchJmapServer, isTrustedJmapServerUrl } from '@/lib/stalwart/server-f
 import { rebaseApiUrl } from '@/lib/stalwart/jmap-api';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
-import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readJsonCapped } from '@/lib/security/capped-body';
+import { UPSTREAM_JSON_MAX_BYTES, UpstreamBodyTooLargeError, readJsonCapped, sessionDocumentMaxBytes } from '@/lib/security/capped-body';
 import { serverDevicePolicy } from '@/lib/admin/server-device-policy';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
@@ -285,7 +285,7 @@ async function resolveTargetForAccount(accountId: string, login: string | null, 
           const trusted = await isTrustedJmapServerUrl(serverUrl);
           const { res, authHeader } = await openSession(cookieStore, slot, ctx, serverUrl, trusted, forwarded, basePath, mayRenew(ctx));
           if (!res.ok) return null;
-          const session = (await readJsonCapped(res, UPSTREAM_JSON_MAX_BYTES)) as {
+          const session = (await readJsonCapped(res, sessionDocumentMaxBytes(trusted))) as {
             apiUrl?: string;
             primaryAccounts?: Record<string, string>;
             accounts?: Record<string, unknown>;
@@ -328,7 +328,7 @@ async function resolveTargetForAccount(accountId: string, login: string | null, 
 async function resolveDefaultTarget(creds: StalwartCredentials, forwarded: Record<string, string>, basePath: string | undefined): Promise<ResolvedTarget | null> {
   const { res: sessionRes, authHeader } = await openSession(await cookies(), creds.slot, creds, creds.serverUrl, creds.trusted, forwarded, basePath, true);
   if (!sessionRes.ok) return null;
-  const session = (await readJsonCapped(sessionRes, UPSTREAM_JSON_MAX_BYTES)) as {
+  const session = (await readJsonCapped(sessionRes, sessionDocumentMaxBytes(creds.trusted))) as {
     apiUrl?: string;
     primaryAccounts?: Record<string, string>;
   };

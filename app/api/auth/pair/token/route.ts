@@ -3,6 +3,8 @@ import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { openPhoneRefreshToken, sealPhoneRefreshToken, type SealedRefresh } from '@/lib/auth/pair-bundle';
 import { DEFAULT_CLIENT_ID, getClientSecret, getRequiredConfig, getTokenEndpoint } from '@/lib/oauth/token-exchange';
+import { fetchProviderEndpoint, type ProviderRequestInit } from '@/lib/oauth/provider-fetch';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -27,21 +29,26 @@ const UPSTREAM_TIMEOUT_MS = 10_000;
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
 
 /**
- * Whether the sealed endpoint is still one this webmail is configured for:
- * the discovered token endpoint of its server entry (SSO grants), or the
- * structured-login endpoint of an admin-configured JMAP server (password
- * grants).
+ * How to ask the sealed endpoint while it is still one this webmail is
+ * configured for: the structured-login endpoint of an admin-configured JMAP
+ * server (password grants), or the discovered token endpoint of its server
+ * entry (SSO grants). Null when it is neither (any more).
  */
-async function stillTrusted(sealed: SealedRefresh): Promise<boolean> {
-  try {
-    if (await getTokenEndpoint(sealed.serverId, { fallbackClientId: DEFAULT_CLIENT_ID }) === sealed.tokenEndpoint) {
-      return true;
-    }
-  } catch {
-    // No OAuth configured for it (any more): try the JMAP server below.
+async function trustedRequest(sealed: SealedRefresh): Promise<((init: ProviderRequestInit) => Promise<Response>) | null> {
+  const { tokenEndpoint, serverId } = sealed;
+  const base = tokenEndpoint.replace(/\/auth\/token$/, '');
+  if (base !== tokenEndpoint && await isTrustedJmapServerUrl(base)) {
+    return (init) => fetch(tokenEndpoint, { ...init, redirect: 'error' });
   }
-  const base = sealed.tokenEndpoint.replace(/\/auth\/token$/, '');
-  return base !== sealed.tokenEndpoint && await isTrustedJmapServerUrl(base);
+  const options = { fallbackClientId: DEFAULT_CLIENT_ID };
+  try {
+    if (await getTokenEndpoint(serverId, options) !== tokenEndpoint) return null;
+    const { discoveryUrl } = getRequiredConfig(serverId, options);
+    return (init) => fetchProviderEndpoint(tokenEndpoint, init, { discoveryUrl });
+  } catch {
+    // No OAuth configured for it (any more).
+    return null;
+  }
 }
 
 /**
@@ -96,13 +103,13 @@ export async function POST(request: NextRequest) {
   // The secret is the admin's, for the admin's servers only - as configured
   // now, not when the token was sealed: a server removed or moved since then
   // gets neither the secret nor the unguarded fetch.
-  const trusted = sealed.trusted && await stillTrusted(sealed);
+  const trusted = sealed.trusted ? await trustedRequest(sealed) : null;
   const secret = trusted ? getClientSecret(sealed.serverId) : '';
   if (secret) upstreamParams.set('client_secret', secret);
 
   let upstream: Response;
   try {
-    const init = {
+    const init: ProviderRequestInit = {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body: upstreamParams.toString(),
@@ -112,7 +119,7 @@ export async function POST(request: NextRequest) {
     // a redirect with it. A user-chosen server goes through the
     // rebinding-safe fetch (which never follows redirects either).
     upstream = trusted
-      ? await fetch(sealed.tokenEndpoint, { ...init, redirect: 'error' })
+      ? await trusted(init)
       : (await fetchPublicUrl(sealed.tokenEndpoint, init)) as unknown as Response;
   } catch (error) {
     logger.warn('Pair token proxy: provider unreachable', {
@@ -131,7 +138,7 @@ export async function POST(request: NextRequest) {
 
   let tokens: { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; token_type?: unknown };
   try {
-    tokens = await upstream.json();
+    tokens = await readJsonCapped(upstream, OAUTH_ANSWER_MAX_BYTES);
   } catch {
     return oauthError('temporarily_unavailable', 503);
   }
