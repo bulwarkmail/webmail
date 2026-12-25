@@ -1,5 +1,6 @@
 import { fetchJmapSession, postJmap, rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { logger } from '@/lib/logger';
+import { utcDate } from '@/lib/utc-date';
 
 const STALWART_USING = ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'];
 
@@ -33,11 +34,6 @@ export interface ImpersonationCredential {
 /** Basic auth header for Stalwart master-user login as `mailbox`. */
 export function masterAuthHeader(mailbox: string, masterUser: string, masterPassword: string): string {
   return `Basic ${Buffer.from(`${mailbox}%${masterUser}:${masterPassword}`).toString('base64')}`;
-}
-
-/** JMAP UTCDate: no fractional seconds (RFC 8620 section 1.4). */
-function utcDate(date: Date): string {
-  return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
 function pickAccountId(primaryAccounts: Record<string, string> | undefined): string | null {

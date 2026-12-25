@@ -7,6 +7,7 @@ import { LOG_ID_PATTERN, parseHeartbeat, parseHistory, parseStatus } from './val
 import type {
   UpdaterAction, UpdaterHeartbeat, UpdaterOverview, UpdaterRun, UpdaterSettings, UpdaterStatus,
 } from './types';
+import { utcDate } from '@/lib/utc-date';
 
 /**
  * The webmail's side of the shared directory with the host's update agent
@@ -204,7 +205,7 @@ export async function writeRequest(action: UpdaterAction, status: UpdaterStatus,
   await writeInFile('request.json', {
     schema: 1,
     seq,
-    at: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    at: utcDate(now),
     action,
   });
   return seq;

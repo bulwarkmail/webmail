@@ -1,4 +1,5 @@
 import { joinBytes } from "@/lib/bytes";
+import { utcDate } from "@/lib/utc-date";
 
 /**
  * A streaming mbox splitter that works on bytes, never on decoded text.
@@ -406,5 +407,5 @@ export function envelopeDate(fromLine: string): string | undefined {
     time -= sign * (Number(m[6].slice(1, 3)) * 60 + Number(m[6].slice(3))) * 60_000;
   }
   if (Number.isNaN(time)) return undefined;
-  return new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return utcDate(new Date(time));
 }

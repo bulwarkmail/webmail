@@ -47,6 +47,7 @@ import { generateUUID } from '../uuid';
 import {
   isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';
+import { utcDate } from '@/lib/utc-date';
 
 /** Longest range calendar.getEvents covers in one call. */
 export const MAX_PLUGIN_EVENT_RANGE_DAYS = 366;
@@ -629,10 +630,6 @@ function readInstant(value: unknown, method: string, field: string): string {
   return `${when.date}T${when.time}Z`;
 }
 
-function utcNow(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
 /**
  * `{ key: value | null }` → its entries, each value read by `read`. A key
  * set must pass `keyOk`; a key removed (null) may be any key the task could
@@ -1051,7 +1048,7 @@ export async function doTasksAcknowledgeAlert(id: unknown, alertId: unknown, whe
   const method = 'tasks.acknowledgeAlert';
   const taskId = readId(id, method);
   const key = readId(alertId, method, 'alertId');
-  const acknowledged = when === undefined ? utcNow() : when === null ? null : readInstant(when, method, 'when');
+  const acknowledged = when === undefined ? utcDate(new Date()) : when === null ? null : readInstant(when, method, 'when');
   const client = sessionClient(method);
   await oneAtATime(taskId, async () => {
     const task = await withServerMaps(client, await requireTask(client, method, taskId));

@@ -37,6 +37,7 @@ import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-thread
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
 import { mailboxIdsReplacement } from "./mailbox-wire";
+import { utcDate } from '@/lib/utc-date';
 
 /** A submission request's answer, or what its failure means for the send (submissionFailure). */
 async function submitting(request: Promise<JmapResponse>): Promise<JmapResponse> {
@@ -2017,7 +2018,7 @@ export class SubmissionSteps {
    */
   async #findPrunableSubmissions(accountId: string, now: number): Promise<string[]> {
     const pageSize = Math.min(500, this.c.api.getMaxObjectsInGet());
-    const before = new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const before = utcDate(new Date(now));
     const prunable: string[] = [];
     let position = 0;
     for (let page = 0; page < SUBMISSION_SCAN_MAX_PAGES; page++) {
