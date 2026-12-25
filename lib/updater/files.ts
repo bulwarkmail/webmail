@@ -1,6 +1,5 @@
 import { constants } from 'node:fs';
-import { chmod, open, realpath, rename, unlink, writeFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { open, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { isConfigReadOnly } from '@/lib/admin/paths';
 import { LOG_ID_PATTERN, parseHeartbeat, parseHistory, parseStatus } from './validate';
@@ -8,6 +7,7 @@ import type {
   UpdaterAction, UpdaterHeartbeat, UpdaterOverview, UpdaterRun, UpdaterSettings, UpdaterStatus,
 } from './types';
 import { utcDate } from '@/lib/utc-date';
+import { writeJsonAtomic } from '@/lib/fs/atomic-json';
 
 /**
  * The webmail's side of the shared directory with the host's update agent
@@ -126,17 +126,7 @@ export async function readOverview(now = Date.now()): Promise<UpdaterOverview> {
 async function writeInFile(name: 'settings.json' | 'request.json', value: unknown): Promise<void> {
   const dir = updaterDir();
   if (!dir) throw new Error('BULWARK_UPDATER_DIR is not set');
-  const inDir = path.join(dir, 'in');
-  const tmp = path.join(inDir, `.${name}.${randomBytes(6).toString('hex')}.tmp`);
-  try {
-    await writeFile(tmp, `${JSON.stringify(value)}\n`, { mode: 0o644, flag: 'wx' });
-    // The mode passed to writeFile is masked by the umask; the agent reads as root either way, but say it.
-    await chmod(tmp, 0o644);
-    await rename(tmp, path.join(inDir, name));
-  } catch (error) {
-    await unlink(tmp).catch(() => {});
-    throw error;
-  }
+  await writeJsonAtomic(path.join(dir, 'in', name), value, 0o644);
 }
 
 /**
