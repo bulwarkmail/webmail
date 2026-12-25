@@ -317,7 +317,7 @@ export function renderMailReader(get: StoreGet, {
         onToggleFullscreen={!isMobile ? () => setFullscreenReading((v) => !v) : undefined}
         onOpenInWindow={!isMobile && openEmailInWindow && selectedEmail ? () => openEmailInWindow(selectedEmail) : undefined}
         isFullscreen={fullscreenReading}
-        onEditDraft={handleEditDraft}
+        onEditDraft={() => void handleEditDraft().catch(reportDraftOpenFailure)}
         onCompose={() => void handleCompose()}
         onEditAsNew={selectedEmail ? () => { void handleEditAsNew(selectedEmail).catch(reportEditAsNewFailure); } : undefined}
         onCancelScheduledForEdit={async () => {

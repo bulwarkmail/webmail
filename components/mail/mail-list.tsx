@@ -203,7 +203,7 @@ export function renderMailList(get: StoreGet, {
           onOpenedElsewhere(email);
         } : (windowDoubleClick ? (email) => {
           // A draft goes back in the composer, as it does from a single click.
-          if (email.keywords?.$draft) void handleEditDraft(email);
+          if (email.keywords?.$draft) void handleEditDraft(email).catch(reportDraftOpenFailure);
           else openEmailInWindow?.(email);
           onOpenedElsewhere(email);
         } : undefined)}
@@ -255,7 +255,7 @@ export function renderMailList(get: StoreGet, {
         onOpenAttachment={handleOpenListAttachment}
         loadAttachments={loadListAttachments}
         onEditDraft={(email) => {
-          handleEditDraft(email);
+          void handleEditDraft(email).catch(reportDraftOpenFailure);
         }}
         onEditAsNew={(email) => { void handleEditAsNew(email).catch(reportEditAsNewFailure); }}
         className="flex-1 min-h-0"

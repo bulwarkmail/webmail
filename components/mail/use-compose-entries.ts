@@ -107,6 +107,12 @@ interface UseComposeEntriesOptions extends Pick<ComposerSession,
   viewingAccountId: string | null;
 }
 
+/** Says that a draft could not be opened; it is still in Drafts. */
+export function toastDraftOpenFailure(t: ReturnType<typeof useTranslations<never>>, error: unknown): void {
+  console.error('Opening the draft failed:', error);
+  toast.error(t('desktopUi.restore.unavailable_title'), { message: t('desktopUi.restore.unavailable_body') });
+}
+
 /**
  * Every way the mail page opens its composer: a new message, reply, reply
  * all and forward (with plugins asked first), a reply draft opened again,
@@ -624,8 +630,17 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // The email list only fetches limited properties (no bodyValues/htmlBody/bcc).
     // Fetch the full email so the composer gets all draft content.
     if (!draft.bodyValues) {
-      const fullDraft = await draftClient.getEmail(draft.id, accountId);
-      if (!fullDraft) return;
+      let fullDraft: Email | null;
+      try {
+        fullDraft = await draftClient.getEmail(draft.id, accountId, { throwOnError: true });
+      } catch (error) {
+        toastDraftOpenFailure(t, error);
+        return;
+      }
+      if (!fullDraft) {
+        toast.error(t('deep_link.message_not_found'));
+        return;
+      }
       draft = { ...fullDraft, sourceClientAccountId: draft.sourceClientAccountId, sourceAccountId: draft.sourceAccountId };
     }
 
@@ -688,8 +703,11 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // The list has no body, Bcc or attachment parts.
     let sent = email;
     if (!sent.bodyValues) {
-      const full = await sentClient.getEmail(sent.id, accountId);
-      if (!full) return;
+      const full = await sentClient.getEmail(sent.id, accountId, { throwOnError: true });
+      if (!full) {
+        toast.error(t('deep_link.message_not_found'));
+        return;
+      }
       sent = { ...full, sourceClientAccountId: email.sourceClientAccountId, sourceAccountId: email.sourceAccountId };
     }
     const composerIdentities = multiAccountIdentities.enabled
@@ -716,6 +734,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
 
   const reportEditAsNewFailure = (error: unknown) => {
     console.error('Opening the sent message as a new one failed:', error);
+    toast.error(t('mail_p2_desk.reader_failed'));
   };
 
   // Forward the original message as a message/rfc822 attachment instead of
