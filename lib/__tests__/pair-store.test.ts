@@ -1,5 +1,8 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CODE_TTL_MS,
   GRANT_TTL_MS,
@@ -10,6 +13,7 @@ import {
   redeemPairingCode,
   registerGrantDisposer,
   resetPairingStoreForTests,
+  resumePairingCleanup,
   stashGrant,
   type PairingGrant,
 } from '@/lib/auth/pairing-store';
@@ -55,8 +59,18 @@ async function newCode(grantId: string, now: number, owner = OWNER, base: string
   return pairing;
 }
 
+let stateDir: string;
+
 beforeEach(() => {
+  stateDir = mkdtempSync(path.join(tmpdir(), 'bw-pairing-'));
+  vi.stubEnv('ADMIN_STATE_DIR', stateDir);
+  vi.stubEnv('SESSION_SECRET', 's'.repeat(64));
   resetPairingStoreForTests();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  rmSync(stateDir, { recursive: true, force: true });
 });
 
 describe('pairing store lifecycle', () => {
@@ -277,5 +291,81 @@ describe('pairing store after the security review', () => {
     expect(await getPairingStatus(all[48].statusId, T0 + 60)).toBe('expired');
     expect(await getPairingStatus(all[0].statusId, T0 + 60)).toBe('unknown');
     expect(await redeemPairingCode(all[0].code, T0 + 60)).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('an app password no phone picks up, in one process', () => {
+  const APP_GRANT: PairingGrant = {
+    flow: 'password',
+    serverUrl: 'https://mail.example.org',
+    username: 'alice@example.org',
+    password: 'app_secret',
+    credential: 'app-password',
+    appPasswordId: 'ap-1',
+  };
+  const MINUTE = 60 * 1000;
+  const folder = () => path.join(stateDir, 'pairing-disposals');
+  const notes = () => { try { return readdirSync(folder()).filter((name) => name.endsWith('.enc')); } catch { return []; } };
+
+  let disposed: PairingGrant[];
+  let mailServerUp: boolean;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(T0);
+    disposed = [];
+    mailServerUp = true;
+    registerGrantDisposer(async (grant) => {
+      if (mailServerUp) disposed.push(grant);
+      return mailServerUp;
+    });
+  });
+
+  /** The process ends: its memory and its timers are gone. */
+  function restart() {
+    const now = Date.now();
+    vi.clearAllTimers();
+    vi.setSystemTime(now);
+    resetPairingStoreForTests();
+  }
+
+  it('is cleaned up at its expiry without another request, and nothing of it is kept', async () => {
+    await stashGrant(APP_GRANT, OWNER);
+    expect(notes()).toHaveLength(1);
+    expect(readFileSync(path.join(folder(), notes()[0]), 'utf8')).not.toContain('app_secret');
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 1000);
+    expect(disposed).toEqual([APP_GRANT]);
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is cleaned up after a restart, once it has expired', async () => {
+    await stashGrant(APP_GRANT, OWNER);
+    restart();
+    await resumePairingCleanup();
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS - 1000);
+    expect(disposed).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    await vi.waitFor(() => expect(disposed).toEqual([APP_GRANT]));
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is tried again when the mail server was down', async () => {
+    mailServerUp = false;
+    await stashGrant(APP_GRANT, OWNER);
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 1000);
+    expect(notes()).toHaveLength(1);
+    mailServerUp = true;
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(disposed).toEqual([APP_GRANT]);
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is left alone after a restart when the phone did pick it up', async () => {
+    const pairing = await newCode(await stashGrant(APP_GRANT, OWNER), T0);
+    expect((await redeemPairingCode(pairing.code)).ok).toBe(true);
+    expect(notes()).toEqual([]);
+    restart();
+    await resumePairingCleanup();
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 2 * MINUTE);
+    expect(disposed).toEqual([]);
   });
 });

@@ -39,7 +39,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
 
     if (await phoneSignInRefused({ serverId: result.grant.flow === 'oauth' ? result.grant.serverId : null, serverUrl: result.grant.serverUrl })) {
-      disposeUnusedGrant(result.grant);
+      void disposeUnusedGrant(result.grant);
       logger.warn('Pair code redeem refused', { reason: 'extra_account_only' });
       return primarySignInRequired();
     }

@@ -119,6 +119,12 @@ Promise.resolve()
         logger.warn("Failed to generate a session secret", { error: errorMessage(err) });
       }
     }
+    // App passwords made for phones that never picked them up: the module
+    // knows how to delete them, and the ones a restart interrupted go on.
+    void import("./lib/auth/pair-grant")
+      .then(() => import("./lib/auth/pairing-store"))
+      .then(({ resumePairingCleanup }) => resumePairingCleanup())
+      .catch((err) => logger.warn("Could not pick up the clean-up of unused app passwords", { error: errorMessage(err) }));
     // If we're in bootstrap state (no JMAP_SERVER_URL env and no
     // setupComplete in config.json), generate/refresh the setup token and
     // print it to the logs so the operator can complete the web wizard

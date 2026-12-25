@@ -1,7 +1,11 @@
 import { processState } from '@/lib/process-state';
+import path from 'node:path';
 import { createHash, randomBytes } from 'crypto';
+import { getStateDir } from '@/lib/admin/paths';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
-import { getStore, isSharedMode, isStoreUnavailableError } from '@/lib/shared-store';
+import { hasSessionSecret } from '@/lib/auth/session-secret';
+import { errorMessage } from '@/lib/error-message';
+import { getStore, isSharedMode, isStoreUnavailableError, type CollectionOptions } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
 
 // Cross-device login pairing ("Link mobile app"). A signed-in desktop proves
@@ -97,12 +101,15 @@ interface CodeRecord {
   forgetAt: number;
 }
 
+/** Cleans up after a grant. Resolves to false when that didn't work and is worth another try. */
+export type GrantDisposer = (grant: PairingGrant) => unknown;
+
 interface Store {
   grants: Map<string, GrantRecord>;
   codes: Map<string, CodeRecord>;
   statusIndex: Map<string, string>; // statusId -> code
   /** Called with a grant that dies unredeemed (see registerGrantDisposer). */
-  disposer?: (grant: PairingGrant) => void;
+  disposer?: GrantDisposer;
   /** Shared mode: when this process last swept the shared disposal list. */
   sharedSweptAt?: number;
   /** Shared mode: the minute sweep of the process holding the disposer. */
@@ -120,33 +127,127 @@ const store = () => processState<Store>(STORE_KEY, () => ({ grants: new Map(), c
  * minted for the phone must not stay valid on the server. Kept on the
  * globalThis store, so every route bundle's sweep reaches it.
  */
-export function registerGrantDisposer(disposer: (grant: PairingGrant) => void): void {
+export function registerGrantDisposer(disposer: GrantDisposer): void {
   store().disposer = disposer;
   startSweepTimer();
 }
 
-function dispose(grant: PairingGrant): void {
+/** Runs the disposer at once; resolves to whether the grant is cleaned up. */
+async function dispose(grant: PairingGrant): Promise<boolean> {
+  const { disposer } = store();
+  if (!disposer) return false;
   try {
-    store().disposer?.(grant);
+    return (await disposer(grant)) !== false;
   } catch {
-    // Best effort; the grant is gone either way.
+    return false;
   }
 }
 
 // ─── one process ───────────────────────────────────────────────────────────
+//
+// A timer per grant wipes it at its expiry, whether or not anyone asks about
+// pairing again. A grant that expires unredeemed may hold an app password
+// that must be deleted on the mail server, so it is also noted, sealed, in a
+// file of its own in the state dir until it is redeemed or cleaned up: a
+// restart in between picks it up again (resumePairingCleanup).
 
-function wipe(record: GrantRecord): void {
+const DISPOSAL_FILE = /^[0-9a-f]{32}\.enc$/;
+const DISPOSALS_LAYOUT: CollectionOptions = {
+  local: {
+    dir: () => path.join(getStateDir(), 'pairing-disposals'),
+    file: (id) => `${id}.enc`,
+    idOf: (relative) => (DISPOSAL_FILE.test(relative) ? relative.slice(0, -'.enc'.length) : null),
+    mode: 0o600,
+  },
+};
+const localDisposals = () => getStore().collection('pairing-disposals', DISPOSALS_LAYOUT);
+
+/**
+ * The waits before a failed clean-up is tried again. Few and long: the mail
+ * server may count each try with a password that is gone as a failed sign-in.
+ */
+const DISPOSAL_RETRY_MS = [60 * 1000, 10 * 60 * 1000, 60 * 60 * 1000];
+/** A clean-up that keeps failing is given up this long after the grant expired. */
+const DISPOSAL_GIVE_UP_MS = 7 * 24 * 60 * 60 * 1000;
+/** Clean-ups found at the start wait this much longer: during an update the old process may still redeem the grant. */
+const RESUME_GRACE_MS = 60 * 1000;
+
+function runLater(run: () => void, ms: number): void {
+  const timer = setTimeout(run, Math.max(ms, 0) + 1);
+  timer.unref?.();
+}
+
+async function noteDisposal(entry: DisposalEntry): Promise<void> {
+  try {
+    if (!hasSessionSecret()) throw new Error('No session secret to seal it with');
+    await localDisposals().put(entry.grantId, seal(entry));
+  } catch (error) {
+    // Pairing goes on; the timer still cleans up unless the process restarts first.
+    logger.warn('Pairing: could not note the app password for clean-up; a restart in the next minutes would leave it on the mail server', { error: errorMessage(error) });
+  }
+}
+
+async function forgetDisposal(grantId: string): Promise<void> {
+  try {
+    await localDisposals().delete(grantId);
+  } catch (error) {
+    logger.error('Pairing: could not remove a clean-up note from the pairing-disposals folder in the admin state dir; delete the file, or the app password it names is deleted at the next start', { file: `${grantId}.enc`, error: errorMessage(error) });
+  }
+}
+
+/** Clean up after a grant nobody redeemed, and try again when the mail server doesn't answer. */
+async function disposeLocal(entry: DisposalEntry, attempt = 0): Promise<void> {
+  const done = await dispose(entry.grant);
+  if (!needsDisposal(entry.grant)) return;
+  if (done) return forgetDisposal(entry.grantId);
+  if (attempt < DISPOSAL_RETRY_MS.length) {
+    runLater(() => void disposeLocal(entry, attempt + 1), DISPOSAL_RETRY_MS[attempt]);
+  } else if (Date.now() >= entry.expiresAt + DISPOSAL_GIVE_UP_MS) {
+    logger.warn('Pairing: gave up deleting an app password no phone picked up; the user can delete it in their account security settings');
+    await forgetDisposal(entry.grantId);
+  }
+}
+
+/**
+ * Pick up the clean-ups a restart interrupted. Called once at the start,
+ * after the session secret is there. With a shared store the disposal list
+ * is swept instead.
+ */
+export async function resumePairingCleanup(): Promise<void> {
+  if (isSharedMode()) return;
+  for (const grantId of await localDisposals().list()) {
+    const entry = await readDisposal(grantId);
+    if (!entry) {
+      logger.warn('Pairing: a clean-up note is unreadable (another session secret?); left as it is', { file: `${grantId}.enc` });
+      continue;
+    }
+    runLater(() => {
+      // Gone when the process that made it redeemed or cleaned it up.
+      readDisposal(grantId)
+        .then((current) => (current ? disposeLocal(current) : undefined))
+        .catch((error) => logger.warn('Pairing: clean-up failed', { error: errorMessage(error) }));
+      // No longer than a grant lasts, also when the clock was set back.
+    }, Math.min(entry.expiresAt - Date.now(), GRANT_TTL_MS) + RESUME_GRACE_MS);
+  }
+}
+
+async function readDisposal(grantId: string): Promise<DisposalEntry | null> {
+  const stored = await localDisposals().get(grantId);
+  return stored ? open<DisposalEntry>(stored.data.toString('utf8')) : null;
+}
+
+function wipe(grantId: string, record: GrantRecord): void {
   const grant = record.grant;
   record.grant = null;
-  if (grant) dispose(grant);
+  if (grant) void disposeLocal({ grantId, expiresAt: record.expiresAt, grant });
 }
 
 // Wipe secrets of anything past its expiry and forget tombstones past theirs.
-// Called on every operation so memory stays bounded without a timer.
+// Called on every operation, and by a timer at each grant's expiry.
 function sweep(now: number): void {
   const { grants, codes, statusIndex } = store();
   for (const [id, record] of grants) {
-    if (record.expiresAt <= now) wipe(record);
+    if (record.expiresAt <= now) wipe(id, record);
     if (record.forgetAt <= now) grants.delete(id);
   }
   for (const [code, record] of codes) {
@@ -157,15 +258,13 @@ function sweep(now: number): void {
   }
 }
 
-function stashGrantLocal(grant: PairingGrant, owner: string, now: number): string {
+async function stashGrantLocal(grant: PairingGrant, owner: string, now: number): Promise<string> {
   sweep(now);
   const id = randomBytes(ID_BYTES).toString('hex');
-  store().grants.set(id, {
-    grant,
-    owner,
-    expiresAt: now + GRANT_TTL_MS,
-    forgetAt: now + GRANT_TTL_MS + TOMBSTONE_MS,
-  });
+  const expiresAt = now + GRANT_TTL_MS;
+  if (needsDisposal(grant)) await noteDisposal({ grantId: id, expiresAt, grant });
+  store().grants.set(id, { grant, owner, expiresAt, forgetAt: expiresAt + TOMBSTONE_MS });
+  runLater(() => sweep(Date.now()), expiresAt - now);
   return id;
 }
 
@@ -178,7 +277,7 @@ function isGrantAvailableLocal(grantId: string, owner: string, now: number): boo
 function discardGrantLocal(grantId: string, now: number): void {
   sweep(now);
   const record = store().grants.get(grantId);
-  if (record) wipe(record);
+  if (record) wipe(grantId, record);
 }
 
 function createPairingCodeLocal(
@@ -217,7 +316,7 @@ function createPairingCodeLocal(
   return { code, statusId, expiresIn: Math.max(0, Math.floor((expiresAt - now) / 1000)) };
 }
 
-function redeemPairingCodeLocal(code: string, now: number): RedeemResult {
+async function redeemPairingCodeLocal(code: string, now: number): Promise<RedeemResult> {
   sweep(now);
   const { codes, grants } = store();
   const record = codes.get(code);
@@ -238,6 +337,8 @@ function redeemPairingCodeLocal(code: string, now: number): RedeemResult {
       other.state = 'superseded';
     }
   }
+  // Before the phone has it, so no restart deletes an app password in use.
+  if (needsDisposal(grant)) await forgetDisposal(record.grantId);
   return { ok: true, grant, webmailBase: record.webmailBase };
 }
 
@@ -379,7 +480,7 @@ async function wipeShared(grantId: string): Promise<WipeOutcome> {
     out.outcome = 'wiped';
     return seal({ ...record, grant: null, current: null, disposed: true });
   });
-  if (out.grant) dispose(out.grant);
+  if (out.grant) void dispose(out.grant);
   return out.outcome;
 }
 
@@ -446,7 +547,7 @@ async function sweepShared(now: number): Promise<void> {
       // Without its record (it outlived even the extra day) the entry
       // decides: whoever removes it disposes of the grant.
       const removed = await removeDisposal(entry.grantId);
-      if (outcome === 'missing' && removed) dispose(entry.grant);
+      if (outcome === 'missing' && removed) void dispose(entry.grant);
     } catch (error) {
       // Left in the list for the next sweep.
       logger.warn('Pairing: expired grant not disposed of yet', {
@@ -502,7 +603,7 @@ async function stashGrantShared(grant: PairingGrant, owner: string, now: number)
   } catch (error) {
     // Not kept, so no phone can redeem it: an app password minted for it
     // must not stay behind on the mail server.
-    dispose(grant);
+    void dispose(grant);
     throw error;
   }
   return id;
