@@ -51,13 +51,14 @@ const isSpace = (char: string | undefined) => char === undefined || /\s/.test(ch
 
 export function inlineTokens(text: string): InlineToken[] {
   const run = backtickRuns(text);
-  // A closing mark stands right behind something that isn't a space.
+  // A closing mark stands right behind something that isn't a space. A pair
+  // of the same character is the other mark's, so no single one closes on it.
   const closers = {
     '**': nextIndex(/(?<=\S)\*\*/g, text),
     '__': nextIndex(/(?<=\S)__/g, text),
     '~~': nextIndex(/(?<=\S)~~/g, text),
-    '*': nextIndex(/(?<=\S)\*(?![\w*])/g, text),
-    '_': nextIndex(/(?<=\S)_(?![\w*])/g, text),
+    '*': nextIndex(/(?<=\S)(?<!(?<!\*)\*)\*(?![\w*])/g, text),
+    '_': nextIndex(/(?<=\S)(?<!(?<!_)_)_(?![\w*])/g, text),
   };
 
   /** The text a mark at `at` holds, when it opens here and closes later. */
