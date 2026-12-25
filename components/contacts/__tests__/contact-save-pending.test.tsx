@@ -11,21 +11,14 @@ import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
 import { button, queryButton } from './button-queries';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
-  useParams: () => ({ locale: 'en' }), usePathname: () => '/en/contacts',
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock('next/navigation', async () => (await import('./helpers/page-mocks')).contactsRoute());
 vi.mock('@/components/contacts/contact-activity', () => ({ ContactActivity: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: () => null }));
-vi.mock('@/hooks/use-sidebar-apps', () => ({ useSidebarApps: () => ({
-  showAppsModal: false, inlineApp: null, handleManageApps: vi.fn(),
-  handleInlineApp: vi.fn(), closeInlineApp: vi.fn(), closeAppsModal: vi.fn(),
-}) }));
+vi.mock('@/hooks/use-sidebar-apps', async () => (await import('./helpers/page-mocks')).noSidebarApps());
 vi.mock('@/lib/error-reporting/client', () => ({ recordJmapCall: vi.fn(), reportJmapFailure: vi.fn() }));
 
 const ID = 'existing-contact';

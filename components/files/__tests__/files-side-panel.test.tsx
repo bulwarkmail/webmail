@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
-import { useFileStore, type FileResource } from '@/stores/file-store';
+import type { FileResource } from '@/stores/file-store';
 import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // The plugin side panel (app-side-panel) in Files: its button right after
 // the details button, at the end of the header in both of its shapes, the
@@ -33,58 +33,8 @@ const photo = {
 } as FileResource;
 
 function renderBrowser(selected: string[] = []) {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({
-      client, sharedRoots: [], allFolders: [folder], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true,
-    });
-  });
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/"
-      resources={[folder, notes, photo]}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set(selected)}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onSetSelection={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onPreviewFile={vi.fn()}
-      onDownload={noop}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-    />,
-  );
+  const client = showRoot([folder]);
+  render(<FileBrowser {...browserProps(client)} resources={[folder, notes, photo]} selectedResources={new Set(selected)} />);
 }
 
 beforeEach(() => {

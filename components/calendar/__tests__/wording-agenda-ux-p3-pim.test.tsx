@@ -6,6 +6,7 @@ import de from '@/locales/de/common.json';
 import { EventContextMenu } from '../event-context-menu';
 import { CalendarAgendaView, agendaDayPart } from '../calendar-agenda-view';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { SilentIntersectionObserver } from './helpers/intersection-observer';
 
 // pim-p3-16 and the calendar part of pim-p3-17. The strings name their
 // namespace here, so a key from the wrong one shows.
@@ -18,8 +19,7 @@ vi.mock('@/hooks/use-display-date-formatter', () => ({
     dateTime: (d: Date, o?: Intl.DateTimeFormatOptions) => (o?.hour ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : d.toISOString().slice(0, 10)),
   }),
 }));
-class FakeIntersectionObserver { observe() {} disconnect() {} unobserve() {} }
-globalThis.IntersectionObserver = FakeIntersectionObserver as unknown as typeof IntersectionObserver;
+globalThis.IntersectionObserver = SilentIntersectionObserver as unknown as typeof IntersectionObserver;
 
 afterEach(cleanup);
 

@@ -3,14 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 import { createRecurrenceRule } from '@/lib/recurrence-rule';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({
-    dateTime: (d: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', options).format(d),
-  }),
-}));
-
 import { TaskListView, filterTasksForList } from '@/components/calendar/task-list-view';
 
 // The task list shows a series as its first open occurrence under the series'
