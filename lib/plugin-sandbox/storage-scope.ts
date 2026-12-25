@@ -13,6 +13,7 @@
  */
 
 import { AVATARS_PREFIX } from './host-keys';
+import { removeKeys } from '@/lib/browser-storage';
 
 const PLUGIN_PREFIX = 'plugin:';
 /** Where plugin sync keeps its record per account (synced-prefs.ts). */
@@ -25,20 +26,6 @@ function accountTag(accountId: string): string {
 /** Prefix of one plugin's keys for one account. */
 export function pluginStoragePrefix(pluginId: string, accountId: string): string {
   return `${PLUGIN_PREFIX}${pluginId}:${accountTag(accountId)}`;
-}
-
-function removeKeys(match: (key: string) => boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const doomed: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key && match(key)) doomed.push(key);
-    }
-    for (const key of doomed) window.localStorage.removeItem(key);
-  } catch {
-    // Storage unavailable: nothing was kept.
-  }
 }
 
 const claimed = new Set<string>();

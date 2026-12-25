@@ -34,3 +34,19 @@ export function writeText(key: string, value: string | null, area: StorageArea =
     // The caller goes on without it.
   }
 }
+
+/** The keys that `match` picks. Throws when storage is blocked, so that isn't taken for "no keys". */
+export function matchingKeys(match: (key: string) => boolean, area: StorageArea = 'local'): string[] {
+  const from = storage(area);
+  return Array.from({ length: from.length }, (_, index) => from.key(index))
+    .filter((key): key is string => key !== null && match(key));
+}
+
+/** Removes the keys that `match` picks; blocked or missing storage has none. */
+export function removeKeys(match: (key: string) => boolean, area: StorageArea = 'local'): void {
+  try {
+    for (const key of matchingKeys(match, area)) storage(area).removeItem(key);
+  } catch {
+    // Nothing was kept there either.
+  }
+}

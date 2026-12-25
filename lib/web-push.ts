@@ -29,6 +29,7 @@ import {
 } from '@/lib/notification-mutes';
 import { withTimeout } from '@/lib/timeout';
 import { randomHex } from '@/lib/hex';
+import { matchingKeys } from '@/lib/browser-storage';
 
 // Per-account keys: a single browser may be signed in to multiple accounts,
 // each with its own JMAP PushSubscription and its own relay record. Scoping
@@ -386,11 +387,7 @@ function getOrCreateDeviceClientId(accountId: string): string {
 
 function anyOtherAccountHasSubscription(accountId: string): boolean {
   const skip = subscriptionIdKey(accountId);
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k !== skip && k.startsWith(SUBSCRIPTION_ID_PREFIX)) return true;
-  }
-  return false;
+  return matchingKeys((key) => key !== skip && key.startsWith(SUBSCRIPTION_ID_PREFIX)).length > 0;
 }
 
 // A browser that doesn't expose the key it subscribed with counts as a
@@ -1003,11 +1000,7 @@ export async function endWebPushForSignOut(client: IJMAPClient): Promise<void> {
  */
 export async function dropAllWebPushRegistrations(): Promise<void> {
   if (typeof localStorage === 'undefined') return;
-  const accounts: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(SUBSCRIPTION_ID_PREFIX)) accounts.push(key.slice(SUBSCRIPTION_ID_PREFIX.length));
-  }
+  const accounts = matchingKeys((key) => key.startsWith(SUBSCRIPTION_ID_PREFIX)).map((key) => key.slice(SUBSCRIPTION_ID_PREFIX.length));
   if (accounts.length === 0) return;
   for (const accountId of accounts) {
     const relay = localStorage.getItem(relayBaseKey(accountId));

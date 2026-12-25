@@ -55,6 +55,7 @@ import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 import { waitUntil } from '@/lib/wait-until';
+import { removeKeys } from '@/lib/browser-storage';
 
 type SetPluginStore = (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void;
 
@@ -741,15 +742,7 @@ function removePluginData(id: string): void {
   // those of every login in this browser go.
   cancelConnectFor(id);
   void forgetCredentialsOfAllAccounts(id);
-  if (typeof window !== 'undefined') {
-    const prefix = `plugin:${id}:`;
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(prefix)) keysToRemove.push(key);
-    }
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-  }
+  removeKeys((key) => key.startsWith(`plugin:${id}:`));
 }
 
 /**

@@ -26,6 +26,7 @@ import { onForgetPluginAccount } from './storage-scope';
 import { setBounded } from '@/lib/bounded-map';
 import { comparableAddress } from '@/lib/rfc5322-mailbox';
 import { createListeners } from '../listeners';
+import { removeKeys } from '@/lib/browser-storage';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -353,16 +354,7 @@ export function forgetAvatars(account: string | null): void {
     epochs.set(a, (epochs.get(a) ?? 0) + 1);
   }
   for (const key of [...inflight]) if (account === null || key.startsWith(`${account}\u0000`)) inflight.delete(key);
-  try {
-    const doomed: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(AVATARS_PREFIX) && (account === null || key === AVATARS_PREFIX + account)) doomed.push(key);
-    }
-    for (const key of doomed) localStorage.removeItem(key);
-  } catch {
-    // Storage blocked: nothing was kept.
-  }
+  removeKeys((key) => (account === null ? key.startsWith(AVATARS_PREFIX) : key === AVATARS_PREFIX + account));
   listeners.notify();
 }
 

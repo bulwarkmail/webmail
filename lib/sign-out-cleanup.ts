@@ -9,6 +9,7 @@ import { shownNotifications } from '@/lib/notifications/shown';
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import { deleteDatabase } from '@/lib/idb';
+import { removeKeys } from '@/lib/browser-storage';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -210,7 +211,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
       /* storage unavailable */
     }
   }
-  removeByPrefix(window.localStorage, SIGNED_OUT_STORAGE_PREFIXES);
+  removeKeys((key) => SIGNED_OUT_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
   clearRescuedDrafts();
@@ -246,19 +247,6 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
     } catch {
       /* one store failing must not keep the others' data */
     }
-  }
-}
-
-function removeByPrefix(storage: Storage, prefixes: readonly string[]): void {
-  try {
-    const doomed: string[] = [];
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index);
-      if (key && prefixes.some((prefix) => key.startsWith(prefix))) doomed.push(key);
-    }
-    for (const key of doomed) storage.removeItem(key);
-  } catch {
-    /* storage unavailable */
   }
 }
 

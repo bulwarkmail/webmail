@@ -17,6 +17,7 @@ import {
 } from '../plugin-sync';
 import { PLUGIN_SYNC_RECORD_PREFIX as RECORD_PREFIX, pluginStoragePrefix } from './storage-scope';
 import { createListeners } from '../listeners';
+import { matchingKeys } from '@/lib/browser-storage';
 
 /** The oldest a change can be: it loses to anything the account has. */
 const OLDEST = 1;
@@ -155,12 +156,9 @@ export function stampSyncedStorage(pluginId: string, accountId: string, key: str
 export function forgetSyncedPlugin(pluginId: string): void {
   let accounts: string[] = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(RECORD_PREFIX)) accounts.push(decodeURIComponent(key.slice(RECORD_PREFIX.length)));
-    }
+    accounts = matchingKeys((key) => key.startsWith(RECORD_PREFIX)).map((key) => decodeURIComponent(key.slice(RECORD_PREFIX.length)));
   } catch {
-    accounts = [];
+    // Storage blocked: only the account syncing now is known.
   }
   const target = targetAccount();
   if (target && !accounts.includes(target)) accounts.push(target);
