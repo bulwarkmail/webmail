@@ -37,7 +37,7 @@ export class DemoMailWrites extends DemoDomain {
 
   async updateEmailKeywords(emailId: string, keywords: Record<string, boolean>): Promise<void> {
     const email = this.data.emails.find(e => e.id === emailId);
-    if (email) email.keywords = { ...email.keywords, ...keywords };
+    if (email) email.keywords = Object.fromEntries(Object.entries(keywords).filter(([, value]) => value === true));
   }
 
   async setKeyword(emailId: string, keyword: string): Promise<void> {
