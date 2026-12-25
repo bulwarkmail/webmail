@@ -100,6 +100,13 @@ export function subjectPrefixStripper(words: string): (subject: string) => strin
   };
 }
 
+const withoutSortPrefixes = subjectPrefixStripper('re|fwd?|aw|wg|sv|vs|tr');
+
+/** RFC 5256 §2.1 base subject, approximated: what lists sort by, online and in the offline store. */
+export function baseSubject(subject: string | undefined): string {
+  return withoutSortPrefixes(subject ?? '').trim().toLowerCase();
+}
+
 const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS, ...AMBIGUOUS_TOKENS]);
 
 /**

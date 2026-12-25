@@ -247,6 +247,20 @@ describe('Email/query filters and sorts', () => {
     expect(await ids(engine, { filter, sort: [{ property: 'receivedAt', isAscending: false }] })).toEqual(['q']);
   });
 
+  it('sorts by subject as the list does, also messages stored before', async () => {
+    const server = new FakeJmapMail({ mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox' }] });
+    for (const [id, subject] of [['a', 'SV: Angebot'], ['b', 'Bericht'], ['c', 'Tr: Re: Cargo']]) server.addEmail({ id, subject });
+    const { engine, db } = engineFor(server);
+    await engine.requestSync();
+    const sort = [{ property: 'subject', isAscending: true }];
+    expect(await ids(engine, { sort })).toEqual(['a', 'b', 'c']);
+    // As they were stored when those prefixes were kept.
+    db.exec("UPDATE email SET subject_sort = 'sv: angebot' WHERE id = 'a'; UPDATE email SET subject_sort = 'tr: re: cargo' WHERE id = 'c'; DELETE FROM meta WHERE k = 'mail.subjectSort'");
+    expect(await ids(engine, { sort })).toEqual(['b', 'a', 'c']);
+    engine.setScope({ ...DEFAULT_SCOPE, days: 30 });
+    expect(await ids(engine, { sort })).toEqual(['a', 'b', 'c']);
+  });
+
   it('sorts by every level the list offers', async () => {
     const engine = await seeded();
     const sorted = (sort: unknown[]) => ids(engine, { sort });

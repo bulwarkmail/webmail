@@ -1,6 +1,7 @@
 /** How an Email object becomes rows, and back. */
 
-import { subjectPrefixStripper } from '../../subject-prefix';
+import { baseSubject } from '../../subject-prefix';
+import { metaGet, metaSet } from '../engine/core-schema';
 import type { StorageAdapter } from '../storage';
 
 /**
@@ -50,11 +51,21 @@ function time(value: unknown): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-const withoutPrefixes = subjectPrefixStripper('re|aw|fw|fwd|wg');
+const SUBJECT_SORT_KEY = 'mail.subjectSort';
+/** Goes up when baseSubject strips more than it did. */
+const SUBJECT_SORT_VERSION = '2';
 
-/** The subject without Re:, Fwd: and the like, as the client sorts it. */
-export function baseSubject(subject: string): string {
-  return withoutPrefixes(subject).trim().toLowerCase();
+/** Brings the stored sort values in line with baseSubject, once per version of it. */
+export function renewSubjectSort(db: StorageAdapter): void {
+  if (metaGet(db, SUBJECT_SORT_KEY) === SUBJECT_SORT_VERSION) return;
+  db.transaction(() => {
+    const rows = db.all<{ rowid: number; subject_sort: string }>("SELECT rowid, subject_sort FROM email WHERE subject_sort LIKE '%:%'");
+    for (const row of rows) {
+      const renewed = baseSubject(row.subject_sort);
+      if (renewed !== row.subject_sort) db.run('UPDATE email SET subject_sort = ? WHERE rowid = ?', [renewed, row.rowid]);
+    }
+    metaSet(db, SUBJECT_SORT_KEY, SUBJECT_SORT_VERSION);
+  });
 }
 
 /** Inserts or updates one message from its list properties. Keeps a body already stored. */
