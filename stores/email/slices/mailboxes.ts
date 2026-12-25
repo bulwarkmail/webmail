@@ -42,6 +42,15 @@ function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Ma
   }
 }
 
+/** The fetched folders, with the ones shown now for the accounts that couldn't answer, each account where it was. */
+function withUnansweredAccounts(fetched: { mailboxes: Mailbox[]; failedAccountIds?: string[] }, shown: Mailbox[]): Mailbox[] {
+  const failed = new Set(fetched.failedAccountIds);
+  const kept = shown.filter((mb) => mb.accountId !== undefined && failed.has(mb.accountId));
+  if (kept.length === 0) return fetched.mailboxes;
+  const order = [...new Set([...shown, ...fetched.mailboxes].map((mb) => mb.accountId))];
+  return [...fetched.mailboxes, ...kept].sort((a, b) => order.indexOf(a.accountId) - order.indexOf(b.accountId));
+}
+
 /**
  * Where emptying a folder takes its mail: the account's Trash, unless the
  * folder is Trash or Junk or the user deletes permanently (no Trash then).
@@ -307,7 +316,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           ? await client.getAllMailboxesWithState({ includeQuota: true })
           : await client.getAllMailboxesWithState();
         if (stale()) return;
-        const mailboxes = fetched.mailboxes;
+        const mailboxes = withUnansweredAccounts(fetched, get().mailboxes);
         if ('quota' in fetched && fetched.quota !== undefined) {
           options?.onQuotaResolved?.();
         }

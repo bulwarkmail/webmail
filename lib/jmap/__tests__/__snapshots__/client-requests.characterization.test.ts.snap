@@ -2300,9 +2300,9 @@ exports[`JMAPClient requests, server mode errnodesc > getAllMailboxesWithState 1
     },
   ],
   "result": {
-    "value": {
-      "mailboxes": [],
-      "states": {},
+    "error": {
+      "message": "Failed to load the complete mailbox list",
+      "name": "Error",
     },
   },
 }
@@ -10320,9 +10320,9 @@ exports[`JMAPClient requests, server mode error > getAllMailboxesWithState 1`] =
     },
   ],
   "result": {
-    "value": {
-      "mailboxes": [],
-      "states": {},
+    "error": {
+      "message": "Failed to load the complete mailbox list",
+      "name": "Error",
     },
   },
 }
@@ -19000,6 +19000,9 @@ exports[`JMAPClient requests, server mode firstok > getAllMailboxesWithState 1`]
   ],
   "result": {
     "value": {
+      "failedAccountIds": [
+        "B",
+      ],
       "mailboxes": [
         {
           "accountId": "A",
@@ -29100,7 +29103,7 @@ exports[`JMAPClient requests, server mode http500 > getAllMailboxesWithState 1`]
   ],
   "result": {
     "error": {
-      "message": "Failed to fetch mailboxes for all accounts",
+      "message": "Failed to load the complete mailbox list",
       "name": "Error",
     },
   },
@@ -36881,9 +36884,9 @@ exports[`JMAPClient requests, server mode missing > getAllMailboxesWithState 1`]
     },
   ],
   "result": {
-    "value": {
-      "mailboxes": [],
-      "states": {},
+    "error": {
+      "message": "Failed to load the complete mailbox list",
+      "name": "Error",
     },
   },
 }
@@ -91214,7 +91217,7 @@ exports[`JMAPClient requests, server mode throw > getAllMailboxesWithState 1`] =
   ],
   "result": {
     "error": {
-      "message": "Failed to fetch mailboxes for all accounts",
+      "message": "Failed to load the complete mailbox list",
       "name": "Error",
     },
   },
