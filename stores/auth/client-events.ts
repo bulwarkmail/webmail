@@ -10,6 +10,7 @@ import { flushComposers } from '@/lib/compose-flush-registry';
 import { parkExpiredDraftsUnsaved } from '@/lib/auth/parked-sign-in';
 import type { AuthSet, AuthGet } from './types';
 import { closingSlots } from './slot-credentials';
+import { requireAccountSignIn } from './account-eviction';
 import { refusedAtConnect, clients } from './connected-clients';
 import { markSessionExpired } from './login-redirect';
 
@@ -61,6 +62,11 @@ async function endRefusedLogin(accountId: string, get: AuthGet): Promise<void> {
     }
     await saveDraftsBeforeExpiry(account.cookieSlot ?? 0);
     noteRefusedLogin(accountId, true);
+    // Another account may have become active while the drafts saved.
+    if (get().activeAccountId !== accountId) {
+      await requireAccountSignIn(accountId, get().client);
+      return;
+    }
     notifyParent('sso:session-expired');
     markSessionExpired();
     await get().logout({ endProviderSession: false, keepLocalData: true });
