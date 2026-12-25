@@ -8,8 +8,12 @@ import { Input } from "@/components/ui/input";
 import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { isAllowedUri } from "@tiptap/extension-link";
 
+/** "example.com:8443/x": a host and its port, where a scheme's name could stand. Not "tel:110". */
+const HOST_WITH_PORT = /^(?!(?:tel|sms|callto|sip|sips|fax):)[a-z0-9.-]+:\d{1,5}(?:[/?#]|$)/i;
+
 /** A typed address without a scheme ("example.com") becomes a web link. */
 export function withLinkScheme(value: string): string {
+  if (HOST_WITH_PORT.test(value)) return `https://${value}`;
   return /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("#") || value.startsWith("/")
     ? value
     : `https://${value}`;

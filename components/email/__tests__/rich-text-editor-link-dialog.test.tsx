@@ -140,6 +140,14 @@ describe('Insert link', () => {
     },
   );
 
+  it('takes a name with a port for a host, not for a scheme', () => {
+    expect(withLinkScheme('example.com:8443/x')).toBe('https://example.com:8443/x');
+    expect(withLinkScheme('host1.com:8443')).toBe('https://host1.com:8443');
+    expect(withLinkScheme('intranet:8080?a=1')).toBe('https://intranet:8080?a=1');
+    expect(withLinkScheme('tel:110')).toBe('tel:110');
+    expect(withLinkScheme('sms:12345?body=x')).toBe('sms:12345?body=x');
+  });
+
   it('keeps addresses that name their scheme', () => {
     expect(withLinkScheme('mailto:a@example.org')).toBe('mailto:a@example.org');
     expect(withLinkScheme('http://example.org')).toBe('http://example.org');
