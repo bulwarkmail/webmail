@@ -57,6 +57,12 @@ export function signInAsStalwartAdmin(slot: number | null): Promise<StalwartSign
   return entry.result;
 }
 
+/** Sign out of the admin console. The next sign-in opens a session of its own. */
+export function endAdminSession(): Promise<Response> {
+  signIns.clear();
+  return apiFetch('/api/admin/auth', { method: 'DELETE' });
+}
+
 /** For tests: forget the sign-ins made so far. */
 export function resetStalwartSignInsForTests(): void {
   signIns.clear();
