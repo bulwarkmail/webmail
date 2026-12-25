@@ -74,6 +74,22 @@ describe('useDeleteCategory', () => {
     expect(before.mock.calls.map(([p]) => p.contactId).sort()).toEqual(['a', 's']);
   });
 
+  it('takes it off the other contacts when one is refused, says so, and Undo works for the changed ones', async () => {
+    updateContact.mockImplementation(async (id: string) => { if (id === 'a') throw new Error('forbidden'); });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(() => useDeleteCategory());
+    await act(async () => { expect(await result.current('friends')).toBe(false); });
+
+    expect(keywords()).toEqual({ a: { friends: true, work: true }, b: {}, c: { work: true }, s: {} });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('category_delete_partial', { action: expect.objectContaining({ label: 'undo' }) });
+
+    act(() => { (toast.error.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick(); });
+    await waitFor(() => expect(keywords()).toEqual({
+      a: { friends: true, work: true }, b: { friends: true }, c: { work: true }, s: { friends: true },
+    }));
+  });
+
   it('works on contacts kept in the browser when there is no server', async () => {
     useContactStore.setState({ supportsSync: false });
     const { result } = renderHook(() => useDeleteCategory());

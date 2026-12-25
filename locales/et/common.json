@@ -4866,6 +4866,7 @@
     "delete_category": "Kustuta kategooria",
     "category_deleted": "Kategooria „{name}“ kustutati",
     "category_delete_failed": "Kategooriat ei õnnestunud kustutada",
+    "category_delete_partial": "Kategooriat „{name}“ ei õnnestunud eemaldada nendelt kontaktidelt: {contacts}",
     "undo": "Võta tagasi",
     "category_added": "Kontakt lisati kategooriasse {name}",
     "category_added_plural": "{count} kontakti lisati kategooriasse {name}",

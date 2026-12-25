@@ -4864,6 +4864,7 @@
     "delete_category": "حذف الفئة",
     "category_deleted": "حُذفت الفئة \"{name}\"",
     "category_delete_failed": "تعذّر حذف الفئة",
+    "category_delete_partial": "تعذّرت إزالة الفئة \"{name}\" من: {contacts}",
     "undo": "تراجع",
     "category_added": "تمت إضافة جهة الاتصال إلى {name}",
     "category_added_plural": "تمت إضافة {count} جهات اتصال إلى {name}",

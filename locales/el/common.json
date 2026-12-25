@@ -4871,6 +4871,7 @@
     "delete_category": "Διαγραφή κατηγορίας",
     "category_deleted": "Η κατηγορία \"{name}\" διαγράφηκε",
     "category_delete_failed": "Δεν ήταν δυνατή η διαγραφή της κατηγορίας",
+    "category_delete_partial": "Δεν ήταν δυνατή η αφαίρεση της κατηγορίας \"{name}\" από: {contacts}",
     "undo": "Αναίρεση",
     "category_added": "Η επαφή προστέθηκε στο {name}",
     "category_added_plural": "Προστέθηκαν επαφές {count} στο {name}",

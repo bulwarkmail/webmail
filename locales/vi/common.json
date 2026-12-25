@@ -4871,6 +4871,7 @@
     "delete_category": "Xóa danh mục",
     "category_deleted": "Danh mục \"{name}\" đã bị xóa",
     "category_delete_failed": "Không thể xóa danh mục",
+    "category_delete_partial": "Không thể gỡ danh mục \"{name}\" khỏi: {contacts}",
     "undo": "Hoàn tác",
     "category_added": "Đã thêm liên hệ vào {name}",
     "category_added_plural": "{count} liên hệ được thêm vào {name}",

@@ -4869,6 +4869,7 @@
     "delete_category": "Smazat kategorii",
     "category_deleted": "Kategorie „{name}“ byla smazána",
     "category_delete_failed": "Kategorii se nepodařilo smazat",
+    "category_delete_partial": "Kategorii „{name}“ se nepodařilo odebrat u kontaktů: {contacts}",
     "undo": "Zpět",
     "category_added": "Kontakt přidán do {name}",
     "category_added_plural": "{count} kontaktů bylo přidáno do {name}",

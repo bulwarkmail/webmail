@@ -4871,6 +4871,7 @@
     "delete_category": "Видалити категорію",
     "category_deleted": "Категорію «{name}» видалено",
     "category_delete_failed": "Не вдалося видалити категорію",
+    "category_delete_partial": "Не вдалося прибрати категорію «{name}» у контактів: {contacts}",
     "undo": "Скасувати",
     "category_added": "Контакт додано до {name}",
     "category_added_plural": "{count} контактів додано до {name}",

@@ -4865,6 +4865,7 @@
     "delete_category": "Kategória törlése",
     "category_deleted": "A(z) „{name}” kategória törölve",
     "category_delete_failed": "Nem sikerült törölni a kategóriát",
+    "category_delete_partial": "A(z) „{name}” kategóriát nem sikerült eltávolítani ezekről a névjegyekről: {contacts}",
     "undo": "Visszavonás",
     "category_added": "Névjegy hozzáadva ide: {name}",
     "category_added_plural": "{count} névjegy hozzáadva ide: {name}",

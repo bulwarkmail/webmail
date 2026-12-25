@@ -4869,6 +4869,7 @@
     "delete_category": "カテゴリを削除",
     "category_deleted": "カテゴリ「{name}」を削除しました",
     "category_delete_failed": "カテゴリを削除できませんでした",
+    "category_delete_partial": "次の連絡先からカテゴリ「{name}」を外せませんでした: {contacts}",
     "undo": "元に戻す",
     "category_added": "{name} に連絡先を追加しました",
     "category_added_plural": "{count} 件の連絡先を {name} に追加しました",

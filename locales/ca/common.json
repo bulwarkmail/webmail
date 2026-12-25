@@ -4869,6 +4869,7 @@
     "delete_category": "Suprimeix la categoria",
     "category_deleted": "S'ha suprimit la categoria «{name}»",
     "category_delete_failed": "No s'ha pogut suprimir la categoria",
+    "category_delete_partial": "No s'ha pogut treure la categoria «{name}» de: {contacts}",
     "undo": "Desfés",
     "category_added": "Contacte afegit a {name}",
     "category_added_plural": "{count} contactes afegits a {name}",

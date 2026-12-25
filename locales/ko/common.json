@@ -4867,6 +4867,7 @@
     "delete_category": "카테고리 삭제",
     "category_deleted": "\"{name}\" 카테고리를 삭제했습니다",
     "category_delete_failed": "카테고리를 삭제하지 못했습니다",
+    "category_delete_partial": "다음 연락처에서 \"{name}\" 카테고리를 제거하지 못했습니다: {contacts}",
     "undo": "실행 취소",
     "category_added": "{name}에 연락처가 추가되었어요",
     "category_added_plural": "{name}에 {count}개의 연락처가 추가되었어요",

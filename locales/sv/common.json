@@ -4874,6 +4874,7 @@
     "delete_category": "Ta bort kategori",
     "category_deleted": "Kategorin ”{name}” togs bort",
     "category_delete_failed": "Det gick inte att ta bort kategorin",
+    "category_delete_partial": "Det gick inte att ta bort kategorin ”{name}” från: {contacts}",
     "undo": "Ångra",
     "category_added": "Kontakten lades till i {name}",
     "category_added_plural": "{count} kontakter lades till i {name}",

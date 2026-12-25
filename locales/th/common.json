@@ -4327,6 +4327,7 @@
     "delete_category": "ลบหมวดหมู่",
     "category_deleted": "ลบหมวดหมู่ \"{name}\" แล้ว",
     "category_delete_failed": "ลบหมวดหมู่ไม่ได้",
+    "category_delete_partial": "นำหมวดหมู่ \"{name}\" ออกจากรายชื่อเหล่านี้ไม่ได้: {contacts}",
     "undo": "เลิกทำ",
     "category_added": "เพิ่มผู้ติดต่อใน {name} แล้ว",
     "category_added_plural": "เพิ่มผู้ติดต่อ {count} รายการใน {name} แล้ว",

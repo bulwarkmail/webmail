@@ -4868,6 +4868,7 @@
     "delete_category": "Odstrániť kategóriu",
     "category_deleted": "Kategória „{name}“ bola odstránená",
     "category_delete_failed": "Kategóriu sa nepodarilo odstrániť",
+    "category_delete_partial": "Kategóriu „{name}“ sa nepodarilo odobrať z kontaktov: {contacts}",
     "undo": "Späť",
     "category_added": "Kontakt pridaný do {name}",
     "category_added_plural": "{count} kontaktov bolo pridaných do {name}",

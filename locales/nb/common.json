@@ -4866,6 +4866,7 @@
     "delete_category": "Slett kategori",
     "category_deleted": "Kategorien «{name}» er slettet",
     "category_delete_failed": "Kunne ikke slette kategorien",
+    "category_delete_partial": "Kunne ikke fjerne kategorien «{name}» fra: {contacts}",
     "undo": "Angre",
     "category_added": "Kontakt lagt til i {name}",
     "category_added_plural": "{count} kontakter lagt til i {name}",

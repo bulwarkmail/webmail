@@ -4869,6 +4869,7 @@
     "delete_category": "Usuń kategorię",
     "category_deleted": "Usunięto kategorię „{name}”",
     "category_delete_failed": "Nie udało się usunąć kategorii",
+    "category_delete_partial": "Nie udało się usunąć kategorii „{name}” z kontaktów: {contacts}",
     "undo": "Cofnij",
     "category_added": "Kontakt dodany do {name}",
     "category_added_plural": "{count} kontaktów dodano do {name}",

@@ -4870,6 +4870,7 @@
     "delete_category": "Kategoriyi sil",
     "category_deleted": "\"{name}\" kategorisi silindi",
     "category_delete_failed": "Kategori silinemedi",
+    "category_delete_partial": "\"{name}\" kategorisi şu kişilerden kaldırılamadı: {contacts}",
     "undo": "Geri al",
     "category_added": "{name} kategorisine kişi eklendi",
     "category_added_plural": "{name} kategorisine {count} kişi eklendi",

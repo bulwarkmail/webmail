@@ -5192,6 +5192,7 @@
     "delete_category": "Dzēst kategoriju",
     "category_deleted": "Kategorija “{name}” dzēsta",
     "category_delete_failed": "Neizdevās dzēst kategoriju",
+    "category_delete_partial": "Neizdevās noņemt kategoriju “{name}” no: {contacts}",
     "undo": "Atsaukt",
     "context_menu": {
       "open": "Atvērt",

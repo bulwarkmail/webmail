@@ -4873,6 +4873,7 @@
     "delete_category": "Izbriši kategorijo",
     "category_deleted": "Kategorija »{name}« je izbrisana",
     "category_delete_failed": "Kategorije ni bilo mogoče izbrisati",
+    "category_delete_partial": "Kategorije »{name}« ni bilo mogoče odstraniti pri stikih: {contacts}",
     "undo": "Razveljavi",
     "category_added": "Stik je dodan v {name}",
     "category_added_plural": "Stiki, dodani v {name}: {count}",

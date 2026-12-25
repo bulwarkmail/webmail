@@ -4875,6 +4875,7 @@
     "delete_category": "Eliminar categoría",
     "category_deleted": "Categoría «{name}» eliminada",
     "category_delete_failed": "No se ha podido eliminar la categoría",
+    "category_delete_partial": "No se ha podido quitar la categoría «{name}» de: {contacts}",
     "undo": "Deshacer",
     "category_added": "Contacto añadido a {name}",
     "category_added_plural": "{count} contactos añadidos a {name}",

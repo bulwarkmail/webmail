@@ -4868,6 +4868,7 @@
     "delete_category": "刪除類別",
     "category_deleted": "已刪除類別「{name}」",
     "category_delete_failed": "無法刪除類別",
+    "category_delete_partial": "無法從以下聯絡人移除類別「{name}」：{contacts}",
     "undo": "復原",
     "category_added": "聯絡人已新增至 {name}",
     "category_added_plural": "{count} 位聯絡人已新增至 {name}",

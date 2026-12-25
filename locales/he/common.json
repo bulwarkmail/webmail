@@ -4723,6 +4723,7 @@
     "delete_category": "מחק קטגוריה",
     "category_deleted": "הקטגוריה \"{name}\" נמחקה",
     "category_delete_failed": "לא ניתן היה למחוק את הקטגוריה",
+    "category_delete_partial": "לא ניתן היה להסיר את הקטגוריה \"{name}\" מ: {contacts}",
     "undo": "בטל",
     "category_added": "איש קשר נוסף ל-{name}",
     "category_added_plural": "אנשי הקשר{count}נוספו ל-{name}",

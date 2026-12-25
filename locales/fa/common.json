@@ -4863,6 +4863,7 @@
     "delete_category": "حذف دسته",
     "category_deleted": "دسته «{name}» حذف شد",
     "category_delete_failed": "دسته حذف نشد",
+    "category_delete_partial": "دسته «{name}» از این مخاطبین برداشته نشد: {contacts}",
     "undo": "واگرد",
     "category_added": "مخاطب به {name} اضافه شد",
     "category_added_plural": "{count} مخاطب به {name} اضافه شد",

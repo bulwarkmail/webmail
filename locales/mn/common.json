@@ -4864,6 +4864,7 @@
     "delete_category": "Ангиллыг устгах",
     "category_deleted": "\"{name}\" ангиллыг устгалаа",
     "category_delete_failed": "Ангиллыг устгаж чадсангүй",
+    "category_delete_partial": "Дараах харилцагчдаас \"{name}\" ангиллыг хасаж чадсангүй: {contacts}",
     "undo": "Буцаах",
     "category_added": "Харилцагчийг {name}",
     "category_added_plural": "{count} харилцагчдыг {name}",

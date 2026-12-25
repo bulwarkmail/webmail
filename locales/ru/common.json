@@ -4872,6 +4872,7 @@
     "delete_category": "Удалить категорию",
     "category_deleted": "Категория «{name}» удалена",
     "category_delete_failed": "Не удалось удалить категорию",
+    "category_delete_partial": "Не удалось убрать категорию «{name}» у контактов: {contacts}",
     "undo": "Отменить",
     "category_added": "Контакт добавлен в {name}",
     "category_added_plural": "{count} контактов добавлено в {name}",

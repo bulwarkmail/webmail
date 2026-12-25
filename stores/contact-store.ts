@@ -469,7 +469,7 @@ interface ContactStore {
    */
   renameKeyword: (client: IJMAPClient | null, oldKeyword: string, newKeyword: string) => Promise<{ renamed: string[]; notRenamed: string[] }>;
   /** Take a category off every contact; returns the ids of the contacts that had it, for undo. */
-  removeKeyword: (client: IJMAPClient | null, keyword: string) => Promise<string[]>;
+  removeKeyword: (client: IJMAPClient | null, keyword: string) => Promise<{ removed: string[]; failed: string[] }>;
   /** Put a category on contacts, e.g. to undo removing it. */
   addKeyword: (client: IJMAPClient | null, keyword: string, contactIds: string[]) => Promise<void>;
 
@@ -1587,25 +1587,46 @@ export const useContactStore = create<ContactStore>()(
         set({ error: null });
         const kw = keyword.trim();
         const affected = get().contacts.filter(c => c.keywords?.[kw]);
-        const done: string[] = [];
+        const removed: string[] = [];
+        const failed: string[] = [];
+        // As in renameKeyword: one request per login that is out of reach.
+        const unreachable = new Set<string>();
         for (const contact of affected) {
+          const login = contact.localAccountId ?? '';
+          if (unreachable.has(login)) {
+            failed.push(contact.id);
+            continue;
+          }
           const { [kw]: _gone, ...keywords } = contact.keywords || {};
           void _gone;
           // Through the normal update, so plugins see it and each contact
           // goes to its own account; one a plugin stops keeps the category.
-          if (await saveContactKeywords(client, contact.id, keywords)) done.push(contact.id);
+          try {
+            if (await saveContactKeywords(client, contact.id, keywords)) removed.push(contact.id);
+          } catch (error) {
+            console.error(`Failed to remove the category from ${contact.id}:`, error);
+            if (isNetworkFailure(error)) unreachable.add(login);
+            failed.push(contact.id);
+          }
         }
-        return done;
+        return { removed, failed };
       },
 
       addKeyword: async (client, keyword, contactIds) => {
         set({ error: null });
         const kw = keyword.trim();
+        // One contact that can't be changed doesn't hold up the others; the caller hears of it after.
+        const errors: unknown[] = [];
         for (const id of contactIds) {
           const contact = get().contacts.find(c => c.id === id);
           if (!contact || contact.keywords?.[kw]) continue;
-          await saveContactKeywords(client, id, { ...(contact.keywords || {}), [kw]: true });
+          try {
+            await saveContactKeywords(client, id, { ...(contact.keywords || {}), [kw]: true });
+          } catch (error) {
+            errors.push(error);
+          }
         }
+        if (errors.length > 0) throw errors[0];
       },
 
       loadRecentRecipients: async (client, sentMailboxId) => {

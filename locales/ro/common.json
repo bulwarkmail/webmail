@@ -4869,6 +4869,7 @@
     "delete_category": "Ștergeți categoria",
     "category_deleted": "Categoria „{name}” a fost ștearsă",
     "category_delete_failed": "Nu s-a putut șterge categoria",
+    "category_delete_partial": "Categoria „{name}” nu a putut fi eliminată de la: {contacts}",
     "undo": "Anulați",
     "category_added": "Contact adăugat la {name}",
     "category_added_plural": "{count} contacte adăugate la {name}",

@@ -4870,6 +4870,7 @@
     "delete_category": "Kategorie löschen",
     "category_deleted": "Kategorie „{name}“ gelöscht",
     "category_delete_failed": "Kategorie konnte nicht gelöscht werden",
+    "category_delete_partial": "Kategorie „{name}“ konnte bei diesen Kontakten nicht entfernt werden: {contacts}",
     "undo": "Rückgängig",
     "category_added": "Kontakt zu {name} hinzugefügt",
     "category_added_plural": "{count} Kontakte zu {name} hinzugefügt",

@@ -4868,6 +4868,7 @@
     "delete_category": "删除类别",
     "category_deleted": "已删除类别“{name}”",
     "category_delete_failed": "无法删除类别",
+    "category_delete_partial": "无法从以下联系人移除类别“{name}”：{contacts}",
     "undo": "撤销",
     "category_added": "联系人已添加至 {name}",
     "category_added_plural": "{count} 联系人已添加到 {name}",
