@@ -122,6 +122,23 @@ describe('the lock screen', () => {
     expect(screen.getByTestId('app-lock-unlock')).toBeDisabled();
   });
 
+  it('cuts the wait on screen to what it may be when the clock is set back', async () => {
+    (await createVault('correct-pin')).fill(0);
+    const { openVaultWithPin } = await import('@/lib/app-lock/vault');
+    for (let i = 0; i <= FREE_FAILURES; i += 1) await openVaultWithPin('wrong-pin').catch(() => {});
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      render(<LockScreen phase="locked" />);
+      const shown = await screen.findByTestId('app-lock-wait');
+      await act(async () => {});
+      vi.setSystemTime(Date.now() - 24 * 60 * 60_000);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await vi.waitFor(() => expect(shown.textContent).toMatch(/^blocked_seconds (29|30)$/));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('counts the wait down on screen, and announces it only at the start and at fixed marks', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     try {

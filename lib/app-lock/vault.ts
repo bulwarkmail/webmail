@@ -461,9 +461,34 @@ export class WrongPinError extends Error {
   }
 }
 
+/**
+ * Until when this record refuses the next try, 0 when it doesn't. No wait is longer than the one
+ * its count gives: a stored end further off comes from a clock that was ahead. The shorter end is
+ * stored, or it would start again each time someone asks. The desktop app's main process goes by
+ * the same rule (its app-lock-gate.ts).
+ */
+function dueUntil(store: IDBObjectStore, attempts: AttemptsRecord, now: number): number {
+  const latest = now + waitAfter(attempts.failures);
+  const blockedUntil = Math.min(attempts.blockedUntil, latest);
+  if (blockedUntil < attempts.blockedUntil) store.put({ ...attempts, blockedUntil } satisfies AttemptsRecord);
+  return blockedUntil > now ? blockedUntil : 0;
+}
+
 export async function pinBlockedUntil(now = Date.now()): Promise<number> {
-  const attempts = await readRecord<AttemptsRecord>(ATTEMPTS_ID);
-  return attempts && attempts.blockedUntil > now ? attempts.blockedUntil : 0;
+  const stored = await readRecord<AttemptsRecord>(ATTEMPTS_ID);
+  if (!stored || stored.blockedUntil <= now) return 0;
+  return withDb(openDb, async (db) => {
+    const tx = db.transaction(RECORDS, 'readwrite');
+    const store = tx.objectStore(RECORDS);
+    let blocked = 0;
+    const request = store.get(ATTEMPTS_ID);
+    request.onsuccess = () => {
+      const attempts = request.result as AttemptsRecord | undefined;
+      if (attempts) blocked = dueUntil(store, attempts, now);
+    };
+    await transactionDone(tx);
+    return blocked;
+  });
 }
 
 async function resetAttempts(): Promise<void> {
@@ -486,10 +511,8 @@ async function countAttempt(now: number): Promise<void> {
     const request = store.get(ATTEMPTS_ID);
     request.onsuccess = () => {
       const attempts = (request.result as AttemptsRecord | undefined) ?? { id: ATTEMPTS_ID, failures: 0, blockedUntil: 0 };
-      if (attempts.blockedUntil > now) {
-        blocked = attempts.blockedUntil;
-        return;
-      }
+      blocked = dueUntil(store, attempts, now);
+      if (blocked) return;
       const failures = attempts.failures + 1;
       store.put({ id: ATTEMPTS_ID, failures, blockedUntil: now + waitAfter(failures) } satisfies AttemptsRecord);
     };
