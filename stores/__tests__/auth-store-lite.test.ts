@@ -181,6 +181,36 @@ describe('auth-store in the static Lite build', () => {
     expect(await readLiteBasicSession(0)).toBeNull();
   });
 
+  describe('signing out here after another tab signed the account in again to slot 1', () => {
+    /** Two accounts here, each with tokens that belong to this tab. */
+    async function signedInAgainElsewhere(slot1: { rememberMe: boolean }, slot0Owner?: string): Promise<string> {
+      expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, false)).toBe(true);
+      const id = useAuthStore.getState().activeAccountId!;
+      localStorage.setItem('account-sign-ins', JSON.stringify([
+        { id, cookieSlot: 1, authMode: 'oauth', signInId: 'theirs', ...slot1 },
+        ...(slot0Owner ? [{ id: slot0Owner, cookieSlot: 0, authMode: 'oauth', signInId: 'other' }] : []),
+      ]));
+      useAuthStore.setState({ activeAccountId: null });
+      return id;
+    }
+
+    it.each(['explicit', 'evicted'] as const)('ends this tab\'s own tokens: %s', async (reason) => {
+      stalwartFetch();
+      const id = await signedInAgainElsewhere({ rememberMe: false });
+      useAuthStore.getState().removeAccount(id, reason);
+      await vi.waitFor(() => expect(readLiteRefreshToken(0)).toBeNull());
+      expect(readLiteAccessToken(0)).toBeNull();
+    });
+
+    it('leaves the slot alone when it is another account\'s now', async () => {
+      stalwartFetch();
+      const id = await signedInAgainElsewhere({ rememberMe: false }, 'bob@mail.example.com');
+      useAuthStore.getState().removeAccount(id);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
+    });
+  });
+
   it('a TOTP login without "remember me" keeps the refresh token with the tab only', async () => {
     const { mock } = stalwartFetch();
 

@@ -619,7 +619,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       accountStore.updateAccount(accountId, {
         awaitingSignIn: false, isConnected: true, hasError: false, errorMessage: undefined,
         rememberMe, lastLoginAt: Date.now(), signedInAt: signedInAtForSlot(cookieSlot),
+        signInId: generateUUID(),
       });
+      noteSlotSignIn(accountId);
       void syncAccountDisplayName(accountId, client);
       set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
       return true;

@@ -1,11 +1,11 @@
 import { evictAll } from '@/lib/account-state-manager';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 import { apiFetch, getLocaleFromPath, getPathPrefix, replaceWindowLocation } from '@/lib/browser-navigation';
 import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { IS_LITE } from '@/lib/lite';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { SLOT_SIGN_INS_KEY } from '@/stores/auth/session-ownership';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useContactStore } from '@/stores/contact-store';

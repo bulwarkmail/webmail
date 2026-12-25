@@ -484,3 +484,40 @@ describe('an account this tab drops after another tab signed it in again to the 
     expect(deletes()).toEqual([]);
   });
 });
+
+describe('the slots other tabs signed in to', () => {
+  const tId = `${T}@mail.example.com`;
+  const BOTH = (slot: number) => [`DELETE /api/auth/session?slot=${slot}`, `DELETE /api/auth/token?slot=${slot}`];
+
+  it('are cleared when the last account here is dropped, also the one it moved to', async () => {
+    const auth = useAuthStore.getState();
+    expect(await auth.login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    const { accounts } = useAccountStore.getState();
+    expect(await auth.loginWithServerSso('fake-code', 'fake-state')).toBe(true);
+    await vi.waitFor(() => expect(closingSlots.size).toBe(0));
+    useAccountStore.setState({ accounts });
+    requests = [];
+
+    await auth.logout({ endProviderSession: false, keepLocalData: true });
+
+    expect(requests.filter((r) => r.startsWith('DELETE')).sort()).toEqual([...BOTH(0), ...BOTH(1)].sort());
+  });
+
+  it('are not given to an account added here', async () => {
+    const auth = useAuthStore.getState();
+    expect(await auth.login(SERVER, T, 'fake-password', undefined, true)).toBe(true);
+    const { accounts } = useAccountStore.getState();
+    expect(await auth.login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+    useAccountStore.setState({ accounts, activeAccountId: tId });
+    expect(useAccountStore.getState().getNextCookieSlot()).toBe(2);
+  });
+
+  it('include that of an account from a backup that signed in here', async () => {
+    clients.clear();
+    const id = waitingT();
+    expect(await useAuthStore.getState().signInRestoredAccount(id, 'fake-password', true)).toBe(true);
+    const account = useAccountStore.getState().getAccountById(id)!;
+    expect(account.signInId).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toMatchObject([{ id, cookieSlot: 0, authMode: 'basic', signInId: account.signInId }]);
+  });
+});

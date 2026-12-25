@@ -111,6 +111,7 @@ import { runWipeCleaners, WipeIncompleteError } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
 import { removeKeys } from '@/lib/browser-storage';
+import { forgetSlotSignIn, SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 
 /** How long a start holds the local copy back for the instance's answer. Offline, it doesn't wait at all. */
 export const BOOT_CHECK_IN_BUDGET_MS = 1_000;
@@ -158,8 +159,11 @@ const KNOWN_PLUGIN_DATABASES = ['smime-plugin-store', 'bulwark-openpgp', 'smime-
  */
 const KEPT_BY_SIGN_OUT = ['webmail_usernames', 'template-storage'];
 
-/** What every account shared and can't be told apart by account. */
-export const SHARED_LOCAL_KEYS = [...ACCOUNT_STORAGE_KEYS.filter((key) => !KEYS_BY_LOGIN.includes(key)), ...KEPT_BY_SIGN_OUT];
+/**
+ * What every account shared and can't be told apart by account. Not where each signed in last: the
+ * sign-out at a wipe's end goes by that, and takes the account's own entry.
+ */
+export const SHARED_LOCAL_KEYS = [...ACCOUNT_STORAGE_KEYS.filter((key) => !KEYS_BY_LOGIN.includes(key) && key !== SLOT_SIGN_INS_KEY), ...KEPT_BY_SIGN_OUT];
 export const SHARED_LOCAL_PREFIXES = SIGNED_OUT_STORAGE_PREFIXES;
 
 const running = new Map<string, Promise<void>>();
@@ -606,6 +610,8 @@ async function signOutAccount(account: string): Promise<void> {
   signalSignedOut();
   if (auth.activeAccountId === account) await auth.logout({ endProviderSession: false });
   else auth.removeAccount(account, 'explicit');
+  // Also when the list here no longer had the account.
+  forgetSlotSignIn(account);
 }
 
 /** The key database goes with the last account's store, and the other accounts' rows with it. */

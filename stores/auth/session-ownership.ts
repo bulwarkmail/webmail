@@ -5,12 +5,12 @@ import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
 import type { AuthGet } from './types';
+import { IS_LITE } from '@/lib/lite';
+import { forgetSlotSignIn, slotHolders, slotSignIns, writeSlotSignIn, type SlotHolder } from '@/lib/auth/slot-sign-ins';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 
 /** Where the account store keeps its list (stores/account-store.ts). */
 const ACCOUNT_LIST_KEY = 'account-registry';
-/** The last sign-in of each cookie slot, for the accounts still signed in (lib/sign-out-cleanup.ts clears it). */
-export const SLOT_SIGN_INS_KEY = 'account-sign-ins';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
@@ -129,8 +129,6 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
-type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'> & Partial<Pick<AccountEntry, 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
-
 /**
  * The account list as stored, which every tab writes and no tab reads back
  * while it runs: what another tab did since this page loaded shows only
@@ -147,34 +145,6 @@ function storedAccounts(): SlotHolder[] | null {
   }
 }
 
-function slotHolders(entries: unknown): SlotHolder[] | null {
-  if (!Array.isArray(entries)) return null;
-  return entries.filter((entry): entry is SlotHolder => !!entry && typeof entry === 'object'
-    && typeof (entry as SlotHolder).id === 'string' && typeof (entry as SlotHolder).cookieSlot === 'number');
-}
-
-/**
- * Who signed in to each slot last. Only a sign-in and a sign-out write it, so
- * unlike the list it never holds an old tab's view. Empty for sign-ins from
- * before it was kept: the stored list decides then.
- */
-function slotSignIns(): SlotHolder[] {
-  try {
-    return slotHolders(JSON.parse(mainWindowStorage().getItem(SLOT_SIGN_INS_KEY) ?? '[]')) ?? [];
-  } catch {
-    return [];
-  }
-}
-
-function writeSlotSignIns(entries: SlotHolder[]): void {
-  try {
-    if (entries.length > 0) mainWindowStorage().setItem(SLOT_SIGN_INS_KEY, JSON.stringify(entries));
-    else mainWindowStorage().removeItem(SLOT_SIGN_INS_KEY);
-  } catch {
-    /* no storage: the account list isn't shared between tabs either */
-  }
-}
-
 /**
  * The account has just signed in, to the slot its entry names, or changed its
  * password there. The entry has the new `signInId` already.
@@ -183,10 +153,7 @@ export function noteSlotSignIn(accountId: string): void {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account) return;
   const { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
-  writeSlotSignIns([
-    ...slotSignIns().filter((entry) => entry.id !== id && entry.cookieSlot !== cookieSlot),
-    { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId },
-  ]);
+  writeSlotSignIn({ id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId });
 }
 
 /**
@@ -207,26 +174,27 @@ export function lastSignInSlot(accountId: string): number | undefined {
 }
 
 /**
- * This page signs `account` out: the slot whose credentials go with it, read
- * before the account list changes. Null when there is none to clear: another
- * tab gave the slot to another account, or (`evicted`, a sign-out nobody
- * asked for) signed the account in again, which stays.
+ * This page signs `account` out: the slots whose credentials go with it, read
+ * before the account list changes. Not one another tab gave to another
+ * account, nor (`evicted`, a sign-out nobody asked for) that of a sign-in
+ * another tab made since. In Lite, what a sign-in without "Remember me" left
+ * in this tab's own slot goes as well: no other tab can reach it.
  */
-export function releaseSlot(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number | null {
-  const recordedId = slotSignIns().find((entry) => entry.id === account.id)?.signInId;
-  const signedInSince = !!recordedId && !!account.signInId && recordedId !== account.signInId;
-  if (evicted && (signedInSince || signInElsewhere(account))) return null;
-  const slot = lastSignInSlot(account.id) ?? account.cookieSlot;
-  if (storedSlotOwner(slot, account.id) === 'other') return null;
-  const entries = slotSignIns();
-  if (entries.some((entry) => entry.id === account.id)) writeSlotSignIns(entries.filter((entry) => entry.id !== account.id));
-  return slot;
+export function releaseSlots(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number[] {
+  const recorded = slotSignIns().find((entry) => entry.id === account.id);
+  const signedInSince = !!recorded?.signInId && !!account.signInId && recorded.signInId !== account.signInId;
+  const newer = evicted ? signInElsewhere(account) ?? (signedInSince ? recorded : null) : null;
+  const slots = new Set<number>();
+  if (!newer) slots.add(recorded?.cookieSlot ?? account.cookieSlot);
+  if (IS_LITE && (!newer || newer.cookieSlot !== account.cookieSlot || newer.rememberMe === false)) slots.add(account.cookieSlot);
+  const released = [...slots].filter((slot) => storedSlotOwner(slot, account.id) !== 'other');
+  if (!newer) forgetSlotSignIn(account.id);
+  return released;
 }
 
-/** The slots of sign-ins from other tabs that this page's list doesn't have. */
-export function unlistedSignInSlots(): number[] {
-  const { accounts } = useAccountStore.getState();
-  return slotSignIns().filter((entry) => !accounts.some((account) => account.id === entry.id)).map((entry) => entry.cookieSlot);
+/** Every slot an account signed in to, in any tab. */
+export function recordedSlots(): number[] {
+  return slotSignIns().map((entry) => entry.cookieSlot);
 }
 
 /**

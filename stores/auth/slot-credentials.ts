@@ -695,12 +695,12 @@ export function clearSlotCredentials(slot: number, { endSession = false, account
 }
 
 /**
- * Clears what releaseSlot said goes with a signed-out account, and opens the
- * slot its entry named again when that is not the one.
+ * Clears what releaseSlots said goes with a signed-out account, and opens the
+ * slot its entry named again when that is not among them.
  */
-export function clearReleasedSlot(account: AccountEntry, released: number | null): Promise<string | null> {
-  if (released !== account.cookieSlot) closingSlots.delete(account.cookieSlot);
-  return released === null ? Promise.resolve(null) : clearSlotCredentials(released);
+export async function clearReleasedSlots(account: AccountEntry, released: number[]): Promise<void> {
+  if (!released.includes(account.cookieSlot)) closingSlots.delete(account.cookieSlot);
+  await Promise.all(released.map((slot) => clearSlotCredentials(slot)));
 }
 
 /**

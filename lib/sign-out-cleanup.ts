@@ -10,6 +10,7 @@ import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import { deleteDatabase } from '@/lib/idb';
 import { removeKeys } from '@/lib/browser-storage';
+import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -27,8 +28,8 @@ import { removeKeys } from '@/lib/browser-storage';
  * suggestions.
  */
 const SIGNED_OUT_STORAGE_KEYS = [
-  // Which account signed in to each cookie slot (stores/auth/session-ownership.ts): their ids are addresses.
-  'account-sign-ins',
+  // Which account signed in to each cookie slot (lib/auth/slot-sign-ins.ts): their ids are addresses.
+  SLOT_SIGN_INS_KEY,
   'email-snapshot',
   'identity-storage',
   'contact-storage',

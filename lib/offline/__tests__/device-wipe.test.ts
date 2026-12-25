@@ -339,6 +339,8 @@ describe('wipe on the next connect', () => {
     state.writeEnabled([ALICE, BOB]);
     await keys.openAccountKey(BOB);
     await keys.putDeviceRecord({ account: BOB, id: BOB_ROW, secret: SECRET, createdAt: 1 });
+    const signIns = [{ id: ALICE, cookieSlot: 2, authMode: 'basic' }, { id: BOB, cookieSlot: 1, authMode: 'basic' }];
+    localStorage.setItem('account-sign-ins', JSON.stringify(signIns));
     respond = (url, init) => {
       if (url.endsWith('/api/devices/wiped')) return json(200, { ok: true });
       return JSON.parse(String(init?.body)).id === ROW ? wipeNow() : noWipe();
@@ -347,6 +349,7 @@ describe('wipe on the next connect', () => {
     await wipe.runDeviceGate();
     await vi.waitFor(() => expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([BOB]));
 
+    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toEqual([signIns[1]]);
     expect(state.useOfflineStore.getState().enabled).toEqual([BOB]);
     expect(store.removed).toContain(ALICE);
     expect(store.removed).not.toContain(BOB);

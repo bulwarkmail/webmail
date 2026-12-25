@@ -14,7 +14,7 @@ import { wipeWorkWaiting } from '@/lib/devices/wipe-state';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
-import { keepsUntickedSignIn, slotCookieGone, clearReleasedSlot, readSlotCredential } from './slot-credentials';
+import { keepsUntickedSignIn, slotCookieGone, clearReleasedSlots, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
@@ -25,7 +25,7 @@ import { notifySignInAgain } from './token-refresh';
 import { connectSlotClient, slotRestoreFailure, startOfflineClient, startLocalCopyClient, withoutLocalCopy } from './slot-restore';
 import { signedInState, initializeFeatureStores, getClientRateLimitState } from './session-activation';
 import { DEMO_SERVER_URL } from './demo-session';
-import { releaseSlot } from './session-ownership';
+import { releaseSlots } from './session-ownership';
 import { settleInPool } from '@/lib/settle-in-pool';
 
 /* Restoring every remembered login when the app starts. */
@@ -107,12 +107,12 @@ async function adoptHandedOverSession(): Promise<void> {
 function forgetUnrememberedLogin(account: AccountEntry, tally: RestoreTally): void {
   tally.forgotten += 1;
   evictAccount(account.id);
-  const released = releaseSlot(account, { evicted: true });
+  const released = releaseSlots(account, { evicted: true });
   // The user's choice on what may be a shared computer: its local data goes too.
   // Not when the app lock is on: its reload ended this page, not the session, so
   // the mail and the outbox wait for the next sign-in.
   useAccountStore.getState().removeAccount(account.id, isAppLockOn() ? 'evicted' : 'explicit');
-  if (account.authMode === 'oauth') void clearReleasedSlot(account, released);
+  if (account.authMode === 'oauth') void clearReleasedSlots(account, released);
 }
 
 /**

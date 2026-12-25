@@ -3,10 +3,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { forgetDesktopServer } from '@/lib/desktop/bridge';
-import { generateAccountId, getMaxAccounts, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
+import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
 import { readParkedSlots } from '@/lib/impersonation/parked-slots';
+import { slotSignIns } from '@/lib/auth/slot-sign-ins';
 import { createListeners } from '@/lib/listeners';
 import { waitUntil } from '@/lib/wait-until';
 
@@ -318,9 +319,14 @@ export const useAccountStore = create<AccountState>()(
         const used = new Set(accounts.map((a) => a.cookieSlot));
         // The admin's own accounts come back after a support session.
         if (accounts.some((a) => a.impersonated)) for (const slot of readParkedSlots()) used.add(slot);
-        let i = 0;
-        while (used.has(i)) i++;
-        return i;
+        const nextFree = (taken: Set<number>) => {
+          let i = 0;
+          while (taken.has(i)) i++;
+          return i;
+        };
+        // Nor a slot an account from another tab signed in to, as long as there are others.
+        const next = nextFree(new Set([...used, ...slotSignIns().map((entry) => entry.cookieSlot)]));
+        return next < MAX_ACCOUNT_SLOTS ? next : nextFree(used);
       },
 
       hasAccount: (username, serverUrl) => {
