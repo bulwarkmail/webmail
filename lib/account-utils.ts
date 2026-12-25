@@ -22,6 +22,19 @@ export function generateAccountId(username: string, serverUrl: string): string {
   }
 }
 
+/** The id of the login `client` is signed in as; null when it can't say. */
+export function loginOfClient(
+  client: { getUsername?: () => string; getServerUrl?: () => string } | null | undefined,
+): string | null {
+  try {
+    const username = client?.getUsername?.();
+    const serverUrl = client?.getServerUrl?.();
+    return username && serverUrl ? generateAccountId(username, serverUrl) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Deterministic avatar/accent color from an email string */
 export function generateAvatarColor(email: string): string {
   let hash = 0;

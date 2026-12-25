@@ -1,5 +1,5 @@
 import type { AddressBook } from '@/lib/jmap/types';
-import { generateAccountId } from '@/lib/account-utils';
+import { loginOfClient } from '@/lib/account-utils';
 import { loginChoiceOf, type LoginChoices } from '@/lib/login-choices';
 
 // Which address books feed the birthday calendar. Apart from birthday-calendar.ts,
@@ -10,14 +10,7 @@ export function resolveBirthdayLogin(
   activeAccountId: string | null | undefined,
   client?: { getUsername?: () => string; getServerUrl?: () => string } | null,
 ): string | null {
-  if (activeAccountId) return activeAccountId;
-  try {
-    const username = client?.getUsername?.();
-    const serverUrl = client?.getServerUrl?.();
-    return username && serverUrl ? generateAccountId(username, serverUrl) : null;
-  } catch {
-    return null;
-  }
+  return activeAccountId || loginOfClient(client);
 }
 
 /**

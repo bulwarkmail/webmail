@@ -1,11 +1,9 @@
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import { isSettingsLoadSettled } from '@/stores/settings-owner';
 import { useSettingsStore } from '@/stores/settings-store';
 import { applyVisibilityChoices, choicesFromLocalSelection, visibilityKeyOf, withVisibilityChoice } from '@/lib/calendar-visibility';
-import { generateAccountId } from '@/lib/account-utils';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { calendarState } from '@/stores/calendar/store-handle';
 import { stripLocalAccountPrefix, CROSS_ACCOUNT_ID_DELIMITER, buildCrossAccountIdPrefix, splitLoginId } from '@/lib/cross-account-ids';
@@ -110,16 +108,6 @@ function withNewCalendars(
  * (lib/calendar-visibility).
  */
 let unprefixedLogin: string | null = null;
-
-export function loginOfClient(client: Partial<Pick<IJMAPClient, 'getUsername' | 'getServerUrl'>>): string | null {
-  try {
-    const username = client.getUsername?.();
-    const serverUrl = client.getServerUrl?.();
-    return username && serverUrl ? generateAccountId(username, serverUrl) : null;
-  } catch {
-    return null;
-  }
-}
 
 /** `selection` with the shown/hidden choices synced with the settings (#1845). */
 export function withSyncedVisibility(selection: string[], calendars: Calendar[]): string[] {
