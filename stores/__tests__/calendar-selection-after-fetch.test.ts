@@ -96,6 +96,23 @@ describe('calendar selection after a fetch', () => {
     expect(useCalendarStore.getState().selectedCalendarIds).toEqual(['A@h::b', 'B@h::b', 'B@h::shared:s']);
   });
 
+  it('keeps the calendars of an aggregated account that failed to load listed, and says so', async () => {
+    const accounts = (b: Parameters<typeof clientReturning>[0]) => [
+      { localAccountId: 'A@h', client: clientReturning({ calendars: [cal({ id: 'b', accountId: 'a1' })] }) },
+      { localAccountId: 'B@h', client: clientReturning(b) },
+    ];
+    const { fetchAllAccountsCalendars } = useCalendarStore.getState();
+    await fetchAllAccountsCalendars(accounts({ calendars: [cal({ id: 'x', accountId: 'b1' })] }));
+
+    await fetchAllAccountsCalendars(accounts(new Error('Network error')));
+    expect(useCalendarStore.getState().calendars.map((c) => c.id)).toEqual(['A@h::b', 'B@h::x']);
+    expect(useCalendarStore.getState().error).toBe('Failed to load calendars');
+
+    await fetchAllAccountsCalendars(accounts({ calendars: [] }));
+    expect(useCalendarStore.getState().calendars.map((c) => c.id)).toEqual(['A@h::b']);
+    expect(useCalendarStore.getState().error).toBeNull();
+  });
+
   it('keeps the selected calendars of a shared account behind an aggregated account', async () => {
     useCalendarStore.setState({ selectedCalendarIds: ['A@h::b', 'A@h::team:x'] });
 

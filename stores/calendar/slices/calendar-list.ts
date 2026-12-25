@@ -50,6 +50,11 @@ export function withoutDuplicateCalendarEvents(events: CalendarEvent[]): Calenda
 // doesn't put plain ids back.
 let calendarsLoadSeq = 0;
 
+/** The calendars listed before from accounts that could not be loaded this time: unknown, not gone. */
+function notLoadedAgain(calendars: Calendar[], unloadedPrefixes: string[]): Calendar[] {
+  return calendars.filter((c) => unloadedPrefixes.some((prefix) => c.id.startsWith(prefix)));
+}
+
 export function createCalendarListSlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
   'setSupported' | 'setAccountClients' | 'fetchParticipantIdentities' | 'setDefaultParticipantIdentity' | 'fetchCalendars' | 'fetchAllAccountsCalendars'
 > {
@@ -97,13 +102,14 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         // list and the selection as they were.
         const { calendars: fetched, failedAccountIds } = await client.getAllCalendarsWithFailures(options);
         if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
+        // Shared calendars' ids are <accountId>:<id> (getAllCalendars).
+        const unloadedPrefixes = failedAccountIds.map((accountId) => accountId + ':');
+        const listed = [...fetched, ...notLoadedAgain(get().calendars, unloadedPrefixes)];
         // The login is only asked for when a calendar was made for tasks here.
         const knownKinds = get().taskCalendarKinds;
         const owner = Object.keys(knownKinds).length > 0 ? subscriptionOwner(client) : '';
-        const taskCalendarKinds = owner ? prunedTaskKinds(knownKinds, [owner], fetched, () => owner) : knownKinds;
-        const calendars = sortCalendars(withTaskKinds(fetched, taskCalendarKinds, () => owner));
-        // Shared calendars' ids are <accountId>:<id> (getAllCalendars).
-        const unloadedPrefixes = failedAccountIds.map((accountId) => accountId + ':');
+        const taskCalendarKinds = owner ? prunedTaskKinds(knownKinds, [owner], listed, () => owner) : knownKinds;
+        const calendars = sortCalendars(withTaskKinds(listed, taskCalendarKinds, () => owner));
         set({
           calendars,
           taskCalendarKinds,
@@ -121,8 +127,10 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
     fetchAllAccountsCalendars: async (accounts, activeLocalAccountId) => {
       const epoch = currentStoreEpoch();
       const seq = ++calendarsLoadSeq;
-      set({ isLoading: true, error: null });
+      // The error stays until a load works: while one account is out of reach, it is said once.
+      set({ isLoading: true });
       try {
+        let failed = false;
         // Id prefixes of the calendars that could not be loaded this time.
         const unloadedPrefixes: string[] = [];
         // The logins whose own calendars were listed, for the task kinds.
@@ -142,6 +150,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
               return prefixCalendarsWithLocalAccount(list, localAccountId);
             } catch (error) {
               debug.error(`Failed to fetch calendars for account ${localAccountId}:`, error);
+              failed = true;
               unloadedPrefixes.push(prefix);
               return [] as Calendar[];
             }
@@ -149,7 +158,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         );
         if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
         const servers = new Map(accounts.map(({ client, localAccountId }) => [localAccountId, mailServerKey(client.getServerUrl?.() ?? '')]));
-        const all = results.flat();
+        const all = [...results.flat(), ...notLoadedAgain(get().calendars, unloadedPrefixes)];
         const fetched = withoutOwnedElsewhere(all, (c) => servers.get(c.localAccountId ?? '') ?? '');
         const keptIds = new Set(fetched.map((c) => c.id));
         duplicateCalendarIds = new Set(all.filter((c) => !keptIds.has(c.id)).map((c) => c.id));
@@ -162,6 +171,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
           calendars,
           taskCalendarKinds,
           isLoading: false,
+          error: failed ? 'Failed to load calendars' : null,
           ...(events.length !== shownEvents.length ? { events } : {}),
           ...visibleSelection(get(), calendars, unloadedPrefixes, activeLocalAccountId ?? null, activeLocalAccountId ?? undefined),
         });
