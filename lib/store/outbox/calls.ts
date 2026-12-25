@@ -1,6 +1,7 @@
 /** What the page asks the outbox. Each call is one SQLite transaction, so two tabs can't interleave. */
 
 import type { AreaCall, StoreContext } from '../area';
+import { withChunks } from '../chunked-blob';
 import { heldBlobsOf, type DraftCreate } from '../drafts/local-email';
 import { metaGet, metaSet } from '../engine/core-schema';
 import { deleteEmail, upsertEmail, type EmailObject } from '../mail/records';
@@ -211,13 +212,8 @@ function heldFile(ctx: StoreContext, params: { blobId: string }): { name: string
   if (!row) return null;
   const type = row.type || 'application/octet-stream';
   // A file from before chunks has its bytes in the row; a new one has none there.
-  let blob = new Blob(row.data?.byteLength ? [row.data as BlobPart] : [], { type });
-  for (let seq = 0; ; seq += 1) {
-    const chunk = ctx.db.get<{ data: Uint8Array }>('SELECT data FROM upload_chunk WHERE local_id = ? AND seq = ?', [params.blobId, seq]);
-    if (!chunk) break;
-    // Each step only refers to the last Blob, so one chunk at a time is in memory here.
-    blob = new Blob([blob, chunk.data as BlobPart], { type });
-  }
+  const start = new Blob(row.data?.byteLength ? [row.data as BlobPart] : [], { type });
+  const blob = withChunks(start, (seq) => ctx.db.get<{ data: Uint8Array }>('SELECT data FROM upload_chunk WHERE local_id = ? AND seq = ?', [params.blobId, seq]));
   // Pieces missing: as gone, so it's said so, rather than a file that uploads as empty.
   if (blob.size !== Number(row.size)) return null;
   return { name: row.name ?? 'attachment', type, size: Number(row.size), blob };
