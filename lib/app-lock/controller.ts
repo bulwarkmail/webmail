@@ -1315,11 +1315,14 @@ async function removeAccountKeys(): Promise<boolean> {
  * What it leaves: the HttpOnly cookies when the server is out of reach, under a mark the
  * start-up clears first (lib/app-lock/sign-out.ts). And the identity provider's session,
  * which stays open: the next login asks the provider for a real one.
+ *
+ * `cancelled`: the user said no to the desktop app's own question, and nothing was touched.
+ * `failed`: the keys wouldn't go, and the lock stays.
  */
-export async function forgetEverything(): Promise<boolean> {
+export async function forgetEverything(): Promise<'done' | 'cancelled' | 'failed'> {
   const member = getDesktopBridge()?.appLock;
   // Native: a page's word alone can't lift the desktop's lock.
-  if (member && !(await member.forget())) return false;
+  if (member && !(await member.forget())) return 'cancelled';
   markCookiesToClear();
   requireFreshLogin();
   markSignedOut();
@@ -1332,7 +1335,7 @@ export async function forgetEverything(): Promise<boolean> {
   } catch {
     // Storage blocked: nothing was kept there either.
   }
-  if (!(await removeAccountKeys())) return false;
+  if (!(await removeAccountKeys())) return 'failed';
   purgeSignedOutData({ keepAppLock: true });
 
   await deleteVault();
@@ -1349,7 +1352,7 @@ export async function forgetEverything(): Promise<boolean> {
   await clearPendingCookies();
   // This tab stays behind its lock screen until the new page: nothing of the app starts here.
   leaveForLogin();
-  return true;
+  return 'done';
 }
 
 /** A saved draft's notice, once, after the lock that saved it. */

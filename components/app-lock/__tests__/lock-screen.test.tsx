@@ -165,18 +165,28 @@ describe('the lock screen', () => {
   });
 
   it.each([
-    ['the desktop app says no', () => forgetEverything.mockResolvedValueOnce(false)],
+    ['something is left', () => forgetEverything.mockResolvedValueOnce('failed')],
     ['a step fails', () => forgetEverything.mockRejectedValueOnce(new Error('held'))],
   ])('forgets only after the yes, and says so when %s, with another try at hand', async (_name, fail) => {
     (await createVault('correct-pin')).fill(0);
     fail();
-    forgetEverything.mockResolvedValue(true);
+    forgetEverything.mockResolvedValue('done');
     render(<LockScreen phase="locked" />);
     fireEvent.click(await screen.findByTestId('app-lock-forgot'));
     fireEvent.click(screen.getByRole('button', { name: 'forgot_confirm' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('save_failed');
     fireEvent.click(screen.getByRole('button', { name: 'forgot_confirm' }));
     await waitFor(() => expect(forgetEverything).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('goes back to the PIN with no message when the user says no to the desktop app\'s own question', async () => {
+    (await createVault('correct-pin')).fill(0);
+    forgetEverything.mockResolvedValue('cancelled');
+    render(<LockScreen phase="locked" />);
+    fireEvent.click(await screen.findByTestId('app-lock-forgot'));
+    fireEvent.click(screen.getByRole('button', { name: 'forgot_confirm' }));
+    expect(await screen.findByTestId('app-lock-pin')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

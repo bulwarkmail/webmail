@@ -300,10 +300,11 @@ function UnlockForm() {
             onClick={() => {
               setBusy(true);
               setForgetFailed(false);
-              void forgetEverything().catch(() => false).then((gone) => {
-                if (gone) return;
+              void forgetEverything().catch(() => 'failed' as const).then((outcome) => {
+                if (outcome === 'done') return;
                 setBusy(false);
-                setForgetFailed(true);
+                if (outcome === 'cancelled') setForgetting(false);
+                else setForgetFailed(true);
               });
             }}
           >

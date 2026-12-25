@@ -71,7 +71,7 @@ describe('forgetting the PIN', () => {
     setVaultLockDeadlineForTests(50);
     try {
       locks.holdForever('bulwark-app-lock-vault');
-      expect(await forgetEverything()).toBe(true);
+      expect(await forgetEverything()).toBe('done');
       expect(await readVault()).toBeNull();
       expect(readAppLockFile().on).toBe(false);
     } finally {
@@ -95,7 +95,7 @@ describe('forgetting the PIN', () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(await forgetting).toBe(true);
+    expect(await forgetting).toBe('done');
     expect(left).toBe(1);
     expect(localStorage.getItem('account-registry')).toBeNull();
     expect(await listAccountRecords()).toEqual([]);
@@ -111,7 +111,7 @@ describe('forgetting the PIN', () => {
       expect(await readVault()).toBeNull();
       expect(readAppLockFile().on).toBe(false);
     });
-    expect(await forgetEverything()).toBe(true);
+    expect(await forgetEverything()).toBe('done');
     expect([...new Set(events)]).toEqual(['rows', 'keys', 'logout']);
   });
 
@@ -120,7 +120,7 @@ describe('forgetting the PIN', () => {
     const stuck = vi.spyOn(keys, 'forgetAccountKey').mockRejectedValue(new Error('held'));
     const list = vi.spyOn(keys, 'listAccountRecords').mockResolvedValue([{ account: 'a', layers: ['applock'] }] as never);
     try {
-      expect(await forgetEverything()).toBe(false);
+      expect(await forgetEverything()).toBe('failed');
       expect(left).toBe(0);
       expect(await readVault()).not.toBeNull();
       expect(readAppLockFile().on).toBe(true);
@@ -134,14 +134,14 @@ describe('forgetting the PIN', () => {
   it('keeps a mark while the cookies couldn\'t be cleared, and asks for a real login next', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
     logoutAll.mockResolvedValue(undefined);
-    expect(await forgetEverything()).toBe(true);
+    expect(await forgetEverything()).toBe('done');
     expect(localStorage.getItem(COOKIES_TO_CLEAR_KEY)).toBe('1');
     expect(localStorage.getItem(FRESH_LOGIN_KEY)).toBe('1');
   });
 
   it('takes the cookie mark off once the server said it cleared them', async () => {
     logoutAll.mockResolvedValue(undefined);
-    expect(await forgetEverything()).toBe(true);
+    expect(await forgetEverything()).toBe('done');
     expect(localStorage.getItem(COOKIES_TO_CLEAR_KEY)).toBeNull();
     expect(localStorage.getItem(FRESH_LOGIN_KEY), 'the provider\'s session is still open').toBe('1');
     const calls = (fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url, init]) => `${(init as RequestInit)?.method} ${url}`);

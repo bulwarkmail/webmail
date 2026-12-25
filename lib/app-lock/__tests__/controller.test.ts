@@ -1220,7 +1220,7 @@ describe('the desktop app', () => {
     const appLock = bridge({ forget: vi.fn(async () => false) });
     await enableAppLock(PIN);
     await lockedAndReloaded();
-    expect(await forgetEverything()).toBe(false);
+    expect(await forgetEverything()).toBe('cancelled');
     expect(appLock.forget).toHaveBeenCalled();
     expect(readAppLockFile()).toMatchObject({ on: true, locked: true });
   });
