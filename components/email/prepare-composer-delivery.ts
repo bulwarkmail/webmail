@@ -171,6 +171,8 @@ async function tryTakeover(
   let encryptedSubmission = false;
   let rejected = false;
   try {
+    // Opening waits for another send from this address: closed or edited by now, nothing goes.
+    if (!await input.unchanged()) return 'changed' as const;
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
       encryptedSubmission = encryptedSubmissionCompleted(labelToken);
@@ -198,7 +200,7 @@ async function tryTakeover(
     toast.error(t('send_plugin_failed'));
     return;
   }
-  return pluginOutcome === 'handled' ? 'handled' : 'default';
+  return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
@@ -254,7 +256,7 @@ async function checkAndPrepare(input: Delivery, memory: ConfirmMemory) {
   // Only after the last confirmation does the Undo window start.
   const delayedUntil = input.sendDelayTime();
   const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
-  if (!outcome) return;
+  if (!outcome || outcome === 'changed') return outcome;
   if (outcome === 'handled') return { handled: true as const, delayedUntil };
 
   const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);
