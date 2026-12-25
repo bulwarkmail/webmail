@@ -11,7 +11,6 @@ import { useHandoffFiles } from "@/hooks/use-handoff-files";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
-import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore } from "@/stores/contact-store";
 import type { ContactsShell } from "./use-contacts-shell";
 
@@ -113,15 +112,12 @@ export function useContactsLinks(shell: ContactsShell) {
     onRefresh: async () => {
       if (!client) return;
       if (multiAccountEnabled && accountClients.length > 0) {
-        const activeId = useAuthStore.getState().activeAccountId;
-        if (activeId) {
-          const { fetchAllAccountsContacts, fetchAllAccountsAddressBooks } = useContactStore.getState();
-          await Promise.all([
-            fetchAllAccountsAddressBooks(accountClients),
-            fetchAllAccountsContacts(accountClients),
-          ]);
-          return;
-        }
+        const { fetchAllAccountsContacts, fetchAllAccountsAddressBooks } = useContactStore.getState();
+        await Promise.all([
+          fetchAllAccountsAddressBooks(accountClients),
+          fetchAllAccountsContacts(accountClients),
+        ]);
+        return;
       }
       await fetchContacts(client);
     },

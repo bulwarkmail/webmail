@@ -49,7 +49,6 @@ interface ContactsSidebarProps {
   onDeleteKeyword?: (keyword: string) => void;
   /** Entries in the company directory; the Directory entry shows only when set. */
   directoryCount?: number;
-  className?: string;
   /**
    * Pro shell: render one collapsible section per connected local account
    * (active first), each with "My Address Books" / "Shared from X"
@@ -105,7 +104,6 @@ export function ContactsSidebar({
   onRenameKeyword,
   onDeleteKeyword,
   directoryCount,
-  className,
   multiAccountMode,
 }: ContactsSidebarProps) {
   const shownName = useCollectionNames();
@@ -261,7 +259,7 @@ export function ContactsSidebar({
   }, [groups, individuals]);
 
   return (
-    <div className={cn("flex flex-col h-full bg-secondary", className)}>
+    <div className={"flex flex-col h-full bg-secondary"}>
       {/* Header */}
       {/* Same h-14 box as the mail sidebar's account switcher, so the apps line up. */}
       <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">

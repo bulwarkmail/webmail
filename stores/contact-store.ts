@@ -175,6 +175,11 @@ export function getContactPrimaryEmail(contact: ContactCard): string {
   return Object.values(contact.emails)[0]?.address || '';
 }
 
+export function getContactPrimaryPhone(contact: ContactCard): string {
+  if (!contact.phones) return '';
+  return Object.values(contact.phones)[0]?.number || '';
+}
+
 /**
  * The address a group member key names, when it is a mailto: URI rather than
  * a card's uid. Groups from CardDAV clients and migrated distribution lists
