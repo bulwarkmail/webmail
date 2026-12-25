@@ -1,5 +1,6 @@
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { toUnicodeEmail } from '@/lib/idn';
+import { hueAndSaturation } from '@/lib/cvd-palette';
 
 /**
  * Utilities for multi-account support:
@@ -64,17 +65,10 @@ export const ACCOUNT_COLORS = [
   '#6366f1', // indigo
 ] as const;
 
-/** Hue (0-360) of a #rrggbb colour, or null for anything else or a grey. */
-function hexHue(color: string): number | null {
-  const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
-  if (!hex) return null;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const delta = max - Math.min(r, g, b);
-  if (delta === 0) return null;
-  let hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
-  hue *= 60;
-  return hue < 0 ? hue + 360 : hue;
+/** Hue (0-360) of a colour, or null for a grey or one that can't be read. */
+function hueOf(color: string): number | null {
+  const found = hueAndSaturation(color);
+  return found && found.saturation > 0 ? found.hue : null;
 }
 
 /** Hues closer than this look alike as a small dot. */
@@ -82,15 +76,15 @@ const CLASH_DEGREES = 20;
 
 /** A red account colour, from before red was left out (#1968). */
 function isRedAccountColor(color: string): boolean {
-  const hue = hexHue(color);
+  const hue = hueOf(color);
   return hue !== null && (hue < 15 || hue > 345);
 }
 
 /** Whether two account colours are too close to tell apart (#1968). */
 export function accountColorsClash(a: string, b: string): boolean {
   if (a.toLowerCase() === b.toLowerCase()) return true;
-  const ha = hexHue(a);
-  const hb = hexHue(b);
+  const ha = hueOf(a);
+  const hb = hueOf(b);
   if (ha === null || hb === null) return false;
   const distance = Math.abs(ha - hb);
   return Math.min(distance, 360 - distance) < CLASH_DEGREES;
