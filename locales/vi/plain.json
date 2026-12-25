@@ -85,7 +85,6 @@
     "submission_limit": "Máy chủ không gửi thư vì bạn đã đạt giới hạn: {reason}",
     "send_plugin_failed": "Chưa gửi. Tiện ích bổ sung dùng để gửi thư không hoạt động hoặc mất quá nhiều thời gian. Hãy kiểm tra thư mục Đã gửi trước khi gửi lại.",
     "schedule_send_invalid": "Nhập ngày và giờ.",
-    "schedule_send_cleanup_warning": "Thư sẽ được gửi vào thời điểm đã chọn. Tuy nhiên, không thể xóa bản nháp nên bản nháp vẫn nằm trong Bản nháp.",
     "invalid_recipient": "Đây không phải địa chỉ email hợp lệ",
     "send_filing_warning": "Đã gửi. Tuy nhiên, bản nháp cũ của thư này có thể vẫn nằm trong Bản nháp.",
     "send_guard_failed": "Chưa gửi. Tiện ích bổ sung dùng để kiểm tra thư trước khi gửi không hoạt động hoặc không phản hồi.",
@@ -197,7 +196,6 @@
         "relay_label": "Dịch vụ thông báo",
         "relay_desc": "Dịch vụ chuyển thông báo đến thiết bị của bạn. Quản trị viên quyết định những dịch vụ bạn có thể chọn.",
         "relay_locked_desc": "Quản trị viên đã chọn dịch vụ thông báo. Bạn không thể thay đổi.",
-        "status_unsupported": "Trình duyệt này không thể hiển thị thông báo khi trang web đã đóng",
         "status_lite": "Phiên bản ứng dụng thư điện tử trên web này không thể gửi thông báo khi đã đóng.",
         "reenable": "Bật lại",
         "ios_hint": "Trên iPhone và iPad, trước tiên hãy thêm trang web này vào màn hình chính. Safari chỉ gửi thông báo cho các trang web trên màn hình chính.",
@@ -214,8 +212,7 @@
         "error_over_quota": "Quá nhiều thiết bị nhận thông báo cho tài khoản này (giới hạn thường là 15). Hãy xóa các thiết bị không còn dùng rồi thử lại."
       },
       "push_all": {
-        "description": "Bật hoặc tắt thông báo cho nhiều tài khoản cùng lúc.",
-        "result_partial": "Đã bật cho {enabled} tài khoản. Không bật được cho {failed} tài khoản."
+        "description": "Bật hoặc tắt thông báo cho nhiều tài khoản cùng lúc."
       },
       "sound_selection": {
         "choose_desc": "Chọn âm thanh. Nhấp vào biểu tượng loa để nghe thử."
@@ -491,7 +488,6 @@
       "warnings": {
         "end_before_start": "Ngày kết thúc phải sau ngày bắt đầu",
         "invalid_date": "Nhập ngày giờ bắt đầu và kết thúc hoặc để trống trường",
-        "empty_body": "Thư không có nội dung. Người gửi sẽ nhận được thư trả lời trống.",
         "subject_too_long": "Tiêu đề quá dài đối với máy chủ. Hãy rút ngắn (tối đa {max} byte).",
         "body_too_long": "Nội dung thư quá dài đối với máy chủ. Hãy rút ngắn (tối đa {max} byte, tính cả định dạng).",
         "forward_address": "Nhập địa chỉ email cần chuyển tiếp đến",
@@ -509,7 +505,6 @@
       "reorder": "Kéo lên hoặc xuống để đổi thứ tự. Kéo sang trái hoặc phải để đặt thư mục vào thư mục khác.",
       "move_partial_error": "Không thể di chuyển {count, plural, one {# thư mục} other {# thư mục}}. Hãy thử lại.",
       "confirm_delete": "Xóa \"{name}\"? Thư trong thư mục này sẽ được chuyển vào Thùng rác.",
-      "cannot_delete_role": "Thư mục này có chức năng riêng, như Hộp thư đến hoặc Thùng rác. Hãy gỡ chức năng đó trước rồi bạn mới có thể xóa thư mục.",
       "error_delete_has_children": "Chưa xóa thư mục vì bên trong có các thư mục khác. Hãy xóa hoặc di chuyển chúng trước.",
       "error_delete_has_email": "Chưa xóa thư mục vì bên trong vẫn còn thư. Hãy di chuyển hoặc xóa các thư đó trước.",
       "error_role": "Không thể thay đổi chức năng của thư mục. Hãy thử lại."
@@ -592,7 +587,6 @@
     },
     "filters": {
       "description": "Các quy tắc tự động sắp xếp thư mới, chẳng hạn chuyển vào thư mục",
-      "no_rules_description": "Tạo quy tắc để thư mới được sắp xếp tự động",
       "vacation_active_description": "Thư mới được trả lời tự động",
       "delete_confirm": "Xóa quy tắc này?",
       "raw_editor": "Chỉnh sửa quy tắc bằng mã (Sieve)",
@@ -600,7 +594,6 @@
       "not_supported": "Máy chủ thư không hỗ trợ quy tắc lọc.",
       "match_all": "Tất cả điều kiện phải đúng",
       "match_any": "Chỉ cần một điều kiện đúng",
-      "value_placeholder_multi": "Giá trị (phân tách nhiều giá trị bằng dấu phẩy)",
       "condition_fields": {
         "header": "Trường tiêu đề khác",
         "body": "Nội dung thư"
@@ -670,9 +663,6 @@
   "identities": {
     "validation_errors": {
       "invalid_emails": "Các địa chỉ email sau không đúng: {emails}"
-    },
-    "sub_address": {
-      "invalid_tag": "Chỉ dùng chữ cái, chữ số và dấu gạch ngang (-) trong thẻ"
     }
   },
   "calendar": {
@@ -713,27 +703,6 @@
     "rights_keep_hint": "Nội dung họ đã được truy cập giữ nguyên quyền hiện tại. Nội dung mới được cấp quyền giống các mục cùng loại hoặc chỉ có quyền đọc.",
     "send_note": "Người được cấp quyền có thể đọc và sắp xếp thư, lịch của bạn. Họ không thể gửi thư với tư cách là bạn hoặc thay mặt bạn. Nếu nhiều người cần dùng chung một địa chỉ, hãy nhờ quản trị viên cung cấp hộp thư chung.",
     "partial_title": "Không thể thay đổi một số mục. Các mục còn lại đã hoàn tất."
-  },
-  "smime": {
-    "your_certificates_desc": "Thêm và quản lý chứng chỉ của bạn. Bạn cần chứng chỉ để ký hoặc mã hóa thư bằng S/MIME.",
-    "recipient_certificates_desc": "Chứng chỉ của người khác. Bạn có thể dùng các chứng chỉ này để gửi thư mã hóa cho họ.",
-    "identity_bindings_desc": "Chọn chứng chỉ tương ứng với từng địa chỉ người gửi của bạn",
-    "defaults_desc": "Chọn xem thư mới có được ký hoặc mã hóa ngay từ đầu hay không",
-    "encrypt_by_default_desc": "Tự động mã hóa thư khi bạn có chứng chỉ cho mọi người nhận",
-    "remember_unlocked_desc": "Giữ các khóa ở trạng thái mở khóa cho đến khi bạn đóng trình duyệt này",
-    "p12_passphrase_desc": "Nhập mật khẩu của tệp chứng chỉ này",
-    "storage_passphrase_desc": "Chọn mật khẩu để bảo vệ khóa này khi được lưu trong trình duyệt.",
-    "unlock_key_desc": "Nhập mật khẩu của khóa này để ký hoặc mở thư",
-    "cert_expired": "Chứng chỉ này không còn hiệu lực",
-    "status_encrypted_no_key": "Thư này được mã hóa nhưng bạn không có khóa để mở",
-    "status_encrypted_failed": "Thư này được khóa nhưng không thể mở khóa. Bạn có thể chưa có đúng khóa.",
-    "status_signed_invalid": "Chữ ký không hợp lệ. Thư có thể đã bị thay đổi.",
-    "status_signed_expired_cert": "Được ký bằng chứng chỉ không còn hiệu lực",
-    "status_signed_self_signed": "Chữ ký hợp lệ nhưng người gửi tự tạo chứng chỉ nên chưa có ai xác minh danh tính của họ.",
-    "status_signed_mismatch": "Chữ ký hợp lệ nhưng thuộc về người khác, không phải người gửi",
-    "auto_import_signer_certs_desc": "Khi kiểm tra thư đã ký, lưu chứng chỉ của người gửi. Sau đó, bạn có thể gửi thư mã hóa cho họ.",
-    "export_passphrase_desc": "Chọn mật khẩu để bảo vệ tệp bạn lưu",
-    "export_storage_desc": "Nhập mật khẩu của khóa này để lưu khóa thành tệp"
   },
   "recover_deleted": {
     "load_failed": "Không thể tải thư đã xóa. Hãy thử lại."
