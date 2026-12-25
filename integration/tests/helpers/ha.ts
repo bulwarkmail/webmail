@@ -16,11 +16,12 @@
  *   IT_HA_IMAGE                image the lifecycle specs start (default bulwark-local:ha)
  */
 import { request as pwRequest, expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import JSZip from 'jszip';
 import { JMAP_URL } from './config';
 
@@ -72,6 +73,11 @@ export function uniq(prefix = 'ha'): string {
 /** Run a command on the rig's VM. Never echo secrets through this. */
 export function vm(command: string, timeoutMs = 180_000): string {
   return execFileSync('ssh', [HA.ssh, command], { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+/** The same without blocking, for work that goes on while the command runs. */
+export async function vmAsync(command: string, timeoutMs = 180_000): Promise<string> {
+  return (await promisify(execFile)('ssh', [HA.ssh, command], { encoding: 'utf8', timeout: timeoutMs })).stdout;
 }
 
 /** docker compose in the rig's folder, with the image under test. */
