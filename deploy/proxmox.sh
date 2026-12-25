@@ -3,7 +3,7 @@
 # image. Run it in the node's shell as root:
 #
 #   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)"
-#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname mail.example.com --jmap-url https://jmap.example.com --yes
+#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname webmail.example.com --jmap-url https://jmap.example.com --yes
 #
 # Asks for the VM id, storage and bridge (or takes them as flags), and
 # optionally the hostname, the JMAP server and an SSH key for cloud-init.
@@ -190,13 +190,13 @@ EOF
 	if [ "$yes" != 1 ]; then
 		say ""
 		say "Optional, for cloud-init. Left empty, the VM's console asks on the first start."
-		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like mail.example.com)" "")
+		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like webmail.example.com)" "")
 		[ -n "$jmap_url" ] || jmap_url=$(ask "Your mail server's JMAP URL (like https://mail.example.com)" "")
 		[ -n "$ssh_key" ] || ssh_key=$(ask "SSH public key file for the user admin" "")
 	fi
 	hostname=$(printf '%s' "$hostname" | tr '[:upper:]' '[:lower:]')
 	if [ -n "$hostname" ] && ! [[ "$hostname" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]]; then
-		die "\"$hostname\" is not a hostname like mail.example.com"
+		die "\"$hostname\" is not a hostname like webmail.example.com"
 	fi
 	if [ -n "$jmap_url" ]; then
 		case "$jmap_url" in http://* | https://*) ;; *) jmap_url="https://$jmap_url" ;; esac

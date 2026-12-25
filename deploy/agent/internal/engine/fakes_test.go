@@ -107,7 +107,11 @@ func (d *fakeDocker) start(c *fakeContainer) {
 	c.Running, c.Status = true, "running"
 	c.StartedAt = d.clock.Now()
 	if w := d.images[c.digest].write; w != "" {
-		d.volumes["bulwark-data"]["settings/user.json"] = w
+		if c.Name == layout.ContainerMailProxy {
+			d.volumes[layout.MailProxyVolume]["proxy.db"] = w
+		} else {
+			d.volumes["bulwark-data"]["settings/user.json"] = w
+		}
 	}
 }
 
@@ -320,6 +324,8 @@ type fakeVerifier struct {
 	bad     map[string]bool   // digest -> fails verification
 	prov    map[string]verify.Provenance
 	asked   map[string]verify.Identity // digest -> the signer asked for last
+	// versions are the version labels, by digest.
+	versions map[string]string
 }
 
 func (v *fakeVerifier) ResolveDigest(ctx context.Context, ref string) (string, error) {
@@ -336,6 +342,10 @@ func (v *fakeVerifier) ImageProvenance(ctx context.Context, repo, digest string,
 		return verify.Provenance{}, codes.Wrap(codes.AttestationFailed, errors.New("bad signer"))
 	}
 	return v.prov[digest], nil
+}
+
+func (v *fakeVerifier) ImageVersion(ctx context.Context, repo, digest string) (string, error) {
+	return v.versions[digest], nil
 }
 
 type fakeDisk struct{ free uint64 }

@@ -2,8 +2,8 @@
 # Bulwark Webmail installer.
 #
 #   curl -fsSL https://bulwarkmail.org/install.sh | sh
-#   curl -fsSL https://bulwarkmail.org/install.sh | sh -s -- --hostname mail.example.com --jmap-url https://jmap.example.com
-#   sh install.sh --hostname mail.example.com --jmap-url https://jmap.example.com
+#   curl -fsSL https://bulwarkmail.org/install.sh | sh -s -- --hostname webmail.example.com --jmap-url https://jmap.example.com
+#   sh install.sh --hostname webmail.example.com --jmap-url https://jmap.example.com
 #
 # Downloads the bulwark binary of the latest release (or BULWARK_VERSION),
 # checks it against the release's SHA256SUMS and, with the GitHub CLI

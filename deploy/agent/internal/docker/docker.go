@@ -47,15 +47,23 @@ type Mount struct {
 	ReadOnly bool
 }
 
-// RunSpec is a webmail container.
+// RunSpec is a container of the webmail, or of the mail proxy.
 type RunSpec struct {
 	Name     string
 	Image    string // repo@sha256:...
 	HostPort int    // published on 127.0.0.1
-	EnvFile  string
-	Env      []string
-	Mounts   []Mount
-	Labels   map[string]string
+	// ContainerPort is the port behind HostPort (0: the webmail's 3000), and
+	// HealthPath what its health check asks for ("": the webmail's).
+	ContainerPort int
+	HealthPath    string
+	// Network is a Docker network the container joins instead of the default
+	// one, under NetworkAlias when that is set. Run creates it.
+	Network      string
+	NetworkAlias string
+	EnvFile      string
+	Env          []string
+	Mounts       []Mount
+	Labels       map[string]string
 	// StopTimeout is how long `docker stop` waits before SIGKILL.
 	StopTimeout time.Duration
 }
@@ -143,20 +151,33 @@ const pidsLimit = 2048
 
 // RunArgs builds `docker run` arguments for spec.
 func RunArgs(spec RunSpec) []string {
+	port, health := spec.ContainerPort, spec.HealthPath
+	if port == 0 {
+		port = 3000
+	}
+	if health == "" {
+		health = "/api/health"
+	}
 	args := []string{"run", "--detach",
 		"--name", spec.Name,
 		"--restart", "unless-stopped",
-		"--publish", fmt.Sprintf("127.0.0.1:%d:3000", spec.HostPort),
+		"--publish", fmt.Sprintf("127.0.0.1:%d:%d", spec.HostPort, port),
 		"--security-opt", "no-new-privileges",
 		"--cap-drop", "ALL",
 		"--pids-limit", strconv.Itoa(pidsLimit),
 		"--log-opt", "max-size=10m", "--log-opt", "max-file=3",
 		// The same check as docker-compose.yml.
-		"--health-cmd", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health",
+		"--health-cmd", fmt.Sprintf("wget --no-verbose --tries=1 --spider http://127.0.0.1:%d%s", port, health),
 		"--health-interval", "30s",
 		"--health-timeout", "5s",
 		"--health-retries", "3",
 		"--health-start-period", "10s",
+	}
+	if spec.Network != "" {
+		args = append(args, "--network", spec.Network)
+		if spec.NetworkAlias != "" {
+			args = append(args, "--network-alias", spec.NetworkAlias)
+		}
 	}
 	if spec.StopTimeout > 0 {
 		args = append(args, "--stop-timeout", strconv.Itoa(int(spec.StopTimeout.Seconds())))
@@ -186,11 +207,25 @@ func RunArgs(spec RunSpec) []string {
 }
 
 func (c *CLI) Run(ctx context.Context, spec RunSpec) error {
+	if spec.Network != "" {
+		if err := c.ensureNetwork(ctx, spec.Network); err != nil {
+			return codes.Wrap(codes.StartFailed, err)
+		}
+	}
 	_, err := c.run(ctx, nil, nil, RunArgs(spec)...)
 	if err != nil {
 		return codes.Wrap(codes.StartFailed, err)
 	}
 	return nil
+}
+
+// ensureNetwork creates a Docker network that isn't there yet.
+func (c *CLI) ensureNetwork(ctx context.Context, name string) error {
+	if _, err := c.run(ctx, nil, nil, "network", "inspect", "--format", "{{.Name}}", name); err == nil {
+		return nil
+	}
+	_, err := c.run(ctx, nil, nil, "network", "create", "--label", LabelManaged+"=1", name)
+	return err
 }
 
 // CreateArgs builds `docker create` arguments for a container that only

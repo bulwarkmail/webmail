@@ -62,6 +62,7 @@ type Result struct {
 	Proxy     string   `json:"proxy"`
 	Hostname  string   `json:"hostname,omitempty"`
 	Adopted   string   `json:"adopted,omitempty"`
+	MailProxy string   `json:"mailProxy,omitempty"`
 	Notes     []string `json:"notes,omitempty"`
 }
 
@@ -123,8 +124,10 @@ type run struct {
 
 	// envChanged: webmail.env of an existing install changed. newContainer:
 	// this run started a webmail container, which read the current file.
-	envChanged   bool
-	newContainer bool
+	envChanged bool
+	// mailProxyAdded: an existing install got the mail proxy.
+	mailProxyAdded bool
+	newContainer   bool
 	// snap holds the files a proxy mode switch rewrites, to put back when
 	// the switch fails.
 	snap           []snapFile
@@ -154,6 +157,9 @@ func Main(env Env, args []string) int {
 	}
 	fmt.Fprintln(env.Stdout)
 	fmt.Fprintf(env.Stdout, "Bulwark Webmail %s runs at %s\n", res.Version, res.URL)
+	if res.MailProxy != "" {
+		fmt.Fprintf(env.Stdout, "Mail proxy %s runs next to it\n", res.MailProxy)
+	}
 	if res.SetupLink != "" {
 		fmt.Fprintf(env.Stdout, "\nFinish the setup in your browser (the link works for one hour):\n\n  %s\n\n", res.SetupLink)
 		fmt.Fprintln(env.Stdout, "Later: `sudo bulwark restart` issues a new link, `sudo bulwark setup` prints it.")
@@ -277,6 +283,8 @@ func (r *run) run(ctx context.Context) (*Result, error) {
 		r.startCaddy,
 		r.firewall,
 		r.installUnits,
+		r.writeMailProxy,
+		r.firstMailProxy,
 		r.firstWebmail,
 		r.startAgent,
 		r.upgradeWebmail,
@@ -519,6 +527,7 @@ func (r *run) resolveAnswers() error {
 	} else {
 		need.JMAPURL = true
 	}
+	prev.MailProxy = r.prevInstall != nil && r.prevInstall.MailProxy
 	var ask Asker
 	if a := openAsker(r.env.Stdin, r.o.w); a != nil && !r.noAsk {
 		ask = a
@@ -550,6 +559,9 @@ func (r *run) preflight(ctx context.Context) error {
 	ports := []int{layout.ProxyCheckPort, layout.PortA, layout.PortB}
 	if !local {
 		ports = append([]int{80, 443}, ports...)
+	}
+	if r.answers.MailProxy {
+		ports = append(ports, layout.PortMailProxy)
 	}
 	if c := PortConflicts(ls, ports, allowed); len(c) > 0 {
 		problems = append(problems, PortError(c, local))
@@ -590,9 +602,9 @@ func (r *run) preflight(ctx context.Context) error {
 		r.o.ok("preflight checks passed")
 		return nil
 	}
-	how := "Nothing was changed. Fix this and run setup again."
+	how := "Apart from the `bulwark` command, nothing was changed. Fix this and run `sudo bulwark setup` again."
 	if len(problems) > 1 {
-		how = "Nothing was changed. Fix these problems and run setup again."
+		how = "Apart from the `bulwark` command, nothing was changed. Fix these problems and run `sudo bulwark setup` again."
 	}
 	return &StepError{Step: "preflight", Err: errors.Join(problems...), How: how}
 }
@@ -674,7 +686,7 @@ func (r *run) confirmAdoption() error {
 		return err
 	}
 	if !ok {
-		return fail("existing install", errors.New("not taken over"), "Nothing was changed.")
+		return fail("existing install", errors.New("not taken over"), "Apart from the `bulwark` command, nothing was changed.")
 	}
 	return nil
 }
@@ -731,6 +743,11 @@ func (r *run) writeLayout(ctx context.Context) error {
 	default:
 		in = &layout.Install{Schema: 1, Hostname: r.answers.Hostname, Proxy: r.proxyMode(),
 			DataLayout: layout.LayoutSingle, EnvFile: "/etc/bulwark/webmail.env"}
+	}
+	if r.answers.MailProxy && !in.MailProxy {
+		in.MailProxy = true
+		// A running webmail needs a new container to reach the proxy.
+		r.mailProxyAdded = r.prevInstall != nil
 	}
 	if err := in.Validate(); err != nil {
 		return fail("write install.json", err, rerun)
@@ -1226,7 +1243,7 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		// The download happens while the old container still serves; the
 		// engine verifies the image before it runs it.
 		if _, err := r.sys.Run(ctx, "docker", "pull", "--quiet", target.Tag); err != nil {
-			return fail("download the webmail", err, "Nothing was changed; "+r.adopt.Container+" still runs. "+rerun)
+			return fail("download the webmail", err, r.adopt.Container+" still runs as before. "+rerun)
 		}
 		if err := r.stopAdopted(ctx, eng, rl); err != nil {
 			return err
@@ -1270,7 +1287,7 @@ func (r *run) stopAdopted(ctx context.Context, eng *engine.Engine, rl *runlog.Lo
 	if eng.Backups != nil {
 		id := runlog.NewID(time.Now(), "adopt")
 		if _, err := eng.Backups.Create(ctx, id, a.ImageID, r.adoptedVersion(ctx), "", r.in, time.Now(), rl.Printf); err != nil {
-			return fail("back up the existing install", err, "Nothing was changed; "+a.Container+" still runs. "+rerun)
+			return fail("back up the existing install", err, a.Container+" still runs as before. "+rerun)
 		}
 		r.o.ok("backed up %s's data (backup %s)", a.Container, id)
 	}
@@ -1379,7 +1396,7 @@ func (r *run) upgradeWebmail(ctx context.Context) error {
 // new container next to the old one and switches over, so no request is
 // dropped.
 func (r *run) restartWebmail(ctx context.Context) error {
-	if !r.envChanged || r.newContainer {
+	if !(r.envChanged || r.mailProxyAdded) || r.newContainer {
 		return nil
 	}
 	if fresh, err := state.Open(r.p.StateFile()); err != nil || fresh.Get().Current == nil {
@@ -1471,6 +1488,9 @@ func (r *run) result(ctx context.Context) (*Result, error) {
 		}
 	}
 	res.AdminURL = res.URL + "/admin"
+	if mp := r.st.Get().MailProxy; r.in.MailProxy && mp != nil && mp.Current != nil {
+		res.MailProxy = mp.Current.Version
+	}
 	if r.adopt != nil {
 		res.Adopted = r.adopt.Container
 		for _, w := range r.watchtower {

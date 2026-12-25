@@ -14,6 +14,7 @@ import (
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/engine"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 )
 
@@ -132,10 +133,29 @@ func (a *Agent) handle(ctx context.Context, req api.Request, started func(string
 		if a.State.Get().Current == nil && req.Version == "" {
 			return nil, codes.Wrap(codes.NotInstalled, errors.New("nothing is installed yet; the agent installs the newest release after its first check"))
 		}
-		return a.runJob(ctx, &job{action: "update", pick: a.UpdateNowPick(req.Version, req.Force)}, started)
+		out, err := a.runJob(ctx, &job{action: "update", pick: a.UpdateNowPick(req.Version, req.Force)}, started)
+		if req.Version != "" || (err != nil && codes.Of(err) != codes.NoUpdate) {
+			return out, err
+		}
+		// The mail proxy too, with or without a newer webmail.
+		img := a.mailProxyUpdate()
+		if img == nil {
+			return out, err
+		}
+		proxy, proxyErr := a.runJob(ctx, &job{action: engine.RunProxyUpdate, proxy: img}, started)
+		if err != nil || proxyErr != nil {
+			return proxy, proxyErr
+		}
+		return out, nil
 	case api.CmdRollback:
+		if req.MailProxy {
+			return a.runJob(ctx, &job{action: engine.RunProxyRollback}, started)
+		}
 		return a.runJob(ctx, &job{action: "rollback", restoreData: req.RestoreData}, started)
 	case api.CmdRestart:
+		if req.MailProxy {
+			return a.runJob(ctx, &job{action: engine.RunProxyRestart}, started)
+		}
 		return a.runJob(ctx, &job{action: "restart"}, started)
 	case api.CmdReboot:
 		return a.runJob(ctx, &job{action: "reboot"}, started)

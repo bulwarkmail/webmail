@@ -23,6 +23,7 @@ func (u UsageError) Error() string { return u.Msg }
 type Options struct {
 	Hostname     string
 	JMAPURL      string
+	MailServer   string
 	NoCaddy      bool
 	Caddy        bool
 	Yes          bool
@@ -47,11 +48,14 @@ type Options struct {
 const SetupUsage = `Usage: bulwark setup [flags]
 
 Installs Bulwark Webmail on this machine, or repairs and upgrades an
-install. Asks for the hostname and the JMAP server; the flags answer for
+install. Asks for the hostname and the mail server; the flags answer for
 unattended runs.
 
-  --hostname NAME     the name the webmail is served on (mail.example.com)
-  --jmap-url URL      your mail server's JMAP URL (https://mail.example.com)
+  --hostname NAME     the name the webmail is served on (webmail.example.com)
+  --mail-server KIND  stalwart (default), or other: a server that speaks
+                      IMAP. Setup then installs the mail proxy next to the
+                      webmail; its settings follow in the browser
+  --jmap-url URL      Stalwart's JMAP URL (https://mail.example.com)
   --no-caddy          this machine is behind your own proxy: the webmail
                       answers on http://127.0.0.1:3000, no certificates,
                       no public ports
@@ -69,7 +73,8 @@ unattended runs.
 
 const UninstallUsage = `Usage: bulwark uninstall [--purge-data] [--yes] [--json]
 
-Removes the agent, its units, the webmail containers, the Caddy
+Removes the agent, its units, the containers of the webmail and the mail
+proxy, the Caddy
 configuration and the firewall rules setup added. Docker, Caddy and the
 data volumes stay. --purge-data removes the data volumes, the backups and
 /etc/bulwark too.
@@ -80,7 +85,7 @@ func ParseSetup(args []string) (Options, error) {
 	o := Options{Set: map[string]bool{}}
 	withValue := map[string]*string{
 		"--hostname": &o.Hostname, "--jmap-url": &o.JMAPURL, "--email": &o.Email,
-		"--channel": &o.Channel, "--version": &o.Version,
+		"--channel": &o.Channel, "--version": &o.Version, "--mail-server": &o.MailServer,
 	}
 	bools := map[string]*bool{
 		"--no-caddy": &o.NoCaddy, "--caddy": &o.Caddy, "--yes": &o.Yes, "-y": &o.Yes, "--skip-dns-check": &o.SkipDNS,
@@ -116,6 +121,14 @@ func ParseSetup(args []string) (Options, error) {
 	}
 	if o.Caddy && o.NoCaddy {
 		return o, UsageError{"--caddy and --no-caddy exclude each other"}
+	}
+	if o.Set["--mail-server"] {
+		if err := CheckMailServer(o.MailServer); err != nil {
+			return o, UsageError{"--mail-server " + err.Error()}
+		}
+		if o.MailServer == MailServerOther && o.Set["--jmap-url"] {
+			return o, UsageError{"--jmap-url is for Stalwart; with --mail-server other the settings follow in the browser"}
+		}
 	}
 	if o.Set["--hostname"] {
 		o.Hostname = strings.TrimSuffix(strings.ToLower(o.Hostname), ".")
@@ -174,17 +187,49 @@ func ParseUninstall(args []string) (UninstallOptions, error) {
 	return o, nil
 }
 
+// Kinds of mail server.
+const (
+	MailServerStalwart = "stalwart"
+	MailServerOther    = "other"
+)
+
+// CheckMailServer explains what a kind of mail server can be.
+func CheckMailServer(s string) error {
+	if s != MailServerStalwart && s != MailServerOther {
+		return fmt.Errorf("is stalwart or other, not %q", s)
+	}
+	return nil
+}
+
+// AskMailServer asks which mail server there is.
+func AskMailServer(ask Asker) (string, error) {
+	for tries := 0; tries < 5; tries++ {
+		v, err := ask.Ask("Which mail server do you have? 1: Stalwart, 2: another one with IMAP (Dovecot, mailcow, a hosting provider)", "1")
+		if err != nil {
+			return "", err
+		}
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "1", MailServerStalwart:
+			return MailServerStalwart, nil
+		case "2", MailServerOther:
+			return MailServerOther, nil
+		}
+		fmt.Fprintln(askOut(ask), "Answer 1 or 2.")
+	}
+	return "", UsageError{"no valid answer; pass --mail-server instead"}
+}
+
 // CheckHostname explains what is wrong with a hostname.
 func CheckHostname(h string) error {
 	switch {
 	case h == "":
 		return errors.New("the hostname is empty")
 	case strings.Contains(h, "://") || strings.Contains(h, "/"):
-		return fmt.Errorf("%q is a URL; give the hostname alone, like mail.example.com", h)
+		return fmt.Errorf("%q is a URL; give the hostname alone, like webmail.example.com", h)
 	case !layout.ValidHostname(h):
-		return fmt.Errorf("%q is not a hostname like mail.example.com", h)
+		return fmt.Errorf("%q is not a hostname like webmail.example.com", h)
 	case !strings.Contains(h, "."):
-		return fmt.Errorf("%q needs a domain, like mail.example.com", h)
+		return fmt.Errorf("%q needs a domain, like webmail.example.com", h)
 	}
 	return nil
 }
@@ -241,6 +286,8 @@ type Answers struct {
 	Hostname string
 	JMAPURL  string
 	NoCaddy  bool
+	// MailProxy: the mail server speaks IMAP.
+	MailProxy bool
 }
 
 // Need says which answers setup still needs: hostname unless the proxy
@@ -254,7 +301,7 @@ type Need struct {
 // previous run's answers (or what an adopted install brings). With no
 // asker and something missing it fails and names the flags to pass.
 func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
-	a := Answers{Hostname: prev.Hostname, JMAPURL: prev.JMAPURL, NoCaddy: prev.NoCaddy}
+	a := Answers{Hostname: prev.Hostname, JMAPURL: prev.JMAPURL, NoCaddy: prev.NoCaddy, MailProxy: prev.MailProxy}
 	if o.Set["--no-caddy"] {
 		a.NoCaddy = true
 	}
@@ -267,6 +314,21 @@ func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
 	if o.Set["--jmap-url"] {
 		a.JMAPURL = o.JMAPURL
 	}
+	switch {
+	case o.Set["--mail-server"] && o.MailServer == MailServerOther:
+		a.MailProxy = true
+	case o.Set["--mail-server"] && a.MailProxy:
+		return a, UsageError{"this install has the mail proxy. To use Stalwart instead, enter its address in the admin dashboard; the proxy can stay"}
+	case !o.Set["--mail-server"] && need.JMAPURL && a.JMAPURL == "" && !a.MailProxy && ask != nil:
+		kind, err := AskMailServer(ask)
+		if err != nil {
+			return a, err
+		}
+		a.MailProxy = kind == MailServerOther
+	}
+	if a.MailProxy {
+		need.JMAPURL = false
+	}
 	var missing []string
 	if need.Hostname && a.Hostname == "" && !a.NoCaddy {
 		missing = append(missing, "--hostname")
@@ -278,8 +340,12 @@ func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
 		return a, nil
 	}
 	if ask == nil {
-		return a, UsageError{fmt.Sprintf("no terminal to ask on; pass %s (missing: %s)",
-			strings.Join(needFlags(need, a.NoCaddy), " and "), strings.Join(missing, ", "))}
+		hint := ""
+		if need.JMAPURL {
+			hint = "; for a mail server with IMAP pass --mail-server other instead of --jmap-url"
+		}
+		return a, UsageError{fmt.Sprintf("no terminal to ask on; pass %s (missing: %s)%s",
+			strings.Join(needFlags(need, a.NoCaddy), " and "), strings.Join(missing, ", "), hint)}
 	}
 	for _, m := range missing {
 		for tries := 0; ; tries++ {
@@ -288,7 +354,7 @@ func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
 			}
 			switch m {
 			case "--hostname":
-				v, err := ask.Ask("Hostname for the webmail (like mail.example.com)", "")
+				v, err := ask.Ask("Hostname for the webmail (like webmail.example.com)", "")
 				if err != nil {
 					return a, err
 				}

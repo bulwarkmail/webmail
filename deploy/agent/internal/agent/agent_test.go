@@ -544,3 +544,35 @@ type fakeVS struct{ r *versionsrv.Response }
 func (f fakeVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
 	return f.r, nil
 }
+
+func TestMailProxyUpdatesInTheWindow(t *testing.T) {
+	a, c := newAgent(t)
+	a.Install = &layout.Install{MailProxy: true}
+	a.Engine.ProxyProbe = func(context.Context) bool { return true }
+	a.State.Update(func(s *state.State) {
+		s.MailProxy = &state.MailProxy{Current: &state.Image{Version: "1.2.0", Digest: "sha256:aa"}}
+	})
+	a.proxyNewest = state.Image{Version: "1.2.1", Digest: "sha256:bb"}
+	a.planMailProxy()
+	if j := a.drain(); j != nil {
+		t.Fatalf("%s started at noon, outside the window", j.action)
+	}
+	c.t = time.Date(2026, 12, 22, 3, 30, 0, 0, time.UTC)
+	a.settings.Channel = settings.ChannelOff
+	a.planMailProxy()
+	if j := a.drain(); j != nil {
+		t.Fatalf("%s started with updates off", j.action)
+	}
+	a.settings.Channel = settings.ChannelStable
+	a.planMailProxy()
+	if j := a.drain(); j == nil || j.action != engine.RunProxyUpdate || j.proxy.Version != "1.2.1" {
+		t.Fatalf("no update in the window: %+v", j)
+	}
+	if s := a.Status().MailProxy; s == nil || s.Version != "1.2.0" || s.Available != "1.2.1" || !s.Healthy {
+		t.Fatalf("status %+v", s)
+	}
+	a.Install.MailProxy = false
+	if s := a.Status().MailProxy; s != nil {
+		t.Fatalf("status names a mail proxy that isn't there: %+v", s)
+	}
+}
