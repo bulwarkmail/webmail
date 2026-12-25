@@ -1,4 +1,4 @@
-import { matchingParticipant, normalizeEmailAddress, normalizedParticipantEmail } from './calendar-address';
+import { eventOrganizer, matchingParticipant, normalizeEmailAddress, normalizedParticipantEmail } from './calendar-address';
 import type { Email, Attachment, CalendarEvent, CalendarParticipant, EmailBodyPart } from '@/lib/jmap/types';
 import { authenticationResultsUsable, hasAlignedAuthenticationPass, isImportedMessage } from '@/lib/email-headers';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
@@ -49,6 +49,9 @@ const KNOWN_METHODS = new Set<InvitationMethod>([
   'counter',
   'declinecounter',
 ]);
+
+/** The methods an organizer sends (RFC 5546). */
+const ORGANIZER_METHODS = new Set<InvitationMethod>(['publish', 'request', 'add', 'cancel', 'declinecounter']);
 
 function parseContentType(value?: string | null): { mimeType: string; params: Record<string, string> } {
   if (!value) {
@@ -142,28 +145,6 @@ function getParticipantSignalScore(participant: CalendarParticipant): number {
   return score;
 }
 
-function getOrganizerEmail(event: Partial<CalendarEvent>): string | null {
-  if (event.participants) {
-    for (const participant of Object.values(event.participants)) {
-      if (isOrganizerParticipant(participant)) {
-        return normalizedParticipantEmail(participant);
-      }
-    }
-  }
-
-  // Stalwart uses organizerCalendarAddress instead of roles.owner/chair
-  if (event.organizerCalendarAddress) {
-    return normalizeEmailAddress(event.organizerCalendarAddress);
-  }
-
-  return null;
-}
-
-/** The organizer of a stored event: its ORGANIZER address first, as the server keeps it. */
-function storedEventOrganizer(event: Partial<CalendarEvent>): string | null {
-  return normalizeEmailAddress(event.organizerCalendarAddress) ?? getOrganizerEmail(event);
-}
-
 /**
  * Whether the message's From address is the organizer of every one of
  * `events`, the stored copies a cancellation would remove. Only the
@@ -176,13 +157,13 @@ export function isFromOrganizerOf(
   email: Pick<Email, 'from'> | undefined,
 ): boolean {
   const sender = getPrimaryAddressEmail(email?.from);
-  return !!sender && events.length > 0 && events.every((event) => storedEventOrganizer(event) === sender);
+  return !!sender && events.length > 0 && events.every((event) => eventOrganizer(event).email === sender);
 }
 
 /** The organizer of the first of `events` that names one, for the notice that names both addresses. */
 export function storedOrganizerEmail(events: readonly Partial<CalendarEvent>[]): string | null {
   for (const event of events) {
-    const organizer = storedEventOrganizer(event);
+    const organizer = eventOrganizer(event).email;
     if (organizer) return organizer;
   }
   return null;
@@ -276,45 +257,31 @@ export function getInvitationActorSummary(
   }
 
   const participants = Object.values(event.participants);
-  let organizer = participants.find((participant) => isOrganizerParticipant(participant)) ?? null;
-
-  // Stalwart uses organizerCalendarAddress instead of roles.owner/chair
-  if (!organizer && event.organizerCalendarAddress) {
-    organizer = participants.find(
-      (p) => p.calendarAddress === event.organizerCalendarAddress
-    ) ?? null;
-  }
-
-  const attendees = participants.filter((participant) => participant !== organizer && !isOrganizerParticipant(participant));
+  const { email: organizerEmail, participant: organizer } = eventOrganizer(event);
+  // Next to a named organizer, a chair is one of the attendees.
+  const isAttendee = event.organizerCalendarAddress
+    ? (participant: CalendarParticipant) => !participant.roles?.owner
+    : (participant: CalendarParticipant) => !isOrganizerParticipant(participant);
+  const attendees = participants.filter((participant) => participant !== organizer && isAttendee(participant));
   const respondingAttendee = [...attendees].sort((left, right) => (
     getParticipantSignalScore(right) - getParticipantSignalScore(left)
   ))[0] ?? null;
 
-  const sourceParticipant = (() => {
-    switch (method) {
-      case 'reply':
-      case 'counter':
-      case 'refresh':
-        return respondingAttendee;
-      case 'declinecounter':
-      case 'request':
-      case 'publish':
-      case 'add':
-      case 'cancel':
-        return organizer ?? respondingAttendee;
-      default:
-        return respondingAttendee ?? organizer;
-    }
-  })();
+  const sourceParticipant = ORGANIZER_METHODS.has(method)
+    ? organizer ?? (organizerEmail ? null : respondingAttendee)
+    : method === 'unknown' ? respondingAttendee ?? organizer : respondingAttendee;
 
   if (!sourceParticipant) {
-    return null;
+    // The organizer needn't be among the participants.
+    return organizerEmail && ORGANIZER_METHODS.has(method)
+      ? { name: null, email: organizerEmail, role: 'organizer', participationStatus: null, participationComment: null }
+      : null;
   }
 
   return {
     name: getParticipantName(sourceParticipant),
     email: normalizedParticipantEmail(sourceParticipant),
-    role: isOrganizerParticipant(sourceParticipant) ? 'organizer' : 'attendee',
+    role: sourceParticipant === organizer ? 'organizer' : 'attendee',
     participationStatus: sourceParticipant.participationStatus ?? null,
     participationComment: sourceParticipant.participationComment ?? null,
   };
@@ -436,7 +403,7 @@ export function getInvitationTrustAssessment(
   ownAddresses: string[] = [],
   internalMailDomains: readonly string[] = []
 ): InvitationTrustAssessment {
-  const organizerEmail = getOrganizerEmail(event);
+  const organizerEmail = eventOrganizer(event).email;
   const senderEmail = getPrimaryAddressEmail(email?.from) || getPrimaryAddressEmail(email?.replyTo);
   // A reply, counter or refresh is sent by the attendee who answers; the
   // organizer is usually the user reading it.

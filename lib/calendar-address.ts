@@ -45,6 +45,19 @@ export function matchingParticipant(event: Partial<CalendarEvent>, emails: strin
   return best ? { id: best.id, participant: best.participant } : null;
 }
 
+/**
+ * Who organizes the event: its ORGANIZER address, and that person among the
+ * participants. An event without the address goes by the roles, the owner
+ * before a chair: whoever leads a meeting needn't be its organizer.
+ */
+export function eventOrganizer(event: Partial<CalendarEvent>): { email: string | null; participant: CalendarParticipant | null } {
+  const participants = Object.values(event.participants ?? {});
+  const address = normalizeEmailAddress(event.organizerCalendarAddress);
+  if (address) return { email: address, participant: participants.find((p) => participantMatchesEmail(p, [address])) ?? null };
+  const participant = participants.find((p) => p.roles?.owner) ?? participants.find((p) => p.roles?.chair) ?? null;
+  return { email: participant && normalizedParticipantEmail(participant), participant };
+}
+
 export function normalizeEmailAddress(value?: string | null): string | null {
   if (!value) return null;
 

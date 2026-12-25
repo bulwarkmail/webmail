@@ -5,7 +5,7 @@ import { dateFormatter } from '@/lib/format-date-range';
 import { getTimeZoneOffsetMs, isValidTimeZone, parseLocalDateTime } from '@/lib/timezone';
 import { parseDurationParts } from './calendar-duration';
 import { eventStartInstant, formatLocalDateTime, shiftWallClock } from './calendar-event-time';
-import { normalizeEmailAddress, normalizedParticipantEmail } from './calendar-address';
+import { eventOrganizer } from './calendar-address';
 
 export interface EventSummary {
   title: string;
@@ -32,36 +32,10 @@ export function formatEventSummary(event: Partial<CalendarEvent>): EventSummary 
     }
   }
 
-  let organizer: string | null = null;
-  let organizerEmail: string | null = null;
-  let attendeeCount = 0;
-
-  if (normalizedEvent.participants) {
-    for (const p of Object.values(normalizedEvent.participants)) {
-      if (p.roles?.owner || p.roles?.chair) {
-        organizer = p.name || normalizedParticipantEmail(p) || null;
-        organizerEmail = normalizedParticipantEmail(p);
-      }
-      if (p.roles?.attendee || p.roles?.required) {
-        attendeeCount++;
-      }
-    }
-  }
-
-  // Stalwart provides organizerCalendarAddress instead of roles.owner/chair
-  if (!organizerEmail && normalizedEvent.organizerCalendarAddress) {
-    organizerEmail = normalizeEmailAddress(normalizedEvent.organizerCalendarAddress);
-    if (!organizer && normalizedEvent.participants) {
-      // Find the participant matching the organizer address for their name
-      for (const p of Object.values(normalizedEvent.participants)) {
-        if (p.calendarAddress === normalizedEvent.organizerCalendarAddress) {
-          organizer = p.name || organizerEmail;
-          break;
-        }
-      }
-    }
-    if (!organizer) organizer = organizerEmail;
-  }
+  const { email: organizerEmail, participant } = eventOrganizer(normalizedEvent);
+  const organizer = participant?.name || organizerEmail;
+  const attendeeCount = Object.values(normalizedEvent.participants ?? {})
+    .filter((p) => p.roles?.attendee || p.roles?.required).length;
 
   const isAllDay = normalizedEvent.showWithoutTime ?? false;
   const { start, end, isFloating } = resolveSummaryTimes(normalizedEvent, isAllDay);

@@ -328,6 +328,43 @@ describe('getInvitationActorSummary', () => {
   });
 });
 
+describe('a meeting chaired by somebody other than its organizer', () => {
+  const chaired: Partial<CalendarEvent> = {
+    organizerCalendarAddress: 'mailto:alice@example.com',
+    participants: {
+      bob: makeParticipant({ roles: { attendee: true, chair: true }, email: 'bob@example.net', name: 'Bob', participationStatus: 'accepted' }),
+      alice: makeParticipant({ roles: { attendee: true }, email: undefined, calendarAddress: 'MAILTO:Alice@example.com', name: 'Alice' }),
+    },
+  };
+  const passed = (address: string) => makeEmail({
+    from: [{ email: address }],
+    authenticationResults: { dmarc: { result: 'pass', domain: address.split('@')[1] } },
+  });
+
+  it('names the ORGANIZER as the organizer', () => {
+    expect(formatEventSummary(chaired)).toMatchObject({ organizer: 'Alice', organizerEmail: 'alice@example.com' });
+    expect(getInvitationActorSummary(chaired, 'request')).toMatchObject({ role: 'organizer', name: 'Alice', email: 'alice@example.com' });
+  });
+
+  it('compares the sender with the ORGANIZER, not with the chair', () => {
+    expect(getInvitationTrustAssessment(chaired, passed('alice@example.com'), 'request').level).toBe('trusted');
+    expect(getInvitationTrustAssessment(chaired, passed('bob@example.net'), 'request')).toMatchObject({
+      level: 'caution', reason: 'sender_mismatch', organizerEmail: 'alice@example.com',
+    });
+  });
+
+  it('takes the chair for the one who answers in a reply', () => {
+    const reply = { ...chaired, participants: { bob: chaired.participants!.bob } };
+    expect(getInvitationActorSummary(reply, 'reply')).toMatchObject({ role: 'attendee', name: 'Bob', participationStatus: 'accepted' });
+  });
+
+  it('names an ORGANIZER who is not on the list of attendees', () => {
+    const event = { ...chaired, participants: { bob: chaired.participants!.bob } };
+    expect(formatEventSummary(event)).toMatchObject({ organizer: 'alice@example.com', organizerEmail: 'alice@example.com' });
+    expect(getInvitationActorSummary(event, 'request')).toMatchObject({ role: 'organizer', email: 'alice@example.com' });
+  });
+});
+
 describe('formatEventSummary', () => {
   it('extracts location from event', () => {
     const summary = formatEventSummary({
