@@ -28,6 +28,9 @@ const dir = await vi.hoisted(async () => {
   return made;
 });
 
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://extensions.test'; });
+
 let admin = true;
 vi.mock('@/lib/admin/session', async () => {
   const { NextResponse } = await import('next/server');
