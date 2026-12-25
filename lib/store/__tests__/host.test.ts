@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SCOPE } from '../area';
 import { mailArea } from '../mail';
 import type { StorageAdapter } from '../storage';
@@ -170,6 +170,28 @@ describe('removing an account', () => {
     events.length = 0;
     await running.removeAccount('a', '/a1.db');
     expect(events).toContainEqual({ event: { type: 'removed', account: 'a' }, file: 0 });
+  });
+});
+
+describe('an account closed while its sync waits', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const answering = (status: number, headers: Record<string, string> = {}) => {
+    const asked = vi.fn(async () => new Response('{}', { status, headers }));
+    vi.stubGlobal('fetch', asked);
+    return asked;
+  };
+
+  it('is removed at once after the server asked for an hour of quiet', async () => {
+    const asked = answering(503, { 'Retry-After': '3600' });
+    const storage = new FakeStorage();
+    const running = host(storage);
+    await running.openAccount({ ...params('/a1.db'), auth: 'Basic x' });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await running.removeAccount('a', '/a1.db')).toBe(true);
+    expect(storage.files()).toEqual([]);
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 });
 

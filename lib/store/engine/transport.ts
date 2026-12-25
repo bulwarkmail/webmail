@@ -69,6 +69,8 @@ export interface FetchTransportOptions {
 const REQUEST_TIMEOUT_MS = 120_000;
 /** A download may take as long as it takes, as long as bytes keep coming. */
 const DOWNLOAD_IDLE_MS = 60_000;
+/** The longest a busy server is left alone, whatever it asks for. */
+const RETRY_AFTER_MAX_MS = 5 * 60_000;
 
 function fillTemplate(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? encodeURIComponent(values[key]) : whole));
@@ -143,7 +145,7 @@ export class FetchTransport implements JmapTransport {
     }
     if (response.status === 429 || response.status === 503) {
       const seconds = Number(response.headers.get('Retry-After'));
-      throw new TransportError('rate', `Server busy (${response.status})`, response.status, undefined, Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined);
+      throw new TransportError('rate', `Server busy (${response.status})`, response.status, undefined, Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, RETRY_AFTER_MAX_MS) : undefined);
     }
     return response;
   }
