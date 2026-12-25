@@ -24,6 +24,7 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 // The desktop app's side of "Sign in with your browser", on an instance. The app's own
 // page posts the code its loopback listener received, with the PKCE verifier behind the
@@ -35,13 +36,11 @@ import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 // may use a server of the user's own. A refused server gets nothing written, and a token
 // minted for it is revoked.
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
 function answer(error: string, status: number, extra: Record<string, unknown> = {}) {
-  return NextResponse.json({ error, ...extra }, { status, headers: NO_STORE });
+  return NextResponse.json({ error, ...extra }, { status });
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   if (IS_DESKTOP_BUILD) return answer('Not found', 404);
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
@@ -95,10 +94,7 @@ export async function POST(request: NextRequest) {
 
     if (parked.flow === 'desktop-password') {
       // Down the app's normal login path, from the page, like a typed password.
-      return NextResponse.json(
-        { flow: 'password', server_url: parked.server_url, username: parked.username, password: parked.password },
-        { headers: NO_STORE },
-      );
+      return NextResponse.json({ flow: 'password', server_url: parked.server_url, username: parked.username, password: parked.password });
     }
 
     const cookieStore = await cookies();
@@ -136,24 +132,21 @@ export async function POST(request: NextRequest) {
     else cookieStore.delete(serverCookie);
     storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id], remember);
 
-    return NextResponse.json(
-      {
-        flow: 'tokens',
-        server_url: parked.server_url,
-        ...(parked.password_login && parked.username ? { password_login: true, username: parked.username } : {}),
-        access_token: parked.access_token,
-        expires_in: parked.expires_in,
-        signed_in_at: parked.signed_in_at,
-        remember,
-      },
-      { headers: NO_STORE },
-    );
+    return NextResponse.json({
+      flow: 'tokens',
+      server_url: parked.server_url,
+      ...(parked.password_login && parked.username ? { password_login: true, username: parked.username } : {}),
+      access_token: parked.access_token,
+      expires_in: parked.expires_in,
+      signed_in_at: parked.signed_in_at,
+      remember,
+    });
   } catch (error) {
     if (isStoreUnavailable(error)) {
       if (refund) await refund();
-      return storeUnavailableResponse(NO_STORE);
+      return storeUnavailableResponse();
     }
     logger.error('Desktop hand-off redeem error', { error: loggableError(error) });
     return answer('Internal server error', 500);
   }
-}
+});

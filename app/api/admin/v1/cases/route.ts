@@ -7,9 +7,9 @@ import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response'
 import { createCase, updateCase, visibleCase, type DiscoveryCase } from '@/lib/admin/discovery-case';
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
+import { noStore } from '@/lib/api/no-store';
 
-const headers = { 'Cache-Control': 'no-store' };
-const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
+const failure = (error: string, status: number) => NextResponse.json({ error }, { status });
 const absent = () => failure('Case not found', 404);
 const conflict = () => failure('Case changed. Reload before continuing.', 409);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -20,7 +20,7 @@ async function handle(request: Request, write: boolean) {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
     if (process.env.ADMIN_DISCOVERY_CASES !== 'true') {
-      return write ? absent() : NextResponse.json({ enabled: false }, { headers });
+      return write ? absent() : NextResponse.json({ enabled: false });
     }
     const identity = auth.payload.caseIdentity;
     if (!identity || auth.payload.slot === undefined || auth.payload.delegation) {
@@ -56,14 +56,14 @@ async function handle(request: Request, write: boolean) {
         rows.push({ id: caseId, title, closed });
       }
       await auditLog('case.list', { count: rows.length }, ip, undefined, { requirePersistence: true });
-      return NextResponse.json({ enabled: true, capabilities, readOnly: isConfigReadOnly(), rows, next, identity }, { headers });
+      return NextResponse.json({ enabled: true, capabilities, readOnly: isConfigReadOnly(), rows, next, identity });
     }
     if (id !== null && !uuid.test(id)) return absent();
     const current = id === null ? null : await read(prefix + id + '.json');
     if (id !== null && !current) return absent();
     if (!write) {
       await auditLog('case.view', { caseId: id }, ip, undefined, { requirePersistence: true });
-      return NextResponse.json({ ...current, capabilities }, { headers });
+      return NextResponse.json({ ...current, capabilities });
     }
     assertWritable('save case metadata');
     const input = await readJsonBody(request);
@@ -80,11 +80,11 @@ async function handle(request: Request, write: boolean) {
     const written = await docs.put(prefix + item.id + '.json', JSON.stringify(item), { ifVersion: current?.version ?? null });
     if (!written.ok) return conflict();
     await auditLog('case.change', { caseId: item.id, operation: input.action }, ip);
-    return NextResponse.json({ item, version: written.version, capabilities }, { headers, status: current ? 200 : 201 });
+    return NextResponse.json({ item, version: written.version, capabilities }, { status: current ? 200 : 201 });
   } catch (error) {
     return configWriteErrorResponse(error) ?? failure('Case records unavailable', 500);
   }
 }
 
-export const GET = (request: Request) => handle(request, false);
-export const POST = (request: Request) => handle(request, true);
+export const GET = noStore((request: Request) => handle(request, false));
+export const POST = noStore((request: Request) => handle(request, true));

@@ -15,6 +15,7 @@ import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
 import { readFileEnv } from '@/lib/read-file-env';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 // The desktop app's "Sign in with your browser", on the browser's side, after the user
 // said yes. /check tested the password; until now it has only been in the page. It goes
@@ -26,15 +27,13 @@ import { readJsonBody } from '@/lib/api/json-body';
 // are never dropped for budget reasons: the budget is reserved first, and a success gives
 // it back, so an office behind one address can sign in as often as it likes.
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
-function answer(error: string, status: number, headers: Record<string, string> = NO_STORE) {
+function answer(error: string, status: number, headers?: Record<string, string>) {
   return NextResponse.json({ error }, { status, headers });
 }
 
-const tooMany = () => answer('too_many_attempts', 429, { ...NO_STORE, 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) });
+const tooMany = () => answer('too_many_attempts', 429, { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) });
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
@@ -131,10 +130,10 @@ export async function POST(request: NextRequest) {
     const code = await stashHandoff(parked, { challenge, state });
     await refundPark();
     logger.info('Desktop hand-off parked', { flow: parked.flow });
-    return NextResponse.json({ code }, { headers: NO_STORE });
+    return NextResponse.json({ code });
   } catch (error) {
-    if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
+    if (isStoreUnavailable(error)) return storeUnavailableResponse();
     logger.error('Desktop hand-off park error', { error: loggableError(error) });
     return answer('Internal server error', 500);
   }
-}
+});

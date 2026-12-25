@@ -9,13 +9,13 @@ import { ACCESS_FILE, delegatedPermissions, enabled, readAccess, type Delegation
 import { rolePermissions, roleName } from '@/lib/admin/permissions';
 import { assertWritable } from '@/lib/admin/paths';
 import { adminActor, getClientIP, requireAdminAuth } from '@/lib/admin/session';
+import { noStore } from '@/lib/api/no-store';
 
-const headers = { 'Cache-Control': 'no-store' };
-const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
+const failure = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /** Preview a version-bound batch, then confirm the same decisions and reason.
  * Keep the evidence and removals in a single compare-and-swap write. */
-export async function POST(request: Request) {
+export const POST = noStore(async function POST(request: Request) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const id = createHmac('sha256', secret).update('bulwark-delegation-review-v1:')
       .update(JSON.stringify([input.version, reviewer, reason, [...requested]])).digest('hex');
     const previous = reviews.find(r => r.id === id);
-    if (previous && input.confirm === id) return NextResponse.json({ saved: true, review: previous }, { headers });
+    if (previous && input.confirm === id) return NextResponse.json({ saved: true, review: previous });
     const conflict = () => failure('Assignments changed. Reload before reviewing access.', 409);
     if (version !== input.version) return conflict();
     const decisions = policy.assignments.filter(a => requested.has(a.id)).map(assignment => ({
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       permissions: delegatedPermissions.filter(p => rolePermissions(policy, assignment.role).includes(p)),
     }));
     if (decisions.length !== requested.size) return failure('Unknown assignment', 400);
-    if (input.confirm === undefined) return NextResponse.json({ saved: false, id, decisions }, { headers });
+    if (input.confirm === undefined) return NextResponse.json({ saved: false, id, decisions });
     if (input.confirm !== id) return failure('Preview this review before confirming', 409);
     assertWritable('save delegated access review');
     const review: DelegationReview = { id, reviewer, reason, reviewedAt: Math.floor(Date.now() / 1000), decisions };
@@ -59,8 +59,8 @@ export async function POST(request: Request) {
     await auditLog('roles.review', {
       reviewId: id, reviewed: decisions.length, revoked: policy.assignments.length - assignments.length,
     }, getClientIP(request), reviewer);
-    return NextResponse.json({ saved: true, review }, { headers });
+    return NextResponse.json({ saved: true, review });
   } catch (error) {
     return configWriteErrorResponse(error) ?? failure('Could not save access review', 500);
   }
-}
+});
