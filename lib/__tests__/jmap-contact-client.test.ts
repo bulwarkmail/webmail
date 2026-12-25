@@ -122,17 +122,14 @@ describe('JMAPClient contact methods', () => {
       expect(body.methodCalls[0][1].filter).toBeUndefined();
     });
 
-    it('should return empty array for unexpected response at index 1', async () => {
+    it('should return empty array for unexpected response to the card request', async () => {
       const client = createClient();
-      mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: [] }, '0'],
-          ['SomethingElse', {}, '1'],
-        ],
-      });
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      mockFetchOnce(fetchSpy, { methodResponses: [['ContactCard/query', { ids: ['contact-1'] }, '0']] });
+      mockFetchOnce(fetchSpy, { methodResponses: [['SomethingElse', { list: [mockContact] }, '0']] });
 
-      const result = await client.getContacts();
-      expect(result).toEqual([]);
+      await expect(client.getContacts(undefined, { throwOnError: true })).resolves.toEqual([]);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
   });
 
