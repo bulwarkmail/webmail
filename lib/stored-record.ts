@@ -71,3 +71,14 @@ export function writeStoredJson(key: string, value: unknown, area: 'local' | 'se
     // The caller goes on with what it has in memory.
   }
 }
+
+/** Whether a one-time note is in sessionStorage; it is gone after this. */
+export function takeNotice(key: string): boolean {
+  try {
+    if (sessionStorage.getItem(key) === null) return false;
+    sessionStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}

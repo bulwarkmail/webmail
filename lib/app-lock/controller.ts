@@ -28,6 +28,7 @@ import { closePopoutWindow, isPopoutWindow } from '@/lib/popout/window-role';
 import { configureStoreKeys, getStore } from '@/lib/store/client/api';
 import { forgetAccountKey, listAccountRecords, rewrapAccountKey, StoreKeyLayerMissingError, type AccountRecord, type WrapLayer } from '@/lib/store/client/keys';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
+import { takeNotice } from '@/lib/stored-record';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { OWNER_LOCK } from '@/lib/store/worker/protocol';
 import type { ComposerDraftData } from '@/components/email/email-composer';
@@ -1346,16 +1347,6 @@ export async function forgetEverything(): Promise<boolean> {
   // This tab stays behind its lock screen until the new page: nothing of the app starts here.
   leaveForLogin();
   return true;
-}
-
-function takeNotice(key: string): boolean {
-  try {
-    if (sessionStorage.getItem(key) === null) return false;
-    sessionStorage.removeItem(key);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** A saved draft's notice, once, after the lock that saved it. */

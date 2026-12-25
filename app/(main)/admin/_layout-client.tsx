@@ -13,6 +13,7 @@ import { setAdminRouter, useAdminLocation } from '@/hooks/use-admin-navigation';
 import { UnsavedChangesGuard } from './_unsaved-changes-guard';
 import { ToastContainer } from '@/components/ui/toast';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
+import { takeNotice } from '@/lib/stored-record';
 import { endAdminSession, signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { useToastStore } from '@/stores/toast-store';
 import dynamic from 'next/dynamic';
@@ -31,13 +32,7 @@ function AdminToasts() {
  * page, and forgets it: the attempt ends here either way.
  */
 function takeSsoAttempt(): boolean {
-  try {
-    const attempted = sessionStorage.getItem(ADMIN_SSO_ATTEMPT_KEY) !== null;
-    sessionStorage.removeItem(ADMIN_SSO_ATTEMPT_KEY);
-    return attempted;
-  } catch {
-    return false;
-  }
+  return takeNotice(ADMIN_SSO_ATTEMPT_KEY);
 }
 
 /**
