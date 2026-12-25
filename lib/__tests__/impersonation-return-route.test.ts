@@ -44,8 +44,10 @@ let nextCredential: number;
 
 function stalwartFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
-  if (url.endsWith('/jmap/session')) {
+  if (url.endsWith('/jmap/session') || url.endsWith('/.well-known/jmap')) {
     return Promise.resolve(Response.json({
+      username: 'alice@example.org',
+      accounts: { acc: {} },
       apiUrl: `${SERVER}/jmap/`,
       primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acc' },
     }));
@@ -250,6 +252,34 @@ describe('returning to the own account after an impersonation handoff', () => {
     expect((await returnToOwnAccount()).status).toBe(200);
     expect(jar.get('jmap_rt')).toBe('admins-refresh-token');
     expect(jar.has('jmap_session')).toBe(false);
+    expect(destroyed).toEqual(['cred-1']);
+  });
+
+  it('keeps that refresh token when the page stores the context of the opened mailbox', async () => {
+    jar.set('jmap_rt', 'admins-refresh-token');
+    await impersonate();
+    const { POST } = await import('@/app/api/auth/stalwart-context/route');
+    const res = await POST(new NextRequest('https://webmail.example/api/auth/stalwart-context', {
+      method: 'POST',
+      headers: { ...SAME_ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ serverUrl: SERVER, username: 'alice@example.org', authHeader: `Basic ${Buffer.from('alice@example.org:app-secret-1').toString('base64')}`, slot: 0 }),
+    }));
+    expect(res.status).toBe(200);
+    expect(jar.get('jmap_rt')).toBe('admins-refresh-token');
+    expect((await returnToOwnAccount()).status).toBe(200);
+  });
+
+  it('still leads back after a provider sign-in took the slot, whose context names the opened mailbox no longer', async () => {
+    const own = await signedInAsAdmin();
+    await impersonate();
+    const { writeProviderSignInCookies } = await import('@/lib/oauth/provider-sign-in-cookies');
+    const store = await (await import('next/headers')).cookies();
+    writeProviderSignInCookies(store, 0, { accessToken: 'AT', refreshToken: 'RT', serverId: null, signedInAt: Date.now(), remember: true }, '');
+    expect(jar.has('jmap_stalwart_ctx')).toBe(false);
+
+    expect(await available()).toBe(true);
+    expect((await returnToOwnAccount()).status).toBe(200);
+    expect(jar.get('jmap_session')).toBe(own);
     expect(destroyed).toEqual(['cred-1']);
   });
 

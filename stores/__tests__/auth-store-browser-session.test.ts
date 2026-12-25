@@ -106,6 +106,11 @@ describe('signing in with the box unticked', () => {
     const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
     expect(await useAuthStore.getState().loginWithToken(SERVER, 'pasted', false)).toBe(true);
     expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true })]);
+    expect(contexts()[0]).not.toHaveProperty('sessionKept');
+
+    calls.length = 0;
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true, sessionKept: true })]);
 
     calls.length = 0;
     expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);

@@ -422,6 +422,10 @@ describe('a sign-in on a slot that still holds the cookies of an earlier account
     jar.set(`jmap_idt${suffix}`, `ID-EARLIER-${slot}`);
     writeSignInStamp(store, slot, { signedInAt: 1, refreshToken: `RT-EARLIER-${slot}`, serverId: null, customServer: 'https://earlier.example' });
     writeCustomUpstream(store, slot, { serverUrl: 'https://earlier.example', clientId: 'c' }, true);
+    const { encryptSession } = await import('@/lib/auth/crypto');
+    const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
+    jar.set(`jmap_session${suffix}`, encryptSession('https://earlier.example', 'earlier@earlier.example', 'earlier-pw'));
+    setStalwartAuthContextInStore(store, slot, { serverUrl: 'https://earlier.example', username: 'earlier@earlier.example', authHeader: 'Basic ZWFybGllcg==' });
   }
 
   async function post(route: { POST: (request: NextRequest) => Promise<Response> }, path: string, body: Record<string, unknown>) {
@@ -473,6 +477,22 @@ describe('a sign-in on a slot that still holds the cookies of an earlier account
     expect(JSON.stringify(await reload.json())).not.toContain('EARLIER');
     expect(sentAnywhere('EARLIER')).toEqual([]);
     expect(reload.status).toBe(issues && !name.startsWith('a pasted token') ? 200 : 401);
+  });
+
+  it('a password that is remembered beside its context stays remembered', async () => {
+    await signIns['a pasted token']();
+    const session = jar.get('jmap_session');
+    await post(await import('@/app/api/auth/stalwart-context/route'), 'stalwart-context', { serverUrl: 'https://default.example', username: 'me@default.example', authHeader: 'Bearer AT-PASTED', newSignIn: true, sessionKept: true });
+    expect(jar.get('jmap_session')).toBe(session);
+  });
+
+  it("a renewal of the slot's own sign-in keeps its context", async () => {
+    await signIns['a password and code']();
+    await post(await import('@/app/api/auth/stalwart-context/route'), 'stalwart-context', { serverUrl: 'https://default.example', username: 'me@default.example', authHeader: 'Bearer AT-OWN' });
+    const context = jar.get('jmap_stalwart_ctx');
+    expect(context).toBeTruthy();
+    expect((await renew()).status).toBe(200);
+    expect(jar.get('jmap_stalwart_ctx')).toBe(context);
   });
 
   it.each([

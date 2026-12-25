@@ -592,7 +592,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // keeps those until the browser closes).
       await Promise.all([
         rememberMe || IS_LITE || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, password }, rememberMe) : null,
-        syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true }),
+        syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, {
+          newSignIn: true,
+          sessionKept: rememberMe || keepsUntickedSignInNow(),
+        }),
       ]);
       // As every sign-in ends: an account gone or a slot taken meanwhile
       // keeps nothing of this one.

@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 import { setStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { readSignInStamp, writeSignInStamp } from '@/lib/auth/session-age';
-import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
+import { clearEarlierSignIn, clearEarlierTokens } from '@/lib/oauth/provider-sign-in-cookies';
 import { isTokenServer, refreshTokenServer } from '@/lib/oauth/slot-renewal';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { configManager } from '@/lib/admin/config-manager';
@@ -50,7 +50,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
   try {
     const json = await readJsonBody(request);
     if (json == null) return invalidJsonBody();
-    const { serverUrl, username, authHeader, slot: bodySlot, newSignIn } = json;
+    const { serverUrl, username, authHeader, slot: bodySlot, newSignIn, sessionKept } = json;
 
     if (!serverUrl || !username || typeof authHeader !== 'string' || !authHeader) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -122,11 +122,15 @@ export const POST = noStore(async function POST(request: NextRequest) {
     noteCredentialWorked(normalizedServerUrl, authHeader);
 
     const cookieStore = await cookies();
-    // A sign-in with a password or a pasted token: the slot's token cookies
-    // are an earlier account's. A renewal and a restore don't say so, and
+    // A sign-in with a password or a pasted token: what the slot still holds
+    // is an earlier account's, except the remembered session when the page
+    // has /api/auth/session write it at the same moment (`sessionKept`). A renewal and a restore don't say so, and
     // keep them; so does an impersonation, which leaves the refresh token of
     // the account it returns to in slot 0 (lib/impersonation/restore.ts).
-    if (newSignIn === true) clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
+    if (newSignIn === true) {
+      const clear = sessionKept === true ? clearEarlierTokens : clearEarlierSignIn;
+      clear(cookieStore, slot, request.nextUrl.basePath);
+    }
 
     // A token sign-in's stamp (lib/auth/session-age.ts) knows no account:
     // the token routes never see one. The first verified account names it,

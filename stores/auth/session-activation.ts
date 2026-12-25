@@ -15,7 +15,7 @@ import { checkStoreOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
+import { clearSlotCredentials, keepsUntickedSignInNow, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
@@ -278,7 +278,10 @@ export async function activateSession(
       ? session.identities.then((raw) => orderIdentities(raw, username))
       : session.identities,
     // The routes that issue tokens cleared the slot themselves.
-    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: authMode !== 'oauth' }),
+    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, {
+      newSignIn: authMode !== 'oauth',
+      sessionKept: rememberMe || keepsUntickedSignInNow(),
+    }),
   ]);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
