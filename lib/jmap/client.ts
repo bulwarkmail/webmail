@@ -157,7 +157,7 @@ const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string
   'copyEmailAcrossAccounts', 'importRawEmail', 'importUploadedEmails',
   'submitEmail', 'sendRawEmail', 'submitRawEmail', 'getScheduledEmails',
   'cancelEmailSubmission', 'rescheduleEmailSubmission', 'restoreEmailToDraft',
-  'destroyEmailSubmissions', 'pruneEmailSubmissions',
+  'destroyEmailSubmissions', 'pruneEmailSubmissions', 'findMaxDelayedSend',
 ];
 const ADDRESS_BOOK_METHODS: readonly (keyof AsyncMethods<AddressBookSteps> & string)[] = [
   'getAddressBooks', 'getAllAddressBooks', 'createAddressBook', 'updateAddressBook',

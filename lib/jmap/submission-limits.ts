@@ -21,6 +21,8 @@ export const STALWART_ADVERTISED_MAX_DELAYED_SEND = 30 * 24 * 60 * 60;
 
 export const STALWART_DEFAULT_MAX_HOLD = 7 * 24 * 60 * 60;
 
+export const HOLD_BEYOND_ANY_LIMIT = 999_999_999;
+
 /** The hold limit named in a rejected submission, if that was the reason. */
 export function parseHoldLimit(description: string | undefined): number | null {
   const m = description?.match(/hold time exceeds maximum of (\d+) seconds/i);

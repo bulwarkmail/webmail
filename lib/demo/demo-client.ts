@@ -190,6 +190,8 @@ export class DemoJMAPClient implements IJMAPClient {
   getMaxObjectsInGet(): number { return 500; }
   getMaxObjectsInSet(): number { return 500; }
   getMaxDelayedSend(): number { return 30 * 24 * 60 * 60; }
+  hidesMaxDelayedSend(): boolean { return false; }
+  async findMaxDelayedSend(): Promise<number> { return this.getMaxDelayedSend(); }
   hasDelayedSend(): boolean { return true; }
   getEventSourceUrl(): string | null { return null; }
   supportsEmailSubmission(): boolean { return true; }

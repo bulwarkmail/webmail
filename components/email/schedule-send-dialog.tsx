@@ -34,6 +34,7 @@ export interface ScheduleSendDialogProps {
   supported: boolean;
   /** The server's limit in seconds (maxDelayedSend); 0 when it sets none. */
   maxDelayedSend?: number;
+  findMaxDelayedSend?: () => Promise<number>;
   /** "Schedule send" in the composer, "Reschedule" for a scheduled message. */
   title?: string;
   /** The primary button. Defaults to the title. */
@@ -58,10 +59,11 @@ export function ScheduleSendDialog({
   onSchedule,
   supported,
   maxDelayedSend = 0,
+  findMaxDelayedSend,
   title,
   confirmLabel,
   initialDate,
-  disabled = false,
+  disabled: disabledByCaller = false,
   anchorRect,
   anchorRef,
 }: ScheduleSendDialogProps) {
@@ -71,8 +73,17 @@ export function ScheduleSendDialog({
   const timeFormat = useSettingsStore((state) => state.timeFormat);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
+  const [asking, setAsking] = useState(false);
+  const attempt = useRef(0);
+  const disabled = disabledByCaller || asking;
   const fieldRef = useRef<HTMLInputElement>(null);
   const initialTime = initialDate?.getTime();
+
+  useEffect(() => {
+    const attempts = attempt;
+    setAsking(false);
+    return () => { attempts.current += 1; };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -82,18 +93,33 @@ export function ScheduleSendDialog({
     setError("");
   }, [isOpen, initialTime]);
 
-  const validate = (candidate: string): string | null => {
+  const validate = (candidate: string, limit = maxDelayedSend): string | null => {
     if (!supported) return t("schedule_send_unsupported");
     if (!candidate) return t("schedule_send_required");
     const time = new Date(candidate).getTime();
     if (!Number.isFinite(time)) return t("schedule_send_invalid");
     if (time <= Date.now()) return t("schedule_send_future");
-    if (maxDelayedSend > 0 && time > Date.now() + maxDelayedSend * 1000) return t("schedule_send_too_late");
+    if (limit > 0 && time > Date.now() + limit * 1000) return t("schedule_send_too_late");
     return null;
   };
 
-  const scheduleAt = (candidate: string) => {
-    const problem = validate(candidate);
+  const changeValue = (next: string) => {
+    attempt.current += 1;
+    setAsking(false);
+    setValue(next);
+    setError("");
+  };
+
+  const scheduleAt = async (candidate: string) => {
+    let problem = validate(candidate);
+    if (problem && findMaxDelayedSend && !validate(candidate, 0)) {
+      const mine = ++attempt.current;
+      setAsking(true);
+      const limit = await findMaxDelayedSend().catch(() => maxDelayedSend);
+      if (mine !== attempt.current) return;
+      setAsking(false);
+      problem = validate(candidate, limit);
+    }
     if (problem) {
       setError(problem);
       return;
@@ -122,7 +148,7 @@ export function ScheduleSendDialog({
             <button
               key={preset.key}
               type="button"
-              onClick={() => scheduleAt(formatLocalDateTimeInput(preset.date))}
+              onClick={() => void scheduleAt(formatLocalDateTimeInput(preset.date))}
               disabled={disabled}
               className="flex items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start text-sm hover:bg-muted focus-visible:outline-hidden disabled:opacity-50"
             >
@@ -139,7 +165,7 @@ export function ScheduleSendDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            scheduleAt(value);
+            void scheduleAt(value);
           }}
           className="border-t border-border p-2.5 space-y-2"
         >
@@ -149,10 +175,7 @@ export function ScheduleSendDialog({
             aria-invalid={!!error}
             value={value}
             defaultTime="08:00"
-            onChange={(next) => {
-              setValue(next);
-              setError("");
-            }}
+            onChange={changeValue}
             dateClassName={cn(error && "border-destructive")}
             timeClassName={cn(error && "border-destructive")}
           />
@@ -174,7 +197,7 @@ export function ScheduleSendDialog({
       initialFocus={fieldRef}
       onSubmit={(e) => {
         e.preventDefault();
-        scheduleAt(value);
+        void scheduleAt(value);
       }}
       footer={
         <>
@@ -189,7 +212,7 @@ export function ScheduleSendDialog({
           <button
             key={preset.key}
             type="button"
-            onClick={() => scheduleAt(formatLocalDateTimeInput(preset.date))}
+            onClick={() => void scheduleAt(formatLocalDateTimeInput(preset.date))}
             disabled={disabled}
             className="flex items-center justify-between gap-3 rounded-md px-3 py-2 max-md:min-h-11 text-start text-sm hover:bg-muted focus-visible:outline-hidden disabled:opacity-50"
           >
@@ -206,10 +229,7 @@ export function ScheduleSendDialog({
         aria-invalid={!!error}
         value={value}
         defaultTime="08:00"
-        onChange={(next) => {
-          setValue(next);
-          setError("");
-        }}
+        onChange={changeValue}
         dateClassName={cn(error && "border-destructive")}
         timeClassName={cn(error && "border-destructive")}
       />

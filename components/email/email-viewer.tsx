@@ -2373,6 +2373,7 @@ export function EmailViewer({
           title={t('reschedule_send')}
           supported={!!client?.hasDelayedSend()}
           maxDelayedSend={client?.getMaxDelayedSend() ?? 0}
+          findMaxDelayedSend={client ? () => client.findMaxDelayedSend() : undefined}
           initialDate={email?.scheduledSendAt ? new Date(email.scheduledSendAt) : undefined}
           onSchedule={(delayedUntil) => {
             setRescheduleOpen(false);

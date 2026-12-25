@@ -70,6 +70,7 @@ interface FakeOptions {
   updateAnswer?: (id: string, callId: string) => [string, Record<string, unknown>, string] | undefined;
   /** Refuse Email/set creates with this error (storage quota). */
   emailCreateError?: SetError;
+  emptyAccount?: boolean;
   /** Answer a call before the fake does. */
   intercept?: (call: MethodCall) => Array<[string, Record<string, unknown>, string]> | undefined;
   /** The SMTP reply the RCPT stage refuses a recipient with; undefined takes it. */
@@ -146,6 +147,8 @@ function fakeStalwart(options: FakeOptions = {}) {
         return [[name, { accountId, list: ((args.ids as string[] | undefined) ?? []).map((id) => ({
           id, threadId: 'thread-1', mailboxIds: { 'mb-drafts': true }, keywords: {}, to: [{ email: 'bob@example.net' }], subject: 'Subject',
         })), notFound: [] }, callId]];
+      case 'Email/query':
+        return [[name, { accountId, ids: options.emptyAccount ? [] : ['email-any'], position: 0 }, callId]];
       case 'Email/import': {
         const created: Record<string, { id: string }> = {};
         for (const [key, value] of Object.entries(args.emails as Record<string, { mailboxIds: Record<string, boolean> }>)) {
@@ -1180,6 +1183,114 @@ describe('a hold beyond the server limit (#1897)', () => {
     const restored = server.submissions.get((error as RescheduleRestoredError).restoredSubmissionId)!;
     expect(Math.abs(Date.parse(restored.sendAt!) - Date.parse(oldTime))).toBeLessThan(2000);
     expect(client.getMaxDelayedSend()).toBe(LIMIT);
+  });
+});
+
+describe('the hold limit an administrator configured', () => {
+  const holdOf = (create: Record<string, unknown>) =>
+    Number((create.envelope as { mailFrom?: { parameters?: { HOLDFOR?: string } } } | undefined)?.mailFrom?.parameters?.HOLDFOR ?? 0);
+  const limitedTo = (days: number) => (_key: string, create: Record<string, unknown>): SetError | undefined =>
+    holdOf(create) > days * 86400
+      ? { type: 'forbiddenMailFrom', description: `Server rejected MAIL-FROM: 501 5.5.4 Requested hold time exceeds maximum of ${days * 86400} seconds.` }
+      : undefined;
+  const stalwartClient = (stalwart = true) => {
+    const client = createClient({ stalwart });
+    const accounts = (client as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> } }).session.accounts;
+    accounts['account-1'].accountCapabilities['urn:ietf:params:jmap:submission'] = { maxDelayedSend: 30 * 86400, submissionExtensions: { FUTURERELEASE: [] } };
+    return client;
+  };
+  const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+
+  it.each([30, 60, 2])('finds a limit of %i days and leaves nothing on the server', async (days) => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(days) });
+    const client = stalwartClient();
+
+    await expect(client.findMaxDelayedSend()).resolves.toBe(days * 86400);
+
+    expect(client.getMaxDelayedSend()).toBe(days * 86400);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('schedules 20 days ahead when the server allows 30', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(30) });
+
+    const result = await send(stalwartClient(), { delayedUntil: inDays(20) });
+
+    expect(Math.abs(Date.parse(server.submissions.get(result.emailSubmissionId!)!.sendAt!) - Date.now() - 20 * DAY)).toBeLessThan(5000);
+  });
+
+  it('refuses 20 days before writing a message when the server allows 7', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(7) });
+
+    await expect(send(stalwartClient(), { delayedUntil: inDays(20) })).rejects.toBeInstanceOf(ScheduleTooLateError);
+
+    expect(server.emails.size).toBe(0);
+  });
+
+  it('keeps the original schedule untouched when the new time is beyond the limit', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(7) });
+    server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + DAY), queued: true });
+
+    await expect(stalwartClient().rescheduleEmailSubmission('original', 'email-x', 'identity-1', inDays(20), 'account-1'))
+      .rejects.toBeInstanceOf(ScheduleTooLateError);
+
+    expect(server.submissions.get('original')).toMatchObject({ queued: true, canceled: false });
+  });
+
+  it('asks nothing for a time within the known limit', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(30) });
+
+    await send(stalwartClient(), { delayedUntil: inDays(3) });
+
+    expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(1);
+  });
+
+  it('notices a limit raised since it was learned', async () => {
+    let days = 7;
+    fakeStalwart({ version: '1.0', createAnswer: (key, create) => limitedTo(days)(key, create) });
+    const client = stalwartClient();
+    await client.findMaxDelayedSend();
+    days = 30;
+
+    await expect(send(client, { delayedUntil: inDays(20) })).resolves.toMatchObject({ scheduled: true });
+  });
+
+  it('withdraws the question when a server without a limit takes it', async () => {
+    const server = fakeStalwart({ version: '1.0' });
+
+    await stalwartClient().findMaxDelayedSend();
+
+    expect([...server.submissions.values()].filter((s) => s.queued)).toEqual([]);
+  });
+
+  it('keeps 7 days when there is no message to ask with or the server fails', async () => {
+    fakeStalwart({ version: '1.0', emptyAccount: true, createAnswer: limitedTo(30) });
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(7 * 86400);
+    fakeStalwart({ version: '1.0', intercept: ([, , id]) => [['error', { type: 'serverFail' }, id]] });
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(7 * 86400);
+  });
+
+  it('leaves a send for the next try when the connection drops while asking', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(30), dropConnection: (calls) => calls.some(([name]) => name === 'Email/query') ? 'before' : undefined });
+
+    await expect(send(stalwartClient(), { delayedUntil: inDays(20) })).rejects.toMatchObject({ name: 'SendNotStartedError' });
+
+    expect(server.emails.size).toBe(0);
+  });
+
+  it('makes room for the question at a full submission quota', async () => {
+    const server = fakeStalwart({ version: '1.0', quota: 1, createAnswer: limitedTo(30) });
+    server.add({ accountId: 'account-1', id: 'sent', sendAt: utcDate(Date.now() - HOUR) });
+
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(30 * 86400);
+  });
+
+  it('trusts what other servers advertise without asking', async () => {
+    const server = fakeStalwart({ version: '1.0' });
+
+    await expect(stalwartClient(false).findMaxDelayedSend()).resolves.toBe(30 * 86400);
+
+    expect(server.requests).toEqual([]);
   });
 });
 

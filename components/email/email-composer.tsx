@@ -5368,6 +5368,7 @@ export function EmailComposer({
         onSchedule={(delayedUntil) => handleSend({ delayedUntil })}
         supported={!!composerClient?.hasDelayedSend()}
         maxDelayedSend={composerClient?.getMaxDelayedSend() ?? 0}
+        findMaxDelayedSend={composerClient ? () => composerClient.findMaxDelayedSend() : undefined}
         disabled={!canSend || isSending || isSavingAndClosing}
         anchorRect={scheduleAnchor}
         anchorRef={sendArrowButtonRef}
