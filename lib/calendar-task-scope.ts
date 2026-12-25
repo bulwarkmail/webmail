@@ -194,7 +194,10 @@ export async function executeTaskScopeAction(
         const split = occurrenceDate ? truncateSeries(master, occurrenceDate) : null;
         const remainingCount = split?.remainingCount ?? null;
         const changes = changedFields(updates, task);
-        const newDue = changes.due || task.due || occurrenceDate;
+        // A cleared due date stays cleared: the new series then repeats from
+        // the occurrence's own start.
+        const dueCleared = "due" in changes && !changes.due;
+        const newDue = dueCleared ? null : changes.due || task.due || occurrenceDate;
         const newShowWithoutTime = changes.showWithoutTime ?? master.showWithoutTime;
 
         if (remainingCount == null || remainingCount > 0) {
@@ -211,7 +214,7 @@ export async function executeTaskScopeAction(
           ) as Partial<CalendarTask>;
           const newTaskData: Partial<CalendarTask> = {
             ...kept,
-            ...startKeepingOffset(master, newDue),
+            ...(dueCleared ? { start: occurrenceDate } : startKeepingOffset(master, newDue)),
             calendarIds: { ...master.calendarIds },
             progress: "needs-action",
             recurrenceRules: remainingCount != null
