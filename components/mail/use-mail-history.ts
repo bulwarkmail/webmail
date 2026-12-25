@@ -106,12 +106,20 @@ export function useMailHistory({
     setSidebarOpen(state.sidebarOpen);
 
     // Close the composer the way its X does: it keeps the draft and says so.
-    // On a phone that ends at the list, so the entry's view comes back after it.
+    // The entry's view comes only once it has closed: it stays open when its
+    // draft can't be saved, and a phone would have it out of sight.
     let entryView: "list" | "viewer" | null = null;
+    let composerClosed = true;
+    const showEntryView = () => { if (composerClosed && entryView && restoreSeq === navRestoreSeqRef.current) setActiveView(entryView); };
     if (!state.composerOpen) {
       const requestClose = composerRequestCloseRef.current;
-      if (requestClose) requestClose(() => { if (entryView && restoreSeq === navRestoreSeqRef.current) setActiveView(entryView); });
-      else setShowComposer(false);
+      if (requestClose) {
+        composerClosed = false;
+        requestClose(() => {
+          composerClosed = true;
+          showEntryView();
+        });
+      } else setShowComposer(false);
     }
 
     // An entry's folder, message and conversation belong to the login it was
@@ -131,7 +139,7 @@ export function useMailHistory({
     const derivedView: "list" | "viewer" =
       state.emailId || state.threadId || state.composerOpen ? "viewer" : "list";
     entryView = derivedView;
-    setActiveView(derivedView);
+    showEntryView();
 
     // Restore mailbox selection. selectMailbox clears the current email,
     // which is fine because we re-apply the saved email below.

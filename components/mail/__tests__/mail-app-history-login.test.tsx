@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { clearPendingDeepLinks } from '@/lib/deep-link-handoff';
@@ -185,10 +186,14 @@ describe('Back while writing a message', () => {
     await mount();
     fireEvent.click(screen.getByText('compose'));
     await waitFor(() => expect(composerClose.offered).toBe(true));
+    act(() => useUIStore.setState({ activeView: 'viewer' }));
     await goTo({ login: 'login-a' });
     expect(composerClose.request).toHaveBeenCalledTimes(1);
-    // Still there until it has saved and closes itself.
+    // Still there, and on a phone still on screen, until it has saved and closes itself.
     expect(screen.getByText('composer')).toBeInTheDocument();
+    expect(useUIStore.getState().activeView).toBe('viewer');
+    act(() => (composerClose.request.mock.calls[0][0] as () => void)());
+    expect(useUIStore.getState().activeView).toBe('list');
   });
 });
 
