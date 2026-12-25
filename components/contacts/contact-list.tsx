@@ -378,6 +378,9 @@ export function ContactList({
       onSelectAll(sortedIds);
     } else if ((e.key === "Delete" || e.key === "Backspace") && !e.altKey) {
       // Backspace deletes too (⌘⌫ on a Mac), as in Mail and Files.
+      // Nothing to delete in a read-only address book: the menu has no Delete there either.
+      const chosen = hasSelection ? contacts.filter((c) => selectedContactIds.has(c.id)) : contact ? [contact] : [];
+      if (isContactReadOnly && chosen.length > 0 && chosen.every(isContactReadOnly)) return;
       if (hasSelection) {
         e.preventDefault();
         onBulkDelete();

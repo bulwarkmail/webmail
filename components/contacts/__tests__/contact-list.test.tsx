@@ -198,6 +198,28 @@ describe('ContactList', () => {
     expect(document.activeElement).toBe(screen.getAllByRole('option')[1]);
   });
 
+  it("doesn't delete with the keyboard what is in a read-only address book", () => {
+    const onBulkDelete = vi.fn();
+    const onDeleteContact = vi.fn();
+    const props = { ...defaultProps, onBulkDelete, onDeleteContact, isContactReadOnly: (c: { id: string }) => c.id === '1' };
+    const { container, rerender } = render(<ContactList {...props} />);
+    const press = (id: string) => {
+      const row = container.querySelector<HTMLElement>(`[data-contact-id="${id}"]`)!;
+      act(() => row.focus());
+      fireEvent.keyDown(row, { key: 'Delete' });
+    };
+    press('1');
+    expect(onDeleteContact).not.toHaveBeenCalled();
+    press('2');
+    expect(onDeleteContact).toHaveBeenCalledTimes(1);
+    rerender(<ContactList {...props} selectedContactIds={new Set(['1'])} />);
+    press('1');
+    expect(onBulkDelete).not.toHaveBeenCalled();
+    rerender(<ContactList {...props} selectedContactIds={new Set(['1', '2'])} />);
+    press('1');
+    expect(onBulkDelete).toHaveBeenCalledTimes(1);
+  });
+
   it("selects all with Ctrl+A, deletes with Delete, clears with Escape, and searches with /", () => {
     const onSelectAll = vi.fn();
     const onBulkDelete = vi.fn();
