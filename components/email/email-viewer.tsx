@@ -242,9 +242,9 @@ export interface EmailViewerProps {
   /** `identityId`: the identity a plugin picked for it (onSelectReplyIdentity). */
   onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
   /** Keeps the typed quick reply as a draft before an automatic sign-out (lib/compose-flush-registry.ts). */
-  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>;
+  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }) => Promise<string | void>;
   /** Hands the quick reply's text to another window as this one closes (useQuickReply). */
-  onHandOverQuickReply?: (body: string, extra?: { identityId?: string }) => boolean;
+  onHandOverQuickReply?: (body: string, extra?: { identityId?: string; draftId?: string }) => boolean;
   /** Opens a reply draft saved from a quick reply that did not go out. */
   onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
   onMarkAsSpam?: () => void;

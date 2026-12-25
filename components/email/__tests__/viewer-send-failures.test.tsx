@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useUIStore } from '@/stores/ui-store';
 import { flushComposers, resetComposeFlushRegistry } from '@/lib/compose-flush-registry';
+import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import './helpers/noop-resize-observer';
 
 // Sending from the viewer - quick reply, "Send now" / "Reschedule" of a
@@ -750,6 +751,32 @@ describe('a quick reply typed and left without sending it', () => {
     unmount();
     await settle();
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('is one draft when the user types on after a sign-out that did not happen, and none once the reply is out', async () => {
+    let next = 0;
+    const client = {
+      getAccountId: () => 'acc-a', resolveSendAccountId: async () => 'acc-a',
+      createDraft: vi.fn(async (...args: unknown[]) => { void args; next += 1; return `draft-${next}`; }), deleteEmail: vi.fn(async () => {}),
+    };
+    useAuthStore.setState({ getClientForAccount: () => client } as never);
+    save.mockImplementation((body, extra) => saveQuickReplyDraft({
+      client: client as never, email: extra!.email!, identities: [], body, replyPrefix: 'Re:', draftId: (extra as { draftId?: string }).draftId,
+    }));
+    typed(vi.fn(async () => true) as never);
+    await act(async () => { await flushComposers(1000); await flushComposers(1000); });
+    expect(client.createDraft).toHaveBeenCalledOnce();
+
+    fireEvent.change(box(), { target: { value: 'A whole thought' } });
+    await act(async () => { await flushComposers(1000); });
+    expect(client.createDraft).toHaveBeenCalledTimes(2);
+    expect(client.createDraft.mock.calls[1][2]).toBe('A whole thought');
+    expect(client.createDraft.mock.calls[1][7]).toBe('draft-1');
+
+    fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
+    await settle();
+    expect(box().value).toBe('');
+    expect(client.deleteEmail).toHaveBeenCalledExactlyOnceWith('draft-2', 'acc-a');
   });
 
   it('goes to another window as this one closes, and the browser asks when there is none', () => {

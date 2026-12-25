@@ -928,7 +928,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   ), [activeAccountId, identities]);
 
   // Before an automatic sign-out, or as its message is left: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
     // A reply left or not gone out names the message it answers (`email`) and that one's
     // login, which by then need not be the active one.
     const answered = extra?.email ?? email;
@@ -937,7 +937,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     if (!saveClient || !answered || !body.trim()) return;
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
     });
   }, [client, email, identitiesOf, localAccountId, t]);
 
@@ -952,11 +952,11 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       mainWindow.stop();
     };
   }, [inOwnWindow]);
-  const handleHandOverQuickReply = useCallback((body: string, extra?: { identityId?: string }): boolean => {
+  const handleHandOverQuickReply = useCallback((body: string, extra?: { identityId?: string; draftId?: string }): boolean => {
     const login = localAccountId ?? activeAccountId;
     if (!mainWindowRef.current || !email || !login) return false;
     return mainWindowRef.current.rescue(rescuedQuickReply({
-      login, email, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'), pluginIdentityId: extra?.identityId,
+      login, client: loginClientOf(login), draftId: extra?.draftId, email, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'), pluginIdentityId: extra?.identityId,
     }));
   }, [email, identitiesOf, localAccountId, activeAccountId, t]);
 
