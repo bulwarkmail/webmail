@@ -207,6 +207,12 @@ describe('usernameMatchesSession', () => {
     expect(usernameMatchesSession('UserA@Example.org', 'usera@example.org')).toBe(true);
   });
 
+  it('tells names apart that differ in invisible or full-width characters', async () => {
+    expect(usernameMatchesSession('alice@example.org', 'al\u00adice@example.org')).toBe(false);
+    expect(usernameMatchesSession('alice@example.org', '\uff41lice@example.org')).toBe(false);
+    expect(usernameMatchesSession('alice', 'al\u200bice@example.org')).toBe(false);
+  });
+
   it('matches a bare local part against the canonical e-mail login', async () => {
     expect(usernameMatchesSession('usera', 'usera@example.org')).toBe(true);
   });

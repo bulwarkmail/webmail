@@ -191,8 +191,9 @@ export async function verifyJmapAuth(
   return normalizedServerUrl;
 }
 
+/** Upper and lower case aside, character for character: a locale comparison skips invisible characters and takes full-width letters for plain ones. */
 function usernamesEqual(a: string, b: string): boolean {
-  return a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0;
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 /**
