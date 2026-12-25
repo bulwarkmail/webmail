@@ -58,97 +58,95 @@ describe('sign-in budgets with a shared store', () => {
     resetLocalStoreForTests();
   });
 
-  describe('sign-in budgets with a shared store', () => {
-    it('counts login failures of one client across replicas', async () => {
-      const a = await budgets();
-      for (let i = 0; i < 3; i++) expect(await a.reserveLoginAttempt(CLIENT, T0)).not.toBeNull();
-      const b = await budgets();
-      for (let i = 0; i < 2; i++) expect(await b.reserveLoginAttempt(CLIENT, T0)).not.toBeNull();
-      const c = await budgets();
-      expect(await c.reserveLoginAttempt(CLIENT, T0)).toBeNull();
-      // Another client has its own budget, and the window still ends.
-      expect(await c.reserveLoginAttempt('198.51.100.8', T0)).not.toBeNull();
-      expect(await c.reserveLoginAttempt(CLIENT, T0 + 15 * 60 * 1000)).not.toBeNull();
-    });
+  it('counts login failures of one client across replicas', async () => {
+    const a = await budgets();
+    for (let i = 0; i < 3; i++) expect(await a.reserveLoginAttempt(CLIENT, T0)).not.toBeNull();
+    const b = await budgets();
+    for (let i = 0; i < 2; i++) expect(await b.reserveLoginAttempt(CLIENT, T0)).not.toBeNull();
+    const c = await budgets();
+    expect(await c.reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    // Another client has its own budget, and the window still ends.
+    expect(await c.reserveLoginAttempt('198.51.100.8', T0)).not.toBeNull();
+    expect(await c.reserveLoginAttempt(CLIENT, T0 + 15 * 60 * 1000)).not.toBeNull();
+  });
 
-    it('does not count a refused attempt, and a refund on one replica frees a try on another', async () => {
-      const a = await budgets();
-      const refunds = [];
-      for (let i = 0; i < 5; i++) refunds.push(await a.reserveLoginAttempt(CLIENT, T0));
-      const b = await budgets();
-      expect(await b.reserveLoginAttempt(CLIENT, T0)).toBeNull();
-      expect(await b.reserveLoginAttempt(CLIENT, T0)).toBeNull();
-      await refunds[0]!();
-      await refunds[0]!(); // refunds once only
-      const c = await budgets();
-      expect(await c.reserveLoginAttempt(CLIENT, T0)).not.toBeNull();
-      expect(await c.reserveLoginAttempt(CLIENT, T0)).toBeNull();
-    });
+  it('does not count a refused attempt, and a refund on one replica frees a try on another', async () => {
+    const a = await budgets();
+    const refunds = [];
+    for (let i = 0; i < 5; i++) refunds.push(await a.reserveLoginAttempt(CLIENT, T0));
+    const b = await budgets();
+    expect(await b.reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    expect(await b.reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    await refunds[0]!();
+    await refunds[0]!(); // refunds once only
+    const c = await budgets();
+    expect(await c.reserveLoginAttempt(CLIENT, T0)).not.toBeNull();
+    expect(await c.reserveLoginAttempt(CLIENT, T0)).toBeNull();
+  });
 
-    it('holds the pre-check ceiling of 30 across clients and replicas', async () => {
-      for (let i = 0; i < 30; i++) {
-        const replicaBudget = i % 3 === 0 ? await budgets() : (await import('@/lib/auth/verify-budget'));
-        expect(await replicaBudget.reserveVerifyProbe(`203.0.113.${i}`, T0)).not.toBeNull();
-      }
-      const other = await budgets();
-      expect(await other.reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
-    });
+  it('holds the pre-check ceiling of 30 across clients and replicas', async () => {
+    for (let i = 0; i < 30; i++) {
+      const replicaBudget = i % 3 === 0 ? await budgets() : (await import('@/lib/auth/verify-budget'));
+      expect(await replicaBudget.reserveVerifyProbe(`203.0.113.${i}`, T0)).not.toBeNull();
+    }
+    const other = await budgets();
+    expect(await other.reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+  });
 
-    it('refuses rather than allows when the store is down', async () => {
-      const a = await budgets();
-      store.down = true;
-      await expect(a.reserveLoginAttempt(CLIENT, T0)).rejects.toThrow('down');
-      await expect(a.reserveVerifyProbe(CLIENT, T0)).rejects.toThrow('down');
-    });
+  it('refuses rather than allows when the store is down', async () => {
+    const a = await budgets();
+    store.down = true;
+    await expect(a.reserveLoginAttempt(CLIENT, T0)).rejects.toThrow('down');
+    await expect(a.reserveVerifyProbe(CLIENT, T0)).rejects.toThrow('down');
+  });
 
-    it('counts pair step-up failures of one account across replicas', async () => {
-      const key = 'https://mail.example.org|alice@example.org';
-      for (let i = 0; i < 5; i++) {
-        const replicaAttempts = await attempts();
-        expect(await replicaAttempts.reservePairStepUp(key, T0 + i)).not.toBeNull();
-        await replicaAttempts.settlePairStepUp(key, 'wrong_credential', T0 + i);
-      }
-      const next = await attempts();
-      expect(await next.reservePairStepUp(key, T0 + 10)).toBeNull();
+  it('counts pair step-up failures of one account across replicas', async () => {
+    const key = 'https://mail.example.org|alice@example.org';
+    for (let i = 0; i < 5; i++) {
+      const replicaAttempts = await attempts();
+      expect(await replicaAttempts.reservePairStepUp(key, T0 + i)).not.toBeNull();
+      await replicaAttempts.settlePairStepUp(key, 'wrong_credential', T0 + i);
+    }
+    const next = await attempts();
+    expect(await next.reservePairStepUp(key, T0 + 10)).toBeNull();
 
-      // An attempt that said nothing about the password is given back.
-      await next.clearPairStepUpFailures(key);
-      expect(await next.reservePairStepUp(key, T0 + 20)).not.toBeNull();
-      await (await attempts()).settlePairStepUp(key, 'other', T0 + 20);
-      for (let i = 0; i < 5; i++) expect(await (await attempts()).reservePairStepUp(key, T0 + 30)).not.toBeNull();
-      expect(await (await attempts()).reservePairStepUp(key, T0 + 30)).toBeNull();
-    });
+    // An attempt that said nothing about the password is given back.
+    await next.clearPairStepUpFailures(key);
+    expect(await next.reservePairStepUp(key, T0 + 20)).not.toBeNull();
+    await (await attempts()).settlePairStepUp(key, 'other', T0 + 20);
+    for (let i = 0; i < 5; i++) expect(await (await attempts()).reservePairStepUp(key, T0 + 30)).not.toBeNull();
+    expect(await (await attempts()).reservePairStepUp(key, T0 + 30)).toBeNull();
+  });
 
-    it('gives an attempt back only to the windows it was counted in', async () => {
-      const key = 'https://mail.example.org|carol@example.org';
-      const early = await (await attempts()).reservePairStepUp(key, T0);
-      expect(early).not.toBeNull();
-      // The 15-minute window has reset; five new attempts fill the next one.
-      const later = T0 + 16 * 60 * 1000;
-      for (let i = 0; i < 5; i++) expect(await (await attempts()).reservePairStepUp(key, later)).not.toBeNull();
-      // The early attempt turns out not to count: the new window keeps its five.
-      await (await attempts()).settlePairStepUp(key, 'other', later, early!);
-      expect(await (await attempts()).reservePairStepUp(key, later)).toBeNull();
-    });
+  it('gives an attempt back only to the windows it was counted in', async () => {
+    const key = 'https://mail.example.org|carol@example.org';
+    const early = await (await attempts()).reservePairStepUp(key, T0);
+    expect(early).not.toBeNull();
+    // The 15-minute window has reset; five new attempts fill the next one.
+    const later = T0 + 16 * 60 * 1000;
+    for (let i = 0; i < 5; i++) expect(await (await attempts()).reservePairStepUp(key, later)).not.toBeNull();
+    // The early attempt turns out not to count: the new window keeps its five.
+    await (await attempts()).settlePairStepUp(key, 'other', later, early!);
+    expect(await (await attempts()).reservePairStepUp(key, later)).toBeNull();
+  });
 
-    it('caps pair step-ups at 20 a day across replicas', async () => {
-      const key = 'https://mail.example.org|bob@example.org';
-      let now = T0;
-      for (let i = 0; i < 20; i++) {
-        if (i > 0 && i % 5 === 0) now += 15 * 60 * 1000;
-        expect(await (await attempts()).reservePairStepUp(key, now)).not.toBeNull();
-      }
-      now += 15 * 60 * 1000;
-      expect(await (await attempts()).reservePairStepUp(key, now)).toBeNull();
-      expect(await (await attempts()).reservePairStepUp(key, T0 + 24 * 60 * 60 * 1000)).not.toBeNull();
-    });
+  it('caps pair step-ups at 20 a day across replicas', async () => {
+    const key = 'https://mail.example.org|bob@example.org';
+    let now = T0;
+    for (let i = 0; i < 20; i++) {
+      if (i > 0 && i % 5 === 0) now += 15 * 60 * 1000;
+      expect(await (await attempts()).reservePairStepUp(key, now)).not.toBeNull();
+    }
+    now += 15 * 60 * 1000;
+    expect(await (await attempts()).reservePairStepUp(key, now)).toBeNull();
+    expect(await (await attempts()).reservePairStepUp(key, T0 + 24 * 60 * 60 * 1000)).not.toBeNull();
+  });
 
-    it('counts hand-off creates and redeems across replicas', async () => {
-      for (let i = 0; i < 10; i++) expect(await (await handoff()).reserveHandoffCreate(CLIENT, T0)).toBe(true);
-      expect(await (await handoff()).reserveHandoffCreate(CLIENT, T0)).toBe(false);
-      for (let i = 0; i < 10; i++) expect(await (await handoff()).reserveHandoffRedeem(CLIENT, T0)).not.toBeNull();
-      expect(await (await handoff()).reserveHandoffRedeem(CLIENT, T0)).toBeNull();
-    });
+  it('counts hand-off creates and redeems across replicas', async () => {
+    for (let i = 0; i < 10; i++) expect(await (await handoff()).reserveHandoffCreate(CLIENT, T0)).toBe(true);
+    expect(await (await handoff()).reserveHandoffCreate(CLIENT, T0)).toBe(false);
+    for (let i = 0; i < 10; i++) expect(await (await handoff()).reserveHandoffRedeem(CLIENT, T0)).not.toBeNull();
+    expect(await (await handoff()).reserveHandoffRedeem(CLIENT, T0)).toBeNull();
   });
 });
 
@@ -184,72 +182,70 @@ describe('the mobile hand-off with a shared store', () => {
     vi.unstubAllEnvs();
   });
 
-  describe('mobile hand-off with a shared store', () => {
-    it('redeems on another replica a code parked on this one, only once', async () => {
-      const browser = await replica();
-      const code = await browser.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's-1' }, T0);
+  it('redeems on another replica a code parked on this one, only once', async () => {
+    const browser = await replica();
+    const code = await browser.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's-1' }, T0);
 
-      const apps = await Promise.all([replica(), replica(), replica()]);
-      const results = await Promise.all(apps.map((app) => app.redeemHandoff(code, VERIFIER, T0 + 1000)));
-      expect(results.filter((r) => r.ok)).toEqual([{ ok: true, bundle: PASSWORD_BUNDLE, state: 's-1' }]);
-      expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: 'invalid' }, { ok: false, reason: 'invalid' }]);
-    });
+    const apps = await Promise.all([replica(), replica(), replica()]);
+    const results = await Promise.all(apps.map((app) => app.redeemHandoff(code, VERIFIER, T0 + 1000)));
+    expect(results.filter((r) => r.ok)).toEqual([{ ok: true, bundle: PASSWORD_BUNDLE, state: 's-1' }]);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: 'invalid' }, { ok: false, reason: 'invalid' }]);
+  });
 
-    it('parks on one replica, confirms on a second and redeems on a third', async () => {
-      const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's-2', awaitConfirm: true }, T0);
-      expect(await (await replica()).confirmHandoff(code, T0 + 60_000)).toBe(true);
-      // Confirmed once only.
-      expect(await (await replica()).confirmHandoff(code, T0 + 60_001)).toBe(false);
-      // Its 60 seconds started at the confirmation.
-      expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 110_000)).toMatchObject({ ok: true, state: 's-2' });
-    });
+  it('parks on one replica, confirms on a second and redeems on a third', async () => {
+    const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's-2', awaitConfirm: true }, T0);
+    expect(await (await replica()).confirmHandoff(code, T0 + 60_000)).toBe(true);
+    // Confirmed once only.
+    expect(await (await replica()).confirmHandoff(code, T0 + 60_001)).toBe(false);
+    // Its 60 seconds started at the confirmation.
+    expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 110_000)).toMatchObject({ ok: true, state: 's-2' });
+  });
 
-    it('spends an unconfirmed code on the first attempt, on any replica', async () => {
-      // Parked on A (the SSO callback), tried too early on B: A can't confirm it any more.
-      const a = await replica();
-      const code = await a.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's', awaitConfirm: true }, T0);
-      const g = globalThis as Record<string, unknown>;
-      const aMemory = g.__bulwarkMobileHandoffStore;
-      expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 1)).toEqual({ ok: false, reason: 'invalid' });
-      // Back on A, with A's own memory.
-      g.__bulwarkMobileHandoffStore = aMemory;
-      expect(await a.confirmHandoff(code, T0 + 2)).toBe(false);
-      expect(await a.redeemHandoff(code, VERIFIER, T0 + 3)).toEqual({ ok: false, reason: 'invalid' });
-    });
+  it('spends an unconfirmed code on the first attempt, on any replica', async () => {
+    // Parked on A (the SSO callback), tried too early on B: A can't confirm it any more.
+    const a = await replica();
+    const code = await a.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's', awaitConfirm: true }, T0);
+    const g = globalThis as Record<string, unknown>;
+    const aMemory = g.__bulwarkMobileHandoffStore;
+    expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 1)).toEqual({ ok: false, reason: 'invalid' });
+    // Back on A, with A's own memory.
+    g.__bulwarkMobileHandoffStore = aMemory;
+    expect(await a.confirmHandoff(code, T0 + 2)).toBe(false);
+    expect(await a.redeemHandoff(code, VERIFIER, T0 + 3)).toEqual({ ok: false, reason: 'invalid' });
+  });
 
-    it('still hands out the sign-in when the tombstone after the redeem cannot be written', async () => {
-      const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
-      const app = await replica();
-      vi.spyOn(store.kv, 'set').mockRejectedValueOnce(Object.assign(new Error('down (test)'), { name: 'StoreUnavailableError' }));
-      expect(await app.redeemHandoff(code, VERIFIER, T0 + 1)).toMatchObject({ ok: true, bundle: PASSWORD_BUNDLE });
-      vi.restoreAllMocks();
-    });
+  it('still hands out the sign-in when the tombstone after the redeem cannot be written', async () => {
+    const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
+    const app = await replica();
+    vi.spyOn(store.kv, 'set').mockRejectedValueOnce(Object.assign(new Error('down (test)'), { name: 'StoreUnavailableError' }));
+    expect(await app.redeemHandoff(code, VERIFIER, T0 + 1)).toMatchObject({ ok: true, bundle: PASSWORD_BUNDLE });
+    vi.restoreAllMocks();
+  });
 
-    it('spends a code on a wrong verifier and tells a late attempt it expired', async () => {
-      const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
-      expect(await (await replica()).redeemHandoff(code, 'w'.repeat(43), T0 + 1)).toEqual({ ok: false, reason: 'verifier_mismatch' });
-      expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 2)).toEqual({ ok: false, reason: 'invalid' });
-      expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 61_000)).toEqual({ ok: false, reason: 'expired' });
-    });
+  it('spends a code on a wrong verifier and tells a late attempt it expired', async () => {
+    const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
+    expect(await (await replica()).redeemHandoff(code, 'w'.repeat(43), T0 + 1)).toEqual({ ok: false, reason: 'verifier_mismatch' });
+    expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 2)).toEqual({ ok: false, reason: 'invalid' });
+    expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 61_000)).toEqual({ ok: false, reason: 'expired' });
+  });
 
-    it('keeps the sign-in sealed and the code hashed in the store', async () => {
-      const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
-      const raw = await getStore().kv.get(`handoff:${createHash('sha256').update(code).digest('hex')}`);
-      expect(raw).toBeTruthy();
-      expect(raw).not.toContain('hunter2-secret');
-      expect(await getStore().kv.get(`handoff:${code}`)).toBeNull();
-    });
+  it('keeps the sign-in sealed and the code hashed in the store', async () => {
+    const code = await (await replica()).stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
+    const raw = await getStore().kv.get(`handoff:${createHash('sha256').update(code).digest('hex')}`);
+    expect(raw).toBeTruthy();
+    expect(raw).not.toContain('hunter2-secret');
+    expect(await getStore().kv.get(`handoff:${code}`)).toBeNull();
+  });
 
-    it('parks and redeems nothing while the store is down', async () => {
-      const browser = await replica();
-      const code = await browser.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
-      store.down = true;
-      await expect(browser.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0)).rejects.toThrow('down');
-      await expect(browser.redeemHandoff(code, VERIFIER, T0 + 1)).rejects.toThrow('down');
-      await expect(browser.confirmHandoff(code, T0 + 1)).rejects.toThrow('down');
-      store.down = false;
-      expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 2)).toMatchObject({ ok: true });
-    });
+  it('parks and redeems nothing while the store is down', async () => {
+    const browser = await replica();
+    const code = await browser.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0);
+    store.down = true;
+    await expect(browser.stashHandoff(PASSWORD_BUNDLE, { challenge: CHALLENGE, state: 's' }, T0)).rejects.toThrow('down');
+    await expect(browser.redeemHandoff(code, VERIFIER, T0 + 1)).rejects.toThrow('down');
+    await expect(browser.confirmHandoff(code, T0 + 1)).rejects.toThrow('down');
+    store.down = false;
+    expect(await (await replica()).redeemHandoff(code, VERIFIER, T0 + 2)).toMatchObject({ ok: true });
   });
 
   describe('what a shared store holds after a sign-in stops being any use', () => {
@@ -356,141 +352,139 @@ describe('the pairing store with a shared store', () => {
     vi.unstubAllEnvs();
   });
 
-  describe('pairing store with a shared store', () => {
-    it('redeems on another replica a code stashed on this one, exactly once', async () => {
-      const desktop = await replica();
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
-      expect(pairing).not.toBeNull();
+  it('redeems on another replica a code stashed on this one, exactly once', async () => {
+    const desktop = await replica();
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
+    expect(pairing).not.toBeNull();
 
-      const phones = await Promise.all([replica(), replica(), replica()]);
-      const results = await Promise.all(phones.map((phone) => phone.redeemPairingCode(pairing.code, T0 + 1000)));
-      expect(results.filter((r) => r.ok)).toEqual([{ ok: true, grant: GRANT, webmailBase: BASE }]);
-      expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: 'used' }, { ok: false, reason: 'used' }]);
+    const phones = await Promise.all([replica(), replica(), replica()]);
+    const results = await Promise.all(phones.map((phone) => phone.redeemPairingCode(pairing.code, T0 + 1000)));
+    expect(results.filter((r) => r.ok)).toEqual([{ ok: true, grant: GRANT, webmailBase: BASE }]);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: 'used' }, { ok: false, reason: 'used' }]);
 
-      const late = await replica();
-      expect(await late.redeemPairingCode(pairing.code, T0 + 2000)).toEqual({ ok: false, reason: 'used' });
-      expect(await late.isGrantAvailable(grantId, OWNER, T0 + 2000)).toBe(false);
-    });
+    const late = await replica();
+    expect(await late.redeemPairingCode(pairing.code, T0 + 2000)).toEqual({ ok: false, reason: 'used' });
+    expect(await late.isGrantAvailable(grantId, OWNER, T0 + 2000)).toBe(false);
+  });
 
-    it('answers status polls on any replica: pending, then redeemed', async () => {
-      const desktop = await replica();
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
+  it('answers status polls on any replica: pending, then redeemed', async () => {
+    const desktop = await replica();
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
 
-      expect(await (await replica()).getPairingStatus(pairing.statusId, T0 + 1)).toBe('pending');
-      expect(await (await replica()).redeemPairingCode(pairing.code, T0 + 2)).toMatchObject({ ok: true });
-      expect(await (await replica()).getPairingStatus(pairing.statusId, T0 + 3)).toBe('redeemed');
-      expect(await (await replica()).getPairingStatus('0'.repeat(32), T0 + 3)).toBe('unknown');
-    });
+    expect(await (await replica()).getPairingStatus(pairing.statusId, T0 + 1)).toBe('pending');
+    expect(await (await replica()).redeemPairingCode(pairing.code, T0 + 2)).toMatchObject({ ok: true });
+    expect(await (await replica()).getPairingStatus(pairing.statusId, T0 + 3)).toBe('redeemed');
+    expect(await (await replica()).getPairingStatus('0'.repeat(32), T0 + 3)).toBe('unknown');
+  });
 
-    it('lets only the newest QR redeem, and tells a late scan of an older one it was used', async () => {
-      const desktop = await replica();
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      const first = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
-      const second = (await (await replica()).createPairingCode(grantId, OWNER, BASE, T0 + 1000))!;
+  it('lets only the newest QR redeem, and tells a late scan of an older one it was used', async () => {
+    const desktop = await replica();
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    const first = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
+    const second = (await (await replica()).createPairingCode(grantId, OWNER, BASE, T0 + 1000))!;
 
-      const phone = await replica();
-      expect(await phone.getPairingStatus(first.statusId, T0 + 1001)).toBe('expired');
-      expect(await phone.redeemPairingCode(first.code, T0 + 1001)).toEqual({ ok: false, reason: 'expired' });
-      expect(await phone.redeemPairingCode(second.code, T0 + 2000)).toMatchObject({ ok: true });
-      expect(await phone.redeemPairingCode(first.code, T0 + 2001)).toEqual({ ok: false, reason: 'used' });
-      expect(await phone.getPairingStatus(first.statusId, T0 + 2001)).toBe('expired');
-    });
+    const phone = await replica();
+    expect(await phone.getPairingStatus(first.statusId, T0 + 1001)).toBe('expired');
+    expect(await phone.redeemPairingCode(first.code, T0 + 1001)).toEqual({ ok: false, reason: 'expired' });
+    expect(await phone.redeemPairingCode(second.code, T0 + 2000)).toMatchObject({ ok: true });
+    expect(await phone.redeemPairingCode(first.code, T0 + 2001)).toEqual({ ok: false, reason: 'used' });
+    expect(await phone.getPairingStatus(first.statusId, T0 + 2001)).toBe('expired');
+  });
 
-    it('keeps only the last few replaced codes of a grant', async () => {
-      const desktop = await replica();
-      const id = await desktop.stashGrant(GRANT, OWNER, T0);
-      const all = [];
-      for (let i = 0; i < 8; i++) all.push((await desktop.createPairingCode(id, OWNER, BASE, T0 + i))!);
-      const phone = await replica();
-      expect(await phone.getPairingStatus(all[7].statusId, T0 + 10)).toBe('pending');
-      expect(await phone.getPairingStatus(all[4].statusId, T0 + 10)).toBe('expired');
-      expect(await phone.getPairingStatus(all[3].statusId, T0 + 10)).toBe('unknown');
-      expect(await phone.redeemPairingCode(all[0].code, T0 + 10)).toEqual({ ok: false, reason: 'invalid' });
-    });
+  it('keeps only the last few replaced codes of a grant', async () => {
+    const desktop = await replica();
+    const id = await desktop.stashGrant(GRANT, OWNER, T0);
+    const all = [];
+    for (let i = 0; i < 8; i++) all.push((await desktop.createPairingCode(id, OWNER, BASE, T0 + i))!);
+    const phone = await replica();
+    expect(await phone.getPairingStatus(all[7].statusId, T0 + 10)).toBe('pending');
+    expect(await phone.getPairingStatus(all[4].statusId, T0 + 10)).toBe('expired');
+    expect(await phone.getPairingStatus(all[3].statusId, T0 + 10)).toBe('unknown');
+    expect(await phone.redeemPairingCode(all[0].code, T0 + 10)).toEqual({ ok: false, reason: 'invalid' });
+  });
 
-    it('stops a QR when the desktop signs out through another replica', async () => {
-      const desktop = await replica();
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
+  it('stops a QR when the desktop signs out through another replica', async () => {
+    const desktop = await replica();
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
 
-      await (await replica()).discardGrant(grantId, T0 + 1);
+    await (await replica()).discardGrant(grantId, T0 + 1);
 
-      const phone = await replica();
-      expect(await phone.getPairingStatus(pairing.statusId, T0 + 2)).toBe('expired');
-      expect(await phone.redeemPairingCode(pairing.code, T0 + 2)).toEqual({ ok: false, reason: 'expired' });
-      expect(await phone.createPairingCode(grantId, OWNER, BASE, T0 + 2)).toBeNull();
-    });
+    const phone = await replica();
+    expect(await phone.getPairingStatus(pairing.statusId, T0 + 2)).toBe('expired');
+    expect(await phone.redeemPairingCode(pairing.code, T0 + 2)).toEqual({ ok: false, reason: 'expired' });
+    expect(await phone.createPairingCode(grantId, OWNER, BASE, T0 + 2)).toBeNull();
+  });
 
-    it('keeps grants of other owners apart and lets a code never outlive its grant', async () => {
-      const desktop = await replica();
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      expect(await desktop.isGrantAvailable(grantId, '1:alice@example.org', T0)).toBe(false);
-      expect(await desktop.createPairingCode(grantId, '0:mallory@example.org', BASE, T0)).toBeNull();
+  it('keeps grants of other owners apart and lets a code never outlive its grant', async () => {
+    const desktop = await replica();
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    expect(await desktop.isGrantAvailable(grantId, '1:alice@example.org', T0)).toBe(false);
+    expect(await desktop.createPairingCode(grantId, '0:mallory@example.org', BASE, T0)).toBeNull();
 
-      const late = (await desktop.createPairingCode(grantId, OWNER, BASE, T0 + GRANT_TTL_MS - 30_000))!;
-      expect(late.expiresIn).toBe(30);
-      const phone = await replica();
-      expect(await phone.redeemPairingCode(late.code, T0 + GRANT_TTL_MS)).toEqual({ ok: false, reason: 'expired' });
-      expect(await phone.isGrantAvailable(grantId, OWNER, T0 + GRANT_TTL_MS)).toBe(false);
-    });
+    const late = (await desktop.createPairingCode(grantId, OWNER, BASE, T0 + GRANT_TTL_MS - 30_000))!;
+    expect(late.expiresIn).toBe(30);
+    const phone = await replica();
+    expect(await phone.redeemPairingCode(late.code, T0 + GRANT_TTL_MS)).toEqual({ ok: false, reason: 'expired' });
+    expect(await phone.isGrantAvailable(grantId, OWNER, T0 + GRANT_TTL_MS)).toBe(false);
+  });
 
-    it('disposes of an unredeemed grant from whichever replica handles pairing next, once', async () => {
-      const disposed: PairingGrant[] = [];
-      const desktop = await replica((g) => disposed.push(g));
-      await desktop.stashGrant(APP_GRANT, OWNER, T0);
-      const redeemedId = await desktop.stashGrant(APP_GRANT, OWNER, T0);
-      const code = (await desktop.createPairingCode(redeemedId, OWNER, BASE, T0))!;
-      expect((await desktop.redeemPairingCode(code.code, T0 + 1)).ok).toBe(true);
+  it('disposes of an unredeemed grant from whichever replica handles pairing next, once', async () => {
+    const disposed: PairingGrant[] = [];
+    const desktop = await replica((g) => disposed.push(g));
+    await desktop.stashGrant(APP_GRANT, OWNER, T0);
+    const redeemedId = await desktop.stashGrant(APP_GRANT, OWNER, T0);
+    const code = (await desktop.createPairingCode(redeemedId, OWNER, BASE, T0))!;
+    expect((await desktop.redeemPairingCode(code.code, T0 + 1)).ok).toBe(true);
 
-      // A replica that can't dispose (never loaded the step-up code) leaves it.
-      await (await replica()).getPairingStatus('0'.repeat(32), T0 + GRANT_TTL_MS + 1);
-      expect(disposed).toEqual([]);
+    // A replica that can't dispose (never loaded the step-up code) leaves it.
+    await (await replica()).getPairingStatus('0'.repeat(32), T0 + GRANT_TTL_MS + 1);
+    expect(disposed).toEqual([]);
 
-      // The next one that can, does: once, and not the redeemed grant.
-      await (await replica((g) => disposed.push(g))).getPairingStatus('0'.repeat(32), T0 + GRANT_TTL_MS + 2);
-      await (await replica((g) => disposed.push(g))).getPairingStatus('0'.repeat(32), T0 + GRANT_TTL_MS + 3);
-      expect(disposed).toEqual([APP_GRANT]);
-    });
+    // The next one that can, does: once, and not the redeemed grant.
+    await (await replica((g) => disposed.push(g))).getPairingStatus('0'.repeat(32), T0 + GRANT_TTL_MS + 2);
+    await (await replica((g) => disposed.push(g))).getPairingStatus('0'.repeat(32), T0 + GRANT_TTL_MS + 3);
+    expect(disposed).toEqual([APP_GRANT]);
+  });
 
-    it('disposes of a grant discarded on another replica once', async () => {
-      const disposed: PairingGrant[] = [];
-      const desktop = await replica((g) => disposed.push(g));
-      const grantId = await desktop.stashGrant(APP_GRANT, OWNER, T0);
-      await (await replica((g) => disposed.push(g))).discardGrant(grantId, T0 + 1);
-      await (await replica((g) => disposed.push(g))).discardGrant(grantId, T0 + 2);
-      await (await replica((g) => disposed.push(g))).isGrantAvailable(grantId, OWNER, T0 + GRANT_TTL_MS + 1);
-      expect(disposed).toEqual([APP_GRANT]);
-    });
+  it('disposes of a grant discarded on another replica once', async () => {
+    const disposed: PairingGrant[] = [];
+    const desktop = await replica((g) => disposed.push(g));
+    const grantId = await desktop.stashGrant(APP_GRANT, OWNER, T0);
+    await (await replica((g) => disposed.push(g))).discardGrant(grantId, T0 + 1);
+    await (await replica((g) => disposed.push(g))).discardGrant(grantId, T0 + 2);
+    await (await replica((g) => disposed.push(g))).isGrantAvailable(grantId, OWNER, T0 + GRANT_TTL_MS + 1);
+    expect(disposed).toEqual([APP_GRANT]);
+  });
 
-    it('keeps the secrets sealed and the codes hashed in the store', async () => {
-      const desktop = await replica();
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
-      const raw = await getStore().kv.get(`pairing:grant:${grantId}`);
-      expect(raw).toBeTruthy();
-      expect(raw).not.toContain('access-secret-1');
-      expect(raw).not.toContain('alice');
-      expect(await getStore().kv.get(`pairing:code:${pairing.code}`)).toBeNull();
-    });
+  it('keeps the secrets sealed and the codes hashed in the store', async () => {
+    const desktop = await replica();
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
+    const raw = await getStore().kv.get(`pairing:grant:${grantId}`);
+    expect(raw).toBeTruthy();
+    expect(raw).not.toContain('access-secret-1');
+    expect(raw).not.toContain('alice');
+    expect(await getStore().kv.get(`pairing:code:${pairing.code}`)).toBeNull();
+  });
 
-    it('issues and redeems nothing while the store is down, and disposes of what it could not keep', async () => {
-      const disposed: PairingGrant[] = [];
-      const desktop = await replica((g) => disposed.push(g));
-      const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
-      const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
+  it('issues and redeems nothing while the store is down, and disposes of what it could not keep', async () => {
+    const disposed: PairingGrant[] = [];
+    const desktop = await replica((g) => disposed.push(g));
+    const grantId = await desktop.stashGrant(GRANT, OWNER, T0);
+    const pairing = (await desktop.createPairingCode(grantId, OWNER, BASE, T0))!;
 
-      store.down = true;
-      await expect(desktop.stashGrant(APP_GRANT, OWNER, T0)).rejects.toThrow('down');
-      expect(disposed).toEqual([APP_GRANT]);
-      await expect(desktop.redeemPairingCode(pairing.code, T0 + 1)).rejects.toThrow('down');
-      await expect(desktop.getPairingStatus(pairing.statusId, T0 + 1)).rejects.toThrow('down');
+    store.down = true;
+    await expect(desktop.stashGrant(APP_GRANT, OWNER, T0)).rejects.toThrow('down');
+    expect(disposed).toEqual([APP_GRANT]);
+    await expect(desktop.redeemPairingCode(pairing.code, T0 + 1)).rejects.toThrow('down');
+    await expect(desktop.getPairingStatus(pairing.statusId, T0 + 1)).rejects.toThrow('down');
 
-      // Back up: the code was never spent.
-      store.down = false;
-      expect(await (await replica()).redeemPairingCode(pairing.code, T0 + 2)).toMatchObject({ ok: true });
-    });
+    // Back up: the code was never spent.
+    store.down = false;
+    expect(await (await replica()).redeemPairingCode(pairing.code, T0 + 2)).toMatchObject({ ok: true });
   });
 
   describe('app-password disposal with a shared store, as time passes', () => {
@@ -601,40 +595,38 @@ describe('impersonation tokens with a shared store', () => {
     impersonationReplayCache.clear();
   }
 
-  describe('impersonation replay with a shared store', () => {
-    const now = Date.now();
-    const exp = Math.floor(now / 1000) + 120;
+  const now = Date.now();
+  const exp = Math.floor(now / 1000) + 120;
 
-    it('refuses on another replica a token used on this one', async () => {
-      expect(await consumeImpersonationJti('jti-1', exp, now)).toBe(true);
-      otherReplica();
-      expect(await consumeImpersonationJti('jti-1', exp, now)).toBe(false);
-      expect(await consumeImpersonationJti('jti-2', exp, now)).toBe(true);
-    });
+  it('refuses on another replica a token used on this one', async () => {
+    expect(await consumeImpersonationJti('jti-1', exp, now)).toBe(true);
+    otherReplica();
+    expect(await consumeImpersonationJti('jti-1', exp, now)).toBe(false);
+    expect(await consumeImpersonationJti('jti-2', exp, now)).toBe(true);
+  });
 
-    it('lets exactly one of several replicas accept a token at once', async () => {
-      const results = await Promise.all(
-        Array.from({ length: 4 }, () => {
-          otherReplica();
-          return consumeImpersonationJti('jti-race', exp, now);
-        }),
-      );
-      expect(results.filter(Boolean)).toHaveLength(1);
-    });
+  it('lets exactly one of several replicas accept a token at once', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => {
+        otherReplica();
+        return consumeImpersonationJti('jti-race', exp, now);
+      }),
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+  });
 
-    it('refuses the token while the store is down, without remembering it as used', async () => {
-      store.down = true;
-      await expect(consumeImpersonationJti('jti-down', exp, now)).rejects.toMatchObject({ name: 'ImpersonationReplayUnavailableError' });
-      store.down = false;
-      expect(await consumeImpersonationJti('jti-down', exp, now)).toBe(true);
-      expect(await consumeImpersonationJti('jti-down', exp, now)).toBe(false);
-    });
+  it('refuses the token while the store is down, without remembering it as used', async () => {
+    store.down = true;
+    await expect(consumeImpersonationJti('jti-down', exp, now)).rejects.toMatchObject({ name: 'ImpersonationReplayUnavailableError' });
+    store.down = false;
+    expect(await consumeImpersonationJti('jti-down', exp, now)).toBe(true);
+    expect(await consumeImpersonationJti('jti-down', exp, now)).toBe(false);
+  });
 
-    it('keeps used tokens as expiring keys, not as documents of an ever-growing collection', async () => {
-      const set = vi.spyOn(store.kv, 'set');
-      expect(await consumeImpersonationJti('jti-kv', exp, now)).toBe(true);
-      expect(set).toHaveBeenCalledWith(expect.stringMatching(/^imp-jti:[0-9a-f]{64}$/), '1', { ifAbsent: true, ttlMs: 420_000 });
-      expect(readdirSync(sharedDir)).toEqual([]);
-    });
+  it('keeps used tokens as expiring keys, not as documents of an ever-growing collection', async () => {
+    const set = vi.spyOn(store.kv, 'set');
+    expect(await consumeImpersonationJti('jti-kv', exp, now)).toBe(true);
+    expect(set).toHaveBeenCalledWith(expect.stringMatching(/^imp-jti:[0-9a-f]{64}$/), '1', { ifAbsent: true, ttlMs: 420_000 });
+    expect(readdirSync(sharedDir)).toEqual([]);
   });
 });

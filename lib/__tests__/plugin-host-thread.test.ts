@@ -11,16 +11,9 @@ vi.mock('@/stores/toast-store', () => ({
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
-  return {
-    id, name: 'AI Assistant', version: '2.2.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-
-const ASSISTANT = plugin(['email:read']);
+const ASSISTANT = makePlugin('ai-assistant', ['email:read']);
 const call = (p: InstalledPlugin, ...args: unknown[]) => dispatchApiCall(p, 'email.getThread', args) as Promise<EmailReadView[]>;
 
 const mail = (id: string, hoursAfter: number, subject: string, threadId = 't1'): Email => ({

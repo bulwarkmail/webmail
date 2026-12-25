@@ -39,23 +39,16 @@ import { fetchJmapSession } from '@/lib/stalwart/jmap-api';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { wopiDeviceInfo } from '@/lib/admin/server-device-policy';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { editorCall, params, request } from './helpers/wopi-request';
 
 process.env.ADMIN_STATE_DIR = mkdtempSync(path.join(tmpdir(), 'bw-wopi-dev-'));
 
-const ORIGIN = 'https://webmail.example.com';
 const OFFICE = 'https://office.example.com/browser/abc/cool.html?';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-function request(url: string, init: { body?: unknown } = {}) {
-  return { nextUrl: new URL(url, ORIGIN), headers: new Headers(), json: async () => init.body, arrayBuffer: async () => new ArrayBuffer(0) } as unknown as Parameters<typeof launch>[0];
-}
-const params = (id: string) => ({ params: Promise.resolve({ fileId: id }) });
-
 async function fileInfo(): Promise<Record<string, unknown>> {
-  const launched = await (await launch(request('/api/wopi/launch', { body: { blobId: 'Gblob1', name: 'Quote.docx', type: DOCX } }))).json();
-  const wopiSrc = new URL(new URL(launched.url).searchParams.get('WOPISrc')!);
-  const documentId = decodeURIComponent(wopiSrc.pathname.split('/').pop()!);
-  const res = await checkFileInfo(request(`/api/wopi/files/${documentId}?access_token=${encodeURIComponent(launched.accessToken)}`), params(documentId));
+  const { documentId, token } = editorCall(await (await launch(request('/api/wopi/launch', { body: { blobId: 'Gblob1', name: 'Quote.docx', type: DOCX } }))).json());
+  const res = await checkFileInfo(request(`/api/wopi/files/${documentId}?${token}`), params(documentId));
   expect(res.status).toBe(200);
   return res.json();
 }

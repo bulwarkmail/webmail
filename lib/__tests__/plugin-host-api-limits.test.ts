@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
@@ -13,14 +12,9 @@ import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { PLUGIN_STORAGE_QUOTA_BYTES } from '../plugin-sandbox/host-api-storage';
 import { BLOCKED_DOWNLOAD_EXTENSIONS, safeDownloadName } from '../plugin-sandbox/host-api-ui';
 import { doGetPublicKeyFromWKD } from '../plugin-sandbox/host-api-crypto';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-  return {
-    id: 'limits', name: 'Limits', version: '1.0.0', author: '', description: '', type: 'hook',
-    permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-    ...overrides,
-  };
-}
+const plugin = (permissions: string[] = []) => makePlugin('limits', permissions);
 
 beforeEach(() => {
   localStorage.clear();
@@ -47,7 +41,7 @@ describe('plugin storage quota', () => {
 });
 
 describe('ui.downloadFile', () => {
-  const p = plugin({ permissions: ['ui:download-file'], grantedPermissions: ['ui:download-file'] });
+  const p = plugin(['ui:download-file']);
 
   it.each([
     ['invoice.pdf.exe', 'application/pdf'],
@@ -101,7 +95,7 @@ describe('toasts', () => {
   });
 
   it('shortens very long messages', async () => {
-    await dispatchApiCall(plugin({ id: 'long' }), 'toast.error', ['x'.repeat(5000)]);
+    await dispatchApiCall(makePlugin('long'), 'toast.error', ['x'.repeat(5000)]);
     expect((toast.error.mock.calls[0][0] as string).length).toBeLessThanOrEqual(300);
   });
 });
@@ -110,7 +104,7 @@ describe('admin config writes', () => {
   it('tells the plugin when the server refused the write', async () => {
     // A 403 used to look like success.
     fetchMock.mockResolvedValue(new Response('{}', { status: 403 }));
-    const p = plugin({ permissions: ['admin:config'], grantedPermissions: ['admin:config'] });
+    const p = plugin(['admin:config']);
     await expect(dispatchApiCall(p, 'admin.setConfig', ['k', 'v'])).rejects.toThrow(/only an administrator/);
   });
 });
@@ -159,7 +153,7 @@ describe('WKD lookup', () => {
 });
 
 describe('api.crypto reads', () => {
-  const p = plugin({ permissions: ['crypto:full'], grantedPermissions: ['crypto:full'] });
+  const p = plugin(['crypto:full']);
   const ask = (method: string) => dispatchApiCall(p, method, [], { privileged: true });
 
   it('answers with what the server has at the first question, and fails when the request did', async () => {

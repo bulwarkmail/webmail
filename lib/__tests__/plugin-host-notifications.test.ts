@@ -14,14 +14,9 @@ vi.mock('../plugin-sandbox/connect-dialog', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms = ['ui:notifications']): InstalledPlugin {
-  return {
-    id, name: id === 'rss' ? 'RSS Reader' : 'Other', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (id: string, perms = ['ui:notifications']) => makePlugin(id, perms, { name: id === 'rss' ? 'RSS Reader' : 'Other' });
 
 const RSS = plugin('rss');
 const call = (p: InstalledPlugin, ...args: unknown[]) => dispatchApiCall(p, 'notifications.show', args);

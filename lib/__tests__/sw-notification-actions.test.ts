@@ -97,20 +97,20 @@ describe('the buttons of a notification', () => {
   const push = (w: ReturnType<typeof worker>) =>
     w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
 
-  const previewOf = (unreadTotal: number) => JSON.stringify({
-    unreadTotal,
+  const PREVIEW = JSON.stringify({
+    unreadTotal: 1,
     slot: 2,
     login: 'fp',
     email: { id: 'e1', threadId: 't1', subject: 'Hello', from: [{ name: 'Bob' }] },
   });
 
   describe('the buttons a notification gets', () => {
-    const buttonsFor = async (opts: { prefs?: unknown; max?: number | null; inline?: boolean; unreadTotal?: number; onScreen?: string[] }) => {
+    const buttonsFor = async (opts: { prefs?: unknown; max?: number | null; inline?: boolean; onScreen?: string[] }) => {
       const w = worker({
         caches: await cachesWith(opts.prefs),
         max: opts.max,
         inline: opts.inline,
-        fetch: async () => new Response(previewOf(opts.unreadTotal ?? 1), { status: 200 }),
+        fetch: async () => new Response(PREVIEW, { status: 200 }),
         ...(opts.onScreen ? { notifications: [{ data: { ids: opts.onScreen } }] } : {}),
       });
       await push(w);
@@ -171,7 +171,7 @@ describe('the buttons of a notification', () => {
     it('still shows the notification when the browser refuses the buttons', async () => {
       const w = worker({
         caches: await cachesWith(PREFS),
-        fetch: async () => new Response(previewOf(1), { status: 200 }),
+        fetch: async () => new Response(PREVIEW, { status: 200 }),
         showNotification: async (_title, options) => {
           if (options.actions) throw new TypeError('bad action');
         },

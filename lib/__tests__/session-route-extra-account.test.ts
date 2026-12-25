@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionRequest } from './helpers/session-request';
 
 // POST /api/auth/session for a server that is only an extra account (#1687):
 // no remembered sign-in without a sign-in to another server here.
@@ -51,24 +52,9 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-const HEADERS: Record<string, string> = {
-  host: 'webmail.example',
-  origin: 'https://webmail.example',
-  'content-type': 'application/json',
-  'sec-fetch-site': 'same-origin',
-  'sec-fetch-mode': 'cors',
-  'sec-fetch-dest': 'empty',
-};
-
 async function signIn(serverUrl: string) {
   const { POST } = await import('@/app/api/auth/session/route');
-  const request = {
-    method: 'POST',
-    json: async () => ({ serverUrl, username: 'bob@gmx.test', password: 'secret', slot: 1 }),
-    headers: { get: (key: string) => HEADERS[key.toLowerCase()] ?? null },
-    nextUrl: { searchParams: new URLSearchParams(), origin: 'https://webmail.example' },
-  };
-  const res = await POST(request as unknown as Parameters<typeof POST>[0]) as unknown as { status: number; json: () => Promise<unknown> };
+  const res = await POST(sessionRequest({ serverUrl, username: 'bob@gmx.test', password: 'secret', slot: 1 })) as unknown as { status: number; json: () => Promise<unknown> };
   return { status: res.status, body: await res.json() };
 }
 

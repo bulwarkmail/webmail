@@ -15,16 +15,13 @@ import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { MAX_LIST_VIEWS_PER_MINUTE } from '../plugin-sandbox/assistant/l';
 import { MAX_LIST_VIEW_ROWS, MAX_LIST_VIEW_SELECTION, type MailListView } from '../plugin-sandbox/assistant/l.types';
+import { makePlugin } from './helpers/plugin';
 
 // api.email.getListView: the message list on screen, for the assistant.
 // Its folder, the search or filter in effect, the first rows in the user's
 // order and the ticked rows, from what the app has loaded.
 
-const READER = {
-  id: 'reader', name: 'Reader', version: '1.0.0', author: 'test', description: '',
-  type: 'hook', permissions: ['email:read'], grantedPermissions: ['email:read'], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-} as InstalledPlugin;
+const READER = makePlugin('reader', ['email:read']);
 const view = (plugin = READER) => dispatchApiCall(plugin, 'email.getListView', []) as Promise<MailListView>;
 
 const MAILBOXES = [

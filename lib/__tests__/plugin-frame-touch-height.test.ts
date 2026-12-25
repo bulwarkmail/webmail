@@ -1,5 +1,4 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import type { ThemeSnapshot } from '../plugin-sandbox/host-theme';
 
 // Folder rows are 44px tall below the lg breakpoint. A plugin frame's own
@@ -16,13 +15,7 @@ vi.mock('../plugin-sandbox/host-theme', async (importOriginal) => ({
 }));
 
 import { createSlotInstance } from '../plugin-sandbox/host-bridge';
-
-function plugin(): InstalledPlugin {
-  return {
-    id: 'p1', name: 'P', version: '1.0.0', author: '', description: '', type: 'hook',
-    permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-  };
-}
+import { makePlugin } from './helpers/plugin';
 
 const instances: Array<{ destroy(): void }> = [];
 afterEach(() => {
@@ -42,7 +35,7 @@ describe('touch row height in plugin frames', () => {
 
   it('reaches open frames when the page is resized across the breakpoint', async () => {
     const inst = createSlotInstance({
-      plugin: plugin(), slot: 'sidebar-widget', code: '', locale: 'en', tier: 'untrusted', extraProps: {},
+      plugin: makePlugin('p1'), slot: 'sidebar-widget', code: '', locale: 'en', tier: 'untrusted', extraProps: {},
       hostContainer: document.body, onResize: () => {},
     });
     instances.push(inst);

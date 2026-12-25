@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { printDocument } from '../plugin-sandbox/host-api-print';
 
@@ -8,12 +7,9 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-const PLUGIN: InstalledPlugin = {
-  id: 'e-invoice', name: 'E-Invoice', version: '1.0.0', author: 'test', description: '',
-  type: 'ui-extension', permissions: [], grantedPermissions: [], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+const PLUGIN = makePlugin('e-invoice');
 const call = (method: string, ...args: unknown[]) => dispatchApiCall(PLUGIN, method, args);
 
 describe('api.ui.print', () => {

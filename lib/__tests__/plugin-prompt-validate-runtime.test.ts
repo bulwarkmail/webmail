@@ -4,41 +4,19 @@
  * host's call with the validator's verdict, and drops it once the prompt is
  * answered.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import React from 'react';
-import { cleanup, render, waitFor } from '@testing-library/react';
-import { markTestHostMessage } from './helpers/host-message';
-
-const HOST_ORIGIN = window.location.origin;
-
-function post(source: unknown, data: unknown): void {
-  const ev = new MessageEvent('message', { data, origin: HOST_ORIGIN });
-  Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(markTestHostMessage(ev));
-}
+import { afterEach, describe, expect, it } from 'vitest';
+import { waitFor } from '@testing-library/react';
+import { framedByHost, hostWindow, mountRuntime, post } from './helpers/plugin-frame';
 
 describe('ui.prompt validate in the runtime', () => {
-  let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
-  const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
   const g = globalThis as { __api?: { ui: { prompt: (o: unknown) => Promise<unknown> } } };
 
-  beforeEach(() => {
-    vi.resetModules();
-    hostWindow = { postMessage: vi.fn() };
-    Object.defineProperty(window, 'parent', { configurable: true, get: () => hostWindow as unknown as Window });
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  });
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    delete g.__api;
-    if (realParent) Object.defineProperty(window, 'parent', realParent);
-  });
+  framedByHost();
+  afterEach(() => { delete g.__api; });
 
   it('runs the validator for the host and forgets it after the answer', async () => {
-    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
-    render(React.createElement(SandboxRuntime));
-    post(hostWindow, {
+    await mountRuntime();
+    post({
       type: 'init',
       payload: {
         mode: 'background', pluginId: 'smime', tier: 'privileged', locale: 'en',
@@ -56,12 +34,12 @@ describe('ui.prompt validate in the runtime', () => {
     const handler = (request.args as Array<{ validate: string }>)[0].validate;
     expect(handler).toMatch(/^__prompt-validate:/);
 
-    post(hostWindow, { type: 'hook-invoke', id: 'h1', hookName: handler, args: [{ p: 'no' }] });
+    post({ type: 'hook-invoke', id: 'h1', hookName: handler, args: [{ p: 'no' }] });
     await waitFor(() => expect(sent().find((m) => m.id === 'h1')).toEqual({ type: 'hook-result', id: 'h1', ok: true, result: 'Wrong' }));
 
-    post(hostWindow, { type: 'api-response', id: request.id, ok: true, result: { p: 'ok' } });
+    post({ type: 'api-response', id: request.id, ok: true, result: { p: 'ok' } });
     await expect(answer).resolves.toEqual({ p: 'ok' });
-    post(hostWindow, { type: 'hook-invoke', id: 'h2', hookName: handler, args: [{ p: 'no' }] });
+    post({ type: 'hook-invoke', id: 'h2', hookName: handler, args: [{ p: 'no' }] });
     await waitFor(() => expect(sent().find((m) => m.id === 'h2')).toMatchObject({ ok: false }));
   }, 30_000);
 });

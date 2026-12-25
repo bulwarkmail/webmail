@@ -14,14 +14,14 @@ import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { switchableSharedStore } from './helpers/shared-store-down';
 
+const basic = (user: string) => `Basic ${Buffer.from(`${user}:secret`).toString('base64')}`;
+const MIN = 60 * 1000;
+
 describe('on a single instance', () => {
   // A stale credential in a context cookie (password changed, app password
   // revoked) was replayed to Stalwart on every call of the cookie-authed
   // routes. Each call is a failed login from the webmail's address, and
   // Stalwart's fail2ban then bans the webmail for everyone.
-
-  const basic = (user: string) => `Basic ${Buffer.from(`${user}:secret`).toString('base64')}`;
-  const MIN = 60 * 1000;
 
   beforeEach(() => resetStoredCredentialBudgetForTests());
 
@@ -113,8 +113,6 @@ describe('with a shared store', () => {
   // password was sent to the mail server once per replica and hour, and the
   // global ceiling of 20 refusals became 20 per replica (#1066).
 
-  const basic = (user: string) => `Basic ${Buffer.from(`${user}:secret`).toString('base64')}`;
-  const MIN = 60 * 1000;
   const T0 = 1_800_000_000_000;
   let store: ReturnType<typeof switchableSharedStore>;
 

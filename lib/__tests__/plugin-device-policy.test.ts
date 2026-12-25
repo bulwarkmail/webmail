@@ -8,20 +8,7 @@ import { EMPTY_POLICY_LAYERS, resolvePolicies, type PolicyLayer } from '@/lib/de
  * bundle, data and connected accounts. Tightening a policy must not do that.
  */
 
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue('code'),
-    codeIds: vi.fn().mockResolvedValue(['kept', 'refused-one']),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    saveThemeCSS: vi.fn().mockResolvedValue(undefined),
-    getThemeCSS: vi.fn().mockResolvedValue(null),
-    deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage({ getCode: async () => 'code', codeIds: async () => ['kept', 'refused-one'] }));
 vi.mock('@/lib/plugin-validator', () => ({ extractPlugin: vi.fn() }));
 vi.mock('@/lib/plugin-loader', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),

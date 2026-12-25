@@ -10,17 +10,7 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
     return path in assets ? new Response(assets[path]) : new Response('missing', { status: 404 });
   }),
 }));
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveThemeCSS: vi.fn(async () => {}),
-    getThemeCSS: vi.fn(async () => null),
-    deleteThemeCSS: vi.fn(async () => {}),
-    deleteThemeSkin: vi.fn(async () => {}),
-    deletePreview: vi.fn(async () => {}),
-    getThemeSkin: vi.fn(async () => null),
-    saveThemeSkin: vi.fn(async () => {}),
-  },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginStorage } from '@/lib/plugin-storage';

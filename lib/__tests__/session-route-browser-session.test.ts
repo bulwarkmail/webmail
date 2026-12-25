@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionRequest } from './helpers/session-request';
 
 /**
  * POST /api/auth/session with `remember: false` (#1559): a sign-in made with
@@ -47,24 +48,9 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-const HEADERS: Record<string, string> = {
-  host: 'webmail.example',
-  origin: 'https://webmail.example',
-  'content-type': 'application/json',
-  'sec-fetch-site': 'same-origin',
-  'sec-fetch-mode': 'cors',
-  'sec-fetch-dest': 'empty',
-};
-
 async function signIn(extra: Record<string, unknown>) {
   const { POST } = await import('@/app/api/auth/session/route');
-  const request = {
-    method: 'POST',
-    json: async () => ({ serverUrl: 'https://mail.example.org', username: 'alice@example.org', password: 'secret', slot: 0, ...extra }),
-    headers: { get: (key: string) => HEADERS[key.toLowerCase()] ?? null },
-    nextUrl: { searchParams: new URLSearchParams(), origin: 'https://webmail.example' },
-  };
-  const res = await POST(request as unknown as Parameters<typeof POST>[0]) as unknown as { status: number };
+  const res = await POST(sessionRequest({ serverUrl: 'https://mail.example.org', username: 'alice@example.org', password: 'secret', slot: 0, ...extra })) as unknown as { status: number };
   expect(res.status).toBe(200);
   const options = written.get('jmap_session');
   expect(options).toBeDefined();

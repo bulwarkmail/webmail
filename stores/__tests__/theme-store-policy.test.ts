@@ -3,17 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const apiFetch = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveThemeCSS: vi.fn(async () => {}),
-    getThemeCSS: vi.fn(async () => null),
-    deleteThemeCSS: vi.fn(async () => {}),
-    deleteThemeSkin: vi.fn(async () => {}),
-    deletePreview: vi.fn(async () => {}),
-    getThemeSkin: vi.fn(async () => null),
-    saveThemeSkin: vi.fn(async () => {}),
-  },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('@/lib/__tests__/helpers/plugin-storage')).emptyPluginStorage());
 
 import { useSettingsStore } from '../settings-store';
 import { useThemeStore } from '../theme-store';

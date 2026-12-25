@@ -5,17 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 vi.mock('@/lib/plugin-runtime', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),
   deactivatePlugin: vi.fn(),

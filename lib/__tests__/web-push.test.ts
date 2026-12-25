@@ -906,6 +906,14 @@ describe('a subscription id the server gave to another device', () => {
   });
 });
 
+/** Web Locks that hand out one lock at a time, the first once `tail` is over. */
+function queueLocksAfter(tail: Promise<unknown>): void {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: (_n: string, run: () => Promise<unknown>) => { const next = tail.then(run, run); tail = next.catch(() => undefined); return next; } },
+  });
+}
+
 describe('a setup that gets stuck', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -914,11 +922,7 @@ describe('a setup that gets stuck', () => {
 
   it('fails in the end and lets the next one through', async () => {
     vi.useFakeTimers();
-    let tail: Promise<unknown> = Promise.resolve();
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: { request: (_n: string, run: () => Promise<unknown>) => { const next = tail.then(run, run); tail = next.catch(() => undefined); return next; } },
-    });
+    queueLocksAfter(Promise.resolve());
     const { registration } = installPushBrowser();
     (registration.pushManager.getSubscription as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
     (registration.pushManager.subscribe as ReturnType<typeof vi.fn>).mockReturnValueOnce(new Promise(() => {}));
@@ -935,13 +939,9 @@ describe('a setup that gets stuck', () => {
   });
 
   it('turns off for the account it was asked about, even if the client disconnected while waiting', async () => {
-    let tail: Promise<unknown> = Promise.resolve();
     let release = () => {};
-    tail = new Promise<void>((resolve) => { release = resolve; });
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: { request: (_n: string, run: () => Promise<unknown>) => { const next = tail.then(run, run); tail = next.catch(() => undefined); return next; } },
-    });
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    queueLocksAfter(held);
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     localStorage.setItem(SUB_KEY, 'push-mine');
     localStorage.setItem(RELAY_BASE_KEY, RELAY);
@@ -969,13 +969,9 @@ describe('a re-sync waiting its turn', () => {
     localStorage.setItem(RELAY_BASE_KEY, RELAY);
     const client = makeClient([sub('push-mine', THIS_DEVICE)]);
     installFetch({ [THIS_DEVICE]: true });
-    let turn: Promise<unknown> = Promise.resolve();
     let release = () => {};
-    turn = new Promise<void>((resolve) => { release = resolve; });
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: { request: (_n: string, run: () => Promise<unknown>) => { const next = turn.then(run, run); turn = next.catch(() => undefined); return next; } },
-    });
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    queueLocksAfter(held);
 
     const resync = resyncWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false });
     await vi.waitFor(() => expect((navigator as unknown as { locks: unknown }).locks).toBeTruthy());

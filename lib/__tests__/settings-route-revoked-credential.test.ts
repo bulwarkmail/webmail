@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // GHSA-pgpj-r2xr-985r: settings sync took the context cookie as proof of
 // identity without asking the mail server, so after an app password was
@@ -26,14 +27,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
@@ -62,12 +56,7 @@ function basic(pass: string): string {
 async function signIn(authHeader: string) {
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  const cookieStore = {
-    get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
-    set: (n: string, v: string) => { jar.set(n, v); },
-    delete: (n: string) => { jar.delete(n); },
-  };
-  setStalwartAuthContextInStore(cookieStore as never, 0, { serverUrl: SERVER, username: USER, authHeader });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, username: USER, authHeader });
 }
 
 async function read() {

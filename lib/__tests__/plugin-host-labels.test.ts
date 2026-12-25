@@ -24,16 +24,10 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock('@/stores/toast-store', () => ({ toast }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[], id: string): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'ui-extension', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const FORWARDER = plugin(['email:forward'], 'e-invoice');
-const SMIME = plugin(['email:raw-send'], 'smime');
+const FORWARDER = makePlugin('e-invoice', ['email:forward']);
+const SMIME = makePlugin('smime', ['email:raw-send']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args, { privileged: p.id === 'smime' });
 
 const original = (headers: Record<string, string>, sender = 'colleague@example.com') => ({

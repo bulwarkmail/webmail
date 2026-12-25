@@ -1,25 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetRelayRegistration, keepRelayRegistration, relayRegistrationsKey } from '@/lib/pwa-notify/worker-state';
+import { FakeCaches } from './sw-harness';
 
-const store = new Map<string, string>();
+let caches: FakeCaches;
 
 beforeEach(() => {
-  store.clear();
-  vi.stubGlobal('caches', {
-    open: async () => ({
-      match: async (key: string) => (store.has(key) ? new Response(store.get(key)) : undefined),
-      put: async (key: string, res: Response) => { store.set(key, await res.text()); },
-    }),
-  });
+  caches = new FakeCaches();
+  vi.stubGlobal('caches', caches);
 });
 
-const stored = () => JSON.parse(store.get(relayRegistrationsKey(window.location.origin)) ?? 'null');
+const stored = async () => (await caches.match(relayRegistrationsKey(window.location.origin)))?.json();
 
 describe('what the worker keeps to re-register without a tab', () => {
   it('keeps one entry per account and the key', async () => {
     await keepRelayRegistration('a', { relay: 'https://r', subscriptionId: 'd1', accountLabel: 'a@x' }, 'KEY');
     await keepRelayRegistration('b', { relay: 'https://r', subscriptionId: 'd2' }, 'KEY');
-    expect(stored()).toEqual({
+    expect(await stored()).toEqual({
       applicationServerKey: 'KEY',
       entries: { a: { relay: 'https://r', subscriptionId: 'd1', accountLabel: 'a@x' }, b: { relay: 'https://r', subscriptionId: 'd2' } },
     });
@@ -29,7 +25,7 @@ describe('what the worker keeps to re-register without a tab', () => {
     await keepRelayRegistration('a', { relay: 'https://r', subscriptionId: 'd1' }, 'KEY');
     await keepRelayRegistration('b', { relay: 'https://r', subscriptionId: 'd2' }, 'KEY');
     await forgetRelayRegistration('a');
-    expect(Object.keys(stored().entries)).toEqual(['b']);
+    expect(Object.keys((await stored()).entries)).toEqual(['b']);
   });
 
   it('stays out of the way without a Cache API', async () => {
