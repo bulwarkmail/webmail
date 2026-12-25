@@ -56,6 +56,15 @@ describe('buildMdnMessage — header encoding & normalisation', () => {
     expect(msg).toMatch(/^Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/m);
   });
 
+  it('splits a long non-ASCII subject into encoded words on folded lines', () => {
+    const subject = '日本語'.repeat(130);
+    const msg = buildMdnMessage({ ...base, subject });
+    const header = /^Subject: ((?:.*\r\n )*.*)\r\n/m.exec(msg)![1];
+    const words = header.split('\r\n ');
+    expect(words.every((word) => /^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/.test(word) && word.length <= 75)).toBe(true);
+    expect(words.map((word) => Buffer.from(word.slice(10, -2), 'base64').toString('utf8')).join('')).toBe(subject);
+  });
+
   it('normalises Message-ID from a string[] and adds missing angle brackets', () => {
     expect(buildMdnMessage({ ...base, originalMessageId: ['arr@x.com'] })).toMatch(
       /^In-Reply-To: <arr@x\.com>$/m,

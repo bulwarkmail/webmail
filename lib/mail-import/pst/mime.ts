@@ -15,6 +15,8 @@
  * message.rtf. Every part is UTF-8 and base64, so the result is 7-bit.
  */
 
+import { encodedWords } from "@/lib/mdn";
+
 export interface MailAddress {
   name?: string;
   email: string;
@@ -71,18 +73,7 @@ const PRINTABLE = /^[\x20-\x7e]*$/;
 export function encodeHeaderText(text: string): string {
   const clean = text.replace(/[\r\n]+/g, " ");
   if (PRINTABLE.test(clean)) return clean;
-  // Each word holds at most 45 bytes (60 base64 characters), split between characters.
-  const words: string[] = [];
-  let chunk = "";
-  for (const ch of clean) {
-    if (encoder.encode(chunk + ch).length > 45) {
-      words.push(chunk);
-      chunk = "";
-    }
-    chunk += ch;
-  }
-  if (chunk) words.push(chunk);
-  return words.map((w) => `=?UTF-8?B?${base64(encoder.encode(w))}?=`).join(`${CRLF} `);
+  return encodedWords(clean);
 }
 
 function formatAddress(a: MailAddress): string {
