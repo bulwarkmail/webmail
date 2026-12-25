@@ -325,17 +325,21 @@ function useTaskActions(form: TaskForm) {
     onSave, onClose, title, setSaving, requestClose,
   } = form;
 
+  // The shortcut can come again, or repeat, while a save is still running.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!title.trim()) return;
+    if (savingRef.current || !title.trim()) return;
     const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
     if (due && !due.checkValidity()) {
       due.focus();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       if ((await onSave(taskChanges(form))) !== false) onClose();
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
