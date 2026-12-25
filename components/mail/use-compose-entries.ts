@@ -25,6 +25,7 @@ import { ownReplyAddresses } from "@/lib/reply-recipients";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { clientForLogin } from "@/lib/login-client";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
+import { parseRecipientList } from '@/lib/email-composer-utils';
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { consumePendingMailto, mailLinkAccountId, subscribeToPendingMailto } from "@/lib/protocol-handlers/session";
@@ -692,8 +693,8 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     revealComposer('compose');
   };
 
-  // "Edit as new" on a sent message (#1781): a new composer filled in as the
-  // message went out. The sent message stays as it is.
+  // "Edit as new" on any message (#1781, #2327): a new composer filled in from
+  // it. The original message stays as it is.
   const handleEditAsNew = async (email: Email) => {
     if (!client) return;
     await closeOpenComposer();
@@ -727,10 +728,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       identities: composerIdentities,
       noSubject: t('email_composer.no_subject'),
     });
-    const recipients = (list: typeof sent.to) => (list ?? []).map(a => a.email).filter(Boolean);
+    const gateRecipients = (list: string) => parseRecipientList(list).map(r => r.email?.trim()).filter((e): e is string => !!e);
     if (!(await withComposeGate('compose', {
-      to: recipients(sent.to),
-      cc: recipients(sent.cc),
+      to: gateRecipients(opened.to),
+      cc: gateRecipients(opened.cc),
       subject: opened.subject,
       body: getDraftComposerBody(sent).bodyText,
     }, () => {}))) return;
@@ -741,7 +742,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   };
 
   const reportEditAsNewFailure = (error: unknown) => {
-    console.error('Opening the sent message as a new one failed:', error);
+    console.error('Opening the message as a new one failed:', error);
     toast.error(t('mail_p2_desk.reader_failed'));
   };
 

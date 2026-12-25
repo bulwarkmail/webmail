@@ -249,7 +249,7 @@ describe('Print from the row', () => {
   });
 });
 
-// #1781: Edit as new, for sent mail only.
+// #1781, #2327: Edit as new, for any non-draft message.
 describe('Edit as new', () => {
   const labels = (role: string | undefined, onEditAsNew?: () => void, keywords: Record<string, boolean> = { $seen: true }) => {
     const { result } = renderHook(() => useMessageActionList({
@@ -272,11 +272,12 @@ describe('Edit as new', () => {
     expect(onEditAsNew).toHaveBeenCalledTimes(1);
   });
 
-  it('is not offered outside Sent, for a draft, or without a handler', () => {
-    expect(labels('sent', vi.fn())).toContain('edit_as_new');
-    expect(labels('inbox', vi.fn())).not.toContain('edit_as_new');
-    expect(labels(undefined, vi.fn())).not.toContain('edit_as_new');
+  it('is offered across folders, but not for a draft or without a handler', () => {
+    for (const role of ['sent', 'inbox', 'archive', 'trash', undefined]) {
+      expect(labels(role, vi.fn())).toContain('edit_as_new');
+    }
     expect(labels('sent', vi.fn(), { $draft: true })).not.toContain('edit_as_new');
+    expect(labels('inbox', vi.fn(), { $draft: true })).not.toContain('edit_as_new');
     expect(labels('sent')).not.toContain('edit_as_new');
   });
 
@@ -308,6 +309,34 @@ describe('Edit as new', () => {
     const menu = screen.getByRole('menu', { name: 'more_actions' });
     fireEvent.click(within(menu).getByTestId('ctx-edit-as-new'));
     expect(onEditAsNew).toHaveBeenCalledTimes(1);
+  });
+
+  it('is in the row menu and reader ⋮ outside Sent (#2327)', () => {
+    const onEditAsNew = vi.fn();
+    const onClose = vi.fn();
+    const { unmount } = render(
+      <EmailContextMenu
+        email={email}
+        position={{ x: 10, y: 10 }}
+        isOpen
+        onClose={onClose}
+        menuRef={{ current: null }}
+        mailboxes={mailboxes}
+        selectedMailbox="inbox"
+        currentMailboxRole="inbox"
+        onEditAsNew={onEditAsNew}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('ctx-edit-as-new'));
+    expect(onEditAsNew).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+    unmount();
+
+    renderViewer({ currentMailboxRole: 'inbox', onEditAsNew });
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    const menu = screen.getByRole('menu', { name: 'more_actions' });
+    fireEvent.click(within(menu).getByTestId('ctx-edit-as-new'));
+    expect(onEditAsNew).toHaveBeenCalledTimes(2);
   });
 });
 
