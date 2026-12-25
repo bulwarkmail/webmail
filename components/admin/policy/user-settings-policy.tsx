@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Lock, Plus, RotateCcw } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/ui/number-input';
 import { Badge } from '@/components/admin/badge';
 import { AdminLink } from '@/components/admin/admin-link';
 import { inputClass, RevertButton } from '@/components/admin/config-items';
@@ -151,11 +152,11 @@ export function SettingValueInput({ setting, value, onChange, ariaLabel }: {
   }
   if (setting.type === 'number') {
     return (
-      <input
-        type="number"
+      <NumberInput
+        integer={false}
         aria-label={ariaLabel}
-        value={typeof value === 'number' ? value : ''}
-        onChange={(e) => { if (e.target.value !== '' && Number.isFinite(Number(e.target.value))) onChange(Number(e.target.value)); }}
+        value={typeof value === 'number' ? value : undefined}
+        onChange={onChange}
         className={cn(inputClass, 'w-28')}
       />
     );
