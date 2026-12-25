@@ -1135,7 +1135,10 @@ class Round {
       this.local.add(moved);
       return moved;
     } catch (error) {
-      if (known) this.remember(known);
+      if (known) {
+        this.remember(known);
+        await this.sync.save();
+      }
       throw error;
     }
   }
@@ -1201,6 +1204,7 @@ class Round {
           if (known) {
             this.remember(known);
             this.matched.set(node.id, back.value);
+            await this.sync.save();
           }
         } else {
           said(moved.aside);
@@ -1362,7 +1366,9 @@ class Round {
       if (this.drive) await this.host.controls.drive?.markInSync(this.root.id, entry.path, node.id, expectOf(entry)).catch(() => null);
       return true;
     }
-    if ((this.drive && entry.placeholder?.identity === node.id) || await this.sameContent(entry, node)) {
+    // The same node and nothing edited here: in sync, or its content was never here.
+    const same = this.drive && entry.placeholder?.identity === node.id && (entry.placeholder.inSync || !entry.placeholder.hydrated);
+    if (same || await this.sameContent(entry, node)) {
       this.claim(entry);
       this.matched.set(node.id, entry);
       this.remember(this.itemOf(node, entry, entry.path));
