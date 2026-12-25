@@ -168,7 +168,13 @@ function compile(tree: Node): Inst[] {
         return;
       }
       case 'repeat': {
-        for (let k = 0; k < node.min; k++) emit(node.node);
+        for (let k = 0; k < node.min; k++) {
+          const before = prog.length;
+          emit(node.node);
+          // Nothing written: an empty group or a {0} inside, and the other
+          // rounds write nothing either. MAX_STATES doesn't count them.
+          if (prog.length === before) break;
+        }
         if (node.max === Infinity) {
           const split = prog.length;
           prog.push({ op: 'split', a: split + 1, b: -1 });
