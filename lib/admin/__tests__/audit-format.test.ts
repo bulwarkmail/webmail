@@ -5,6 +5,7 @@ import de from '@/locales/de/common.json';
 import {
   AUDIT_ACTION_LABELS, AUDIT_WORDS, auditActionKey, auditActionLabel, formatAuditActor, formatAuditDetail, type Translate,
 } from '../audit-format';
+import { UPDATER_ACTIONS } from '@/lib/updater/types';
 
 const tEn = createTranslator({ locale: 'en', messages: en, namespace: 'admin.logs' }) as unknown as Translate;
 const tDe = createTranslator({ locale: 'de', messages: de, namespace: 'admin.logs' }) as unknown as Translate;
@@ -58,6 +59,10 @@ describe('auditActionLabel', () => {
   it('names an action in words, not by its id', () => {
     expect(auditActionLabel('admin.login')).toBe('Signed in');
     expect(auditActionLabel('admin.login_blocked')).toBe('Sign-in blocked');
+  });
+
+  it('names what the updater page asks for', () => {
+    for (const action of ['settings', ...UPDATER_ACTIONS]) expect(AUDIT_ACTION_LABELS).toHaveProperty([`updater.${action}`]);
   });
 
   it('keeps the id of an action it does not know', () => {
