@@ -191,12 +191,6 @@ function pathOfFolder(folders: FileResource[], folder: FileResource): string {
   return "/" + names.join("/");
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
-}
-
 export function FileBrowser({
   currentPath,
   resources,
@@ -801,7 +795,7 @@ export function FileBrowser({
   useEffect(() => {
     if (!ownsKeyboard) return;
     const handler = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || isAppShortcutBlocked(e)) return;
+      if (isAppShortcutBlocked(e)) return;
       if (showNewFolder || showNewTextFile || renameTarget || renameFolder || shareTargetId || moveTarget) return;
       // A preview, editor or confirmation is open on top of the list.
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
