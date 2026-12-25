@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import {
   clearStalwartAuthContextInStore,
@@ -282,6 +283,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const remembered = remember !== false;
     const token = encryptSession(normalizedServerUrl, username, accessToken ? { token: accessToken } : password, signedInAt, accountName, remembered, address);
     const cookieStore = await cookies();
+    clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
     cookieStore.set(cookieName, token, getSignInCookieOptions(remembered));
     setStalwartAuthContextInStore(cookieStore, slot, {
       serverUrl: normalizedServerUrl,

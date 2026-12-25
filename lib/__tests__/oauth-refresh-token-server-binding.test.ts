@@ -23,12 +23,14 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
   isPublicHttpUrl: async () => true,
   fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
 }));
+/** Off: sign-ins get an access token alone. */
+let issuesRefreshTokens = true;
 // The sign-in itself is not under test: the typed server accepts the password and code.
 vi.mock('@/lib/auth/stalwart-password-login', () => ({
   STALWART_LOOPBACK_REDIRECT_URI: 'http://127.0.0.1/bulwark-webmail/callback',
   stalwartPasswordLogin: async (opts: { serverUrl: string }) => ({
     ok: true,
-    tokens: { access_token: 'AT-OWN', refresh_token: 'RT-OWN-SERVER', expires_in: 3600 },
+    tokens: { access_token: 'AT-OWN', ...(issuesRefreshTokens ? { refresh_token: 'RT-OWN-SERVER' } : {}), expires_in: 3600 },
     tokenEndpoint: `${opts.serverUrl}/auth/token`,
     clientId: 'bulwark-webmail',
   }),
@@ -80,7 +82,7 @@ function providers(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
   if (url.pathname === '/auth/token') {
     const params = new URLSearchParams(body);
     if (params.get('grant_type') === 'authorization_code') {
-      return Promise.resolve(Response.json({ access_token: `AT-${url.host}`, refresh_token: `RT-ISSUED-BY-${url.host}`, expires_in: 3600 }));
+      return Promise.resolve(Response.json({ access_token: `AT-${url.host}`, ...(issuesRefreshTokens ? { refresh_token: `RT-ISSUED-BY-${url.host}` } : {}), expires_in: 3600 }));
     }
     return Promise.resolve(Response.json({ access_token: `AT2-${url.host}`, refresh_token: params.get('refresh_token'), expires_in: 3600 }));
   }
@@ -391,6 +393,85 @@ describe('a refresh token only goes to the server that issued it', () => {
     expect((await renew()).status).toBe(200);
     expect(sentTo('default.example', 'RT-OWN-SERVER')).toEqual([]);
     expect(sentTo('own.example', 'RT-OWN-SERVER')).toHaveLength(1);
+  });
+});
+
+describe('a sign-in on a slot that still holds the cookies of an earlier account', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    jar = new Map();
+    received = [];
+    config = { jmapServerUrl: 'https://default.example', oauthClientId: 'webmail', allowCustomJmapEndpoint: true };
+    vi.stubGlobal('fetch', vi.fn(providers));
+  });
+  afterEach(() => {
+    issuesRefreshTokens = true;
+    vi.unstubAllGlobals();
+  });
+
+  /** What a sign-in to a typed server leaves in `slot` when its sign-out never got through. */
+  async function leaveBehind(slot: number) {
+    const store = await (await import('next/headers')).cookies() as never;
+    const { writeSignInStamp } = await import('@/lib/auth/session-age');
+    const { writeCustomUpstream } = await import('@/lib/oauth/custom-upstream');
+    const { encodeCachedAccessToken } = await import('@/lib/oauth/tokens');
+    const suffix = slot === 0 ? '' : `_${slot}`;
+    jar.set(`jmap_rt${suffix}`, `RT-EARLIER-${slot}`);
+    jar.set(`jmap_rts${suffix}`, 'earlier');
+    jar.set(`jmap_at${suffix}`, encodeCachedAccessToken(`AT-EARLIER-${slot}`, 3600)!);
+    jar.set(`jmap_idt${suffix}`, `ID-EARLIER-${slot}`);
+    writeSignInStamp(store, slot, { signedInAt: 1, refreshToken: `RT-EARLIER-${slot}`, serverId: null, customServer: 'https://earlier.example' });
+    writeCustomUpstream(store, slot, { serverUrl: 'https://earlier.example', clientId: 'c' }, true);
+  }
+
+  async function post(route: { POST: (request: NextRequest) => Promise<Response> }, path: string, body: Record<string, unknown>) {
+    const res = await route.POST(new NextRequest(`https://webmail.example/api/auth/${path}`, {
+      method: 'POST', headers: SAME_ORIGIN, body: JSON.stringify({ slot: 0, ...body }),
+    }));
+    expect(res.status).toBe(200);
+  }
+
+  const redirectUri = 'https://webmail.example/en/auth/callback';
+  const signIns: Record<string, () => Promise<void>> = {
+    'a password and code': async () => post(await import('@/app/api/auth/totp-token-exchange/route'), 'totp-token-exchange', { serverUrl: 'https://default.example', username: 'me@default.example', password: 'pw', totp: '123456' }),
+    'the code exchange': async () => post(await import('@/app/api/auth/token/route'), 'token', { code: 'c', code_verifier: 'v'.repeat(43), redirect_uri: redirectUri }),
+    'the server-side provider sign-in': async () => {
+      const { encryptPayload } = await import('@/lib/auth/crypto');
+      jar.set('sso_pending', encryptPayload({ state: 's', code_verifier: 'v'.repeat(43), redirect_uri: redirectUri, created_at: Date.now() }, 'sso-pending'));
+      await post(await import('@/app/api/auth/sso/complete/route'), 'sso/complete', { code: 'c', state: 's' });
+    },
+    "the desktop app's hand-off": async () => {
+      const { stashHandoff } = await import('@/lib/auth/handoff-store');
+      const verifier = 'v'.repeat(64);
+      const code = await stashHandoff({
+        flow: 'desktop-tokens', server_url: 'https://default.example', server_id: null, custom: false,
+        access_token: 'AT-OWN', ...(issuesRefreshTokens ? { refresh_token: 'RT-OWN-SERVER' } : {}), expires_in: 3600, signed_in_at: Date.now(),
+      }, { challenge: createHash('sha256').update(verifier, 'ascii').digest('base64url'), state: 's' });
+      await post(await import('@/app/api/auth/desktop-handoff/redeem/route'), 'desktop-handoff/redeem', { code, code_verifier: verifier, allowed_servers: null });
+    },
+    'a pasted token': async () => post(await import('@/app/api/auth/session/route'), 'session', { serverUrl: 'https://default.example', username: 'me@default.example', token: 'AT-PASTED' }),
+  };
+
+  const cookiesOf = (slot: number) => [...jar].filter(([name]) => (slot === 0 ? !/_\d+$/.test(name) : name.endsWith(`_${slot}`)));
+
+  it.each(Object.keys(signIns).flatMap((name) => [[name, true], [name, false]] as const))('%s keeps none of them (refresh token issued: %s), and leaves the other slots alone', async (name, issues) => {
+    issuesRefreshTokens = issues;
+    await leaveBehind(0);
+    await leaveBehind(1);
+    const earlier = new Map(cookiesOf(0));
+    const other = cookiesOf(1);
+
+    await signIns[name]();
+    for (const [cookie, value] of cookiesOf(0)) expect(value, cookie).not.toBe(earlier.get(cookie));
+    expect(cookiesOf(1)).toEqual(other);
+
+    // The page is loaded again.
+    received = [];
+    const { PUT } = await import('@/app/api/auth/token/route');
+    const reload = await PUT(new NextRequest('https://webmail.example/api/auth/token?slot=0', { method: 'PUT', headers: SAME_ORIGIN }));
+    expect(JSON.stringify(await reload.json())).not.toContain('EARLIER');
+    expect(sentAnywhere('EARLIER')).toEqual([]);
+    expect(reload.status).toBe(issues && name !== 'a pasted token' ? 200 : 401);
   });
 });
 

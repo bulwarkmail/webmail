@@ -33,6 +33,7 @@ import {
   isRevokeOnSignOutEnabled,
   storeIdToken,
 } from '@/lib/oauth/end-session';
+import { clearSlotTokenCookies } from '@/lib/oauth/provider-sign-in-cookies';
 import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, type TokenServer } from '@/lib/oauth/slot-renewal';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
@@ -196,6 +197,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     });
 
     const cookieStore = await cookies();
+    clearSlotTokenCookies(cookieStore, slot);
     if (tokens.refresh_token) {
       const cookieName = refreshTokenCookieName(slot);
       const options = getSignInCookieOptions(remember);

@@ -16,6 +16,7 @@ import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { jmapServerAllowed } from '@/lib/desktop/policy-schema';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { storeIdToken } from '@/lib/oauth/end-session';
+import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
 import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -93,6 +94,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
+    clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
     // A typed server's token is only kept where it can be sealed to that
     // server: without a session secret its renewal would go to the configured one.
     const refreshToken = parked.custom && !hasSessionSecret() ? undefined : parked.refresh_token;
