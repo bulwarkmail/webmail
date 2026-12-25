@@ -34,6 +34,17 @@ describe('where Restore puts a message', () => {
     expect(restoreTargetForAll(null, [{ id: 'a', mailboxIds: {} }, { id: 'c', mailboxIds: {} }], mailboxes, 'trash')).toBe('inbox');
   });
 
+  it('drafts to Drafts and sent messages to Sent when nothing was noted', () => {
+    const withRoles = [...mailboxes, { id: 'drafts', role: 'drafts' }, { id: 'sent', role: 'sent' }] as unknown as Mailbox[];
+    useAuthStore.setState({ identities: [{ id: 'i1', email: 'me@example.org' }] as never });
+    const draft = { id: 'd', mailboxIds: { trash: true }, keywords: { $draft: true } };
+    expect(restoreTarget(null, draft, withRoles, 'trash')).toBe('drafts');
+    expect(restoreTarget(null, { id: 's', mailboxIds: { trash: true }, from: [{ email: 'me@example.org' }] }, withRoles, 'trash')).toBe('sent');
+    // Never into another account: the team has no Drafts of its own.
+    expect(restoreTarget(null, { ...draft, sourceAccountId: 'team' }, withRoles, 'trash')).toBe('team:inbox');
+    useAuthStore.setState({ identities: [] });
+  });
+
   it('Trash itself is never noted as where a message came from', () => {
     rememberTrashOrigins(null, [{ id: 'e5', mailboxIds: { trash: true } }], mailboxes);
     expect(localStorage.getItem('bulwark.trashOrigin.v2')).toBeNull();

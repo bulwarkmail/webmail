@@ -354,7 +354,7 @@ export function EmailContextMenu({
     onClose();
   };
 
-  // In Trash: back to the folder it came from, or its account's Inbox.
+  // In Trash: back to the folder it came from, or its account's Drafts, Sent or Inbox.
   const inTrash = currentMailboxRole === "trash";
   const restoreTo = inTrash && onMoveToMailbox ? restoreTarget(emailStore.getState, email, mailboxes, selectedMailbox) : undefined;
   const batchRestoreTo = inTrash && onBatchMoveToMailbox && showBatchActions
