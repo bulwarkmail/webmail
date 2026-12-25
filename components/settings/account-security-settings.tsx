@@ -20,6 +20,7 @@ import { sanitizeI18nHtml } from '@/lib/email-sanitization';
 import { IS_LITE } from '@/lib/lite';
 import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
+import { fromDisplayDate, toDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TermInfo } from '@/components/ui/term';
@@ -364,7 +365,7 @@ function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppP
         {entry.createdAt && (
           <span className="text-xs text-muted-foreground">
             {new Date(entry.createdAt).toLocaleDateString()}
-            {entry.expiresAt ? ` · expires ${new Date(entry.expiresAt).toLocaleDateString()}` : ''}
+            {entry.expiresAt ? ` · expires ${toDisplayDate(new Date(entry.expiresAt)).toLocaleDateString()}` : ''}
           </span>
         )}
         {entry.allowedIps.length > 0 && (
@@ -423,7 +424,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
     try {
       const result = await onCreate({
         description: newDescription.trim(),
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        expiresAt: expiresAt ? fromDisplayDate(new Date(`${expiresAt}T23:59:59`)).toISOString() : null,
         allowedIps: parseIpList(allowedIpsRaw),
       });
       setCreatedSecret(result.secret);
