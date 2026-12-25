@@ -21,10 +21,7 @@ vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: (
 vi.mock('@/components/templates/template-picker', () => ({ TemplatePicker: () => null }));
 vi.mock('@/components/templates/template-form', () => ({ TemplateForm: () => null }));
 vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () => null }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
-}));
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
 
 const resources = vi.hoisted(() => ({ files: new Map<string, File>(), progress: new Set<string>() }));
 vi.mock('@/lib/plugin-storage', async original => ({
@@ -107,7 +104,6 @@ afterEach(async () => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.clearAllTimers(); vi.useRealTimers();
 });
 
-type Control = 'toolbar';
 async function openComposer(strict = false) {
   const closed = vi.fn();
   let reopen!: () => void;
@@ -135,8 +131,8 @@ async function openComposer(strict = false) {
       fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files } }); await advance();
     },
     // The bin asks nothing (compose-p2-10).
-    discard: (control: Control) => {
-      fireEvent.click(screen.getByTestId(control === 'toolbar' ? 'composer-discard' : 'composer-close'));
+    discard: () => {
+      fireEvent.click(screen.getByTestId('composer-discard'));
       expect(screen.queryByRole('alertdialog')).toBeNull();
     },
     reopen: async () => { act(() => reopen()); await advance(); },
@@ -151,10 +147,9 @@ function expectNewComposer() {
 }
 // The X no longer asks Save or Discard: it saves (composer-save-pending-attachments).
 // Discard is the toolbar's.
-const modes = (['toolbar'] as const).flatMap(control => [false, true].map(strict => ({ control, strict })));
 
 describe('explicit Discard with pending attachment uploads', () => {
-  describe.each(modes)('$control control, Strict Mode=$strict', ({ control, strict }) => {
+  describe.each([false, true])('Strict Mode=%s', strict => {
     it.each(['success', 'network', 'HTTP rejection', 'timeout'] as const)('ignores late %s, cancels A/C and preserves B', async terminal => {
       const uploaded = vi.spyOn(emailHooks.onAfterAttachmentUpload, 'emit');
       const upload = vi.spyOn(client, 'uploadBlob');
@@ -168,7 +163,7 @@ describe('explicit Discard with pending attachment uploads', () => {
       void upload.mock.results[0].value.then(settled, settled);
       expect([...resources.files.values()].map(f => f.name)).toEqual(['A.txt']);
       expect(resources.progress.size).toBe(1);
-      c.discard(control); await advance();
+      c.discard(); await advance();
       await c.reopen(); await c.add(file('B.txt')); await complete(1);
       expectNewComposer();
 
@@ -224,7 +219,7 @@ describe('explicit Discard with pending attachment uploads', () => {
     await c.add(file('A.txt'), file('C.txt'));
     if (method === 'deleteFile') await complete(0);
     expect(entered).toHaveBeenCalledOnce();
-    c.discard('toolbar'); await advance();
+    c.discard(); await advance();
     await c.reopen();
     await act(async () => { gate.resolve(); }); await advance();
     await c.add(file('B.txt')); await complete(UploadXHR.instances.findIndex(xhr => xhr.body?.name === 'B.txt'));

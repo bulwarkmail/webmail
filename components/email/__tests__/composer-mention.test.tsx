@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/core';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { EmailComposer } from '../email-composer';
+import { stubEditorLayout } from './helpers/editor-layout';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // The real composer around the real editor and its "@" recipient list: the
@@ -26,127 +27,34 @@ vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () =
 vi.mock('@/hooks/use-focus-trap', () => ({
   useFocusTrap: () => ({ current: null }),
 }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
-}));
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
 
 // ─── Store mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('@/stores/auth-store', () => {
-  const state = {
-    client: null,
-    identities: [],
-    primaryIdentity: null,
-    isAuthenticated: false,
-    isDemoMode: false,
-    activeAccountId: null,
-    connectionLost: false,
-    getClientForAccount: () => undefined,
-    getAllConnectedClients: () => new Map(),
-    syncIdentities: () => {},
-    refreshIdentities: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useAuthStore: hook };
-});
-
-vi.mock('@/stores/identity-store', () => {
-  const state = {
-    identities: [{ id: 'id-me', email: 'me@example.com', name: 'Me' }],
-    defaultIdentityId: 'id-me',
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useIdentityStore: hook };
-});
-
-vi.mock('@/stores/account-store', () => {
-  const state = { accounts: [], getAccountById: () => undefined };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useAccountStore: hook };
-});
-
-vi.mock('@/stores/email-store', () => {
-  const state = {
-    draftSaveEnabled: false,
-    sendRawEmail: async () => ({ sent: true }),
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useEmailStore: hook };
-});
+vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore());
+vi.mock('@/stores/identity-store', async () => (await import('./helpers/composer-mocks')).identityStore());
+vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-mocks')).accountStore());
+vi.mock('@/stores/email-store', async () => (await import('./helpers/composer-mocks')).emailStore());
 
 // What the address autocomplete finds: contacts, directory, recent recipients.
 const addressBook = vi.hoisted(() => ({ entries: [] as Array<{ name: string; email: string; group?: unknown }> }));
 
-vi.mock('@/stores/settings-store', () => {
-  const state = {
-    timeFormat: '24h',
-    plainTextMode: false,
-    subAddressDelimiter: '+',
-    autoSelectReplyIdentity: true,
-    attachmentReminderEnabled: false,
-    attachmentReminderKeywords: [],
-    emptySubjectWarningEnabled: true,
-    recipientMentionsEnabled: true,
-    mentionAddsRecipientTo: 'to',
-    sendDelaySeconds: 0,
-    signaturePosition: 'above_quote',
-    signatureSeparatorEnabled: false,
-    requestReadReceiptDefault: false,
-    addTrustedSender: () => {},
-    trustedSendersAddressBook: null,
-    updateSetting: () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useSettingsStore: hook };
-});
+vi.mock('@/stores/settings-store', async () => (await import('./helpers/composer-mocks')).settingsStore({ recipientMentionsEnabled: true, mentionAddsRecipientTo: 'to' }));
 
-vi.mock('@/stores/contact-store', () => {
-  const state = {
-    contacts: [],
+vi.mock('@/stores/contact-store', async () => ({
+  ...(await import('./helpers/composer-mocks')).contactStore({
     // Matches anywhere, as the real one does.
     getAutocomplete: (query: string) => addressBook.entries.filter((e) =>
       `${e.name} ${e.email}`.toLowerCase().includes(query.toLowerCase())),
     getGroupRecipients: () => [],
-    addToTrustedSendersBook: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return {
-    useContactStore: hook,
-    // The real helpers; an empty address book never reaches the second.
-    findContactByAddress: (contacts: typeof state.contacts, email: string) =>
-      contacts.find((c: { emails?: Record<string, { address: string }> }) =>
-        Object.values(c.emails ?? {}).some((e) => e.address.toLowerCase() === email.toLowerCase())) ?? null,
-    getContactNameOnly: () => '',
-  };
-});
+  }),
+  // The real helpers; an empty address book never reaches the second.
+  findContactByAddress: (contacts: { emails?: Record<string, { address: string }> }[], email: string) =>
+    contacts.find((c) => Object.values(c.emails ?? {}).some((e) => e.address.toLowerCase() === email.toLowerCase())) ?? null,
+  getContactNameOnly: () => '',
+}));
 
-vi.mock('@/stores/template-store', () => {
-  const state = { templates: [], addTemplate: async () => {} };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useTemplateStore: hook };
-});
+vi.mock('@/stores/template-store', async () => (await import('./helpers/composer-mocks')).templateStore());
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
@@ -154,46 +62,13 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
-vi.mock('@/lib/plugin-hooks', () => ({
-  identityHooks: {
-    onSignatureRender: { size: 0, transform: async (value: unknown) => value },
-    onIdentitySelect: { size: 0, emit: async () => {} },
-    onSelectReplyIdentity: { size: 0 },
-  },
-  templateHooks: {
-    onTemplateRender: { size: 0, transform: async (value: unknown) => value },
-    onTemplateApply: { size: 0, emit: async () => {} },
-  },
-  emailHooks: {
-    onComposerOpen: { call: async () => [] },
-    onRecipientChange: { call: async () => [] },
-    getRecipientSuggestions: { call: async () => [] },
-    onRecipientChipsChange: { transform: async (chips: unknown) => chips },
-    onDraftChange: { emit: () => {} },
-    onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
-    onComposeSend: { takeOver: async () => 'default' },
-    onTransformOutgoingEmail: { transform: async (email: unknown) => email },
-  },
-  contactHooks: {
-    search: { call: async () => [] },
-    onProvideRecipientSuggestions: { transform: async (initial: unknown) => initial },
-  },
-}));
-
-vi.mock('@/lib/email-sanitization', () => ({
-  sanitizeSignatureHtml: (v: string) => v,
-  sanitizeEmailHtml: (v: string) => v,
-}));
+vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks());
+vi.mock('@/lib/email-sanitization', async () => (await import('./helpers/composer-mocks')).noSanitizing());
 
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
-  appendPlainTextSignature: (body: string) => body,
-  getPlainTextSignature: () => '',
-}));
+vi.mock('@/lib/signature-utils', async (original) => (await import('./helpers/composer-mocks')).noTextSignature(await original()));
 vi.mock('@/lib/sub-addressing', () => ({ generateSubAddress: () => '' }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => s }));
@@ -253,21 +128,7 @@ const press = (editor: Editor, key: string, init: KeyboardEventInit = {}) =>
 const mentionList = () => screen.queryByRole('listbox', { name: 'mention_recipients' });
 
 describe('composer with the @ recipient list', () => {
-  // jsdom has no layout. After an insertion the editor focuses a frame later
-  // and ProseMirror measures a Range to scroll the cursor into view, and a
-  // mousedown in the body asks for the element under the pointer.
-  const range = Range.prototype as unknown as Record<string, unknown>;
-  const doc = document as unknown as Record<string, unknown>;
-  beforeAll(() => {
-    range.getClientRects = () => [];
-    range.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 });
-    doc.elementFromPoint = () => null;
-  });
-  afterAll(() => {
-    delete range.getClientRects;
-    delete range.getBoundingClientRect;
-    delete doc.elementFromPoint;
-  });
+  stubEditorLayout();
 
   it('lists To recipients only - never Bcc', async () => {
     const { editor } = await renderComposer();

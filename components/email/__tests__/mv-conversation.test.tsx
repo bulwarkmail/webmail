@@ -33,37 +33,43 @@ const { EmailViewer } = await import('../email-viewer');
 const settingsAtStart = useSettingsStore.getState();
 afterEach(() => { useSettingsStore.setState(settingsAtStart, true); });
 
+const mailboxes: Mailbox[] = [
+  { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
+] as unknown as Mailbox[];
+
+function mail(n: number, overrides: Partial<Email> = {}): Email {
+  return {
+    id: `m${n}`,
+    blobId: `b${n}`,
+    threadId: 't1',
+    mailboxIds: { inbox: true },
+    keywords: { $seen: true },
+    from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }],
+    to: [{ name: 'Me', email: 'me@example.com' }],
+    subject: 'Subject',
+    receivedAt: `2026-01-0${n}T10:00:00Z`,
+    preview: `Preview ${n}`,
+    hasAttachment: false,
+    size: 100,
+    ...overrides,
+  } as unknown as Email;
+}
+
+function withBody(e: Email, text: string): Email {
+  return {
+    ...e,
+    textBody: [{ partId: '1', type: 'text/plain' }],
+    htmlBody: [],
+    attachments: [],
+    bodyValues: { '1': { value: text, isTruncated: false } },
+  } as unknown as Email;
+}
+
 describe('details of an unfolded message', () => {
   // #1743, #1744: an unfolded message of a Mountain View conversation showed
   // only "To <name>" under its sender and a short details list without the
   // server's checks. It now shows the open message's recipients line (with CC)
   // and the same details panel, SPF/DKIM/DMARC included.
-
-  const mailboxes: Mailbox[] = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`,
-      blobId: `b${n}`,
-      threadId: 't1',
-      mailboxIds: { inbox: true },
-      keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }],
-      to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Subject',
-      receivedAt: `2026-01-0${n}T10:00:00Z`,
-      preview: `Preview ${n}`,
-      hasAttachment: false,
-      size: 100,
-      textBody: [{ partId: '1', type: 'text/plain' }],
-      htmlBody: [],
-      attachments: [],
-      bodyValues: { '1': { value: `Body ${n}`, isTruncated: false } },
-      ...overrides,
-    } as unknown as Email;
-  }
 
   const checked = {
     cc: [{ name: 'Carol', email: 'carol@example.com' }],
@@ -75,8 +81,8 @@ describe('details of an unfolded message', () => {
   } as Partial<Email>;
 
   function renderConversation() {
-    const older = mail(1, checked);
-    const open = mail(2, checked);
+    const older = withBody(mail(1, checked), 'Body 1');
+    const open = withBody(mail(2, checked), 'Body 2');
     const utils = render(
       <EmailViewer email={open} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox"
         mvConversation={[older, open]} />,
@@ -121,38 +127,6 @@ describe('folding', () => {
   // #1222: Mountain View showed one message of a conversation at a time. Every
   // message now folds and unfolds in place, unread ones start unfolded (so
   // opening the thread reads all of them), and the open message folds too.
-
-  const mailboxes: Mailbox[] = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`,
-      blobId: `b${n}`,
-      threadId: 't1',
-      mailboxIds: { inbox: true },
-      keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }],
-      to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Subject',
-      receivedAt: `2026-01-0${n}T10:00:00Z`,
-      preview: `Preview ${n}`,
-      hasAttachment: false,
-      size: 100,
-      ...overrides,
-    } as unknown as Email;
-  }
-
-  function withBody(e: Email, text: string): Email {
-    return {
-      ...e,
-      textBody: [{ partId: '1', type: 'text/plain' }],
-      htmlBody: [],
-      attachments: [],
-      bodyValues: { '1': { value: text, isTruncated: false } },
-    } as unknown as Email;
-  }
 
   const expandedIds = (c: HTMLElement) =>
     [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
@@ -359,28 +333,6 @@ describe('the sender date', () => {
   // setting, the zone the time and the "(… ago)" after it are shown in, not the
   // browser's.
 
-  const mailboxes: Mailbox[] = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, receivedAt: string, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`,
-      blobId: `b${n}`,
-      threadId: 't1',
-      mailboxIds: { inbox: true },
-      keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }],
-      to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Subject',
-      receivedAt,
-      preview: `Preview ${n}`,
-      hasAttachment: false,
-      size: 100,
-      ...overrides,
-    } as unknown as Email;
-  }
-
   let originalTZ: string | undefined;
 
   describe('Mountain View sender date (#1259)', () => {
@@ -407,14 +359,8 @@ describe('the sender date', () => {
         interfaceLayout: 'mountain-view', markAsReadDelay: 0, timeZone: 'America/Denver', timeFormat: '24h',
       });
       // 15 Oct, 21:00 in Denver, which is already 16 Oct in UTC.
-      const yesterday = mail(1, '2026-10-16T03:00:00Z');
-      const open = {
-        ...mail(2, '2026-10-16T15:00:00Z'),
-        textBody: [{ partId: '1', type: 'text/plain' }],
-        htmlBody: [],
-        attachments: [],
-        bodyValues: { '1': { value: 'Open body', isTruncated: false } },
-      } as unknown as Email;
+      const yesterday = mail(1, { receivedAt: '2026-10-16T03:00:00Z' });
+      const open = withBody(mail(2, { receivedAt: '2026-10-16T15:00:00Z' }), 'Open body');
       const { container } = render(
         <EmailViewer
           email={open}

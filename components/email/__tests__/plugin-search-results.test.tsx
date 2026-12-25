@@ -245,11 +245,17 @@ describe('PluginSearchResults', () => {
   });
 });
 
+/** The height of the list the block sits in. */
+const LIST = 1000;
+const block = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-plugin-surface]')!;
+const handle = () => screen.getByRole('separator', { name: 'resize_plugin_results' });
+// The share as kept, never below MIN_HEIGHT whatever the list's height now.
+const capped = (share: string) => `max(${MIN_HEIGHT}px, ${share})`;
+
 // The search as two sections: the plugins' results under their heading, the
 // messages under theirs, in the row that is also the edge to drag. A click on
 // a heading gives its section the whole height, a second one the shares back.
 describe('PluginSearchResults sections', () => {
-  const LIST = 1000;
   let blockHeight = 200;
   let entriesHeight = 0;
 
@@ -265,9 +271,6 @@ describe('PluginSearchResults sections', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  const block = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-plugin-surface]')!;
-  const capped = (share: string) => `max(${MIN_HEIGHT}px, ${share})`;
-  const handle = () => screen.getByRole('separator', { name: 'resize_plugin_results' });
   const messages = () => screen.getByRole('button', { name: 'listbox_label' });
   const heading = () => screen.getByRole('button', { name: /^CRM/ });
   const drag = (from: number, to: number) => {
@@ -487,8 +490,7 @@ describe('PluginSearchResults sections', () => {
 // The block's lower edge drags (ResizeHandle): its share of the list's height,
 // kept for later searches, the default again on a double click.
 describe('PluginSearchResults height', () => {
-  /** The list the block sits in is LIST px high, the block itself BLOCK px. */
-  const LIST = 1000;
+  /** The height of the block itself. */
   const BLOCK = 200;
 
   beforeEach(() => {
@@ -499,11 +501,6 @@ describe('PluginSearchResults height', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
-
-  const block = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-plugin-surface]')!;
-  const handle = () => screen.getByRole('separator', { name: 'resize_plugin_results' });
-  // The share as kept, never below MIN_HEIGHT whatever the list's height now.
-  const capped = (share: string) => `max(${MIN_HEIGHT}px, ${share})`;
 
   it('takes the default share of the list until its edge is dragged', () => {
     const { container } = render(<PluginSearchResults />);
