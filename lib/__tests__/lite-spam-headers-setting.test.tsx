@@ -19,6 +19,9 @@ vi.mock('@/components/settings/settings-section', async (original) => ({
 }));
 vi.mock('@/components/settings/downloads-settings', () => ({ DownloadsSettings: () => null }));
 
+// Each case loads the app's modules anew, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 20_000 });
+
 const TOGGLE = 'settings-stalwart-spam-score';
 
 /** What config.json (Lite) or /api/config (full edition) says. */
