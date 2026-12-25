@@ -361,6 +361,24 @@ func TestFirstbootReadsAFileWrittenWhileItWaits(t *testing.T) {
 	}
 }
 
+// A change of firstboot.json interrupts the console once; after it, or
+// after the file was read, the questions wait for their answers.
+func TestFirstbootChangeInterruptsOnce(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	os.MkdirAll(p.EtcDir(), 0o755)
+	changed := configChanged(p)
+	os.WriteFile(p.FirstbootFile(), []byte(`{`), 0o600)
+	if !changed() || changed() {
+		t.Fatal("one change must be reported once")
+	}
+	os.WriteFile(p.FirstbootFile(), []byte(`{"jmap`), 0o600)
+	fb := &firstboot{p: p, con: &script{}, hasConsole: true, changed: changed}
+	fb.getAnswers(context.Background())
+	if changed() {
+		t.Fatal("the file getAnswers read is reported as changed")
+	}
+}
+
 // The setup link shows on the console, not in the journal, which users
 // without root rights may read.
 func TestSetupLinkStaysOutOfTheJournal(t *testing.T) {

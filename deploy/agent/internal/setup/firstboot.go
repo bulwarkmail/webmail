@@ -55,7 +55,7 @@ type firstboot struct {
 	answers    FirstbootAnswers
 	baked      *layout.Baked
 	sleep      func(context.Context, time.Duration) error
-	// changed is configChanged's; getAnswers makes it when it is nil.
+	// changed is configChanged's; readAnswers makes it when it is nil.
 	changed func() bool
 
 	// The steps, replaceable in tests.
@@ -120,7 +120,7 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 }
 
 // configChanged reports, each time it is called, whether firstboot.json
-// appeared or changed since the first call: an admin who logged in over
+// appeared or changed since the call before: an admin who logged in over
 // SSH can answer that way while the console waits.
 func configChanged(p layout.Paths) func() bool {
 	stamp := func() string {
@@ -130,8 +130,12 @@ func configChanged(p layout.Paths) func() bool {
 		}
 		return fmt.Sprint(fi.ModTime().UnixNano(), fi.Size())
 	}
-	first := stamp()
-	return func() bool { return stamp() != first }
+	last := stamp()
+	return func() bool {
+		before := last
+		last = stamp()
+		return last != before
+	}
 }
 
 func (fb *firstboot) printf(format string, a ...any) { fmt.Fprintf(fb.con, format, a...) }
@@ -306,9 +310,19 @@ func enableSSH(ctx context.Context, s sys) error {
 // getAnswers takes firstboot.json and cloud-init's answers and asks the
 // console for the rest.
 func (fb *firstboot) getAnswers(ctx context.Context) error {
+	err := fb.readAnswers(ctx)
+	if errors.Is(err, ErrInterrupted) {
+		fb.printf("\n%s changed; reading it.\n", fb.p.FirstbootFile())
+		return errAgain
+	}
+	return err
+}
+
+func (fb *firstboot) readAnswers(ctx context.Context) error {
 	if fb.changed == nil {
 		fb.changed = configChanged(fb.p)
 	}
+	fb.changed() // only what changes after this read is news
 	var cfg *FirstbootConfig
 	if b, err := layout.ReadRootFile(fb.p.FirstbootFile(), 64<<10); err == nil {
 		c, err := ParseFirstbootConfig(b)
@@ -340,10 +354,6 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 	fb.printf("This machine needs a few answers before it serves the webmail.\n")
 	fb.printf("cloud-init can give them instead: https://bulwarkmail.org/docs\n\n")
 	if err := fb.askAnswers(ctx, m); err != nil {
-		if errors.Is(err, ErrInterrupted) {
-			fb.printf("\n%s changed; reading it.\n", fb.p.FirstbootFile())
-			return errAgain
-		}
 		return err
 	}
 	if !ci.Active && fb.answers.Hostname != "" {
