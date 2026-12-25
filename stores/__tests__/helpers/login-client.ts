@@ -19,7 +19,7 @@ export class JMAPClient {
     return [{ id: `id-${name}`, email: name, name, mayDelete: false }];
   }
   getAuthHeader() { return 'Basic eA=='; }
-  updateAccessToken() {}
+  updateAccessToken(_token: string) {}
   onConnectionChange() {}
   onRateLimit() {}
   getRateLimitRemainingMs() { return 0; }
