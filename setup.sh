@@ -431,7 +431,7 @@ draw_progress_bar() {
 
     print_center "${label_row}"
     echo ""
-    echo -e "  ${DIM}[${RESET}${GREEN}${bar:0:$filled}${RESET}${DIM}${bar:$filled}${RESET}${DIM}]${RESET} ${BOLD}${pct}%%${RESET} ${DIM}(step ${current}/${total})${RESET}"
+    echo -e "  ${DIM}[${RESET}${GREEN}${bar:0:$filled}${RESET}${DIM}${bar:$filled}${RESET}${DIM}]${RESET} ${BOLD}${pct}%${RESET} ${DIM}(step ${current}/${total})${RESET}"
 }
 
 # Spinner for async operations (ASCII-safe). Returns the job's exit status.
