@@ -145,6 +145,21 @@ function expectNewComposer() {
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByText('A.txt')).toBeNull(); expect(screen.queryByText('C.txt')).toBeNull();
 }
+describe('a browser that keeps no copy of the file for plugins', () => {
+  it('uploads the file itself', async () => {
+    // WebKit in a private window.
+    vi.spyOn(fileStorage, 'saveFile').mockRejectedValue(new DOMException('Error preparing Blob/File data', 'UnknownError'));
+    const c = await openComposer();
+    const picked = file('A.txt');
+    await c.add(picked);
+    expect(UploadXHR.instances.map(xhr => xhr.body)).toEqual([picked]);
+    await complete(0);
+    expect(screen.getByText('A.txt')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(useToastStore.getState().toasts.filter(t => t.type === 'error')).toEqual([]);
+  });
+});
+
 // The X no longer asks Save or Discard: it saves (composer-save-pending-attachments).
 // Discard is the toolbar's.
 

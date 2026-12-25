@@ -2517,7 +2517,12 @@ export function EmailComposer({
         if (controller?.signal.aborted) continue;
         
         const fileId = generateUUID();
-        await fileStorage.saveFile(fileId, file);
+        // A copy for plugins to work on. WebKit keeps no files in a private
+        // window: the file then goes up as it is.
+        const staged = await fileStorage.saveFile(fileId, file).then(() => true, (error: unknown) => {
+          debug.warn('email', 'Could not keep a copy of the file for plugins:', error);
+          return false;
+        });
 
         // Byte progress for the chip, from whichever transport moves the
         // bytes: the JMAP client below reports directly, a plugin offloading
@@ -2536,8 +2541,8 @@ export function EmailComposer({
           // The user just attached this file: a plugin that asks about it
           // (Nextcloud's offer for a large file) may open its dialog, which
           // covers the whole screen on a phone. Not for files handed in.
-          if (!opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
-          const transformed = await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId);
+          if (staged && !opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
+          const transformed = staged ? await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId) : fileId;
 
           // A handler can offload the file elsewhere and hand back replacement
           // content instead of a file id. Drop the binary attachment and put the
@@ -2573,7 +2578,7 @@ export function EmailComposer({
 
           const newFileId = typeof transformed === 'string' ? transformed : fileId;
 
-          const newFile = await fileStorage.getFile(newFileId) || file;
+          const newFile = staged ? await fileStorage.getFile(newFileId) || file : file;
 
           // Passing the signal also makes cancel abort the transfer itself,
           // instead of only being checked once the upload has finished.
@@ -2591,7 +2596,7 @@ export function EmailComposer({
               signal: controller?.signal,
             }));
           } finally {
-            await fileStorage.deleteFile(newFileId).catch(() => {});
+            if (staged) await fileStorage.deleteFile(newFileId).catch(() => {});
           }
 
           if (controller?.signal.aborted) continue;
