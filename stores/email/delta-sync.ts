@@ -230,6 +230,8 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
       newMailBaselines.set(key, pushedState);
       return;
     }
+    // Also when it came from the list, whose own state moves on before the next check.
+    newMailBaselines.set(key, since);
     if (since === pushedState) return;
     const created: string[] = [];
     let state = since;
@@ -244,13 +246,14 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
       state = delta.newState;
       if (!delta.hasMoreChanges) break;
     }
-    newMailBaselines.set(key, state);
     const fresh = created.filter(id => !reportedNewMail.includes(`${key} ${id}`));
-    if (fresh.length === 0) return;
     const inbox = get().mailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
+    // The baseline moves on only once the messages are read: when that fails,
+    // the next check asks for the same changes again.
+    const emails = inbox && fresh.length > 0 ? await client.getSomeEmails(fresh) : [];
+    newMailBaselines.set(key, state);
     if (!inbox) return;
     const inboxIds = [inbox.id, inbox.originalId].filter((id): id is string => !!id);
-    const emails = await client.getSomeEmails(fresh);
     for (const email of emails) {
       if (email.keywords?.[KEYWORD_DRAFT] || !inboxIds.some(id => email.mailboxIds?.[id])) continue;
       reportedNewMail.push(`${key} ${email.id}`);
