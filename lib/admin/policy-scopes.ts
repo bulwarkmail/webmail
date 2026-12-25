@@ -27,6 +27,7 @@ import {
 import { sanitizePolicyDefaults } from './policy-defaults';
 import { sanitizeDefaultSidebarApps } from '@/lib/sidebar-apps';
 import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
 
 export interface PolicyScopeOverrides {
   features?: Partial<FeatureGates>;
@@ -96,10 +97,6 @@ export const GLOBAL_ONLY_FEATURES: ReadonlySet<string> = new Set([
   'remoteContentProxyEnabled',
 ]);
 const FEATURE_KEYS = new Set(Object.keys(DEFAULT_FEATURE_GATES).filter((key) => !GLOBAL_ONLY_FEATURES.has(key)));
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isSafeKey(key: string): boolean {
   return key !== '__proto__' && key !== 'constructor' && key !== 'prototype';

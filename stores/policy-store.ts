@@ -13,6 +13,7 @@ import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { persistedAuthState } from '@/lib/persisted-auth';
 import { writeStoredJson } from '@/lib/stored-record';
 import { waitUntil } from '@/lib/wait-until';
+import { isRecord } from '@/lib/is-record';
 
 interface PolicyState {
   /**
@@ -163,8 +164,6 @@ function readCachedPolicyWithLogin(): { policy: Record<string, unknown>; login: 
 function writeCachedPolicy(data: unknown, login = persistedActiveLogin()): void {
   writeStoredJson(POLICY_CACHE_KEY, isRecord(data) ? (login ? { ...data, [POLICY_CACHE_LOGIN]: login } : data) : null);
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * The kept copy to draw the first render with: only when the same login is

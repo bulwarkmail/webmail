@@ -1,5 +1,6 @@
 import type { Email } from './jmap/types';
 import { baseSubject } from './subject-prefix';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * Configurable message-list ordering (#718).
@@ -84,10 +85,6 @@ export interface JMAPEmailComparator {
 }
 
 export const DEFAULT_COMPARATOR: JMAPEmailComparator = { property: 'receivedAt', isAscending: false };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * Coerces an untrusted value (persisted state, a synced settings blob, a file

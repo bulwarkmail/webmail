@@ -20,6 +20,7 @@ import {
   peekRestore,
   takeRestore,
 } from '@/lib/impersonation/restore';
+import { isRecord } from '@/lib/is-record';
 
 export const runtime = 'nodejs';
 
@@ -55,8 +56,7 @@ export async function GET() {
 
 /** The account list as the page persisted it: an object with an `accounts` array. */
 function isRegistry(value: unknown): value is { accounts: unknown[] } {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-    && Array.isArray((value as { accounts?: unknown }).accounts);
+  return isRecord(value) && Array.isArray(value.accounts);
 }
 
 export async function PUT(request: NextRequest) {

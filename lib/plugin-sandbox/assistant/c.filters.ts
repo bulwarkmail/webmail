@@ -17,13 +17,14 @@ import { insertRuleAtTop, mailboxSievePath } from '../../filters/quick-rules';
 import { isValidSieveHeaderName } from '../../sieve/generator';
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
 import { generateUUID } from '../../uuid';
-import { isPlainRecord, readId, readObject, readString, sessionClient } from '../host-api-input';
+import { readId, readObject, readString, sessionClient } from '../host-api-input';
 import { isSharedOut } from '../../mailbox-shared-out';
 import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';
 import type {
   FilterCreateResult, FilterRuleActionType, FilterRuleField, FilterRuleInfo, FilterRuleOp, FiltersListView,
 } from './c.types';
 import { refreshFilterStore } from '@/lib/filters/refresh-filter-store';
+import { isRecord } from '@/lib/is-record';
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 10;
@@ -134,7 +135,7 @@ function readCondition(entry: unknown, method: string, i: number): FilterConditi
 
 function readAction(entry: unknown, method: string, i: number, mailboxes: Mailbox[]): FilterAction {
   const at = `actions[${i}]`;
-  if (!isPlainRecord(entry)) throw new Error(`${method}: ${at} must be an object`);
+  if (!isRecord(entry)) throw new Error(`${method}: ${at} must be an object`);
   const type = entry.type;
   if (!FILTER_ACTIONS.includes(type as FilterRuleActionType)) {
     // Forward, redirect, reject, discard and keep are refused by name, so a

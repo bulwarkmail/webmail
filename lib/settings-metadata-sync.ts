@@ -24,6 +24,7 @@
 
 import { isValidMetadataKey } from '@/lib/jmap/bulwark-metadata';
 import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
 
 export const SHARD_COUNT = 8;
 const SHARD_PREFIX = 'settings.shard.';
@@ -106,9 +107,6 @@ export interface RemoteSettings {
   /** The shard entries that exist: only those take a member on its own. */
   shards: Set<number>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function readSetting(raw: unknown): RemoteSetting | null {
   if (!isRecord(raw)) return null;

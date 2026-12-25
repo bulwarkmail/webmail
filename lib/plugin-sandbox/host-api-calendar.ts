@@ -45,9 +45,10 @@ import { isValidEmail } from '../validation';
 import { getEffectiveTimeZone, isValidTimeZone } from '../timezone';
 import { generateUUID } from '../uuid';
 import {
-  isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
+  readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';
 import { utcDate } from '@/lib/utc-date';
+import { isRecord } from '@/lib/is-record';
 
 /** Longest range calendar.getEvents covers in one call. */
 export const MAX_PLUGIN_EVENT_RANGE_DAYS = 366;
@@ -645,7 +646,7 @@ function readMapChange<T>(
   read: (value: unknown, field: string) => T,
 ): MapChange<T> {
   if (value === null) return null;
-  if (!isPlainRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
+  if (!isRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
   const entries = Object.entries(value);
   if (entries.length > max) throw new Error(`${method}: ${field} may name at most ${max} entries`);
   return entries.map(([key, entry]) => {
@@ -660,7 +661,7 @@ function readMapChange<T>(
 }
 
 function readTrigger(value: unknown, method: string, field: string): CalendarEventAlert['trigger'] {
-  if (isPlainRecord(value) && Object.hasOwn(value, 'at')) {
+  if (isRecord(value) && Object.hasOwn(value, 'at')) {
     const t = readObject(value, method, field, ['at']);
     return { '@type': 'AbsoluteTrigger', when: readInstant(t.at, method, `${field}.at`) };
   }

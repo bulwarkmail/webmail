@@ -14,6 +14,7 @@ import type { EmailTemplate } from '@/lib/template-types';
 import { toAsciiDomain } from '@/lib/idn';
 import { parseHttpUrl } from '@/lib/http-url';
 import { parseRules, type ProtectionRule } from '@/lib/org/data-protection';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * Details a user fills in once for the organisation signature.
@@ -270,10 +271,6 @@ const MAX_OFFLINE_DAYS = 3650;
 const MAX_OFFLINE_MB = 1024 * 1024;
 // Same shape as the branding host rule, without the wildcard: a bare domain.
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value.slice(0, MAX_TEXT) : undefined;

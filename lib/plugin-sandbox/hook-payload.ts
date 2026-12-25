@@ -5,11 +5,11 @@
 import type { InstalledPlugin, MessageListTab, OutgoingEmail } from '../plugin-types';
 import { cleanOutgoingKeywords } from '../outgoing/outgoing-keywords';
 import { pluginHasPermission } from './permissions';
-import { isPlainRecord } from './host-api-input';
 import { originInHttpOrigins } from './http-origins';
 import { cleanPluginSubject } from './host-api-composer';
 import { tabCountsFor, tabsFor } from './tab-access';
 import { tabIdFor, useMessageListTabsStore } from '@/stores/message-list-tabs-store';
+import { isRecord } from '@/lib/is-record';
 
 /** onBeforeEmailSend without the text of attachments, for a plugin that may not read files. */
 function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
@@ -36,7 +36,7 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
     args = [withoutTextExcerpts(args[0] as OutgoingEmail), ...args.slice(1)];
   }
   // Only a plugin that may change the draft's subject may replace it at send.
-  if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'compose:write') && isPlainRecord(args[0]) && 'canReplaceSubject' in args[0]) {
+  if (hookName === 'onBeforeEmailSend' && !pluginHasPermission(plugin, 'compose:write') && isRecord(args[0]) && 'canReplaceSubject' in args[0]) {
     const { canReplaceSubject: _omit, ...email } = args[0];
     void _omit;
     args = [email, ...args.slice(1)];
@@ -44,11 +44,11 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
   if (hookName === 'onTabsChange' && Array.isArray(args[0])) {
     args = [tabsFor(plugin, args[0] as MessageListTab[]), ...args.slice(1)];
   }
-  if (hookName === 'onTabCountsRefresh' && isPlainRecord(args[0])) {
+  if (hookName === 'onTabCountsRefresh' && isRecord(args[0])) {
     args = [tabCountsFor(plugin, args[0] as Record<string, number>, useMessageListTabsStore.getState().tabs), ...args.slice(1)];
   }
   const tabIds = TAB_ID_FIELDS[hookName];
-  if (tabIds && isPlainRecord(args[0])) {
+  if (tabIds && isRecord(args[0])) {
     const context = args[0];
     const ids = tabIds.map((field) => [field, typeof context[field] === 'string' ? tabIdFor(plugin.id, context[field]) : context[field]]);
     args = [{ ...context, ...Object.fromEntries(ids) }, ...args.slice(1)];
@@ -63,8 +63,8 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
  * message goes with its own subject, as on a host without the offer.
  */
 function subjectAnswerFor(plugin: InstalledPlugin, args: unknown[], result: unknown): unknown {
-  if (!isPlainRecord(result) || !('subject' in result)) return result;
-  const offered = isPlainRecord(args[0]) && args[0].canReplaceSubject === true;
+  if (!isRecord(result) || !('subject' in result)) return result;
+  const offered = isRecord(args[0]) && args[0].canReplaceSubject === true;
   if (!offered || !pluginHasPermission(plugin, 'compose:write')) {
     console.warn(`[plugin:${plugin.id}] onBeforeEmailSend: this send does not take a subject (see canReplaceSubject); left as it was`);
     return undefined;
@@ -105,7 +105,7 @@ function avatarAnswerFor(plugin: InstalledPlugin, result: unknown): unknown {
 export function hookResultFor(plugin: InstalledPlugin, hookName: string, args: unknown[], result: unknown): unknown {
   if (hookName === 'onAvatarResolve') return avatarAnswerFor(plugin, result);
   if (hookName === 'onBeforeEmailSend') return subjectAnswerFor(plugin, args, result);
-  if (hookName !== 'onTransformOutgoingEmail' || !isPlainRecord(result) || !isPlainRecord(args[0])) return result;
+  if (hookName !== 'onTransformOutgoingEmail' || !isRecord(result) || !isRecord(args[0])) return result;
   const before = args[0] as unknown as OutgoingEmail;
   const next: Record<string, unknown> = { ...result };
   if (before.composerId === undefined) delete next.composerId;

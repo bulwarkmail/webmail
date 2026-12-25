@@ -25,13 +25,14 @@ import {
   DENIED_SETTINGS, PAGE_GATES, SETTINGS_SCHEMA, isAllowedSettingValue, settingValueLabelKey,
   type SettingSchemaEntry,
 } from '../../settings-schema';
-import { isPlainRecord, sessionClient } from '../host-api-input';
+import { sessionClient } from '../host-api-input';
 import { messagesFor } from '../host-api-app';
 import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';
 import type {
   SettingDescription, SettingRefusal, SettingValue, SettingsChangeResult, SettingsUndoResult,
 } from './c.types';
 import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
 
 /** Most settings one call names. */
 export const MAX_PLUGIN_SETTINGS = 20;
@@ -147,7 +148,7 @@ export function settingValueLabel(entry: SettingSchemaEntry, value: unknown, mes
 }
 
 function readChanges(arg: unknown, method: string): Record<string, unknown> {
-  if (!isPlainRecord(arg)) throw new Error(`${method}: changes must be an object of setting names and values`);
+  if (!isRecord(arg)) throw new Error(`${method}: changes must be an object of setting names and values`);
   const keys = Object.keys(arg);
   if (keys.length === 0 || keys.length > MAX_PLUGIN_SETTINGS) throw new Error(`${method}: name 1 to ${MAX_PLUGIN_SETTINGS} settings`);
   return arg;

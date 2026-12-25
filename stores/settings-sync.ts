@@ -26,12 +26,12 @@ import {
   DEVICE_LOCAL_SETTING_KEYS,
   builtInDefault,
   hasOwn,
-  isPlainRecord,
   type GetSettings,
   type SetSettings,
   type SettingsActionDeps,
   type SettingsState,
 } from './settings-state';
+import { isRecord } from '@/lib/is-record';
 
 type SettingsStoreApi = Pick<StoreApi<SettingsState>, 'getState' | 'setState' | 'subscribe'> & {
   persist: { hasHydrated: () => boolean };
@@ -290,7 +290,7 @@ const SYNC_DEBOUNCE_MS = 2000;
 
 /** The picked theme in a settings blob; null when the blob doesn't carry one. */
 export function readThemePick(settings: unknown): { activeThemeId: string | null; themeChoiceMade: boolean } | null {
-  if (!isPlainRecord(settings) || typeof settings.themeChoiceMade !== 'boolean') return null;
+  if (!isRecord(settings) || typeof settings.themeChoiceMade !== 'boolean') return null;
   const id = settings.activeThemeId;
   return {
     activeThemeId: typeof id === 'string' && id.length > 0 && id.length <= 200 ? id : null,
@@ -395,7 +395,7 @@ function templateStateKey(templates: unknown, deletedTemplateIds: unknown): stri
         .map((t) => `${t.id}@${String(t.updatedAt)}`)
         .sort()
     : [];
-  const tombstones = isPlainRecord(deletedTemplateIds) ? Object.keys(deletedTemplateIds).sort() : [];
+  const tombstones = isRecord(deletedTemplateIds) ? Object.keys(deletedTemplateIds).sort() : [];
   return JSON.stringify([list, tombstones]);
 }
 

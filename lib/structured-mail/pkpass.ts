@@ -19,7 +19,8 @@ import { isValidTimeZone } from '../timezone-core';
 import { wallClockAt, zoneOffsetAt } from './time-zones';
 import type { EventBooking, Moment, Place, Seat, StructuredCard, TransportBooking, TransportKind, TransportLeg } from './types';
 import { validateCard } from './validate';
-import { isObj, moment, str, type Obj } from './values';
+import { moment, str, type Obj } from './values';
+import { isRecord } from '@/lib/is-record';
 
 /** Largest attachment that is downloaded and opened. */
 export const PKPASS_MAX_BYTES = 5 * 1024 * 1024;
@@ -77,7 +78,7 @@ export async function readPassJson(bytes: ArrayBuffer | Uint8Array, options: Rea
     let text = new TextDecoder('utf-8', { fatal: true }).decode(raw);
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     const parsed: unknown = JSON.parse(text);
-    return isObj(parsed) ? parsed : undefined;
+    return isRecord(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -165,7 +166,7 @@ function plannedStatus(status: string | undefined): boolean {
 /** PersonNameComponents → "Given Family". */
 function personName(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined;
-  if (!isObj(value)) doubt();
+  if (!isRecord(value)) doubt();
   const parts = [str(value.givenName), str(value.middleName), str(value.familyName)].filter((p): p is string => !!p);
   return parts.length > 0 ? parts.join(' ') : undefined;
 }
@@ -212,7 +213,7 @@ function seats(semantics: Obj, kind: TransportKind, passenger: string | undefine
   const car = kind === 'train' ? text(semantics, 'carNumber') : undefined;
   const out: Seat[] = [];
   for (const entry of value) {
-    if (!isObj(entry)) doubt();
+    if (!isRecord(entry)) doubt();
     const number = str(entry.seatNumber);
     const row = str(entry.seatRow);
     const identifier = str(entry.seatIdentifier);
@@ -333,20 +334,20 @@ function eventCard(pass: Obj, semantics: Obj): EventBooking {
  */
 export function passToCards(pass: unknown, ctx: { mailDate: Date }): StructuredCard[] {
   try {
-    if (!isObj(pass) || pass.formatVersion !== 1 || pass.voided === true) return [];
+    if (!isRecord(pass) || pass.formatVersion !== 1 || pass.voided === true) return [];
     const styles = PASS_STYLES.filter((style) => pass[style] !== undefined);
     if (styles.length !== 1) return [];
     const semantics = pass.semantics;
-    if (!isObj(semantics)) return [];
+    if (!isRecord(semantics)) return [];
     let card: StructuredCard;
     if (styles[0] === 'boardingPass') {
       const boarding = pass.boardingPass;
-      if (!isObj(boarding) || typeof boarding.transitType !== 'string') return [];
+      if (!isRecord(boarding) || typeof boarding.transitType !== 'string') return [];
       const kind = TRANSIT_KINDS[boarding.transitType];
       if (!kind) return [];
       card = transportCard(kind, pass, semantics);
     } else if (styles[0] === 'eventTicket') {
-      if (!isObj(pass.eventTicket)) return [];
+      if (!isRecord(pass.eventTicket)) return [];
       card = eventCard(pass, semantics);
     } else {
       return [];

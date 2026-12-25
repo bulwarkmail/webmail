@@ -22,11 +22,6 @@ import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settin
 
 // The settings: their types, the state shape and the built-in defaults.
 
-/** True for a non-null, non-array plain object (the allMailFolderIds map shape). */
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 
 /**
  * Which interface layout drives the shell's geometry. `default` is the app's

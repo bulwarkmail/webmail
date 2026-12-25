@@ -19,6 +19,8 @@
  * Free of store imports: the settings route uses it too.
  */
 
+import { isRecord } from '@/lib/is-record';
+
 export const PLUGIN_SYNC_FIELD = 'pluginSync';
 
 export interface PluginSyncEntry {
@@ -67,19 +69,15 @@ export function parsePluginSyncKey(key: string): PluginSyncPart | null {
   return null;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** One entry as kept, or null when it isn't one. */
 function parseEntry(key: string, value: unknown): PluginSyncEntry | null {
   const part = parsePluginSyncKey(key);
-  if (!part || !isPlainObject(value)) return null;
+  if (!part || !isRecord(value)) return null;
   const at = value.at;
   if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return null;
   if (part.part === 'storage' && value.gone === true) return { at, gone: true };
   if (part.part === 'on') return typeof value.v === 'boolean' ? { at, v: value.v } : null;
-  if (part.part === 'settings') return isPlainObject(value.v) ? { at, v: value.v } : null;
+  if (part.part === 'settings') return isRecord(value.v) ? { at, v: value.v } : null;
   return value.v === undefined ? null : { at, v: value.v };
 }
 
@@ -89,7 +87,7 @@ function parseEntry(key: string, value: unknown): PluginSyncEntry | null {
  * plugin sync), so callers can tell "nothing synced yet" from "empty".
  */
 export function parsePluginSync(value: unknown): PluginSyncEntries | null {
-  if (!isPlainObject(value)) return null;
+  if (!isRecord(value)) return null;
   const out: PluginSyncEntries = {};
   for (const [key, entry] of Object.entries(value)) {
     const parsed = parseEntry(key, entry);

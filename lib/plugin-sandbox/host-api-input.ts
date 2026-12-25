@@ -6,6 +6,7 @@
 import { useAuthStore } from '@/stores/auth-store';
 import type { IJMAPClient } from '../jmap/client-interface';
 import { isValidEmail } from '../validation';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * Largest body the host hands a plugin in one answer: an http.fetch
@@ -17,10 +18,6 @@ export const MAX_PLUGIN_FETCH_BYTES = 25 * 1024 * 1024;
 
 /** Longest id (event, task, template, email, blob, ...) a plugin may pass. */
 export const MAX_PLUGIN_ID_LENGTH = 256;
-
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** The session's JMAP client, or an error that names no method. */
 export function requireClient(): IJMAPClient {
@@ -48,7 +45,7 @@ export function readObject(
   optional = false,
 ): Record<string, unknown> {
   if (value === undefined && optional) return {};
-  if (!isPlainRecord(value)) throw new Error(`${method}: ${field} must be an object`);
+  if (!isRecord(value)) throw new Error(`${method}: ${field} must be an object`);
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) throw new Error(`${method}: ${field} has an unknown property "${key}"`);
   }

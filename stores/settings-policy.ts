@@ -16,7 +16,6 @@ import {
   MONTH_TIMED_EVENT_STYLES,
   builtInDefault,
   hasOwn,
-  isPlainRecord,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
   type MessageDoubleClick,
@@ -26,6 +25,7 @@ import {
 } from './settings-state';
 import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
 import { parseHttpUrl } from '@/lib/http-url';
+import { isRecord } from '@/lib/is-record';
 
 // What an admin policy may set, and the values it and other clients may put
 // into the settings.
@@ -70,7 +70,7 @@ function policyKeywordList(value: unknown): KeywordDefinition[] | null {
   const seen = new Set<string>();
   const out: KeywordDefinition[] = [];
   for (const entry of value) {
-    if (!isPlainRecord(entry)) return null;
+    if (!isRecord(entry)) return null;
     const { id, label, color } = entry;
     if (typeof id !== 'string' || !isValidKeywordDefinitionId(id) || seen.has(id.toLowerCase())) return null;
     if (typeof label !== 'string' || label.trim().length === 0 || label.length > MAX_KEYWORD_LABEL_LENGTH) return null;
@@ -99,7 +99,7 @@ function policyValueFor(key: string, value: unknown): unknown {
 
 /** Same tag: id, name and colour. */
 function sameKeywordEntry(a: unknown, b: unknown): boolean {
-  return isPlainRecord(a) && isPlainRecord(b) && a.id === b.id && a.label === b.label && a.color === b.color;
+  return isRecord(a) && isRecord(b) && a.id === b.id && a.label === b.label && a.color === b.color;
 }
 
 /** Equal values, lists compared entry by entry (tags by id, name and colour). */
@@ -168,7 +168,7 @@ function syncedSidebarApps(value: unknown): SidebarApp[] | null {
   if (!Array.isArray(value)) return null;
   const apps: SidebarApp[] = [];
   for (const raw of value) {
-    if (!isPlainRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || typeof raw.url !== 'string') return null;
+    if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || typeof raw.url !== 'string') return null;
     if (!parseHttpUrl(raw.url)) return null;
     apps.push({
       id: raw.id,
@@ -208,7 +208,7 @@ function withLegacyPolicyKeys<T>(record: Record<string, T>): Record<string, T> {
   if (!hasOwn(record, 'animationsEnabled') || hasOwn(record, 'reduceMotion')) return record;
   const { animationsEnabled: legacy, ...rest } = record as Record<string, unknown>;
   const toMotion = (v: unknown) => (v === false ? 'on' : v === true ? 'system' : v);
-  const mapped = isPlainRecord(legacy)
+  const mapped = isRecord(legacy)
     ? { ...legacy, ...(hasOwn(legacy, 'value') ? { value: toMotion(legacy.value) } : {}) }
     : toMotion(legacy);
   return { ...rest, reduceMotion: mapped } as Record<string, T>;
@@ -249,8 +249,8 @@ export function adminPolicyPatch(
   policy: Partial<Pick<SettingsPolicy, 'defaults' | 'restrictions'>>,
 ): Record<string, unknown> {
   const explicit = new Set(Array.isArray(state.explicitSettings) ? (state.explicitSettings as string[]) : []);
-  const defaults = withLegacyPolicyKeys(isPlainRecord(policy.defaults) ? policy.defaults : {});
-  const restrictions = withLegacyPolicyKeys<SettingRestriction>(isPlainRecord(policy.restrictions) ? policy.restrictions : {});
+  const defaults = withLegacyPolicyKeys(isRecord(policy.defaults) ? policy.defaults : {});
+  const restrictions = withLegacyPolicyKeys<SettingRestriction>(isRecord(policy.restrictions) ? policy.restrictions : {});
   const restrictionFor = (key: string) =>
     (hasOwn(restrictions, key) && !POLICY_DEFAULT_ONLY_KEYS.has(key) ? restrictions[key] : undefined);
   const patch: Record<string, unknown> = {};
@@ -264,7 +264,7 @@ export function adminPolicyPatch(
     if (!sameSettingValue(state[key], value)) patch[key] = value;
   }
   for (const [key, restriction] of Object.entries(restrictions)) {
-    if (!isPlainRecord(restriction) || restriction.locked !== true) continue;
+    if (!isRecord(restriction) || restriction.locked !== true) continue;
     if (POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
     const value = policyValueFor(key, hasOwn(restriction, 'value') ? restriction.value : hasOwn(defaults, key) ? defaults[key] : undefined);
     if (!isAllowedPolicyValue(key, value, restriction)) continue;
@@ -292,11 +292,11 @@ export function adminPolicyReleasePatch(
   const explicit = new Set(Array.isArray(state.explicitSettings) ? (state.explicitSettings as string[]) : []);
   const imposed = (policy: typeof previous) => {
     const out = new Map<string, unknown>();
-    const defaults = withLegacyPolicyKeys(isPlainRecord(policy.defaults) ? policy.defaults : {});
-    const restrictions = withLegacyPolicyKeys<SettingRestriction>(isPlainRecord(policy.restrictions) ? policy.restrictions : {});
+    const defaults = withLegacyPolicyKeys(isRecord(policy.defaults) ? policy.defaults : {});
+    const restrictions = withLegacyPolicyKeys<SettingRestriction>(isRecord(policy.restrictions) ? policy.restrictions : {});
     for (const [key, value] of Object.entries(defaults)) out.set(key, policyValueFor(key, value));
     for (const [key, restriction] of Object.entries(restrictions)) {
-      if (!isPlainRecord(restriction) || restriction.locked !== true || POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
+      if (!isRecord(restriction) || restriction.locked !== true || POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
       out.set(key, policyValueFor(key, hasOwn(restriction, 'value') ? restriction.value : hasOwn(defaults, key) ? defaults[key] : undefined));
     }
     return out;

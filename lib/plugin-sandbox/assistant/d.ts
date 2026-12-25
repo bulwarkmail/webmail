@@ -36,11 +36,12 @@ import { readNamedEmail } from '../host-api-mail';
 import { doComposeOpen } from '../host-api-compose';
 import { composerHandle } from '../composer-registry';
 import {
-  isPlainRecord, readId, readInteger, readObject, readString, sessionClient, assertWithinRate, withinRate,
+  readId, readInteger, readObject, readString, sessionClient, assertWithinRate, withinRate,
 } from '../host-api-input';
 // The readers (pdf.js, the Office reader) load only when a file is read.
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
 import { imageView, readImageOptions } from './b.image';
+import { isRecord } from '@/lib/is-record';
 
 /** How long a listing of the user's files serves files.find and files.list. */
 export const FILE_LISTING_TTL_MS = 60_000;
@@ -322,7 +323,7 @@ function readFileIds(method: string, value: unknown): string[] {
 export async function doFilesAttach(plugin: InstalledPlugin, idsArg: unknown, targetArg: unknown): Promise<FileAttachResult> {
   const method = 'files.attach';
   const ids = readFileIds(method, idsArg);
-  if (!isPlainRecord(targetArg)) throw new Error(`${method}: say where: { composerId } or { newDraft }`);
+  if (!isRecord(targetArg)) throw new Error(`${method}: say where: { composerId } or { newDraft }`);
   const target = readObject(targetArg, method, 'target', ['composerId', 'newDraft']);
   if ((target.composerId === undefined) === (target.newDraft === undefined)) throw new Error(`${method}: give either composerId or newDraft`);
   needPermission(plugin, method, target.composerId !== undefined ? 'compose:write' : 'compose:open');

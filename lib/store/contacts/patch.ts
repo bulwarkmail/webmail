@@ -3,6 +3,8 @@
  * null value removes the property.
  */
 
+import { isRecord } from '@/lib/is-record';
+
 export type JsonObject = Record<string, unknown>;
 export type Patch = Record<string, unknown>;
 
@@ -17,10 +19,6 @@ function steps(path: string): string[] {
   return path.split('/').map((step) => step.replace(/~1/g, '/').replace(/~0/g, '~'));
 }
 
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** A copy of the object with the patch applied. Throws when a path leads nowhere. */
 export function applyPatch<T extends JsonObject>(object: T, patch: Patch): T {
   const root: JsonObject = { ...object };
@@ -29,7 +27,7 @@ export function applyPatch<T extends JsonObject>(object: T, patch: Patch): T {
     let node = root;
     for (const step of parts.slice(0, -1)) {
       const next = node[step];
-      if (!isObject(next)) throw new InvalidPatchError(path);
+      if (!isRecord(next)) throw new InvalidPatchError(path);
       const copy = { ...next };
       node[step] = copy;
       node = copy;
@@ -47,7 +45,7 @@ export function touchedProperties(patch: Patch): string[] {
 }
 
 function isNothing(value: unknown): boolean {
-  return value == null || (isObject(value) && Object.keys(value).length === 0);
+  return value == null || (isRecord(value) && Object.keys(value).length === 0);
 }
 
 /** Deep equality that ignores key order. Absent, null and an empty map count as the same. */
@@ -56,7 +54,7 @@ export function sameJson(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((item, i) => sameJson(item, b[i]));
   }
-  if (isObject(a) && isObject(b)) {
+  if (isRecord(a) && isRecord(b)) {
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => sameJson(a[key], b[key]));
   }
   return false;
@@ -73,8 +71,8 @@ function inlineKeptAsBlob(wanted: JsonObject, actual: JsonObject): boolean {
  * then the edit meant to remove it, and it hasn't happened yet.
  */
 export function coversJson(wanted: unknown, actual: unknown, base?: unknown): boolean {
-  if (!isObject(wanted) || !isObject(actual)) return sameJson(wanted, actual);
-  const before = isObject(base) ? base : {};
+  if (!isRecord(wanted) || !isRecord(actual)) return sameJson(wanted, actual);
+  const before = isRecord(base) ? base : {};
   const inline = inlineKeptAsBlob(wanted, actual);
   for (const key of Object.keys(wanted)) {
     if (inline && key === 'uri') continue;

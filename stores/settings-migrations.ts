@@ -13,12 +13,12 @@ import {
   DEFAULT_SETTINGS,
   GERMAN_ATTACHMENT_KEYWORDS_1672,
   booleanRecord,
-  isPlainRecord,
   isSendDelaySeconds,
   isWritingLanguage,
   type SettingsState,
 } from './settings-state';
 import { legacyExplicitSettings, sameSettingValue } from './settings-policy';
+import { isRecord } from '@/lib/is-record';
 
 // How settings stored or written by older builds become this build's.
 
@@ -40,10 +40,10 @@ export function migrateSettings(persisted: unknown, version: number): SettingsSt
   delete state.autoSaveDraftInterval;
   // Per-account maps: anything else (a synced or hand-edited copy) becomes
   // an empty one, so per-account readers never see another shape.
-  if (!isPlainRecord(state.allMailFolderIds)) {
+  if (!isRecord(state.allMailFolderIds)) {
     state.allMailFolderIds = {};
   }
-  if (!isPlainRecord(state.preferredIdentityIds)) {
+  if (!isRecord(state.preferredIdentityIds)) {
     state.preferredIdentityIds = {};
   }
   // Before the v8 step: a beep or a tinted list from before
@@ -250,10 +250,10 @@ export function normalizeStoredSettings(state: SettingsState): void {
   // Defensive: a legacy global array or any non-record value (e.g.
   // synced from an older client) is coerced to an empty map so
   // per-account consumers never see a non-record.
-  if (!isPlainRecord(state.allMailFolderIds)) {
+  if (!isRecord(state.allMailFolderIds)) {
     state.allMailFolderIds = {};
   }
-  if (!isPlainRecord(state.preferredIdentityIds)) {
+  if (!isRecord(state.preferredIdentityIds)) {
     state.preferredIdentityIds = {};
   }
   state.proofreadingPlugins = booleanRecord(state.proofreadingPlugins);
@@ -261,10 +261,10 @@ export function normalizeStoredSettings(state: SettingsState): void {
   if (!isWritingLanguage(state.writingLanguage)) state.writingLanguage = 'auto';
   if (!isEventLength(state.defaultEventLength)) state.defaultEventLength = DEFAULT_EVENT_LENGTH;
   if (!isMapsProvider(state.mapsProvider)) state.mapsProvider = 'google';
-  if (!isPlainRecord(state.hiddenSharedMailAccounts)) {
+  if (!isRecord(state.hiddenSharedMailAccounts)) {
     state.hiddenSharedMailAccounts = {};
   }
-  if (!isPlainRecord(state.sharedMailAccountOrder)) {
+  if (!isRecord(state.sharedMailAccountOrder)) {
     state.sharedMailAccountOrder = {};
   }
   state.favoriteFolders = sanitizeFavoriteFolders(state.favoriteFolders);
@@ -273,13 +273,13 @@ export function normalizeStoredSettings(state: SettingsState): void {
   state.customUnifiedFolders = sanitizeCustomFolders(state.customUnifiedFolders);
   state.birthdayAddressBooks = sanitizeLoginChoices(state.birthdayAddressBooks);
   state.savedSearches = sanitizeSavedSearches(state.savedSearches);
-  if (!isPlainRecord(state.unifiedExcludedSharedAccounts)) {
+  if (!isRecord(state.unifiedExcludedSharedAccounts)) {
     state.unifiedExcludedSharedAccounts = {};
   }
-  if (!isPlainRecord(state.signatureSources)) {
+  if (!isRecord(state.signatureSources)) {
     state.signatureSources = {};
   }
-  if (!isPlainRecord(state.replyOnlyIdentities)) {
+  if (!isRecord(state.replyOnlyIdentities)) {
     state.replyOnlyIdentities = {};
   }
   if (!Array.isArray(state.explicitSettings)) {
