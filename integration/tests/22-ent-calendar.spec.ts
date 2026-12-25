@@ -610,7 +610,7 @@ function icsServer(title: string): Promise<{ server: Server; url: string; hits: 
   // An intranet address of this PC: the server reaches admin feeds on the
   // intranet, never on loopback.
   const lan = Object.values(networkInterfaces()).flat()
-    .find((i) => i && i.family === 'IPv4' && !i.internal && /^(10.|192.168.|172.(1[6-9]|2d|3[01]).)/.test(i.address))?.address;
+    .find((i) => i && i.family === 'IPv4' && !i.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(i.address))?.address;
   if (!lan) throw new Error('no intranet IPv4 address on this PC for the feed server');
   return new Promise((resolve) => server.listen(0, lan, () => {
     const { port } = server.address() as AddressInfo;
