@@ -80,7 +80,7 @@ export function useLoginFormState(page: LoginTarget & LoginHandoff & LoginConfig
   const [oauthLoading, setOauthLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
 
-  // The auth store's error, else a failed hand-off to the app.
+  // The auth store's error, else a failed hand-off to the app or provider sign-in that couldn't start.
   const shownError = error || handoffError;
   // The error box and the recent-accounts list, tied to the fields they
   // belong to so a screen reader reads them with the field.

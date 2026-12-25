@@ -244,16 +244,21 @@ describe('server-side SSO for the mobile app', () => {
     });
   }, 30_000);
 
-  it('a failed start stays on the page and lets the button be pressed again', async () => {
+  it.each([
+    ['refused', async () => new Response('{}', { status: 500 }), 'error.server_error'],
+    ['cut off', async () => { throw new TypeError('Failed to fetch'); }, 'error.connection_failed'],
+  ])('a start that is %s says so, stays on the page and lets the button be pressed again', async (_what, answer, message) => {
     query.value = `mobile_redirect_uri=${encodeURIComponent('bulwarkmobile://auth/callback')}&mobile_state=app-state`;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/auth/oauth/metadata')) return new Response(JSON.stringify(METADATA), { status: 200 });
-      return new Response('{}', { status: 500 });
+      if (url.includes('/api/auth/sso/start')) return answer();
+      return new Response('{}', { status: 200 });
     }));
     render(<LoginPage />);
     fireEvent.click(await ssoButton());
-    await waitFor(() => expect(screen.getByRole('button', { name: /sign_in_sso/ })).not.toBeDisabled());
+    expect(await screen.findByTestId('login-error')).toHaveTextContent(message);
+    expect(screen.getByRole('button', { name: /sign_in_sso/ })).not.toBeDisabled();
     expect(navigatedTo).toEqual([]);
   }, 30_000);
 });

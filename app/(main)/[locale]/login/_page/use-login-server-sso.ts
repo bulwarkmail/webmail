@@ -32,6 +32,7 @@ export function useLoginServerSso(page: LoginShell & LoginTarget & LoginHandoff 
       return;
     }
     setOauthLoading(true);
+    setHandoffError(null);
     try {
       const webApp = !isMobileHandoff && webAppHandoffNeeded() ? await newWebAppVerifier() : null;
       const prefix = getPathPrefix(params.locale as string);
@@ -73,8 +74,7 @@ export function useLoginServerSso(page: LoginShell & LoginTarget & LoginHandoff 
 
       if (!res.ok) {
         setOauthLoading(false);
-        // The app is waiting on this tab, so it can't just stay quiet here.
-        if (isDesktopHandoff) setHandoffError("server_error");
+        setHandoffError("server_error");
         return;
       }
 
@@ -107,6 +107,7 @@ export function useLoginServerSso(page: LoginShell & LoginTarget & LoginHandoff 
       }
     } catch {
       setOauthLoading(false);
+      setHandoffError("connection_failed");
     }
   }, [params.locale, selectedServer?.id, serverUrl, desktopPolicy, tDesktopPolicy, persistProviderSession, isMobileHandoff, isDesktopHandoff, searchParams, mobileRedirectUri, mobileState, mobileChallenge, reauthenticateAccount, isAddAccountMode, formData.username, setDesktopPolicyNotice, setHandoffError, setOauthLoading, setWebAppPending]);
 
