@@ -3,6 +3,7 @@
 import { useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ExternalLink } from "@/components/icons";
+import { loadOnce } from "@/lib/load-once";
 import { toAsciiDomain } from "@/lib/idn";
 import { openExternalLink } from "@/lib/plugin-hook-result";
 import { getRootDomain } from "@/lib/root-domain";
@@ -376,44 +377,24 @@ function scriptCount(labels: readonly string[]): number {
 }
 
 let topLevelDomains: ReadonlySet<string> | undefined;
-let topLevelDomainsLoad: Promise<void> | undefined;
 let registrable: ((host: string) => string) | undefined;
-let publicSuffixesLoad: Promise<void> | undefined;
 const listListeners = createListeners();
 
 /** Loads the whole list of public suffixes (lib/public-suffixes.ts), once, when a card first compares two domains. */
-export function loadPublicSuffixes(): Promise<void> {
-  publicSuffixesLoad ??= import("@/lib/public-suffixes").then(
-    (mod) => {
-      registrable = mod.registrableDomain;
-      listListeners.notify();
-    },
-    (error: unknown) => {
-      publicSuffixesLoad = undefined;
-      throw error;
-    },
-  );
-  return publicSuffixesLoad;
-}
+export const loadPublicSuffixes = loadOnce(async () => {
+  registrable = (await import("@/lib/public-suffixes")).registrableDomain;
+  listListeners.notify();
+});
 
 /**
  * Loads the list of top-level domains (lib/top-level-domains.ts), once. It is
  * only needed where cards are drawn, so it stays out of the first script of
  * every page. Until it is there, every label counts as a top-level domain.
  */
-export function loadTopLevelDomains(): Promise<void> {
-  topLevelDomainsLoad ??= import("@/lib/top-level-domains").then(
-    (mod) => {
-      topLevelDomains = mod.TOP_LEVEL_DOMAINS;
-      listListeners.notify();
-    },
-    (error: unknown) => {
-      topLevelDomainsLoad = undefined;
-      throw error;
-    },
-  );
-  return topLevelDomainsLoad;
-}
+export const loadTopLevelDomains = loadOnce(async () => {
+  topLevelDomains = (await import("@/lib/top-level-domains")).TOP_LEVEL_DOMAINS;
+  listListeners.notify();
+});
 // Started with the card code, so the list is there by the time a card is drawn.
 loadTopLevelDomains().catch(() => {});
 
