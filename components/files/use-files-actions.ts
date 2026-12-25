@@ -340,7 +340,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
   }, [openInDesktopApp, filesLocalAccount, getFileContent, setInfoFile]);
 
   // What the app itself does with a file kept here (pim-p2-7).
-  return { ownClipboard: isOwnClipboard ? clipboard : null, pasteBlocked, undoButton, currentParentIdForDelete, handleDeleteNames, handleDelete, handleBatchDelete, handleRestore, trashCount, handleEmptyTrash, handleRename, findResourceId, handleDownload, handleBatchDownload, handleDownloadZip, handleDownloadToFolder, handleCreateFile, handleDuplicate, handleMoveTo, handleMoveNode, handlePaste, handlePreviewImage, handlePreviewFile, handleShowFileInfo, filesLocalAccount, canOpenNameInApp, openInDesktopApp, canOpenInApp, handleOpenInApp };
+  return { ownClipboard: isOwnClipboard ? clipboard : null, pasteBlocked, undoButton, handleDelete, handleBatchDelete, handleRestore, handleEmptyTrash, handleRename, handleDownload, handleBatchDownload, handleDownloadZip, handleDownloadToFolder, handleCreateFile, handleDuplicate, handleMoveTo, handleMoveNode, handlePaste, handlePreviewImage, handlePreviewFile, handleShowFileInfo, canOpenInApp, handleOpenInApp };
 }
 
 export type FilesActions = ReturnType<typeof useFilesActions>;

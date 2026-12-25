@@ -8,7 +8,6 @@ import { useMemo, useCallback, useRef, useEffect } from "react";
 import { isImageFile } from "@/components/files/file-icons";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
-import type { FileNodeRights } from "@/lib/jmap/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { loadScopedPrincipalDirectory } from "@/lib/directory-scope";
@@ -24,7 +23,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** The link of what is on screen, sharing, the accounts of the Pro shell, and dropping files on the page. */
 export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: FilesUploads) {
-  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, listedNames, navigate, previewFile, previewImage, resources, setInfoFile, setPreviewFile, setPreviewImage, shareResource, supportsFiles } = shell;
+  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, listedNames, navigate, previewFile, previewImage, resources, setInfoFile, setPreviewFile, setPreviewImage, supportsFiles } = shell;
   const { proInterfaceActive, storeClient } = links;
   const { handleUploadFiles, handleUploadFolder } = uploads;
   const isFocusedProTab = useIsFocusedProTab();
@@ -70,6 +69,9 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
     const resource = previewedName ? resources.find((r) => r.name === previewedName) : undefined;
     return resource ? resourceToView(resource, currentPath) : null;
   }, [previewedName, resources, currentPath]);
+  // The permalink for the folder on screen. In the Pro shell only the focused
+  // tab writes the address bar; the standard instance that renders while Pro
+  // takes over a route stays silent.
   useDeepLinkUrl(
     isEmbedded
       ? (isFocusedProTab ? filesLinkPath : null)
@@ -80,9 +82,6 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   // and share mutations. supportsPrincipals() gates the whole Share affordance.
   const sharingEnabled = !!storeClient?.supportsPrincipals();
   const filesAccountId = storeClient?.getFilesAccountId() ?? null;
-  const handleShare = useCallback(async (id: string, principalId: string, rights: FileNodeRights | null) => {
-    await shareResource(id, principalId, rights);
-  }, [shareResource]);
 
   // After sharing with someone new: "Send a message" opens the composer to
   // them with a link to it (pim-26). The server doesn't tell them.
@@ -177,5 +176,5 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   }, [supportsFiles, isLoading, storeClient, isAccountPicker, canTakeDrops, navigate]);
 
   // Until the session is restored: the page skeleton the server drew.
-  return { isFocusedProTab, currentParentId, filesLinkPath, previewedName, shownName, previewNeighbours, previewedView, currentFilesAccountId, sharingEnabled, filesAccountId, handleShare, tUx, router, handleShared, accountFolders, isAccountPicker, currentAccountLabel, handleSelectAccount, dropRootRef, canTakeDrops, dropUploadRef };
+  return { isFocusedProTab, currentParentId, filesLinkPath, previewedName, shownName, previewNeighbours, previewedView, currentFilesAccountId, sharingEnabled, filesAccountId, tUx, router, handleShared, accountFolders, isAccountPicker, currentAccountLabel, handleSelectAccount, dropRootRef, canTakeDrops, dropUploadRef };
 }

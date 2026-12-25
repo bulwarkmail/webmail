@@ -1440,7 +1440,7 @@ export function FileBrowser({
             ),
           } : null}
           // Only with something to empty: a greyed red button over an empty trash reads as broken.
-          emptyTrash={inTrash && onEmptyTrash && trashCount > 0 ? { onEmpty: onEmptyTrash, disabled: false } : undefined}
+          emptyTrash={inTrash && onEmptyTrash && trashCount > 0 ? onEmptyTrash : undefined}
           panelToggle={sidePanel.toggle}
         />
 

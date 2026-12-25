@@ -146,8 +146,5 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     else setInfoFile(name);
   }, [reveal, addRecentFile, isOfficeEditable, tDeepLink, documents, setInfoFile, setPreviewFile, setPreviewImage]);
 
-  // The permalink for the folder on screen. In the Pro shell only the focused
-  // tab writes the address bar; the standard instance that renders while Pro
-  // takes over a route stays silent.
-  return { tFiles2, calendarSupported, calendarAllowed, contactsAllowed, calendarOn, contactsOn, importEml, setImportEml, appActionOf, runAppAction, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
+  return { importEml, setImportEml, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
 }

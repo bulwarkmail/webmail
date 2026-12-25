@@ -5,7 +5,7 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-import { FilePreviewModal, htmlAttachmentDocument } from '../file-preview-modal';
+import { FilePreviewModal } from '../file-preview-modal';
 
 // An HTML attachment was previewed from a text/html blob: URL of the sender's
 // bytes. That URL is a document of the webmail origin: a link in the
@@ -56,19 +56,13 @@ describe('FilePreviewModal HTML attachments', () => {
     expect(frame.getAttribute('src')).toBeNull();
     expect(frame.getAttribute('sandbox')).toBe('');
     const doc = frame.getAttribute('srcdoc') ?? '';
+    expect(doc.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(doc).toContain('name="referrer" content="no-referrer"');
     expect(doc).toContain('Invoice 4711');
     expect(doc).not.toContain('<script');
     expect(doc).not.toContain('onerror');
     expect(doc).not.toContain('http-equiv="refresh"');
     expect(doc).not.toMatch(/<img[^>]*\ssrc="https:\/\/evil\.example/);
     expect(doc).toContain('Content-Security-Policy');
-  });
-
-  it('builds the document the way the .eml preview does', () => {
-    const doc = htmlAttachmentDocument('<p>hi</p><script>x()</script>', true);
-    expect(doc.startsWith('<!DOCTYPE html>')).toBe(true);
-    expect(doc).toContain('<p>hi</p>');
-    expect(doc).not.toContain('<script');
-    expect(doc).toContain('name="referrer" content="no-referrer"');
   });
 });

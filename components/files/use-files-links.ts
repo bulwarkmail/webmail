@@ -215,7 +215,7 @@ export function useFilesLinks(shell: FilesShell) {
       toast.error(tDeepLink('file_not_found'));
     }
   }, [resources, tDeepLink, setPreviewFile]);
-  return { refreshIndicator, filesLinkRef, pendingPreviewRef, takeFilesLink, openSharedLink, openSharedLinkRef, proInterfaceActive, navigateByPathRef, storeClient };
+  return { refreshIndicator, proInterfaceActive, storeClient };
 }
 
 export type FilesLinks = ReturnType<typeof useFilesLinks>;

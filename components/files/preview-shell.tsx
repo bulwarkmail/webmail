@@ -41,8 +41,6 @@ interface PreviewShellProps {
   /** Extra header buttons before Download (e.g. "Open in new tab"). */
   actions?: ReactNode;
   neighbours?: PreviewNeighbours;
-  /** Click on the dark area around the content closes the preview. */
-  closeOnBackdrop?: boolean;
   /**
    * Who opened the file, when it wasn't the user ("Opened by the plugin X"):
    * a line of its own under the name, which stays on one line, so a long name
@@ -75,7 +73,7 @@ const LAYER_CLASS: Record<Exclude<PreviewLayer, "pane">, string> = { page: "z-50
  * same dim backdrop, a header with the name, Download and Close, ←/→ to the
  * previous and next file of the folder, Escape to close.
  */
-export function PreviewShell({ name, onClose, onDownload, actions, neighbours, closeOnBackdrop = true, source, layer = "page", nested = false, children }: PreviewShellProps) {
+export function PreviewShell({ name, onClose, onDownload, actions, neighbours, source, layer = "page", nested = false, children }: PreviewShellProps) {
   const inPane = layer === "pane";
   const t = useTranslations("files");
   const sourceId = useId();
@@ -156,7 +154,7 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
       aria-label={name}
       aria-describedby={source ? sourceId : undefined}
       className={`fixed inset-0 ${LAYER_CLASS[layer]} flex flex-col bg-black/80`}
-      onClick={closeOnBackdrop ? closeFromBackdrop : undefined}
+      onClick={closeFromBackdrop}
     >
       {/* Full-screen under `viewport-fit=cover`: the bar pads itself out of
           the iOS status bar (#936). The insets are physical, so pl/pr. */}
