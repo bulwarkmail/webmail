@@ -1,4 +1,5 @@
 import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * A yes or no the user picked for some calendars or address books, kept with
@@ -34,9 +35,9 @@ export function withLoginChoice(choices: LoginChoices, item: Item, login: string
 /** Choices from storage, a synced blob or a file: anything malformed is dropped. */
 export function sanitizeLoginChoices(value: unknown): LoginChoices {
   const out: LoginChoices = {};
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  if (!isRecord(value)) return out;
   for (const [login, map] of Object.entries(value)) {
-    if (login === '__proto__' || login.length > 320 || !map || typeof map !== 'object' || Array.isArray(map)) continue;
+    if (login === '__proto__' || login.length > 320 || !isRecord(map)) continue;
     const entries = Object.entries(map).filter(([key, choice]) => key !== '__proto__' && key.length <= 400 && typeof choice === 'boolean');
     if (entries.length > 0) out[login] = Object.fromEntries(entries) as Record<string, boolean>;
   }

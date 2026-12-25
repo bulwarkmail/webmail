@@ -7,6 +7,7 @@
  * is taken over when that login's files are listed (`takeOldLists`).
  */
 
+import { isRecord } from './is-record';
 import { readStoredJson, writeStoredJson } from './stored-record';
 
 export interface RecentFile {
@@ -39,7 +40,7 @@ function listOf<T>(value: unknown, isEntry: (entry: unknown) => entry is T): T[]
 
 function byLogin(key: string): Map<string, unknown> {
   const stored = readStoredJson<unknown>(key);
-  return new Map(stored && typeof stored === 'object' && !Array.isArray(stored) ? Object.entries(stored) : []);
+  return new Map(isRecord(stored) ? Object.entries(stored) : []);
 }
 
 function put(key: string, login: string, list: unknown[]): void {

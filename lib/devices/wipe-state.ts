@@ -8,7 +8,7 @@ import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { EVICTED_KEEP_MS, readEvicted } from '@/lib/offline/state';
 import type { WipeReason } from './types';
 import { createListeners } from '@/lib/listeners';
-import { readStoredJson, writeStoredJson } from '@/lib/stored-record';
+import { readStoredJson, writeStoredJson, writeStoredRecord } from '@/lib/stored-record';
 
 const PENDING_KEY = 'bulwark-wipe-pending';
 const CONFIRM_KEY = 'bulwark-wipe-confirm';
@@ -38,7 +38,7 @@ export function markWipePending(account: string, reason: WipeReason): void {
 export function clearWipePending(account: string): void {
   const pending = readPendingWipes();
   delete pending[account];
-  writeStoredJson(PENDING_KEY, Object.keys(pending).length > 0 ? pending : null);
+  writeStoredRecord(PENDING_KEY, pending);
 }
 
 // ---- Telling the instance: sent until it gets through ----
@@ -129,7 +129,7 @@ const refusedListeners = createListeners();
 export const onRefusedLoginsChanged = refusedListeners.subscribe;
 
 function writeRefused(refused: Record<string, RefusedLogin>): void {
-  writeStoredJson(REFUSED_KEY, Object.keys(refused).length > 0 ? refused : null);
+  writeStoredRecord(REFUSED_KEY, refused);
   refusedListeners.notify();
 }
 
@@ -226,7 +226,7 @@ export function readBlockedDatabases(): Record<string, number> {
 }
 
 export function writeBlockedDatabases(blocked: Record<string, number>): void {
-  writeStoredJson(DATABASES_KEY, Object.keys(blocked).length > 0 ? blocked : null);
+  writeStoredRecord(DATABASES_KEY, blocked);
 }
 
 /** Whether anything is left over from an earlier wipe, so a start must look. */

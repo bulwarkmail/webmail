@@ -79,5 +79,5 @@ export function claimAlert(key: string, fireTimeMs: number, won: () => void): vo
 
 /** A sign-out: the next person starts with a clean slate. */
 export function clearClaims(): void {
-  writeStoredJson(CLAIMS_STORAGE_KEY, null);
+  writeStoredRecord(CLAIMS_STORAGE_KEY, {});
 }

@@ -16,7 +16,7 @@ import {
 import { onPluginSyncChange, setPluginSyncAccount } from '@/lib/plugin-sandbox/synced-prefs';
 import { nextStamp } from '@/lib/settings-metadata-sync';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
-import { writeStoredJson } from '@/lib/stored-record';
+import { writeStoredRecord } from '@/lib/stored-record';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
 import { ownSettings } from './settings-layer';
 import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
@@ -180,7 +180,7 @@ function readSeenSettingStamps(): Record<string, number> {
 }
 
 function writeSeenSettingStamps(seen: Record<string, number>): void {
-  writeStoredJson(SETTINGS_SEEN_KEY, Object.keys(seen).length > 0 ? seen : null);
+  writeStoredRecord(SETTINGS_SEEN_KEY, seen);
 }
 
 /** Note account stamps this browser saw but didn't take; drop the ones a taken stamp has passed. */
