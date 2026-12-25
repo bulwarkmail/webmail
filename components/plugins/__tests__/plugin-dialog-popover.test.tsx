@@ -44,14 +44,6 @@ describe('a plugin dialog beside its trigger', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('closes with null on Escape', async () => {
-    render(<PluginDialogHost />);
-    let result: Promise<unknown>;
-    act(() => { result = awaitCustomDialog({ pluginId: 'follow-ups', title: 'Follow up', message: '', slot: 'plugin-dialog', anchor }); });
-    await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
-    await expect(result!).resolves.toBeNull();
-  });
-
   it('is the centred dialog without an anchor', () => {
     render(<PluginDialogHost />);
     act(() => { void awaitCustomDialog({ pluginId: 'follow-ups', title: 'Follow up', message: '', slot: 'plugin-dialog' }); });

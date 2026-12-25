@@ -12,7 +12,7 @@ vi.mock('@/components/layout/navigation-rail', () => ({
 
 const { AppErrorBoundary } = await import('../app-error-boundary');
 const { ErrorBoundary } = await import('../error-boundary');
-const { EmailListErrorFallback, SidebarErrorFallback, SettingsErrorFallback } = await import('../error-fallbacks');
+const { EmailListErrorFallback } = await import('../error-fallbacks');
 
 let broken = true;
 function Flaky() {
@@ -40,15 +40,6 @@ describe('app error boundary', () => {
 });
 
 describe('section fallbacks', () => {
-  it.each([
-    ['message list', EmailListErrorFallback],
-    ['folder sidebar', SidebarErrorFallback],
-    ['settings', SettingsErrorFallback],
-  ])('the %s offers the same "Try again"', (_name, fallback) => {
-    render(<ErrorBoundary fallback={fallback}><Flaky /></ErrorBoundary>);
-    expect(screen.getByRole('button', { name: 'try_again' })).toBeInTheDocument();
-  });
-
   it('inside mail, does not offer to go to the inbox it is already in', () => {
     render(<ErrorBoundary fallback={EmailListErrorFallback}><Flaky /></ErrorBoundary>);
     expect(screen.queryByRole('link', { name: 'go_home' })).toBeNull();

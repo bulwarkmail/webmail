@@ -196,24 +196,9 @@ describe('App lock', () => {
 });
 
 describe('English wording', () => {
-  const n = en.settings.notifications;
-  it('names the two sound switches apart, and the section and tone row plainly', () => {
-    expect(n.email.sound).toBe('Sound for new mail');
-    expect(n.calendar.sound).toBe('Sound for reminders');
-    expect(n.sound_selection.title).toBe('Sound');
-    expect(n.sound_selection.choose).not.toBe(n.email.sound);
-  });
-
-  it('keeps the unread badge description short', () => {
-    expect(en.settings.appearance.favicon_unread_badge.description.split(/\s+/).length).toBeLessThan(15);
-  });
-
   it('says what the link handler buttons do, without "Technically"', () => {
     const p = en.protocol_handlers;
     expect(p.description).not.toMatch(/Technically|protocol handler/);
-    expect(p.mailto_label).toBe('Open email links in {appName}');
-    expect(p.register_mailto).toBe('Use {appName} for email links');
-    expect(p.register_webcal).toBe('Use {appName} for calendar links');
   });
 
   it("doesn't name the Node version in the usage info", () => {

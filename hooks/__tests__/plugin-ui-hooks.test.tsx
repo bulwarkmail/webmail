@@ -82,7 +82,6 @@ describe('drag and drop hooks', () => {
       emails: [EMAIL], mailboxes: [], selectedEmailKeys: new Set(),
       moveEmailsToMailbox: vi.fn().mockResolvedValue(true),
       refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined),
-      setEmailKeywords: vi.fn().mockResolvedValue(true),
       // The tag drop writes each dragged row through its own login and account.
       patchEmailKeywords: vi.fn().mockResolvedValue(true),
       fetchEmails: vi.fn().mockResolvedValue(undefined),
@@ -151,7 +150,7 @@ describe('drag and drop hooks', () => {
   });
 
   it('says nothing was tagged when a plugin stops it', async () => {
-    useEmailStore.setState({ setEmailKeywords: vi.fn().mockResolvedValue(false), patchEmailKeywords: vi.fn().mockResolvedValue(false) } as never);
+    useEmailStore.setState({ patchEmailKeywords: vi.fn().mockResolvedValue(false) } as never);
     const tagged = listen(dragDropHooks.onTagDrop);
     const onSuccess = vi.fn();
     const { result } = renderHook(

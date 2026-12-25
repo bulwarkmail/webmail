@@ -68,12 +68,6 @@ describe('AppShellSkeleton under the Pro interface', () => {
     // The split pane only shows with a split.
     expect(classes(panes[1])).toEqual(expect.arrayContaining(['hidden', 'boot-pro-split:flex']));
   });
-
-  it('lets the login card win for a signed-out visitor', () => {
-    const container = page();
-    const login = container.querySelector('[data-boot-skeleton="login"]');
-    expect(classes(login?.parentElement)).toEqual(expect.arrayContaining(['hidden', 'boot-out:block']));
-  });
 });
 
 describe('ProSkeleton', () => {

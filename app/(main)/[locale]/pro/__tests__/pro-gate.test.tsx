@@ -44,7 +44,6 @@ vi.mock('@/components/pro/pro-compose-tab-body', () => ({ ProComposeTabBody: () 
 vi.mock('@/components/pro/pro-email-tab-body', () => ({ ProEmailTabBody: () => null }));
 vi.mock('@/components/pro/pro-folder-tab-body', () => ({ ProFolderTabBody: () => null }));
 vi.mock('@/components/global-search/search-tab-body', () => ({ SearchTabBody: () => null }));
-vi.mock('@/components/global-search/global-search-palette', () => ({ GlobalSearchPalette: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => <nav data-testid="rail" /> }));
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({ KeyboardShortcutsModal: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));

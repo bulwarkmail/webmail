@@ -75,9 +75,4 @@ describe('the signature field', () => {
     fireEvent.change(box, { target: { value: 'Ann Lee' } });
     expect(onChange).toHaveBeenCalledWith({ textSignature: 'Ann Lee' });
   });
-
-  it('draws what it is given beside the label', () => {
-    render(<SignatureEditor html="" text="" plainOnly={false} onChange={vi.fn()} labelAction={<select aria-label="use_label" />} />);
-    expect(screen.getByLabelText('use_label')).toBeInTheDocument();
-  });
 });

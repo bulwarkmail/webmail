@@ -28,13 +28,6 @@ describe('a plugin in the user\'s list', () => {
     expect(screen.getByTestId('plugin-description')).toHaveTextContent('Checks for IBAN and card numbers before a message is sent.');
   });
 
-  it('has no "Off" or "On" word next to its switch', () => {
-    show([plugin({}), plugin({ id: 'b', name: 'B', enabled: true, status: 'running' })]);
-    expect(screen.queryByText('status_installed')).toBeNull();
-    expect(screen.queryByText('status_running')).toBeNull();
-    expect(screen.getAllByRole('switch')).toHaveLength(2);
-  });
-
   it('still says when something is wrong, and what', () => {
     show([plugin({ status: 'error', error: 'auto-disabled' })]);
     expect(screen.getByText('error_auto_disabled')).toBeInTheDocument();

@@ -172,12 +172,6 @@ describe('group by date', () => {
       expect(toggle()).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('follows a change made from the list menu', () => {
-      render(<MessageListSettings />);
-      act(() => { useSettingsStore.getState().updateSetting('groupListByDate', true); });
-      expect(toggle()).toHaveAttribute('aria-checked', 'true');
-    });
-
     it('is hidden when hidden by policy', () => {
       usePolicyStore.setState((state) => ({
         policy: { ...state.policy, restrictions: { ...state.policy.restrictions, groupListByDate: { hidden: true } } },

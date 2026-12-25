@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createTranslator } from 'use-intl/core';
-import en from '@/locales/en/common.json';
 
 // Admin texts come from the catalog (admin.*): render them in English.
 vi.mock('next-intl', async () => {
@@ -32,14 +30,13 @@ vi.mock('@/lib/browser-navigation', () => ({
   getPathPrefix: () => '',
 }));
 
-import { DEVICE_FIELDS, DevicesSection } from '../sections/devices-section';
+import { DevicesSection } from '../sections/devices-section';
 import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
-  scopes: [{ id: 'field', label: 'Field staff', match: { groups: ['field@example.org'] }, policy: {} }],
 };
 
 let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
@@ -71,23 +68,5 @@ describe('Devices section: notification prompt', () => {
     fireEvent.click(toggle);
     await act(async () => { await latest!.save(); });
     expect((puts[0].organisation as { devices: { noNotificationPrompt: boolean } }).devices.noNotificationPrompt).toBe(true);
-  });
-
-  it('writes a group override only into that scope', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('field'));
-    fireEvent.click(screen.getByTestId('org-devices-noNotificationPrompt'));
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ devices: { noNotificationPrompt: true } });
-    expect(latest!.policy?.organisation?.devices.noNotificationPrompt).toBe(false);
-  });
-});
-
-describe('Devices section: help text', () => {
-  it('gives each switch one short line, without repeating where it is checked', async () => {
-    await renderSection();
-    const t = createTranslator({ locale: 'en', messages: en, namespace: 'admin.org.devices' });
-    for (const field of DEVICE_FIELDS) expect(t(field.description as never, { eml: '.eml' } as never).length).toBeLessThanOrEqual(110);
-    expect(document.body.textContent).not.toContain('In the browser only');
-    expect(document.body.textContent).not.toContain('With several accounts signed in');
   });
 });

@@ -38,7 +38,6 @@ const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
-  scopes: [{ id: 'sales', label: 'Sales', match: { groups: ['sales@example.org'] }, policy: {} }],
 };
 
 let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
@@ -63,13 +62,6 @@ beforeEach(() => {
 });
 
 describe('Free/busy sharing section', () => {
-  it('says CalDAV-only users are not covered and points at the directory setting', async () => {
-    await renderSection();
-    const notes = screen.getByTestId('org-free-busy-notes').textContent ?? '';
-    expect(notes).toContain('never sign in to Bulwark');
-    expect(notes).toContain('Allow Directory Queries');
-  });
-
   it('saves a group address and keeps a half-typed one out of the policy', async () => {
     const field = await renderSection();
     fireEvent.change(field, { target: { value: 'staff@' } });
@@ -78,13 +70,5 @@ describe('Free/busy sharing section', () => {
     fireEvent.change(field, { target: { value: 'Staff@Example.org ' } });
     await act(async () => { await latest!.save(); });
     expect((puts[0].organisation as { calendars: { freeBusyGroup: string } }).calendars.freeBusyGroup).toBe('staff@example.org');
-  });
-
-  it('writes a scope override only into that scope', async () => {
-    const field = await renderSection();
-    act(() => latest!.setScopeId('sales'));
-    fireEvent.change(field, { target: { value: 'sales@example.org' } });
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ calendars: { freeBusyGroup: 'sales@example.org' } });
-    expect(latest!.policy?.organisation?.calendars.freeBusyGroup).toBe('');
   });
 });

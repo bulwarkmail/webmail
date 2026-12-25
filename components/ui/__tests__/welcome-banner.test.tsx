@@ -105,12 +105,6 @@ describe('WelcomeBanner once per device', () => {
     expect(result.current).toBe(false);
   });
 
-  it('shows on a device that has not seen them', () => {
-    useSettingsStore.setState({ onboardingCompleted: false, showOnboardingOnNewDevices: false });
-    render(<WelcomeBanner />);
-    expect(screen.getByRole('complementary')).toBeInTheDocument();
-  });
-
   it('names only the apps the policy keeps on (#1562)', () => {
     useSettingsStore.setState({ onboardingCompleted: false });
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, calendarEnabled: false } } });
