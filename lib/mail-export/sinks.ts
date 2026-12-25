@@ -1,6 +1,7 @@
 import { hasWebLocks, holdLock } from "@/lib/mail-import/locks";
 import { saveBlobAs } from "@/lib/download-guard";
 import { useMailTransferStore } from "@/stores/mail-transfer-store";
+import { joinBytes } from "@/lib/bytes";
 
 /**
  * Where an export's bytes go, so a large mailbox never has to fit in memory:
@@ -83,9 +84,7 @@ function buffered(write: (chunk: Uint8Array) => Promise<void>) {
   let total = 0;
   const flush = async () => {
     if (size === 0) return;
-    const out = new Uint8Array(size);
-    let at = 0;
-    for (const p of parts) { out.set(p, at); at += p.length; }
+    const out = joinBytes(parts);
     parts = [];
     size = 0;
     await write(out);

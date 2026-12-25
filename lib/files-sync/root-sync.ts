@@ -59,6 +59,7 @@ import {
 import type { FilesRemote, RemoteNode, RemoteTree } from './remote';
 import { emptyRecord, parseRecord, serializeRecord, type BaseItem, type RootRecord } from './state';
 import type { FilesSyncActivityKind, FilesSyncItemStatus, FilesSyncRootStatus, MassDeleteOrigin } from './types';
+import { joinBytes } from '@/lib/bytes';
 
 const MAX_ROUNDS = 12;
 /** Both sides have a file of this size or less under one name: compare the bytes before calling it a conflict. */
@@ -934,7 +935,7 @@ class Round {
     let failure: unknown = null;
     const flush = (all: boolean) => {
       if (pendingBytes === 0 || (!all && pendingBytes < PIECE)) return;
-      const piece = concat(pending, pendingBytes);
+      const piece = joinBytes(pending);
       pending = [];
       pendingBytes = 0;
       written += piece.length;
@@ -992,12 +993,8 @@ class Round {
     const local = await this.read(entry);
     if (!local) return false;
     const parts: Uint8Array[] = [];
-    let size = 0;
-    await this.remote.download(node, (part) => {
-      parts.push(part);
-      size += part.length;
-    });
-    return sameBytes(local.data, concat(parts, size));
+    await this.remote.download(node, (part) => { parts.push(part); });
+    return sameBytes(local.data, joinBytes(parts));
   }
 
   /** A free name for the copy that lost, next to `path`. */
@@ -1362,17 +1359,6 @@ function reservedEntry(node: RemoteNode, path: string): FilesLocalEntry {
 
 function placeholderOf(node: RemoteNode, path: string): FilesPlaceholder {
   return { path, kind: node.kind, size: node.kind === 'file' ? node.size : 0, mtimeMs: node.modifiedMs || Date.now(), identity: node.id };
-}
-
-function concat(parts: Uint8Array[], size: number): Uint8Array {
-  if (parts.length === 1) return parts[0];
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
 }
 
 const TYPES: Record<string, string> = {

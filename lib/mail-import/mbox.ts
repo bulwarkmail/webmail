@@ -1,3 +1,5 @@
+import { joinBytes } from "@/lib/bytes";
+
 /**
  * A streaming mbox splitter that works on bytes, never on decoded text.
  *
@@ -134,7 +136,7 @@ export class MboxSplitter {
         this.inLongLine = false;
       } else if (this.carry.length > 0) {
         this.carry.push(piece);
-        const line = concat(this.carry);
+        const line = joinBytes(this.carry);
         this.carry = [];
         this.line(line, this.carryOffset);
       } else {
@@ -167,7 +169,7 @@ export class MboxSplitter {
   /** The file ended. Returns the last messages. */
   end(): MboxMessage[] {
     if (this.carry.length > 0) {
-      const line = concat(this.carry);
+      const line = joinBytes(this.carry);
       this.carry = [];
       this.line(line, this.carryOffset);
     }
@@ -292,7 +294,7 @@ export class MboxSplitter {
   private endHeaders(bodyStart: number): void {
     const cur = this.current!;
     cur.inBody = true;
-    const match = CONTENT_LENGTH.exec(latin1(concat(cur.headerBytes)));
+    const match = CONTENT_LENGTH.exec(latin1(joinBytes(cur.headerBytes)));
     cur.headerBytes = [];
     if (match) {
       cur.expectedEnd = bodyStart + Number(match[1]);
@@ -373,16 +375,6 @@ function mergeAdjacent(parts: Uint8Array[]): Uint8Array[] {
   return out;
 }
 
-function concat(parts: Uint8Array[]): Uint8Array {
-  if (parts.length === 1) return parts[0];
-  let n = 0;
-  for (const p of parts) n += p.length;
-  const out = new Uint8Array(n);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
-
 /** The header block of a message (up to the first empty line, at most 64 KB), as Latin-1 text. */
 export function readHeaderBlock(parts: Uint8Array[], limit = 64 * 1024): string {
   const bytes: Uint8Array[] = [];
@@ -392,7 +384,7 @@ export function readHeaderBlock(parts: Uint8Array[], limit = 64 * 1024): string 
     n += p.length;
     if (n >= limit) break;
   }
-  const text = latin1(concat(bytes));
+  const text = latin1(joinBytes(bytes));
   const end = text.search(/\r?\n\r?\n/);
   return end === -1 ? text : text.slice(0, end);
 }

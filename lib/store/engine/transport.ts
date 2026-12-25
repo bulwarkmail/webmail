@@ -1,3 +1,5 @@
+import { joinBytes } from '@/lib/bytes';
+
 /**
  * The engine's way to the real JMAP server. Bulk sync runs in the worker with
  * its own fetch, so large JSON isn't parsed on the main thread. Auth stays
@@ -209,18 +211,8 @@ export class FetchTransport implements JmapTransport {
 
   async download(jmap: string, blobId: string, type: string, name: string): Promise<Uint8Array> {
     const parts: Uint8Array[] = [];
-    let size = 0;
-    await this.downloadStream(jmap, blobId, type, name, (part) => {
-      parts.push(part);
-      size += part.length;
-    });
-    const data = new Uint8Array(size);
-    let at = 0;
-    for (const part of parts) {
-      data.set(part, at);
-      at += part.length;
-    }
-    return data;
+    await this.downloadStream(jmap, blobId, type, name, (part) => { parts.push(part); });
+    return joinBytes(parts);
   }
 
   async upload(jmap: string, data: Uint8Array, type: string): Promise<{ blobId: string; type: string; size: number }> {
