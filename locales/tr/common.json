@@ -5713,6 +5713,7 @@
       "import_button": "Seçilenleri içe aktar",
       "importing": "Etkinlikler içe aktarılıyor...",
       "success": "{count} etkinlik içe aktarıldı",
+      "refused": "{count} etkinlik içe aktarılamadı: {reason}",
       "error": "Takvim içe aktarılamadı",
       "file_too_large": "Dosya 10 MB sınırını aşıyor",
       "invalid_format": "Geçersiz takvim dosyası biçimi"

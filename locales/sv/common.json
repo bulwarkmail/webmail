@@ -5720,6 +5720,7 @@
       "import_button": "Importera markerade",
       "importing": "Importerar händelser…",
       "success": "{count, plural, one {# händelse importerad} other {# händelser importerade}}",
+      "refused": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}: {reason}",
       "error": "Det gick inte att importera kalendern",
       "file_too_large": "Filen överskrider gränsen på 10 MB",
       "invalid_format": "Ogiltigt kalenderfilformat"

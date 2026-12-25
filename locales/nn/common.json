@@ -5713,6 +5713,7 @@
       "import_button": "Importer valde",
       "importing": "Importerer hendingar …",
       "success": "{count, plural, one {# hending importert} other {# hendingar importerte}}",
+      "refused": "{count, plural, one {Klarte ikkje importere # hending} other {Klarte ikkje importere # hendingar}}: {reason}",
       "error": "Klarte ikkje importere kalenderen",
       "file_too_large": "Fila er over grensa på 10 MB",
       "invalid_format": "Ugyldig kalenderfilformat"

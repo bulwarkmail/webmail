@@ -5715,6 +5715,7 @@
       "import_button": "Importa la selecció",
       "importing": "Important els esdeveniments...",
       "success": "{count, plural, one {# esdeveniment importat} other {# esdeveniments importats}}",
+      "refused": "{count, plural, one {No s'ha pogut importar # esdeveniment} other {No s'han pogut importar # esdeveniments}}: {reason}",
       "error": "No s'ha pogut importar el calendari",
       "file_too_large": "El fitxer supera el límit de 10 MB",
       "invalid_format": "Format de fitxer de calendari no vàlid"

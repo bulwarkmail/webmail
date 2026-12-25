@@ -5684,6 +5684,7 @@
       "import_button": "Importēt atlasītos",
       "importing": "Importē pasākumus...",
       "success": "{count, plural, zero {Importēti # pasākumi} one {Importēts # pasākums} other {Importēti # pasākumi}}",
+      "refused": "{count, plural, zero {Neizdevās importēt # pasākumus} one {Neizdevās importēt # pasākumu} other {Neizdevās importēt # pasākumus}}: {reason}",
       "error": "Neizdevās importēt kalendāru",
       "file_too_large": "Fails pārsniedz 10 MB limitu",
       "invalid_format": "Nederīgs kalendāra faila formāts"

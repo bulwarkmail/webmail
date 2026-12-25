@@ -920,13 +920,15 @@ describe('importEvents and the server refusing an event', () => {
     expect(useCalendarStore.getState().error).toBeNull();
   });
 
-  it('still counts for the import dialog, and keeps its error for it', async () => {
-    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never] });
+  it('still counts for the import dialog, and keeps its error for it past the reload', async () => {
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never], dateRange: { start: '2026-10-01T00:00:00', end: '2026-11-01T00:00:00' } });
+    const onRefused = vi.fn();
 
     const count = await useCalendarStore.getState()
-      .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal');
+      .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
 
     expect(count).toBe(0);
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description);
     expect(useCalendarStore.getState().error).toBe(`1 event(s) could not be imported: ${LIMIT.description}`);
   });
 });

@@ -5686,6 +5686,7 @@
       "import_button": "Selectie importeren",
       "importing": "Evenementen importeren...",
       "success": "{count, plural, one {# afspraak geïmporteerd} other {# afspraken geïmporteerd}}",
+      "refused": "{count, plural, one {# afspraak kon niet worden geïmporteerd} other {# afspraken konden niet worden geïmporteerd}}: {reason}",
       "error": "Agenda importeren mislukt",
       "file_too_large": "Bestand overschrijdt de limiet van 10 MB",
       "invalid_format": "Ongeldig agendabestandsformaat"

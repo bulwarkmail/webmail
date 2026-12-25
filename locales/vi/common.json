@@ -5717,6 +5717,7 @@
       "import_button": "Nhập các mục đã chọn",
       "importing": "Đang nhập sự kiện…",
       "success": "{count, plural, one {# sự kiện đã được nhập} other {# sự kiện đã được nhập}}",
+      "refused": "{count, plural, one {Không thể nhập # sự kiện} other {Không thể nhập # sự kiện}}: {reason}",
       "error": "Không thể nhập lịch",
       "file_too_large": "Tệp vượt quá giới hạn 10MB",
       "invalid_format": "Định dạng tệp lịch không hợp lệ"

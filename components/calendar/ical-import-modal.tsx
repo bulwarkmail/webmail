@@ -253,13 +253,24 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
 
     setStep("importing");
     const target = calendars.find((c) => c.id === calendarId);
+    let anyRefused = false;
     try {
       // With the user's addresses, a published event the user was not
       // invited to (a ticket) becomes the user's own; an invitation keeps
       // its organizer for the RSVP.
-      const count = await importEvents(client, eventsToImport, calendarId, { userEmails: userEmailsFor(target) });
+      const count = await importEvents(client, eventsToImport, calendarId, {
+        userEmails: userEmailsFor(target),
+        onRefused: (refused, reason) => {
+          anyRefused = true;
+          toast.error(t("refused", { count: refused, reason }));
+        },
+      });
       if (count === null) {
         // A plugin stopped the import and said why.
+        setStep("preview");
+        return;
+      }
+      if (count === 0 && anyRefused) {
         setStep("preview");
         return;
       }

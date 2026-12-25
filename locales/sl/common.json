@@ -5719,6 +5719,7 @@
       "import_button": "Uvozi izbrane",
       "importing": "Uvažanje dogodkov…",
       "success": "{count, plural, one {Uvožen je # dogodek} two {Uvožena sta # dogodka} few {Uvoženi so # dogodki} other {Uvoženih je # dogodkov}}",
+      "refused": "{count, plural, one {# dogodka ni bilo mogoče uvoziti} two {# dogodkov ni bilo mogoče uvoziti} few {# dogodkov ni bilo mogoče uvoziti} other {# dogodkov ni bilo mogoče uvoziti}}: {reason}",
       "error": "Koledarja ni bilo mogoče uvoziti",
       "file_too_large": "Datoteka presega omejitev 10 MB",
       "invalid_format": "Neveljavna oblika datoteke koledarja"

@@ -5687,6 +5687,7 @@
       "import_button": "Auswahl importieren",
       "importing": "Termine werden importiert…",
       "success": "{count, plural, one {# Termin importiert} other {# Termine importiert}}",
+      "refused": "{count, plural, one {# Termin konnte nicht importiert werden} other {# Termine konnten nicht importiert werden}}: {reason}",
       "error": "Kalender konnte nicht importiert werden",
       "file_too_large": "Datei überschreitet das 10-MB-Limit",
       "invalid_format": "Ungültiges Kalenderdateiformat"

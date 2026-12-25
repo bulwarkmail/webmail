@@ -5714,6 +5714,7 @@
       "import_button": "匯入選取項目",
       "importing": "正在匯入活動…",
       "success": "已匯入 {count} 個活動",
+      "refused": "{count} 個活動無法匯入：{reason}",
       "error": "匯入行事曆失敗",
       "file_too_large": "檔案超過 10 MB 上限",
       "invalid_format": "行事曆檔案格式無效"

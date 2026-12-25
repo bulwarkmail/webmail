@@ -5712,6 +5712,7 @@
       "import_button": "Importer valgte hendelser",
       "importing": "Importerer hendelser...",
       "success": "{count, plural, one {# hendelse importert} other {# hendelser importert}}",
+      "refused": "{count, plural, one {# hendelse kunne ikke importeres} other {# hendelser kunne ikke importeres}}: {reason}",
       "error": "Kunne ikke importere kalenderen",
       "file_too_large": "Filen er større enn grensen på 10 MB",
       "invalid_format": "Ugyldig kalenderfilformat"

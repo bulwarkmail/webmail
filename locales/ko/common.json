@@ -5684,6 +5684,7 @@
       "import_button": "선택 항목 가져오기",
       "importing": "일정을 가져오는 중...",
       "success": "{count}개의 일정을 가져왔어요",
+      "refused": "일정 {count}개를 가져오지 못했어요: {reason}",
       "error": "캘린더를 가져오지 못했어요",
       "file_too_large": "파일이 10MB 제한을 넘었어요",
       "invalid_format": "캘린더 파일 형식이 올바르지 않아요"

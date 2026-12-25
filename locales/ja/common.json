@@ -5686,6 +5686,7 @@
       "import_button": "選択をインポート",
       "importing": "イベントをインポート中...",
       "success": "{count}件のイベントをインポートしました",
+      "refused": "{count}件のイベントをインポートできませんでした: {reason}",
       "error": "カレンダーのインポートに失敗しました",
       "file_too_large": "ファイルサイズが10MBを超えています",
       "invalid_format": "無効なカレンダーファイル形式"

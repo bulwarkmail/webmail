@@ -5715,6 +5715,7 @@
       "import_button": "Importați elementele selectate",
       "importing": "Se importă evenimente...",
       "success": "{count, plural, one {# eveniment importat} few {# evenimente importate} other {# de evenimente importate}}",
+      "refused": "{count, plural, one {# eveniment nu a putut fi importat} few {# evenimente nu au putut fi importate} other {# de evenimente nu au putut fi importate}}: {reason}",
       "error": "Importul calendarului a eșuat",
       "file_too_large": "Fișierul depășește limita de 10 MB",
       "invalid_format": "Format de fișier calendar invalid"

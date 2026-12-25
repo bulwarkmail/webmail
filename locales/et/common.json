@@ -5712,6 +5712,7 @@
       "import_button": "Impordi valitud",
       "importing": "Sündmuste importimine...",
       "success": "{count, plural, one {Imporditi # sündmus} other {Imporditi # sündmust}}",
+      "refused": "{count, plural, one {# sündmust ei saanud importida} other {# sündmust ei saanud importida}}: {reason}",
       "error": "Kalendri importimine ebaõnnestus",
       "file_too_large": "Fail ületab 10 MB piirangu",
       "invalid_format": "Vale kalendrifaili vorming"

@@ -5685,6 +5685,7 @@
       "import_button": "导入所选",
       "importing": "正在导入活动...",
       "success": "已导入 {count} 个活动",
+      "refused": "{count} 个活动无法导入：{reason}",
       "error": "导入日历失败",
       "file_too_large": "文件超过 10MB 限制",
       "invalid_format": "日历文件格式无效"

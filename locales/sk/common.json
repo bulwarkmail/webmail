@@ -5714,6 +5714,7 @@
       "import_button": "Importovať vybrané",
       "importing": "Importovanie udalostí...",
       "success": "{count, plural, one {Importovaná # udalosť} few {Importované # udalosti} many {Importovanej # udalosti} other {Importovaných # udalostí}}",
+      "refused": "{count, plural, one {# udalosť sa nepodarilo importovať} few {# udalosti sa nepodarilo importovať} many {# udalosti sa nepodarilo importovať} other {# udalostí sa nepodarilo importovať}}: {reason}",
       "error": "Import kalendára zlyhal",
       "file_too_large": "Súbor prekračuje limit 10 MB",
       "invalid_format": "Neplatný formát súboru kalendára"

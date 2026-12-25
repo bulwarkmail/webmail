@@ -5540,6 +5540,7 @@
       "import_button": "ייבא נבחר",
       "importing": "מייבא אירועים...",
       "success": "{count, plural, one {אירוע אחד יובא} other {# אירועים יובאו}}",
+      "refused": "{count, plural, one {לא ניתן היה לייבא אירוע אחד} other {לא ניתן היה לייבא # אירועים}}: {reason}",
       "error": "ייבוא היומן נכשל",
       "file_too_large": "הקובץ חורג ממגבלת 10MB",
       "invalid_format": "פורמט קובץ לוח שנה לא חוקי"

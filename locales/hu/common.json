@@ -5711,6 +5711,7 @@
       "import_button": "Kijelöltek importálása",
       "importing": "Események importálása...",
       "success": "{count} esemény importálva",
+      "refused": "{count} eseményt nem sikerült importálni: {reason}",
       "error": "Nem sikerült importálni a naptárt",
       "file_too_large": "A fájl meghaladja a 10 MB korlátot",
       "invalid_format": "Érvénytelen naptár fájl formátum"

@@ -5688,6 +5688,7 @@
       "import_button": "Importa selezionati",
       "importing": "Importazione eventi...",
       "success": "{count, plural, one {# evento importato} other {# eventi importati}}",
+      "refused": "{count, plural, one {Impossibile importare # evento} other {Impossibile importare # eventi}}: {reason}",
       "error": "Importazione del calendario fallita",
       "file_too_large": "Il file supera il limite di 10 MB",
       "invalid_format": "Formato del file calendario non valido"
