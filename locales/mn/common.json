@@ -1659,6 +1659,7 @@
     "left_folder": "{count, plural, other {{folder}-аас #-ийг хаслаа. Өөр хавтсандаа үлдэнэ.}}",
     "plugin_stopped_action": "Нэмэлт өргөтгөл энэ үйлдлийг зогсоолоо.",
     "error_loading": "Имэйл ачаалж чадсангүй",
+    "accounts_not_loaded": "{accounts} дахь имэйлийг ачаалж чадсангүй.",
     "new_email": "Шинэ имэйл",
     "new_email_from": "{sender}",
     "click_to_view": "Үзэх бол товшино уу",

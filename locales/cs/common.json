@@ -1664,6 +1664,7 @@
     "left_folder": "{count, plural, one {Odebráno z {folder}. Zůstává ve své druhé složce.} few {# odebrány z {folder}. Zůstávají ve svých dalších složkách.} other {# odebráno z {folder}. Zůstávají ve svých dalších složkách.}}",
     "plugin_stopped_action": "Doplněk tuto akci zastavil.",
     "error_loading": "Načtení zprávy selhalo",
+    "accounts_not_loaded": "Nepodařilo se načíst poštu z {accounts}.",
     "new_email": "Nová zpráva",
     "new_email_from": "Od {sender}",
     "click_to_view": "Kliknutím zobrazíte",

@@ -1670,6 +1670,7 @@
     "left_folder": "{count, plural, one {Quitado de {folder}. Se queda en su otra carpeta.} other {# quitados de {folder}. Se quedan en sus otras carpetas.}}",
     "plugin_stopped_action": "Un complemento detuvo esta acción.",
     "error_loading": "Error al cargar los correos",
+    "accounts_not_loaded": "No se pudo cargar el correo de {accounts}.",
     "new_email": "Nuevo correo",
     "new_email_from": "De {sender}",
     "click_to_view": "Haga clic para ver",

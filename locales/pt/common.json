@@ -1667,6 +1667,7 @@
     "left_folder": "{count, plural, one {Removida de {folder}. Fica na outra pasta.} other {# removidas de {folder}. Ficam nas outras pastas.}}",
     "plugin_stopped_action": "Um plugin interrompeu esta ação.",
     "error_loading": "Falha ao carregar e-mails",
+    "accounts_not_loaded": "Não foi possível carregar os e-mails de {accounts}.",
     "new_email": "Novo e-mail",
     "new_email_from": "De {sender}",
     "click_to_view": "Clique para visualizar",

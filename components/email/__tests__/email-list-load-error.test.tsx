@@ -1,9 +1,10 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { JMAPClient } from '@/lib/jmap/client';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccountStore } from '@/stores/account-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { EmailList } from '../email-list';
 
@@ -24,6 +25,7 @@ vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: 
 vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ stalwartFeaturesEnabled: false, isLoading: false }) }));
 
+const initialAccounts = useAccountStore.getState();
 const initialEmail = useEmailStore.getState();
 const initialAuth = useAuthStore.getState();
 
@@ -49,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   useAuthStore.setState(initialAuth, true);
+  useAccountStore.setState(initialAccounts, true);
   useEmailStore.setState(initialEmail, true);
   vi.unstubAllGlobals();
 });
@@ -93,6 +96,27 @@ describe('EmailList load error state (#2104)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'errors.retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the accounts the unified inbox could not load, with a way to try again', () => {
+    const onRetry = vi.fn();
+    useAccountStore.setState({ accounts: [{ id: 'login-b', label: 'Work', email: 'b@example.org' }] as never });
+    useEmailStore.setState({
+      emails: [sampleEmail],
+      mailboxes: [mailbox('inbox', 'Inbox', 'inbox'), { ...mailbox('team:inbox', 'Inbox', 'inbox'), isShared: true, accountId: 'team', accountName: 'Support' }],
+      isUnifiedView: true,
+      unifiedRole: 'inbox',
+      unifiedErrors: new Map([['login-b', 'Timeout'], ['team', 'Timeout']]),
+    });
+
+    const { rerender } = render(<EmailList emails={[sampleEmail]} onRetry={onRetry} />);
+    expect(screen.getByTestId('email-list-missing-accounts').textContent).toContain('Work and Support');
+    fireEvent.click(screen.getByRole('button', { name: 'errors.retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    act(() => useEmailStore.setState({ unifiedErrors: new Map() }));
+    rerender(<EmailList emails={[sampleEmail]} onRetry={onRetry} />);
+    expect(screen.queryByTestId('email-list-missing-accounts')).toBeNull();
   });
 
   it('does not show the list load error when only a non-list mutation error is set', () => {

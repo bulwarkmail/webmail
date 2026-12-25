@@ -1660,6 +1660,7 @@
     "left_folder": "{count, plural, other {# eltávolítva innen: {folder}. A másik mappájában marad.}}",
     "plugin_stopped_action": "Egy bővítmény leállította ezt a műveletet.",
     "error_loading": "Nem sikerült betölteni az e-maileket",
+    "accounts_not_loaded": "Nem sikerült betölteni a leveleket innen: {accounts}.",
     "new_email": "Új e-mail",
     "new_email_from": "{sender} feladótól",
     "click_to_view": "Kattints a megtekintéshez",

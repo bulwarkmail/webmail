@@ -278,7 +278,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           isLoading: false,
           listError: null,
           searchAbortController: null,
-          ...(page.errors ? { unifiedErrors: page.errors } : {})
+          unifiedErrors: page.errors ?? new Map(),
         });
         highlightWhenSnippetsArrive(get, set, page.snippets);
       } catch (error) {
@@ -341,7 +341,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           isLoading: false,
           listError: null,
           searchAbortController: null,
-          ...(page.errors ? { unifiedErrors: page.errors } : {})
+          unifiedErrors: page.errors ?? new Map(),
         });
         highlightWhenSnippetsArrive(get, set, page.snippets);
       } catch (error) {

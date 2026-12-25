@@ -1659,6 +1659,7 @@
     "left_folder": "{count, plural, one {أُزيلت من {folder}. تبقى في مجلدها الآخر.} other {أُزيلت # من {folder}. تبقى في مجلداتها الأخرى.}}",
     "plugin_stopped_action": "أوقفت إضافة هذا الإجراء.",
     "error_loading": "فشل تحميل الرسائل",
+    "accounts_not_loaded": "تعذّر تحميل البريد من {accounts}.",
     "new_email": "رسالة جديدة",
     "new_email_from": "من {sender}",
     "click_to_view": "انقر للعرض",

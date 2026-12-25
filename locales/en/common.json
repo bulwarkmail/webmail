@@ -1666,6 +1666,7 @@
     "left_folder": "{count, plural, one {Removed from {folder}. It stays in its other folder.} other {# removed from {folder}. They stay in their other folders.}}",
     "plugin_stopped_action": "A plugin stopped this.",
     "error_loading": "Failed to load emails",
+    "accounts_not_loaded": "Couldn't load mail from {accounts}.",
     "new_email": "New email",
     "new_email_from": "From {sender}",
     "click_to_view": "Click to view",

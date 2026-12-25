@@ -1666,6 +1666,7 @@
     "left_folder": "{count, plural, other {Đã gỡ # thư khỏi {folder}. Thư vẫn ở trong thư mục còn lại.}}",
     "plugin_stopped_action": "Một tiện ích mở rộng đã dừng thao tác này.",
     "error_loading": "Không tải được email",
+    "accounts_not_loaded": "Không tải được thư từ {accounts}.",
     "new_email": "Email mới",
     "new_email_from": "Từ {sender}",
     "click_to_view": "Bấm vào để xem",

@@ -1669,6 +1669,7 @@
     "left_folder": "{count, plural, one {Borttaget från {folder}. Det stannar i sin andra mapp.} other {# borttagna från {folder}. De stannar i sina andra mappar.}}",
     "plugin_stopped_action": "Ett tillägg stoppade detta.",
     "error_loading": "Det gick inte att läsa in e-postmeddelandena",
+    "accounts_not_loaded": "Det gick inte att läsa in e-post från {accounts}.",
     "new_email": "Nytt e-postmeddelande",
     "new_email_from": "Från {sender}",
     "click_to_view": "Klicka för att visa",

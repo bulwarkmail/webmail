@@ -371,7 +371,6 @@ function applyRefreshedList(
   set: StoreSet,
 ): void {
   const { merged, retainedInViewIds, retainedAddedCount, unreadSection, sectionRows } = merge;
-  const { unifiedErrors } = query;
   // Retained rows sit beyond the server's keyword-filtered count, so add
   // them to the total; otherwise the list would claim fewer items than it
   // shows and mis-compute hasMore.
@@ -396,7 +395,6 @@ function applyRefreshedList(
       hasMoreEmails: hasMore,
       totalEmails: effectiveTotal,
       threadEmailsCache: newCache,
-      ...(unifiedErrors !== undefined ? { unifiedErrors } : {}),
       ...(retainedInViewIds ? { retainedInViewIds } : {}),
       unreadSection,
     };
@@ -452,7 +450,9 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
     // The rows as the first load shows them: through the plugins' onEmailsFetched, with their scheduled sends.
     let page: RefreshPage = { ...query.page, emails: await prepareFetchedRows(query.page.emails, get) };
     if (!isCurrentView()) return;
-    set({ emailListSync: query.sync, ...draftThreadsPatch(page.draftThreads), ...(get().listError ? { listError: null } : {}) });
+    set({ emailListSync: query.sync, ...draftThreadsPatch(page.draftThreads), ...(get().listError ? { listError: null } : {}),
+      // Also when no row changed: an account may have failed, or be back.
+      ...(query.unifiedErrors && (query.unifiedErrors.size > 0 || get().unifiedErrors.size > 0) ? { unifiedErrors: query.unifiedErrors } : {}) });
 
     page = withoutRowsRemovedMeanwhile(page, listedBeforeQuery, get().emails);
     const listed = get().emails;

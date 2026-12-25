@@ -1661,6 +1661,7 @@
     "left_folder": "{count, plural, one {Fjernet fra {folder}. Den bliver i sin anden mappe.} other {# fjernet fra {folder}. De bliver i deres andre mapper.}}",
     "plugin_stopped_action": "Et plugin stoppede dette.",
     "error_loading": "Kunne ikke indlæse e-mails",
+    "accounts_not_loaded": "Kunne ikke indlæse mail fra {accounts}.",
     "new_email": "Ny e-mail",
     "new_email_from": "Fra {sender}",
     "click_to_view": "Klik for at se",

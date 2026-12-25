@@ -1664,6 +1664,7 @@
     "left_folder": "{count, plural, one {Usunięto z {folder}. Zostaje w swoim drugim folderze.} few {Usunięto # z {folder}. Zostają w swoich innych folderach.} many {Usunięto # z {folder}. Zostają w swoich innych folderach.} other {Usunięto # z {folder}. Zostają w swoich innych folderach.}}",
     "plugin_stopped_action": "Wtyczka zatrzymała tę czynność.",
     "error_loading": "Nie udało się załadować wiadomości",
+    "accounts_not_loaded": "Nie udało się załadować poczty z {accounts}.",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",
     "click_to_view": "Kliknij, aby wyświetlić",

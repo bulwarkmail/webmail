@@ -1663,6 +1663,7 @@
     "left_folder": "{count, plural, one {Odstránené z {folder}. Zostáva vo svojom druhom priečinku.} few {# odstránené z {folder}. Zostávajú vo svojich ďalších priečinkoch.} other {# odstránených z {folder}. Zostávajú vo svojich ďalších priečinkoch.}}",
     "plugin_stopped_action": "Doplnok túto akciu zastavil.",
     "error_loading": "Načítanie e-mailov zlyhalo",
+    "accounts_not_loaded": "Nepodarilo sa načítať poštu z {accounts}.",
     "new_email": "Nový e-mail",
     "new_email_from": "Od {sender}",
     "click_to_view": "Kliknutím zobrazíte",

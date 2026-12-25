@@ -1662,6 +1662,7 @@
     "left_folder": "{count, plural, other {{folder}에서 #개를 뺐어요. 다른 폴더에 남아 있어요.}}",
     "plugin_stopped_action": "플러그인이 이 작업을 중단했습니다.",
     "error_loading": "메일을 불러오지 못했어요",
+    "accounts_not_loaded": "{accounts}의 메일을 불러오지 못했어요.",
     "new_email": "새 메일이 도착했어요",
     "new_email_from": "{sender}님이 보낸 메일",
     "click_to_view": "클릭해서 보기",

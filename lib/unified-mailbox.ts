@@ -43,6 +43,9 @@ export interface UnifiedAccountClient {
   // falls back to the role-exclusion default (inbox + custom folders).
   crossIncludedMailboxIds?: string[];
   customFolders?: CustomFolder[];
+  // Set when the login's folder list could not be read: `mailboxes` is empty
+  // then, and a fan-out reports the account in its `errors`.
+  loadError?: string;
 }
 
 export interface UnifiedFetchResult {
@@ -241,6 +244,10 @@ async function fanOutPages(
   const errors = new Map<string, string>();
 
   const promises = accounts.map(async (account) => {
+    if (account.loadError !== undefined) {
+      errors.set(account.accountId, account.loadError);
+      return null;
+    }
     try {
       const result = await run(account);
       return result ? { account, result } : null;

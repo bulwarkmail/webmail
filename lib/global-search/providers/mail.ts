@@ -142,7 +142,7 @@ export const mailProvider: SearchProvider = {
     // parallel, and every request here pins one of the login's sockets (#702).
     for (const entry of entries) {
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      const filter = mailFilterFor(parsed, entry);
+      const filter = entry.loadError === undefined && mailFilterFor(parsed, entry);
       if (!filter) continue;
       const result = await entry.client.advancedSearchEmails(
         filter,

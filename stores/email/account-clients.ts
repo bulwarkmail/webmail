@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import type { Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -170,8 +171,8 @@ function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox
  * Builds the `UnifiedAccountClient[]` list used by every unified fan-out
  * action (browse, load-more, search). Each entry has a JMAP client plus a
  * fresh mailbox list so the helpers can resolve the role mailbox per account.
- * Accounts whose mailbox fetch fails are skipped - the unified result will
- * surface that in its per-account error map.
+ * An account whose mailbox fetch fails has no folders and a `loadError`, which
+ * the unified result carries in its per-account error map.
  *
  * When `includeGroup` is true, also emits one synthetic entry per shared
  * owner account reachable through each logged-in client. The shared entries
@@ -217,12 +218,19 @@ export async function buildUnifiedAccountClients(
   const fetched = await Promise.allSettled(authAccounts.map(async (a) => {
     const c = allClients.get(a.id);
     if (!c) return null;
-    return { a, c, ...(await unifiedMailboxesFor(c, includeGroup)) };
+    try {
+      return { a, c, ...(await unifiedMailboxesFor(c, includeGroup)) };
+    } catch (error) {
+      return { a, c, mailboxes: [], fresh: false, loadError: errorMessage(error) };
+    }
   }));
   for (const result of fetched) {
-    // Skip the account on mailbox fetch failure.
     if (result.status !== 'fulfilled' || !result.value) continue;
     const { a, c, mailboxes, fresh } = result.value;
+    if ('loadError' in result.value) {
+      built.push({ accountId: a.id, accountLabel: a.label || a.email, client: c, mailboxes: [], clientAccountId: a.id, jmapAccountId: c.getAccountId(), isShared: false, loadError: result.value.loadError });
+      continue;
+    }
     // A reused list never overwrites a live one, but fills a key nothing has published yet.
     const publish = (key: string, list: Mailbox[]) => {
       if (fresh || !emailState().accountMailboxes[key]) fetchedMailboxes[key] = list;

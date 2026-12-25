@@ -1664,6 +1664,7 @@
     "left_folder": "{count, plural, other {# 件を{folder}から外しました。もう一方のフォルダーに残っています。}}",
     "plugin_stopped_action": "プラグインによってこの操作が停止されました。",
     "error_loading": "メールの読み込みに失敗しました",
+    "accounts_not_loaded": "{accounts} のメールを読み込めませんでした。",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",
     "click_to_view": "クリックして表示",

@@ -1666,6 +1666,7 @@
     "left_folder": "{count, plural, one {Rimosso da {folder}. Resta nella sua altra cartella.} other {# rimossi da {folder}. Restano nelle loro altre cartelle.}}",
     "plugin_stopped_action": "Un plugin ha interrotto questa azione.",
     "error_loading": "Impossibile caricare i messaggi",
+    "accounts_not_loaded": "Impossibile caricare la posta di {accounts}.",
     "new_email": "Nuovo messaggio",
     "new_email_from": "Da {sender}",
     "click_to_view": "Clicca per visualizzare",

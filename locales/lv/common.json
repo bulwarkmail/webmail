@@ -1663,6 +1663,7 @@
     "left_folder": "{count, plural, zero {# noņemtas no {folder}. Tās paliek savās citās mapēs.} one {Noņemta no {folder}. Tā paliek savā otrā mapē.} other {# noņemtas no {folder}. Tās paliek savās citās mapēs.}}",
     "plugin_stopped_action": "Spraudnis apturēja šo darbību.",
     "error_loading": "Neizdevās ielādēt vēstules",
+    "accounts_not_loaded": "Neizdevās ielādēt vēstules no {accounts}.",
     "new_email": "Jauna vēstule",
     "new_email_from": "No: {sender}",
     "click_to_view": "Noklikšķiniet, lai skatītu",

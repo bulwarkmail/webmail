@@ -1664,6 +1664,7 @@
     "left_folder": "{count, plural, one {Uit {folder} gehaald. Het blijft in de andere map.} other {# uit {folder} gehaald. Ze blijven in hun andere mappen.}}",
     "plugin_stopped_action": "Een plug-in heeft dit gestopt.",
     "error_loading": "Kan e-mails niet laden",
+    "accounts_not_loaded": "Kan e-mail van {accounts} niet laden.",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",
     "click_to_view": "Klik om te bekijken",

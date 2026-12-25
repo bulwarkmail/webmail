@@ -8,6 +8,8 @@ import { useRowSlots } from "./list-row-slots";
 import { TableHeader, gridStyle } from "./list-rows/table-header";
 import { useListboxFocus, ROW_KEY_ATTR } from "./list-a11y";
 import { useListHeadHint } from "./use-list-head-hint";
+import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
+import { MissingAccountsNotice } from "./missing-accounts-notice";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
@@ -330,6 +332,7 @@ export const EmailList = memo(function EmailList({
     isUnifiedView,
     unifiedRole,
     listError,
+    unifiedErrors,
   } = useEmailStore(useShallow((state) => ({
     selectedEmailKeys: state.selectedEmailKeys,
     selectAllEmails: state.selectAllEmails,
@@ -359,6 +362,7 @@ export const EmailList = memo(function EmailList({
     isUnifiedView: state.isUnifiedView,
     unifiedRole: state.unifiedRole,
     listError: state.listError,
+    unifiedErrors: state.unifiedErrors,
   })));
 
   // Folders of the account currently being browsed: folder ids repeat across
@@ -928,6 +932,9 @@ export const EmailList = memo(function EmailList({
     [selectedMailbox, effectiveMailboxRole],
   );
   const isSearching = !!searchQuery || !isFilterEmpty(searchFilters);
+  // Only a list merged from several accounts can lack one of them.
+  const missesAccounts = unifiedErrors.size > 0 && !listError && !isLoading && !isScheduledView
+    && (isUnifiedView || !!selectedKeyword || (isSearching && isAllFoldersSearchScope(searchMailboxId)));
   // What stands above the rows, for the skeleton of the next load of this address.
   useListHeadHint(parentRef, !hasSelection && !isSearching);
   const emptySlotProps = useMemo(() => ({ ...listSlotProps, searching: isSearching }), [listSlotProps, isSearching]);
@@ -1667,6 +1674,10 @@ export const EmailList = memo(function EmailList({
             {tRoot('errors.retry')}
           </Button>
         </div>
+      )}
+
+      {missesAccounts && (
+        <MissingAccountsNotice errors={unifiedErrors} mailboxes={[mailboxes, ...Object.values(accountMailboxes)]} onRetry={handleRetry} />
       )}
 
       {/* Email List */}

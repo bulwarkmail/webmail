@@ -1606,6 +1606,7 @@
     "left_folder": "{count, plural, one {הוסרה מ{folder}. היא נשארת בתיקייה האחרת שלה.} other {# הוסרו מ{folder}. הן נשארות בתיקיות האחרות שלהן.}}",
     "plugin_stopped_action": "תוסף עצר פעולה זו.",
     "error_loading": "טעינת האימייל נכשלה",
+    "accounts_not_loaded": "לא ניתן היה לטעון את הדואר מ-{accounts}.",
     "new_email": "מייל חדש",
     "new_email_from": "מ-{sender}",
     "click_to_view": "לחץ לצפייה",

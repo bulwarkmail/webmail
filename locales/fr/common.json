@@ -1668,6 +1668,7 @@
     "left_folder": "{count, plural, one {Retiré de {folder}. Il reste dans son autre dossier.} other {# retirés de {folder}. Ils restent dans leurs autres dossiers.}}",
     "plugin_stopped_action": "Une extension a arrêté cette action.",
     "error_loading": "Échec du chargement des emails",
+    "accounts_not_loaded": "Impossible de charger les e-mails de {accounts}.",
     "new_email": "Nouvel email",
     "new_email_from": "De {sender}",
     "click_to_view": "Cliquer pour voir",

@@ -873,6 +873,7 @@
     "left_folder": "{count, plural, other {นำ # ฉบับออกจาก {folder} แล้ว ยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}",
     "plugin_stopped_action": "ปลั๊กอินได้หยุดการดำเนินการนี้",
     "error_loading": "โหลดอีเมลไม่สำเร็จ",
+    "accounts_not_loaded": "โหลดอีเมลจาก {accounts} ไม่สำเร็จ",
     "new_email": "มีอีเมลใหม่",
     "new_email_from": "จาก {sender}",
     "click_to_view": "คลิกเพื่อเปิดดู",

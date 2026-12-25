@@ -1665,6 +1665,7 @@
     "left_folder": "{count, plural, one {Aus {folder} entfernt. Sie bleibt in ihrem anderen Ordner.} other {# aus {folder} entfernt. Sie bleiben in ihren anderen Ordnern.}}",
     "plugin_stopped_action": "Ein Plugin hat diese Aktion gestoppt.",
     "error_loading": "E-Mails laden fehlgeschlagen",
+    "accounts_not_loaded": "E-Mails von {accounts} konnten nicht geladen werden.",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",
     "click_to_view": "Zum Anzeigen klicken",

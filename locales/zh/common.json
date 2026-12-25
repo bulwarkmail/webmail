@@ -1663,6 +1663,7 @@
     "left_folder": "{count, plural, other {已从{folder}移出 # 封。仍保留在其他文件夹中。}}",
     "plugin_stopped_action": "插件已阻止此操作。",
     "error_loading": "无法加载邮件",
+    "accounts_not_loaded": "无法加载 {accounts} 的邮件。",
     "new_email": "新邮件",
     "new_email_from": "来自 {sender}",
     "click_to_view": "点击查看",

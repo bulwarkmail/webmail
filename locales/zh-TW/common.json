@@ -1663,6 +1663,7 @@
     "left_folder": "{count, plural, other {已從{folder}移出 # 封。仍保留在其他資料夾中。}}",
     "plugin_stopped_action": "外掛程式已停止此操作。",
     "error_loading": "無法載入郵件",
+    "accounts_not_loaded": "無法載入 {accounts} 的郵件。",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",
     "click_to_view": "點選檢視",

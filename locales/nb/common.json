@@ -1661,6 +1661,7 @@
     "left_folder": "{count, plural, one {Fjernet fra {folder}. Den blir i den andre mappen sin.} other {# fjernet fra {folder}. De blir i de andre mappene sine.}}",
     "plugin_stopped_action": "Et tillegg stoppet dette.",
     "error_loading": "Kunne ikke laste inn e-poster",
+    "accounts_not_loaded": "Kunne ikke laste inn e-post fra {accounts}.",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",
     "click_to_view": "Klikk for å se",

@@ -149,8 +149,9 @@ describe('folder lists of the unified scope', () => {
       const a = fakeClient('a');
       a.getMailboxes.mockRejectedValueOnce(new Error('offline'));
       connect({ a });
-      expect(await buildUnifiedAccountClients()).toHaveLength(0);
-      expect(await buildUnifiedAccountClients()).toHaveLength(1);
+      // Kept without folders, so the unified views name the account they lack.
+      expect(await buildUnifiedAccountClients()).toMatchObject([{ accountId: 'a', mailboxes: [], loadError: 'offline' }]);
+      expect((await buildUnifiedAccountClients())[0].loadError).toBeUndefined();
       expect(a.getMailboxes).toHaveBeenCalledTimes(2);
     });
   });

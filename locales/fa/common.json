@@ -1658,6 +1658,7 @@
     "left_folder": "{count, plural, other {# پیام از {folder} برداشته شد. در پوشه‌های دیگرشان می‌مانند.}}",
     "plugin_stopped_action": "یک افزونه این عمل را متوقف کرد.",
     "error_loading": "بارگذاری ایمیل‌ها ناموفق بود",
+    "accounts_not_loaded": "ایمیل‌های {accounts} بارگذاری نشد.",
     "new_email": "ایمیل جدید",
     "new_email_from": "از {sender}",
     "click_to_view": "برای مشاهده کلیک کنید",

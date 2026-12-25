@@ -1664,6 +1664,7 @@
     "left_folder": "{count, plural, one {Scos din {folder}. Rămâne în celălalt dosar.} few {# scoase din {folder}. Rămân în celelalte dosare.} other {# scoase din {folder}. Rămân în celelalte dosare.}}",
     "plugin_stopped_action": "Un plugin a oprit această acțiune.",
     "error_loading": "Nu s-au putut încărca e-mailurile",
+    "accounts_not_loaded": "Nu s-au putut încărca e-mailurile din {accounts}.",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",
     "click_to_view": "Faceți clic pentru a vizualiza",

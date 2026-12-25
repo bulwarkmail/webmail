@@ -1666,6 +1666,7 @@
     "left_folder": "{count, plural, one {Αφαιρέθηκε από {folder}. Μένει στον άλλο φάκελό του.} other {Αφαιρέθηκαν # από {folder}. Μένουν στους άλλους φακέλους τους.}}",
     "plugin_stopped_action": "Ένα πρόσθετο σταμάτησε αυτήν την ενέργεια.",
     "error_loading": "Αποτυχία φόρτωσης μηνυμάτων",
+    "accounts_not_loaded": "Δεν ήταν δυνατή η φόρτωση των μηνυμάτων από {accounts}.",
     "new_email": "Νέο μήνυμα",
     "new_email_from": "Από {sender}",
     "click_to_view": "Κάντε κλικ για προβολή",

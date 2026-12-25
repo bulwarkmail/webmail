@@ -1665,6 +1665,7 @@
     "left_folder": "{count, plural, other {# ileti {folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.}}",
     "plugin_stopped_action": "Bir eklenti bunu durdurdu.",
     "error_loading": "E-postalar yüklenemedi",
+    "accounts_not_loaded": "{accounts} hesabındaki e-postalar yüklenemedi.",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",
     "click_to_view": "Görüntülemek için tıklayın",

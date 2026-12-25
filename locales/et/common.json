@@ -1661,6 +1661,7 @@
     "left_folder": "{count, plural, one {Eemaldatud kaustast {folder}. See jääb oma teise kausta.} other {# eemaldatud kaustast {folder}. Need jäävad oma teistesse kaustadesse.}}",
     "plugin_stopped_action": "Plugin peatas selle toimingu.",
     "error_loading": "E-kirjade laadimine ebaõnnestus",
+    "accounts_not_loaded": "Kirju ei õnnestunud laadida: {accounts}.",
     "new_email": "Uus e-kiri",
     "new_email_from": "Saatja: {sender}",
     "click_to_view": "Vaatamiseks klõpsa",

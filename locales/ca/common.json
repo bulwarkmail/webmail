@@ -1664,6 +1664,7 @@
     "left_folder": "{count, plural, one {S'ha tret de {folder}. Es queda a l'altra carpeta.} other {S'han tret # de {folder}. Es queden a les altres carpetes.}}",
     "plugin_stopped_action": "Un connector ha aturat aquesta acció.",
     "error_loading": "No s'han pogut carregar els correus",
+    "accounts_not_loaded": "No s'ha pogut carregar el correu de {accounts}.",
     "new_email": "Correu nou",
     "new_email_from": "De {sender}",
     "click_to_view": "Feu clic per veure'l",
