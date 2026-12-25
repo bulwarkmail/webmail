@@ -197,4 +197,30 @@ describe('selection reaching expanded thread members', () => {
 
     expect(clientA.batchDeleteEmails).toHaveBeenCalledWith(['member'], 'account-a');
   });
+
+  it('tags such a member, and takes the tag off again', async () => {
+    const cached = () => useEmailStore.getState().threadEmailsCache.get('account-a/account-a:thr')![1].keywords;
+    const batchUpdateKeywords = vi.fn().mockResolvedValue(undefined);
+    Object.assign(clientA, { batchUpdateKeywords, getTagCounts: vi.fn().mockResolvedValue({}) });
+    useEmailStore.setState({
+      emails: [row],
+      threadEmailsCache: new Map([['account-a/account-a:thr', [row, member]]]),
+      selectedEmailKeys: new Set([emailKeyFor(member)]),
+    });
+    await useEmailStore.getState().batchSetTag(clientA, 'work', true);
+    expect(cached()).toEqual({ '$label:work': true });
+    await useEmailStore.getState().batchSetTag(clientA, 'work', false);
+    expect(batchUpdateKeywords).toHaveBeenCalledTimes(2);
+    expect(cached()).toEqual({});
+  });
+
+  it('shows such a member as read once its folder is marked read', async () => {
+    Object.assign(clientA, { getAccountId: () => 'account-a', markMailboxAsRead: vi.fn().mockResolvedValue(1), getTagCounts: vi.fn().mockResolvedValue({}) });
+    useEmailStore.setState({
+      emails: [row], mailboxes: [mailbox({ id: 'inbox-account-a', role: 'inbox', accountId: 'account-a' })],
+      threadEmailsCache: new Map([['account-a/account-a:thr', [row, member]]]),
+    });
+    await useEmailStore.getState().markMailboxAsRead(clientA, 'inbox-account-a');
+    expect(useEmailStore.getState().threadEmailsCache.get('account-a/account-a:thr')!.map((e) => e.keywords.$seen)).toEqual([true, true]);
+  });
 });

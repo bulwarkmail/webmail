@@ -21,7 +21,7 @@ import { captureEmailListView } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
 import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
-import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import { startMailFolder } from "@/stores/email/snapshot";
@@ -891,8 +891,12 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
         // Update local state: mark all emails currently visible in this mailbox as read,
         // and zero-out the mailbox unread counter.
+        const isInFolder = (e: Email) => !!e.mailboxIds?.[mailboxId];
         set((state) => ({
-          ...(isSameList() ? withRowKeywords(state, (e) => !!e.mailboxIds?.[mailboxId], setKeyword(KEYWORD_SEEN, true)) : {}),
+          ...(isSameList() ? {
+            ...withRowKeywords(state, isInFolder, setKeyword(KEYWORD_SEEN, true)),
+            threadEmailsCache: withCachedKeyword(state.threadEmailsCache, isInFolder, KEYWORD_SEEN, true),
+          } : {}),
           // In the folder list of the login the folder is from.
           ...patchViewedFolders(state, viewing, (mb) => (mb.id === mailboxId ? { ...mb, unreadEmails: 0, unreadThreads: 0 } : mb)),
         }));

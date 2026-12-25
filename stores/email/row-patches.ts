@@ -95,21 +95,30 @@ export function setKeyword(keyword: string, value: boolean): (keywords: Keywords
   return (keywords) => ({ ...keywords, [keyword]: value });
 }
 
-/**
- * The thread cache with one keyword set on the messages `target` matches,
- * or the same map when none of them is cached.
- */
+/** The thread cache with one keyword set on the messages `target` matches (withCachedKeywords). */
 export function withCachedKeyword(
   cache: Map<string, Email[]>,
   target: (email: Email) => boolean,
   keyword: string,
   value: boolean,
 ): Map<string, Email[]> {
+  return withCachedKeywords(cache, target, setKeyword(keyword, value));
+}
+
+/**
+ * The thread cache with `retag` applied to the keywords of the messages
+ * `target` matches, or the same map when none of them is cached.
+ */
+export function withCachedKeywords(
+  cache: Map<string, Email[]>,
+  target: (email: Email) => boolean,
+  retag: (keywords: Keywords | undefined) => Keywords,
+): Map<string, Email[]> {
   let next: Map<string, Email[]> | null = null;
   for (const [key, members] of cache) {
     if (!members.some(target)) continue;
     next ??= new Map(cache);
-    next.set(key, members.map((e) => (target(e) ? { ...e, keywords: { ...e.keywords, [keyword]: value } } : e)));
+    next.set(key, members.map((e) => (target(e) ? { ...e, keywords: retag(e.keywords) } : e)));
   }
   return next ?? cache;
 }

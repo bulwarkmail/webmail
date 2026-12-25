@@ -16,7 +16,7 @@ import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { ruleKeys } from "@/stores/email/row-where";
 import { accountFolders, isAggregateListView, listRowSource, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceRowMatcher } from "@/stores/email/routing";
-import { setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { setKeyword, singleEmailMatcher, withCachedKeyword, withCachedKeywords, withRowKeywords } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, groupByOwner, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -656,7 +656,12 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         else for (const key of tagKeys) delete next[key];
         return next;
       };
-      setHere((state) => withRowKeywords(state, (e) => written.has(emailKeyFor(e)), retag));
+      const isWritten = (e: Email) => written.has(emailKeyFor(e));
+      setHere((state) => ({
+        ...withRowKeywords(state, isWritten, retag),
+        // An unfolded conversation's messages show their own tags.
+        threadEmailsCache: withCachedKeywords(state.threadEmailsCache, isWritten, retag),
+      }));
       if (written.size > 0) {
         void emailHooks.onEmailKeywordChange.emit({ emailIds: [...new Set(writtenEmails.map(e => e.id))], ...tagChange });
         void get().fetchTagCounts(client);
