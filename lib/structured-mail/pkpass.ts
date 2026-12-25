@@ -14,7 +14,8 @@
  */
 import type JSZip from 'jszip';
 import { cardKey } from './normalize';
-import { isValidTimeZone, wallClockAt, zoneOffsetAt } from './time-zones';
+import { isValidTimeZone } from '../timezone-core';
+import { wallClockAt, zoneOffsetAt } from './time-zones';
 import type { EventBooking, Moment, Place, Seat, StructuredCard, TransportBooking, TransportKind, TransportLeg } from './types';
 import { validateCard } from './validate';
 import { isObj, moment, str, type Obj } from './values';
