@@ -14,6 +14,12 @@ describe('detectLanguage', () => {
     expect(detectLanguage('Привет, как дела?')).toBe('ru');
   });
 
+  it('reads words with letters outside Latin-1 as one word', () => {
+    expect(detectLanguage('İçin teşekkürler, bugün değil.')).toBe('tr');
+    expect(detectLanguage('Această ofertă expiră mâine.')).toBe('ro');
+    expect(detectLanguage('Pošlu to přes kurýra.')).toBe('cs');
+  });
+
   it('names nothing without a hint', () => {
     expect(detectLanguage('OK')).toBeNull();
     expect(detectLanguage('')).toBeNull();

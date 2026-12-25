@@ -58,7 +58,8 @@ export function detectLanguage(text: string): string | null {
     }
   }
 
-  const words = sample.toLowerCase().match(/[a-zà-ÿčśžłńęąółżźć]+/gi) || [];
+  // Lower-casing the Turkish İ leaves a dot of its own behind the i.
+  const words = sample.normalize('NFC').toLowerCase().replace(/i\u0307/g, 'i').match(/[\p{L}\p{M}]+/gu) || [];
   if (words.length === 0) return null;
   const wordSet = new Set(words);
   let best: string | null = null;
