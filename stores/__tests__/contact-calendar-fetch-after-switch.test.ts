@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useContactStore } from '@/stores/contact-store';
+import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { clearAllStores, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
+import { clearAllStores, getRegisteredAccountStore, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -161,5 +161,75 @@ describe('switching away and back', () => {
     restoreAccount('acct-A');
 
     expect(useCalendarStore.getState().hiddenTaskListIds).toEqual(['list-chores']);
+  });
+});
+
+// The trusted senders decide whose remote content loads, and the recent
+// recipients who is suggested: both belong to one login.
+describe('trusted senders and recent recipients across an account switch', () => {
+  const card = (email: string) => ({ id: `card-${email}`, emails: { e: { address: email } } });
+  const loginClient = (name: string, gate: Promise<void> = Promise.resolve()) => ({
+    supportsContacts: () => true,
+    supportsPrincipals: () => false,
+    getAllContacts: async () => [],
+    getAllAddressBooks: async () => [],
+    getAddressBooks: vi.fn(async () => { await gate; return [{ id: `book-${name}`, name: TRUSTED_SENDERS_BOOK_NAME }]; }),
+    getContacts: vi.fn(async () => [card(`trusted@${name}.example`)]),
+    createContact: vi.fn(async () => { await gate; return {}; }),
+    getSentRecipients: vi.fn(async () => { await gate; return [{ to: [{ name, email: `friend@${name}.example` }], cc: [] }]; }),
+  });
+  const load = (client: ReturnType<typeof loginClient>) => [
+    useContactStore.getState().loadTrustedSendersBook(client as never),
+    useContactStore.getState().loadRecentRecipients(client as never, 'sent'),
+  ];
+  const held = () => {
+    const s = useContactStore.getState();
+    return { trusted: s.trustedSenderEmails, book: s.trustedSendersBookId, recent: s.recentRecipients.map((r) => r.email) };
+  };
+  const ofB = { trusted: ['trusted@b.example'], book: 'book-b', recent: ['friend@b.example'] };
+
+  it('are emptied by the switch and loaded for the next login', async () => {
+    await Promise.all(load(loginClient('a')));
+    expect(held().trusted).toEqual(['trusted@a.example']);
+    clearAllStores();
+    expect(held()).toEqual({ trusted: [], book: null, recent: [] });
+    expect(useContactStore.getState()).toMatchObject({ trustedSendersLoaded: false, trustedSendersBookUnavailable: false, recentRecipientsLoaded: false });
+    await Promise.all(load(loginClient('b')));
+    expect(held()).toEqual(ofB);
+  });
+
+  it.each([
+    ['trusted senders', (client: never) => useContactStore.getState().loadTrustedSendersBook(client), () => held().trusted, ofB.trusted],
+  ])('drop an answer for the previous login while the next one loads its own: %s', async (_name, loadOne, shown, expected) => {
+    const gate = deferred<void>();
+    const inFlight = loadOne(loginClient('a', gate.promise) as never);
+    clearAllStores();
+    await loadOne(loginClient('b') as never);
+    expect(shown()).toEqual(expected);
+    gate.resolve();
+    await inFlight;
+    expect(shown()).toEqual(expected);
+  });
+
+  it('do not keep what the previous login loaded while the next one was still signing in', async () => {
+    const a = loginClient('a');
+    clearAllStores();
+    await Promise.all(load(a));
+    getRegisteredAccountStore('contact')!.initFeature!(loginClient('b') as never);
+    expect(held()).toEqual({ trusted: [], book: null, recent: [] });
+    expect(useContactStore.getState().trustedSendersLoaded).toBe(false);
+  });
+
+  it('do not take in a sender trusted in the previous login', async () => {
+    const gate = deferred<void>();
+    const a = loginClient('a');
+    await Promise.all(load(a));
+    a.createContact.mockImplementation(async () => { await gate.promise; return {}; });
+    const adding = useContactStore.getState().addToTrustedSendersBook(a as never, 'new@a.example');
+    clearAllStores();
+    await Promise.all(load(loginClient('b')));
+    gate.resolve();
+    await adding;
+    expect(held()).toEqual(ofB);
   });
 });

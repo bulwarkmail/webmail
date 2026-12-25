@@ -306,8 +306,10 @@ export function getSharedContactPhotoIndex(contacts: ContactCard[]): Map<string,
 
 export const TRUSTED_SENDERS_BOOK_NAME = 'Trusted Senders';
 
-/** In-flight trusted senders load, shared by all callers to keep it single-flight. */
-let trustedSendersLoadPromise: Promise<void> | null = null;
+/** In-flight trusted senders loads per client, shared by all callers to keep them single-flight. */
+const trustedSendersLoads = new WeakMap<object, Promise<void>>();
+/** The client the trusted senders in the store belong to. A load for any other keeps its answer to itself. */
+let trustedSendersClient: object | null = null;
 
 /**
  * Addresses compose suggests without collecting them: the loaded contacts
@@ -532,6 +534,24 @@ export function principalsToDirectory(principals: Principal[]): DirectoryEntry[]
 let recentRecipientsLoading: Promise<void> | null = null;
 /** Shared Sent folders (`accountId:mailboxId`) read or being read this session. */
 const sharedRecentRecipientsRead = new Set<string>();
+/** The client the recent recipients in the store were last asked for with. */
+let recentRecipientsClient: object | null = null;
+
+/** The trusted senders and recent recipients of nobody yet: the next login loads its own. */
+function withoutLoginSenders() {
+  trustedSendersClient = null;
+  recentRecipientsClient = null;
+  return {
+    trustedSenderEmails: [],
+    trustedSendersBookId: null,
+    trustedSendersLoaded: false,
+    trustedSendersLoading: false,
+    trustedSendersBookUnavailable: false,
+    recentRecipients: [],
+    recentRecipientsLoaded: false,
+  };
+}
+
 /** In-flight and resolved own address books per client, shared with loadTrustedSendersBook. */
 const ADDRESS_BOOKS_REUSE_TTL_MS = 10_000;
 const inFlightAddressBooks = new WeakMap<object, Promise<AddressBook[]>>();
@@ -988,6 +1008,7 @@ export const useContactStore = create<ContactStore>()(
           directoryStatus: 'idle',
           directoryIncomplete: false,
           sharedRecentRecipients: {},
+          ...withoutLoginSenders(),
         });
       },
 
@@ -1598,6 +1619,7 @@ export const useContactStore = create<ContactStore>()(
           sentMailboxOwner = client;
         }
         if (get().recentRecipientsLoaded || !sentMailboxId) return;
+        recentRecipientsClient = client;
         // One read of the Sent folder at a time: callers retry whenever the
         // folder list changes, which it does several times while signing in.
         if (recentRecipientsLoading) return recentRecipientsLoading;
@@ -1725,9 +1747,15 @@ export const useContactStore = create<ContactStore>()(
       },
 
       loadTrustedSendersBook: async (client) => {
+        trustedSendersClient = client;
+        const current = () => trustedSendersClient === client;
         // Share the in-flight load so parallel callers (mail view, settings,
         // the modal, addToTrustedSendersBook) can never create the book twice.
-        if (trustedSendersLoadPromise) return trustedSendersLoadPromise;
+        const running = trustedSendersLoads.get(client);
+        if (running) {
+          set({ trustedSendersLoading: true });
+          return running;
+        }
         // No address books on this server: the list stays on the device,
         // without asking the server or telling the user off.
         if (!client.supportsContacts?.()) {
@@ -1736,7 +1764,7 @@ export const useContactStore = create<ContactStore>()(
         }
         set({ trustedSendersLoading: true });
 
-        trustedSendersLoadPromise = (async () => {
+        const load = (async () => {
           try {
             debug.log('contacts', 'Loading trusted senders address book');
             // Reuse addressBooks fetched for this client (in-flight or already
@@ -1784,11 +1812,15 @@ export const useContactStore = create<ContactStore>()(
               emails = await consolidateTrustedSenderBooks(client, bookId, matches.slice(1), emails);
             }
 
+            // Another login is on screen by now, and the settings are its own.
+            if (!current()) return;
+
             // The list kept on this device goes into the book, and what the
             // book now holds leaves the device's list (it syncs to the
             // other devices, which then have nothing left to file).
             if (useSettingsStore.getState().trustedSendersAddressBook) {
               const merged = await mergeLocalTrustedSenders(client, bookId, contacts, emails, useSettingsStore.getState().trustedSenders);
+              if (!current()) return;
               emails = merged.emails;
               const inBook = new Set(emails);
               const local = useSettingsStore.getState().trustedSenders;
@@ -1799,13 +1831,13 @@ export const useContactStore = create<ContactStore>()(
             set({ trustedSendersBookId: bookId, trustedSenderEmails: emails, trustedSendersLoaded: true, trustedSendersLoading: false, trustedSendersBookUnavailable: false });
           } catch (error) {
             debug.error('Failed to load trusted senders address book:', error);
+            if (!current()) return;
             set({ trustedSendersLoaded: true, trustedSendersLoading: false, trustedSendersBookUnavailable: true });
-          } finally {
-            trustedSendersLoadPromise = null;
           }
-        })();
+        })().finally(() => { trustedSendersLoads.delete(client); });
 
-        return trustedSendersLoadPromise;
+        trustedSendersLoads.set(client, load);
+        return load;
       },
 
       addToTrustedSendersBook: async (client, email) => {
@@ -1816,10 +1848,13 @@ export const useContactStore = create<ContactStore>()(
         const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
         const { trustedSenderEmails } = get();
         if (trustedSenderEmails.includes(emailAddress)) return;
+        const epoch = currentStoreEpoch();
 
         let bookId = get().trustedSendersBookId;
         if (!bookId) {
           await get().loadTrustedSendersBook(client);
+          // The book and the device's list are another login's now.
+          if (currentStoreEpoch() !== epoch) throw new Error('The account was switched before the sender could be added to the trusted senders. Switch back and trust the sender again.');
           bookId = get().trustedSendersBookId;
         }
         // The account can't keep the book: the sender stays trusted on this
@@ -1836,6 +1871,7 @@ export const useContactStore = create<ContactStore>()(
           ...(displayName ? { name: { full: displayName } } : {}),
           emails: { email: { address: emailAddress } },
         });
+        if (currentStoreEpoch() !== epoch) return;
         set((state) => ({ trustedSenderEmails: [...state.trustedSenderEmails, emailAddress] }));
         debug.log('contacts', 'Trusted sender added successfully');
         void settingsHooks.onTrustedSenderChange.emit({ email: emailAddress, trusted: true });
@@ -1857,6 +1893,7 @@ export const useContactStore = create<ContactStore>()(
         }
 
         debug.log('contacts', 'Removing trusted sender:', normalizedEmail);
+        const epoch = currentStoreEpoch();
         const contacts = await client.getContacts(trustedSendersBookId);
         const matches = contacts.filter(c =>
           c.emails && Object.values(c.emails).some(e => e.address.toLowerCase().trim() === normalizedEmail)
@@ -1865,6 +1902,8 @@ export const useContactStore = create<ContactStore>()(
           await client.deleteContact(match.id);
           debug.log('contacts', 'Trusted sender removed');
         }
+        // The lists are another login's now.
+        if (currentStoreEpoch() !== epoch) return;
         const wasTrusted = get().trustedSenderEmails.includes(normalizedEmail);
         set((state) => ({ trustedSenderEmails: state.trustedSenderEmails.filter(e => e !== normalizedEmail) }));
         if (wasLocal) {
@@ -2089,6 +2128,10 @@ registerAccountStore('contact', {
   forgetLogin: forgetLoginContacts,
   initFeature: (client, background) => {
     const contactStore = useContactStore.getState();
+    // While a login signs in, the page still loads with the client of the one before.
+    if ((trustedSendersClient ?? client) !== client || (recentRecipientsClient ?? client) !== client) {
+      useContactStore.setState(withoutLoginSenders());
+    }
     if (client.supportsContacts()) {
       contactStore.setSupportsSync(true);
       contactStore.fetchAddressBooks(client, { background }).catch((err) => debug.error('Failed to fetch address books:', err));
