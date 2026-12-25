@@ -43,7 +43,7 @@ describe('saveBlobsToFiles', () => {
       [{ name: 'attachment', size: 9, type: 'application/octet-stream', path: '/Documents' }],
     ]);
     await vi.waitFor(() => expect(after).toHaveBeenCalledTimes(2));
-    expect(after.mock.calls[0][0]).toMatchObject({ name: 'invoice.pdf', type: 'file', path: '/Documents' });
+    expect(after.mock.calls[0][0]).toMatchObject({ name: 'invoice.pdf', type: 'file', path: '/Documents', size: 1234 });
     expect(saved.map((n) => [n.name, n.size])).toEqual([['invoice.pdf', 1234], ['attachment', 9]]);
     expect(stopped).toEqual([]);
   });
