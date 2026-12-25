@@ -27,7 +27,8 @@ async function open(page: Page, subject: string, raw: string) {
   await forceSync(page);
   await expectEmailVisible(page, subject);
   await emailItem(page, subject).first().click();
-  return page.frameLocator(`iframe[title="Message: ${subject}"]`);
+  // While a message loads, the frame of the one before is still there, inert.
+  return page.frameLocator(`iframe[title="Message: ${subject}"]:not([inert])`);
 }
 
 test('text, a picture and more text, as Apple Mail sends it, show in that order', async ({ page }, info) => {
@@ -71,7 +72,7 @@ test('the footer a mailing list adds shows below an HTML message, and stays outs
 
 test('text a signature does not cover is announced above the message, and shows on request', async ({ page }, info) => {
   const subject = `IT signed ${Date.now()}`;
-  const body = await open(page, subject, message(subject, 'multipart/mixed', [
+  await open(page, subject, message(subject, 'multipart/mixed', [
     ['Content-Type: text/plain; charset=utf-8', '', 'Please move the meeting to Friday and bring the contract.', ''],
     ['Content-Type: multipart/signed; micalg=pgp-sha256; protocol="application/pgp-signature"; boundary="signed"', '',
       '--signed', 'Content-Type: text/plain; charset=utf-8', '', 'OK. Anna', '',
@@ -79,13 +80,15 @@ test('text a signature does not cover is announced above the message, and shows 
       '--signed--', ''],
   ]));
 
-  await expect(body.getByText('OK. Anna')).toBeVisible();
-  await expect(body.getByText('Please move the meeting')).toHaveCount(0);
+  // Plain text shows in the page itself, without a frame.
+  const body = page.locator('.email-content-text[data-plugin-source="email-body"]');
+  await expect(body).toContainText('OK. Anna');
+  await expect(body).not.toContainText('Please move the meeting');
   await expect(page.getByText("Part of this message isn't covered by its signature.")).toBeVisible();
   await info.attach('signed part only', { body: await page.screenshot(), contentType: 'image/png' });
 
   await page.getByRole('button', { name: 'Show all', exact: true }).click();
-  await expect(body.getByText('Please move the meeting to Friday and bring the contract.')).toBeVisible();
-  await expect(body.getByText('OK. Anna')).toBeVisible();
+  await expect(body).toContainText('Please move the meeting to Friday and bring the contract.');
+  await expect(body).toContainText('OK. Anna');
   await info.attach('everything', { body: await page.screenshot(), contentType: 'image/png' });
 });
