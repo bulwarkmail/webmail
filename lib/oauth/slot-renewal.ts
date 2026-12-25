@@ -136,6 +136,15 @@ export async function refreshTokenServer(
   return server;
 }
 
+/** The mail server a slot's token (refreshTokenServer) belongs to, or null when none is configured (any more). */
+export function tokenServerUrl(server: TokenServer): string | null {
+  try {
+    return server.upstream?.serverUrl ?? getRequiredConfig(server.serverId, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl;
+  } catch {
+    return null;
+  }
+}
+
 async function redeem(refreshToken: string, serverId: string | null, upstream: CustomUpstream | null): Promise<Redemption> {
   // The refresh token may have been minted by the password+TOTP login route,
   // which works without a configured OAuth client by falling back to the

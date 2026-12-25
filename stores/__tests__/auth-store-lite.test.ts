@@ -467,6 +467,23 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)).toBeNull();
   });
 
+  it.each([
+    ['on another server', 'https://other.example.com'],
+    ['on the same server', SERVER],
+  ])('leaves the tokens of an account another tab signed in to the slot alone: %s', async (_name, serverUrl) => {
+    const id = registerAccount('oauth');
+    saveLiteRefreshToken(0, { serverUrl, username: 'bob', refreshToken: 'RT-bob' }, true);
+    saveLiteAccessToken(0, 'AT-bob', 3600, true);
+    localStorage.setItem('account-registry', JSON.stringify({ state: { accounts: [{ id: 'bob', cookieSlot: 0 }] }, version: 0 }));
+    const { calls } = stalwartFetch();
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id, allowCached: true })).toBeNull();
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+    expect(calls).toEqual([]);
+    expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-bob');
+  });
+
   it('signing in again to the same account revokes the refresh token it replaces (#1571)', async () => {
     let issued = 0;
     const { revoked } = stalwartFetch({

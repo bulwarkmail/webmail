@@ -37,7 +37,7 @@ import { useCalendarNotificationStore } from './calendar-notification-store';
 import { usePolicyStore } from './policy-store';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import { clearSessionEnd, rememberSessionEnd } from '@/lib/session-policy/sign-out-reason';
-import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
+import { OTHER_SIGN_IN, SESSION_TOO_OLD, SIGNED_IN_AT_HEADER } from '@/lib/session-policy/constants';
 import type { Identity } from '@/lib/jmap/types';
 import { authHooks } from '@/lib/plugin-hooks';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
@@ -55,6 +55,7 @@ import {
   getLiteClientId,
   liteExchangeAuthorizationCode,
   liteRefreshTokens,
+  liteSlotSignIn,
   liteTokenLogin,
   nameLiteRefreshToken,
   readLiteAccessToken,
@@ -701,7 +702,10 @@ async function persistSession(slot: number, session: RememberedSession, remember
  * the server's time in the browser too, so the server never refuses a
  * session before the browser warned (lib/auth/session-age.ts).
  */
-const serverSignedInAt = new Map<number, number>();
+const serverSignedInAt = new Map<number, { at: number; newUntil: number }>();
+
+/** How long an answer counts as the sign-in's that just happened. */
+const NEW_SIGN_IN_MS = 10 * 60 * 1000;
 
 /**
  * The server's sign-in time for a sign-in to `slot` that just happened, or
@@ -710,7 +714,8 @@ const serverSignedInAt = new Map<number, number>();
 export function signedInAtForSlot(slot: number | undefined): number {
   const now = Date.now();
   const server = slot !== undefined ? serverSignedInAt.get(slot) : undefined;
-  return server !== undefined && Math.abs(now - server) < 10 * 60 * 1000 ? server : now;
+  // By this computer's clock, or, when that is wrong, because the time was news a moment ago.
+  return server && (Math.abs(now - server.at) < NEW_SIGN_IN_MS || now < server.newUntil) ? server.at : now;
 }
 
 /**
@@ -728,8 +733,9 @@ async function noteSessionAnswer(res: Response, slot: number | undefined): Promi
       clearSessionEnd();
       const at = typeof data?.signedInAt === 'number' ? data.signedInAt : data?.signed_in_at;
       if (typeof at === 'number' && Number.isFinite(at) && slot !== undefined) {
-        serverSignedInAt.set(slot, at);
         const account = useAccountStore.getState().accounts.find((a) => a.cookieSlot === slot);
+        const before = serverSignedInAt.get(slot);
+        if (before?.at !== at) serverSignedInAt.set(slot, { at, newUntil: account?.signedInAt === at ? 0 : Date.now() + NEW_SIGN_IN_MS });
         if (account && account.signedInAt !== at) useAccountStore.getState().updateAccount(account.id, { signedInAt: at });
       }
     } else if (data?.error === SESSION_TOO_OLD && typeof data.maxHours === 'number') {
@@ -742,12 +748,109 @@ async function noteSessionAnswer(res: Response, slot: number | undefined): Promi
   return res;
 }
 
+/** Whose the stored list says `slot` is: `accountId`'s, another account's, or neither (null). */
+function storedSlotOwner(slot: number, accountId: string): 'own' | 'other' | null {
+  try {
+    const stored = JSON.parse(mainWindowStorage().getItem('account-registry') ?? 'null') as { state?: { accounts?: unknown } } | null;
+    const accounts = stored?.state?.accounts;
+    if (!Array.isArray(accounts)) return null;
+    const holders = accounts.filter((entry: Partial<AccountEntry> | null) => entry?.cookieSlot === slot && typeof entry.id === 'string') as AccountEntry[];
+    if (holders.some((entry) => entry.id === accountId)) return 'own';
+    return holders.length > 0 ? 'other' : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `error` of an answer for an account whose slot now holds another account's sign-in. */
+const SLOT_OF_OTHER_ACCOUNT = 'slot_of_other_account';
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url, window.location.origin).host;
+  } catch {
+    return null;
+  }
+}
+
+/** What an answer, or Lite's record, says about the sign-in a slot holds. */
+interface SlotSignIn {
+  at?: number;
+  serverUrl?: string;
+  /** The account's name: none while the sign-in is still under way, null when it never got one. */
+  name?: string | null;
+}
+
+async function signInOf(res: Response): Promise<SlotSignIn & { error?: unknown }> {
+  const data = await res.clone().json().catch(() => null) as Record<string, unknown> | null;
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+  const at = data?.signed_in_at ?? data?.signedInAt;
+  return {
+    at: typeof at === 'number' && data?.unstamped !== true ? at : undefined,
+    serverUrl: text(data?.server_url) ?? text(data?.serverUrl),
+    name: data?.account === null ? null : text(data?.account) ?? text(data?.username),
+    error: data?.error,
+  };
+}
+
+/**
+ * Whose the sign-in a slot holds is, asked for `account`. Another tab can
+ * sign the account out and somebody else in to its slot, while this tab goes
+ * on with the list it loaded: that account's token must not reach this one's
+ * client or server. The same sign-in time settles it. A later sign-in is the
+ * account's own when it names the account on its server, and unknown while it
+ * has no name yet. Only where the times can't be compared the stored list decides:
+ * every tab writes all of it, so an old tab can put its own view there.
+ */
+function ownerOf(account: AccountEntry, signIn: SlotSignIn, { lite = false } = {}): 'own' | 'other' | 'unknown' {
+  if (signIn.at !== undefined && signIn.at === account.signedInAt) return 'own';
+  const otherServer = signIn.serverUrl !== undefined && hostOf(signIn.serverUrl) !== hostOf(account.serverUrl);
+  const names = [account.id, ...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
+  const id = typeof signIn.name === 'string' ? generateAccountId(signIn.name, account.serverUrl).toLowerCase() : null;
+  const named = signIn.name === undefined ? null : names.some((name) => name.toLowerCase() === id);
+  const listed = storedSlotOwner(account.cookieSlot, account.id);
+  if (lite || (signIn.at !== undefined && account.signedInAt !== undefined)) {
+    if (otherServer || named === false) return 'other';
+    return named || (lite && listed === 'own') ? 'own' : 'unknown';
+  }
+  if (named && !otherServer) return 'own';
+  return listed === 'other' || (named === false && otherServer) ? 'other' : 'own';
+}
+
+/** The answer instead of a sign-in that isn't the account's: 409 for another account's, 503 (try again) for one without a name yet. */
+function refusal(owner: ReturnType<typeof ownerOf>): Response | null {
+  if (owner === 'own') return null;
+  return owner === 'other' ? jsonResponse({ error: SLOT_OF_OTHER_ACCOUNT }, 409) : jsonResponse({ error: 'sign_in_under_way' }, 503);
+}
+
+/** Runs a request for `entry`'s slot, and hands out no other account's sign-in. */
+async function onlyFor(entry: AccountEntry | null | undefined, request: (headers: Record<string, string>) => Promise<Response>): Promise<Response> {
+  if (!entry) return request({});
+  const account = useAccountStore.getState().getAccountById(entry.id) ?? entry;
+  let res = await request(account.signedInAt !== undefined ? { [SIGNED_IN_AT_HEADER]: String(account.signedInAt) } : {});
+  if (res.status === 409) {
+    const signIn = await signInOf(res);
+    if (signIn.error !== OTHER_SIGN_IN) return res;
+    const refused = refusal(ownerOf(account, signIn));
+    if (refused) return refused;
+    res = await request({});
+  }
+  return (res.ok && refusal(ownerOf(account, await signInOf(res)))) || res;
+}
+
+/** The same for Lite, whose record of the slot names the server and login in the clear. */
+function refusalInLite(account: AccountEntry | null | undefined, slot: number): Response | null {
+  const signIn = account ? liteSlotSignIn(slot) : null;
+  return account && signIn ? refusal(ownerOf(account, { serverUrl: signIn.serverUrl, name: signIn.username || undefined }, { lite: true })) : null;
+}
+
 /**
  * PUT /api/auth/token?slot=N - renew (or, unless `force`, reuse) the slot's
  * access token. `remember: false` keeps a rotated refresh token in a cookie
- * that ends with the browser session.
+ * that ends with the browser session. `account` is whose token it has to be:
+ * another account's is answered with 409 {@link SLOT_OF_OTHER_ACCOUNT}.
  */
-function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: boolean } = {}): Promise<Response> {
+function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: boolean; account?: AccountEntry | null } = {}): Promise<Response> {
   // Renewing would write the tokens of a slot being signed out back.
   if (closingSlots.has(slot)) return Promise.resolve(jsonResponse({ error: 'signed_out' }, 401));
   // Tracked from before the wait, so a sign-out can call off a renewal still
@@ -763,10 +866,12 @@ function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: 
     if (!IS_LITE) {
       const query = `${force ? '&force=true' : ''}${opts.remember === false ? '&remember=false' : ''}`;
       const renewal = renewalSignal(signal);
-      return apiFetch(`/api/auth/token?slot=${slot}${query}`, { method: 'PUT', signal: renewal.signal })
+      return onlyFor(opts.account, (headers) => apiFetch(`/api/auth/token?slot=${slot}${query}`, { method: 'PUT', headers, signal: renewal.signal }))
         .then((res) => noteSessionAnswer(res, slot))
         .finally(renewal.done);
     }
+    const refused = refusalInLite(opts.account, slot);
+    if (refused) return refused;
     // Like the route's cookie cache: a restore resumes with the token it had,
     // since a renewal before the refresh token's `nbf` is refused (#552).
     if (!force) {
@@ -775,6 +880,9 @@ function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: 
     }
     try {
       const tokens = await liteRefreshTokens(slot);
+      // Another tab may have signed somebody else in to the slot meanwhile.
+      const refusedNow = refusalInLite(opts.account, slot);
+      if (refusedNow) return refusedNow;
       return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn });
     } catch (err) {
       if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
@@ -783,10 +891,10 @@ function fetchSlotAccessToken(slot: number, opts: { force?: boolean; remember?: 
   }, { signal }));
 }
 
-/** PUT /api/auth/session[?slot=N] - the slot's remembered password or access token. */
-async function fetchSlotSession(slot?: number): Promise<Response> {
+/** PUT /api/auth/session[?slot=N] - the slot's remembered password or access token, `account`'s when one is given. */
+async function fetchSlotSession(slot?: number, account?: AccountEntry): Promise<Response> {
   if (!IS_LITE) {
-    return apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' })
+    return onlyFor(account, () => apiFetch(slot === undefined ? '/api/auth/session' : `/api/auth/session?slot=${slot}`, { method: 'PUT' }))
       .then((res) => noteSessionAnswer(res, slot ?? 0));
   }
   const stored = readLiteBasicSession(slot ?? 0);
@@ -1421,12 +1529,12 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
     const shared = answer?.sessions.find((session) => session.accountId === accountId);
     if (shared) return shared.authHeader === rejected ? null : bearerToken(shared.authHeader);
 
-    let res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+    let res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
     if (res.ok) {
       let { access_token } = await res.json();
       // The cached token is the one the server refused.
       if (`Bearer ${access_token}` === rejected) {
-        res = await fetchSlotAccessToken(account.cookieSlot, { force: true, remember: account.rememberMe });
+        res = await fetchSlotAccessToken(account.cookieSlot, { force: true, remember: account.rememberMe, account });
         if (res.ok) ({ access_token } = await res.json());
       }
       if (res.ok) {
@@ -1434,7 +1542,7 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
         return access_token;
       }
     }
-    if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_SESSION_ENDED_EVENT));
+    if ((res.status === 401 || res.status === 409) && typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_SESSION_ENDED_EVENT));
     return null;
   } catch (error) {
     debug.error('Token renewal in a pop-out failed:', error);
@@ -1501,6 +1609,36 @@ async function forcedSignOutOf(res: Response): Promise<ForcedSignOutKind | null>
   } catch {
     return null;
   }
+}
+
+/** The accounts whose lost slot was dealt with, by id and sign-in: every refused request asks again. */
+const slotsGone = new Set<string>();
+
+/**
+ * The page still shows an account whose slot went to another one. When it is
+ * the one on screen, its open messages are saved and the page starts again
+ * from the stored list. It stays open, and says so, when that would lose a
+ * message or the sign-in of an account that doesn't outlive a reload. While
+ * the page starts there is no client yet, and the restore decides.
+ */
+async function leaveLostSlot(get: () => AuthState, account: AccountEntry): Promise<void> {
+  clearRefreshTimer(account.id);
+  const client = clients.get(account.id);
+  const key = `${account.id}|${account.signedInAt ?? ''}`;
+  if (!client || slotsGone.has(key)) return;
+  slotsGone.add(key);
+  const reloadLoses = useAccountStore.getState().accounts.some((other) => other.id !== account.id && !other.rememberMe && clients.has(other.id));
+  if (get().activeAccountId !== account.id || reloadLoses) return notifySignInAgain();
+  // A save that needs a new token gets none at once instead of waiting on this renewal.
+  closingSlots.add(account.cookieSlot);
+  const saved = await flushComposers(EXPIRY_DRAFT_FLUSH_MS).catch(() => null);
+  if (!saved || saved.failed > 0 || saved.timedOut) {
+    closingSlots.delete(account.cookieSlot);
+    return notifySignInAgain();
+  }
+  // Nothing of it writes this page's list any more.
+  client.disconnect();
+  replaceWindowLocation(window.location.pathname + window.location.search);
 }
 
 function notifySignInAgain(): void {
@@ -1867,10 +2005,11 @@ async function adoptProviderSession(
   const { serverUrl: ssoServerUrl, accessToken: access_token, expiresIn: expires_in, remember, slot } = session;
   const typed = session.typedUsername ? toAsciiEmail(session.typedUsername) : '';
   const accountStore = useAccountStore.getState();
+  // Unknown until the session names it. A renewal without it would be the active account's.
   let boundAccountId: string | undefined;
   const target = signInTarget(ssoServerUrl, sessionStorage.getItem('oauth_reauthenticate_account'));
   await waitForCredentialCleanup(slot);
-  const client = JMAPClient.withBearer(ssoServerUrl, access_token, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expires_in);
+  const client = JMAPClient.withBearer(ssoServerUrl, access_token, typed, async () => (boundAccountId ? get().refreshAccessToken({ accountId: boundAccountId }) : null), expires_in);
   await client.connect();
 
   const jmapUsername = client.getUsername();
@@ -2526,9 +2665,10 @@ export const useAuthStore = create<AuthState>()(
           const { access_token, expires_in } = await tokenRes.json();
 
           // The account id comes from the session, so the refresh hook reads
-          // it once it is known below.
+          // it once it is known below. A renewal without it would be the
+          // active account's.
           let boundAccountId: string | undefined;
-          const client = JMAPClient.withBearer(serverUrl, access_token, '', () => get().refreshAccessToken({ accountId: boundAccountId }), expires_in);
+          const client = JMAPClient.withBearer(serverUrl, access_token, '', async () => (boundAccountId ? get().refreshAccessToken({ accountId: boundAccountId }) : null), expires_in);
           await client.connect();
 
           const jmapUsername = client.getUsername();
@@ -2847,6 +2987,8 @@ export const useAuthStore = create<AuthState>()(
         }
 
         const account = accountId ? useAccountStore.getState().getAccountById(accountId) : null;
+        // Not in the list yet, or no more: slot 0 below would be someone else's.
+        if (options?.accountId && !account) return null;
         if (account?.awaitingSignIn) return null;
         const accountGeneration = account ? signInGenerations.get(account.id) ?? 0 : 0;
         const slot = account?.cookieSlot ?? 0;
@@ -2859,7 +3001,7 @@ export const useAuthStore = create<AuthState>()(
             // the current token is unusable (rejected by JMAP, or due for
             // scheduled renewal), so the server-side cache must be skipped.
             // Session restore passes allowCached to reuse a still-valid token.
-            const res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe });
+            const res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe, account });
 
             // Possibly a long wait for another window's renewal. A slot closing
             // or an account gone by now says nothing about any session, and a
@@ -2868,6 +3010,13 @@ export const useAuthStore = create<AuthState>()(
             if (closingSlots.has(slot) || (account && (!current || current.awaitingSignIn
               || (signInGenerations.get(account.id) ?? 0) !== accountGeneration))) return null;
             const isActive = !accountId || accountId === get().activeAccountId;
+
+            // Another tab signed this account out and somebody else in to its
+            // slot: that sign-in is theirs, and this page's list is out of date.
+            if (res.status === 409 && (await res.clone().json().catch(() => null))?.error === SLOT_OF_OTHER_ACCOUNT) {
+              if (account) await leaveLostSlot(get, account);
+              return null;
+            }
 
             if (!res.ok) {
               // Only a definitive 401 ends the session. Anything else (5xx
@@ -3270,7 +3419,7 @@ export const useAuthStore = create<AuthState>()(
           // Client not connected - try to restore
           try {
             if (targetAccount.authMode === 'oauth') {
-              const res = await fetchSlotAccessToken(targetAccount.cookieSlot, { remember: targetAccount.rememberMe });
+              const res = await fetchSlotAccessToken(targetAccount.cookieSlot, { remember: targetAccount.rememberMe, account: targetAccount });
               if (!res.ok && res.status === 401) targetForced = await forcedSignOutOf(res);
               if (res.status >= 500 || res.status === 429) throw new TransientAuthError('Token refresh failed', res.status);
               if (res.ok) {
@@ -3288,7 +3437,7 @@ export const useAuthStore = create<AuthState>()(
                 );
               }
             } else if (targetAccount.rememberMe || await keepsUntickedSignIn()) {
-              const res = await fetchSlotSession(targetAccount.cookieSlot);
+              const res = await fetchSlotSession(targetAccount.cookieSlot, targetAccount);
               if (!res.ok && res.status === 401) targetForced = await forcedSignOutOf(res);
               if (res.status >= 500 || res.status === 429) throw new TransientAuthError('Session restore failed', res.status);
               if (res.ok) {
@@ -3609,7 +3758,7 @@ export const useAuthStore = create<AuthState>()(
 
             try {
               if (account.authMode === 'oauth') {
-                const res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+                const res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
                 if (res.ok) {
                   const { access_token, expires_in } = await res.json();
                   const client = JMAPClient.withBearer(account.serverUrl, access_token, account.username, () => get().refreshAccessToken({ accountId: account.id }), expires_in);
@@ -3632,7 +3781,7 @@ export const useAuthStore = create<AuthState>()(
                   throw Object.assign(new Error(`Token refresh failed: ${res.status}`), { forced: await forcedSignOutOf(res) });
                 }
               } else {
-                const res = await fetchSlotSession(account.cookieSlot);
+                const res = await fetchSlotSession(account.cookieSlot, account);
                 if (res.ok) {
                   const session: RememberedSession = await res.json();
                   const client = clientForSession(session);
@@ -4157,7 +4306,7 @@ export const useAuthStore = create<AuthState>()(
         const restoreFromCookies = async (account: AccountEntry): Promise<JMAPClient | null> => {
           if (account.awaitingSignIn) return null;
           if (account.authMode === 'oauth') {
-            const res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+            const res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
             if (res.status >= 500) throw new TransientAuthError('Token refresh failed', res.status);
             if (!res.ok) return null;
             const { access_token, expires_in } = await res.json();
@@ -4165,7 +4314,7 @@ export const useAuthStore = create<AuthState>()(
             return JMAPClient.withBearer(account.serverUrl, access_token, account.username, () => get().refreshAccessToken({ accountId: account.id }), expires_in);
           }
           if (!account.rememberMe && !IS_LITE && !(await keepsUntickedSignIn())) return null;
-          const res = await fetchSlotSession(account.cookieSlot);
+          const res = await fetchSlotSession(account.cookieSlot, account);
           if (res.status >= 500) throw new TransientAuthError('Session restore failed', res.status);
           if (!res.ok) return null;
           const session: RememberedSession = await res.json();
