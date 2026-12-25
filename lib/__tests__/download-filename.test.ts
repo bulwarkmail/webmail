@@ -72,6 +72,13 @@ describe('attachmentDownloadFilename', () => {
     expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'I \u2764\uFE0F you.pdf' })).toBe('I _ you.pdf');
   });
 
+  it('shortens a very long name ahead of its extension', () => {
+    const long = { name: `${'a'.repeat(300)}.pdf` };
+    for (const name of [attachmentDownloadFilename(buildSampleEmail(), long), attachmentDownloadFilename(null, long)]) {
+      expect(name).toBe(`${'a'.repeat(196)}.pdf`);
+    }
+  });
+
   it('template without {ext}/{filename} appends the attachment extension', () => {
     expect(
       attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, '{name}'),

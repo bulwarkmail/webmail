@@ -80,6 +80,14 @@ function sanitizePart(input: string, maxLen = 80): string {
   return cleaned.slice(0, maxLen);
 }
 
+/** A finished file name, shortened ahead of its extension. */
+function sanitizeFilename(input: string): string {
+  const cleaned = sanitizePart(input, Infinity);
+  if (cleaned.length <= FILENAME_MAX_LEN) return cleaned;
+  const ext = /\.[^.\s]{1,20}$/.exec(cleaned)?.[0] ?? "";
+  return cleaned.slice(0, FILENAME_MAX_LEN - ext.length).replace(/[._\- ]+$/, "") + ext;
+}
+
 function applyTransforms(input: string, opts: FilenameTransformOptions): string {
   let s = input;
   if (opts.stripDiacritics) {
@@ -205,7 +213,7 @@ export function attachmentDownloadFilename(
   const template = opts.template ?? DEFAULT_ATTACHMENT_TEMPLATE;
   if (!email) {
     const filename = (attachment.name || "attachment").trim();
-    const cleaned = sanitizePart(filename, FILENAME_MAX_LEN) || "attachment";
+    const cleaned = sanitizeFilename(filename) || "attachment";
     return applyTransforms(cleaned, opts) || cleaned;
   }
   const vars = attachmentVars(email, attachment);
@@ -217,10 +225,11 @@ export function attachmentDownloadFilename(
     return key === "filename" ? replaceUnsafeChars(value) : sanitizePart(value, FILENAME_MAX_LEN);
   });
   const templateMentionsExt = /\{(ext|filename)\}/.test(template);
-  const cleaned = sanitizePart(rendered, FILENAME_MAX_LEN) || "attachment";
   if (templateMentionsExt) {
+    const cleaned = sanitizeFilename(rendered) || "attachment";
     return applyTransforms(cleaned, opts) || cleaned;
   }
+  const cleaned = sanitizePart(rendered, FILENAME_MAX_LEN) || "attachment";
   const transformedStem = applyTransforms(cleaned, opts) || cleaned;
   const ext = vars.ext;
   if (!ext) return transformedStem;
