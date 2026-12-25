@@ -23,7 +23,7 @@ import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
-import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
+import { pointerTokenValue, valueAtPointer } from '@/lib/jmap/patch-pointer';
 
 /**
  * A synthetic id whose event can never exist: expansion 0 of document
@@ -310,15 +310,6 @@ function patchedAt(target: object, path: string[], value: unknown): Record<strin
   return copy;
 }
 
-function valueAt(target: unknown, key: string): unknown {
-  let value = target;
-  for (const name of pointerPath(key)) {
-    if (value === null || typeof value !== 'object') return undefined;
-    value = (value as Record<string, unknown>)[name];
-  }
-  return value;
-}
-
 /**
  * `event` with a recurrence override applied. An override is an RFC 8984
  * PatchObject: every key a JSON Pointer into the occurrence, null removing
@@ -404,7 +395,7 @@ function collapseDuplicateInstances(
     // top-level values for what the entry touches.
     const patchKeys = Object.keys(entry).filter((k) => k !== 'updated');
     const score = (instance: CalendarEvent) => patchKeys
-      .filter((k) => stableJson(valueAt(instance, k)) === stableJson(entry[k]))
+      .filter((k) => stableJson(valueAtPointer(instance, k)) === stableJson(entry[k]))
       .length;
     const override = group.reduce((a, b) => (score(b) > score(a) ? b : a));
     const series = group.find((instance) => instance !== override) ?? first;

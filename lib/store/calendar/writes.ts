@@ -14,12 +14,13 @@
  */
 
 import { applyPatchObject } from '@/lib/jmap/patch-object';
+import { valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
 import { mergeOverrideEntry, stableJson } from '@/lib/recurrence-instances';
 import type { StoreContext } from '../area';
 import type { StorageAdapter } from '../storage';
 import { asOverridePointers, collides, holdsValue } from './patches';
-import { currentGen, deleteEventRow, eventRow, valueAtPointer, writeEvent, type CalendarObject, type EventRow } from './records';
+import { currentGen, deleteEventRow, eventRow, writeEvent, type CalendarObject, type EventRow } from './records';
 
 export interface PendingRow {
   seq: number;
