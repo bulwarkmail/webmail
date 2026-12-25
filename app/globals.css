@@ -1205,6 +1205,10 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
   padding-right: calc(var(--row-actions-w) + 0.5rem);
   padding-left: 0.75rem;
 }
+html[dir="rtl"] [data-row-line=""][data-hover-actions-shown] {
+  padding-left: var(--row-actions-w, 0px);
+  max-height: var(--row-line-h);
+}
 
 /* A menu opened under the pointer: the item there isn't hovered until the pointer moves. */
 [data-pointer-unarmed] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover {

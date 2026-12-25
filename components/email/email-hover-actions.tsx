@@ -60,6 +60,7 @@ interface EmailHoverActionsProps {
    * row taller.
    */
   pinToFirstLine?: boolean;
+  onTextLine?: boolean;
 }
 
 const ACTION_CONFIG: Record<HoverAction, {
@@ -155,31 +156,52 @@ export const ROW_HOVER_PLUGIN_MAX = 2;
  * row that mounts a second render pass (a search's results, a new folder).
  */
 function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
-  const row = actions?.closest<HTMLElement>("[data-menu-row]");
+  const row = actions?.closest<HTMLElement>("[data-row-actions-line], [data-menu-row]");
   if (!actions || !row) return;
+  const onLine = row.hasAttribute("data-row-actions-line");
   // The date, tags and thread count can wrap onto a second line. Measure
   // only armed rows, and keep the strip below the whole header as it resizes.
-  const header = row.querySelector<HTMLElement>("[data-row-header]");
+  const header = onLine ? null : row.querySelector<HTMLElement>("[data-row-header]");
+  let roomOn: HTMLElement | null = null;
+  const release = () => roomOn?.removeAttribute("data-hover-actions-shown");
   const apply = () => {
     if (header) actions.style.top = `${header.offsetTop + header.offsetHeight}px`;
+    const room = onLine ? placeOnLastLine(actions, row) : row;
+    if (room !== roomOn) release();
+    roomOn = room;
+    if (!room) return;
     const width = actions.offsetWidth;
     if (width > 0) {
-      row.style.setProperty("--row-actions-w", `${width}px`);
-      row.setAttribute("data-hover-actions-shown", "");
+      if (onLine && !room.hasAttribute("data-hover-actions-shown")) room.style.setProperty("--row-line-h", `${room.getBoundingClientRect().height}px`);
+      room.style.setProperty("--row-actions-w", `${width}px`);
+      room.setAttribute("data-hover-actions-shown", "");
     } else {
-      row.removeAttribute("data-hover-actions-shown");
+      room.removeAttribute("data-hover-actions-shown");
     }
   };
   apply();
-  if (typeof ResizeObserver === "undefined") return () => row.removeAttribute("data-hover-actions-shown");
+  if (typeof ResizeObserver === "undefined") return release;
   // Shown and hidden by CSS (hover, keyboard focus): its size says which.
   const observer = new ResizeObserver(apply);
   observer.observe(actions);
   if (header) observer.observe(header);
+  if (onLine) observer.observe(row);
   return () => {
     observer.disconnect();
-    row.removeAttribute("data-hover-actions-shown");
+    release();
   };
+}
+
+function placeOnLastLine(actions: HTMLElement, area: HTMLElement): HTMLElement | null {
+  const line = [...area.querySelectorAll<HTMLElement>("[data-row-line]")].filter((el) => el.offsetHeight > 0).pop();
+  if (!line) return null;
+  const lastChip = line.dataset.rowLine === "chips" ? line.firstElementChild?.lastElementChild : null;
+  const box = lastChip instanceof HTMLElement ? lastChip : line;
+  const lineHeight = line.tagName === "P" ? parseFloat(getComputedStyle(line).lineHeight) : NaN;
+  const height = Number.isFinite(lineHeight) ? Math.min(lineHeight, box.offsetHeight) : box.offsetHeight;
+  actions.style.height = `${height}px`;
+  actions.style.top = `${box.offsetTop + box.offsetHeight - height}px`;
+  return line;
 }
 
 export function EmailHoverActions({
@@ -200,6 +222,7 @@ export function EmailHoverActions({
   spamApplicable = true,
   mailboxRole = null,
   pinToFirstLine = false,
+  onTextLine = false,
 }: EmailHoverActionsProps) {
   const tagScope = useEmailTagScope(email);
   const configuredHoverActions = useSettingsStore((state) => state.hoverActions);
@@ -459,8 +482,8 @@ export function EmailHoverActions({
     // menu open) stays drawn around the strip instead of fading out under its
     // edge, which in dark mode read as a lighter strip on the blue (mail-p3-14).
     <div
-      className={cn("absolute z-10 items-center", visibilityClass)}
-      style={{
+      className={cn("absolute z-10 items-center", visibilityClass, onTextLine && "-end-1.5")}
+      style={onTextLine ? undefined : {
         insetInlineEnd: STRIP_INSET,
         top: STRIP_INSET,
         // On the first line: the row's line height (--list-item-height,
@@ -483,7 +506,7 @@ export function EmailHoverActions({
       </div>
       <div className="relative flex items-center h-full bg-background">
         <div className={cn("absolute inset-0", hoverBackgroundClassName)} />
-        <div className="relative flex items-center gap-0.5 h-full pe-3 ps-0.5">
+        <div className={cn("relative flex items-center gap-0.5 h-full ps-0.5", !onTextLine && "pe-3")}>
           {actionButtons}
         </div>
       </div>
