@@ -10,6 +10,11 @@ describe('isHtmlBodyEffectivelyEmpty', () => {
     expect(isHtmlBodyEffectivelyEmpty('')).toBe(true);
   });
 
+  it('sees a picture without text, but no tracking pixel', () => {
+    expect(isHtmlBodyEffectivelyEmpty('<html><body><p>&nbsp;</p><IMG alt="" src="cid:photo"></body></html>')).toBe(false);
+    expect(isHtmlBodyEffectivelyEmpty('<html><body><img src="https://t.example/p.gif" width="1" height="1"></body></html>')).toBe(true);
+  });
+
   it('sees text, also next to brackets that are no tags', () => {
     expect(isHtmlBodyEffectivelyEmpty('<style>p{}</style><p>Hello</p>')).toBe(false);
     expect(isHtmlBodyEffectivelyEmpty('<p></p><>')).toBe(false);
