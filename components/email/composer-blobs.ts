@@ -99,12 +99,6 @@ export async function refreshInlineUploads(target: IJMAPClient, inlineImages: In
   }
 }
 
-/** The cids of the inline images (tagged with data-cid) the body still shows. */
-export function bodyInlineCids(html: string): Set<string> {
-  const doc = parseHtmlSafely(`<body>${html}</body>`);
-  return new Set(Array.from(doc.querySelectorAll('img[data-cid]'), (img) => img.getAttribute('data-cid') ?? ''));
-}
-
 /**
  * The body as it is sent: data: URLs of the images in `known` (tagged with
  * data-cid) rewritten into cid: references, so recipient clients that strip
