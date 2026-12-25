@@ -1,5 +1,4 @@
 import { isValidEmail } from "@/lib/validation";
-import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { boundNesting } from "@/lib/html-nesting";
 import { parseHtmlSafely } from "@/lib/email-text";
@@ -73,16 +72,6 @@ function quoteBodiesOf(
     // The composer and the editor parse it: a quote, or a draft another client wrote.
     htmlBody: htmlPartIsHtml && !bareHtmlBesideText && htmlValue ? boundNesting(htmlValue) : undefined,
   };
-}
-
-export function plainTextToComposerBody(text: string): string {
-  if (!text) return "";
-
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
-    .join("");
 }
 
 // Transparent 1x1 GIF used as a stand-in src while the real inline image is

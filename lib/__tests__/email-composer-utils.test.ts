@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  plainTextToComposerBody,
   rewriteCidImagesForEditor,
   replaceInlineImagePlaceholders,
   collectInlineImageCids,
@@ -19,6 +18,7 @@ import {
   invalidRecipientAddresses,
   getQuoteBodies,
 } from '../email-composer-utils';
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 
 const FORWARDED_SEPARATOR = "---------- Forwarded message ----------";
 

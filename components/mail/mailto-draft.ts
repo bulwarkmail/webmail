@@ -1,6 +1,6 @@
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import type { ParsedMailto } from "@/lib/protocol-handlers/mailto";
-import { plainTextToComposerBody } from "@/lib/email-composer-utils";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 
 /**
  * The composer draft for an in-app mailto: request or a plugin's

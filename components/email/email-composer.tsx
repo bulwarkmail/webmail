@@ -188,7 +188,6 @@ import {
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
-  plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import { composerContextMode, composerMounted, composerUnmounted } from "@/lib/plugin-composer-hooks";
@@ -220,6 +219,7 @@ import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
