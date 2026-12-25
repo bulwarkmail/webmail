@@ -60,4 +60,11 @@ describe('calendar files', () => {
     ].join('\r\n');
     expect((await extractText(text(ics), { name: 'a.ics' })).text).toContain('organiser Smith; Bob');
   });
+
+  it('keeps a backslash before an n, and makes a line break a blank', async () => {
+    const ics = [
+      'BEGIN:VCALENDAR', 'BEGIN:VEVENT', String.raw`SUMMARY:Copy C:\\new\nand restart`, 'DTSTART:20261105T090000Z', 'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+    expect((await extractText(text(ics), { name: 'a.ics' })).text).toBe(String.raw`event: Copy C:\new and restart, 2026-11-05 09:00 UTC`);
+  });
 });
