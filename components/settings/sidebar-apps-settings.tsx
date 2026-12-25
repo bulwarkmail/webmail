@@ -1,7 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
-import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
+import { useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, ExternalLink, PanelRight, GripVertical } from "@/components/icons";
@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/cn";
 import { generateUUID } from "@/lib/uuid";
 import { parseHttpUrl } from "@/lib/http-url";
+import { moveItem } from "@/lib/move-item";
 
 interface SidebarAppFormData {
   name: string;

@@ -22,6 +22,7 @@ import {
   type Recipient,
 } from "@/lib/email-composer-utils";
 import { setTextDragImage } from "@/lib/drag-image";
+import { moveItem } from "@/lib/move-item";
 
 const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
   id: string;
@@ -522,10 +523,7 @@ export function RecipientChipInput({
       // Removing the source before `to` shifts the target left by one.
       const insertAt = to > from ? to - 1 : to;
       if (insertAt === from) return; // dropped onto its own position
-      const next = [...chips];
-      const [moved] = next.splice(from, 1);
-      next.splice(insertAt, 0, moved);
-      onChipsChange(next);
+      onChipsChange(moveItem(chips, from, insertAt));
     } else {
       onMoveChip(recipient, fromField, field, to);
     }

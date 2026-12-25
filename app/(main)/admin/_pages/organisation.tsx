@@ -13,6 +13,7 @@ import { EVERYONE, useOrgPolicyDraft, type OrgPolicyDraft } from '@/components/a
 import { DOMAIN_PATTERN_RE, GROUP_RE, resolvePolicy, type PolicyScope } from '@/lib/admin/policy-scopes';
 import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { moveItem } from '@/lib/move-item';
 
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 
@@ -67,9 +68,7 @@ function ListField({ label, value, placeholder, valid, onCommit }: {
 function ScopeCard({ draft, scope, index, count }: { draft: OrgPolicyDraft; scope: PolicyScope; index: number; count: number }) {
   const t = useTranslations('admin.organisation');
   const move = (delta: number) => draft.update((p) => {
-    const list = p.scopes ?? [];
-    const [item] = list.splice(index, 1);
-    list.splice(index + delta, 0, item);
+    if (p.scopes) p.scopes = moveItem(p.scopes, index, index + delta);
   });
   const overrides = Object.keys(scope.policy.features ?? {}).length
     + Object.keys(scope.policy.restrictions ?? {}).length

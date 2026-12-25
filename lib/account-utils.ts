@@ -1,6 +1,7 @@
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { toUnicodeEmail } from '@/lib/idn';
 import { hueAndSaturation } from '@/lib/cvd-palette';
+import { moveItem } from '@/lib/move-item';
 
 /**
  * Utilities for multi-account support:
@@ -319,7 +320,5 @@ export function reorderNonDefaultIds(
   const from = nonDefault.indexOf(dragId);
   const to = nonDefault.indexOf(overId);
   if (from < 0 || to < 0) return null;
-  const [moved] = nonDefault.splice(from, 1);
-  nonDefault.splice(to, 0, moved);
-  return [...defaults, ...nonDefault];
+  return [...defaults, ...moveItem(nonDefault, from, to)];
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
-import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
+import { useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
@@ -36,6 +36,7 @@ import { resolveMailboxRuleTarget } from "@/lib/filters/quick-rule-target";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { knownPlugins, knownPluginsComplete, subscribeKnownPlugins } from "@/lib/plugin-sandbox/known-plugins";
 import { Plus, GripVertical, Loader2, ArrowRight } from "@/components/icons";
+import { moveItem } from "@/lib/move-item";
 
 function isReadonlyRule(r: FilterRule): boolean {
   return r.origin === "external" || r.origin === "opaque";
