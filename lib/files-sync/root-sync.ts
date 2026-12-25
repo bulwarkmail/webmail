@@ -214,8 +214,8 @@ export class RootSync {
   private waitingSaid = false;
   /** What waits here, counted when the server went away. */
   private offlineWaiting: number | null = null;
-  /** Nodes being placed by this pass, for items: `syncing`. */
-  private busy = new Set<string>();
+  /** Nodes being placed by this pass, for items (`syncing`), with the status each had before. */
+  private busy = new Map<string, FilesSyncItemStatus | undefined>();
   /** Says the root was stopped for good: no pass runs again. */
   stopped = false;
 
@@ -513,7 +513,7 @@ export class RootSync {
     for (const node of subtree) {
       if (!items[node.id]) items[node.id] = this.failed.has(node.id) ? 'error' : 'pending';
     }
-    for (const id of this.busy) items[id] = 'syncing';
+    for (const id of this.busy.keys()) items[id] = 'syncing';
     this.items = items;
     if (!this.isDrive) return;
     // A pin goes to what's under it unless that has one of its own (Explorer's rule).
@@ -582,8 +582,19 @@ export class RootSync {
     this.logError(path, name, direction);
   }
   /** @internal */ setBusy(id: string, on: boolean): void {
-    if (on) this.busy.add(id);
-    else this.busy.delete(id);
+    if (on === this.busy.has(id)) return;
+    if (on) {
+      this.busy.set(id, this.items[id]);
+      this.items[id] = 'syncing';
+    } else {
+      const before = this.busy.get(id);
+      this.busy.delete(id);
+      // What is online-only on the drive is known when the pass ends.
+      const after = this.failed.has(id) ? 'error' : this.base.has(id) && !this.isDrive ? 'synced' : before;
+      if (after) this.items[id] = after;
+      else delete this.items[id];
+    }
+    this.host.changed(this.root.id);
   }
   /** @internal */ get stateLabel(): FilesSyncRootState {
     return this.status.state;
