@@ -64,6 +64,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/pqc/signature.ts#nobleEdModule', class: 'per-process', why: 'the loaded @noble/curves module' },
   { site: 'lib/pqc/signature.ts#halves', class: 'per-process', why: 'which signature halves this runtime has natively, probed once' },
   { site: 'lib/admin/paths.ts#cachedReadOnly', class: 'per-process', why: 'parsed ADMIN_CONFIG_READONLY env' },
+  { site: 'lib/admin/registry-answer-cache.ts#globalThis:key', class: 'cache', why: 'what the proxy asks the plugin registry, 5 s, dropped when the store says it changed' },
   { site: 'lib/admin/provider-groups.ts#cache', class: 'cache', why: 'the groups an identity provider reports for a credential, 60 s per entry, capped at 1000' },
   { site: 'lib/admin/plugin-approvals.ts#maxPackageBytes', class: 'per-process', why: 'a limit tests can lower' },
   { site: 'lib/auth/bearer-identity.ts#cache', class: 'cache', why: 'bearer token identities, 60 s valid / 30 s invalid, capped at 1000' },
