@@ -116,9 +116,13 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
   const labelFor = (row: number) => (key: string) => `${idBase}-${row}-${key}`;
   const lastEmittedRef = useRef(value);
 
+  // Reset only when the value changes from outside (a save, a revert, a
+  // discard), not when an edit lands back on the saved value, so a row the
+  // admin is still filling in stays.
   useEffect(() => {
-    if (value === lastEmittedRef.current) return;
-    setDrafts(value.map(entryToDraft))
+    if (JSON.stringify(value) === JSON.stringify(lastEmittedRef.current)) return;
+    lastEmittedRef.current = value;
+    setDrafts(value.map(entryToDraft));
   }, [value]);
 
   function commit(next: RowDraft[]) {
