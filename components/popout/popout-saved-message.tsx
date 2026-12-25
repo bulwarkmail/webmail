@@ -194,9 +194,8 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
           onReplyWithAttachments={(all) => reply(all ? "replyAll" : "reply", undefined, true)}
           onForward={forward}
           onQuickReply={async (body) => reply("reply", body)}
-          onDownloadAttachment={(attachmentBlobId, attachmentName, type, forceDownload, source, place) => {
-            void openAttachment({ blobId: attachmentBlobId, name: attachmentName, type }, { ...(source ?? blobSource), policyAccount: login }, { forceDownload, place });
-          }}
+          onDownloadAttachment={(attachmentBlobId, attachmentName, type, forceDownload, source, place) =>
+            openAttachment({ blobId: attachmentBlobId, name: attachmentName, type }, { ...(source ?? blobSource), policyAccount: login }, { forceDownload, place })}
           onMoveToMailbox={(mailboxId) => void importInto(mailboxId)}
           currentUserEmail={client?.getUsername()}
           currentUserName={client?.getUsername()?.split("@")[0]}

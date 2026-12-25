@@ -49,19 +49,21 @@ export function useOpenAttachment() {
   const [previewAttachment, setPreviewAttachment] = useState<PreviewedAttachment | null>(null);
 
   // With a progress toast and Cancel (lib/attachments/download-progress).
-  const downloadAttachment = useCallback(async (client: IJMAPClient, { blobId, name, type }: OfficeAttachment, accountId?: string) => {
+  const downloadAttachment = useCallback(async (client: IJMAPClient, { blobId, name, type }: OfficeAttachment, accountId?: string): Promise<boolean> => {
     try {
       await withDownloadProgress(
         { title: t("email_viewer.downloading"), name, cancel: t("common.cancel") },
         (transfer) => client.downloadBlob(blobId, name, type, accountId, transfer),
       );
+      return true;
     } catch (error) {
       if (isDownloadCancelled(error)) {
         toast.info(t("files.download_canceled"));
-        return;
+        return false;
       }
       console.error("Failed to download attachment:", error);
       toast.error(t("files.download_error"));
+      return false;
     }
   }, [t]);
 
@@ -87,8 +89,7 @@ export function useOpenAttachment() {
       }
       if (openOfficeAttachment(attachment, { status: wopiStatus, client, accountId, login: clientAccountId }, options)) return false;
     }
-    await downloadAttachment(client, attachment, accountId);
-    return true;
+    return downloadAttachment(client, attachment, accountId);
   }, [wopiStatus, downloadAttachment, t]);
 
   const handlePreviewAttachmentDownload = useCallback(async () => {

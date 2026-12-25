@@ -211,10 +211,10 @@ describe('a message from a file in its own window', () => {
     useSettingsStore.setState({ mailAttachmentAction: 'preview' });
     show();
     await settle();
-    act(() => viewer?.onDownloadAttachment?.('part-1', 'notes.txt', 'text/plain'));
+    act(() => { void viewer?.onDownloadAttachment?.('part-1', 'notes.txt', 'text/plain'); });
     expect(await screen.findByTestId('preview')).toHaveTextContent('notes.txt');
     expect(client.downloadBlob).not.toHaveBeenCalled();
-    act(() => viewer?.onDownloadAttachment?.('part-1', 'notes.txt', 'text/plain', true));
+    act(() => { void viewer?.onDownloadAttachment?.('part-1', 'notes.txt', 'text/plain', true); });
     await settle();
     expect(toast.error).toHaveBeenCalledWith('files.download_error');
     useSettingsStore.setState({ mailAttachmentAction: before });
