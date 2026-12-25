@@ -247,7 +247,7 @@ describe('guardedLookup', () => {
   });
 
   it('refuses blocked hostnames and literal private IPs without a DNS query', async () => {
-    for (const host of ['localhost', 'metadata.internal', '127.0.0.1', '::1', '[fe80::1]']) {
+    for (const host of ['localhost', 'localhost.', 'metadata.internal', 'metadata.internal.', '127.0.0.1', '::1', '[fe80::1]']) {
       const result = await run(host);
       expect(result.err, host).toMatchObject({ code: 'EBLOCKED' });
     }
@@ -265,6 +265,16 @@ describe('guardedLookup', () => {
     lookup.mockRejectedValue(boom);
     const result = await run('flaky.example.com');
     expect(result.err).toBe(boom);
+  });
+});
+
+describe('namesPublicHost', () => {
+  it('knows an internal name written with the closing dot of a full DNS name', async () => {
+    const { namesPublicHost } = await import('@/lib/security/url-guard');
+    for (const url of ['http://localhost./x', 'http://metadata.google.internal./', 'https://printer.local.:8443/', 'http://localhost../']) {
+      expect(namesPublicHost(url), url).toBe(false);
+    }
+    expect(namesPublicHost('https://pictures.example.com./a.png')).toBe(true);
   });
 });
 
