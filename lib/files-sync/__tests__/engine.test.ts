@@ -568,7 +568,8 @@ describe('reading and uploading', () => {
     expect(s.disk.listing('r1')).toEqual(['a.lnk', 'b.lnk']);
     expect([s.disk.read('r1', 'a.lnk'), s.disk.read('r1', 'b.lnk')]).toEqual(['mine', 'b here']);
     expect(s.disk.node('r1', 'a.lnk').fileId).toBe(fileId);
-    expect(moves).toEqual([]);
+    // Aside for the moment of the commit, and back.
+    expect(moves.map((move) => move.replace(/ \(conflict[^)]*\)/, ' copy'))).toEqual(['a.lnk > a copy.lnk', 'a copy.lnk > a.lnk', 'b.lnk > b copy.lnk', 'b copy.lnk > b.lnk']);
     expect(remoteUnder(s.server)).toEqual(['a.lnk', 'b.lnk']);
     expect(s.engine.activity.filter((entry) => entry.kind === 'error' || entry.kind === 'conflict').map((entry) => `${entry.path} ${entry.messageKey}`)).toEqual(['b.lnk errors.shortcut', 'a.lnk errors.shortcut']);
     expect(s.server.downloads).toHaveLength(2);
@@ -584,6 +585,101 @@ describe('reading and uploading', () => {
     await s.sync();
     expect(s.disk.listing('r1')).toEqual(['desktop.ini']);
     expect(s.disk.read('r1', 'desktop.ini')).toBe('own');
+  });
+
+  it('leaves a conflict on a file another program has open for later, and writes nothing meanwhile', async () => {
+    const s = await setup({ seed: (server) => server.file('doc.docx', server.find('Sync')!.id, 'v1') });
+    const id = s.server.find('Sync/doc.docx')!.id;
+    // Main tells of every change on the disk, the engine's own too. Ten are enough to see that it ends.
+    let wakes = 10;
+    const wake = <T extends { ok: boolean }>(result: T): T => {
+      if (result.ok && wakes > 0) {
+        wakes -= 1;
+        setTimeout(() => s.disk.emit('r1', ['x']), 0);
+      }
+      return result;
+    };
+    const { move, remove, commitWrite } = s.disk;
+    let open = true;
+    s.disk.move = async (rootId, from, to, expect_) => (open && from === 'doc.docx' ? { ok: false, error: 'busy' } : wake(await move.call(s.disk, rootId, from, to, expect_)));
+    s.disk.remove = async (rootId, path, expect_) => wake(await remove.call(s.disk, rootId, path, expect_));
+    s.disk.commitWrite = async (writeId) => wake(await commitWrite.call(s.disk, writeId));
+    s.disk.write('r1', 'doc.docx', 'edited here');
+    s.server.edit(id, 'edited there');
+    await s.sync();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await s.engine.settled();
+    expect(wakes).toBe(10);
+    expect(s.disk.listing('r1')).toEqual(['doc.docx']);
+    expect(s.disk.read('r1', 'doc.docx')).toBe('edited here');
+    expect(s.disk.trashed).toEqual([]);
+    expect(s.disk.openWrites).toBe(0);
+    expect(s.server.downloads).toHaveLength(2);
+    open = false;
+    await s.sync();
+    expect(s.disk.read('r1', 'doc.docx')).toBe('edited there');
+    const copy = s.disk.listing('r1').find((path) => path.includes('(conflict'))!;
+    expect(s.disk.read('r1', copy)).toBe('edited here');
+    expect(s.disk.listing('r1')).toHaveLength(2);
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+  });
+
+  it.each(['the move aside', 'the commit', 'the last move'])('keeps both versions under their names when the app stops at %s of a conflict', async (at) => {
+    const s = await setup({ seed: (server) => server.file('doc.docx', server.find('Sync')!.id, 'v1') });
+    const id = s.server.find('Sync/doc.docx')!.id;
+    const { move, commitWrite } = s.disk;
+    s.disk.move = (rootId, from, to, expect_) => {
+      if (at === (from === 'doc.docx' ? 'the move aside' : 'the last move')) s.disk.locked = true;
+      return move.call(s.disk, rootId, from, to, expect_);
+    };
+    s.disk.commitWrite = (writeId) => {
+      if (at === 'the commit') s.disk.locked = true;
+      return commitWrite.call(s.disk, writeId);
+    };
+    s.disk.write('r1', 'doc.docx', 'edited here');
+    s.server.edit(id, 'edited there');
+    await s.sync();
+    s.engine.stop();
+    s.disk.move = move;
+    s.disk.commitWrite = commitWrite;
+    s.disk.locked = false;
+    const again = new FilesSyncEngine({ controls: s.disk, naming: namingFor('win32'), device: 'Laptop', readUrl: s.disk.readUrl, timing: FAST, now: () => s.disk.clock });
+    again.start();
+    again.setAccount('a1', s.server.remote());
+    await again.refreshRoots();
+    await again.settled();
+    again.syncNow();
+    await again.settled();
+    again.stop();
+    const listing = s.disk.listing('r1');
+    expect(listing).toEqual([expect.stringMatching(/^doc \(conflict, Laptop, [^()]*\)\.docx$/), 'doc.docx']);
+    expect(listing.map((path) => s.disk.read('r1', path))).toEqual(['edited here', 'edited there']);
+    expect(remoteUnder(s.server)).toEqual(listing);
+    expect(s.server.content(id)).toBe('edited there');
+    expect(s.server.find('Sync/doc.docx')!.id).toBe(id);
+  });
+
+  it('never sends the version from Files that a virus scanner held on its way into place', async () => {
+    const s = await setup({ seed: (server) => server.file('doc.docx', server.find('Sync')!.id, 'v1') });
+    const { move, remove, commitWrite } = s.disk;
+    let held: string | null = null;
+    s.disk.commitWrite = async (writeId) => {
+      const done = await commitWrite.call(s.disk, writeId);
+      if (done.ok && held === null) held = done.value.path;
+      return done;
+    };
+    s.disk.move = async (rootId, from, to, expect_) => (from === held ? { ok: false, error: 'busy' } : move.call(s.disk, rootId, from, to, expect_));
+    s.disk.remove = async (rootId, path, expect_) => (path === held ? { ok: false, error: 'busy' } : remove.call(s.disk, rootId, path, expect_));
+    s.disk.write('r1', 'doc.docx', 'edited here');
+    s.server.edit(s.server.find('Sync/doc.docx')!.id, 'edited there');
+    await s.sync();
+    held = '';
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toHaveLength(2);
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+    expect(s.server.uploads).toHaveLength(1);
+    expect(s.disk.read('r1', 'doc.docx')).toBe('edited there');
   });
 
   it('says once per file that the drive held one back, until the engine stops', async () => {

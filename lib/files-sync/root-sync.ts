@@ -288,8 +288,8 @@ export class RootSync {
     return serializeRecord({ ...record, items: [...this.base.values()] });
   }
 
-  /** Writes the record; a failed write is tried again with the next. */
-  private save(): Promise<void> {
+  /** @internal Writes the record; a failed write is tried again with the next. */
+  save(): Promise<void> {
     if (!this.record) return Promise.resolve();
     const text = this.snapshot();
     this.saveChain = this.saveChain.then(() => this.host.controls.saveState(this.root.id, text)).catch(() => {});
@@ -455,9 +455,29 @@ export class RootSync {
     return result.value;
   }
 
+  /** Files' versions a conflict left under a spare name (a crash, a virus scanner) go: they aren't the user's. */
+  private async clearSpares(entries: FilesLocalEntry[]): Promise<FilesLocalEntry[]> {
+    const { spares } = this.record_;
+    const gone = new Set<FilesLocalEntry>();
+    for (const [path, spare] of Object.entries(spares)) {
+      const entry = entries.find((one) => one.path === path);
+      // Some disks keep the time to two seconds only.
+      if (entry && entry.kind === 'file' && entry.size === spare.size && Math.abs(entry.mtimeMs - spare.mtimeMs) <= 2000) {
+        const result = await this.host.controls.remove(this.root.id, path, expectOf(entry));
+        if (!result.ok) {
+          this.skip(path);
+          continue;
+        }
+        gone.add(entry);
+      }
+      delete spares[path];
+    }
+    return gone.size > 0 ? entries.filter((entry) => !gone.has(entry)) : entries;
+  }
+
   /** Answers how many things it did, or `confirm` when a mass delete stopped it. */
   private async round(): Promise<number | 'confirm'> {
-    const entries = await this.scan();
+    const entries = await this.clearSpares(await this.scan());
     const tree = this.account.tree;
     const subtree = tree.subtree(this.root.remoteId);
     if (!subtree) throw new Stop('not_found');
@@ -983,10 +1003,14 @@ class Round {
     return true;
   }
 
-  /** Streams a node's content into a new file at `path`. `expect`: what's there now, null for nothing. */
-  private async write(path: string, node: RemoteNode, expect: FilesExpect | null): Promise<FilesLocalEntry> {
+  /**
+   * Streams a node's content into a new file at `path`. `expect`: what's there now, null for
+   * nothing. `beforeCommit` runs once all of it is here, before the file shows at `path`.
+   */
+  private async write(path: string, node: RemoteNode, expect: FilesExpect | null, beforeCommit?: (mtimeMs: number) => Promise<void>): Promise<FilesLocalEntry> {
     const controls = this.host.controls;
-    const writeId = unwrap(await controls.beginWrite(this.root.id, path, { expect, mtimeMs: node.modifiedMs || this.host.now(), size: node.size }));
+    const mtimeMs = node.modifiedMs || this.host.now();
+    const writeId = unwrap(await controls.beginWrite(this.root.id, path, { expect, mtimeMs, size: node.size }));
     let pending: Uint8Array[] = [];
     let pendingBytes = 0;
     let written = 0;
@@ -1015,6 +1039,7 @@ class Round {
       await chain;
       if (failure) throw failure;
       if (written !== node.size) throw new LocalError('failed');
+      await beforeCommit?.(mtimeMs);
       return unwrap(await controls.commitWrite(writeId));
     } catch (error) {
       await chain.catch(() => {});
@@ -1073,13 +1098,24 @@ class Round {
     return joinPath(folder, freeLocalName(name, this.local.taken(folder), this.naming));
   }
 
-  /** Moves the disk's copy aside under a conflict name; returns the new path. */
-  private async moveAside(entry: FilesLocalEntry): Promise<string> {
+  /**
+   * Moves the disk's copy aside under a conflict name; answers what it is there. The record lets
+   * go of the node first, on the disk too: after a crash the copy would read as the node renamed.
+   */
+  private async moveAside(entry: FilesLocalEntry, id: string): Promise<FilesLocalEntry> {
     const aside = this.conflictPath(entry.path);
-    const moved = unwrap(await this.host.controls.move(this.root.id, entry.path, aside, expectOf(entry)));
-    this.local.delete(entry.path);
-    this.local.add(moved);
-    return aside;
+    const known = this.base.get(id);
+    this.base.delete(id);
+    await this.sync.save();
+    try {
+      const moved = unwrap(await this.host.controls.move(this.root.id, entry.path, aside, expectOf(entry)));
+      this.local.delete(entry.path);
+      this.local.add(moved);
+      return moved;
+    } catch (error) {
+      if (known) this.remember(known);
+      throw error;
+    }
   }
 
   /**
@@ -1101,35 +1137,65 @@ class Round {
 
   /**
    * The disk's copy moves aside as a conflict copy and Files' version takes its place. In a
-   * folder Files' version is written next to it first: until it is on the disk nobody knows
-   * whether main takes it, and nothing here may move for one it refuses. False: a file the
-   * computer keeps for itself (desktop.ini) stays, whatever Files has.
+   * folder Files' version is downloaded first, and nothing shows on the disk until all of it is
+   * here and the copy could move: a file open in Word can't, and waits as it is. Main says only
+   * at the commit whether it takes the version; when it doesn't, the copy moves back. False: a
+   * file the computer keeps for itself (desktop.ini) stays, whatever Files has.
    */
   private async takePlace(node: RemoteNode, entry: FilesLocalEntry): Promise<boolean> {
     const { path } = entry;
     if (this.drive || node.kind === 'directory') {
-      const aside = await this.moveAside(entry);
+      const aside = await this.moveAside(entry, node.id);
       this.matched.delete(node.id);
-      this.sync.logActivity('conflict', null, path, { detail: baseName(aside) });
+      this.sync.logActivity('conflict', null, path, { detail: baseName(aside.path) });
       await this.bringDown(node.id, node, path);
       return true;
     }
     if (entry.kind === 'file' && isSystemFileName(baseName(path))) return false;
     const controls = this.host.controls;
+    const { spares } = this.sync.record_;
+    const known = this.base.get(node.id);
     const folder = parentPath(path);
     const asideName = baseName(this.conflictPath(path));
-    const spare = freeLocalName(asideName, this.local.taken(folder).add(nameKey(asideName, this.naming)), this.naming);
-    const staged = await this.write(joinPath(folder, spare), node, null);
-    let placed: FilesLocalEntry;
-    try {
-      const aside = await this.moveAside(entry);
+    const spare = joinPath(folder, freeLocalName(asideName, this.local.taken(folder).add(nameKey(asideName, this.naming)), this.naming));
+    const said = (aside: FilesLocalEntry) => {
       this.matched.delete(node.id);
-      this.sync.logActivity('conflict', null, path, { detail: baseName(aside) });
-      placed = unwrap(await controls.move(this.root.id, staged.path, path, expectOf(staged)));
+      this.sync.logActivity('conflict', null, path, { detail: baseName(aside.path) });
+    };
+    const moved: { aside?: FilesLocalEntry } = {};
+    let staged: FilesLocalEntry;
+    try {
+      staged = await this.write(spare, node, null, async (mtimeMs) => {
+        spares[spare] = { size: node.size, mtimeMs };
+        moved.aside = await this.moveAside(entry, node.id);
+      });
     } catch (error) {
-      await controls.remove(this.root.id, staged.path, expectOf(staged)).catch(() => null);
+      delete spares[spare];
+      if (moved.aside) {
+        const back = await controls.move(this.root.id, moved.aside.path, path, expectOf(moved.aside));
+        if (back.ok) {
+          this.local.delete(moved.aside.path);
+          this.local.add(back.value);
+          if (known) {
+            this.remember(known);
+            this.matched.set(node.id, back.value);
+          }
+        } else {
+          said(moved.aside);
+        }
+      }
       throw error;
     }
+    said(moved.aside as FilesLocalEntry);
+    const result = await controls.move(this.root.id, staged.path, path, expectOf(staged));
+    if (!result.ok) {
+      // Still held by a virus scanner, say: the next pass clears it away.
+      const gone = await controls.remove(this.root.id, staged.path, expectOf(staged));
+      if (gone.ok) delete spares[spare];
+      else this.sync.skip(spare);
+    }
+    const placed = unwrap(result);
+    delete spares[spare];
     this.local.add(placed);
     this.claim(placed);
     this.matched.set(node.id, placed);
