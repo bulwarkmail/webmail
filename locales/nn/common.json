@@ -2441,6 +2441,10 @@
         "label": "Slå alltid saman sitert tekst",
         "description": "Gøymer sitert tekst bak •••, også når det kjem eit svar eller ein signatur etter han. Når dette er av, blir berre eit sitat på slutten av ei melding slått saman."
       },
+      "stalwart_spam_score": {
+        "label": "Vis søppelpostpoenga frå Stalwart",
+        "description": "Viser søppelpostpoenga og KI-vurderinga i meldingsdetaljane, henta frå hovuda din Stalwart legg til i kvar melding. Ein person med konto på same tenaren kan forfalske desse hovuda."
+      },
       "show_conversation": {
         "label": "Vis heile samtalen",
         "description": "Opnar ei melding saman med dei andre meldingane i samtalen. Når dette er av, blir berre meldinga du opnar vist."

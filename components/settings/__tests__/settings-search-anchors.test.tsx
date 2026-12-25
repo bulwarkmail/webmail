@@ -19,6 +19,11 @@ vi.unmock('next-intl');
 vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: () => null }));
 // The messagePopouts variant: an installed app, where a message can open in a window of its own.
 const popouts = vi.hoisted(() => ({ on: false }));
+const lite = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/lite', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/lite')>()),
+  get IS_LITE() { return lite.on; },
+}));
 vi.mock('@/hooks/use-popouts-available', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/use-popouts-available')>();
   return {
@@ -195,6 +200,7 @@ describe('settings search index', () => {
       },
       mountainView: () => { useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never); },
       messagePopouts: () => { popouts.on = true; },
+      lite: () => { lite.on = true; },
       multiAccount: () => {
         useAccountStore.setState({ accounts: [
           { id: 'a', label: 'A', email: 'a@example.com', username: 'a@example.com', serverUrl: 'https://x', isDefault: true },
@@ -207,6 +213,7 @@ describe('settings search index', () => {
     // off only for its own entries.
     const onlyPages: Record<string, Set<string>> = {
       touch: pagesWith('touch'), messagePopouts: pagesWith('messagePopouts'), multiAccount: pagesWith('multiAccount'),
+      lite: pagesWith('lite'),
     };
     const mountainViewOff = pagesWith('mountainView');
     const settingsInitial = useSettingsStore.getState();
@@ -217,6 +224,7 @@ describe('settings search index', () => {
     window.matchMedia = realMatchMedia;
     window.bulwarkDesktop = undefined;
     popouts.on = false;
+    lite.on = false;
     useFilesSyncStore.getState().reset();
     apply();
     out[variant] = {};

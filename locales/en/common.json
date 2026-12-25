@@ -2445,6 +2445,10 @@
         "label": "Always collapse quoted text",
         "description": "Hides quoted text behind ••• even when a reply or signature follows it. When off, only a quote at the end of a message starts collapsed."
       },
+      "stalwart_spam_score": {
+        "label": "Show Stalwart spam score",
+        "description": "Show the spam score and AI verdict from Stalwart message headers. These headers may be forged by other accounts on the same server."
+      },
       "show_conversation": {
         "label": "Show the whole conversation",
         "description": "Opens a message with the other messages of its conversation around it. When off, only the message you open is shown."

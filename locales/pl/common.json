@@ -2440,6 +2440,10 @@
         "label": "Zawsze zwijaj cytowany tekst",
         "description": "Ukrywa cytowany tekst za •••, także gdy następuje po nim odpowiedź lub podpis. Gdy wyłączone, zwijany jest tylko cytat na końcu wiadomości."
       },
+      "stalwart_spam_score": {
+        "label": "Pokazuj ocenę spamu ze Stalwart",
+        "description": "Pokazuje w szczegółach wiadomości ocenę spamu i wynik AI z nagłówków, które Twój serwer Stalwart dodaje do każdej wiadomości. Osoba z kontem na tym samym serwerze może sfałszować te nagłówki."
+      },
       "show_conversation": {
         "label": "Pokazuj całą rozmowę",
         "description": "Otwiera wiadomość razem z pozostałymi wiadomościami z rozmowy. Po wyłączeniu widoczna jest tylko otwarta wiadomość."

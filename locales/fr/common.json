@@ -2444,6 +2444,10 @@
         "label": "Toujours réduire le texte cité",
         "description": "Masque le texte cité derrière •••, même lorsqu'une réponse ou une signature le suit. Si l'option est désactivée, seule une citation en fin de message est réduite."
       },
+      "stalwart_spam_score": {
+        "label": "Afficher le score de spam de Stalwart",
+        "description": "Affiche dans les détails du message le score de spam et le résultat de l'IA, lus dans les en-têtes que votre Stalwart ajoute à chaque message. Une personne ayant un compte sur le même serveur peut falsifier ces en-têtes."
+      },
       "show_conversation": {
         "label": "Afficher toute la conversation",
         "description": "Ouvre un message avec les autres messages de sa conversation. Lorsque cette option est désactivée, seul le message ouvert est affiché."

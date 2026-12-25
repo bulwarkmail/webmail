@@ -481,6 +481,8 @@ export const DENIED_SETTINGS: readonly string[] = [
   // App bookkeeping and UI state, not preferences.
   'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',
+  // Trusts headers another account on the server can forge (Lite only).
+  'stalwartSpamHeaders',
   // Security, debugging and sync.
   'sessionTimeout', 'debugMode', 'debugCategories', 'settingsSyncDisabled',
   // Tags (they have their own keywords.* actions) and add-ons.

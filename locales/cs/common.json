@@ -2440,6 +2440,10 @@
         "label": "Vždy sbalit citovaný text",
         "description": "Skryje citovaný text za •••, i když za ním následuje odpověď nebo podpis. Je-li vypnuto, sbalí se jen citace na konci zprávy."
       },
+      "stalwart_spam_score": {
+        "label": "Zobrazovat spamové skóre Stalwartu",
+        "description": "Zobrazí v podrobnostech zprávy spamové skóre a výsledek AI z hlaviček, které váš Stalwart přidává ke každé zprávě. Kdo má účet na stejném serveru, může tyto hlavičky zfalšovat."
+      },
       "show_conversation": {
         "label": "Zobrazovat celou konverzaci",
         "description": "Otevře zprávu spolu s ostatními zprávami její konverzace. Když je vypnuto, zobrazí se jen zpráva, kterou otevřete."

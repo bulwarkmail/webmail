@@ -2440,6 +2440,10 @@
         "label": "Geciteerde tekst altijd inklappen",
         "description": "Verbergt geciteerde tekst achter •••, ook als er een antwoord of handtekening op volgt. Staat dit uit, dan wordt alleen een citaat aan het einde van een bericht ingeklapt."
       },
+      "stalwart_spam_score": {
+        "label": "Spamscore van Stalwart tonen",
+        "description": "Toont in de berichtdetails de spamscore en het AI-oordeel uit de headers die je Stalwart aan elk bericht toevoegt. Iemand met een account op dezelfde server kan deze headers vervalsen."
+      },
       "show_conversation": {
         "label": "Hele gesprek tonen",
         "description": "Opent een bericht samen met de andere berichten van het gesprek. Als dit uit staat, wordt alleen het bericht getoond dat je opent."

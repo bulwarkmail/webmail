@@ -408,6 +408,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'desktopNotMac') return !!desktop && desktop.platform !== 'darwin';
       if (entry.when === 'desktopMenuBar') return menuBarAvailable();
       if (entry.when === 'browser') return !desktop;
+      if (entry.when === 'lite') return IS_LITE;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
       if (entry.when === 'calendar') return calendarShown;
       if (entry.when === 'requireTls') return requireTlsOffered;

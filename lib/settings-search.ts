@@ -54,6 +54,8 @@ export type SettingsSearchCondition =
   | 'desktopMac'
   /** In the desktop app where its own menu bar can be pinned (not macOS). */
   | 'desktopMenuBar'
+  /** Bulwark Lite. */
+  | 'lite'
   /** In a browser, not the desktop app. */
   | 'browser'
   /** Messages can open in a window of their own (an installed app), outside the desktop app, which has its own switch. */
@@ -284,6 +286,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.reading_page.plain_text_font_link.label' },
     { label: 'settings.email_behavior.always_light_mode.label' },
     { label: 'settings.email_behavior.always_collapse_quotes.label' },
+    { label: 'settings.email_behavior.stalwart_spam_score.label', when: 'lite' },
     { label: 'settings.reading_page.sections.attachments' },
     { label: 'settings.email_behavior.attachment_click_action.label' },
     { label: 'settings.email_behavior.attachment_image_previews.label' },
