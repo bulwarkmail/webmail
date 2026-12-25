@@ -149,18 +149,21 @@ func TestResolveAnswers(t *testing.T) {
 		t.Fatal("--caddy with --no-caddy accepted")
 	}
 	// Prompts: a bad answer is asked again.
-	ask := &fakeAsker{answers: []string{"https://mail.example.com", "mail.example.com", "jmap.example.com"}}
+	ask := &fakeAsker{answers: []string{"", "https://mail.example.com", "mail.example.com", "jmap.example.com"}}
 	a, err = Resolve(flags(), Answers{}, fresh, ask)
 	if err != nil || a.Hostname != "mail.example.com" || a.JMAPURL != "https://jmap.example.com" {
 		t.Fatalf("got %+v, %v", a, err)
 	}
-	if len(ask.asked) != 3 {
+	if len(ask.asked) != 4 {
 		t.Fatalf("asked %d times: %q", len(ask.asked), ask.asked)
 	}
 	// Only what is missing is asked.
-	ask = &fakeAsker{answers: []string{"https://jmap.example.com"}}
-	if _, err := Resolve(flags("--hostname", "mail.example.com"), Answers{}, fresh, ask); err != nil || len(ask.asked) != 1 {
+	ask = &fakeAsker{answers: []string{"1", "https://jmap.example.com"}}
+	if _, err := Resolve(flags("--hostname", "mail.example.com"), Answers{}, fresh, ask); err != nil || len(ask.asked) != 2 {
 		t.Fatalf("asked %q, %v", ask.asked, err)
+	}
+	if _, err := Resolve(flags("--hostname", "mail.example.com", "--jmap-url", "https://j.example.com"), Answers{}, fresh, &fakeAsker{}); err != nil {
+		t.Fatalf("asked with every answer given: %v", err)
 	}
 }
 
@@ -368,6 +371,28 @@ func TestCheckJMAP(t *testing.T) {
 	auth := jmapServer(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(401) })
 	if err := CheckJMAP(ctx, hc, auth.URL); err != nil {
 		t.Fatalf("401 must count as reachable: %v", err)
+	}
+	prompt := jmapServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(401)
+	})
+	if err := CheckJMAP(ctx, hc, prompt.URL); err == nil || !strings.Contains(err.Error(), "asks for a password before") {
+		t.Fatalf("a web server's password prompt: %v", err)
+	}
+	stalwart := func(scopes string) *httptest.Server {
+		return jmapServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/.well-known/oauth-authorization-server" {
+				w.Write([]byte(`{"issuer":"https://m.example.com","token_endpoint":"https://m.example.com/auth/token","scopes_supported":[` + scopes + `]}`))
+				return
+			}
+			w.WriteHeader(401)
+		})
+	}
+	if err := CheckJMAP(ctx, hc, stalwart(`"openid"`).URL); err == nil || !strings.Contains(err.Error(), "older than 1.0.3") {
+		t.Fatalf("an old Stalwart: %v", err)
+	}
+	if err := CheckJMAP(ctx, hc, stalwart(`"openid","urn:stalwart:oauth:scope:full"`).URL); err != nil {
+		t.Fatalf("a supported Stalwart: %v", err)
 	}
 	html := jmapServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

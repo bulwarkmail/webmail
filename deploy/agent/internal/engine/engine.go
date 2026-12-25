@@ -81,6 +81,8 @@ func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
 type ImageVerifier interface {
 	ResolveDigest(ctx context.Context, ref string) (string, error)
 	ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error)
+	// ImageVersion is the version an image says it is, unverified.
+	ImageVersion(ctx context.Context, repo, digest string) (string, error)
 }
 
 // Disk reports free space.
@@ -140,6 +142,8 @@ type Engine struct {
 	Disk     Disk
 	State    *state.Store
 	Backups  *backup.Store
+	// ProxyProbe replaces the mail proxy's health check in tests.
+	ProxyProbe func(ctx context.Context) bool
 	// Changed is called after every state change, to refresh status.json.
 	Changed func()
 	// Progress is called with the agent state while a run is busy.
@@ -225,7 +229,7 @@ func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
 	if img.Commit != "" {
 		labels[docker.LabelCommit] = img.Commit
 	}
-	return docker.RunSpec{
+	spec := docker.RunSpec{
 		Name:     Container(slot),
 		Image:    img.Ref(),
 		HostPort: Port(slot),
@@ -239,6 +243,8 @@ func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
 		Labels:      labels,
 		StopTimeout: e.Cfg.StopTimeout,
 	}
+	e.webmailProxyParts(&spec)
+	return spec
 }
 
 func version(d *state.Deployment) string {

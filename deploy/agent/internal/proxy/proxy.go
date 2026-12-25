@@ -50,9 +50,16 @@ func MainCaddyfile(in *layout.Install, upstreamPath, email, acmeCA string) strin
 		if g.Len() > 0 {
 			fmt.Fprintf(&b, "{\n%s}\n\n", g.String())
 		}
-		fmt.Fprintf(&b, "%s {\n\timport %s\n}\n\n", in.Hostname, upstreamPath)
 	}
-	fmt.Fprintf(&b, "http://:%d {\n\tbind 127.0.0.1 [::1]\n\timport %s\n}\n", layout.ProxyCheckPort, upstreamPath)
+	mail := ""
+	if in.MailProxy {
+		// The browser speaks JMAP to the mail proxy at the webmail's own address.
+		mail = fmt.Sprintf("\t@bulwark_mail path /.well-known/jmap /jmap /jmap/*\n\thandle @bulwark_mail {\n\t\treverse_proxy 127.0.0.1:%d\n\t}\n", layout.PortMailProxy)
+	}
+	if in.Proxy == layout.ProxyCaddy {
+		fmt.Fprintf(&b, "%s {\n%s\timport %s\n}\n\n", in.Hostname, mail, upstreamPath)
+	}
+	fmt.Fprintf(&b, "http://:%d {\n\tbind 127.0.0.1 [::1]\n%s\timport %s\n}\n", layout.ProxyCheckPort, mail, upstreamPath)
 	return b.String()
 }
 

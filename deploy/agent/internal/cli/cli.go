@@ -53,6 +53,8 @@ const usage = `Usage: bulwark <command> [--json]
   update [X] [--force]            install the newest release now (or version X)
   rollback [--restore-data]       go back to the previous version
   restart                         start the webmail again without dropping requests
+  rollback --mail-proxy [--restore-data], restart --mail-proxy
+                                  the same for the mail proxy (IMAP servers)
   reboot                          reboot the machine now
   channel [stable|beta|off]       show or set the update channel
   window [HH:MM-HH:MM] [--timezone Z]
@@ -101,7 +103,7 @@ type opts struct {
 }
 
 // onOffFlags are on when given; =true and =false say it explicitly.
-var onOffFlags = map[string]bool{"--force": true, "--restore-data": true, "-f": true, "--follow": true}
+var onOffFlags = map[string]bool{"--force": true, "--restore-data": true, "-f": true, "--follow": true, "--mail-proxy": true}
 
 // parse splits flags from arguments. Flags with values: --version,
 // --run, --timezone, --root.
@@ -184,8 +186,8 @@ func Main(env Env, args []string) int {
 	p := layout.Paths{Root: o.root}
 	cmd, rest := o.args[0], o.args[1:]
 	known := map[string]map[string]bool{
-		"status": {}, "check": {}, "update": {"--version": true, "--force": true}, "rollback": {"--restore-data": true},
-		"restart": {}, "reboot": {}, "channel": {}, "window": {"--timezone": true}, "set": {}, "backup": {},
+		"status": {}, "check": {}, "update": {"--version": true, "--force": true}, "rollback": {"--restore-data": true, "--mail-proxy": true},
+		"restart": {"--mail-proxy": true}, "reboot": {}, "channel": {}, "window": {"--timezone": true}, "set": {}, "backup": {},
 		"logs": {"--run": true, "-f": true, "--follow": true}, "history": {}, "version": {}, "agent": {},
 		"selfcheck": {}, "guard": {}, "help": {},
 	}
@@ -347,7 +349,12 @@ func remote(env Env, o opts, p layout.Paths, cmd string, rest []string) int {
 			return fail(env, o, nil, usageError{"--force needs --version"})
 		}
 	case "rollback":
-		req.RestoreData = o.has("--restore-data")
+		req.RestoreData, req.MailProxy = o.has("--restore-data"), o.has("--mail-proxy")
+	case "restart":
+		if len(rest) > 0 {
+			return fail(env, o, nil, usageError{"usage: bulwark restart [--mail-proxy]"})
+		}
+		req.MailProxy = o.has("--mail-proxy")
 	case "channel":
 		if len(rest) > 1 {
 			return fail(env, o, nil, usageError{"usage: bulwark channel [stable|beta|off]"})
@@ -521,6 +528,7 @@ func statusText(s control.Status, now time.Time) string {
 	if s.Previous != nil {
 		fmt.Fprintf(&b, "Rollback goes to %s\n", s.Previous.Version)
 	}
+	b.WriteString(mailProxyText(s.MailProxy, loc))
 	switch a := s.Available; {
 	case a == nil:
 		b.WriteString("No update available\n")
@@ -572,6 +580,31 @@ func statusText(s control.Status, now time.Time) string {
 		b.WriteString("Test mode: /etc/bulwark/dev.json is present\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// mailProxyText are the status lines of the mail proxy, "" without one.
+func mailProxyText(m *control.MailProxy, loc *time.Location) string {
+	if m == nil {
+		return ""
+	}
+	if m.Version == "" {
+		return "Mail proxy: not installed yet, run `bulwark setup`\n"
+	}
+	health := "healthy"
+	if !m.Healthy {
+		health = "not answering (docker logs " + layout.ContainerMailProxy + ")"
+	}
+	s := fmt.Sprintf("Mail proxy %s since %s, %s\n", m.Version, when(m.Since, loc), health)
+	if m.Previous != "" {
+		s += fmt.Sprintf("Mail proxy rollback goes to %s (bulwark rollback --mail-proxy)\n", m.Previous)
+	}
+	if m.Available != "" {
+		s += fmt.Sprintf("Mail proxy %s available, installs in the window\n", m.Available)
+	}
+	if r := m.Last; r != nil && r.Result != control.ResultOK {
+		s += fmt.Sprintf("Last mail proxy run: %s\n", runLine(*r))
+	}
+	return s
 }
 
 // logs prints a run's log, optionally following it.

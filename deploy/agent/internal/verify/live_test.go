@@ -94,3 +94,31 @@ func TestLiveGHCR(t *testing.T) {
 		t.Fatalf("beta with the wrong commit accepted: %v", err)
 	}
 }
+
+// TestLiveMailProxy checks the mail proxy's newest release the way the agent
+// does: the version comes from the image, the signature has to name its tag.
+func TestLiveMailProxy(t *testing.T) {
+	if os.Getenv("BULWARK_LIVE_TESTS") != "1" {
+		t.Skip("set BULWARK_LIVE_TESTS=1 to check against ghcr.io")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	v := &Verifier{TUFCache: t.TempDir()}
+	const repo = "ghcr.io/bulwarkmail/legacy-proxy"
+	digest, err := v.ResolveDigest(ctx, repo+":1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, err := v.ImageVersion(ctx, repo, digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := Identity{Repository: "bulwarkmail/legacy-proxy", Workflow: ".github/workflows/docker.yml", Refs: StableRefs(version)}
+	if err := v.VerifyImage(ctx, repo, digest, id); err != nil {
+		t.Fatalf("%s must verify: %v", version, err)
+	}
+	id.Refs = StableRefs("1.999.0")
+	if err := v.VerifyImage(ctx, repo, digest, id); codes.Of(err) != codes.AttestationFailed {
+		t.Fatalf("%s verified as another version: %v", version, err)
+	}
+}

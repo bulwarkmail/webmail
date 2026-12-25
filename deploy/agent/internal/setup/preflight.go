@@ -224,7 +224,10 @@ func ReachProbe(ctx context.Context, host string, addrs []netip.Addr) bool {
 
 // CheckJMAP fetches <base>/.well-known/jmap and explains what went wrong:
 // DNS, a refused connection, a TLS problem, a timeout or an answer that is
-// not JMAP. 200 with a JMAP session and 401 count as reachable.
+// not JMAP. 200 with a JMAP session and 401 count as reachable, except a 401
+// with a page of HTML: that is the password prompt of a web server in front.
+// A Stalwart that says it is older than Bulwark supports is refused, as the
+// webmail refuses to sign in to it (lib/oauth/stalwart-floor.ts).
 func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
 	u := strings.TrimSuffix(base, "/") + "/.well-known/jmap"
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -242,7 +245,10 @@ func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
-		return nil
+		if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "html") {
+			return fmt.Errorf("a web server asks for a password before %s answers. Turn that prompt off for /.well-known/jmap and /jmap; the mail server checks the login itself", base)
+		}
+		return checkStalwartFloor(cctx, hc, base)
 	case http.StatusOK:
 		var s struct {
 			Capabilities map[string]json.RawMessage `json:"capabilities"`
@@ -250,9 +256,38 @@ func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
 		if json.Unmarshal(body, &s) != nil || s.Capabilities == nil {
 			return fmt.Errorf("%s answered, but not with a JMAP session (%s). Check that the URL is your mail server's JMAP address", u, describeBody(resp, body))
 		}
-		return nil
+		return checkStalwartFloor(cctx, hc, base)
 	}
 	return fmt.Errorf("%s answered HTTP %d instead of a JMAP session. Check that the URL is your mail server's JMAP address and that it serves /.well-known/jmap", u, resp.StatusCode)
+}
+
+// checkStalwartFloor reads Stalwart's own OAuth discovery document: 1.0.3
+// and later list Stalwart's scopes in it. Any other answer says nothing.
+func checkStalwartFloor(ctx context.Context, hc *http.Client, base string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base, "/")+"/.well-known/oauth-authorization-server", nil)
+	if err != nil {
+		return nil
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	var d struct {
+		Issuer        string   `json:"issuer"`
+		TokenEndpoint string   `json:"token_endpoint"`
+		Scopes        []string `json:"scopes_supported"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 256<<10)).Decode(&d) != nil ||
+		d.Issuer == "" || d.Scopes == nil || d.TokenEndpoint != strings.TrimRight(d.Issuer, "/")+"/auth/token" {
+		return nil
+	}
+	for _, s := range d.Scopes {
+		if s == "urn:stalwart:oauth:scope:full" {
+			return nil
+		}
+	}
+	return fmt.Errorf("the Stalwart at %s is older than 1.0.3, and nobody can sign in to it with Bulwark. Update Stalwart and run setup again", base)
 }
 
 func describeBody(resp *http.Response, body []byte) string {

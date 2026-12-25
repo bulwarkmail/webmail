@@ -47,6 +47,8 @@ export const LITE_REMOVED_PATHS = [
   "app/api",
   "app/(main)/admin",
   "app/(main)/setup",
+  // The IMAP server settings of those two.
+  "components/mail-proxy",
   "app/(sandbox)",
   "app/manifest.ts",
   "instrumentation.ts",

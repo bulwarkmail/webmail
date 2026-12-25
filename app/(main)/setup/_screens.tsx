@@ -12,12 +12,12 @@ export function Header() {
   return <h1 className="text-2xl font-semibold">{t('title')}</h1>;
 }
 
-/** The three steps as bars with their names; the current one is named in bold. */
-export function ProgressBar({ stepIndex }: { stepIndex: number }) {
+/** The steps as bars with their names; the current one is named in bold. */
+export function ProgressBar({ stepIndex, withSignIn = true }: { stepIndex: number; withSignIn?: boolean }) {
   const t = useTranslations('setup');
   return (
-    <ol className="mt-5 grid grid-cols-3 gap-1.5 text-xs">
-      {SETUP_STEPS.map((step, i) => (
+    <ol className={`mt-5 grid gap-1.5 text-xs ${withSignIn ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {SETUP_STEPS.map((step, i) => (withSignIn || step.id !== 'auth') && (
         <li key={step.id} className="min-w-0" aria-current={i === stepIndex ? 'step' : undefined}>
           <div className={'h-1 rounded-full ' + (i < stepIndex ? 'bg-primary' : i === stepIndex ? 'bg-primary/60' : 'bg-muted')} />
           <div className={'mt-1.5 truncate ' + (i === stepIndex ? 'font-medium text-foreground' : 'text-muted-foreground')}>
@@ -38,18 +38,18 @@ export function CompletedScreen({ adminSignedIn }: { adminSignedIn: boolean }) {
         {t('done.body', { appName: 'Bulwark Webmail' })}
       </p>
       <div className="mt-6 space-y-2">
+        <a
+          href={`${getPathPrefix()}/`}
+          className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
+        >
+          {t('done.webmail_login')}
+        </a>
         {/* The finish signed the admin in: the dashboard opens without the password. */}
         <a
           href={`${getPathPrefix()}${adminSignedIn ? '/admin' : '/admin/login'}`}
-          className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
-        >
-          {t(adminSignedIn ? 'done.open_admin' : 'done.admin_sign_in')}
-        </a>
-        <a
-          href={`${getPathPrefix()}/`}
           className="block w-full rounded-md border border-border text-center px-4 py-2.5 text-sm font-medium hover:bg-muted"
         >
-          {t('done.webmail_login')}
+          {t(adminSignedIn ? 'done.open_admin' : 'done.admin_sign_in')}
         </a>
       </div>
     </CenteredCard>
@@ -96,16 +96,16 @@ export function AlreadyConfiguredScreen() {
       </p>
       <div className="mt-6 space-y-2">
         <a
-          href={`${getPathPrefix()}/admin/login`}
+          href={`${getPathPrefix()}/`}
           className="block w-full rounded-md bg-primary text-primary-foreground text-center px-4 py-2.5 text-sm font-medium hover:bg-primary/90"
         >
-          {t('done.admin_sign_in')}
+          {t('done.webmail_login')}
         </a>
         <a
-          href={`${getPathPrefix()}/`}
+          href={`${getPathPrefix()}/admin/login`}
           className="block w-full rounded-md border border-border text-center px-4 py-2.5 text-sm font-medium hover:bg-muted"
         >
-          {t('done.webmail_login')}
+          {t('done.admin_sign_in')}
         </a>
       </div>
     </CenteredCard>

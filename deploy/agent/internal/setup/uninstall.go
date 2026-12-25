@@ -41,7 +41,20 @@ func (u UninstallPlan) Volumes() []string {
 			v = append(v, s)
 		}
 	}
+	if u.Install.MailProxy {
+		v = append(v, layout.MailProxyVolume)
+	}
 	return v
+}
+
+// Containers are the ones uninstall removes. A container with the mail proxy's
+// name belongs to someone else when this install has no mail proxy.
+func (u UninstallPlan) Containers() []string {
+	c := []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles}
+	if u.Install != nil && u.Install.MailProxy {
+		c = append(c, layout.ContainerMailProxy)
+	}
+	return c
 }
 
 // Binds are the host directories an adopted install keeps its data in;
@@ -147,14 +160,19 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 	o.ok("stopped the Bulwark agent")
 
-	for _, c := range []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles} {
+	for _, c := range plan.Containers() {
 		if out, err := s.Run(ctx, "docker", "container", "inspect", "--format", "{{.Name}}", c); err == nil && strings.TrimSpace(out) != "" {
 			if _, err := s.Run(ctx, "docker", "rm", "--force", c); err != nil {
 				return nil, fail("remove the webmail containers", err, "Run uninstall again.")
 			}
 		}
 	}
-	o.ok("removed the webmail containers")
+	if plan.Install != nil && plan.Install.MailProxy {
+		s.Run(ctx, "docker", "network", "rm", layout.MailProxyNetwork)
+		o.ok("removed the containers of the webmail and the mail proxy")
+	} else {
+		o.ok("removed the webmail containers")
+	}
 
 	// Caddy: the admin's own Caddyfile comes back; without one Caddy stops.
 	caddyfile := p.Caddyfile()

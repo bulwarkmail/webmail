@@ -84,6 +84,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'setup.finish': 'Setup finished',
   'config.update': 'Settings changed',
   'config.revert': 'Setting reset',
+  'mail_proxy.save': 'Mail server saved',
+  'mail_proxy.remove': 'Mail server removed',
   'policy.update': 'User policy changed',
   'policy.import': 'Policy file imported',
   'policy.export': 'Policy file exported',

@@ -10,6 +10,7 @@ import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { ConfigTextItem, ConfigToggleItem, ConfigSelectItem, ConfigNote } from '@/components/admin/config-items';
 import { JmapServersSection } from './_jmap-servers-section';
+import { MailProxySection } from './_mail-proxy-section';
 import { Term } from '@/components/ui/term';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -23,7 +24,7 @@ export function SettingsPage() {
   const nav = useAdminNavText();
   const t = useTranslations('admin.settings');
   const tOrg = useTranslations('admin.org');
-  const { config, setEdits, loading, saving, hasEdits, handleChange, currentValue, handleSave, handleRevert } = useConfigEditor({
+  const { config, setEdits, loading, saving, hasEdits, reload, handleChange, currentValue, handleSave, handleRevert } = useConfigEditor({
     savedText: t('saved'),
     revertedText: (key) => t('reverted', { key }),
   });
@@ -97,6 +98,8 @@ export function SettingsPage() {
             </ConfigNote>
           )}
         </SettingsSection>
+
+        <MailProxySection onServerChanged={() => void reload()} />
 
         <SettingsSection id="wopi" title={nav.section('settings', 'wopi')}>
           <ConfigTextItem label={t('wopi_client')} configKey="wopiClientUrl" value={currentValue('wopiClientUrl') as string} source={config.wopiClientUrl?.source} onChange={handleChange} onRevert={handleRevert} placeholder="https://office.example.com" />

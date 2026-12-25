@@ -79,6 +79,30 @@ type Journal struct {
 	KeepTarget bool `json:"keepTarget,omitempty"`
 }
 
+// MailProxy is what is known about the mail proxy, when the install has one.
+type MailProxy struct {
+	Current  *Image    `json:"current"`
+	Since    time.Time `json:"since,omitzero"`
+	Previous *Image    `json:"previous,omitempty"`
+	// BackupBefore is the proxy's data from before Current was installed.
+	BackupBefore string        `json:"backupBefore,omitempty"`
+	Skipped      []string      `json:"skipped,omitempty"`
+	Journal      *ProxyJournal `json:"journal,omitempty"`
+	Last         *control.Run  `json:"last,omitempty"`
+}
+
+// ProxyJournal is the mail proxy run in progress. For a Rollback, From is the
+// version to go back to and To the one that runs.
+type ProxyJournal struct {
+	RunID     string    `json:"runId"`
+	Step      string    `json:"step"`
+	StartedAt time.Time `json:"startedAt"`
+	From      *Image    `json:"from"`
+	To        Image     `json:"to"`
+	BackupID  string    `json:"backupId,omitempty"`
+	Rollback  bool      `json:"rollback,omitempty"`
+}
+
 // State is the whole file.
 type State struct {
 	Schema       int          `json:"schema"`
@@ -94,6 +118,7 @@ type State struct {
 	// reboot requests from control/in in the last hour.
 	Requests  []time.Time `json:"requests"`
 	LastCheck time.Time   `json:"lastCheck"`
+	MailProxy *MailProxy  `json:"mailProxy,omitempty"`
 }
 
 // Store guards the file.
