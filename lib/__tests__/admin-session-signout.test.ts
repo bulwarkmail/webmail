@@ -106,11 +106,11 @@ describe('the client address behind a proxy', () => {
     return getClientIP(new Request('http://localhost/', { headers: { 'x-forwarded-for': '192.0.2.1, 198.51.100.2, 203.0.113.3' } }));
   };
 
-  it.each(['two', '0', '-2', '2x', '1.5', ''])('counts one proxy when TRUSTED_PROXY_DEPTH is "%s"', async (depth) => {
+  it.each(['two', '0', '-2', '1.5', '# one', ''])('counts one proxy when TRUSTED_PROXY_DEPTH is "%s"', async (depth) => {
     expect(await addressAt(depth)).toBe('203.0.113.3');
   });
 
-  it('counts as many proxies as it says', async () => {
-    expect(await addressAt(' 2 ')).toBe('198.51.100.2');
+  it.each(['2', ' 2 ', '2 # CDN and nginx', '2x'])('counts two proxies when TRUSTED_PROXY_DEPTH is "%s"', async (depth) => {
+    expect(await addressAt(depth)).toBe('198.51.100.2');
   });
 });

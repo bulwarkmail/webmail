@@ -403,12 +403,16 @@ async function endAdminSession(
 
 let badProxyDepthLogged = false;
 
-/** TRUSTED_PROXY_DEPTH, or 1 when it is not a whole number above 0. */
+/**
+ * The whole number TRUSTED_PROXY_DEPTH starts with, or 1 when that is not
+ * above 0. What follows it doesn't count: `docker --env-file` passes a comment
+ * after the value on as part of it.
+ */
 function trustedProxyDepth(): number {
   const raw = process.env.TRUSTED_PROXY_DEPTH?.trim();
   if (!raw) return 1;
-  const depth = /^\d+$/.test(raw) ? Number(raw) : 0;
-  if (Number.isSafeInteger(depth) && depth > 0) return depth;
+  const depth = parseInt(raw, 10);
+  if (depth > 0) return depth;
   if (!badProxyDepthLogged) {
     badProxyDepthLogged = true;
     logger.warn('TRUSTED_PROXY_DEPTH is not a whole number above 0, so 1 is used. Set it to the number of reverse proxies in front of Bulwark.', { value: raw });
