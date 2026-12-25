@@ -868,7 +868,7 @@ func (r *run) writeEnv() error {
 		if adopted {
 			r.rec.LocalProxyDepth = ProxyDepth(layout.ProxyLocal, cur, true)
 		} else if modeChanged && r.prevInstall.Proxy == layout.ProxyLocal {
-			if n, err := strconv.Atoi(strings.TrimSpace(cur)); err == nil && n >= 1 {
+			if n := proxyCount(cur); n >= 1 {
 				r.rec.LocalProxyDepth = strconv.Itoa(n)
 			}
 		}

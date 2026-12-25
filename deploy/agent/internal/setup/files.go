@@ -137,13 +137,24 @@ func ProxyDepth(mode, current string, adopted bool) string {
 		return "1"
 	}
 	if adopted {
-		n, err := strconv.Atoi(strings.TrimSpace(current))
-		if err != nil || n < 1 {
-			n = 1
-		}
-		return strconv.Itoa(n + 1)
+		return strconv.Itoa(max(proxyCount(current), 1) + 1)
 	}
 	return "2"
+}
+
+// proxyCount is the whole number TRUSTED_PROXY_DEPTH starts with, or 0. The
+// webmail reads it that way: a comment after the value is part of it.
+func proxyCount(value string) int {
+	s := strings.TrimPrefix(strings.TrimSpace(value), "+")
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	n, err := strconv.Atoi(s[:end])
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // FormatEnvFile writes vars in Docker's env file format. Values with a
