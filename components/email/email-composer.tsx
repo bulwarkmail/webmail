@@ -2518,8 +2518,9 @@ export function EmailComposer({
         
         const fileId = generateUUID();
         // A copy for plugins to work on. WebKit keeps no files in a private
-        // window: the file then goes up as it is.
+        // window: the file then goes up as it is, but never past a plugin.
         const staged = await fileStorage.saveFile(fileId, file).then(() => true, (error: unknown) => {
+          if (emailHooks.onBeforeBlobUpload.size > 0) throw error;
           debug.warn('email', 'Could not keep a copy of the file for plugins:', error);
           return false;
         });
