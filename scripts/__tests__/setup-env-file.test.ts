@@ -28,7 +28,7 @@ function bash(): string {
 const HARNESS = String.raw`
 set -euo pipefail
 SETUP="$1"; shift
-FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe refuse_unsafe_node screen_deployment show_docker_run spinner run_step in_source_dir run_deployment"
+FUNCTIONS="env_value_problem env_format_line env_line prompt_value write_env_file load_existing_config update_docker_compose_port node_is_unsafe node_is_too_old refuse_unsafe_node screen_deployment show_docker_run spinner run_step in_source_dir run_deployment"
 eval "$(tr -d '\r' < "$SETUP" | awk -v names="$FUNCTIONS" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i] "() {"] = 1 }
   /^CFG_APP_NAME=/ { defaults = 1 }
@@ -369,7 +369,13 @@ describe('setup.sh Node.js check', SLOW, () => {
     expect(res.out).toContain('METHOD=docker LEFT=0\n');
   });
 
-  it.each(['v20.19.0', 'v22.21.1', 'v24.14.1', 'v26.15.1', 'v26.16.0'])('takes %s', (version) => {
+  it.each(['v18.20.4', 'v20.8.1'])('refuses %s, which is too old for the build', (version) => {
+    const res = run(['deployment', version, '0', '1']);
+    expect(res.out).toContain(`Node.js ${version} is too old`);
+    expect(res.out).toContain('METHOD=docker LEFT=0\n');
+  });
+
+  it.each(['v20.9.0', 'v20.19.0', 'v22.21.1', 'v24.14.1', 'v26.15.1', 'v26.16.0'])('takes %s', (version) => {
     const res = run(['deployment', version, '0', '1']);
     expect(res.out).not.toContain("can't run the webmail");
     expect(res.out).toContain('METHOD=node LEFT=1\n');
