@@ -390,6 +390,21 @@ async function endAdminSession(applies: (payload: AdminSessionPayload) => boolea
   return true;
 }
 
+let badProxyDepthLogged = false;
+
+/** TRUSTED_PROXY_DEPTH, or 1 when it is not a whole number above 0. */
+function trustedProxyDepth(): number {
+  const raw = process.env.TRUSTED_PROXY_DEPTH?.trim();
+  if (!raw) return 1;
+  const depth = /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (Number.isSafeInteger(depth) && depth > 0) return depth;
+  if (!badProxyDepthLogged) {
+    badProxyDepthLogged = true;
+    logger.warn('TRUSTED_PROXY_DEPTH is not a whole number above 0, so 1 is used. Set it to the number of reverse proxies in front of Bulwark.', { value: raw });
+  }
+  return 1;
+}
+
 /**
  * Get the client IP from the request headers.
  *
@@ -406,7 +421,7 @@ export function getClientIP(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded.split(',').map(s => s.trim()).filter(Boolean);
-    const depth = Math.max(1, parseInt(process.env.TRUSTED_PROXY_DEPTH || '1', 10));
+    const depth = trustedProxyDepth();
     // Take the entry at position (length - depth), clamped to 0
     const index = Math.max(0, parts.length - depth);
     return parts[index] || '0.0.0.0';

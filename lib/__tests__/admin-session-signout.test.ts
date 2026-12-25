@@ -98,3 +98,19 @@ describe('admin sign-out', () => {
     expect(await opens(reissued)).toBe(true);
   });
 });
+
+describe('the client address behind a proxy', () => {
+  const addressAt = async (depth: string) => {
+    vi.stubEnv('TRUSTED_PROXY_DEPTH', depth);
+    const { getClientIP } = await import('@/lib/admin/session');
+    return getClientIP(new Request('http://localhost/', { headers: { 'x-forwarded-for': '192.0.2.1, 198.51.100.2, 203.0.113.3' } }));
+  };
+
+  it.each(['two', '0', '-2', '2x', '1.5', ''])('counts one proxy when TRUSTED_PROXY_DEPTH is "%s"', async (depth) => {
+    expect(await addressAt(depth)).toBe('203.0.113.3');
+  });
+
+  it('counts as many proxies as it says', async () => {
+    expect(await addressAt(' 2 ')).toBe('198.51.100.2');
+  });
+});
