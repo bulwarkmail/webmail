@@ -162,14 +162,21 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const result = await client.getScheduledEmails(emailsPerPage, scheduledNextPosition, { batch: true });
         result.emails = await prepareScheduledRows(result.emails);
-        const merged = [...scheduledEmails, ...result.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
+        // With sends in their Undo time the counts go on from the ones shown:
+        // the server's still hold those an earlier page left out.
+        const { undoHolds, scheduledTotal, scheduledTotalByAccount } = get();
+        const counted = undoHolds.size > 0
+          ? { total: scheduledTotal, byAccount: scheduledTotalByAccount }
+          : { total: result.total, byAccount: result.totalByAccount ?? {} };
+        const listed = withoutUndoHolds(undoHolds, result.emails, counted.total, counted.byAccount, client.getAccountId());
+        const merged = [...scheduledEmails, ...listed.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
         const pendingUndoSend = get().pendingUndoSend;
         setHere({
           scheduledEmails: merged,
           scheduledEmailIds: new Set(merged.map(email => email.id)),
           scheduledSubmissionByEmailId: scheduledSubmissionMap(client, merged),
-          scheduledTotal: result.total,
-          scheduledTotalByAccount: result.totalByAccount ?? {},
+          scheduledTotal: listed.total,
+          scheduledTotalByAccount: listed.totalByAccount,
           scheduledHasMore: result.hasMore,
           scheduledNextPosition: result.nextPosition,
           isLoadingScheduled: false,

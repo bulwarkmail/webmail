@@ -546,6 +546,17 @@ describe('undo holds', () => {
 
     const count = () => useEmailStore.getState().scheduledTotal;
 
+    it('leaves it out of further pages and their counts, whichever page the server lists it on', async () => {
+      const pages = [[scheduled('undo-1', T0 + 6_000), scheduled('a', T0 + 1e6)], [scheduled('undo-2', T0 + 6_000), scheduled('b', T0 + 2e6)]];
+      vi.mocked(client.getScheduledEmails).mockImplementation(async (_limit, position) => ({ emails: pages[position ? 1 : 0], hasMore: !position, total: 4, totalByAccount: { acc: 4 }, nextPosition: position ? 4 : 2 }));
+      useEmailStore.setState({ undoHolds: new Map([['undo-1', T0 + 6_000], ['undo-2', T0 + 6_000]]) });
+      await useEmailStore.getState().fetchScheduledEmails(client);
+      await useEmailStore.getState().loadMoreScheduledEmails(client);
+      expect(useEmailStore.getState().scheduledEmails.map((e) => e.emailSubmissionId)).toEqual(['a', 'b']);
+      expect(count()).toBe(2);
+      expect(useEmailStore.getState().scheduledTotalByAccount).toEqual({ acc: 2 });
+    });
+
     it('leaves it out while it waits, and counts what is left once the server let it go', async () => {
       onServer.push(scheduled('undo-1', T0 + 6_000));
       useEmailStore.getState().noteUndoHold(client, 'undo-1', new Date(T0 + 6_000).toISOString());
