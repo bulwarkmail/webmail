@@ -47,7 +47,7 @@ export class OpaqueFiltersError extends Error {
   }
 }
 
-/** The script changed after the write that is being undone. */
+/** The script changed since it was read, or after the write that is being undone; nothing was written. */
 export class FiltersChangedError extends Error {
   constructor() {
     super('The filters script changed since');
@@ -210,9 +210,40 @@ ${section.text.trimEnd()}
   return out;
 }
 
+/** The filters script as it was read or written: null and '' when there is none. */
+export interface KnownScript {
+  id: string | null;
+  content: string;
+  /** The server's own vacation script was the active one, instead of the filters. */
+  vacationActive: boolean;
+}
+
+/**
+ * Whether the account's filters script on the server is still `known`, and
+ * the auto-reply still runs or not next to it: a save activates the filters,
+ * which switches off a vacation script they don't include. Line ends and what is blank at the end don't count, should a server store them
+ * its own way. Throws FiltersNotLoadedError when it cannot be read.
+ */
+export async function isScriptUnchanged(client: IJMAPClient, accountId: string, known: KnownScript): Promise<boolean> {
+  const plain = (content: string) => content.replace(/\r\n/g, '\n').trimEnd();
+  try {
+    const allScripts = await client.getSieveScripts(accountId, { fresh: true });
+    if (allScripts.some(s => s.isActive && isServerVacationScript(s.name)) !== known.vacationActive) return false;
+    const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
+    // Still there under its id, and no other script made the active one.
+    const active = scripts.find(s => s.isActive);
+    const script = active ?? scripts.find(s => s.id === known.id) ?? scripts[0];
+    if ((script?.id ?? null) !== known.id) return false;
+    return !script || plain(await client.getSieveScriptContent(script.blobId, accountId)) === plain(known.content);
+  } catch (cause) {
+    throw new FiltersNotLoadedError({ cause });
+  }
+}
+
 export async function readAccountFilters(client: IJMAPClient, accountId: string): Promise<AccountFilters> {
   const capabilities = client.getSieveCapabilities(accountId);
-  const allScripts = await client.getSieveScripts(accountId);
+  // Every caller may write by it, so not the list another read brought a moment ago.
+  const allScripts = await client.getSieveScripts(accountId, { fresh: true });
   // The server's vacation script ("vacation", on Stalwart 1.2 "managed",
   // RFC 9661 §4) can only be changed through VacationResponse/set.
   const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
@@ -277,14 +308,17 @@ export function renderFiltersScript(
  * Upload `content` as the account's filters script and make it the active
  * one: plugins transform it first, the existing script is updated (or a
  * "filters" script created), and the filter hooks hear about it.
+ * `beforeUpload` runs last before the upload and stops it by throwing.
  */
 export async function writeFiltersScript(
   client: IJMAPClient,
   accountId: string | null,
   content: string,
   scriptId: string | null,
+  beforeUpload?: () => Promise<void>,
 ): Promise<{ scriptId: string; content: string }> {
   const transformed = await applyScriptTransforms(content, accountId);
+  await beforeUpload?.();
   let id = scriptId;
   if (id) {
     await client.updateSieveScript(id, transformed, true, accountId || undefined);
@@ -367,7 +401,7 @@ export async function updateAccountFilters(
  */
 export async function restoreAccountFilters(client: IJMAPClient, change: FiltersChange): Promise<void> {
   const { accountId, scriptId, previous } = change;
-  const scripts = await client.getSieveScripts(accountId);
+  const scripts = await client.getSieveScripts(accountId, { fresh: true });
   const current = scripts.find(s => s.id === scriptId);
   if (!current) throw new FiltersChangedError();
   const content = await client.getSieveScriptContent(current.blobId, accountId);

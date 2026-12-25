@@ -999,14 +999,11 @@ describe('the auto-reply in a managed script', () => {
     it('asks the server again before a filters page loaded while the auto-reply was off writes the include for every sender', async () => {
       const server = await offAgain();
       await filterStore().fetchFilters(server.client, 'b');
-      const loadedWhileOff = useFilterStore.getState();
-      expect(loadedWhileOff.vacationAudienceIdle).toBe(true);
-
-      // Turned on from another tab: this page still holds what it loaded.
-      await vacation().updateVacationResponse(server.client, { isEnabled: true }, 'b');
-      expect(server.content('filters')).toContain(NARROWED);
-      useFilterStore.setState(loadedWhileOff, true);
       expect(filterStore().vacationAudienceIdle).toBe(true);
+
+      // Turned on by a client that leaves the filters script alone: this page still holds what it loaded.
+      await server.client.setVacationResponse({ isEnabled: true });
+      expect(server.content('filters')).toContain(FOR_EVERYONE);
       filterStore().addRule(rule('b'));
       await filterStore().saveFilters(server.client);
       expect(filterStore().error).toBeNull();

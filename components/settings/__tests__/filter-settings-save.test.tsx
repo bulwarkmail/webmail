@@ -67,9 +67,14 @@ let updateSieveScript: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   toastError.mockClear();
   toastSuccess.mockClear();
-  updateSieveScript = vi.fn(async () => {});
+  let stored = '';
+  updateSieveScript = vi.fn(async (_id: string, content: string) => { stored = content; });
   useSettingsStore.setState({ timeZone: 'Europe/Berlin', dateLocale: 'en-GB', timeFormat: '24h' });
-  useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary' } as never });
+  useAuthStore.setState({ client: {
+    updateSieveScript, getSieveAccountId: () => 'primary',
+    getSieveScripts: async () => [{ id: 'script-1', name: 'filters', blobId: 'b1', isActive: true }],
+    getSieveScriptContent: async () => stored,
+  } as never });
   useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
 });
 
@@ -355,6 +360,16 @@ describe('a change made while the filters are read again', () => {
     await waitFor(() => expect(stored()).toEqual(['Rule a', 'Bills', 'Rule c']));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(server.client.updateSieveScript).toHaveBeenCalledTimes(1);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('saves an edited rule next to one from another device the page has not heard of', async () => {
+    await openPage();
+    const save = rename('Rule b', 'Bills');
+    server.put('filters', script(a, b, c));
+    save();
+
+    await waitFor(() => expect(stored()).toEqual(['Rule a', 'Bills', 'Rule c']));
     expect(toastError).not.toHaveBeenCalled();
   });
 
