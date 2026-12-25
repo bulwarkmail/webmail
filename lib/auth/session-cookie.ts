@@ -6,6 +6,14 @@ export function sessionCookieName(slot: number): string {
   return slot === 0 ? SESSION_COOKIE : `${SESSION_COOKIE}_${slot}`;
 }
 
+/**
+ * Where a token sign-in puts the slot's remembered session until its own
+ * session is up (lib/oauth/provider-sign-in-cookies.ts).
+ */
+export function asideSessionCookieName(slot: number): string {
+  return slot === 0 ? 'jmap_aside' : `jmap_aside_${slot}`;
+}
+
 const STALWART_AUTH_CONTEXT_COOKIE = 'jmap_stalwart_ctx';
 
 /** The slot's sign-in context (lib/stalwart/auth-context.ts). */

@@ -116,13 +116,15 @@ async function settleSessionWrites(slots: ReadonlySet<number>): Promise<void> {
  * pasted token was just signed in with, so whatever the slot still has is an
  * earlier account's, and goes. `sessionKept`: persistSession keeps that
  * sign-in, and its cookie must stay whichever answer comes first.
+ * `tokenSignIn`: a sign-in whose tokens a route wrote to the slot is up now,
+ * and the remembered session of an earlier one goes.
  */
 export async function syncStalwartAuthContext(
   serverUrl: string,
   username: string,
   authHeader: string,
   slot: number,
-  { newSignIn = false, sessionKept = false }: { newSignIn?: boolean; sessionKept?: boolean } = {},
+  { newSignIn = false, sessionKept = false, tokenSignIn = false }: { newSignIn?: boolean; sessionKept?: boolean; tokenSignIn?: boolean } = {},
 ): Promise<void> {
   // The passthrough context lives on the server; Lite has none. A slot being
   // signed out must not get its context back.
@@ -131,7 +133,7 @@ export async function syncStalwartAuthContext(
     const response = await trackSessionWrite(slot, (signal) => apiFetch('/api/auth/stalwart-context', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ serverUrl, username, authHeader, slot, ...(newSignIn ? { newSignIn, ...(sessionKept ? { sessionKept } : {}) } : {}) }),
+      body: JSON.stringify({ serverUrl, username, authHeader, slot, ...(newSignIn ? { newSignIn, ...(sessionKept ? { sessionKept } : {}) } : {}), ...(tokenSignIn ? { tokenSignIn } : {}) }),
       signal,
     }));
 

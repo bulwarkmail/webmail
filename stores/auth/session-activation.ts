@@ -281,11 +281,11 @@ export async function activateSession(
     session.identities instanceof Promise
       ? session.identities.then((raw) => orderIdentities(raw, username))
       : session.identities,
-    // The routes that issue tokens cleared the slot themselves.
-    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, {
-      newSignIn: authMode !== 'oauth',
-      sessionKept: rememberMe || keepsUntickedSignInNow(),
-    }),
+    // The routes that issue tokens cleared the slot themselves, but for the
+    // remembered session of an earlier sign-in.
+    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, authMode === 'oauth'
+      ? { tokenSignIn: true }
+      : { newSignIn: true, sessionKept: rememberMe || keepsUntickedSignInNow() }),
   ]);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);

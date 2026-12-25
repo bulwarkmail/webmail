@@ -68,6 +68,7 @@ beforeAll(() => {
       if (cookies.refreshToken === 'refused') return json({ error: 'Invalid refresh token' }, 401);
       return cookies.refreshToken ? json({ access_token: 'at', expires_in: 3600 }) : json({ error: 'No refresh token' }, 401);
     }
+    if (url === '/api/auth/totp-token-exchange') return json({ access_token: 'at', expires_in: 3600, has_refresh_token: true });
     return json({ ok: true });
   }));
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
@@ -123,6 +124,17 @@ describe('signing in with the box unticked', () => {
     calls.length = 0;
     await useAuthStore.getState().updateBasicPassword('pw2');
     expect(contexts()).toEqual([expect.not.objectContaining({ newSignIn: true })]);
+  });
+
+  it('has the server drop the earlier remembered sign-in once one with a code is up, and not at a renewal', async () => {
+    const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', '123456', true)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ tokenSignIn: true })]);
+    expect(contexts()[0]).not.toHaveProperty('newSignIn');
+
+    calls.length = 0;
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBe('at');
+    expect(contexts()).toEqual([expect.not.objectContaining({ tokenSignIn: true })]);
   });
 
   it('keeps nothing with the setting off', async () => {

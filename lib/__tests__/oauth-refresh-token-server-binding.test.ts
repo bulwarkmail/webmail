@@ -479,6 +479,51 @@ describe('a sign-in on a slot that still holds the cookies of an earlier account
     expect(reload.status).toBe(issues && !name.startsWith('a pasted token') ? 200 : 401);
   });
 
+  const tokenSignIns = Object.keys(signIns).filter((name) => !name.startsWith('a pasted token'));
+  const restore = async (query: string) => {
+    const { PUT } = await import('@/app/api/auth/session/route');
+    return PUT(new NextRequest(`https://webmail.example/api/auth/session${query}`, { method: 'PUT', headers: SAME_ORIGIN }));
+  };
+
+  it.each(tokenSignIns)('%s that never came up leaves the remembered sign-in of the slot to be restored', async (name) => {
+    await leaveBehind(0);
+    const session = jar.get('jmap_session');
+    await signIns[name]();
+
+    // Until then no server helper finds the earlier account in the slot.
+    expect(jar.has('jmap_session')).toBe(false);
+    expect(jar.has('jmap_stalwart_ctx')).toBe(false);
+    // Nobody's account list names the slot: no account is taken from it.
+    expect((await restore('')).status).toBe(401);
+
+    const restored = await restore('?slot=0');
+    expect(restored.status).toBe(200);
+    expect(await restored.json()).toMatchObject({ username: 'earlier@earlier.example', password: 'earlier-pw' });
+    expect(jar.get('jmap_session')).toBe(session);
+    expect(jar.has('jmap_stalwart_ctx')).toBe(true);
+    expect([...jar.values()].filter((value) => value === session)).toHaveLength(1);
+  });
+
+  it.each(tokenSignIns)('%s that came up leaves nothing of the earlier remembered sign-in', async (name) => {
+    await leaveBehind(0);
+    const session = jar.get('jmap_session');
+    await signIns[name]();
+    await post(await import('@/app/api/auth/stalwart-context/route'), 'stalwart-context', { serverUrl: 'https://default.example', username: 'me@default.example', authHeader: 'Bearer AT-OWN', tokenSignIn: true });
+
+    expect([...jar.values()]).not.toContain(session);
+    expect((await restore('?slot=0')).status).toBe(401);
+    expect((await renew()).status).toBe(200);
+  });
+
+  it('a sign-out also drops the remembered sign-in an unfinished one set aside', async () => {
+    await leaveBehind(0);
+    const session = jar.get('jmap_session');
+    await signIns['a password and code']();
+    const { DELETE } = await import('@/app/api/auth/session/route');
+    await DELETE(new NextRequest('https://webmail.example/api/auth/session?slot=0', { method: 'DELETE', headers: SAME_ORIGIN }));
+    expect([...jar.values()]).not.toContain(session);
+  });
+
   it('a password that is remembered beside its context stays remembered', async () => {
     await signIns['a pasted token']();
     const session = jar.get('jmap_session');

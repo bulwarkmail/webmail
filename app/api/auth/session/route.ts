@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { encryptSession, decryptSession, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
-import { sessionCookieName } from '@/lib/auth/session-cookie';
+import { asideSessionCookieName, sessionCookieName } from '@/lib/auth/session-cookie';
 import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
-import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
+import { clearEarlierTokens, dropAsideSession, takeBackSession } from '@/lib/oauth/provider-sign-in-cookies';
 import { JmapAuthVerificationError, resolveJmapIdentity } from '@/lib/auth/verify-jmap-auth';
 import {
   clearStalwartAuthContextInStore,
@@ -176,9 +176,11 @@ async function signInsIn(cookieStore: Awaited<ReturnType<typeof cookies>>, slots
   for (const slot of slots) {
     const fromContext = await wopiSignInOf(cookieStore, slot);
     if (fromContext) signIns.push(fromContext);
-    const token = cookieStore.get(sessionCookieName(slot))?.value;
-    const remembered = token ? decryptSession(token) : null;
-    if (remembered) signIns.push({ username: remembered.username, signedInAt: remembered.signedInAt ?? await limitsEnforcedSince() });
+    for (const name of [sessionCookieName(slot), asideSessionCookieName(slot)]) {
+      const token = cookieStore.get(name)?.value;
+      const remembered = token ? decryptSession(token) : null;
+      if (remembered) signIns.push({ username: remembered.username, signedInAt: remembered.signedInAt ?? await limitsEnforcedSince() });
+    }
   }
   return signIns;
 }
@@ -283,7 +285,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const remembered = remember !== false;
     const token = encryptSession(normalizedServerUrl, username, accessToken ? { token: accessToken } : password, signedInAt, accountName, remembered, address);
     const cookieStore = await cookies();
-    clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
+    clearEarlierTokens(cookieStore, slot, request.nextUrl.basePath);
     cookieStore.set(cookieName, token, getSignInCookieOptions(remembered));
     setStalwartAuthContextInStore(cookieStore, slot, {
       serverUrl: normalizedServerUrl,
@@ -324,7 +326,11 @@ async function readRememberedSession(
   const slot = getSlot(request);
   const cookieName = sessionCookieName(slot);
   const cookieStore = await cookies();
-  const token = cookieStore.get(cookieName)?.value;
+  // A token sign-in to the slot that never came up set the session aside. It
+  // is the slot's again for a page whose account list names the slot; one
+  // that has no accounts and looks for a session to adopt doesn't get it.
+  const token = cookieStore.get(cookieName)?.value
+    ?? (request.nextUrl.searchParams.has('slot') ? takeBackSession(cookieStore, slot) : null);
 
   if (!token) {
     return { error: NextResponse.json({ error: 'No session' }, { status: 401 }) };
@@ -418,6 +424,7 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       // Delete all session cookies across every slot.
       for (let i = 0; i < MAX_ACCOUNT_SLOTS; i++) {
         cookieStore.delete(sessionCookieName(i));
+        dropAsideSession(cookieStore, i);
         clearStalwartAuthContextInStore(cookieStore, i);
       }
       await revokeImpersonationGrant(cookieStore);
@@ -428,6 +435,7 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
     } else {
       const slot = getSlot(request);
       cookieStore.delete(sessionCookieName(slot));
+      dropAsideSession(cookieStore, slot);
       clearStalwartAuthContextInStore(cookieStore, slot);
       if (slot === 0) {
         await revokeImpersonationGrant(cookieStore);
