@@ -38,10 +38,9 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
 /** What a name resolves to when it is looked up before a request, and what it resolves to for the request itself. */
 let answers = { check: '203.0.113.5', connect: '127.0.0.1' };
 let lookups = 0;
-vi.mock('node:dns/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:dns/promises')>();
-  const lookup = async () => [{ address: lookups++ === 0 ? answers.check : answers.connect, family: 4 }];
-  return { ...actual, lookup, default: { ...actual, lookup } };
+vi.mock('@/lib/security/host-lookup', () => {
+  const lookupHost = async () => [{ address: lookups++ === 0 ? answers.check : answers.connect, family: 4 }];
+  return { lookupHost };
 });
 
 /** The pinned fetch, recorded; `real` lets it run. */

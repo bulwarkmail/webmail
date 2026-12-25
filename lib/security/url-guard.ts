@@ -10,6 +10,7 @@ import {
   type RequestInit as UndiciRequestInit,
   type Response as UndiciResponse,
 } from 'undici';
+import { lookupHost } from './host-lookup';
 import { isPrivateAddress, parseV6Groups } from './ip-ranges';
 
 const BLOCKED_HOSTNAMES = new Set(['localhost']);
@@ -125,7 +126,7 @@ export async function isPublicHttpUrl(urlString: string): Promise<boolean> {
   if (isIP(hostname)) return true;
 
   try {
-    const records = await lookup(hostname, { all: true, verbatim: true });
+    const records = await lookupHost(hostname);
     if (records.length === 0) return false;
     return records.every((record) => !isBlockedIpAddress(record.address));
   } catch {
@@ -195,7 +196,11 @@ export function guardedLookup(
     return;
   }
 
-  lookup(normalized, { family: opts.family, hints: opts.hints, all: true, verbatim: true })
+  // A host with a private exception was named by the admin; the system looks it up.
+  const found = privateAllowed
+    ? lookup(normalized, { family: opts.family, hints: opts.hints, all: true, verbatim: true })
+    : lookupHost(normalized, opts);
+  found
     .then((records) => {
       if (records.length === 0) {
         const err: NodeJS.ErrnoException = new Error(`getaddrinfo ENOTFOUND ${hostname}`);

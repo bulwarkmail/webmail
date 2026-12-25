@@ -13,6 +13,7 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => {
   };
 });
 
+vi.mock('@/lib/security/host-lookup', () => ({ lookupHost: (...args: unknown[]) => lookup(...args) }));
 vi.mock('node:dns/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:dns/promises')>();
   return {
