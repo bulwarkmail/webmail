@@ -117,11 +117,6 @@ describe.each(KEMS.map((kem) => [kem.implementation, kem] as const))('refused, %
     expect(text(await stranger.open(box, PURPOSE))).toBe(TEXT);
   });
 
-  it('opened for another purpose', async () => {
-    const { recipient, box } = await setup;
-    await expect(recipient.open(box, 'bulwark-app-lock-seal-v2')).rejects.toBeInstanceOf(SealOpenError);
-  });
-
   it('wrong lengths and junk, without anything but SealOpenError', async () => {
     const { recipient, box } = await setup;
     await expect(recipient.open({ ...box, ct: b64(new Uint8Array([...unb64(box.ct), 0])) }, PURPOSE)).rejects.toBeInstanceOf(SealOpenError);

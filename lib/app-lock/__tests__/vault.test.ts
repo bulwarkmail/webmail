@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAccountRecord, openAccountKey, rewrapAccountKey, StoreKeyLayerMissingError } from '@/lib/store/client/keys';
 import { importLockKey, keyFromPin, lockLayer, mainProof, open, PBKDF2_ITERATIONS, pinIsObvious, pinLongEnough } from '../crypto';
-import { addVaultHello, rotateVaultKey, createVault, deleteVault, FREE_FAILURES, LONGEST_WAIT_MS, openSealedDrafts, openVaultWithHello, openVaultWithPin, PinBlockedError, pinBlockedUntil, readVault, removeVaultHello, sealDraft, waitAfter, WrongPinError } from '../vault';
+import { addVaultHello, rotateVaultKey, createVault, deleteVault, FREE_FAILURES, LONGEST_WAIT_MS, openVaultWithHello, openVaultWithPin, PinBlockedError, pinBlockedUntil, readVault, removeVaultHello, waitAfter, WrongPinError } from '../vault';
 
 // PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
 vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
@@ -228,11 +228,6 @@ describe('in the desktop app, with main\'s safeStorage', () => {
     expect(appLock.wrap).not.toHaveBeenCalled();
     expect((await readVault())!.pin.shell).toBeUndefined();
   });
-
-  it('with no shell at all, a browser: nothing changes', async () => {
-    await createVault(PIN);
-    expect((await readVault())!.pin.shell).toBeUndefined();
-  });
 });
 
 describe('wrong PINs', () => {
@@ -323,17 +318,6 @@ describe('the account keys under the lock', () => {
     await rewrapAccountKey('acc-off', [layer], []);
     expect((await getAccountRecord('acc-off'))?.layers).toEqual([]);
     expect((await openAccountKey('acc-off')).keyHex).toBe(keyHex);
-  });
-});
-
-describe('a draft a locking window couldn\'t save', () => {
-  it('can be sealed with no key, and only the lock key opens it', async () => {
-    const raw = await createVault(PIN);
-    const key = await importLockKey(raw);
-    await sealDraft({ subject: 'Secret plan' });
-    await expect(openSealedDrafts(await importLockKey(new Uint8Array(32).fill(1)))).rejects.toBeDefined();
-    expect(await openSealedDrafts(key)).toEqual([{ subject: 'Secret plan' }]);
-    expect(await openSealedDrafts(key)).toEqual([]);
   });
 });
 

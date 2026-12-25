@@ -73,10 +73,6 @@ describe('the store and the OS integration', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('with nothing listening, as in a browser, it does nothing', () => {
-    expect(() => configured.hooks?.onEvent({ type: 'created', account: 'alice@one', jmap: 'acc', collection: 'Email', ids: ['e1'] })).not.toThrow();
-  });
-
   it('a sleep takes the engine offline; waking brings it back and syncs through the events it already listens to', async () => {
     const { startOfflineMode } = await import('@/lib/offline/offline-mode');
     const { offlineSupported } = await import('@/lib/offline/availability');

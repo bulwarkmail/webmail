@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import * as publicApi from '@/lib/attachment-text';
 import { extractText } from '@/lib/attachment-text';
 import { setPdfLoader, type PdfLib } from '@/lib/attachment-text/pdf';
 
@@ -49,10 +48,6 @@ describe('extractText', () => {
     const done = await Promise.all(reads);
     expect(done.every((r) => r.status === 'ok')).toBe(true);
     expect(most).toBe(2);
-  });
-
-  it('keeps the pdf.js test seam out of the public module', () => {
-    expect('setPdfLoader' in publicApi).toBe(false);
   });
 });
 

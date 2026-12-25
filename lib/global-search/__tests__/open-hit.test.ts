@@ -23,10 +23,8 @@ function storeHook(state: object) {
 }
 
 const authState = { activeAccountId: 'login-a', getClientForAccount: () => undefined, switchAccount: vi.fn() };
-const fileState = { currentAccountId: 'login-a', initClient: vi.fn() };
 const tabState = { openTab: vi.fn(), openEmailTab: vi.fn() };
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: storeHook(authState) }));
-vi.mock('@/stores/file-store', () => ({ useFileStore: storeHook(fileState) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: storeHook(tabState) }));
 
 const { openHit } = await import('../open-hit');

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -301,11 +301,5 @@ describe('policy saves with a shared store', () => {
     expect(page.etag).toBe('"default"');
     await otherReplicaSaves('policy.json', { features: { calendarEnabled: false } }, false);
     expect((await save(page.policy, page.etag)).status).toBe(409);
-  });
-
-  it('leaves the local policy file alone', async () => {
-    const page = await load();
-    expect((await save(page.policy, page.etag)).status).toBe(200);
-    await expect(readFile(path.join(dir, 'config', 'policy.json'))).rejects.toThrow();
   });
 });

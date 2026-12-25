@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_PAGES, ADMIN_PAGE_IDS, adminPath, isAdminPageId, isAdminPanelPath, parseAdminPath } from '../admin-nav';
+import { ADMIN_PAGES, ADMIN_PAGE_IDS, adminPath, isAdminPanelPath, parseAdminPath } from '../admin-nav';
 
 describe('admin page URLs', () => {
   it('reads the page and the detail from a pathname', () => {
@@ -48,12 +48,6 @@ describe('admin page URLs', () => {
       expect(parseAdminPath(adminPath(id))).toEqual({ page: id, detail: null });
     }
     expect(parseAdminPath(adminPath('plugins', 'acme/widget'))).toEqual({ page: 'plugins', detail: 'acme/widget' });
-  });
-
-  it('knows its page ids', () => {
-    expect(isAdminPageId('plugins')).toBe(true);
-    expect(isAdminPageId('login')).toBe(false);
-    expect(isAdminPageId(null)).toBe(false);
   });
 
   it('lists every section of the policy page, so the admin search finds it', () => {

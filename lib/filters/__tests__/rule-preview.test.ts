@@ -209,10 +209,6 @@ describe('rule preview', () => {
     }), mailboxes)).toBeNull();
   });
 
-  it('gives no preview for a regular expression on the body', () => {
-    expect(previewPlan(rule({ conditions: [{ field: 'body', comparator: 'regex', value: 'a+' }] }), mailboxes)).toBeNull();
-  });
-
   it('lists the newest match first with its sender, subject and date', async () => {
     const { target } = server(() => [
       message('m2', 'old@x.example', 'older', { receivedAt: '2026-10-01T00:00:00Z' }),

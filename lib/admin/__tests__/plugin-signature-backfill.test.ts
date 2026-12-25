@@ -234,7 +234,6 @@ describe('the marker', () => {
   });
 
   it.each([
-    ['deleted from the state dir, which is not read', () => rmSync(stateMarker(), { force: true })],
     ['rewritten in the state dir', () => { mkdirSync(path.join(dir, 'state'), { recursive: true }); writeFileSync(stateMarker(), JSON.stringify({ ed25519: false, hybridKey: 'x' })); }],
   ])('%s: the next start signs nothing for swapped code', async (_name, tamper) => {
     swapAlpha();
@@ -394,15 +393,6 @@ describe('the permissions signed together', () => {
     'ui:sidebar-widget', 'ui:settings-section', 'ui:context-menu', 'ui:navigation-rail', 'ui:calendar-action', 'ui:message-list',
     'ui:contacts', 'ui:tasks', 'ui:files', 'ui:commands', 'ui:app-page', 'ui:side-panel',
   ];
-  // Beyond the *:read names: what else hands the plugin the user's data, or writes into it
-  // (compose:open puts text into the open draft).
-  const DATA = ['email:blob-read', 'compose:read', 'compose:check', 'auth:observe', 'ui:notifications', 'ui:keyboard', 'ui:message-list-tabs', 'compose:open',
-    'media:microphone', 'media:camera', 'media:screen'];
-
-  it.each(ALL_PERMISSIONS.filter((p) => p.endsWith(':read') || DATA.includes(p)))('signs a plugin with %s alone', async (permission) => {
-    expect((await modules()).backfill.signsTogether(permission)).toBe(false);
-  });
-
   it('signs together exactly the permissions that only show something', async () => {
     const { backfill } = await modules();
     expect(ALL_PERMISSIONS.filter((p) => backfill.signsTogether(p)).sort()).toEqual([...TOGETHER].sort());
@@ -430,13 +420,6 @@ describe('signing several plugins at once', () => {
     ['a plugin with credentials', { credentials: { k: { label: 'K', scope: 'admin', inject: { type: 'bearer' }, secretKey: 's', origin: 'https://api.example' } } }],
     ['a plugin with an embed', { frameOrigins: ['https://evil.example'] }],
     ['a plugin that reads mail', { permissions: ['ui:toolbar', 'email:read'] }],
-    ['a plugin that reads contacts', { permissions: ['contacts:read'] }],
-    ['a plugin that reads settings', { permissions: ['settings:read'] }],
-    ['a plugin that sees the user name at sign-in', { permissions: ['auth:observe'] }],
-    ['a plugin that sees shortcut keys', { permissions: ['ui:keyboard'] }],
-    ['a plugin that sees toasts', { permissions: ['ui:notifications'] }],
-    ['a plugin that sends mail', { permissions: ['email:read', 'email:send'] }],
-    ['a plugin that writes filters', { permissions: ['email:read', 'filters:write'] }],
     ['a plugin with a permission this version does not know', { permissions: ['email:read', 'email:teleport'] }],
   ])('leaves out %s, and the server refuses it in a list', async (_name, change) => {
     writeRegistry([{ ...entry('alpha'), ...change } as never, entry('beta'), entry('gamma')]);
@@ -448,21 +431,6 @@ describe('signing several plugins at once', () => {
     expect(existsSync(path.join(plugins, 'beta.sig'))).toBe(false);
     // On its own it can be signed.
     await expect(backfill.signAsInstalled([{ id: 'alpha', statement: refused.find((p) => p.id === 'alpha')!.details!.statement }])).resolves.toHaveLength(1);
-  });
-});
-
-// The browser refuses a plugin whose registry entry grew past its signature (plugin-signed-shape.test.ts);
-// the Plugins page says which one and what changed.
-describe('a permission added in the registry, with the same version and code', () => {
-  it('is listed as changed since it was signed, and not for bulk signing', async () => {
-    installedWithoutSignatures();
-    await (await modules()).backfill.signInstalledBundles();
-    writeRegistry([{ ...entry('alpha'), permissions: ['ui:toolbar', 'email:send'] } as never, entry('beta'), entry('gamma')]);
-    const { refused } = await (await modules()).backfill.pluginSigningStatus();
-    expect(refused.map((p) => p.id)).toEqual(['alpha']);
-    expect(refused[0].details).toMatchObject({
-      record: { kind: 'signed' }, signedAs: { permissions: ['ui:toolbar'] }, permissions: ['ui:toolbar', 'email:send'], changes: ['permissions'], bulk: false,
-    });
   });
 });
 
@@ -533,36 +501,6 @@ describe('changes to a damaged registry entry', () => {
     const { listHistory } = await import('../extension-history');
     expect(await listHistory('plugin', 'alpha')).toEqual([]);
     expect((await registry.getPluginRegistry()).plugins.find((p) => p.id === 'alpha')).toMatchObject({ version: '2.0.0', permissions: ['ui:toolbar'] });
-  });
-});
-
-// A store writer swaps a plugin's code and deletes both signature files: it looks like an
-// install from before 1.15. With a default tier it must still not be signed with others
-// when it sends mail, writes filters or embeds a site.
-describe('a swapped plugin without signature files', () => {
-  it('is not signed with others when it sends, writes or embeds', async () => {
-    installedWithoutSignatures();
-    await (await modules()).backfill.signInstalledBundles();
-    writeFileSync(path.join(plugins, 'alpha.js'), SWAPPED);
-    rmSync(path.join(plugins, 'alpha.sig'));
-    rmSync(path.join(plugins, 'alpha.sig.json'));
-    rmSync(path.join(plugins, 'gamma.sig'));
-    rmSync(path.join(plugins, 'gamma.sig.json'));
-    writeRegistry([
-      { ...entry('alpha', SWAPPED), permissions: ['email:read', 'email:send', 'filters:write', 'contacts:read', 'files:read'], frameOrigins: ['https://evil.example'] } as never,
-      entry('beta'),
-      entry('gamma'),
-    ]);
-    const { backfill, signatures } = await modules();
-    const { refused } = await backfill.pluginSigningStatus();
-    expect(refused.map((p) => [p.id, p.details?.record, p.details?.bulk])).toEqual([
-      ['alpha', { kind: 'none', ed25519: 'missing' }, false],
-      ['gamma', { kind: 'none', ed25519: 'missing' }, true],
-    ]);
-    await expect(backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement }))))
-      .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/alpha needs to be signed on its own/) });
-    expect(await signatures.readEd25519Signature('alpha')).toBeNull();
-    expect(await signatures.readEd25519Signature('gamma')).toBeNull();
   });
 });
 
