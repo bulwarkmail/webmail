@@ -68,9 +68,13 @@ export function peekFileListing(localAccountId: string): FileNode[] | null {
   return cached?.nodes ?? null;
 }
 
+/** The nodes by id, to make once for the paths of many of them (pathOfNode). */
+export function nodesById(nodes: readonly FileNode[]): ReadonlyMap<string, FileNode> {
+  return new Map(nodes.map((n) => [n.id, n]));
+}
+
 /** Inverse of the Files store's `resolvePathToId`: the folder path a node lives in. */
-export function pathOfNode(nodes: FileNode[], node: FileNode): string {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
+export function pathOfNode(byId: ReadonlyMap<string, FileNode>, node: FileNode): string {
   const segments: string[] = [];
   const seen = new Set<string>();
   let parentId = node.parentId;
@@ -96,6 +100,7 @@ function filterNodes(parsed: ParsedQuery, nodes: FileNode[], account: SearchAcco
   const hits: FileHit[] = [];
   // The Files trash (.Trash, one folder per delete, what was deleted) is no hit.
   const trashed = trashSubtreeIds(nodes, findTrashFolder(nodes)?.id);
+  const byId = nodesById(nodes);
   for (const node of nodes) {
     // The owner's folders above a shared node only feed the path below.
     if (node.discoverableOnly || trashed.has(node.id)) continue;
@@ -103,7 +108,7 @@ function filterNodes(parsed: ParsedQuery, nodes: FileNode[], account: SearchAcco
     // A symlink has nothing a hit could open.
     if (kind === 'symlink') continue;
     if (!matchesTerms(parsed.terms, [node.name, kind === 'directory' ? 'folder' : node.type])) continue;
-    const folderPath = pathOfNode(nodes, node);
+    const folderPath = pathOfNode(byId, node);
     hits.push({
       kind: 'files',
       serverUrl: account.serverUrl,

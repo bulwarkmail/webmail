@@ -64,7 +64,7 @@ const { mailProvider, emailMatchesFilters, mailFilterFor } = await import('../pr
 const { andFilters } = await import('@/lib/jmap/search-utils');
 const { contactsProvider } = await import('../providers/contacts');
 const { calendarProvider, calendarFilterFor } = await import('../providers/calendar');
-const { filesProvider, invalidateFileSearchCache, pathOfNode, rawFileNodeId } = await import('../providers/files');
+const { filesProvider, invalidateFileSearchCache, nodesById, pathOfNode, rawFileNodeId } = await import('../providers/files');
 
 function fakeClient(overrides: Record<string, unknown> = {}) {
   return makeClientDouble({
@@ -495,8 +495,8 @@ describe('files provider', () => {
   ];
 
   it('derives the folder path and the raw id', () => {
-    expect(pathOfNode(nodes as never, nodes[1] as never)).toBe('/Documents');
-    expect(pathOfNode(nodes as never, nodes[0] as never)).toBe('/');
+    expect(pathOfNode(nodesById(nodes as never), nodes[1] as never)).toBe('/Documents');
+    expect(pathOfNode(nodesById(nodes as never), nodes[0] as never)).toBe('/');
     expect(rawFileNodeId(nodes[2] as never)).toBe('s1');
     expect(rawFileNodeId(nodes[1] as never)).toBe('f1');
   });
