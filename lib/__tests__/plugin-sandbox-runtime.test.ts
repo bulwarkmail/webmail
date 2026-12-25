@@ -537,6 +537,17 @@ describe('eventSource in the sandbox', () => {
   }, 30_000);
 });
 
+describe('proxy.fetch in the sandbox', () => {
+  it('sends nothing with a signal that is already aborted', async () => {
+    await mountRuntime();
+    post(backgroundInit('cloud', 'module.exports = { activate: function (api) { globalThis.__pluginApi = api; } };', { permissions: ['http:proxy'] }));
+    await waitFor(() => expect(g.__pluginApi).toBeDefined(), { timeout: 20_000 });
+    const api = g.__pluginApi as { proxy: { fetch(credential: string, url: string, init: unknown): Promise<unknown> } };
+    await expect(api.proxy.fetch('cloud', 'https://cloud.example/x', { signal: AbortSignal.abort() })).rejects.toThrow('cancelled');
+    expect(requests('proxy.fetch')).toHaveLength(0);
+  }, 30_000);
+});
+
 // api.storage.onChange: every frame of a plugin, and its background, hears
 // when one of its keys changes (the host side is in plugin-host-api-calls.test.ts).
 describe('api.storage.onChange in the runtime', () => {
