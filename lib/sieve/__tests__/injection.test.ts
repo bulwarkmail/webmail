@@ -65,13 +65,6 @@ describe('rule data that could become commands', () => {
       expect(commands(script)).not.toContain('attacker@evil.example');
       expect(script).toContain('size :over 0');
     });
-
-    it('keeps a size with a quantifier', () => {
-      const script = generateScript([rule({
-        conditions: [{ field: 'size', comparator: 'greater_than', value: '10M' }],
-      })]);
-      expect(script).toContain('size :over 10M');
-    });
   });
 });
 

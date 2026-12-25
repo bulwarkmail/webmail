@@ -8,12 +8,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // #903: an address opens a map service only while third-party traffic is allowed;
 // #1972: the one the user chose.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-}));
-
 const calendar = { id: 'cal-1', name: 'Work', myRights: { mayWriteAll: true, mayWriteOwn: true } } as unknown as Calendar;
 
 function renderPopover() {

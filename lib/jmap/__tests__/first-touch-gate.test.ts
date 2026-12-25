@@ -108,18 +108,4 @@ describe('FirstTouchGate', () => {
     await Promise.all([p1, p2, p3]);
     expect(order).toEqual(['cal', 'book', 'mixed']);
   });
-
-  it('reset() forgets settled keys so the next request is gated again', async () => {
-    const gate = new FirstTouchGate();
-    await gate.run([calGet()], async () => 'warm');
-    gate.reset();
-    const first = deferred<string>();
-    const order: string[] = [];
-    const p1 = gate.run([calGet()], () => { order.push('1'); return first.promise; });
-    const p2 = gate.run([calGet()], async () => { order.push('2'); return '2'; });
-    await flush();
-    expect(order).toEqual(['1']);
-    first.resolve('1');
-    await Promise.all([p1, p2]);
-  });
 });

@@ -9,16 +9,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // third-party traffic is allowed, as on the event card; #1972: the one the
 // user chose.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({
-    dateTime: (d: Date | string) => String(d),
-    relativeTime: (d: Date | string) => String(d),
-    number: (n: number) => String(n),
-  }),
-}));
-
 const calendars = [
   { id: 'cal-1', name: 'Work', isDefault: true, myRights: { mayWriteAll: true, mayWriteOwn: true } },
 ] as unknown as Calendar[];

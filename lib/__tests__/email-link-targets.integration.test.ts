@@ -1,12 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import DOMPurify from 'dompurify';
 import {
-  EMAIL_IFRAME_SANITIZE_CONFIG,
+  sanitizeEmailBodyForIframe,
   sanitizePlainTextRenderedHtml,
 } from '../email-sanitization';
-import {
-  applyNewTabToAnchor,
-} from '../email-links';
 import {
   plainTextToSafeHtml,
   parseHtmlSafely,
@@ -20,19 +16,9 @@ import {
  * regress unnoticed.
  */
 
-/** Reproduce the EmailViewer iframe pipeline for an HTML body. */
+/** The EmailViewer iframe pipeline for an HTML body. */
 function renderIframeHtml(html: string): Document {
-  DOMPurify.addHook('afterSanitizeAttributes', applyNewTabToAnchor);
-  let clean: string;
-  try {
-    clean = DOMPurify.sanitize(html, EMAIL_IFRAME_SANITIZE_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
-  const doc = parseHtmlSafely(clean);
-  // Post-render walk, exactly as handleIframeLoad does on the live iframe doc.
-  doc.querySelectorAll('a, area').forEach(applyNewTabToAnchor);
-  return doc;
+  return parseHtmlSafely(sanitizeEmailBodyForIframe(html, false).html);
 }
 
 /** Reproduce the EmailViewer plaintext pipeline (rendered into the main DOM). */

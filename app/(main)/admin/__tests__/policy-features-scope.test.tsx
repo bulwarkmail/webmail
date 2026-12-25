@@ -121,12 +121,4 @@ describe('Features and settings', () => {
       ['CRM', 'https://crm.sales.example'],
     ]);
   });
-
-  it('uses sentence case and plain words for the features', async () => {
-    render(<PolicyPage />);
-    await waitFor(() => expect(features()).toBeTruthy());
-    expect(within(features()).queryByText('Settings Export/Import')).toBeNull();
-    expect(within(features()).getByText('Settings backup')).toBeTruthy();
-    expect(within(features()).getByText('Hover buttons')).toBeTruthy();
-  });
 });

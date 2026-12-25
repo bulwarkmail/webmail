@@ -1,12 +1,10 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { MvComposeInline, MvComposeWindow } from '../mv-compose-window';
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
-
-const toastError = vi.hoisted(() => vi.fn());
 
 // Shows where the composer asked for the formatting toolbar to go.
 vi.mock('@/components/email/rich-text-editor', () => ({
@@ -84,8 +82,6 @@ vi.mock('@/stores/email-store', () => {
   return { useEmailStore: hook };
 });
 
-const updateSetting = vi.fn();
-
 vi.mock('@/stores/settings-store', () => {
   const state = {
     timeFormat: '24h',
@@ -101,7 +97,7 @@ vi.mock('@/stores/settings-store', () => {
     requestReadReceiptDefault: false,
     addTrustedSender: () => {},
     trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
+    updateSetting: () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;
@@ -135,7 +131,7 @@ vi.mock('@/stores/template-store', () => {
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: toastError, success: () => {} },
+  toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
 vi.mock('@/lib/plugin-hooks', () => ({
@@ -207,11 +203,6 @@ const DATA = {
 const windowState = () => document.querySelector('[data-mv-compose-window]')!.getAttribute('data-state');
 
 describe('composer in the Mountain View compose window', () => {
-  beforeEach(() => {
-    toastError.mockClear();
-    updateSetting.mockClear();
-  });
-
   it('folds and opens the window from its own title bar', () => {
     render(<MvComposeWindow><EmailComposer initialData={DATA} /></MvComposeWindow>);
     const titleBar = document.querySelector('[data-mv-compose-titlebar]') as HTMLElement;

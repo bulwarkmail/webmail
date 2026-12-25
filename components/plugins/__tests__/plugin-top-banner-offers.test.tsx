@@ -108,13 +108,4 @@ describe('a top banner whose frame claims more than the host gives', () => {
     const { container } = await mountBanner();
     expect(container.querySelectorAll(`[data-plugin-iframe-slot="${ID}:app-top-banner"]`)).toHaveLength(1);
   });
-
-  // Control: an ordinary banner.
-  it('shows an ordinary banner at the limit with the name beside it', async () => {
-    mocks.slots = [{ name: 'app-top-banner', hasShouldShow: false, order: 0 }];
-    const { container } = await mountBanner();
-    const wrapper = container.querySelector<HTMLElement>(`[data-plugin-iframe-slot="${ID}:app-top-banner"]`)!;
-    expect(wrapper.style.maxHeight).toBe('120px');
-    expect(container.querySelector('[data-plugin-banner-source]')).not.toBeNull();
-  });
 });

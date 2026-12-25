@@ -322,14 +322,6 @@ describe('a plugin dropdown and the host\'s own dialogs', () => {
     // The toast container stacks at 99999 (components/ui/toast.tsx).
     expect(Number((pluginLists()[0] as HTMLElement).style.zIndex)).toBeLessThan(99999);
   });
-
-  it('draws no list for a frame that is hidden', async () => {
-    await mountBanner();
-    const frame = document.querySelector<HTMLIFrameElement>('[data-plugin-iframe-slot="helper:app-top-banner"] iframe')!;
-    frame.style.visibility = 'hidden';
-    askForList('app-top-banner');
-    expect(pluginLists()).toHaveLength(0);
-  });
 });
 
 describe('where the host draws a frame\'s list', () => {
@@ -372,15 +364,9 @@ describe('where the host draws a frame\'s list', () => {
     expect(placeFloatingDropdown({ left: 0, top: 0, bottom: 10, width: 100, height: 10 }, { left: 0, top: 0 }, { left: 0, top: 0, right: 0, bottom: 40 }, viewport)).toBeNull();
   });
 
-  it('stops the list above a row naming a plugin, and draws none when too little room is left', () => {
+  it('is not shortened by a row naming a plugin beside its column', () => {
     const frame = { left: 0, top: 0, right: 600, bottom: 40 };
     const anchor = { left: 0, top: 0, bottom: 30, width: 300, height: 30 };
-    // A banner's name chip 100 px under the anchor, in the list's column.
-    const shorter = placeFloatingDropdown(anchor, frame, frame, viewport, { avoid: [{ left: 200, top: 134, right: 320, bottom: 160 }] })!;
-    expect(shorter.top! + shorter.maxHeight).toBeLessThanOrEqual(134);
-    // Right under the anchor: no room.
-    expect(placeFloatingDropdown(anchor, frame, frame, viewport, { avoid: [{ left: 0, top: 40, right: 600, bottom: 80 }] })).toBeNull();
-    // Beside the list's column it doesn't count.
     expect(placeFloatingDropdown(anchor, frame, frame, viewport, { avoid: [{ left: 400, top: 40, right: 600, bottom: 80 }] })!.maxHeight).toBe(DROPDOWN_MAX_HEIGHT);
   });
 

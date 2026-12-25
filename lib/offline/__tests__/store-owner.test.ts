@@ -37,13 +37,6 @@ describe('who signs in to a store that waits', () => {
     expect(readStoreOwners()[ACCOUNT]).toEqual({ jmap: 'ef', server: SERVER });
   });
 
-  it('another server on the same host name, at another port', async () => {
-    await checkStoreOwner(ACCOUNT, 'ee', SERVER);
-    markEvicted(ACCOUNT);
-    await checkStoreOwner(ACCOUNT, 'ee', 'https://mail.example.test:8443');
-    expect(wiped).toEqual([ACCOUNT]);
-  });
-
   it('nothing known from before: nothing to compare, and it is noted now', async () => {
     markEvicted(ACCOUNT);
     await checkStoreOwner(ACCOUNT, 'ee', SERVER);

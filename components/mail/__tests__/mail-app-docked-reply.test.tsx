@@ -16,9 +16,7 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // message it answers, which stays on screen above it, as in Gmail and Outlook.
 // With Replies under the message off it takes the pane, as a new message does.
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
 const stub = vi.hoisted(() => ({
-  requestClose: null as null | ((afterClose?: () => void) => void),
   openInTab: null as null | (() => { handOver: (state: unknown) => Promise<boolean> } | null),
 }));
 
@@ -26,22 +24,18 @@ vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ onCompose }: { onCompose: () => void }) => <button onClick={onCompose}>stub compose</button>,
 }));
-// The composer hands its draft to the host as it unmounts, and offers the
-// host its close when the test says so.
+// The composer hands its draft to the host as it unmounts.
 vi.mock('@/components/email/email-composer', async () => {
   const { useEffect } = await import('react');
   return {
-    EmailComposer: ({ onSaveState, requestCloseRef, replyTo, openInTab }: {
+    EmailComposer: ({ onSaveState, replyTo, openInTab }: {
       openInTab?: never;
       onSaveState: (data: Record<string, unknown>) => void;
-      requestCloseRef?: { current: unknown };
       replyTo?: { quoteHeaderHtml?: string };
     }) => {
       stub.openInTab = openInTab ?? null;
       useEffect(() => {
-        if (requestCloseRef && stub.requestClose) requestCloseRef.current = stub.requestClose;
         return () => {
-          if (requestCloseRef) requestCloseRef.current = null;
           onSaveState({ subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' });
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,9 +44,7 @@ vi.mock('@/components/email/email-composer', async () => {
     },
   };
 });
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ onReply, onForward, replyComposerOpen }: { onReply: () => void; onForward: () => void; replyComposerOpen?: boolean }) => (
     <div data-testid="viewer" data-reply-open={replyComposerOpen ? 'yes' : 'no'}>
@@ -79,16 +71,12 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => device.current,
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-vi.mock('@/components/email/email-list', () => ({
-  EmailList: ({ onEmailSelect }: { onEmailSelect: (email: { id: string }) => void }) => (
-    <button onClick={() => void onEmailSelect({ id: 'other-mail' })}>stub other mail</button>
-  ),
-}));
+vi.mock('@/components/email/email-list', () => ({ EmailList: () => null }));
 
 
 const { MailApp } = await import('../mail-app');
@@ -102,8 +90,6 @@ const MESSAGE = {
 } as never;
 
 beforeEach(() => {
-  device.current = { isMobile: false, isTablet: false, isDesktop: true };
-  stub.requestClose = null;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });

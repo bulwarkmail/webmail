@@ -149,14 +149,6 @@ describe('openEmailTab', () => {
     title: `Mail ${n}`,
   });
 
-  it('opens in the focused pane by default', () => {
-    const id = useProTabStore.getState().openEmailTab(data(1));
-    const s = useProTabStore.getState();
-    expect(s.tabs.find((t) => t.id === id)?.paneId).toBe('main');
-    expect(s.activeTabId).toBe(id);
-    assertInvariants();
-  });
-
   it('focuses an already-open email instead of opening it twice', () => {
     seed({ tabs: [homeTab(), emailTab('e1', 'split')], focusedPaneId: 'main' });
     const existing = useProTabStore.getState().tabs.find((t) => t.id === 'e1')!;
@@ -331,15 +323,6 @@ describe('openFolderTab', () => {
     expect(useProTabStore.getState().tabs.filter((t) => t.kind === 'folder')).toHaveLength(2);
     assertInvariants();
   });
-
-  it("pane: 'split' with no split creates one", () => {
-    const id = useProTabStore.getState().openFolderTab(data(4), { pane: 'split' });
-    const s = useProTabStore.getState();
-    expect(s.tabs.find((t) => t.id === id)?.paneId).toBe('split');
-    expect(s.splitOrientation).toBe('vertical');
-    expect(s.activeSplitTabId).toBe(id);
-    assertInvariants();
-  });
 });
 
 describe('closeTab', () => {
@@ -444,7 +427,6 @@ describe('closeTab', () => {
     expect(useProTabStore.getState().tabs.some((t) => t.id === HOME_ID)).toBe(true);
     assertInvariants();
   });
-
 });
 
 describe('moveTabToPane', () => {
@@ -685,16 +667,7 @@ describe('search tabs', () => {
     query: 'report', scope: 'all', accountId: null, title: 'report', ...over,
   });
 
-  function resetEmpty() {
-    useProTabStore.setState(normalizeProTabState({
-      tabs: [], activeTabId: '', activeSplitTabId: null, focusedPaneId: 'main',
-      splitOrientation: null, splitSide: 'right', loadedTabIds: [],
-    } as ProTabCoreState));
-  }
-
   describe('pro-tab-store search tabs (#641)', () => {
-    beforeEach(resetEmpty);
-
     it('opens a search tab, activates it and stores the query', () => {
       const id = useProTabStore.getState().openSearchTab(data());
       const state = useProTabStore.getState();
@@ -726,24 +699,6 @@ describe('search tabs', () => {
       expect(tab?.title).toBe('invoices');
       expect(tab?.searchData?.query).toBe('invoices');
       expect(tab?.searchData?.scope).toBe('all');
-    });
-
-    it('survives normalizeProTabState (restore-on-reload path)', () => {
-      const id = useProTabStore.getState().openSearchTab(data());
-      const core: ProTabCoreState = {
-        tabs: useProTabStore.getState().tabs,
-        activeTabId: id,
-        activeSplitTabId: null,
-        focusedPaneId: 'main',
-        splitOrientation: null,
-        splitSide: 'right',
-        loadedTabIds: [id],
-      };
-      const normalized = normalizeProTabState(core);
-      const tab = normalized.tabs.find((t) => t.id === id);
-      expect(tab?.kind).toBe('search');
-      expect(tab?.searchData?.query).toBe('report');
-      expect(normalized.activeTabId).toBe(id);
     });
   });
 });

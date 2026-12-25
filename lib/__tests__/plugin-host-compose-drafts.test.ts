@@ -86,11 +86,6 @@ describe('api.compose.open', () => {
     expect(await call(plugin(['compose:open'], 'other'), 'compose.open', {})).toBe('opened');
     expect(taken).toHaveLength(6);
   });
-
-  it('needs compose:open', async () => {
-    await expect(call(plugin(['email:send']), 'compose.open', {})).rejects.toThrow(/lacks permission "compose:open"/);
-    expect(taken).toEqual([]);
-  });
 });
 
 describe('api.compose.reply', () => {

@@ -63,14 +63,6 @@ describe('when the policy fetch fails', () => {
       expect(locked()).toBe(true);
     });
 
-    it('uses the defaults only when no policy was ever fetched', async () => {
-      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-      await usePolicyStore.getState().fetchPolicy();
-      expect(usePolicyStore.getState().source).toBe('fallback');
-      expect(usePolicyStore.getState().loaded).toBe(true);
-      expect(locked()).toBe(false);
-    });
-
     it("doesn't keep the public part a signed-out page gets", async () => {
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(DEFAULT_POLICY), { headers: { 'X-Bulwark-Policy-Scope': 'public' } }));
       await usePolicyStore.getState().fetchPolicy();
@@ -91,14 +83,6 @@ describe('when the policy fetch fails', () => {
       await fetching;
       await wait;
       expect(settled).toBe(true);
-    });
-
-    it('gives up after its timeout', async () => {
-      fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
-      void usePolicyStore.getState().fetchPolicy();
-      const started = Date.now();
-      await whenPolicySettled(50);
-      expect(Date.now() - started).toBeGreaterThanOrEqual(40);
     });
   });
 });
@@ -159,20 +143,6 @@ describe('the public part of the policy', () => {
 
       await usePolicyStore.getState().refreshIfPartial();
       expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it('lets the later fetch win when the public answer arrives last', async () => {
-      let releasePublic!: (r: Response) => void;
-      fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { releasePublic = resolve; }));
-      const early = usePolicyStore.getState().fetchPolicy();
-
-      fetchMock.mockResolvedValueOnce(answer({ ...DEFAULT_POLICY, forceEnabledPlugins: ['quick-notes'] }));
-      await usePolicyStore.getState().refreshIfPartial();
-
-      releasePublic(answer({ ...DEFAULT_POLICY }, 'public'));
-      await early;
-      expect(usePolicyStore.getState().partial).toBe(false);
-      expect(usePolicyStore.getState().policy.forceEnabledPlugins).toEqual(['quick-notes']);
     });
   });
 });

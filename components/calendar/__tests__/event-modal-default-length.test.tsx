@@ -6,12 +6,6 @@ import type { Calendar } from '@/lib/jmap/types';
 
 // #1318: a new event lasts as long as Settings > Calendar says, not always an hour.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
-  useLocale: () => 'en',
-  useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-}));
-
 const RIGHTS = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
   mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,

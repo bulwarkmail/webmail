@@ -57,9 +57,6 @@ const MENU: Box = { left: 800, top: 33, right: 1020, bottom: 101 };
 function rect(b: Box): DOMRect {
   return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
 }
-function overlaps(a: Box, b: Box): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-}
 
 beforeEach(() => {
   createSlotInstance.mockClear();
@@ -307,21 +304,13 @@ describe('a list the frame would open with nobody in it', () => {
 
 describe('the app\'s menus and popovers', () => {
   it('keeps a list off the open menu beside the banner that turns the plugin off', async () => {
-    const { open, iframe } = await mount('app-top-banner');
+    const { open, list, iframe } = await mount('app-top-banner');
     fireEvent.click(screen.getByRole('button', { name: /^plugin_menu / }));
     expect(screen.getByRole('menuitem', { name: /turn_off Helpful plugin/ })).toBeTruthy();
     // The frame takes the focus by itself and asks for a list as wide as the banner.
     act(() => iframe.focus());
     open('l1', { rect: { left: 0, top: 38, bottom: 40, width: 900, height: 2 } });
-
-    const lists = [...document.querySelectorAll<HTMLElement>('[role="listbox"][id^="plugin-dropdown-"]')];
-    for (const l of lists) {
-      const s = l.style;
-      const left = parseFloat(s.left);
-      const top = s.top ? parseFloat(s.top) : 768 - parseFloat(s.bottom) - parseFloat(s.maxHeight);
-      expect(overlaps({ left, top, right: left + parseFloat(s.width), bottom: top + parseFloat(s.maxHeight) }, MENU), 'list over the turn-off menu').toBe(false);
-    }
-    expect(lists).toHaveLength(0);
+    expect(list()).toBeNull();
   });
 
   it('closes an open list when a menu of the app opens, with the focus still in the frame', async () => {

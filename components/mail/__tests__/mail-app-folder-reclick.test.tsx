@@ -21,11 +21,7 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onDelete }: { onDelete?: () => void }) => (
-    <button onClick={() => onDelete?.()}>stub delete</button>
-  ),
-}));
+vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => null }));
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ onMailboxSelect }: { onMailboxSelect?: (id: string) => void }) => (

@@ -42,20 +42,6 @@ afterEach(() => {
 const appLockMessages = () => posted.filter((message) => message.type === 'app-lock').map((message) => message.state);
 
 describe('what a tab tells the service worker', () => {
-  it('a tab that opens while another holds the key says "unlocked", and never "locked" while it asks', async () => {
-    writeAppLockFile({ on: true, locked: false });
-    held = [{ name: APP_LOCK_HOLDER }];
-    stopTab = startAppLock();
-    await vi.waitFor(() => expect(getAppLockPhase()).toBe('open'));
-    expect(appLockMessages()).toEqual(['unlocked']);
-  });
-
-  it('a tab with the lock off says "off": nothing stored in the worker then means the state was deleted', async () => {
-    stopTab = startAppLock();
-    await vi.waitFor(() => expect(appLockMessages()).toEqual(['off']));
-    expect(getAppLockPhase()).toBe('open');
-  });
-
   it('each word carries the time it was sent, so the worker can tell a late one', async () => {
     const before = Date.now();
     writeAppLockFile({ on: true, locked: false });

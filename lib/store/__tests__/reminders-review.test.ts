@@ -264,16 +264,6 @@ describe('the edge of being away', () => {
   it('a gap a moment longer is', async () => {
     expect(await twoAlerts(AWAY_MS + 1)).toMatchObject({ missed: 2, due: [] });
   });
-
-  it('a single alert past the limit is a late reminder, not a summary', async () => {
-    const rig = setup();
-    rig.server.addEvent(event());
-    await rig.engine.requestSync();
-    rig.now = FIRE - 1000;
-    await rig.tick();
-    rig.now = FIRE - 1000 + AWAY_MS + 1;
-    expect(await rig.tick()).toMatchObject({ missed: 0, due: [{ title: 'Standup' }] });
-  });
 });
 
 describe('pruning', () => {

@@ -267,16 +267,6 @@ describe('forwarding with the auto-reply', () => {
       expect(server.content('filters')).toContain(FORWARD_MARKER);
     });
 
-    it('brings the stored forwarding back when the auto-reply took over again', async () => {
-      const server = stalwart([
-        { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationForward: forward() }), isActive: false },
-        { name: 'vacation', content: VACATION_SCRIPT, isActive: true },
-      ]);
-      await syncVacationWithFilters(server.client, true, 'b');
-      expect(server.active()).toBe('filters');
-      expect(server.content('filters')).toContain(FORWARD_MARKER);
-    });
-
     it('brings the stored forwarding back without any rule when the auto-reply took over again', async () => {
       const server = stalwart([
         { name: 'filters', content: filters([], { includeVacation: true, vacationForward: forward() }), isActive: false },

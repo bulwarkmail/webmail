@@ -131,18 +131,6 @@ describe('the menu in a plugin dialog\'s header', () => {
     }
   });
 
-  it('stands above the menu of the dialog on top as well', async () => {
-    await openPluginDialog();
-    act(() => {
-      void awaitPrompt({ pluginId: 'helper', kind: 'prompt', title: 'Your session has expired', message: '', fields: [{ name: 'code', label: 'Code' }] });
-    });
-    await waitFor(() => expect(document.querySelectorAll('[data-plugin-dialog-layer]')).toHaveLength(2));
-    const item = openMenu();
-    for (const layer of document.querySelectorAll('[data-plugin-dialog-layer]')) {
-      expect(paintedZ(item)).toBeGreaterThan(paintedZ(layer));
-    }
-  });
-
   it('closes a list drawn for the dialog\'s frame and stands above the layer it was in', async () => {
     const layer = await openPluginDialog();
     const frame = layer.querySelector<HTMLIFrameElement>('iframe')!;

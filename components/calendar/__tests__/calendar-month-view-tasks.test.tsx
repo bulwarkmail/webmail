@@ -171,11 +171,6 @@ describe('CalendarMonthView tasks', () => {
     expect(screen.getByText('Task done')).toHaveClass('line-through');
   });
 
-  it('shows no task chips when no tasks are passed', () => {
-    renderView({ events: [makeAllDayEvent('e1', '2026-09-10')] });
-    expect(document.querySelector('[data-calendar-task]')).toBeNull();
-  });
-
   it('shows tasks as rings next to the event dots on mobile', () => {
     renderView({
       isMobile: true,

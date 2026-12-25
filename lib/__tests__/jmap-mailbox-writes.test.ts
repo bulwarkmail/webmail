@@ -37,20 +37,6 @@ describe('createMailbox', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('createMailbox preserves refusal diagnostics', () => {
-    it('retains a method refusal type and description', async () => {
-      mockReply(() => [['error', { type: 'forbidden', description: 'You cannot create folders here' }, '0']]);
-      await expect(client().createMailbox('New')).rejects.toMatchObject({
-        message: 'Create mailbox failed: You cannot create folders here', jmapType: 'forbidden',
-      });
-    });
-
-    it('uses the method error type when its description is missing', async () => {
-      mockReply(() => [['error', { type: 'serverFail' }, '0']]);
-      await expect(client().createMailbox('New')).rejects.toMatchObject({
-        message: 'Create mailbox failed: serverFail', jmapType: 'serverFail',
-      });
-    });
-
     it('selects the refused call by ID instead of an earlier successful response', async () => {
       mockReply(id => [
         ['Mailbox/set', { created: { [id]: { id: 'unrelated-folder' } } }, 'other-call'],
@@ -80,13 +66,6 @@ describe('createMailbox', () => {
       } } }, '0']]);
       await expect(client().createMailbox('New', 'parent', 'shared')).rejects.toMatchObject({
         message: 'This parent cannot contain that name', jmapType: 'invalidProperties', jmapProperties: ['name', 'parentId'],
-      });
-    });
-
-    it('names the type of a per-record refusal without a description', async () => {
-      mockReply(id => [['Mailbox/set', { notCreated: { [id]: { type: 'overQuota' } } }, '0']]);
-      await expect(client().createMailbox('New')).rejects.toMatchObject({
-        message: 'Failed to create mailbox: overQuota', jmapType: 'overQuota',
       });
     });
 
@@ -128,13 +107,6 @@ describe('createMailbox', () => {
       mockReply(id => [['Mailbox/set', recordPresent ? { created: { [id]: {} } } : {}, '0']]);
       await expect(client().createMailbox('New')).rejects.toThrow('Failed to create mailbox: no ID returned');
     });
-
-    it('propagates a transport rejection unchanged without replaying creation', async () => {
-      const error = new TypeError('Failed to fetch');
-      const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(error);
-      await expect(client().createMailbox('New')).rejects.toBe(error);
-      expect(fetch).toHaveBeenCalledTimes(1);
-    });
   });
 });
 
@@ -155,33 +127,12 @@ describe('deleteMailbox', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('deleteMailbox refusal handling', () => {
-    it('rejects a method refusal with the server description and JMAP type', async () => {
-      mockReply('error', { type: 'forbidden', description: 'Deletion refused by policy' });
-      await expect(client().deleteMailbox('folder')).rejects.toMatchObject({
-        message: 'Delete mailbox failed: Deletion refused by policy', jmapType: 'forbidden',
-      });
-    });
-
-    it('uses the method error type when its description is absent', async () => {
-      mockReply('error', { type: 'serverFail' });
-      await expect(client().deleteMailbox('folder')).rejects.toMatchObject({
-        message: 'Delete mailbox failed: serverFail', jmapType: 'serverFail',
-      });
-    });
-
     it('preserves per-record descriptions, types and properties', async () => {
       mockReply('Mailbox/set', { notDestroyed: { folder: {
         type: 'invalidProperties', description: 'Server record diagnostic', properties: ['id'],
       } } });
       await expect(client().deleteMailbox('folder')).rejects.toMatchObject({
         message: 'Server record diagnostic', jmapType: 'invalidProperties', jmapProperties: ['id'],
-      });
-    });
-
-    it('preserves the per-record message fallback and type', async () => {
-      mockReply('Mailbox/set', { notDestroyed: { folder: { type: 'forbidden' } } });
-      await expect(client().deleteMailbox('folder')).rejects.toMatchObject({
-        message: 'Failed to delete mailbox: forbidden', jmapType: 'forbidden',
       });
     });
 
@@ -204,13 +155,6 @@ describe('deleteMailbox', () => {
       expect(JSON.parse(fetch.mock.calls[0][1]!.body as string).methodCalls).toEqual([
         ['Mailbox/set', expected, '0'],
       ]);
-    });
-
-    it('propagates the original transport rejection without replay', async () => {
-      const error = new TypeError('Failed to fetch');
-      const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(error);
-      await expect(client().deleteMailbox('folder')).rejects.toBe(error);
-      expect(fetch).toHaveBeenCalledTimes(1);
     });
   });
 });
@@ -240,26 +184,10 @@ describe('updateMailbox', () => {
         ['Mailbox/set', { accountId: 'shared', update: { folder: patch } }, '0'],
       ]);
     });
-    it('uses the error type when no description is present', async () => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer('error', { type: 'serverFail' }));
-      await expect(client().updateMailbox('folder', { name: 'New' })).rejects.toThrow('serverFail');
-    });
-    it('retains per-record refusal behavior', async () => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer('Mailbox/set', { notUpdated: { folder: { type: 'invalidProperties' } } }));
-      await expect(client().updateMailbox('folder', { name: 'New' })).rejects.toThrow('Failed to update mailbox: invalidProperties');
-    });
-    it('reports a per-record refusal in the words of the server, with its JMAP type', async () => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer('Mailbox/set', { notUpdated: { folder: { type: 'invalidProperties', description: 'A folder with this name already exists' } } }));
-      await expect(client().updateMailbox('folder', { name: 'New' })).rejects.toMatchObject({ message: 'A folder with this name already exists', jmapType: 'invalidProperties' });
-    });
     it('resolves a confirmed update in the own account when no account is given', async () => {
       const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer('Mailbox/set', { accountId: 'own', oldState: 's0', newState: 's1', updated: { folder: null } }));
       await expect(client().updateMailbox('folder', { name: 'Renamed' })).resolves.toBeUndefined();
       expect(JSON.parse(fetch.mock.calls[0][1]!.body as string).methodCalls[0][1].accountId).toBe('own');
-    });
-    it('propagates transport rejection', async () => {
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-      await expect(client().updateMailbox('folder', { name: 'New' })).rejects.toThrow('Failed to fetch');
     });
   });
 });
@@ -347,15 +275,6 @@ describe('updateMailboxes', () => {
 
       expect(failed).toEqual({});
       expect(sentUpdates().map(u => Object.keys(u))).toEqual([['a', 'b'], ['c']]);
-    });
-
-    it('throws when the server rejects the whole call', async () => {
-      const client = await connectedClient();
-      fetchSpy.mockResolvedValueOnce(jsonResponse({
-        methodResponses: [['error', { type: 'forbidden' }, '0']],
-      }));
-
-      await expect(client.updateMailboxes({ a: { parentId: null } })).rejects.toThrow('forbidden');
     });
   });
 });

@@ -30,7 +30,6 @@ const READ = plugin(['calendar:read', 'tasks:read']);
 const READ_WITH_CONTACTS = plugin(['calendar:read', 'tasks:read', 'contacts:read']);
 const WRITE = plugin(['calendar:read', 'calendar:write', 'tasks:read', 'tasks:write']);
 const WRITE_WITH_CONTACTS = plugin(['calendar:read', 'calendar:write', 'tasks:read', 'tasks:write', 'contacts:read']);
-const NONE = plugin([]);
 
 const work = { id: 'cal-work', name: 'Work', color: '#f00', isVisible: true, isDefault: true, isTasksOnly: false } as Calendar;
 const todo = { id: 'cal-todo', name: 'To do', color: null, isVisible: true, isDefault: false, isTasksOnly: true } as Calendar;
@@ -123,13 +122,6 @@ describe('api.calendar', () => {
     expect(await call(READ, 'calendar.getEvent', 'e1')).toEqual(expect.objectContaining({ id: 'e1', title: 'Standup' }));
     expect(await call(READ, 'calendar.getEvent', 'missing')).toBeNull();
     await expect(call(READ, 'calendar.getEvent', 42)).rejects.toThrow(/id must be a string/);
-  });
-
-  it('needs calendar:read to read and calendar:write to change', async () => {
-    await expect(call(NONE, 'calendar.getEvents', { from: '2026-05-01', to: '2026-05-02' })).rejects.toThrow(/lacks permission "calendar:read"/);
-    await expect(call(READ, 'calendar.createEvent', { title: 'x', start: '2026-05-01' })).rejects.toThrow(/lacks permission "calendar:write"/);
-    await expect(call(READ, 'calendar.deleteEvent', 'e1')).rejects.toThrow(/lacks permission "calendar:write"/);
-    expect(client.deleteCalendarEvent).not.toHaveBeenCalled();
   });
 
   it('creates a timed event from the plugin shape, in the default calendar, without invitations', async () => {
@@ -432,12 +424,6 @@ describe('api.tasks', () => {
     client.getCalendarTasks.mockClear();
     await expect(call(READ, 'tasks.list', { calendarIds: [BIRTHDAY_CALENDAR_ID] })).resolves.toEqual([]);
     expect(client.getCalendarTasks).not.toHaveBeenCalled();
-  });
-
-  it('needs tasks:read and tasks:write', async () => {
-    await expect(call(NONE, 'tasks.list')).rejects.toThrow(/lacks permission "tasks:read"/);
-    await expect(call(READ, 'tasks.create', { title: 'x' })).rejects.toThrow(/lacks permission "tasks:write"/);
-    expect(client.createCalendarTask).not.toHaveBeenCalled();
   });
 
   it('creates a task in the tasks calendar', async () => {

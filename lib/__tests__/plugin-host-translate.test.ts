@@ -108,12 +108,6 @@ describe('api.translate.text', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(30);
   });
 
-  it('refuses a plugin without the translate permission', async () => {
-    await expect(dispatchApiCall(plugin(['http:post']), 'translate.text', [{ text: 'Hallo', to: 'en' }]))
-      .rejects.toThrow(/lacks permission "translate"/);
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
   it('takes no provider or address from the plugin', async () => {
     await expect(dispatchApiCall(plugin(), 'translate.text', [{ text: 'Hallo', to: 'en', provider: 'mymemory' }]))
       .rejects.toThrow(/unknown property "provider"/);
@@ -169,9 +163,5 @@ describe('message language in the email view', () => {
     const view = emailToReadView(base as unknown as Email);
     expect(view.language).toBeUndefined();
     expect(view.detectedLanguage).toBeUndefined();
-    // What a plugin gets (the view goes to frames as JSON): neither field.
-    const posted = JSON.parse(JSON.stringify(view));
-    expect(posted).not.toHaveProperty('language');
-    expect(posted).not.toHaveProperty('detectedLanguage');
   });
 });

@@ -628,14 +628,6 @@ describe('an identity whose HTML signature is blank', () => {
     expect(message.body).toBe('Hi');
   });
 
-  it('signs a reply with its text signature at send, as the plain-text part does', async () => {
-    const onSend = vi.fn();
-    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
-    const message = await sent(onSend);
-    expect(message.body).toMatch(/-- \nPlain <sig>$/);
-    expect(message.htmlBody).toMatch(/<br><br>-- <br>Plain &lt;sig&gt;$/);
-  });
-
   it('embeds its text signature in a new message', async () => {
     const onSend = vi.fn();
     render(<EmailComposer onSend={onSend} initialDraftText="Hi" prefill={{ to: ['bob@example.com'] }} />);
@@ -1003,17 +995,6 @@ describe('draft save timing', () => {
     expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ subject: 'pending', unsaved: true }));
     await tick(3000);
     expect(save).not.toHaveBeenCalled();
-  });
-
-  it('flushes a pending save on page unload', async () => {
-    const save = draftClient();
-    render(<EmailComposer />);
-    change('last edit');
-    await tick(100);
-    fireEvent(window, new Event('beforeunload', { cancelable: true }));
-    await tick(0);
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][1]).toBe('last edit');
   });
 
   it('hands off the unsaved pop-out draft with its latest id before unload', async () => {

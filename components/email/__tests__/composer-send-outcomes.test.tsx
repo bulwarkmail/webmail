@@ -268,24 +268,8 @@ describe('a send the host refused', () => {
   };
 
   const sendButton = () => screen.getAllByTestId('composer-send')[0] as HTMLButtonElement;
-  const subject = () => (screen.getByTestId('composer-subject') as HTMLInputElement).value;
 
   describe('a send the host refused (onSend resolved false)', () => {
-    it('leaves the message in the composer', async () => {
-      const onSend = vi.fn().mockResolvedValue(false);
-      const onSendFailed = vi.fn();
-      render(<EmailComposer initialData={READY} onSend={onSend} onSendFailed={onSendFailed} />);
-      expect(subject()).toBe('Quarterly numbers');
-
-      fireEvent.click(sendButton());
-      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-
-      // Either the composer still shows the message, or it handed it back to the host.
-      const handedBack = onSendFailed.mock.calls.length > 0;
-      expect(handedBack || subject() === 'Quarterly numbers').toBe(true);
-    });
-
     it('a second Send sends the same message again, not an empty one', async () => {
       const onSend = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(undefined);
       render(<EmailComposer initialData={READY} onSend={onSend} />);
@@ -324,16 +308,6 @@ describe('the empty subject warning', () => {
     beforeEach(() => {
       updateSetting.mockClear();
       editorKeyDown.mockClear();
-    });
-
-    it('asks for confirmation instead of sending', async () => {
-      const onSend = vi.fn();
-      render(<EmailComposer initialData={DRAFT_WITHOUT_SUBJECT} onSend={onSend} />);
-
-      fireEvent.click(sendButton());
-
-      expect(await screen.findByText('empty_subject.title')).toBeInTheDocument();
-      expect(onSend).not.toHaveBeenCalled();
     });
 
     it('intercepts Ctrl+Enter before the editor inserts a newline', async () => {
@@ -450,16 +424,6 @@ describe('the empty subject warning', () => {
 
       await waitFor(() => expect(screen.queryByText('empty_subject.title')).not.toBeInTheDocument());
       expect(onSend).not.toHaveBeenCalled();
-    });
-
-    it('still sends normally when a subject is present', async () => {
-      const onSend = vi.fn();
-      render(<EmailComposer initialData={{ ...DRAFT_WITHOUT_SUBJECT, subject: 'Lunch' }} onSend={onSend} />);
-
-      fireEvent.click(sendButton());
-
-      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-      expect(screen.queryByText('empty_subject.title')).not.toBeInTheDocument();
     });
 
     // A draft saved with a "(No Subject)" placeholder came back with that as

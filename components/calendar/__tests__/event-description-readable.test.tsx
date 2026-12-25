@@ -7,12 +7,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // #1777: a long description can be read in full in the popover, and the
 // editor's description field is taller and can be made taller still.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-}));
-
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
   mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,

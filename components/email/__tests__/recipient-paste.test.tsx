@@ -260,16 +260,6 @@ describe('RecipientChipInput paste', () => {
     expect(label.closest('[draggable]')?.textContent).toBe('Maximilian Alexander von Hohenberg (max.hohenberg@example.org)');
   });
 
-  it('keeps a `Name <email>` pair as a single named chip', () => {
-    render(<EmailComposer initialData={EMPTY_DATA} />);
-    const input = toInput();
-    paste(input, 'John Doe <j@x.com>, jane@y.com');
-
-    expect(screen.getByTitle('John Doe <j@x.com>')).toBeInTheDocument();
-    expect(screen.getByText('jane@y.com')).toBeInTheDocument();
-    expect(input.value).toBe('');
-  });
-
   it('dedupes case-insensitively within the paste and against existing chips', () => {
     render(<EmailComposer initialData={EMPTY_DATA} />);
     const input = toInput(); // DOM node persists across pastes (placeholder just clears)

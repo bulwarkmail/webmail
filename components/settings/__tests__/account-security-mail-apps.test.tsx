@@ -9,8 +9,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 // settings-12: "Email client setup" showed only a "JMAP username", which no
 // Thunderbird or Outlook asks for. The section now lists the IMAP, SMTP,
 // CalDAV and CardDAV settings the server's autoconfig names, with Copy
-// buttons; the rarely needed app password fields wait behind "More options";
-// the two-step switch carries no "Disabled" word beside it.
+// buttons; the rarely needed app password fields wait behind "More options".
 
 vi.mock('next-intl', () => {
   const t = Object.assign(
@@ -160,13 +159,5 @@ describe('Use your mail in other apps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'app_passwords.create' }));
     await waitFor(() => expect(createAppPassword).toHaveBeenCalledTimes(1));
     expect(createAppPassword.mock.calls[0][0].expiresAt).toBe('2026-12-31T04:59:59.000Z');
-  });
-
-  it('shows no "Disabled" word next to the two-step switch', async () => {
-    fetchMock.mockResolvedValue(new Response('', { status: 404 }));
-    signIn();
-    render(<AccountSecuritySettings />);
-    await waitFor(() => expect(screen.getByTestId('mail-apps-not-found')).toBeInTheDocument());
-    expect(screen.queryByText('totp.inactive')).toBeNull();
   });
 });

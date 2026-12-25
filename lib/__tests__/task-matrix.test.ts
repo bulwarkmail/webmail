@@ -15,7 +15,6 @@ const range = {
 interface TestStore extends TaskStoreOperations {
   patches: Record<string, unknown>[];
   created: Partial<CalendarTask>[];
-  deleted: string[];
 }
 
 /**
@@ -29,7 +28,6 @@ function createStalwartSimulatingStore(initialTasks: CalendarTask[]): TestStore 
     tasks: JSON.parse(JSON.stringify(initialTasks)),
     patches: [],
     created: [],
-    deleted: [],
     async updateTask(_client: IJMAPClient, id: string, updates: Partial<CalendarTask>) {
       store.patches.push(updates as Record<string, unknown>);
       store.tasks = store.tasks.map((task) => {
@@ -63,7 +61,6 @@ function createStalwartSimulatingStore(initialTasks: CalendarTask[]): TestStore 
       return newTask;
     },
     async deleteTask(_client: IJMAPClient, id: string) {
-      store.deleted.push(id);
       store.tasks = store.tasks.filter((t) => t.id !== id);
     },
   };

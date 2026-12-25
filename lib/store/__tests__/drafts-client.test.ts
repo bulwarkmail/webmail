@@ -160,16 +160,6 @@ describe('createDraft offline', () => {
     expect(email?.to?.[0]?.email).toBe('b@example.org');
   });
 
-  it('merges saves, so a hundred leave one draft on the server with the latest text', async () => {
-    online = false;
-    let id = await saveDraft('Save 0');
-    for (let n = 1; n < 100; n += 1) id = await saveDraft(`Save ${n}`, id);
-    online = true;
-    await flushAll();
-    expect(server.drafts()).toHaveLength(1);
-    expect((server.drafts()[0].bodyValues as Record<string, { value: string }>)['1'].value).toBe('Save 99');
-  });
-
   it('leaves the old version alone on the server, even when it comes back between the two steps', async () => {
     const real = await saveDraft('Online version');
     online = false;

@@ -112,15 +112,6 @@ describe('ThreadListItem tag badge', () => {
     expect(screen.getByText('unknown-tag')).toBeInTheDocument();
   });
 
-  it('shows a custom tag label', () => {
-    useSettingsStore.setState({
-      emailKeywords: [...DEFAULT_KEYWORDS, { id: 'work', label: 'Work', color: 'teal' }],
-    });
-    renderRow(makeEmail({ keywords: { $seen: true, '$label:work': true } }));
-
-    expect(screen.getByText('Work')).toBeInTheDocument();
-  });
-
   it('follows a renamed tag definition', () => {
     const email = makeEmail({ keywords: { $seen: true, '$label:red': true } });
     const { rerender } = renderRow(email);

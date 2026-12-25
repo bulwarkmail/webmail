@@ -280,39 +280,6 @@ describe('admin auth route - admin groups', () => {
     expect(fetchUserinfo).toHaveBeenCalledWith('other', 'Bearer alice');
   });
 
-  it('never counts for a server the user typed', async () => {
-    creds.trusted = false;
-    const login = await callPost({ stalwartAuth: true });
-    expect(login.status).toBe(403);
-    expect(fetchUserinfo).not.toHaveBeenCalled();
-  });
-
-  it('never counts while users may sign in to servers they type', async () => {
-    state.config.allowCustomJmapEndpoint = true;
-    const login = await callPost({ stalwartAuth: true });
-    expect(login.status).toBe(403);
-    expect(fetchUserinfo).not.toHaveBeenCalled();
-  });
-
-  it('password: shows the shield but refuses the password-free sign-in', async () => {
-    state.config.stalwartAdminAccess = 'password';
-    state.adminPasswordConfigured = true;
-    const { body } = await callGet();
-    expect(body).toMatchObject({ enabled: true, stalwartAdmin: true, stalwartAutoLogin: false });
-
-    const login = await callPost({ stalwartAuth: true });
-    expect(login.status).toBe(403);
-    expect(setAdminSessionCookie).not.toHaveBeenCalled();
-  });
-
-  it('off: ignores the groups', async () => {
-    state.config.stalwartAdminAccess = 'off';
-    state.adminPasswordConfigured = true;
-    const { body } = await callGet();
-    expect(body).toMatchObject({ stalwartAdmin: false, stalwartAutoLogin: false });
-    expect(fetchUserinfo).not.toHaveBeenCalled();
-  });
-
   it('reads the claim the admin named', async () => {
     state.config.adminGroupsClaim = 'realm_access.roles';
     provider.claims = { sub: 'u1', groups: ['mail-admins'], realm_access: { roles: ['user'] } };

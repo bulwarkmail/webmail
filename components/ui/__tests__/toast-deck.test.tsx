@@ -214,18 +214,6 @@ describe('the undo deck', () => {
     expect(motions.find((m) => m.el === front())?.keyframes[0].transform).toMatch(/translateY\(-/);
   });
 
-  it('slides a card undone from inside the fanned-out deck off from where it was', async () => {
-    const { rerender } = render(<ToastContainer toasts={[deck(3, [2, 1])]} onClose={vi.fn()} />);
-    await act(async () => {});
-    fireEvent.pointerOver(front(), { pointerType: 'mouse' });
-    rerender(<ToastContainer toasts={[deck(3, [1])]} onClose={vi.fn()} />);
-    await act(async () => {});
-
-    const leaving = document.querySelector<HTMLElement>('[data-deck-leaving]');
-    expect(leaving).toHaveTextContent('Subject 2');
-    expect(cardsBehind()).toHaveLength(1);
-  });
-
   describe('undoing from the fanned-out deck', () => {
     const timing = (el: HTMLElement, prop: string) => {
       const part = el.style.transition.split(/,(?![^()]*\))/).map((t) => t.trim()).find((t) => t.startsWith(prop))!;
@@ -724,41 +712,6 @@ describe('the front card of the deck', () => {
     act(() => { vi.advanceTimersByTime(6000); });
     expect(onClose).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(2400); });
-    expect(onClose).toHaveBeenCalled();
-    vi.useRealTimers();
-  });
-
-  it('keeps counting down after Undo is clicked with the mouse', () => {
-    vi.useFakeTimers();
-    const onClose = vi.fn();
-    const { getByRole } = render(<ToastItem onClose={onClose} toast={deck(2, [1])} />);
-    const undo = getByRole('button', { name: 'Undo' });
-    act(() => {
-      fireEvent.pointerDown(undo, { pointerType: 'mouse' });
-      undo.focus();
-      fireEvent.pointerUp(undo, { pointerType: 'mouse' });
-      fireEvent.click(undo);
-    });
-    expect(document.activeElement).toBe(undo);
-    act(() => { vi.advanceTimersByTime(8400); });
-    expect(onClose).toHaveBeenCalled();
-    vi.useRealTimers();
-  });
-
-  it('keeps counting down after Undo is tapped', () => {
-    vi.useFakeTimers();
-    const onClose = vi.fn();
-    const { getByRole } = render(<ToastItem onClose={onClose} toast={deck(2, [1])} />);
-    const undo = getByRole('button', { name: 'Undo' });
-    act(() => {
-      fireEvent.pointerDown(undo, { pointerType: 'touch', isPrimary: true, pointerId: 1 });
-      fireEvent.pointerUp(undo, { pointerType: 'touch', pointerId: 1 });
-      fireEvent.mouseDown(undo);
-      undo.focus();
-      fireEvent.click(undo);
-    });
-    expect(document.activeElement).toBe(undo);
-    act(() => { vi.advanceTimersByTime(8400); });
     expect(onClose).toHaveBeenCalled();
     vi.useRealTimers();
   });

@@ -320,24 +320,6 @@ describe('RecipientChipInput drag and drop', () => {
     expect(toContainer.querySelectorAll('[draggable]')).toHaveLength(0);
   });
 
-  it('drop on the same field container is a no-op', async () => {
-    render(<EmailComposer initialData={BASE_DATA} />);
-    await screen.findByText('alice@example.com');
-
-    const allContainers = Array.from(document.querySelectorAll('[class*="flex-wrap"]'));
-    const toContainer = allContainers.find(el => el.querySelector('[draggable]')) as HTMLElement;
-
-    const dt = new MockDataTransfer();
-    dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'alice@example.com' }, fromField: 'to' }));
-    fireEvent.dragOver(toContainer, { dataTransfer: dt });
-    act(() => {
-      fireEvent.drop(toContainer, { dataTransfer: dt });
-    });
-
-    // Chip stays present exactly once
-    expect(screen.getAllByText('alice@example.com')).toHaveLength(1);
-  });
-
   it('dropping a chip onto the hidden Cc button shows the CC field', async () => {
     render(<EmailComposer initialData={{ ...BASE_DATA, showCc: false, showBcc: false }} />);
     await screen.findByText('alice@example.com');

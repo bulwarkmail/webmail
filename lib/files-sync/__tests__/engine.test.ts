@@ -615,8 +615,6 @@ describe('the drive', () => {
     const third = s.disk.requestFetch('r1', 'gone.txt');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(s.disk.fetchFailed.get(third.fetchId)).toBe('missing');
-    s.server.offline = true;
-    s.disk.supplied.clear();
   });
 
   it('knows what "Always keep on this device" covers: its own pin, or a folder\'s above unless it has its own (files-p3-8)', async () => {

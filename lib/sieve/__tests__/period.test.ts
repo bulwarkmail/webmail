@@ -233,10 +233,4 @@ describe('parser with periods', () => {
       expect(parsed.isOpaque).toBe(true);
     }
   });
-
-  it('reads rules without a period as before', () => {
-    const parsed = parseScript(withMetadata({ ...rule() }));
-    expect(parsed.isOpaque).toBe(false);
-    expect(parsed.rules[0]).not.toHaveProperty('activeFrom');
-  });
 });

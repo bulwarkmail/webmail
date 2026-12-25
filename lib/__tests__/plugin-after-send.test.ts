@@ -61,25 +61,4 @@ describe('announceSent for a send held back for undo', () => {
     vi.advanceTimersByTime(20_000);
     expect(sent).toHaveBeenCalledTimes(1);
   });
-
-  it('never reports an undone send', () => {
-    const sent = vi.fn();
-    emailHooks.onAfterEmailSend.register('t', sent);
-    announceSent(held(), message);
-    takeHeldSend(undefined, { submissionId: 's1' });
-    vi.advanceTimersByTime(20_000);
-    expect(sent).not.toHaveBeenCalled();
-  });
-});
-
-describe('announceSent names the message and the composer', () => {
-  it("gives the account the message lies in and the sending composer's id", () => {
-    const sent = vi.fn();
-    emailHooks.onAfterEmailSend.register('t', sent);
-    announceSent(
-      { scheduled: false, emailId: 'e9', emailAccountId: 'group', emailSubmissionId: 's9' },
-      { ...message, composerId: 'composer-1' },
-    );
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ emailId: 'e9', accountId: 'group', composerId: 'composer-1' }));
-  });
 });

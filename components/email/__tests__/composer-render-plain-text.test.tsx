@@ -20,29 +20,8 @@ vi.mock('@/lib/html-to-text', async (importOriginal) => {
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
 
-const toastError = vi.hoisted(() => vi.fn());
-
-const editorFocus = vi.hoisted(() => vi.fn());
-const caret = vi.hoisted(() => ({ textEnd: null as number | null, selected: [] as number[], focused: 0 }));
-
-// Reports a stub editor as ready, the way the real one does once mounted.
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: ({ onEditorReady }: { onEditorReady?: (editor: unknown) => void }) => {
-    React.useEffect(() => {
-      const chain = {
-        setTextSelection: (pos: number) => { caret.selected.push(pos); return chain; },
-        focus: () => { caret.focused += 1; return chain; },
-        run: () => true,
-      };
-      onEditorReady?.({ commands: { focus: editorFocus, setContent: () => {} }, isDestroyed: false, isEditable: true, state: {}, chain: () => chain, on: () => {}, off: () => {} });
-    }, [onEditorReady]);
-    return React.createElement('div', { 'data-testid': 'rich-text-editor' });
-  },
-}));
-
-vi.mock('@/components/email/reply-quote-collapse', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/components/email/reply-quote-collapse')>()),
-  userTextEnd: () => caret.textEnd,
+  RichTextEditor: () => React.createElement('div', { 'data-testid': 'rich-text-editor' }),
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
@@ -165,7 +144,7 @@ vi.mock('@/stores/template-store', () => {
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: toastError, success: () => {} },
+  toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
 vi.mock('@/lib/plugin-hooks', () => ({

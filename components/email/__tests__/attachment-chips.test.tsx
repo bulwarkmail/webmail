@@ -9,11 +9,6 @@ function att(over: Partial<Attachment>): Attachment {
 }
 
 describe("realAttachments", () => {
-  it("returns nothing when the message has no attachments", () => {
-    expect(realAttachments(undefined)).toEqual([]);
-    expect(realAttachments([])).toEqual([]);
-  });
-
   it("drops parts marked inline", () => {
     const kept = att({ name: "invoice.pdf" });
     const out = realAttachments([
@@ -64,18 +59,6 @@ describe("ListAttachmentChips", () => {
     render(<ListAttachmentChips email={row({ attachments: [att({ name: "have.pdf" })] })} load={load} onOpen={vi.fn()} />);
     expect(screen.getByTitle("have.pdf")).toBeTruthy();
     expect(load).not.toHaveBeenCalled();
-  });
-
-  it("draws Gmail's pill with a filled type badge in Mountain View", () => {
-    const attachments = [att({ name: "invoice.pdf" })];
-    const { rerender } = render(<ListAttachmentChips email={row({ attachments })} onOpen={vi.fn()} variant="mountain-view" />);
-    const chip = screen.getByTitle("invoice.pdf");
-    expect(chip.className).toContain("rounded-full");
-    expect(chip.querySelector(".bg-red-600 svg")).toBeTruthy();
-
-    rerender(<ListAttachmentChips email={row({ attachments })} onOpen={vi.fn()} />);
-    expect(screen.getByTitle("invoice.pdf").className).not.toContain("rounded-full");
-    expect(screen.getByTitle("invoice.pdf").querySelector(".bg-red-600")).toBeNull();
   });
 
   it("does not load for a row without a paperclip", () => {

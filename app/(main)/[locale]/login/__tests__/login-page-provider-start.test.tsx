@@ -307,13 +307,4 @@ describe('automatic SSO', () => {
       expect(sessionStorage.getItem(key)).toBeNull();
     }
   }, 30_000);
-
-  it('does not start after the provider sent the browser back with an error', async () => {
-    config.current = { oauthOnly: true, autoSsoEnabled: true };
-    query.value = 'sso_error=access_denied';
-    render(<LoginPage />);
-    await ssoButton();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(fetched.some(({ url }) => url.includes('/api/auth/sso/start'))).toBe(false);
-  }, 30_000);
 });

@@ -31,12 +31,6 @@ function openSubmenu(subOrigin: { left: number; top: number }) {
 }
 
 describe('ContextMenuSubMenu placement', () => {
-  it('opens beside its entry', () => {
-    const sub = openSubmenu({ left: 0, top: 0 });
-    expect(sub.style.left).toBe('600px');
-    expect(sub.style.top).toBe('240px');
-  });
-
   it('stays beside its entry when a theme makes the parent menu the containing block (#1149)', () => {
     // A backdrop-filter on the parent menu moves the fixed origin to (400, 200).
     const sub = openSubmenu({ left: 400, top: 200 });

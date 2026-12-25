@@ -403,15 +403,6 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     expect(UploadXHR.instances[0].abort).toHaveBeenCalledOnce();
     expect(c.saved).not.toHaveBeenCalled(); expect(c.closed).toHaveBeenCalledOnce(); expect(c.send).not.toHaveBeenCalled(); expectB();
   });
-
-  it('still saves and closes normally while attachments are pending', async () => {
-    const c = await openComposer(strict); await c.add(file('A.txt')); await c.close();
-    expect(c.closed).not.toHaveBeenCalled(); expect(client.createDraft).not.toHaveBeenCalled();
-    await complete(0); await advance(150); await advance(10_000);
-    expect(waits[0].result).toBe('completed'); expect(client.createDraft).toHaveBeenCalledOnce();
-    expect(c.closed).toHaveBeenCalledOnce(); expect(c.send).not.toHaveBeenCalled(); expect(c.saved).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(0);
-  });
 });
 
 // review-composer-3 finding 2: one Send checks and delivers one version of

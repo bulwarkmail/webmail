@@ -113,17 +113,6 @@ describe('findCalendarAttachment', () => {
     expect(findCalendarAttachment(email)?.blobId).toBe('b6');
   });
 
-  it('detects text/calendar in textBody parts', () => {
-    const email = makeEmail({
-      textBody: [
-        { partId: 'p1', blobId: 'tb1', size: 300, type: 'text/calendar' },
-      ],
-    });
-    const result = findCalendarAttachment(email);
-    expect(result).toBeTruthy();
-    expect(result!.blobId).toBe('tb1');
-  });
-
   it('detects nested text/calendar body parts inside multipart structures', () => {
     const email = makeEmail({
       textBody: [

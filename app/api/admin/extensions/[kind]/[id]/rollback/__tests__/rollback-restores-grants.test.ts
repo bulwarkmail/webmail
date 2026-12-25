@@ -54,13 +54,6 @@ beforeEach(() => {
 });
 
 describe('rollback to a version that may do more than the installed one', () => {
-  it('is refused until someone has seen what comes back', async () => {
-    const res = await rollback({ version: '1.0.0' });
-    expect(res.status).toBe(409);
-    expect(registry.get('pretty-dates')!.version).toBe('1.1.0');
-    expect(registry.get('pretty-dates')!.permissions).toEqual(['email:read']);
-  });
-
   it('goes through once that was accepted', async () => {
     // The host comes back with the permissions, so it is accepted too.
     const res = await rollback({

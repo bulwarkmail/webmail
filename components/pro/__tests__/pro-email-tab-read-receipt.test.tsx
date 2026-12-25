@@ -183,14 +183,6 @@ describe('the read receipt banner in a Pro message tab of another login than the
     await waitFor(() => expect(screen.getAllByText('B payroll').length).toBeGreaterThan(0));
   };
 
-  it('with receipts set to "always", opening the tab sends none through the active login', async () => {
-    useSettingsStore.setState({ readReceiptResponse: 'always' } as never);
-    await openTab();
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(active.sendReadReceipt).not.toHaveBeenCalled();
-    expect(active.setKeyword).not.toHaveBeenCalled();
-  });
-
   it('Ignore flags the message of the tab\'s login, through that login', async () => {
     await openTab();
     const ignore = await screen.findByText('ignore');
@@ -220,6 +212,7 @@ describe('the read receipt banner in a Pro message tab of another login than the
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
     expect(other.sendReadReceipt).not.toHaveBeenCalled();
     expect(active.sendReadReceipt).not.toHaveBeenCalled();
+    expect(active.setKeyword).not.toHaveBeenCalled();
   });
 });
 

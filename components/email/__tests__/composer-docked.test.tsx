@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -12,8 +12,6 @@ import { useThemeStore } from '@/stores/theme-store';
 // the start of the To row, and the window buttons and Close end that row.
 
 // ─── Heavy component mocks (mirrors composer-mobile-formatting.test.tsx) ──────
-
-const toastError = vi.hoisted(() => vi.fn());
 
 // Shows whether the composer asked for the toolbar to be folded away.
 vi.mock('@/components/email/rich-text-editor', () => ({
@@ -91,8 +89,6 @@ vi.mock('@/stores/email-store', () => {
   return { useEmailStore: hook };
 });
 
-const updateSetting = vi.fn();
-
 vi.mock('@/stores/settings-store', () => {
   const state = {
     timeFormat: '24h',
@@ -109,7 +105,7 @@ vi.mock('@/stores/settings-store', () => {
     addTrustedSender: () => {},
     isSenderTrusted: () => false,
     trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
+    updateSetting: () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;
@@ -153,7 +149,7 @@ vi.mock('@/stores/template-store', () => {
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: toastError, success: () => {} },
+  toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
 vi.mock('@/lib/plugin-hooks', () => ({
@@ -227,11 +223,6 @@ const DATA = {
 const hidden = (el: Element | null) => !!el && el.className.split(/\s+/).includes('hidden');
 
 describe('a reply docked under its message', () => {
-  beforeEach(() => {
-    toastError.mockClear();
-    updateSetting.mockClear();
-  });
-
   it('starts compact, with the formatting bar behind its button', () => {
     const { container } = render(<EmailComposer initialData={DATA} docked />);
     expect(hidden(container.querySelector('[data-composer-subject]'))).toBe(true);

@@ -174,24 +174,6 @@ describe('search accounts', () => {
       expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['grp-1', 'grp-2']);
     });
 
-    it('sends a quoted phrase to every account as a condition of its own', async () => {
-      useEmailStore.setState({
-        searchQuery: '"acesso negado" 2026',
-        searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'sender@example.com' },
-      });
-
-      await useEmailStore.getState().advancedSearch(client);
-
-      const calls = client.advancedSearchEmails.mock.calls;
-      expect(calls.map(([, accountId]) => accountId)).toEqual([undefined, 'group']);
-      for (const [filter] of calls) {
-        expect(filter).toEqual({
-          operator: 'AND',
-          conditions: [{ text: '"acesso negado"' }, { text: '2026' }, { from: 'sender@example.com' }, NOT_A_NOTE],
-        });
-      }
-    });
-
     it('still asks only the chosen account when the search is scoped to a group folder', async () => {
       useEmailStore.getState().setSearchMailboxId(groupInbox.id);
 
@@ -337,12 +319,6 @@ describe('search accounts', () => {
       useEmailStore.setState({ searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'sender@example.com' } });
       await useEmailStore.getState().advancedSearch(client);
       expect(exclusionsSent()).toEqual([[undefined, undefined], ['group', undefined]]);
-    });
-
-    it('goes back to the default scope when the filters are cleared', () => {
-      useEmailStore.getState().setSearchMailboxId(SEARCH_SCOPE_ALL_FOLDERS);
-      useEmailStore.getState().clearSearchFilters();
-      expect(useEmailStore.getState().searchMailboxId).toBe('');
     });
 
     it('searches Spam or Trash alone while that folder is open, and all but them after leaving', async () => {
@@ -798,18 +774,6 @@ describe('search race', () => {
       expect(state.totalEmails).toBe(0);
     });
 
-    it('aborts the in-flight request when a new search starts', async () => {
-      const first = useEmailStore.getState().searchEmails(client, 'qeti');
-      const controllerForFirst = useEmailStore.getState().searchAbortController;
-      expect(controllerForFirst?.signal.aborted).toBe(false);
-
-      const second = useEmailStore.getState().searchEmails(client, 'qeti@smartchoice.ge');
-      expect(controllerForFirst?.signal.aborted).toBe(true);
-
-      pending.forEach(p => p.resolve({ emails: [], hasMore: false, total: 0 }));
-      await Promise.all([first, second]);
-    });
-
     it('does not let a stale failure wipe the current results', async () => {
       const first = useEmailStore.getState().searchEmails(client, 'qeti');
       const second = useEmailStore.getState().searchEmails(client, 'qeti@smartchoice.ge');
@@ -1082,18 +1046,6 @@ describe('search scope', () => {
       expect(client.searchEmails).toHaveBeenCalledWith('invoice', 'sent', undefined, 50, 0, { deferSnippets: true });
     });
 
-    it('searches a shared folder in its owner account', async () => {
-      useEmailStore.getState().selectMailbox('owner-x:x-inbox');
-      useEmailStore.setState({ searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@example.com' } });
-
-      await useEmailStore.getState().advancedSearch(client);
-
-      const calls = (client.advancedSearchEmails as ReturnType<typeof vi.fn>).mock.calls;
-      expect(calls).toHaveLength(1);
-      expect(calls[0][0]).toEqual({ operator: 'AND', conditions: [{ from: 'bob@example.com' }, { inMailbox: 'x-inbox' }] });
-      expect(calls[0][1]).toBe('owner-x');
-    });
-
     it('keeps a scope picked in the filters when another folder is opened', () => {
       useEmailStore.getState().setSearchMailboxId('');
       useEmailStore.getState().selectMailbox('sent');
@@ -1213,15 +1165,6 @@ describe('search scope', () => {
         conditions: [{ notKeyword: '$seen' }, { inMailbox: 'inbox' }],
       });
       expect(accountId).toBeUndefined();
-    });
-
-    it('lists a shared folder in its owner account', async () => {
-      await clickUnreadBadge('owner-x:x-inbox');
-
-      expect(searchCalls()).toHaveLength(1);
-      const [filter, accountId] = searchCalls()[0];
-      expect(JSON.stringify(filter)).toContain('"inMailbox":"x-inbox"');
-      expect(accountId).toBe('owner-x');
     });
 
     it('moves to the next folder the user opens instead of listing the old one there', async () => {

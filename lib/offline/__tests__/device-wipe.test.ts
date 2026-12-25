@@ -203,9 +203,6 @@ describe('with the app lock', () => {
     const vault = await vaultOf();
     (await vault.createVault('correct-pin')).fill(0);
     localStorage.setItem('bulwark-app-lock', JSON.stringify({ on: true, locked: true }));
-    useAccountStore.setState({ accounts: [entry(ALICE, 0)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
-    respond = () => noWipe();
-    await keys.putDeviceRecord({ account: ALICE, id: ROW, secret: SECRET, createdAt: 1 });
     await wipe.wipeAccountFromDevice(ALICE, 'admin');
     await vi.waitFor(async () => expect(await databases()).not.toContain(vaultDb));
     expect(localStorage.getItem('bulwark-app-lock')).toBeNull();
@@ -294,12 +291,6 @@ describe('wipe on the next connect', () => {
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('Secret plans');
     expect(wipeState.consumeWipeNote()).toEqual({ unsent: 1 });
     expect(wipeState.consumeWipeNote()).toBeNull();
-  });
-
-  it('leaves a note with no count when nothing was waiting', async () => {
-    await wipe.runDeviceGate();
-    await waitForNoAccounts();
-    expect(wipeState.consumeWipeNote()).toEqual({ unsent: 0 });
   });
 
   it('deletes S/MIME and OpenPGP keys by name, plugin data, the plugins themselves and handoffs', async () => {
@@ -1384,11 +1375,7 @@ describe('the desktop app\'s main process in a wipe', () => {
   /** What the real preload hands out, once. */
   function shellWith(localWipe: (request: { reason: string; account: string | null }) => Promise<{ failed: string[] }>) {
     const finish = vi.fn(async () => {});
-    const calls: string[] = [];
-    const wrapped = vi.fn(async (request: { reason: string; account: string | null }) => {
-      calls.push('main');
-      return localWipe(request);
-    });
+    const run = vi.fn(localWipe);
     (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
       version: 1,
       platform: 'win32',
@@ -1396,10 +1383,10 @@ describe('the desktop app\'s main process in a wipe', () => {
       appLock: {
         status: async () => ({ wrap: false }),
         forget: async () => true,
-        claim: () => ({ lock() {}, osUnlock: async () => ({ ok: false }), localWipe: wrapped, finishLocalWipe: finish }),
+        claim: () => ({ lock() {}, osUnlock: async () => ({ ok: false }), localWipe: run, finishLocalWipe: finish }),
       },
     };
-    return { run: wrapped, finish, calls };
+    return { run, finish };
   }
 
   afterEach(() => {

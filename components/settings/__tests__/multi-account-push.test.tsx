@@ -46,9 +46,6 @@ describe('AccountPushSwitches', () => {
     expect(switchFor('Bob (b@example.com)').getAttribute('aria-checked')).toBe('false');
     expect(webPush.isWebPushEnabled).toHaveBeenCalledWith('jmap-a');
     expect(webPush.isWebPushEnabled).not.toHaveBeenCalledWith('a@mail.example.com');
-    expect(screen.queryByText('select_all')).toBeNull();
-    expect(screen.queryByText('enable_selected')).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('turns push on for the one account whose switch was flipped', async () => {

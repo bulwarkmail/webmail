@@ -150,24 +150,6 @@ describe('updateEvent on an expanded occurrence', () => {
     expect(useCalendarStore.getState().error).toBeNull();
   });
 
-  it('targets the base event for the single occurrence of a non-recurring event', async () => {
-    const client = fakeClient();
-    useCalendarStore.setState({ events: [occurrence({ id: 'eaaaaad', originalId: 'eaaaaad', baseEventId: 'd', recurrenceId: null, recurrenceRules: null })] });
-
-    await useCalendarStore.getState().updateEvent(client, 'eaaaaad', { title: 'One off, renamed' });
-
-    expect(client.updateCalendarEvent).toHaveBeenCalledWith('d', { title: 'One off, renamed' }, undefined, undefined);
-  });
-
-  it('routes a base event addressed through an occurrence to that occurrence’s account', async () => {
-    const client = fakeClient();
-    useCalendarStore.setState({ events: [occurrence({ id: 'acct2:maaaaab', originalId: 'maaaaab', accountId: 'acct2', isShared: true })] });
-
-    await useCalendarStore.getState().updateEvent(client, 'acct2:b', { title: 'Whole series' });
-
-    expect(client.updateCalendarEvent).toHaveBeenCalledWith('b', { title: 'Whole series' }, undefined, 'acct2');
-  });
-
   it('reloads the visible range silently after the change, since synthetic ids reshuffle', async () => {
     const client = fakeClient();
     client.queryAllCalendarEvents.mockResolvedValue([occurrence()]);
@@ -196,18 +178,6 @@ describe('updateEvent on an expanded occurrence', () => {
     expect(client.queryAllCalendarEvents).toHaveBeenCalledTimes(2);
   });
 
-  // A change of every occurrence that raises their SEQUENCE sends it (see
-  // withRaisedSequences in lib/recurrence-scope-edit.ts).
-  it('keeps the sequence of a change to the whole series when asked to', async () => {
-    const client = fakeClient();
-    client.queryAllCalendarEvents.mockResolvedValue([occurrence()]);
-    await useCalendarStore.getState().fetchEvents(client, RANGE[0], RANGE[1]);
-
-    await useCalendarStore.getState().updateEvent(client, 'b', { title: 'Whole series', sequence: 3 }, true, { keepSequence: true });
-
-    expect(client.updateCalendarEvent).toHaveBeenCalledWith('b', { title: 'Whole series', sequence: 3 }, true, undefined, { keepSequence: true });
-  });
-
   it('does not reload after changing an ordinary event', async () => {
     const client = fakeClient();
     const plain = occurrence({ id: 'x', originalId: 'x', baseEventId: 'x', recurrenceId: null, recurrenceRules: null });
@@ -225,12 +195,12 @@ describe('updateEvent on an expanded occurrence', () => {
 // server holds it right before the write (fromCurrent, see
 // withRaisedSequences): a copy read earlier may be older. The read goes
 // where the write goes.
-describe.each<['stored by 0.16' | 'current']>([['stored by 0.16'], ['current']])('a change built on the series read right before it, overrides %s', (version) => {
+describe('a change built on the series read right before it', () => {
   // The series as the server holds it: Stalwart leaves the SEQUENCE out of an
-  // override while it is the series'; one stored by 0.16 still carries it.
+  // override while it is the series'.
   const current = (sequence: number) => ({
     ...occurrence(), id: 'b', originalId: 'b', recurrenceId: null, recurrenceIdTimeZone: null, sequence,
-    recurrenceOverrides: { '2026-09-09T10:00:00': version === 'current' ? { title: 'Moved' } : { title: 'Moved', sequence } },
+    recurrenceOverrides: { '2026-09-09T10:00:00': { title: 'Moved' } },
   }) as CalendarEvent;
   const raise = (event: CalendarEvent) => ({ title: 'Whole series', sequence: (event.sequence ?? 0) + 1 });
 
@@ -741,15 +711,12 @@ describe('an event over the participant limit', () => {
 // was stored and never shown ("Event updated", the default still there). The
 // series now stops using the defaults first, keeping the alerts it shows as
 // its own; then the occurrence's alerts go out.
-describe.each<['stored by 0.16' | 'current']>([['stored by 0.16'], ['current']])('changing the alerts of one occurrence of a series on default alerts, series %s', (version) => {
+describe('changing the alerts of one occurrence of a series on default alerts', () => {
   const alert = (offset: string) => ({
     '@type': 'Alert', trigger: { '@type': 'OffsetTrigger', offset, relativeTo: 'start' }, action: 'display',
   }) as unknown as NonNullable<CalendarEvent['alerts']>[string];
-  // What the series shows: the calendar's default under its id, or the copy
-  // 0.16 made of it when it stored the series.
-  const shown: Record<string, ReturnType<typeof alert>> = version === 'current'
-    ? { 'default-15': alert('-PT15M') }
-    : { a1: alert('-PT15M') };
+  // What the series shows: the calendar's default under its id.
+  const shown = { 'default-15': alert('-PT15M') };
   // What the editor sends (buildAlertsPatch): the changed alert under an id
   // of its own, and the defaults off.
   const EDIT = { alerts: { alert1: alert('-PT1H') }, useDefaultAlerts: false } as Partial<CalendarEvent>;

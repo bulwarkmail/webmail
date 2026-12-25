@@ -608,16 +608,6 @@ describe('PluginSearchResults height', () => {
     expect(localStorage.getItem('pluginSearchResultsShare')).toBe('0.600');
   });
 
-  it('keeps a larger share when a search with few results gets an arrow key', async () => {
-    localStorage.setItem('pluginSearchResultsShare', '0.6');
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
-    render(<PluginSearchResults surface="search-results" />);
-    fireEvent.keyDown(handle(), { key: 'ArrowDown' });
-    await act(async () => {});
-    expect(localStorage.getItem('pluginSearchResultsShare')).toBe('0.600');
-  });
-
   it('shrinks below its entries when dragged up', () => {
     localStorage.setItem('pluginSearchResultsShare', '0.6');
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
@@ -627,16 +617,6 @@ describe('PluginSearchResults height', () => {
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 200, buttons: 1 });
     fireEvent.pointerUp(document, { pointerId: 1 });
     expect(block(container).style.maxHeight).toBe(capped('20%'));
-  });
-
-  it('takes the default again on a double click', () => {
-    localStorage.setItem('pluginSearchResultsShare', '0.7');
-    const { container } = render(<PluginSearchResults surface="search-results" />);
-    expect(block(container).style.maxHeight).toBe(capped('70%'));
-
-    fireEvent.doubleClick(handle());
-    expect(block(container).style.maxHeight).toBe(capped(`${DEFAULT_SHARE * 100}%`));
-    expect(localStorage.getItem('pluginSearchResultsShare')).toBeNull();
   });
 
   it('keeps its least height when a share kept on a taller list is less on this one', () => {

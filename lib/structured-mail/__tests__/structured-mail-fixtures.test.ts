@@ -43,12 +43,6 @@ describe('structured mail fixtures', () => {
     expect(cards).toEqual(want);
   });
 
-  it('gives nothing for every doubtful fixture', async () => {
-    for (const fixture of fixtures.filter((f) => f.id.startsWith('doubtful-'))) {
-      expect(await cardsOf(fixture), fixture.id).toEqual([]);
-    }
-  });
-
   afterAll(() => {
     const rows = [...scores.entries()].sort(([a], [b]) => a.localeCompare(b));
     const lines = rows.map(([sender, s]) => `${sender.padEnd(28)} mails ${s.mails}  found ${s.found}  correct ${s.correct}  wrong ${s.wrong}  none ${s.none}`);

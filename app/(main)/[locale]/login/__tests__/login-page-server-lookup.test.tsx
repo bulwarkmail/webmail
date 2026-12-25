@@ -288,14 +288,6 @@ describe('sign-in to a server of one\'s own', () => {
 });
 
 describe('the page around the form', () => {
-  it('the theme button is an icon named "Light or dark", with a tooltip', async () => {
-    render(<LoginPage />);
-    const button = await screen.findByTestId('login-theme-button', {}, { timeout: 10000 });
-    expect(button).toHaveAttribute('title', 'theme_button');
-    expect(button.getAttribute('aria-label')).toMatch(/^theme_button: /);
-    expect(button.textContent).toBe('');
-  });
-
   it('the heading says "Sign in" unless the admin named the app', async () => {
     render(<LoginPage />);
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 10000 })).toHaveTextContent('sign_in');

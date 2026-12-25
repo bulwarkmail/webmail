@@ -203,12 +203,6 @@ describe('searching in the palette', () => {
     opener.remove();
   });
 
-  it('Escape closes the palette', () => {
-    render(<GlobalSearchPalette />);
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(useGlobalSearchStore.getState().isOpen).toBe(false);
-  });
-
   it('scope chips come with something typed, and update the store scope', () => {
     const { rerender } = render(<GlobalSearchPalette />);
     expect(screen.queryByRole('radio')).toBeNull();

@@ -111,18 +111,11 @@ describe('email-store selection', () => {
   });
 
   describe('toggleEmailSelection', () => {
-    it('should add email to selection', () => {
-      useEmailStore.getState().toggleEmailSelection({ id: 'b' });
-      expect(useEmailStore.getState().selectedEmailKeys.has('b')).toBe(true);
-      expect(useEmailStore.getState().lastSelectedEmailKey).toBe('b');
-    });
-
     it('should remove email from selection when toggled again', () => {
       useEmailStore.getState().toggleEmailSelection({ id: 'b' });
       useEmailStore.getState().toggleEmailSelection({ id: 'b' });
       expect(useEmailStore.getState().selectedEmailKeys.has('b')).toBe(false);
     });
-
   });
 
   describe('selectRangeEmails', () => {

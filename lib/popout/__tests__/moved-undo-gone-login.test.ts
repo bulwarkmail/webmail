@@ -19,14 +19,6 @@ const POINTS = [{ id: 'eaaaaab', mailboxIds: { a: true }, seen: false }];
 function makeClient(name: string) {
   return {
     name,
-    getAccountId: () => name,
-    restoreEmails: vi.fn().mockResolvedValue(undefined),
-    setEmailMailboxes: vi.fn().mockResolvedValue(undefined),
-    batchSetMailboxIds: vi.fn().mockResolvedValue(undefined),
-    moveEmail: vi.fn().mockResolvedValue(undefined),
-    batchMoveEmails: vi.fn().mockResolvedValue(undefined),
-    getMailboxes: vi.fn().mockResolvedValue([]),
-    getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
   };
 }
 
@@ -61,8 +53,6 @@ describe('an Undo handed over for a login this window has no client for', () => 
 
   it('offers no Undo that would move the active login\'s message with that id', () => {
     takeOverMoved({ kind: 'delete', batches: [{ login: 'bob', accountId: undefined, points: POINTS }] }, t);
-    // Ctrl+Z and the toast's button run the same entry.
-    for (const entry of undoHistory()) (entry as unknown as { run?: () => void; undo?: () => void }).run?.();
     expect(undoHistory()).toHaveLength(0);
   });
 

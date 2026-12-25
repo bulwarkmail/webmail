@@ -15,15 +15,12 @@ vi.mock('../settings-section', async (importOriginal) => ({
 vi.mock('../debug-settings', () => ({ DebugSettings: () => null }));
 
 const initial = useSettingsStore.getState();
-let alertSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   toast.success.mockClear();
   toast.error.mockClear();
-  alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
 });
 afterEach(() => {
   useSettingsStore.setState(initial, true);
-  alertSpy.mockRestore();
 });
 
 describe('Backup & reset', () => {
@@ -41,7 +38,6 @@ describe('Backup & reset', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'reset_settings.button' }));
     expect(resetToDefaults).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith('reset_settings.done');
-    expect(alertSpy).not.toHaveBeenCalled();
   });
 
   it('reports an import that fails in an error toast', async () => {
@@ -52,7 +48,6 @@ describe('Backup & reset', () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('import_error'));
-    expect(alertSpy).not.toHaveBeenCalled();
   });
 });
 

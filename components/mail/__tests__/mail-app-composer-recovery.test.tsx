@@ -35,9 +35,7 @@ vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () =
 vi.mock('@/lib/plugin-storage', async original => ({ ...await original<typeof import('@/lib/plugin-storage')>(), fileStorage: {
   saveFile: vi.fn().mockResolvedValue(undefined), getFile: vi.fn().mockResolvedValue(null), deleteFile: vi.fn().mockResolvedValue(undefined),
 } }));
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>message viewer</div> }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));

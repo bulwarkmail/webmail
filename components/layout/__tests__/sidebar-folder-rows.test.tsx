@@ -42,10 +42,6 @@ describe('folder icons', () => {
   }
 
   describe('Sidebar folder icons (#1235)', () => {
-    beforeEach(() => {
-      useSettingsStore.setState({ hideAccountSwitcher: true } as never);
-    });
-
     it('gives user folders that merely contain a system name the plain folder icon', () => {
       render(
         <Sidebar
@@ -259,21 +255,6 @@ describe('folder row click area', () => {
       fireEvent.click(row('receipts').querySelector('[data-testid="folder-expand-toggle"]')!);
       expect(row('shops') !== null).toBe(!shownBefore);
       expect(onMailboxSelect).not.toHaveBeenCalled();
-    });
-  });
-
-  // Usability test 2026-11-04, mail-8: the count was a button of its own that
-  // turned on an Unread filter and an "Inbox" search scope, both of which stayed
-  // and broke later searches. It is part of the row now and opens the folder.
-  describe('folder row click area on the unread count', () => {
-    it('opens the folder from the unread count', () => {
-      useSettingsStore.setState({ interfaceLayout: 'default', hideAccountSwitcher: true, enableUnifiedMailbox: false } as never);
-      const onMailboxSelect = vi.fn();
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" onMailboxSelect={onMailboxSelect} />);
-      const counts = row('receipts').querySelector('[data-testid="folder-counts"]')!;
-      expect(counts.querySelector('button')).toBeNull();
-      fireEvent.click(counts.firstElementChild!);
-      expect(onMailboxSelect).toHaveBeenCalledWith('receipts');
     });
   });
 });

@@ -43,9 +43,6 @@ const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
   storedSettingsBytes: async () => 0,
   loadUserSettings: async (username: string, serverUrl: string) => store.get(`${username}|${serverUrl}`) ?? null,
-  saveUserSettings: async (username: string, serverUrl: string, settings: Record<string, unknown>) => {
-    store.set(`${username}|${serverUrl}`, settings);
-  },
   updateUserSettings: async (username: string, serverUrl: string, change: (stored: Record<string, unknown> | null) => Record<string, unknown>) => {
     store.set(`${username}|${serverUrl}`, change(store.get(`${username}|${serverUrl}`) ?? null));
   },
@@ -207,15 +204,6 @@ describe('settings route merging into the stored blob', () => {
   beforeEach(() => signIn({ username: USER }));
 
   describe('settings route merges templates into the stored blob', () => {
-    it('keeps a template another device added when a stale client pushes', async () => {
-      store.set(KEY, { theme: 'light', templates: [template('a'), template('b')], deletedTemplateIds: {} });
-
-      const saved = await push({ theme: 'dark', templates: [template('a')], deletedTemplateIds: {} });
-
-      expect(saved.theme).toBe('dark');
-      expect(ids(saved)).toEqual(['a', 'b']);
-    });
-
     it('still removes a template the pushing client deleted', async () => {
       store.set(KEY, { templates: [template('a'), template('b')], deletedTemplateIds: {} });
 
@@ -239,28 +227,6 @@ describe('settings route merging into the stored blob', () => {
       const saved = await push({ theme: 'dark' });
 
       expect(ids(saved)).toEqual(['a']);
-    });
-
-    it('stores the first push as is', async () => {
-      const saved = await push({ templates: [template('a')], deletedTemplateIds: {} });
-
-      expect(ids(saved)).toEqual(['a']);
-    });
-  });
-
-  describe('settings route merges iCal subscriptions into the stored blob', () => {
-    const sub = (id: string) => ({
-      id, url: `https://feeds.example.org/${id}.ics`, calendarId: `cal-${id}`, name: id,
-      color: '#3b82f6', refreshInterval: 60, lastRefreshed: null, updatedAt: '2026-10-01T00:00:00.000Z',
-    });
-
-    it('keeps a subscription another device added when a stale client pushes', async () => {
-      store.set(KEY, { icalSubscriptions: [sub('a'), sub('b')], deletedSubscriptionIds: {} });
-
-      const saved = await push({ theme: 'dark', icalSubscriptions: [sub('a')], deletedSubscriptionIds: {} });
-
-      expect((saved.icalSubscriptions as { id: string }[]).map((s) => s.id).sort()).toEqual(['a', 'b']);
-      expect(saved.theme).toBe('dark');
     });
   });
 

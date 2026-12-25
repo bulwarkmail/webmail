@@ -11,13 +11,11 @@ import { useTaskStore } from '@/stores/task-store';
 // in calendar-app.test.tsx). The Day view is a stub that reports a sideways
 // scroll, which jsdom can't lay out.
 
-const media = vi.hoisted(() => ({ mobile: false, desktop: true }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => media.mobile,
-  useIsDesktop: () => !media.mobile,
-  // `desktop` is the full desktop: below it the sidebar opens over the page.
-  useIsFullDesktop: () => media.desktop,
-  useIsTablet: () => !media.mobile && !media.desktop,
+  useIsMobile: () => false,
+  useIsDesktop: () => true,
+  useIsFullDesktop: () => true,
+  useIsTablet: () => false,
   useMediaQuery: () => false,
 }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
@@ -35,11 +33,6 @@ vi.mock('@/components/calendar/calendar-day-view', () => ({
 }));
 const config = vi.hoisted(() => ({ demoMode: false }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => config }));
-const lite = vi.hoisted(() => ({ on: false }));
-vi.mock('@/lib/lite', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/lite')>()),
-  get IS_LITE() { return lite.on; },
-}));
 
 import { CalendarApp } from '../calendar-app';
 
@@ -106,11 +99,7 @@ function renderApp() {
   return render(<CalendarApp />);
 }
 
-beforeEach(() => {
-  media.mobile = false;
-  media.desktop = true;
-  setUp();
-});
+beforeEach(() => setUp());
 
 
 const sameDay = (a: Date, y: number, m: number, d: number) => a.getFullYear() === y && a.getMonth() === m && a.getDate() === d;

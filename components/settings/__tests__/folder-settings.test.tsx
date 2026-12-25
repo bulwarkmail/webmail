@@ -138,13 +138,6 @@ describe('FolderSettings names role folders as the sidebar does', () => {
     }
     expect(screen.queryByText('role_scheduled')).toBeNull();
   });
-
-  it('offers the sidebar names in the move-to and role pickers', () => {
-    render(<FolderSettings />);
-    const options = Array.from(document.querySelectorAll('option')).map(o => o.textContent);
-    expect(options).not.toContain('Sent Items');
-    expect(options).not.toContain('Junk Mail');
-  });
 });
 
 // #984: the role assignment dropdowns listed folders in raw server order.

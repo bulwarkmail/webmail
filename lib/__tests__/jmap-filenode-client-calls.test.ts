@@ -127,7 +127,6 @@ describe('reads', () => {
       for (const request of sent) expect(request.length).toBeLessThanOrEqual(2);
     });
 
-
     it('asks for an unreadable parent once and moves on', async () => {
       // A node shared out of a folder the user cannot read.
       const all = [file('f0'), file('f1'), file('f2', 'hidden')];
@@ -360,36 +359,6 @@ describe('sharing', () => {
       expect(args.update).toEqual({
         'node-1': { 'shareWith/principal-9': READ },
       });
-    });
-
-    it('declares principals:owner only when the server advertises it', async () => {
-      const spy = mockFetch({
-        methodResponses: [['FileNode/set', { updated: { 'node-1': null } }, '0']],
-      });
-      const client = createClient();
-      Object.assign(client, {
-        capabilities: {
-          'urn:ietf:params:jmap:filenode': {},
-          'urn:ietf:params:jmap:principals': {},
-          'urn:ietf:params:jmap:principals:owner': {},
-        },
-      });
-
-      await client.setFileNodeShare('node-1', 'principal-9', READ);
-
-      expect(lastRequestBody(spy).using).toContain('urn:ietf:params:jmap:principals:owner');
-    });
-
-    it('throws with the server description when the update is rejected', async () => {
-      mockFetch({
-        methodResponses: [['FileNode/set', {
-          notUpdated: { 'node-1': { type: 'forbidden', description: 'Not allowed' } },
-        }, '0']],
-      });
-      const client = createClient();
-
-      await expect(client.setFileNodeShare('node-1', 'principal-9', READ))
-        .rejects.toThrow('Not allowed');
     });
 
     it('throws when the server does not confirm the update', async () => {

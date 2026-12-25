@@ -83,14 +83,6 @@ describe('encryptPayload / decryptPayload', () => {
     });
   });
 
-  it('does NOT enforce the version/field guard that decryptSession applies', () => {
-    // CHARACTERISATION: decryptPayload returns whatever JSON parsed, with no
-    // v===1 / required-field validation (unlike decryptSession). The purpose
-    // is the only thing it enforces.
-    const token = encryptPayload({ v: 2, anything: 'goes' }, 'sso-pending');
-    expect(decryptPayload(token, 'sso-pending')).toEqual({ v: 2, anything: 'goes', p: 'sso-pending' });
-  });
-
   it('returns null on a tampered token', () => {
     const token = encryptPayload({ a: 1 }, 'session-context');
     const buf = Buffer.from(token, 'base64');

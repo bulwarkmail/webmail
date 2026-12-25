@@ -28,12 +28,6 @@ describe('ContactListItem', () => {
     selectedContactIds: new Set<string>(),
   };
 
-  it('renders contact name and email', () => {
-    render(<ContactListItem contact={contact} {...baseProps} />);
-    expect(screen.getByText('Alice Smith')).toBeInTheDocument();
-    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
-  });
-
   it('renders organization in comfortable density', () => {
     render(<ContactListItem contact={contact} {...baseProps} density="comfortable" />);
     expect(screen.getByText('Acme Corp')).toBeInTheDocument();

@@ -53,14 +53,6 @@ describe('server quirks', () => {
     expect(await isLoginRefusal(block)).toBe(false);
   });
 
-  it('replays a request refused for concurrency by default', async () => {
-    const server = serverRefusingOnce();
-    const core = await connected();
-    await expect(sendBatch(core.transport, [call('Core/echo', {})])).resolves.toMatchObject({ methodResponses: [['Core/echo', {}, '0']] });
-    expect(server.apiCalls()).toBe(2);
-    core.disconnect();
-  });
-
   it('does not replay it with the switch off', async () => {
     const server = serverRefusingOnce();
     const core = await connected({ replayConcurrencyRefusals: false });

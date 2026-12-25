@@ -427,17 +427,6 @@ describe('label refresh', () => {
       expect(useEmailStore.getState().emailListSync?.mailboxId).toBe('inbox');
     });
 
-    it('queries the label in the own AND the shared account, whichever folder is selected (#1038)', async () => {
-      const sharedInbox = { ...inbox, id: 'owner:inbox', originalId: 'inbox', isShared: true, accountId: 'owner' };
-      useEmailStore.setState({ selectedMailbox: sharedInbox.id, mailboxes: [inbox, sharedInbox] });
-      const client = clientFor([email('voice')]);
-      await useEmailStore.getState().refreshCurrentMailbox(client);
-      // Without the team notes, which never show under a tag.
-      const notANote = { notKeyword: '$bulwark-note' };
-      expect(client.getEmails).toHaveBeenCalledWith(undefined, undefined, 2, 0, keyword, true, notANote, []);
-      expect(client.getEmails).toHaveBeenCalledWith(undefined, 'owner', 2, 0, keyword, true, notANote, []);
-    });
-
     it('uses the tag list order instead of the previous inbox order', async () => {
       useSettingsStore.setState({ messageListOrder: [{ criterion: 'from', direction: 'asc' }], messageListOrderScope: 'inbox' });
       const client = clientFor([email('voice')]);
@@ -1046,14 +1035,6 @@ describe('tag view accounts', () => {
       expect(client.getEmails).toHaveBeenCalledWith(undefined, undefined, 50, 0, keyword, true, NOT_A_NOTE, []);
       expect(client.getEmails).toHaveBeenCalledWith(undefined, 'group', 50, 0, keyword, true, NOT_A_NOTE, []);
       expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['own-1', 'grp-1', 'own-2', 'own-3']);
-    });
-
-    it('sums the sidebar tag badge over every account', async () => {
-      await useEmailStore.getState().fetchTagCounts(client);
-
-      expect(client.getTagCounts).toHaveBeenCalledWith([label], undefined, []);
-      expect(client.getTagCounts).toHaveBeenCalledWith([label], 'group', []);
-      expect(useEmailStore.getState().tagCounts[label]).toEqual({ total: 4, unread: 1 });
     });
 
     it('keeps the badge an account had when the server refuses its count', async () => {

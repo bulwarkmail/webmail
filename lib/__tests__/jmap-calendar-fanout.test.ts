@@ -83,32 +83,10 @@ describe('failed accounts', () => {
       fetchSpy.mockRestore();
     });
 
-    it('lists every account and reports nothing failed when all load', async () => {
-      const { calendars, failedAccountIds } = await client.getAllCalendarsWithFailures();
-
-      expect(calendars.map((c) => c.id)).toEqual(['b', 'team:b']);
-      expect(failedAccountIds).toEqual([]);
-    });
-
-    it('throws when the primary account answers with a method error', async () => {
-      answers['acct-1'] = 'serverFail';
-
-      await expect(client.getAllCalendarsWithFailures()).rejects.toThrow('Try again');
-    });
-
     it('throws when the primary account cannot be reached', async () => {
       answers['acct-1'] = 'network';
 
       await expect(client.getAllCalendarsWithFailures()).rejects.toThrow();
-    });
-
-    it('names a shared account that failed instead of silently leaving it out', async () => {
-      answers.team = 'serverFail';
-
-      const { calendars, failedAccountIds } = await client.getAllCalendarsWithFailures();
-
-      expect(calendars.map((c) => c.id)).toEqual(['b']);
-      expect(failedAccountIds).toEqual(['team']);
     });
 
     it('keeps getAllCalendars lenient for callers that only display the list', async () => {

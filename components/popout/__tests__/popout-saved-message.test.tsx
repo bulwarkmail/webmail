@@ -122,7 +122,7 @@ describe('a message from a file in its own window', () => {
     expect(viewer?.noAutomaticActions).toBe(true);
   });
 
-  it('offers no action on a stored message, and no download of the file', async () => {
+  it('offers no action on a stored message', async () => {
     show();
     await settle();
     expect(viewer?.onDelete).toBeUndefined();
@@ -130,7 +130,6 @@ describe('a message from a file in its own window', () => {
     expect(viewer?.onToggleStar).toBeUndefined();
     expect(viewer?.onMarkAsRead).toBeUndefined();
     expect(viewer?.onSetTag).toBeUndefined();
-    expect(screen.queryByText('download')).toBeNull();
   });
 
   it('Reply opens a composer window with the message quoted, and marks no stored message answered', async () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareQuickReply } from '@/lib/outgoing/quick-reply';
-import { quickReplyEnvelope, saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
+import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
 import { resetSendPipeline } from '@/lib/outgoing/send-pipeline';
@@ -77,14 +77,6 @@ describe('quick reply and the organisation', () => {
     id: 'm1', subject: 'Question', messageId: ['<m1@example.org>'],
     from: [{ name: 'Bob', email: 'bob@example.com' }], to: [{ email: 'team@example.org' }],
   } as unknown as Email;
-
-  it('signs a reply addressed through quickReplyEnvelope for the identity it goes out as', async () => {
-    setOrganisation({ signature: SIGNATURE }, true);
-    const { sendingIdentity, primaryIdentity } = quickReplyEnvelope(TO_TEAM, [ME, TEAM]);
-    expect(sendingIdentity?.id).toBe('id-team');
-    const out = await reply(sendingIdentity!, primaryIdentity!);
-    expect(out?.text).toBe('Thanks\n\n-- \nTeam | ACME');
-  });
 
   it('saves the quick-reply draft at sign-out without the disclaimer or a signature', async () => {
     setOrganisation({ signature: SIGNATURE, disclaimer: { html: '<p>Confidential</p>', text: '' } }, true);

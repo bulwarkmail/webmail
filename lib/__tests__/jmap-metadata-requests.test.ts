@@ -21,8 +21,7 @@ const METADATA_CAPABILITY = 'urn:ietf:params:jmap:metadata';
 type MethodCall = [string, Record<string, unknown>, string];
 type RequestBody = { using: string[]; methodCalls: MethodCall[] };
 
-function makeSession(server: '0.16' | '1.0') {
-  const metadata = server === '1.0';
+function makeSession() {
   const info = { namespaces: [], supportsVendorNamespaces: true, supportsPrivate: true, maxDepth: null };
   return {
     capabilities: {
@@ -30,7 +29,7 @@ function makeSession(server: '0.16' | '1.0') {
       'urn:ietf:params:jmap:mail': {},
       'urn:ietf:params:jmap:submission': {},
       'urn:ietf:params:jmap:sieve': {},
-      ...(metadata ? { [METADATA_CAPABILITY]: {} } : {}),
+      [METADATA_CAPABILITY]: {},
     },
     accounts: {
       'acct-1': {
@@ -40,9 +39,7 @@ function makeSession(server: '0.16' | '1.0') {
           'urn:ietf:params:jmap:mail': {},
           'urn:ietf:params:jmap:submission': {},
           'urn:ietf:params:jmap:sieve': { implementation: 'Stalwart v1.0.0' },
-          ...(metadata
-            ? { [METADATA_CAPABILITY]: { dataTypes: { Email: info, Mailbox: info, SieveScript: info } } }
-            : {}),
+          [METADATA_CAPABILITY]: { dataTypes: { Email: info, Mailbox: info, SieveScript: info } },
         },
       },
     },
@@ -110,9 +107,9 @@ describe('JMAP Metadata never reaches the server', () => {
   let client: JMAPClient;
   let requests: RequestBody[];
 
-  async function connect(server: '0.16' | '1.0') {
+  async function connect() {
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify(makeSession(server)), { status: 200 }));
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify(makeSession()), { status: 200 }));
     client = new JMAPClient('https://mail.example.org', 'user@example.org', 'secret');
     await client.connect();
     fetchSpy.mockReset();
@@ -146,8 +143,8 @@ describe('JMAP Metadata never reaches the server', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['0.16', '1.0'] as const)('asks Mailbox/get and SieveScript/get for explicit RFC properties on Stalwart %s', async (server) => {
-    await connect(server);
+  it('asks Mailbox/get and SieveScript/get for explicit RFC properties on Stalwart 1.0', async () => {
+    await connect();
     await sweep();
 
     const folderList = ['id', 'name', 'parentId', 'role', 'sortOrder', 'totalEmails', 'unreadEmails', 'totalThreads', 'unreadThreads', 'myRights', 'isSubscribed'];
@@ -162,15 +159,8 @@ describe('JMAP Metadata never reaches the server', () => {
     expect(sieveGets[0][1].properties).toEqual(['id', 'name', 'blobId', 'isActive']);
   });
 
-  it('keeps the folder list working with the explicit properties on Stalwart 1.0', async () => {
-    await connect('1.0');
-    const mailboxes = await client.getMailboxes();
-    expect(mailboxes.map((m) => [m.id, m.role, m.sortOrder])).toEqual([['inbox', 'inbox', 1], ['drafts', 'drafts', 2], ['sent', 'sent', 3]]);
-    expect((await client.getSieveScripts()).map((s) => s.id)).toEqual(['sc1']);
-  });
-
   it('never selects metadata, sends ignoreMetadataOnlyChanges or uses the Metadata capability on Stalwart 1.0', async () => {
-    await connect('1.0');
+    await connect();
     await sweep();
 
     expect(requests.length).toBeGreaterThan(0);

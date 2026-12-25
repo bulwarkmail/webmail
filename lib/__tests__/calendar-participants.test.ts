@@ -278,23 +278,6 @@ describe('several attendees matching the user (#1793)', () => {
   });
 });
 
-describe('getUserStatus', () => {
-  it('returns the participation status', () => {
-    const event = makeEvent({ att1: attendeeParticipant });
-    expect(getUserStatus(event, ['bob@example.com'])).toBe('needs-action');
-  });
-
-  it('returns null when user not found', () => {
-    const event = makeEvent({ org: orgParticipant });
-    expect(getUserStatus(event, ['unknown@example.com'])).toBeNull();
-  });
-
-  it('returns null when no participants', () => {
-    const event = makeEvent(null);
-    expect(getUserStatus(event, ['alice@example.com'])).toBeNull();
-  });
-});
-
 describe('isDeclinedByUser', () => {
   it("is true only for the user's own declined entry", () => {
     const event = makeEvent({ att1: attendeeParticipant, dave: declinedAttendee });
@@ -775,11 +758,10 @@ describe('participantFieldsToSave', () => {
 // needs-action only where there is none). So when the user, as organizer,
 // changes when an event happens, the other attendees go back to
 // needs-action; every other save keeps the answers.
-describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('participantFieldsToSave for a moved event on Stalwart %s', (version) => {
-  // As each version stores them: 0.16.23 drops an attendee's roles, 1.0 keeps them.
+describe('participantFieldsToSave for a moved event', () => {
   const attendee = (address: string, participationStatus: CalendarParticipant['participationStatus']) => ({
     '@type': 'Participant', calendarAddress: `mailto:${address}`, email: address, participationStatus,
-    ...(version === '1.0' ? { roles: { attendee: true } } : {}),
+    roles: { attendee: true },
   }) as Partial<CalendarParticipant>;
   const organizer = (address: string) => ({
     '@type': 'Participant', calendarAddress: `mailto:${address}`, email: address, roles: { owner: true }, participationStatus: 'accepted',

@@ -32,12 +32,6 @@ vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: ()
 vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
 const config = vi.hoisted(() => ({ demoMode: false }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => config }));
-const lite = vi.hoisted(() => ({ on: false }));
-vi.mock('@/lib/lite', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/lite')>()),
-  get IS_LITE() { return lite.on; },
-}));
-
 
 import { CalendarApp } from '../calendar-app';
 

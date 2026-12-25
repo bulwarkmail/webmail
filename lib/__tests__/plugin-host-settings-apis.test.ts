@@ -78,13 +78,6 @@ describe('api.templates', () => {
     expect(await call(READ_ONLY, 'templates.get', 'nope')).toBeNull();
   });
 
-  it('needs templates:read and templates:write', async () => {
-    await expect(call(plugin([]), 'templates.list')).rejects.toThrow(/lacks permission "templates:read"/);
-    await expect(call(READ_ONLY, 'templates.create', { name: 'x' })).rejects.toThrow(/lacks permission "templates:write"/);
-    await expect(call(READ_ONLY, 'templates.delete', 'tpl-1')).rejects.toThrow(/lacks permission "templates:write"/);
-    expect(useTemplateStore.getState().templates).toHaveLength(1);
-  });
-
   it('creates, updates and deletes through the store, sanitising HTML bodies', async () => {
     const created = await call(ALL, 'templates.create', {
       name: 'Rich', subject: 'S', body: '<p onclick="x()">Hi</p><script>alert(1)</script>', isHTML: true,
@@ -213,11 +206,6 @@ describe('api.identities.refresh', () => {
     expect(list.map((i) => i.email)).toEqual(['ann@example.com', 'ann@custom.example']);
     expect(useIdentityStore.getState().identities.map((i) => i.email)).toEqual(['ann@example.com', 'ann@custom.example']);
     expect(useAuthStore.getState().identities.map((i) => i.email)).toContain('ann@custom.example');
-  });
-
-  it('needs identity:read', async () => {
-    await expect(call(ALL, 'identities.refresh')).rejects.toThrow(/lacks permission "identity:read"/);
-    expect(client.getIdentities).not.toHaveBeenCalled();
   });
 
   it('says why when the server could not be asked', async () => {

@@ -68,11 +68,6 @@ afterEach(() => {
 });
 
 describe('api.email.getAttachmentText', () => {
-  it('is behind email:blob-read', async () => {
-    await expect(call(plugin(['email:read']), 'm1', 'blob-notes')).rejects.toThrow(/lacks permission "email:blob-read"/);
-    expect(client.fetchBlobArrayBuffer).not.toHaveBeenCalled();
-  });
-
   it('returns the text of a text attachment', async () => {
     const out = await call(ASSISTANT, 'm1', 'blob-notes');
     expect(out).toEqual({

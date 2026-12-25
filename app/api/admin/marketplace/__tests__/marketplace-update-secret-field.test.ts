@@ -141,13 +141,6 @@ describe('a stored secret whose field stops being a secret', () => {
     expect(await pluginReadsItsSettings('pretty-dates')).toEqual({});
   });
 
-  it('an update that drops the credential and declares the field as plain text is asked about', async () => {
-    savedConfig.set('pretty-dates', { apiKey: FAKE });
-    const res = await update(v1, { configSchema: { apiKey: { type: 'string', label: 'Key' } } });
-    const got = await pluginReadsItsSettings('pretty-dates');
-    expect({ status: res.status, pluginReads: got.apiKey }).toEqual({ status: 409, pluginReads: undefined });
-  });
-
   it('an update that keeps the credential on a new secret field and frees the old one says so', async () => {
     savedConfig.set('pretty-dates', { apiKey: FAKE });
     const v2 = {
@@ -165,7 +158,7 @@ describe('a stored secret whose field stops being a secret', () => {
     expect({ accepted: accepted.status, questionNamesTheOldField: named || got.apiKey === undefined }).toEqual({ accepted: 200, questionNamesTheOldField: true });
   });
 
-  it.each(['string', 'select', 'number', 'boolean'])('the same with the field declared as %s', async (type) => {
+  it.each(['string', 'select', 'number', 'boolean'])('an update that drops the credential and declares the field as %s is asked about', async (type) => {
     savedConfig.set('pretty-dates', { apiKey: FAKE });
     const res = await update(v1, { configSchema: { apiKey: { type, label: 'Key', ...(type === 'select' ? { options: [{ label: 'a', value: 'a' }] } : {}) } } });
     const got = await pluginReadsItsSettings('pretty-dates');

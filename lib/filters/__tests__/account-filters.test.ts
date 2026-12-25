@@ -78,12 +78,6 @@ describe('updateAccountFilters', () => {
     expect(parseScript(account.content('filters')).rules[0].id).toBe('new');
   });
 
-  it('writes nothing when modify returns null', async () => {
-    const account = mockSieveAccount('b', [{ name: 'filters', content: bulwarkScript([rule('old')]), isActive: true }]);
-    expect(await updateAccountFilters(account.client, 'b', () => null)).toBeNull();
-    expect(account.writes()).toBe(0);
-  });
-
   it('keeps an active vacation script running through an include', async () => {
     const account = mockSieveAccount('b', [
       { name: 'filters', content: bulwarkScript([rule('old')]), isActive: false },

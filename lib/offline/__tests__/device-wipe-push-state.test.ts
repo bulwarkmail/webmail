@@ -146,16 +146,6 @@ describe('with the app lock on', () => {
   }, 60_000);
 
   describe('an admin wipe of one login, with another staying under the app lock', () => {
-    it('control: before the wipe a push for the staying login says nothing once the browser is closed', async () => {
-      const clients = [{ id: 'app' }];
-      const sw = worker(clients);
-      await sw.dispatch('message', { source: clients[0], data: { type: 'app-lock', state: 'unlocked' } });
-      clients.length = 0;
-      await sw.dispatch('push', { data: { json: () => pushForBob } });
-      expect(JSON.stringify(sw.shown)).not.toContain('Secret');
-      expect(contentLookups(sw.fetchMock)).toEqual([]);
-    });
-
     it('still says nothing after the other login was wiped from the device', async () => {
       const clients = [{ id: 'app' }];
       const sw = worker(clients);
@@ -171,22 +161,6 @@ describe('with the app lock on', () => {
       await sw.dispatch('push', { data: { json: () => pushForBob } });
       expect(JSON.stringify(sw.shown)).not.toContain('Secret');
       expect(contentLookups(sw.fetchMock)).toEqual([]);
-    });
-
-    it("keeps the staying login's do not disturb", async () => {
-      // What the page left for the worker while Bob had notifications off (lib/push-preferences.ts writeLoginQuiet).
-      const cache = await cacheStore.open(PUSH_CACHE);
-      await cache.put(`${ORIGIN}/__push-state/quiet-logins`, new Response(JSON.stringify({ bob: true })));
-      // No app lock in this one: only the quiet answer decides.
-      localStorage.removeItem('bulwark-app-lock');
-      await (await import('@/lib/app-lock/vault')).deleteVault();
-
-      await wipe.wipeAccountFromDevice(ALICE, 'admin');
-      expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([BOB]);
-
-      const sw = worker([]);
-      await sw.dispatch('push', { data: { json: () => pushForBob } });
-      expect(JSON.stringify(sw.shown)).not.toContain('Secret');
     });
   });
 

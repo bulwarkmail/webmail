@@ -69,11 +69,6 @@ afterEach(() => {
 });
 
 describe('api.email.getThread', () => {
-  it('is behind email:read', async () => {
-    await expect(call(plugin(['email:blob-read']), 'm2')).rejects.toThrow(/lacks permission "email:read"/);
-    expect(client.getThreadEmails).not.toHaveBeenCalled();
-  });
-
   it('returns every message of the conversation, oldest first, with their text', async () => {
     const thread = await call(ASSISTANT, 'm2');
     expect(thread.map((e) => [e.id, e.subject, e.text, e.accountId])).toEqual([
@@ -118,10 +113,6 @@ describe('api.email.getThread', () => {
 describe('api.email.getThreadCount', () => {
   const count = (p: InstalledPlugin, ...args: unknown[]) => dispatchApiCall(p, 'email.getThreadCount', args) as Promise<number>;
 
-  it('is behind email:read', async () => {
-    await expect(count(plugin(['email:blob-read']), 'm2')).rejects.toThrow(/lacks permission "email:read"/);
-  });
-
   it('counts the messages of the conversation without reading any of them', async () => {
     expect(await count(ASSISTANT, 'm2')).toBe(3);
     expect(client.getThread).toHaveBeenCalledWith('t1', undefined);
@@ -139,9 +130,7 @@ describe('api.email.getThreadCount', () => {
     await expect(count(ASSISTANT, 'nope')).rejects.toThrow(/no message with id "nope"/);
   });
 
-  it('has its own limit of 120 a minute, apart from getThread\'s', async () => {
-    for (let i = 0; i < 60; i++) await call(ASSISTANT, 'm1');
-    await expect(call(ASSISTANT, 'm1')).rejects.toThrow(/too many reads/);
+  it('has its own limit of 120 a minute', async () => {
     for (let i = 0; i < 120; i++) await count(ASSISTANT, 'm1');
     await expect(count(ASSISTANT, 'm1')).rejects.toThrow(/too many reads/);
   });

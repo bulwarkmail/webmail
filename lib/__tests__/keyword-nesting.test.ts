@@ -337,21 +337,6 @@ describe("keywordRenderings", () => {
 // How the components use the two together: resolve a tag to its display names,
 // then hand the ladder to `useShortenedText` to pick a rung.
 describe("keywordRenderings over formatKeywordLabels", () => {
-  it("shortens a display name by the same ladder as an id", () => {
-    const deep: KeywordDefinition[] = [
-      kw("work", "Work"),
-      kw("work/clients", "Clients"),
-      kw("work/clients/acme", "Acme"),
-      kw("work/clients/acme/eu", "Europe"),
-    ];
-
-    expect(keywordRenderings(formatKeywordLabels("work/clients/acme/eu", deep, true))).toEqual([
-      "Work/Clients/Acme/Europe",
-      "Work/../Acme/Europe",
-      "Work/.../Europe",
-    ]);
-  });
-
   it("treats a slash inside one display name as part of that name, not a level", () => {
     const slashed: KeywordDefinition[] = [kw("work", "Work"), kw("work/acme-r-d", "Acme/R&D")];
 

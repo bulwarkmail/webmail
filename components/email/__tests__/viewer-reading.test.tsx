@@ -390,13 +390,6 @@ describe('centered reading width', () => {
       useSettingsStore.setState({ interfaceLayout: 'default' } as never);
     }
   });
-
-  it('draws no card on a phone', async () => {
-    useSettingsStore.setState({ readingWidth: 'centered' } as never);
-    media.phone = true;
-    const { container } = await show(message({ html: '<p>Some text</p>' }));
-    expect(card(container)).toBeNull();
-  });
 });
 
 describe('message card', () => {
@@ -450,11 +443,6 @@ describe('message card', () => {
     useThemeStore.setState({ resolvedTheme: 'dark' });
     const { container } = await show(message({ html: '<p>Some text</p>' }));
     expect(card(container)).toBeNull();
-    const pane = container.querySelector<HTMLElement>('[data-reader-scroll]')!;
-    expect(pane.className).toBe('flex-1 overflow-auto overscroll-contain bg-muted/30');
-    const wrapper = pane.firstElementChild as HTMLElement;
-    expect(wrapper.className).toBe('min-h-full flex flex-col');
-    expect(wrapper.getAttribute('style')).toBeNull();
     const body = container.querySelector<HTMLElement>('[data-reader-body]')!;
     expect(body.style.backgroundColor).toBe('');
     expect(body).toHaveClass('bg-background');

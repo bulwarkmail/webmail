@@ -101,19 +101,6 @@ describe('Settings > Offline', () => {
     expect(screen.queryByTestId('offline-switch')).toBeNull();
   });
 
-  it('asks before turning off when a draft is only on this device, and counts both lists', async () => {
-    useOfflineStore.setState({
-      enabled: ['acc'],
-      localDrafts: [{ account: 'acc', localId: 'local-1', jmap: 'j', subject: 'Only here', status: 'waiting', createdAt: 0 }],
-      outbox: [{ id: 1, account: 'acc', createdAt: 0, subject: 'Queued', to: [], status: 'waiting' }],
-    });
-    render(<OfflineSettings />);
-    fireEvent.click(screen.getByTestId('offline-switch'));
-    expect(await screen.findByText('off_confirm_title')).toBeInTheDocument();
-    expect(offline.disableOffline).not.toHaveBeenCalled();
-    useOfflineStore.setState({ localDrafts: [], outbox: [] });
-  });
-
   it('asks for one draft alone', async () => {
     useOfflineStore.setState({
       enabled: ['acc'],
@@ -167,13 +154,6 @@ describe('the offline banner', () => {
     act(() => useOfflineStore.setState({ outbox: [{ id: 2, account: 'acc', createdAt: Date.now(), subject: 'Later', to: ['b@example.org'], status: 'waiting' }] }));
     expect(screen.getByTestId('offline-banner')).toBeInTheDocument();
     sessionStorage.clear();
-  });
-
-  it('stays away for an account that doesn\'t keep mail here', async () => {
-    const { OfflineBanner } = await import('../offline-banner');
-    useOfflineStore.setState({ enabled: [], browserOffline: true, outbox: [] });
-    render(<OfflineBanner />);
-    expect(screen.queryByTestId('offline-banner')).toBeNull();
   });
 });
 

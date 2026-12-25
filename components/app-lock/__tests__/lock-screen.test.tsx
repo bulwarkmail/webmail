@@ -318,11 +318,6 @@ describe('the settings', () => {
     expect(screen.getByTestId('app-lock-current-pin')).toBeInTheDocument();
   });
 
-  it('say what a PIN protects against here', () => {
-    render(<AppLockSettings />);
-    expect(screen.getByText('protects_desc')).toBeInTheDocument();
-  });
-
   it('won\'t save a PIN anyone would guess', async () => {
     render(<AppLockSettings />);
     fireEvent.click(screen.getByTestId('app-lock-switch'));

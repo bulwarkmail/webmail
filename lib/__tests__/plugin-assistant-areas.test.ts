@@ -30,7 +30,6 @@ vi.mock('@/lib/plugin-sandbox/assistant/b.runtime', () => ({
 const { PERM_PER_METHOD, dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
 const { snapshotHostFeatures } = await import('@/lib/plugin-sandbox/host-features');
 const { withAssistantRuntime } = await import('@/lib/plugin-sandbox/assistant/runtime');
-const { ASSISTANT_METHOD_TABLES } = await import('@/lib/plugin-sandbox/assistant');
 
 const plugin = { id: 'p', name: 'P', permissions: ['email:read'], managed: true } as never;
 
@@ -43,10 +42,6 @@ describe('the assistant areas', () => {
     const without = { ...(plugin as object), permissions: [] } as never;
     await expect(dispatchApiCall(without, 'email.probeArea', [])).rejects.toThrow(/lacks permission "email:read"/);
     expect(area.calls).toHaveLength(1);
-  });
-
-  it('leave other methods alone', () => {
-    expect(ASSISTANT_METHOD_TABLES.some((table) => 'email.get' in table)).toBe(false);
   });
 
   it('add their flags to api.host.features', () => {

@@ -94,11 +94,6 @@ describe("useAttachmentDrag", () => {
     expect(preventDefault).not.toHaveBeenCalled();
   });
 
-  it("stays draggable for a blob even where DownloadURL is ignored", () => {
-    const { result } = renderHook(() => useAttachmentDrag(source, true));
-    expect(result.current.draggable).toBe(true);
-  });
-
   it("releases a file that arrives after the tile is gone", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",

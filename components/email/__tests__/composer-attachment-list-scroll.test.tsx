@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 
@@ -179,24 +179,6 @@ vi.mock('@/components/email/quoted-html', () => ({
 }));
 vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => s }));
 
-// ─── Layout stubs ───────────────────────────────────────────────────────────────
-
-// jsdom has no layout and no ResizeObserver. Record what each observer
-// watches so a test can fire the composer's own observer after setting the
-// heights it reads.
-const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = [];
-
-class ResizeObserverStub {
-  private entry: { callback: ResizeObserverCallback; targets: Element[] };
-  constructor(callback: ResizeObserverCallback) {
-    this.entry = { callback, targets: [] };
-    observers.push(this.entry);
-  }
-  observe(target: Element) { this.entry.targets.push(target); }
-  unobserve() {}
-  disconnect() { this.entry.targets = []; }
-}
-
 const ATTACHMENTS = Array.from({ length: 12 }, (_, i) => ({
   blobId: `blob-${i}`,
   name: `invoice-${i}.pdf`,
@@ -233,15 +215,6 @@ function chipRow() {
  * chip shows, wrapping, and the row is bounded and scrolls itself.
  */
 describe('attachment list', () => {
-  beforeEach(() => {
-    observers.length = 0;
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('shows every attachment, with no counter to expand', () => {
     render(<EmailComposer initialData={DRAFT} />);
 

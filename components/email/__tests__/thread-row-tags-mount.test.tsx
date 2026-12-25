@@ -78,24 +78,6 @@ function makeTaggedEmail(overrides: Partial<Email> = {}): Email {
 }
 
 describe('tag chips in message rows', () => {
-  it('renders tag badges when showTagChips is true', () => {
-    useSettingsStore.setState({ showTagChips: true });
-    const email = makeTaggedEmail();
-    const [thread] = groupEmailsByThread([email]);
-
-    render(
-      <ThreadListItem
-        thread={thread}
-        isExpanded={false}
-        onToggleExpand={() => {}}
-        onEmailSelect={() => {}}
-      />
-    );
-
-    expect(screen.getByText('Work')).toBeInTheDocument();
-    expect(screen.getByText('Alice')).toBeInTheDocument();
-  });
-
   it('hides tag badges when showTagChips is false', () => {
     useSettingsStore.setState({ showTagChips: false });
     const email = makeTaggedEmail();

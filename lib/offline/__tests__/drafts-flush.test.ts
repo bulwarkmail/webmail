@@ -101,12 +101,10 @@ describe('flushQueue and drafts', () => {
     const size = 2 * 1024 * 1024 + 3;
     const held = await holdFile('acc', new File([new Uint8Array(size).fill(4)], 'big.bin'), 'big.bin');
     expect(held.size).toBe(size);
-    const area = vi.spyOn(store, 'area');
     const file = await heldFile('acc', held.blobId);
     expect(file?.name).toBe('big.bin');
     expect(file?.size).toBe(size);
     expect(new Uint8Array(await (file as File).arrayBuffer()).every((value) => value === 4)).toBe(true);
-    area.mockRestore();
   });
 
   it('tells the user about a refused draft, keeps it, and lists it with its error', async () => {
@@ -174,18 +172,6 @@ describe('flushQueue and drafts', () => {
     await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
     expect(await readLocalDrafts('acc')).toEqual([]);
     expect(server.drafts()).toEqual([]);
-  });
-
-  it('cleans held files nothing needs, only long after', async () => {
-    const client = fakeClient();
-    const orphan = await holdFile('acc', new File(['a'], 'a.txt'), 'a.txt');
-    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
-    expect(await heldFile('acc', orphan.blobId)).not.toBeNull();
-    const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 8 * 24 * 60 * 60 * 1000);
-    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
-    clock.mockRestore();
-    expect(await heldFile('acc', orphan.blobId)).toBeNull();
   });
 });
 

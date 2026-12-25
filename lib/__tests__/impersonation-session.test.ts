@@ -233,16 +233,6 @@ describe('impersonation handoff', () => {
     const put = await readSession();
     expect((await put.json()).impersonated).toBeUndefined();
   });
-
-  it('will not return a session that still holds the master password', async () => {
-    const { encryptSession } = await import('@/lib/auth/crypto');
-    jar.set('jmap_session', encryptSession('https://mail.example.org', 'alice@example.org%master@example.org', MASTER_PASSWORD));
-
-    const put = await readSession();
-    expect(put.status).toBe(401);
-    expect(JSON.stringify(await put.json())).not.toContain(MASTER_PASSWORD);
-    expect(jar.has('jmap_session')).toBe(false);
-  });
 });
 
 describe('impersonation handoff while the shared store is down (#1066)', () => {

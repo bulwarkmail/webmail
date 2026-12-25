@@ -333,21 +333,6 @@ describe("PushNotificationPrompt", () => {
     ]);
   });
 
-  it("re-syncs an existing registration in the background on mount", async () => {
-    mocks.enabled = true;
-    render(<PushNotificationPrompt />);
-    await advancePromptDelay();
-
-    expect(mocks.resyncWebPush).toHaveBeenCalledTimes(1);
-    expect(mocks.resyncWebPush).toHaveBeenCalledWith(
-      expect.objectContaining({
-        relayBaseUrl: "https://notifications.relay.bulwarkmail.org",
-      }),
-    );
-    // Only the explicit Enable button may start the interactive flow.
-    expect(mocks.enableWebPush).not.toHaveBeenCalled();
-  });
-
   it("renews push for every connected login, not only the active one", async () => {
     // Push for bob was enabled from the all-accounts panel; he never becomes
     // the active account, so only this background pass keeps his
@@ -369,6 +354,8 @@ describe("PushNotificationPrompt", () => {
       accountLabel: "bob@example.com",
       relayBaseUrl: "https://notifications.relay.bulwarkmail.org",
     });
+    // Only the explicit Enable button may start the interactive flow.
+    expect(mocks.enableWebPush).not.toHaveBeenCalled();
   });
 
   it("renews the other logins again when the tab returns to the foreground", async () => {

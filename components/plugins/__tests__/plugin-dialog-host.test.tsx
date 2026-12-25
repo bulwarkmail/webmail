@@ -141,17 +141,6 @@ describe('Escape in a plugin dialog', () => {
     expect(behind).not.toHaveBeenCalled();
   });
 
-  it('closes a prompt without reaching what is behind it', async () => {
-    render(<PluginDialogHost />);
-    let answer: Promise<unknown>;
-    act(() => { answer = awaitPrompt({ pluginId: 'p', kind: 'prompt', title: 'Name', message: '', fields: [{ name: 'n', label: 'Name' }] }); });
-
-    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Escape' }); });
-
-    await expect(answer!).resolves.toBeNull();
-    expect(behind).not.toHaveBeenCalled();
-  });
-
   it('leaves Escape to the rest of the app once the dialog is gone', async () => {
     render(<PluginDialogHost />);
     act(() => { void awaitCustomDialog({ pluginId: 'p', title: 'Pick', message: '', slot: 'plugin-dialog' }); });

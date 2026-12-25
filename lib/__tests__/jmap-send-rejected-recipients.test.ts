@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { RecipientsRejectedError, formatRejectedRecipients, rejectedRecipients } from '../jmap/email-submission';
+import { RecipientsRejectedError, rejectedRecipients } from '../jmap/email-submission';
 import type { DeliveryStatus } from '../jmap/types';
 
 // #1123: Stalwart runs RCPT TO while creating the EmailSubmission. A refused
@@ -124,13 +124,6 @@ describe('rejectedRecipients', () => {
   it('reports nothing without a deliveryStatus', () => {
     expect(rejectedRecipients(null)).toEqual({ rejected: [], all: false });
     expect(rejectedRecipients({})).toEqual({ rejected: [], all: false });
-  });
-
-  it('formats recipients with their replies', () => {
-    expect(formatRejectedRecipients([
-      { email: 'gone@example.com', smtpReply: MAILBOX_GONE },
-      { email: 'other@example.com', smtpReply: '' },
-    ])).toBe(`gone@example.com (${MAILBOX_GONE}), other@example.com`);
   });
 });
 

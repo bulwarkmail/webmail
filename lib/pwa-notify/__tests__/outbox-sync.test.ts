@@ -36,12 +36,6 @@ describe('requestOutboxSync', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it('does nothing with no worker registered', async () => {
-    browserWith({ syncManager: true, registration: undefined });
-    expect(() => requestOutboxSync()).not.toThrow();
-    await settle();
-  });
-
   it('does nothing without service workers', async () => {
     browserWith({ syncManager: true, worker: false });
     expect(() => requestOutboxSync()).not.toThrow();

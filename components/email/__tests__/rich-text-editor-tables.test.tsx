@@ -235,8 +235,7 @@ describe('turning the first row into headers', () => {
         expect(cell.style).not.toMatch(/(^|;)\s*color\s*:/i);
       }
       // The second row keeps its pasted colours.
-      const body = editor.getHTML();
-      expect(body).toMatch(/Cell 1/);
+      expect(editor.getHTML()).toMatch(/<td[^>]*background-color: (#ffffff|rgb\(255, 255, 255\))[^>]*>(<p[^>]*>)?Cell 1/);
       editor.destroy();
     });
 

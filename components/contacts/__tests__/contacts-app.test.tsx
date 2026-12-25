@@ -92,14 +92,6 @@ function drawer() {
 
 describe('ContactsApp', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => {
-    // Unmount first: signed out, the page would draw its whole loading skeleton.
-    cleanup();
-    act(() => {
-      useAuthStore.setState({ isAuthenticated: false, client: null });
-      useContactStore.setState({ contacts: [], selectedContactId: null, selectedContactIds: new Set() });
-    });
-  });
 
   it("takes the closed drawer out of reach, so it can't cover the nav rail or catch Tab", () => {
     renderContacts();
@@ -643,14 +635,6 @@ describe('the Contacts page', () => {
     expect(screen.getAllByText('Alice Smith').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bob Jones').length).toBeGreaterThan(0);
     expect(givenName()).toBeNull();
-  });
-
-  it('opens a contact picked in the list, then its form from Edit', () => {
-    open();
-    fireEvent.click(screen.getAllByText('Bob Jones')[0]);
-    expect(useContactStore.getState().selectedContactId).toBe('c-bob');
-    fireEvent.click(screen.getAllByRole('button', { name: /form\.edit_title|^edit$/ })[0]);
-    expect(screen.queryByDisplayValue('Bob')).not.toBeNull();
   });
 });
 

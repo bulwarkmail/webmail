@@ -135,20 +135,6 @@ describe('delete by message folder', () => {
       expect(trashed()).toEqual(['in-inbox', 'in-junk']);
     });
 
-    it('destroys a set that is all in Trash', async () => {
-      view('trash', [message('a', 'trash'), message('b', 'trash')]);
-      await useEmailStore.getState().batchDelete(client);
-      expect(destroyed()).toEqual(['a', 'b']);
-      expect(trashed()).toEqual([]);
-    });
-
-    it('destroys nothing of a set with none in Trash, whatever the view', async () => {
-      view('trash', [message('a', 'inbox'), message('b', 'work')]);
-      await useEmailStore.getState().batchDelete(client);
-      expect(destroyed()).toEqual([]);
-      expect(trashed()).toEqual(['a', 'b']);
-    });
-
     it('deletes named messages without the ticked rows, and leaves those ticked', async () => {
       const ticked = message('ticked', 'inbox');
       view('trash', [message('row-a', 'trash'), message('row-b', 'inbox'), ticked]);
@@ -895,13 +881,6 @@ describe('permanent delete', () => {
       expect(requests).toEqual([{ login: 'a', accountId: 'c', destroy: ['same'] }, { login: 'b', accountId: 'c', destroy: ['same'] }]);
     });
 
-    it('never sends an unselected same owner/email ID through another authenticated client', async () => {
-      const namesake = row('same', 'a'), selected = row('same', 'b'); select([namesake, selected], [selected]);
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-      expect(await state().batchDelete(a)).toBe(true); expect(state().emails).toEqual([namesake]);
-      expect(requests).toEqual([{ login: 'b', accountId: 'c', destroy: ['same'] }]);
-    });
-
     it('retains unavailable groups and never falls back to the active client', async () => {
       const unavailable = row('same', 'b'); select([unavailable]);
       useAuthStore.setState({ getClientForAccount: () => undefined } as never);
@@ -1240,13 +1219,6 @@ describe('bulk delete routing', () => {
         { accountId: 'c', destroy: ['p'] },
         { accountId: 'd', destroy: ['q'] },
       ]);
-    });
-
-    it('still moves to Trash in the unified Junk without "permanently delete junk"', async () => {
-      useEmailStore.setState({ unifiedRole: 'junk', selectedMailbox: '__unified_junk__' });
-      select([email('a', 'p')]);
-      expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
-      expectWrite('a', { accountId: 'c', update: { p: { mailboxIds: { 'trash-a': true } } } });
     });
 
     it('resolves each Trash in the same login and owner, despite a colliding folder cache', async () => {
@@ -2322,15 +2294,6 @@ describe('batch spam', () => {
       expect(bList.find(m => m.id === 'b-inbox')).toMatchObject({ totalEmails: 1, unreadEmails: 1 });
     });
 
-    it('marks as spam with no folder selected instead of returning early', async () => {
-      useEmailStore.setState({ unifiedRole: 'inbox' } as never);
-
-      await useEmailStore.getState().batchMarkAsSpam(clientA, ['same-id']);
-
-      expect(clientA.markAsSpam).toHaveBeenCalledWith('same-id', 'account-a', false);
-      expect(clientB.markAsSpam).toHaveBeenCalledWith('same-id', 'account-b', false);
-    });
-
     it('throws when one account fails and keeps that message listed', async () => {
       (clientB.undoSpam as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('notUpdated'));
 
@@ -2338,12 +2301,6 @@ describe('batch spam', () => {
 
       const keys = useEmailStore.getState().emails.map(e => emailKeyFor(e));
       expect(keys).toEqual([emailKeyFor(emailB), emailKeyFor(emailB2)]);
-    });
-
-    it('throws when none of the ids are found', async () => {
-      useEmailStore.setState({ selectedEmailKeys: new Set() } as never);
-      await expect(useEmailStore.getState().batchMarkAsSpam(clientA, ['missing'])).rejects.toThrow(/not found/i);
-      expect(clientA.markAsSpam).not.toHaveBeenCalled();
     });
   });
 

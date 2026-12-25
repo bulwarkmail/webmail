@@ -6,7 +6,6 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
-import { useIdentityStore } from '@/stores/identity-store';
 import { jmapSetError } from '@/lib/jmap/core/errors';
 import type { Mailbox } from '@/lib/jmap/types';
 import * as webPush from '@/lib/web-push';
@@ -214,13 +213,6 @@ describe('NotificationSettings - mailboxes shared by ACL', () => {
         mailbox('inbox', 'acct-1', false),
         mailbox('acct-group:inbox', 'acct-group', true),
         mailbox('acct-acl:projects', 'acct-acl', true),
-      ],
-    });
-    // Stalwart 0.16 gives a group's members an identity with its address.
-    useIdentityStore.setState({
-      identities: [
-        { id: 'i-own', name: 'Me', email: 'me@example.com', mayDelete: false },
-        { id: 'i-group', name: 'Team', email: 'team@example.com', mayDelete: true },
       ],
     });
   });

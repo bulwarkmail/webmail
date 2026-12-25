@@ -43,7 +43,6 @@ const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: { externalMail: { domains: ['partner.com'] } },
-  scopes: [{ id: 'two', label: 'Org two', match: { domains: ['org-two.test'] }, policy: {} }],
 };
 
 let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
@@ -77,14 +76,6 @@ describe('External mail section', () => {
     fireEvent.click(screen.getByTestId('org-external-recipient-warning'));
     await act(async () => { await latest!.save(); });
     expect((puts[0].organisation as { externalMail: unknown }).externalMail).toMatchObject({ senderLabel: true, recipientWarning: true, domains: ['partner.com'] });
-  });
-
-  it('writes a scope override only into that scope', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('two'));
-    fireEvent.click(screen.getByTestId('org-external-sender-label'));
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ externalMail: { senderLabel: true } });
-    expect(latest!.policy?.organisation?.externalMail.senderLabel).toBe(false);
   });
 
   it('takes the typed domain list apart when the field is left', async () => {

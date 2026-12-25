@@ -37,7 +37,6 @@ const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
-  scopes: [{ id: 'support', label: 'Support team', match: { groups: ['support@example.org'] }, policy: {} }],
 };
 
 let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
@@ -70,13 +69,5 @@ describe('Team mailboxes section', () => {
     await act(async () => { await latest!.save(); });
     expect((puts[0].organisation as { teamMailboxes: unknown }).teamMailboxes).toEqual({ enabled: true });
     expect(screen.getByRole('link', { name: 'How team mailboxes work' }).getAttribute('href')).toBe('https://bulwarkmail.org/docs/guides/organisation/team-mailboxes');
-  });
-
-  it('turns it on for one group only when that group is picked', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('support'));
-    act(() => { fireEvent.click(screen.getByTestId('org-team-mailboxes-enabled')); });
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ teamMailboxes: { enabled: true } });
-    expect(latest!.policy?.organisation?.teamMailboxes?.enabled ?? false).toBe(false);
   });
 });

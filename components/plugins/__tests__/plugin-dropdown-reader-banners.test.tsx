@@ -182,27 +182,3 @@ describe('the banners plugins draw in the reader', () => {
     expect(listBox()).toBeNull();
   });
 });
-
-// The toolbar itself carries the mark in the real reader (reader-list-avoid-marks.test.tsx); here,
-// with the parts as marked, a narrow list anchored in the reader-header frame finds no room:
-// the subject below, the toolbar above.
-describe('the reader toolbar', () => {
-  it('keeps a list anchored in the reader-header frame off the toolbar above it', async () => {
-    plugin('alpha');
-    usePluginStore.setState({ plugins: [...plugins.values()] } as never);
-    boxes.set('toolbar', { left: 696, top: 108, right: 1400, bottom: 165 });
-    boxes.set('alpha:reader-header', { left: 696, top: 165, right: 1400, bottom: 199 });
-    boxes.set('subject', { left: 696, top: 199, right: 1400, bottom: 280 });
-    render(
-      <>
-        <div data-box="toolbar" {...{ [AVOID]: '' }} />
-        <PluginIframeSlot pluginId="alpha" slot="reader-header" extraProps={{}} />
-        <div data-box="subject" {...{ [AVOID]: '' }} />
-      </>,
-    );
-    const frames = await framesOf(1);
-    act(() => frames.get('alpha')!.opts.onResize(34));
-    askFrom(frames, 'alpha', 'reader-header', { left: 0, top: 32, bottom: 34, width: 220, height: 2 });
-    expect(listBox()).toBeNull();
-  });
-});

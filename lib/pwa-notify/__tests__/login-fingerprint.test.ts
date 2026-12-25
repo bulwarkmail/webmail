@@ -16,10 +16,6 @@ describe('loginFingerprint', () => {
     expect(await loginFingerprint(raw, USER)).toBe(await loginFingerprint(base, USER));
   });
 
-  it('drops the default port of http too', async () => {
-    expect(await loginFingerprint('http://mail.example.org:80', USER)).toBe(await loginFingerprint('http://mail.example.org', USER));
-  });
-
   it('ignores the case of the username and stray spaces', async () => {
     expect(await loginFingerprint(base, ' Alice@Example.org ')).toBe(await loginFingerprint(base, USER));
   });

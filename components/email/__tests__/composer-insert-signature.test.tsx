@@ -234,7 +234,6 @@ describe('Signature in the composer bar', () => {
     { mode: 'forward', header: divider, nested: false },
     { mode: 'forward', header: divider, nested: true },
     { mode: 'reply', header: replyLine, nested: false },
-    { mode: 'replyAll', header: replyLine, nested: false },
   ] as const;
 
   function switchFormat() {

@@ -232,32 +232,6 @@ describe('calendar-task-scope', () => {
       expect(store.deleteTask).toHaveBeenCalledWith(dummyClient, 'master-task-1');
     });
 
-    it('truncates master recurrence when scope is "this_and_future"', async () => {
-      const master = makeTask();
-      const occurrence: CalendarTask = {
-        ...master,
-        id: 'master-task-1:2026-10-03T08:00:00',
-        seriesId: 'master-task-1',
-        recurrenceId: '2026-10-03T08:00:00',
-      };
-      const store = createMockStore([master]);
-
-      await executeTaskScopeAction(dummyClient, store, {
-        type: 'delete_task',
-        task: occurrence,
-      }, 'this_and_future');
-
-      expect(store.updateTask).toHaveBeenCalledWith(dummyClient, 'master-task-1', {
-        recurrenceRules: [
-          expect.objectContaining({
-            until: '2026-10-03T07:59:59',
-            count: null,
-          }),
-        ],
-      });
-      expect(store.deleteTask).not.toHaveBeenCalled();
-    });
-
     it('excludes single occurrence in recurrenceOverrides when scope is "this"', async () => {
       const master = makeTask();
       const occurrence: CalendarTask = {

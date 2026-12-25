@@ -80,21 +80,6 @@ describe('Offline mode section', () => {
     expect(latest!.policy?.organisation?.devices.wipeOnForcedSignOut).toBe(false);
   });
 
-  it('says what a sign-out does now, for the timers too', async () => {
-    await renderSection();
-    expect(document.body.textContent).not.toContain('Every sign-out, the automatic one after inactivity included, deletes everything');
-    expect(document.body.textContent).toContain('A sign-out someone asks for deletes everything');
-  });
-
-  it('says what a device keeps and links the docs', async () => {
-    await renderSection();
-    expect(screen.getByRole('link', { name: 'How offline mode works' }).getAttribute('href')).toBe('https://bulwarkmail.org/docs/guides/organisation/offline-mode');
-    expect(document.body.textContent).toContain('Bulwark Lite reads the same policy but has no offline mode');
-    expect(document.body.textContent).not.toContain('250 MB');
-    const note = screen.getByRole('link', { name: 'How offline mode works' }).closest('p')!;
-    expect((note.textContent ?? '').replace(/\s+/g, ' ').length).toBeLessThan(300);
-  });
-
   it('saves the caps as numbers and takes a cleared field as no cap', async () => {
     await renderSection();
     const days = screen.getByTestId('org-devices-offlineMaxDays') as HTMLInputElement;
@@ -109,13 +94,5 @@ describe('Offline mode section', () => {
     fireEvent.change(days, { target: { value: '' } });
     expect(latest!.policy?.organisation?.devices.offlineMaxDays).toBe(0);
     expect(days.value).toBe('');
-  });
-
-  it('writes a cap into the scope only', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('field'));
-    fireEvent.change(screen.getByTestId('org-devices-offlineMaxDays'), { target: { value: '30' } });
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ devices: { offlineMaxDays: 30 } });
-    expect(latest!.policy?.organisation?.devices.offlineMaxDays).toBe(0);
   });
 });

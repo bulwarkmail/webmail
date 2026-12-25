@@ -22,15 +22,6 @@ describe('apps modal', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('closes on Escape after a click on its heading', () => {
-    const onClose = vi.fn();
-    render(<SidebarAppsModal isOpen onClose={onClose} />);
-    const heading = screen.getByRole('heading', { name: 'modal_title' });
-    fireEvent.mouseDown(heading);
-    fireEvent.keyDown(heading, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalled();
-  });
-
   // One way to add the first app: the button sat at the top and the empty
   // state below it drew a second, bigger plus that did nothing.
   it('offers one add button, in the empty state, while there are no apps', () => {

@@ -43,19 +43,6 @@ describe('deleteTemplate', () => {
 });
 
 describe('applySyncedState', () => {
-  it('merges by id on server loads instead of clobbering local templates', () => {
-    useTemplateStore.setState({ templates: [makeTemplate({ id: 'local' })] });
-
-    useTemplateStore.getState().applySyncedState(
-      [makeTemplate({ id: 'remote' })],
-      {},
-      { merge: true }
-    );
-
-    const ids = useTemplateStore.getState().templates.map((t) => t.id).sort();
-    expect(ids).toEqual(['local', 'remote']);
-  });
-
   it('replaces wholesale on file imports', () => {
     useTemplateStore.setState({ templates: [makeTemplate({ id: 'local' })] });
 

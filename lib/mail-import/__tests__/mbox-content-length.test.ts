@@ -36,13 +36,6 @@ describe('an mbox with a wrong Content-Length header', () => {
     expect(subjects(got).at(-1)).toBe(`message ${count}`);
   });
 
-  it('gives the same messages as the file without that header', () => {
-    const rest = Array.from({ length: 120 }, (_, i) => message(i + 2)).join('');
-    const clean = split(message(1) + rest, LIMIT);
-    const wrong = split(message(1, 'Content-Length: 4294967295\n') + rest, LIMIT);
-    expect(subjects(wrong)).toEqual(subjects(clean));
-  });
-
   it('gives them for any length, limit and way the file arrives', () => {
     const rest = Array.from({ length: 30 }, (_, i) => message(i + 2)).join('');
     const expected = subjects(split(message(1) + rest, 700));

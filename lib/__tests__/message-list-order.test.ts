@@ -7,7 +7,6 @@ import {
   hasTextLevels,
   isDefaultOrder,
   keywordFirst,
-  levelKeyword,
   orderForMailbox,
   orderKeywords,
   placeHeldRows,
@@ -74,13 +73,6 @@ describe('sanitizeSortLevels', () => {
 });
 
 describe('keyword semantics', () => {
-  it('maps the boolean criteria onto JMAP keywords', () => {
-    expect(levelKeyword({ criterion: 'unread', direction: 'desc' })).toBe('$seen');
-    expect(levelKeyword({ criterion: 'starred', direction: 'desc' })).toBe('$flagged');
-    expect(levelKeyword({ criterion: 'tag', direction: 'desc', tagId: 'red' })).toBe('$label:red');
-    expect(levelKeyword({ criterion: 'receivedAt', direction: 'desc' })).toBeNull();
-  });
-
   it('lists the keywords an order sorts on', () => {
     expect(orderKeywords([
       { criterion: 'unread', direction: 'desc' },

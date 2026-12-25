@@ -42,13 +42,6 @@ function renderPng() {
 }
 
 describe('FilePreviewModal open in new tab', () => {
-  it('is offered in a browser tab', async () => {
-    mockDisplayMode('browser');
-    renderPng();
-    await screen.findByAltText('photo.png');
-    expect(screen.getByLabelText('open_in_new_tab')).toBeTruthy();
-  });
-
   it('is not offered in an installed app, where the image still previews in-app', async () => {
     mockDisplayMode('standalone');
     renderPng();

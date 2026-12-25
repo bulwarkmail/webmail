@@ -360,14 +360,6 @@ describe('usePluginStore', () => {
         expect(synced()).toMatchObject({ enabled: false, chosen: true });
       });
 
-      it('keeps one off that was turned off because it kept failing', async () => {
-        usePluginStore.setState({ plugins: [record({ enabled: false, status: 'installed', chosen: true })] });
-        vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
-        serve(optional);
-        await usePluginStore.getState().initializePlugins();
-        expect(synced()).toMatchObject({ enabled: false });
-      });
-
       it('takes back what the default turned on when the admin switches to off, and nothing the user turned on', async () => {
         vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
         serve({ ...optional, defaultOn: false });
@@ -493,10 +485,6 @@ describe('usePluginStore', () => {
 });
 
 describe('installPlugin', () => {
-  beforeEach(() => {
-    resetStore();
-  });
-
   it('keeps the translations a plugin ships', async () => {
     // Uploads are off unless the admin allows them.
     const { usePolicyStore } = await import('@/stores/policy-store');
@@ -551,15 +539,6 @@ describe('plugins the user installs', () => {
 
     expect(result).toMatchObject({ success: false, reason: 'uploads-disabled' });
     expect(usePluginStore.getState().plugins).toHaveLength(0);
-  });
-
-  it('refuses a user\'s ZIP unless the admin allowed uploads', async () => {
-    await setFeatures({ pluginsEnabled: true });
-    await mockExtract();
-
-    const result = await usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
-
-    expect(result).toMatchObject({ success: false, reason: 'uploads-disabled' });
   });
 
   it('refuses a package that reuses the id of an admin plugin', async () => {

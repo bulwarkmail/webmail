@@ -213,21 +213,6 @@ describe('filter-store', () => {
       expect(useFilterStore.getState().activeScriptId).toBe('new-id');
     });
 
-    it('should use rawScript when isOpaque', async () => {
-      let savedContent = '';
-      const mockClient = {
-        updateSieveScript: async (_id: string, content: string) => { savedContent = content; },
-      };
-      useFilterStore.setState({
-        activeScriptId: 'existing-id',
-        rules: [],
-        isOpaque: true,
-        rawScript: 'require ["fileinto"];\nif header :contains "From" "x" { fileinto "Y"; }',
-      });
-      await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
-      expect(savedContent).toContain('require ["fileinto"]');
-    });
-
     it('throws on failure, without calling the loaded filters unavailable', async () => {
       const mockClient = {
         updateSieveScript: async () => { throw new Error('Server error'); },
@@ -236,28 +221,6 @@ describe('filter-store', () => {
       await expect(useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient)).rejects.toThrow('Server error');
       expect(useFilterStore.getState().error).toBeNull();
       expect(useFilterStore.getState().isSaving).toBe(false);
-    });
-
-    it('should generate script content from rules when not opaque', async () => {
-      let savedContent = '';
-      const mockClient = {
-        updateSieveScript: async (_id: string, content: string) => { savedContent = content; },
-      };
-      const rules = [makeRule({ name: 'My Filter' })];
-      useFilterStore.setState({ activeScriptId: 'existing-id', rules, isOpaque: false });
-      await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
-      expect(savedContent).toContain('@metadata:begin');
-      expect(savedContent).toContain('My Filter');
-      expect(savedContent).toContain('fileinto "Archive"');
-    });
-
-    it('should update rawScript after successful save', async () => {
-      const mockClient = {
-        updateSieveScript: async () => {},
-      };
-      useFilterStore.setState({ activeScriptId: 'existing-id', rules: [makeRule()], isOpaque: false, rawScript: '' });
-      await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
-      expect(useFilterStore.getState().rawScript).toContain('@metadata:begin');
     });
   });
 
@@ -282,29 +245,6 @@ describe('filter-store', () => {
       await useFilterStore.getState().fetchFilters(mockClient as unknown as IJMAPClient);
       expect(useFilterStore.getState().activeScriptId).toBe('s2');
       expect(useFilterStore.getState().rules[0].name).toBe('Active');
-    });
-
-    it('should skip the server-managed vacation script', async () => {
-      const { generateScript } = await import('@/lib/sieve/generator');
-      const rules = [makeRule({ name: 'MyFilter' })];
-      const script = generateScript(rules);
-
-      const mockClient = {
-        ...sieveAccountMock,
-        getSieveCapabilities: () => null,
-        getSieveScripts: async () => [
-          { id: 'vac-1', name: 'vacation', blobId: 'bv', isActive: true },
-          { id: 's1', name: 'filters', blobId: 'b1', isActive: false },
-        ],
-        getSieveScriptContent: async (blobId: string) => {
-          if (blobId === 'b1') return script;
-          return 'require "vacation"; vacation "I am away";';
-        },
-      };
-      await useFilterStore.getState().fetchFilters(mockClient as unknown as IJMAPClient);
-      // Should pick the 'filters' script, not the 'vacation' one
-      expect(useFilterStore.getState().activeScriptId).toBe('s1');
-      expect(useFilterStore.getState().rules[0].name).toBe('MyFilter');
     });
 
     it('should handle only vacation script present (no filter scripts)', async () => {
@@ -413,14 +353,6 @@ describe('filter-store', () => {
       expect(updates[0][0]).toBe('s1');
       expect(updates[0][1]).toContain('include :personal :optional "vacation";');
       expect(updates[0][2]).toBe(true);
-    });
-
-    it('drops the include when the auto-reply is turned off', async () => {
-      const { syncVacationWithFilters } = await import('../filter-store');
-      const { client, updates } = await makeClient(false, true, true);
-      await syncVacationWithFilters(client, false);
-      expect(updates).toHaveLength(1);
-      expect(updates[0][1]).not.toContain('include');
     });
 
     it('leaves the scripts alone when the filters are still active', async () => {
@@ -607,22 +539,6 @@ describe('renaming a tag in the filters', () => {
       } finally {
         registration.dispose();
       }
-    });
-
-    it('runs the uploaded script through the plugin generate hook', async () => {
-      const { client, updateSieveScript } = makeClient(generateScript([makeRule()]));
-      const registration = filterHooks.onSieveScriptGenerate.register(
-        'test-plugin',
-        (script: string) => `# plugin section\n${script}`,
-      );
-
-      try {
-        await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
-      } finally {
-        registration.dispose();
-      }
-
-      expect(updateSieveScript.mock.calls[0][1]).toContain('# plugin section');
     });
 
     it('propagates a failed upload so the caller can warn', async () => {

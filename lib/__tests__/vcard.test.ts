@@ -620,11 +620,6 @@ describe("vCard 4.0 export (issue #1407)", () => {
     expect(Object.keys(reparsed.relatedTo ?? {})).toEqual(["Sam Smith, Jr.", "urn:uuid:42"]);
   });
 
-  it("writes vCard 3.0 GEO coordinates as a geo: URI", () => {
-    expect(linesOf(card({ addresses: { a0: { coordinates: "37.386013;-122.082932" } } })))
-      .toContain("GEO:geo:37.386013,-122.082932");
-  });
-
   it("folds long lines at 75 octets without splitting a UTF-8 character", () => {
     const note = "Rendez-vous à l'hôtel de ville, salle des fêtes, près de l'église ".repeat(4).trim();
     const vcf = generateVCard([card({ notes: { n0: { note } } })]);
@@ -684,11 +679,6 @@ describe("MEMBER export", () => {
     expect(lines).toContain("MEMBER:urn:uuid:0f3c9d2e");
     expect(lines).toContain("MEMBER:mailto:ann@example.com");
     expect(vcf).not.toContain("urn:uuid:urn:uuid:");
-  });
-
-  it("prefixes a bare key with urn:uuid:", () => {
-    expect(generateVCard([group({ "0f3c9d2e": true, gone: false })]).split("\r\n").filter(l => l.startsWith("MEMBER:")))
-      .toEqual(["MEMBER:urn:uuid:0f3c9d2e"]);
   });
 
   it("round-trips members through import and export", () => {

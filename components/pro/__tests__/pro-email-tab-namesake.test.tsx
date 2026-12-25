@@ -36,7 +36,6 @@ vi.mock('@/lib/popout/moved-undo', () => ({ offerMoveUndo: async () => {} }));
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { ProEmailTabBody } from '../pro-email-tab-body';
 import { ProEmailView } from '../pro-email-view';
 
 const OWN = 'ee'; // the active login's own JMAP account
@@ -161,8 +160,8 @@ describe('own message in a Pro tab while the Mail tab shows a team mailbox with 
   it('Delete moves the own message to the own Trash, not the team message', async () => {
     await openTab({ client: active, clientAccountId: 'login-a' });
     await act(async () => { await viewer().onDelete(); });
-    const written = accountsWritten(active, OWN);
-    expect(written.filter((w) => w.endsWith(`:${GROUP}`))).toEqual([]);
+    expect(accountsWritten(active, OWN)).toEqual([`moveToTrash:${OWN}`]);
+    expect((active.moveToTrash.mock.calls[0] as unknown[])[1]).toBe('b');
     // The team's row is still listed in the Mail tab.
     expect(useEmailStore.getState().emails.map((e) => e.subject)).toEqual(['TEAM customer order']);
   });
@@ -172,13 +171,6 @@ describe('own message in a Pro tab while the Mail tab shows a team mailbox with 
     await act(async () => { await viewer().onToggleStar(); });
     expect(accountsWritten(active, OWN).filter((w) => w.endsWith(`:${GROUP}`))).toEqual([]);
     expect(useEmailStore.getState().emails[0].keywords?.$flagged).toBeFalsy();
-  });
-
-  it('Mark read marks the own message, not the team message', async () => {
-    await openTab({ client: active, clientAccountId: 'login-a' });
-    await act(async () => { await viewer().onMarkAsRead(ID, true); });
-    expect(accountsWritten(active, OWN).filter((w) => w.endsWith(`:${GROUP}`))).toEqual([]);
-    expect(useEmailStore.getState().emails[0].keywords?.$seen).toBeFalsy();
   });
 });
 
@@ -336,21 +328,5 @@ describe('the other actions of a Pro tab while the Mail tab lists a namesake', (
     await act(async () => { await viewer().onMarkAsRead(ID, false); });
     expect(accountsWritten(active, OWN)).toEqual([`markAsRead:${OWN}`]);
     expect((active.markAsRead.mock.calls[0] as unknown[])[1]).toBe(false);
-  });
-});
-
-describe('a Pro message tab of a login without a client', () => {
-  it('reads nothing through the active login and says the login is not connected', async () => {
-    const active = makeClient(OWN, { [OWN]: message('OWN private note') });
-    useAuthStore.setState({
-      activeAccountId: 'login-a',
-      client: active as never,
-      getClientForAccount: (id: string) => (id === 'login-a' ? active : undefined) as never,
-    } as never);
-    const view = render(<ProEmailTabBody tabId="t1" data={{ accountId: '', clientAccountId: 'login-b', emailId: ID, mailboxId: null, title: 'B payroll' }} />);
-    await act(async () => {});
-    expect(active.getEmail).not.toHaveBeenCalled();
-    expect(viewerProps.current).toBeNull();
-    expect(view.getByText('notifications.not_connected')).toBeTruthy();
   });
 });

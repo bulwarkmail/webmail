@@ -282,19 +282,4 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
     expect(Object.values(one?.addresses ?? {})[0]?.components).toEqual(beforeAddress?.components);
     await context.close();
   });
-
-  test('the contact menu says Merge with… in German too', async ({ browser }) => {
-    test.skip(!TAKE_SHOTS, 'Shot only from the 1.0 run');
-    test.setTimeout(180_000);
-    const context = await browser.newContext({ ...contextOptions(), locale: 'de-DE', viewport: { width: 1366, height: 768 } });
-    const page = await context.newPage();
-    await login(page);
-    await page.goto('/contacts');
-    await page.getByRole('option').filter({ hasText: 'Anna Example' }).first().click();
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).first().click();
-    await expect(page.getByRole('menuitem', { name: 'Zusammenführen mit…' })).toBeVisible();
-    await expect(page.getByText(/Mögliche Duplikate \(\d+\)/)).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/pim-fix-14-after-de.png` });
-    await context.close();
-  });
 });

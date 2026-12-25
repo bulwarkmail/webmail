@@ -285,26 +285,6 @@ describe('pasting an Office table into the composer', () => {
     editor.destroy();
   });
 
-  it('keeps a wrapped source cell wrapping at its column', () => {
-    const editor = makeEditor();
-    // A 64px column holding text that only fits when wrapped: the column
-    // keeps the source's width (the cell's colwidth) and carries no nowrap,
-    // so the text wraps at 64px exactly as it did in the spreadsheet.
-    editor.view.pasteHTML(
-      `<html><head><meta name=ProgId content=Excel.Sheet></head><body><table>
-      <col width=64><col width=64>
-      <tr><td>a cell with text far too long for one line</td><td>x</td></tr>
-      </table></body></html>`,
-      new Event('paste') as ClipboardEvent,
-    );
-    const row = editor.state.doc.firstChild!.firstChild!;
-    expect(row.child(0).attrs.colwidth).toEqual([64]);
-    expect(row.child(1).attrs.colwidth).toEqual([64]);
-    const td = editor.view.dom.querySelector('td')!;
-    expect(td.style.whiteSpace).toBe('');
-    editor.destroy();
-  });
-
   it('serializes the styling back out for sending', () => {
     const editor = makeEditor();
     editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);

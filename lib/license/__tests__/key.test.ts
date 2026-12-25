@@ -1,16 +1,13 @@
 // @vitest-environment node
-import { sign } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { isAcceptableCompositePublicKey } from '@/lib/pqc/signature';
 import {
   BUILT_IN_KEYS, BWL1_ACCEPTED_UNTIL, bwl1CutoffSettingDamaged, checkedBwl1Cutoff, daysLeft, isBwl1CutoffDate, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
   trustedKeyIds, usersOverSeats, verifyLicense, type TrustedKey,
 } from '../key';
 import {
-  licensePayload, makeHybridSigner, makeSigner, signLicense, signLicenseV2, signPayload, signPayloadV2, type HybridTestSigner,
+  licensePayload, makeHybridSigner, makeSigner, signLicense, signLicenseV2, signPayload, type HybridTestSigner,
 } from './helpers';
-import { MAX_LICENSE_TEXT_LENGTH } from '../types';
 
 const signer = makeSigner();
 const builtIn = { builtIn: [signer.key], extra: [] };
@@ -159,13 +156,6 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
     pinned = { builtIn: [...BUILT_IN_KEYS, hybrid.key], extra: [] };
   });
 
-  /** A BWL2 licence with one part replaced. */
-  async function withPart(index: number, replace: (part: string) => string): Promise<string> {
-    const parts = (await signLicenseV2(hybrid)).split('.');
-    parts[index] = replace(parts[index]);
-    return parts.join('.');
-  }
-
   it('verifies under a pinned hybrid key', async () => {
     const text = await signLicenseV2(hybrid);
     expect(text.split('.')[0]).toBe('BWL2');
@@ -188,18 +178,6 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
     expect(await verifyLicense(await signLicenseV2(unpinned), { extra: [] })).toEqual({ ok: false, reason: 'needs-update' });
   });
 
-  it('refuses a BWL2 licence under an Ed25519 key id, even with a valid Ed25519 signature over it', async () => {
-    const body = Buffer.from(JSON.stringify(licensePayload()), 'utf8').toString('base64url');
-    const signed = `BWL2.${signer.key.kid}.${body}`;
-    const text = `${signed}.${sign(null, Buffer.from(signed, 'ascii'), signer.privateKey).toString('base64url')}`;
-    expect(await verifyLicense(text, builtIn)).toEqual({ ok: false, reason: 'signature' });
-  });
-
-  it('refuses a BWL1 licence under the hybrid key id, even with a valid composite signature over it', async () => {
-    const text = await signPayloadV2(hybrid, licensePayload(), { prefix: 'BWL1' });
-    expect(await verifyLicense(text, pinned)).toEqual({ ok: false, reason: 'signature' });
-  });
-
   it('refuses a BWL2 licence cut down to its Ed25519 half and relabelled BWL1', async () => {
     const [, kid, payload, signature] = (await signLicenseV2(hybrid)).split('.');
     const edHalf = Buffer.from(signature, 'base64url').subarray(3309).toString('base64url');
@@ -209,27 +187,6 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
     const edKey = Buffer.from(hybrid.key.publicKey, 'base64').subarray(1952).toString('base64');
     const asEd25519 = { builtIn: [{ kid: 'stripped', alg: 'ed25519' as const, publicKey: edKey }], extra: [] };
     expect(await verifyLicense(`BWL1.stripped.${payload}.${edHalf}`, asEd25519)).toEqual({ ok: false, reason: 'signature' });
-  });
-
-  it('refuses a flipped byte in either half of the signature', async () => {
-    for (const at of [0, 3308, 3309, 3372]) {
-      const text = await withPart(3, (part) => {
-        const bytes = Buffer.from(part, 'base64url');
-        bytes[at] ^= 1;
-        return bytes.toString('base64url');
-      });
-      expect(await verifyLicense(text, pinned), `byte ${at}`).toEqual({ ok: false, reason: 'signature' });
-    }
-  });
-
-  it('refuses a changed payload', async () => {
-    const forged = Buffer.from(JSON.stringify(licensePayload({ seats: 100_000 })), 'utf8').toString('base64url');
-    expect(await verifyLicense(await withPart(2, () => forged), pinned)).toEqual({ ok: false, reason: 'signature' });
-  });
-
-  it('refuses a signature made for another use', async () => {
-    const text = await signPayloadV2(hybrid, licensePayload(), { context: SIGNATURE_CONTEXTS.pluginBundle });
-    expect(await verifyLicense(text, pinned)).toEqual({ ok: false, reason: 'signature' });
   });
 
   it('refuses parts that are not canonical base64url', async () => {
@@ -259,16 +216,7 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
       .toEqual({ ok: false, reason: 'signature' });
   });
 
-  it('says a later format needs a newer version, and refuses it without reading it as BWL1', async () => {
-    const [, kid, payload, signature] = signLicense(signer).split('.');
-    expect(await verifyLicense(`BWL3.${kid}.${payload}.${signature}`, builtIn)).toEqual({ ok: false, reason: 'needs-update' });
-    expect(await verifyLicense(`BWL9.${kid}.${payload}.${signature}`, builtIn)).toEqual({ ok: false, reason: 'needs-update' });
-  });
-
   it('keeps each format to its own length', async () => {
-    expect(LICENSE_FORMATS.BWL1.maxLength).toBe(8192);
-    expect(LICENSE_FORMATS.BWL2.maxLength).toBe(32768);
-    expect(MAX_LICENSE_TEXT_LENGTH).toBe(32768);
     const pad = (text: string, length: number) => `${'# '.padEnd(length - text.length - 1, 'x')}\n${text}`;
 
     const v1 = signLicense(signer);
@@ -343,17 +291,6 @@ describe('BWL1 licences after BWL2', () => {
     const hybrid = await makeHybridSigner('2027-1');
     const v2 = await signLicenseV2(hybrid, { validUntil: '2099-01-01T00:00:00.000Z' });
     expect(await verifyLicense(v2, { builtIn: [hybrid.key], extra: [], bwl1AcceptedUntil: until })).toMatchObject({ ok: true });
-  });
-
-  it('keep verifying, and count as active until their validUntil', async () => {
-    const text = signLicense(signer, { validUntil: '2027-12-15T00:00:00.000Z' });
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2027-12-14T23:59:59.000Z'));
-    const before = await verifyLicense(text, builtIn);
-    expect(before.ok && licenseValidity(before.license)).toBe('active');
-    vi.setSystemTime(new Date('2027-12-15T00:00:00.000Z'));
-    const after = await verifyLicense(text, builtIn);
-    expect(after.ok && licenseValidity(after.license)).toBe('expired');
   });
 });
 

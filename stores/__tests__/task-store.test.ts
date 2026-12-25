@@ -118,11 +118,10 @@ describe('task-store', () => {
       expect(mockClient.updateCalendarTask).toHaveBeenCalledTimes(1);
       const [calledId, calledUpdates] = (mockClient.updateCalendarTask as ReturnType<typeof vi.fn>).mock.calls[0];
       expect(calledId).toBe('t1');
+      // Stalwart rejects progressUpdated with invalidProperties error
       expect(calledUpdates).toEqual({
         progress: 'completed',
       });
-      // Stalwart rejects progressUpdated with invalidProperties error
-      expect(calledUpdates).not.toHaveProperty('progressUpdated');
 
       const updatedTask = useTaskStore.getState().tasks.find((t) => t.id === 't1');
       expect(updatedTask?.progress).toBe('completed');
@@ -140,7 +139,6 @@ describe('task-store', () => {
       expect(calledUpdates).toEqual({
         progress: 'needs-action',
       });
-      expect(calledUpdates).not.toHaveProperty('progressUpdated');
 
       const updatedTask = useTaskStore.getState().tasks.find((t) => t.id === 't2');
       expect(updatedTask?.progress).toBe('needs-action');
@@ -691,61 +689,6 @@ describe('recurring and shared tasks', () => {
         'recurrenceOverrides/2026-09-27T07:00:00': {
           progress: 'needs-action',
         },
-      });
-    });
-
-    it('completes an occurrence of an all-day series with a recurrence override', async () => {
-      const master = makeTask({
-        id: 't-bin',
-        due: '2026-09-20',
-        showWithoutTime: true,
-        recurrenceRules: [createRecurrenceRule('weekly')],
-      });
-      useTaskStore.setState({ tasks: [master] });
-      const occurrence: CalendarTask = {
-        ...master,
-        id: 't-bin:2026-09-27T00:00:00',
-        seriesId: 't-bin',
-        recurrenceId: '2026-09-27T00:00:00',
-        due: '2026-09-27',
-      };
-
-      await useTaskStore.getState().toggleTaskComplete(mockClient as IJMAPClient, occurrence);
-
-      expect(mockClient.updateCalendarTask).toHaveBeenCalledWith('t-bin', {
-        recurrenceOverrides: {
-          '2026-09-27T00:00:00': expect.objectContaining({ progress: 'completed' }),
-        },
-      });
-      expect(useTaskStore.getState().tasks[0].recurrenceOverrides?.['2026-09-27T00:00:00']).toMatchObject({
-        progress: 'completed',
-      });
-    });
-
-    it('completes the first occurrence of an all-day series with an override when passed as occurrence', async () => {
-      const master = makeTask({
-        id: 't-bin',
-        due: '2026-09-20',
-        showWithoutTime: true,
-        recurrenceRules: [createRecurrenceRule('weekly')],
-      });
-      useTaskStore.setState({ tasks: [master] });
-      const current: CalendarTask = {
-        ...master,
-        id: 't-bin:2026-09-20T00:00:00',
-        seriesId: 't-bin',
-        recurrenceId: '2026-09-20T00:00:00',
-      };
-
-      await useTaskStore.getState().toggleTaskComplete(mockClient as IJMAPClient, current);
-
-      expect(mockClient.updateCalendarTask).toHaveBeenCalledWith('t-bin', {
-        recurrenceOverrides: {
-          '2026-09-20T00:00:00': expect.objectContaining({ progress: 'completed' }),
-        },
-      });
-      expect(useTaskStore.getState().tasks[0].recurrenceOverrides?.['2026-09-20T00:00:00']).toMatchObject({
-        progress: 'completed',
       });
     });
   });

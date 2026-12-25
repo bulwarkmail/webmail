@@ -11,12 +11,6 @@ beforeEach(() => {
 });
 
 describe('interceptWithResult', () => {
-  it('lets the action through unchanged without handlers', async () => {
-    const ctx = { href: 'https://a.example/' };
-    expect(await interceptWithResult(uiHooks.onBeforeExternalLink, ctx, acceptLinkRewrite))
-      .toEqual({ allowed: true, value: ctx });
-  });
-
   it('stops on false and does not ask later handlers', async () => {
     const later = vi.fn();
     uiHooks.onBeforeExternalLink.register('a', () => false);
@@ -33,13 +27,6 @@ describe('interceptWithResult', () => {
     const out = await interceptWithResult(uiHooks.onBeforeExternalLink, { href: 'https://a.example/', emailId: 'e1' }, acceptLinkRewrite);
     expect(out).toEqual({ allowed: true, value: { href: 'https://proxy.example/?u=1', emailId: 'e1' } });
     expect(second).toHaveBeenCalledWith({ href: 'https://proxy.example/?u=1', emailId: 'e1' });
-  });
-
-  it('calls every handler once', async () => {
-    const handler = vi.fn(() => ({ href: 'https://b.example/' }));
-    uiHooks.onBeforeExternalLink.register('a', handler);
-    await interceptWithResult(uiHooks.onBeforeExternalLink, { href: 'https://a.example/' }, acceptLinkRewrite);
-    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it('skips a handler that throws (fails open)', async () => {

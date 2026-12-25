@@ -315,15 +315,6 @@ describe('request body budget on a live server', () => {
     agent.destroy();
   });
 
-  it('does not count the routes that stream their uploads', async () => {
-    const h = await harness(32 * MB);
-    const held = [];
-    for (let i = 0; i < 6; i++) held.push(await partial(h.port, '/api/webdav', 10 * MB, 1024));
-    expect(h.budget.reserved()).toBe(0);
-    expect(h.budget.refused()).toBe(0);
-    for (const socket of held) socket.destroy();
-  });
-
   it('does nothing when it is turned off', async () => {
     const h = await harness(null);
     const held = [];

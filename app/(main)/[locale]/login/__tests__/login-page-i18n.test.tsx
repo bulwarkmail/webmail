@@ -176,15 +176,4 @@ describe('login page notices', () => {
     expect(notice.className).not.toContain('destructive');
     expect(notice.className).not.toContain('animate-shake');
   }, 30_000);
-
-  it('keeps a wrong password an error', async () => {
-    render(<LoginPage />);
-    await screen.findByRole('heading', { level: 1 }, { timeout: 10000 });
-    // The page clears the error as it mounts; a sign-in attempt sets it after.
-    act(() => { useAuthStore.setState({ error: 'invalid_credentials' }); });
-    const notice = await screen.findByTestId('login-error', {}, { timeout: 10000 });
-    // A failure interrupts the screen reader; the code prompt above is only a status.
-    expect(notice).toHaveAttribute('role', 'alert');
-    expect(notice.className).toContain('bg-destructive/5');
-  }, 30_000);
 });

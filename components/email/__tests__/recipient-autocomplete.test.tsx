@@ -247,17 +247,6 @@ describe('recipient autocomplete', () => {
     expect(screen.queryByText('user')).not.toBeInTheDocument();
   });
 
-  it('adds the top suggestion on Tab', async () => {
-    render(<EmailComposer initialData={EMPTY_DATA} />);
-    const input = toInput();
-    type(input, 'userc');
-    await settle();
-
-    fireEvent.keyDown(input, { key: 'Tab' });
-
-    expect(screen.getByTitle('User C <userc@example.org>')).toBeInTheDocument();
-  });
-
   it('keeps a complete typed address that no suggestion matches exactly', async () => {
     render(<EmailComposer initialData={EMPTY_DATA} />);
     const input = toInput();

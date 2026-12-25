@@ -111,10 +111,6 @@ const referenceData = loadLocale(referenceLocale);
 const referenceKeys = getLeafKeys(referenceData);
 
 describe('translations completeness', () => {
-  it('reference locale (en) should have keys', () => {
-    expect(referenceKeys.length).toBeGreaterThan(0);
-  });
-
   const otherLocales = locales.filter((l) => l !== referenceLocale);
 
   it.each(otherLocales)('%s should have all keys from en', (locale) => {

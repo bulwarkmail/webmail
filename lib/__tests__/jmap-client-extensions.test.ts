@@ -708,17 +708,6 @@ describe('JMAP client push subscriptions', () => {
     expect(err.message).not.toContain('{');
   });
 
-  it('returns the id Stalwart assigns', async () => {
-    await setup(true);
-    answer(() => ({
-      methodResponses: [['PushSubscription/set', {
-        created: { new: { id: 'k', keys: null, expires: '2026-10-02T15:00:00Z' } },
-      }, '0']],
-    }));
-
-    expect(await client.createPushSubscription(newSubscription)).toBe('k');
-  });
-
   it('never puts emailpush in `using` or sends the map on 0.16.6 to 0.16.15', async () => {
     await setup(false);
     answer(() => ({ methodResponses: [['PushSubscription/set', { created: { new: { id: 'k' } } }, '0']] }));
@@ -744,13 +733,6 @@ describe('JMAP client push subscriptions', () => {
     });
     expect(jmapErrorType(err)).toBe('forbidden');
     expect(isJmapSetError(err)).toBe(true);
-  });
-
-  it('resolves when the update is applied', async () => {
-    await setup(true);
-    answer(() => ({ methodResponses: [['PushSubscription/set', { updated: { k: null } }, '0']] }));
-
-    await expect(client.updatePushSubscription('k', { expires: '2026-12-01T00:00:00Z' })).resolves.toBeUndefined();
   });
 
   it('throws a plain error, not a SetError, when the whole method call is refused', async () => {

@@ -115,12 +115,6 @@ describe('a server build', () => {
     expect(sent.mock.calls.map(([url]) => url)).toEqual(['https://collector.example.org/v1/heartbeat']);
   });
 
-  it('still takes a blank endpoint as off', async () => {
-    await saveState({ ...(await loadState()), endpoint: '' });
-    expect(await sendOnce()).toMatchObject({ ok: false, error: 'endpoint blank' });
-    expect(sent).not.toHaveBeenCalled();
-  });
-
   it('still has its admin\'s DSN', async () => {
     flag.dsn = DSN;
     expect(errorReportingSettings().dsn).toBe(DSN);

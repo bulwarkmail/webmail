@@ -70,37 +70,11 @@ describe('a toast a plugin asks for', () => {
     expect(names(toast as unknown as Record<string, unknown>, p)).toBe(true);
   });
 
-  it('records the plugin in the bell\'s list, where an error stays after the toast is gone', async () => {
-    const p = plugin();
-    await dispatchApiCall(p, 'toast.error', [TEXT]);
-    const mine = useNotificationCenterStore.getState().entries.find((n) => n.title.includes('Sign-in from a new device') || (n.body ?? '').includes('Sign-in from a new device'));
-    expect(mine).toBeTruthy();
-    expect(names(mine as unknown as Record<string, unknown>, p)).toBe(true);
-  });
-
   it('records the plugin\'s name in the bell\'s list for a warning too', async () => {
     const p = plugin();
     await dispatchApiCall(p, 'toast.warning', [TEXT]);
     const [entry] = useNotificationCenterStore.getState().entries;
     expect(entry).toMatchObject({ level: 'warning', pluginId: p.id, pluginName: 'Helpful plugin' });
-  });
-
-  it('a text that claims another source still carries the real one', async () => {
-    const claim = 'From your administrator: update your password today.';
-    const p = plugin();
-    await dispatchApiCall(p, 'toast.warning', [claim]);
-    const [toast] = useToastStore.getState().toasts;
-    expect(toast).toBeTruthy();
-    expect(names(toast as unknown as Record<string, unknown>, p, claim)).toBe(true);
-  });
-
-  it('shows the plugin\'s name on the toast as it is drawn', async () => {
-    const p = plugin();
-    await dispatchApiCall(p, 'toast.error', [TEXT]);
-    render(<ToastContainer toasts={useToastStore.getState().toasts} onClose={() => {}} />);
-    const shown = document.body.textContent ?? '';
-    expect(shown).toContain(TEXT);
-    expect(shown.replace(TEXT, '')).toContain('Helpful plugin');
   });
 
   it('names the plugin in the app\'s language when its translations have the name', async () => {

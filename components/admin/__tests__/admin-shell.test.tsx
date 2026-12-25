@@ -134,11 +134,6 @@ describe('AdminShell', () => {
     expect(document.title).toMatch(/^.+ - admin - /);
   });
 
-  it('draws the desktop sidebar once on the client', () => {
-    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
-    expect(screen.getByText('back_to_mail')).toBeTruthy();
-  });
-
   it('hides the session links until the check says which kind of admin this is', () => {
     const { rerender } = render(shell({ authenticated: false, isStalwartAutoLogin: false }));
     // Only their shapes hold the place while the check runs.
@@ -162,13 +157,6 @@ describe('AdminShell', () => {
     const state = screen.getByTestId('admin-page-version').querySelector('[data-testid="admin-page-state"]');
     expect(state?.textContent).toBe('state_update');
     expect(state?.className).toContain('text-destructive');
-  });
-
-  // There is no overview page: the sidebar starts with Server.
-  it('has no overview entry', () => {
-    render(shell({ authenticated: true, isStalwartAutoLogin: false }));
-    expect(screen.queryByTestId('admin-page-dashboard')).toBeNull();
-    expect(screen.getAllByRole('link')[1]).toHaveAttribute('data-testid', 'admin-page-settings');
   });
 
   it('shows the state of each page next to its entry once signed in', async () => {

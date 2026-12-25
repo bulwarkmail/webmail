@@ -85,7 +85,6 @@ describe('ICalImportModal with an initial file', () => {
   });
 
   it('picks the default calendar when the calendars load after it opened', async () => {
-    const importEvents = vi.fn();
     const c = client();
     const view = render(<ICalImportModal calendars={[]} client={c as never} onClose={vi.fn()} initialFile={ics()} />);
     await screen.findByText('Standup');
@@ -98,6 +97,5 @@ describe('ICalImportModal with an initial file', () => {
       />,
     );
     await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('b'));
-    expect(importEvents).not.toHaveBeenCalled();
   });
 });

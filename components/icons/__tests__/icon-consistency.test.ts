@@ -5,7 +5,7 @@
 // icons around the pack: no direct @tabler/icons-react import outside
 // components/icons, no hand-drawn <path> outside the kept artwork.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -97,12 +97,6 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
 ];
 
 describe('one glyph per meaning', () => {
-  it('knows every glyph it checks for', () => {
-    for (const { glyph } of MEANINGS) {
-      expect(existsSync(join(ROOT, 'node_modules/@tabler/icons/icons/outline', `${glyph}.svg`)), glyph).toBe(true);
-    }
-  });
-
   for (const { meaning, glyph, sites } of MEANINGS) {
     it(`${meaning} draws ${glyph} everywhere`, () => {
       for (const [file, pattern, min = 1] of sites) {

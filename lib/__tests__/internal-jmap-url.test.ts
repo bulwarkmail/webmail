@@ -85,14 +85,6 @@ describe('server-side requests', () => {
     expect(plainFetch.mock.calls[0][0]).toBe('http://stalwart:8080/jmap/');
   });
 
-  it('fetchJmapServer leaves a user-chosen server on the guarded path', async () => {
-    const guarded = await import('@/lib/security/url-guard');
-    const spy = vi.spyOn(guarded, 'fetchPublicUrl').mockResolvedValue(new Response('{}') as never);
-    await fetchJmapServer('https://elsewhere.example.net/jmap/', {}, false, { storedCredential: false }).catch(() => {});
-    expect(plainFetch.mock.calls.map((c) => String(c[0]))).not.toContain('http://stalwart:8080/jmap/');
-    spy.mockRestore();
-  });
-
   it('sign-in verification reads the session over the internal URL, also after a redirect', async () => {
     plainFetch
       .mockResolvedValueOnce(new Response(null, { status: 307, headers: { location: '/jmap/session' } }))

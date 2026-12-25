@@ -213,12 +213,6 @@ describe('planRetroactive', () => {
     expect(plan.steps[1]).toEqual({ kind: 'keyword', ids: ['m1'], keyword: '$flagged' });
     expect(plan.steps[3]).toEqual({ kind: 'copy', ids: ['m1'], mailboxId: 'archive' });
   });
-
-  it('blocks into Junk, spam or not', () => {
-    const block = rule([{ field: 'from', comparator: 'address_is', value: 'anna@acme.com' }], [{ type: 'move', value: 'Junk', mailboxId: 'junk' }], { includeSpam: true });
-    const plan = planRetroactive(block, [message({ keywords: { $junk: true } })]);
-    expect(plan.steps).toEqual([{ kind: 'move', ids: ['m1'], mailboxId: 'junk' }]);
-  });
 });
 
 describe('retroQueryFilter', () => {

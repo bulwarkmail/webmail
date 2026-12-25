@@ -35,7 +35,6 @@ const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
-  scopes: [{ id: 'sales', label: 'Sales', match: { groups: ['sales@example.org'] }, policy: {} }],
 };
 
 let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
@@ -65,14 +64,5 @@ describe('Out-of-office calendar section', () => {
     expect((stored.restrictions as Record<string, unknown>).vacationBlockCalendar).toEqual({ locked: true, value: true });
     fireEvent.change(select, { target: { value: 'users' } });
     expect(latest!.restriction('vacationBlockCalendar').value).toBeUndefined();
-  });
-
-  it('writes a scope\'s lock only into that scope', async () => {
-    render(<Harness />);
-    await waitFor(() => expect(screen.getByTestId('org-ooo-notes')).toBeInTheDocument());
-    act(() => latest!.setScopeId('sales'));
-    fireEvent.change(screen.getByLabelText('Out-of-office blocks the calendar'), { target: { value: 'never' } });
-    expect(latest!.policy?.scopes?.[0].policy.restrictions).toEqual({ vacationBlockCalendar: { locked: true, value: false } });
-    expect(latest!.policy?.restrictions.vacationBlockCalendar).toBeUndefined();
   });
 });

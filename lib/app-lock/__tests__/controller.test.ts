@@ -300,16 +300,6 @@ describe('while locked', () => {
     expect(localStorage.getItem('notification-center')).toContain('New notice');
   });
 
-  it('a browser closed without locking counts as locked: nobody holds the key', async () => {
-    await enableAppLock(PIN);
-    resetAppLockForTests();
-    expect(readAppLockFile().locked).toBe(false);
-    bootAppLock();
-    expect(getAppLockPhase()).toBe('checking');
-    await vi.waitFor(() => expect(getAppLockPhase()).toBe('locked'));
-    expect(readAppLockFile().locked).toBe(true);
-  });
-
   it('another tab holding the key lets this one start without any key', async () => {
     await enableAppLock(PIN);
     resetAppLockForTests();

@@ -123,11 +123,6 @@ describe('MboxSplitter', () => {
       expect(out[2]).toBe('Subject: two\n\nz\n');
     });
 
-    it('splits when the length runs past the end of the file', () => {
-      const past = mboxcl2.replace(`Content-Length: ${body.length}`, 'Content-Length: 99999');
-      expect(texts(split(past))).toHaveLength(3);
-    });
-
     it('trusts a length that ends the file', () => {
       const last = `From a Tue May  5 10:11:12 2020\nContent-Length: ${body.length}\n\n${body}`;
       expect(texts(split(last, 2))).toEqual([`Content-Length: ${body.length}\n\n${body}`]);

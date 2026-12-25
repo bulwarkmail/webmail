@@ -679,21 +679,6 @@ describe('expandRecurringEvents', () => {
   });
 
   // -----------------------------------------------------------------------
-  // All-day events
-  // -----------------------------------------------------------------------
-  describe('all-day events', () => {
-    it('expands all-day weekly events', () => {
-      const event = makeEvent({
-        start: '2025-01-06T00:00:00',
-        showWithoutTime: true,
-        recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'weekly' })],
-      });
-      const result = expand(event, '2025-01-06T00:00:00', '2025-01-28T00:00:00');
-      expect(result).toHaveLength(4); // 4 Mondays: 6, 13, 20, 27
-    });
-  });
-
-  // -----------------------------------------------------------------------
   // Edge cases
   // -----------------------------------------------------------------------
   describe('edge cases', () => {

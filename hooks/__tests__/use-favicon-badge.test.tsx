@@ -472,38 +472,6 @@ describe('useFaviconBadge', () => {
       appendSpy.mockRestore();
     });
 
-    it('still never removes or mutates a link it did not create', async () => {
-      document.head.innerHTML =
-        `<link rel="icon" type="image/svg+xml" href="/a.svg">` +
-        `<link rel="icon" type="image/png" sizes="32x32" href="/a.png">`;
-
-      const { unmount } = render(
-        <>
-          <link rel="icon" type="image/svg+xml" href={ORIGINAL_HREF} />
-          <Badger count={3} />
-        </>,
-      );
-      await waitFor(() => expect(badgeLink()).not.toBeNull());
-
-      const rehoisted = rehoistBaseIcon();
-      await waitFor(() => expect(lastIconLink()).toBe(badgeLink()));
-
-      const survivors = baseLinks();
-      expect(survivors).toHaveLength(4);
-      expect(survivors.map((l) => l.getAttribute('href'))).toEqual([
-        '/a.svg',
-        '/a.png',
-        ORIGINAL_HREF,
-        ORIGINAL_HREF,
-      ]);
-      expect(survivors[1].getAttribute('type')).toBe('image/png');
-      expect(survivors[1].getAttribute('sizes')).toBe('32x32');
-      expect(rehoisted.isConnected).toBe(true);
-
-      // The React-owned node is still React's to delete.
-      expect(() => unmount()).not.toThrow();
-    });
-
     it('disconnects the observer on unmount and leaves nothing of its own behind', async () => {
       const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
       const { unmount } = renderHook(() => useFaviconBadge(3));

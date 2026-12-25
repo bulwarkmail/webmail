@@ -62,7 +62,7 @@ describe('classification labels', () => {
         ['bob@example.org'], '[Confidential] x', 'body', undefined, undefined, 'identity-1', 'user@example.com',
         undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
         {
-          headers: { Sensitivity: 'Personal', 'X-Other': 'kept' },
+          headers: { Sensitivity: 'Personal', 'X-Other': 'kept', From: 'boss@example.com' },
           labelHeaders: { 'header:SIO-Label:asRaw': ' marking="CONFIDENTIAL"', 'header:Sensitivity:asText': 'Company-Confidential' },
         },
       );
@@ -70,6 +70,7 @@ describe('classification labels', () => {
       expect(email['header:SIO-Label:asRaw']).toBe(' marking="CONFIDENTIAL"');
       expect(email['header:Sensitivity:asText']).toBe('Company-Confidential');
       expect(email['header:X-Other:asText']).toBe('kept');
+      expect(email['header:From:asText']).toBeUndefined();
       expect(Object.keys(email).filter((k) => k.toLowerCase().startsWith('header:sensitivity'))).toHaveLength(1);
     });
 

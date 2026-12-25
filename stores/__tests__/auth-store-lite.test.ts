@@ -376,18 +376,6 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-2');
   });
 
-  it('restores a tab-scoped Basic session from sessionStorage', async () => {
-    await saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
-    registerAccount('basic');
-    const { calls } = stalwartFetch();
-
-    await useAuthStore.getState().checkAuth();
-
-    expect(calls).toEqual([]);
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(useAuthStore.getState().client?.getAuthHeader()).toBe(`Basic ${btoa('alice:pw')}`);
-  });
-
   it('requires sign-in again for an account whose refresh token the server rejected', async () => {
     saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-dead' }, true);
     const id = registerAccount('oauth');

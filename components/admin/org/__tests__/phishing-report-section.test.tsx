@@ -38,7 +38,6 @@ const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
-  scopes: [{ id: 'team', label: 'Team', match: { groups: ['team@example.org'] }, policy: {} }],
 };
 
 let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
@@ -93,13 +92,5 @@ describe('Phishing reports section', () => {
     expect(screen.queryByTestId('org-phishing-postmaster')).toBeNull();
     fireEvent.change(screen.getByTestId('org-phishing-address'), { target: { value: 'postmaster@example.org' } });
     expect(screen.getByTestId('org-phishing-postmaster').textContent).toContain('Stalwart analyses mail to it as reports');
-  });
-
-  it('writes a scope override only into that scope', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('team'));
-    fireEvent.change(screen.getByTestId('org-phishing-address'), { target: { value: 'team-soc@example.org' } });
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ phishingReport: { address: 'team-soc@example.org' } });
-    expect(latest!.policy?.organisation?.phishingReport.address).toBe('');
   });
 });
