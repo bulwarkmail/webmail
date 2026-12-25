@@ -30,6 +30,7 @@ import { directoryScopeFor, inDirectoryScope, loadScopedPrincipalDirectory, prin
 import { isAssigneeId, recentAssignees } from './keywords';
 import type { NoteEntry } from './note-format';
 import type { TeamRef } from './team';
+import { mapFor } from '@/lib/map-for';
 
 /** Core's entry: org.bulwarkmail.team (lib/jmap/bulwark-metadata.ts namespaceFor). */
 export const TEAM_NAMES_KEY = 'team';
@@ -253,11 +254,7 @@ const loadsOnce = new WeakMap<IJMAPClient, Map<string, Promise<PeopleById | null
 
 /** The names list, read once per session (later calls get the first read). */
 export function ensureTeamNames(ref: TeamRef, client: IJMAPClient): Promise<PeopleById | null> {
-  let byKey = loadsOnce.get(client);
-  if (!byKey) {
-    byKey = new Map();
-    loadsOnce.set(client, byKey);
-  }
+  const byKey = mapFor(loadsOnce, client);
   const running = byKey.get(ref.key);
   if (running) return running;
   const load = loadTeamNames(ref, client).then((list) => {
