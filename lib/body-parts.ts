@@ -98,23 +98,25 @@ export interface PartsInBody {
 /**
  * The body lists without the parts that must not run together with the rest.
  * Where a signature covers only some of the parts (a mailing list adds its
- * footer around a signed message), text outside it must not look like signed
- * text, nor the other way round: the body is then the part it starts with
- * and those on the same side of the signature.
+ * footer around a signed message, or a line above it), text outside it must
+ * not look like signed text, nor the other way round: the body is then the
+ * signed text. Without any, it is what no signature covers.
  */
 export function partsInBody(email: BodyLists): PartsInBody {
   const html = email.htmlBody ?? [];
   const text = email.textBody ?? [];
-  const first = html[0] ?? text[0];
-  if (!first || !hasSeveralBodyParts(email)) return { html, text, apart: [] };
+  if (!hasSeveralBodyParts(email)) return { html, text, apart: [] };
   const { count, signatureOf } = signedParts(email.bodyStructure);
   if (count === 0) return { html, text, apart: [] };
-  const side = signatureOf.get(first.partId);
+  const isText = (part: EmailBodyPart) => ['html', 'text'].includes(bodyPartKind(part, 'text'));
+  const side = signatureOf.get([...html, ...text].find((part) => isText(part) && signatureOf.has(part.partId))?.partId ?? '');
   const together = (part: EmailBodyPart) => signatureOf.get(part.partId) === side;
   return {
     html: html.filter(together),
     text: text.filter(together),
-    apart: [...html, ...text].filter((part) => !together(part)),
+    // Of text and HTML as alternatives, the HTML.
+    apart: [...html, ...(html.some((part) => isText(part) && !together(part)) ? text.filter((part) => !isText(part)) : text)]
+      .filter((part) => !together(part)),
   };
 }
 

@@ -150,6 +150,33 @@ describe('a message with several body parts', () => {
     expect(message.attachments?.map((att) => att.partId)).toEqual(['4']);
   });
 
+  it('shows the signed text where an unsigned line stands before it, and lists the line once', () => {
+    const banner = part('1', 'text/plain');
+    const signedText = part('2', 'text/plain');
+    const signedHtml = part('3', 'text/html');
+    const message = received([], { 1: 'External sender', 2: 'Signed words', 3: '<p>Signed <b>words</b></p>' }, {
+      textBody: [banner, signedText], htmlBody: [banner, signedHtml],
+      bodyStructure: { type: 'multipart/mixed', subParts: [banner, { type: 'multipart/signed', subParts: [
+        { type: 'multipart/alternative', subParts: [signedText, signedHtml] }, part('4', 'application/pgp-signature'),
+      ] }] },
+    });
+    expect(show(message).shown.html).toBe('<p>Signed <b>words</b></p>');
+    expect(message.attachments?.map((att) => att.partId)).toEqual(['1']);
+  });
+
+  it('lists HTML left out of the body once, not its plain-text alternative as well', () => {
+    const signedText = part('1', 'text/plain');
+    const [text, html] = [part('3', 'text/plain'), part('4', 'text/html')];
+    const message = received([], { 1: 'Signed words', 3: 'Added', 4: '<p>Added</p>' }, {
+      textBody: [signedText, text], htmlBody: [signedText, html],
+      bodyStructure: { type: 'multipart/mixed', subParts: [
+        { type: 'multipart/signed', subParts: [signedText, part('2', 'application/pgp-signature')] },
+        { type: 'multipart/alternative', subParts: [text, html] },
+      ] },
+    });
+    expect(message.attachments?.map((att) => att.partId)).toEqual(['4']);
+  });
+
   it("keeps each part's style sheet to its own part", () => {
     const sheet = '<!-- @import "x.css"; @font-face{font-family:F} body, td {color:red} body>div+div{display:none} @media print{p{color:blue}} } div{display:none} --> p{margin:0';
     const { shown } = show(received([part('1', 'text/html'), part('2', 'text/plain')], { 1: `<style>${sheet}</style><p>one</p>`, 2: 'footer' }));
