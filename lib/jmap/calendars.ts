@@ -957,13 +957,15 @@ export class CalendarSteps {
     const ids: string[] = [];
     for (let position = 0; ids.length < maxIds;) {
       const query = await invoke(this.c.transport,
-        call("CalendarEvent/query", { ...queryArgs, limit: pageSize, position }),
+        call("CalendarEvent/query", { ...queryArgs, limit: pageSize, position, ...(limit ? {} : { calculateTotal: true }) }),
         { onError: 'fail', what: 'CalendarEvent/query' }, this.c.calendarUsing(),
       );
       const page: string[] = query.ids || [];
       ids.push(...page);
-      if (limit || page.length < pageSize) break;
       position += page.length;
+      // A server may answer with fewer ids than asked for: a short page ends
+      // the list only when no total says more is left.
+      if (limit || page.length === 0 || (typeof query.total === 'number' ? position >= query.total : page.length < pageSize)) break;
     }
     return ids;
   }
@@ -1048,6 +1050,7 @@ export class CalendarSteps {
         filter: range.withBounds(localDateTimeOf(chunk.start), localDateTimeOf(chunk.end)),
         position: chunk.position,
         limit: size,
+        ...(limit ? {} : { calculateTotal: true }),
       }, String(i))), this.c.calendarUsing());
 
       // The halves of a refused chunk, and the next page of a full one, go
@@ -1057,8 +1060,11 @@ export class CalendarSteps {
       const again: RangeChunk[] = [];
       for (const [i, chunk] of batch.entries()) {
         let page: string[];
+        let total: unknown;
         try {
-          page = methodResult(response, String(i), "CalendarEvent/query").ids || [];
+          const answer = methodResult(response, String(i), "CalendarEvent/query");
+          page = answer.ids || [];
+          total = answer.total;
         } catch (error) {
           const halves = splitRefusedChunk(chunk, error);
           if (!halves) return null;
@@ -1074,7 +1080,9 @@ export class CalendarSteps {
           ids.add(id);
         }
         if (ids.size >= maxIds) break;
-        if (page.length === size) {
+        // A server may answer with fewer ids than asked for: the total tells.
+        const moreLeft = !limit && page.length > 0 && typeof total === 'number' && chunk.position + page.length < total;
+        if (page.length === size || moreLeft) {
           again.push({ ...chunk, position: chunk.position + page.length });
           if (limit) {
             again.push(...batch.slice(i + 1));

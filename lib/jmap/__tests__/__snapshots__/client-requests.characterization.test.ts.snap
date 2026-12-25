@@ -2207,6 +2207,7 @@ exports[`JMAPClient requests, server mode errnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -2225,6 +2226,7 @@ exports[`JMAPClient requests, server mode errnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -2846,6 +2848,7 @@ exports[`JMAPClient requests, server mode errnodesc > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -5756,6 +5759,7 @@ exports[`JMAPClient requests, server mode errnodesc > queryAllCalendarEvents 1`]
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -5779,6 +5783,7 @@ exports[`JMAPClient requests, server mode errnodesc > queryAllCalendarEvents 1`]
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -10026,6 +10031,7 @@ exports[`JMAPClient requests, server mode error > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -10044,6 +10050,7 @@ exports[`JMAPClient requests, server mode error > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -10665,6 +10672,7 @@ exports[`JMAPClient requests, server mode error > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -13575,6 +13583,7 @@ exports[`JMAPClient requests, server mode error > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -13598,6 +13607,7 @@ exports[`JMAPClient requests, server mode error > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -18448,6 +18458,7 @@ exports[`JMAPClient requests, server mode firstok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -18486,6 +18497,7 @@ exports[`JMAPClient requests, server mode firstok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -19522,6 +19534,7 @@ exports[`JMAPClient requests, server mode firstok > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -23482,6 +23495,7 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -23505,6 +23519,7 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -28021,6 +28036,7 @@ exports[`JMAPClient requests, server mode http500 > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -28039,6 +28055,7 @@ exports[`JMAPClient requests, server mode http500 > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -28655,6 +28672,7 @@ exports[`JMAPClient requests, server mode http500 > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -31432,6 +31450,7 @@ exports[`JMAPClient requests, server mode http500 > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -31455,6 +31474,7 @@ exports[`JMAPClient requests, server mode http500 > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -35613,6 +35633,7 @@ exports[`JMAPClient requests, server mode missing > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -35631,6 +35652,7 @@ exports[`JMAPClient requests, server mode missing > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -36244,6 +36266,7 @@ exports[`JMAPClient requests, server mode missing > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -39130,6 +39153,7 @@ exports[`JMAPClient requests, server mode missing > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -39153,6 +39177,7 @@ exports[`JMAPClient requests, server mode missing > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -43700,6 +43725,7 @@ exports[`JMAPClient requests, server mode notset > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -43738,6 +43764,7 @@ exports[`JMAPClient requests, server mode notset > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -44937,6 +44964,7 @@ exports[`JMAPClient requests, server mode notset > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -49299,6 +49327,7 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -49322,6 +49351,7 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -54496,6 +54526,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -54534,6 +54565,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -55733,6 +55765,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -60095,6 +60128,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -60118,6 +60152,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -65591,6 +65626,7 @@ exports[`JMAPClient requests, server mode ok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -65629,6 +65665,7 @@ exports[`JMAPClient requests, server mode ok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -66828,6 +66865,7 @@ exports[`JMAPClient requests, server mode ok > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -71148,6 +71186,7 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -71171,6 +71210,7 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -76512,6 +76552,7 @@ exports[`JMAPClient requests, server mode seterror > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -76550,6 +76591,7 @@ exports[`JMAPClient requests, server mode seterror > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -77749,6 +77791,7 @@ exports[`JMAPClient requests, server mode seterror > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -82088,6 +82131,7 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -82111,6 +82155,7 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -87330,6 +87375,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -87348,6 +87394,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -87366,6 +87413,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -87384,6 +87432,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -88394,6 +88443,7 @@ exports[`JMAPClient requests, server mode throw > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -88415,6 +88465,7 @@ exports[`JMAPClient requests, server mode throw > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -93038,6 +93089,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -93061,6 +93113,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -93084,6 +93137,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -93107,6 +93161,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
