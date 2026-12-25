@@ -20,6 +20,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useEmailStore } from "@/stores/email-store";
 import { buildTagViewAccountClients } from "@/stores/email/account-clients";
+import { countsGivenBefore } from "@/lib/jmap/tag-counts";
 import { trashAndJunkIds } from "@/lib/unified-mailbox";
 import { toast } from "@/stores/toast-store";
 import { buildSettingsPath } from "@/lib/deep-links";
@@ -195,7 +196,8 @@ function useSharedTagCounts(accountId: string, ids: string[], enabled: boolean):
     let cancelled = false;
     client.getTagCounts(idsKey.split('\n'), accountId, trashAndJunkIds(account))
       .then((next) => { if (!cancelled) setCounts(next); })
-      .catch(() => { /* the rows show no count */ });
+      // What did arrive is used; the other rows keep their count.
+      .catch((error: unknown) => { if (!cancelled) setCounts((last) => ({ ...last, ...countsGivenBefore(error) })); });
     return () => { cancelled = true; };
   }, [client, accountId, idsKey, refresh, enabled]);
   return counts;

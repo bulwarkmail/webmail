@@ -1798,7 +1798,7 @@ exports[`JMAPClient requests, server mode errnodesc > discoverKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "scanned": 0,
       "total": 0,
@@ -3841,7 +3841,7 @@ exports[`JMAPClient requests, server mode errnodesc > getKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "labels": [],
       "scanned": 0,
@@ -9818,7 +9818,7 @@ exports[`JMAPClient requests, server mode error > discoverKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "scanned": 0,
       "total": 0,
@@ -11861,7 +11861,7 @@ exports[`JMAPClient requests, server mode error > getKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "labels": [],
       "scanned": 0,
@@ -18149,9 +18149,9 @@ exports[`JMAPClient requests, server mode firstok > discoverKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
-      "scanned": 2,
+      "scanned": 0,
       "total": 2,
     },
   },
@@ -21090,10 +21090,10 @@ exports[`JMAPClient requests, server mode firstok > getKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "labels": [],
-      "scanned": 2,
+      "scanned": 0,
       "total": 2,
     },
   },
@@ -29597,7 +29597,10 @@ exports[`JMAPClient requests, server mode http500 > getCategoryUnreadCounts 1`] 
     },
   ],
   "result": {
-    "value": {},
+    "error": {
+      "message": "Failed to get category tab counts: Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -31291,7 +31294,10 @@ exports[`JMAPClient requests, server mode http500 > getTagCounts 1`] = `
     },
   ],
   "result": {
-    "value": {},
+    "error": {
+      "message": "Failed to get tag counts: Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -36389,7 +36395,7 @@ exports[`JMAPClient requests, server mode missing > discoverKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "scanned": 0,
       "total": 0,
@@ -38420,7 +38426,7 @@ exports[`JMAPClient requests, server mode missing > getKeywords 1`] = `
   ],
   "result": {
     "value": {
-      "complete": true,
+      "complete": false,
       "keywords": {},
       "labels": [],
       "scanned": 0,
@@ -92038,7 +92044,10 @@ exports[`JMAPClient requests, server mode throw > getCategoryUnreadCounts 1`] = 
     },
   ],
   "result": {
-    "value": {},
+    "error": {
+      "message": "Failed to get category tab counts: Failed to fetch",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -94985,7 +94994,10 @@ exports[`JMAPClient requests, server mode throw > getTagCounts 1`] = `
     },
   ],
   "result": {
-    "value": {},
+    "error": {
+      "message": "Failed to get tag counts: Failed to fetch",
+      "name": "Error",
+    },
   },
 }
 `;

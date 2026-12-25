@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { batched, batchedBySize, itemsPerRequest } from '../jmap/core/request-limits';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS } from '../jmap/core/server-quirks';
+import { countsGivenBefore } from '../jmap/tag-counts';
 
 // Stalwart allows 16 method calls and 500 objects per request by default. A
 // batch built from a list the user controls - tags, a multi-select, an import -
@@ -181,7 +182,7 @@ describe('JMAPClient request limits', () => {
       expect(counts['tag-8']).toEqual({ total: 1, unread: 2 });
     });
 
-    it('keeps the tags of the batches that did succeed when one is refused', async () => {
+    it('fails when one batch is refused, with the tags of the batches that did succeed', async () => {
       const client = await connectedClient({ maxCallsInRequest: 16 });
       let call = 0;
       fetchSpy.mockImplementation((async (_url: string, init: RequestInit) => {
@@ -194,8 +195,10 @@ describe('JMAPClient request limits', () => {
         });
       }) as never);
 
-      const counts = await client.getTagCounts(tags);
+      const failure = await client.getTagCounts(tags).catch((error: unknown) => error);
 
+      expect(failure).toBeInstanceOf(Error);
+      const counts = countsGivenBefore(failure);
       expect(Object.keys(counts)).toEqual(['tag-8']);
       expect(counts['tag-8']).toEqual({ total: 7, unread: 7 });
     });
@@ -246,6 +249,13 @@ describe('JMAPClient request limits', () => {
       expect(sent.map(calls => calls.length)).toEqual([16, 4]);
       expect(Object.keys(counts)).toHaveLength(20);
       expect(counts['tab-19']).toBe(3);
+    });
+
+    it('fails when a request is refused as a whole, so the counts on screen stay', async () => {
+      const client = await connectedClient({ maxCallsInRequest: 16 });
+      fetchSpy.mockImplementation((async () => limitErrorResponse('maxCallsInRequest')) as never);
+
+      await expect(client.getCategoryUnreadCounts('inbox', [{ id: 'all', filter: null }])).rejects.toThrow();
     });
   });
 

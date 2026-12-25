@@ -33,7 +33,7 @@ export class KeywordSteps {
 
     const CALLS_PER_TAG = 2;
     const perRequest = itemsPerRequest(this.c.api.getMaxCallsInRequest(), CALLS_PER_TAG);
-    // A count the server didn't give fails the call: read as 0 it showed a
+    // A count that didn't come (refused, or a dropped request) fails the call: read as 0 it showed a
     // wrong zero, while every caller keeps the count it had on a failure.
     let refused: JmapErrorInfo | undefined;
 
@@ -85,12 +85,13 @@ export class KeywordSteps {
         }
       } catch (error) {
         console.error('Failed to get tag counts:', error);
+        refused ??= { description: error instanceof Error ? error.message : undefined };
       }
     }
 
     if (refused) {
       const error = jmapError(`Failed to get tag counts: ${refused.description || refused.type || 'no answer'}`, refused);
-      // What the server did count, for the caller to keep (countsGivenBefore).
+      // What did arrive, for the caller to keep (countsGivenBefore).
       throw withCountsGiven(error, result);
     }
     return result;
@@ -193,9 +194,9 @@ export class KeywordSteps {
 
         // A refused call is a failed page, not an empty one.
         const queryResponse = requireResult(response, "Email/query", "Failed to list the messages");
-        const getResponse = requireResult(response, "Email/get", "Failed to read the keywords", 1);
         const ids: string[] = queryResponse.ids || [];
         if (scanned === 0) total = queryResponse.total ?? 0;
+        const getResponse = requireResult(response, "Email/get", "Failed to read the keywords", 1);
 
         const list = (getResponse.list || []) as Array<{ keywords?: Record<string, boolean> }>;
         for (const email of list) {
@@ -293,7 +294,7 @@ export class KeywordSteps {
     if (tabs.length === 0) return {};
     const targetAccountId = accountId || this.c.accountId;
     const result: Record<string, number> = {};
-    // As in getTagCounts: a count the server didn't give fails the call.
+    // As in getTagCounts: a count that didn't come fails the call.
     let refused: JmapErrorInfo | undefined;
 
     for (const batch of batched(tabs, this.c.api.getMaxCallsInRequest())) {
@@ -324,6 +325,7 @@ export class KeywordSteps {
         }
       } catch (error) {
         console.error('Failed to get category tab counts:', error);
+        refused ??= { description: error instanceof Error ? error.message : undefined };
       }
     }
 
