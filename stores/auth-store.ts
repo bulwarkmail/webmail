@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { setClientLookup } from './client-registry';
+import { setActiveClientLookup, setClientLookup } from './client-registry';
 import { useAccountStore } from './account-store';
 import { usePolicyStore } from './policy-store';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
@@ -97,6 +97,7 @@ export const useAuthStore = create<AuthState>()(
 // Expose getClientForAccount to the calendar/contact stores via a small
 // shared registry - see [[stores/client-registry]] for rationale.
 setClientLookup((accountId) => useAuthStore.getState().getClientForAccount(accountId));
+setActiveClientLookup(() => useAuthStore.getState().client);
 
 // A page somebody is signed in to holds to the strict device rules when it can't
 // get the organisation's policy; the sign-in page and the demo don't.

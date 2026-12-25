@@ -14,6 +14,7 @@ import { useIdentityStore } from './identity-store';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
 import { scopedId } from '@/lib/jmap/scoped-ids';
 import { prefixAddressBooksWithLocalAccount, prefixContactsWithLocalAccount, resolveRawAddressBookIds, serverRef, sharedAccountCard } from '@/stores/contacts/routing';
+import { getActiveClient } from './client-registry';
 import { usePolicyStore } from './policy-store';
 import { MAX_SUGGESTIONS, matchRank, normalizeSuggestions, type RecipientSuggestion } from '@/lib/contacts/recipient-suggestions';
 import { recipientsOf, sentMailboxOf, sharedSentMailboxOf } from '@/lib/contacts/sent-recipients';
@@ -310,6 +311,40 @@ export const TRUSTED_SENDERS_BOOK_NAME = 'Trusted Senders';
 const trustedSendersLoads = new WeakMap<object, Promise<void>>();
 /** The client the trusted senders in the store belong to. A load for any other keeps its answer to itself. */
 let trustedSendersClient: object | null = null;
+
+/**
+ * Whether this client is of another login than the one on screen: a composer
+ * opened before a switch keeps its own. The store holds one login's trusted
+ * senders and recent recipients, so nothing read through such a client goes in.
+ */
+function isOtherLogin(client: IJMAPClient): boolean {
+  const active = getActiveClient();
+  return active !== null && active !== client;
+}
+
+/** Lookups of another login's trusted senders book, shared while they run so the book is made once. */
+const otherLoginTrustedBooks = new WeakMap<IJMAPClient, Promise<{ id: string; addresses: Set<string> }>>();
+
+function trustedBookOfOtherLogin(client: IJMAPClient): Promise<{ id: string; addresses: Set<string> }> {
+  const running = otherLoginTrustedBooks.get(client);
+  if (running) return running;
+  const lookup = (async () => {
+    // Asked for while that login was on screen: it may be making the book.
+    await trustedSendersLoads.get(client);
+    const existing = (await client.getAddressBooks({ throwOnError: true }))
+      .filter((book) => book.name === TRUSTED_SENDERS_BOOK_NAME)
+      .sort((a, b) => a.id.localeCompare(b.id))[0];
+    if (existing) {
+      return { id: existing.id, addresses: new Set(collectContactEmails(await client.getContacts(existing.id, { throwOnError: true, batch: true }))) };
+    }
+    const made = await client.createAddressBook(TRUSTED_SENDERS_BOOK_NAME);
+    // Read before the book was there: back on screen, that login would make a second one.
+    resolvedOwnAddressBooks.delete(client);
+    return { id: made.id, addresses: new Set<string>() };
+  })().finally(() => { otherLoginTrustedBooks.delete(client); });
+  otherLoginTrustedBooks.set(client, lookup);
+  return lookup;
+}
 
 /**
  * Addresses compose suggests without collecting them: the loaded contacts
@@ -1614,11 +1649,13 @@ export const useContactStore = create<ContactStore>()(
       },
 
       loadRecentRecipients: async (client, sentMailboxId) => {
+        if (isOtherLogin(client)) return;
         if (sentMailboxId) {
           set({ sentMailboxId });
           sentMailboxOwner = client;
         }
-        if (get().recentRecipientsLoaded || !sentMailboxId) return;
+        const loadedForClient = get().recentRecipientsLoaded && (recentRecipientsClient ?? client) === client;
+        if (loadedForClient || !sentMailboxId) return;
         recentRecipientsClient = client;
         // One read of the Sent folder at a time: callers retry whenever the
         // folder list changes, which it does several times while signing in.
@@ -1648,6 +1685,7 @@ export const useContactStore = create<ContactStore>()(
       },
 
       loadSharedRecentRecipients: async (client, folders) => {
+        if (isOtherLogin(client)) return;
         const epoch = currentStoreEpoch();
         // One folder at a time: each read is up to 300 messages.
         for (const { accountId, mailboxId } of folders) {
@@ -1717,9 +1755,11 @@ export const useContactStore = create<ContactStore>()(
         // Suggested at once, newest first: the Sent folder is read once per
         // session, and never had the Bcc recipients.
         const sentAddresses = new Set(sent.map((recipient) => recipient.email.toLowerCase().trim()));
-        set((state) => ({
-          recentRecipients: [...sent, ...state.recentRecipients.filter((recipient) => !sentAddresses.has(recipient.email.toLowerCase().trim()))],
-        }));
+        if (!isOtherLogin(client)) {
+          set((state) => ({
+            recentRecipients: [...sent, ...state.recentRecipients.filter((recipient) => !sentAddresses.has(recipient.email.toLowerCase().trim()))],
+          }));
+        }
 
         if (!useSettingsStore.getState().collectRecipientAddresses || !client.supportsContacts?.()) return;
         // Before the contacts are in, every saved contact would look new.
@@ -1751,6 +1791,7 @@ export const useContactStore = create<ContactStore>()(
       },
 
       loadTrustedSendersBook: async (client) => {
+        if (isOtherLogin(client)) return;
         trustedSendersClient = client;
         const current = () => trustedSendersClient === client;
         // Share the in-flight load so parallel callers (mail view, settings,
@@ -1850,6 +1891,20 @@ export const useContactStore = create<ContactStore>()(
         const angleMatch = trimmed.match(/^(.+?)\s*<([^>]+)>$/);
         const displayName = angleMatch ? angleMatch[1].trim() : undefined;
         const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
+        const newCard = (bookId: string) => ({
+          addressBookIds: { [bookId]: true },
+          ...(displayName ? { name: { full: displayName } } : {}),
+          emails: { email: { address: emailAddress } },
+        });
+        if (isOtherLogin(client)) {
+          if (!client.supportsContacts?.()) throw new Error('The sender could not be added to the trusted senders: that account has no address book. Switch to it and trust the sender again.');
+          const book = await trustedBookOfOtherLogin(client);
+          if (book.addresses.has(emailAddress)) return;
+          // Taken before the request, so the same sender asked for meanwhile gets no second card.
+          book.addresses.add(emailAddress);
+          await client.createContact(newCard(book.id));
+          return;
+        }
         const { trustedSenderEmails } = get();
         if (trustedSenderEmails.includes(emailAddress)) return;
         const epoch = currentStoreEpoch();
@@ -1870,11 +1925,7 @@ export const useContactStore = create<ContactStore>()(
         if (!bookId) throw new Error('Could not find or create trusted senders address book');
 
         debug.log('contacts', 'Adding trusted sender:', emailAddress, 'to book:', bookId);
-        await client.createContact({
-          addressBookIds: { [bookId]: true },
-          ...(displayName ? { name: { full: displayName } } : {}),
-          emails: { email: { address: emailAddress } },
-        });
+        await client.createContact(newCard(bookId));
         if (currentStoreEpoch() !== epoch) return;
         set((state) => ({ trustedSenderEmails: [...state.trustedSenderEmails, emailAddress] }));
         debug.log('contacts', 'Trusted sender added successfully');
