@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
+import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailHooks } from '../plugin-hooks';
 import { answerNoter, rememberConfirms, takeAnswer } from '../plugin-sandbox/confirm-memory';
@@ -123,6 +124,20 @@ describe('api.email.forward', () => {
     expect(await call(FORWARDER, 'email.forward', 'E1', { to: ['buchhaltung@firma.example'] })).toMatchObject({ sent: true });
     expect(head()).toBeNull();
     expect(sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('forwards with the language set to Auto, in the language of the interface', async () => {
+    useLocaleStore.setState({ locale: 'auto' });
+    document.documentElement.lang = 'de';
+    try {
+      const pending = call(FORWARDER, 'email.forward', 'E1', { to: ['buchhaltung@firma.example'] });
+      await answerDialog(true);
+      expect(await pending).toMatchObject({ sent: true });
+      expect(sendEmail.mock.calls[0][3]).toContain('\nVon: Supplier GmbH');
+    } finally {
+      document.documentElement.lang = '';
+      useLocaleStore.setState({ locale: '' });
+    }
   });
 
   it('forwards the words of an HTML-only mail, not its markup', async () => {

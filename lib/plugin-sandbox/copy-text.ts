@@ -8,10 +8,9 @@
 // copied.
 
 import type { InstalledPlugin } from '../plugin-types';
-import { useLocaleStore } from '@/stores/locale-store';
 import { toast } from '@/stores/toast-store';
 import { getByPath } from '../settings-search';
-import { detectBrowserLocale } from '@/i18n/detect-locale';
+import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { messagesFor } from './host-api-app';
 import { withinRate } from './host-api-input';
 import { actedRecentlyOrSoon } from './user-actions';
@@ -23,7 +22,7 @@ export const MAX_COPY_LENGTH = 100_000;
 export const COPIES_PER_MINUTE = 20;
 
 async function message(key: 'copied' | 'copy_failed'): Promise<string> {
-  const messages = await messagesFor(useLocaleStore.getState().locale || detectBrowserLocale('en'));
+  const messages = await messagesFor(getEffectiveLocale());
   const value = getByPath(messages, `plugin_data_surfaces.${key}`);
   return typeof value === 'string' ? value : key === 'copied' ? 'Copied' : 'Could not copy';
 }

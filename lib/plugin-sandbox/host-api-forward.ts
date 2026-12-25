@@ -24,8 +24,7 @@ import type { Attachment, Email } from '../jmap/types';
 import { useIdentityStore } from '@/stores/identity-store';
 import { frontMailView } from '@/stores/email/front-view';
 import { useSettingsStore } from '@/stores/settings-store';
-import { useLocaleStore } from '@/stores/locale-store';
-import { detectBrowserLocale } from '@/i18n/detect-locale';
+import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { announceSent } from '../plugin-after-send';
 import { buildForwardSubject } from '../subject-prefix';
 import { finalizeOutgoing, runPreSendChecks } from '../outgoing/send-pipeline';
@@ -58,7 +57,7 @@ const MAX_SELECTED_ATTACHMENTS = 50;
 type Messages = Record<string, unknown>;
 
 async function hostMessages(): Promise<Messages> {
-  return messagesFor(useLocaleStore.getState().locale || detectBrowserLocale('en'));
+  return messagesFor(getEffectiveLocale());
 }
 
 function text(messages: Messages, path: string, vars: Record<string, string> = {}): string {
@@ -148,7 +147,7 @@ export async function doEmailForward(
   const identity = identities.find((i) => i.id === preferredPrimaryId) ?? identities[0];
   if (!identity) throw new Error(`${method}: the account has no sender address to forward from`);
 
-  const locale = useLocaleStore.getState().locale || detectBrowserLocale('en');
+  const locale = getEffectiveLocale();
   const messages = await hostMessages();
   const subject = buildForwardSubject(email.subject || text(messages, 'email_viewer.no_subject'), text(messages, 'email_composer.prefix.forward'));
 

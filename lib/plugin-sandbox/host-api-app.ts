@@ -6,8 +6,7 @@
 
 import { loadEnglishMessages } from '@/i18n/english-catalog';
 import { LOCALE_LOADERS } from '@/components/providers/intl-provider';
-import { detectBrowserLocale } from '@/i18n/detect-locale';
-import { useLocaleStore } from '@/stores/locale-store';
+import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -79,7 +78,7 @@ export async function doAppSearchSettings(query: unknown, options?: unknown): Pr
   const rawLimit = (options as { limit?: unknown } | undefined)?.limit;
   const limit = typeof rawLimit === 'number' && Number.isFinite(rawLimit) ? Math.min(MAX_RESULTS, Math.max(1, Math.floor(rawLimit))) : 8;
 
-  const locale = useLocaleStore.getState().locale || detectBrowserLocale('en');
+  const locale = getEffectiveLocale();
   const local = await messagesFor(locale);
   const english = await loadEnglishMessages();
   // One config read for both: an unreachable /api/config keeps the defaults.
@@ -191,8 +190,7 @@ export function doAppGetSettings(): AppSettingsView {
     : usePolicyStore.getState().getOrganisation().session.idleMinutes;
   const theme = (useThemeStore.getState() as unknown as { theme?: unknown }).theme;
   if (typeof theme === 'string') out.theme = theme;
-  const locale = useLocaleStore.getState().locale;
-  if (locale) out.language = locale;
+  out.language = getEffectiveLocale();
   // Settings > Calendar > Default view (the calendar store's viewMode).
   const calendarView = useCalendarStore.getState().viewMode;
   if (typeof calendarView === 'string') out.calendarView = calendarView;
