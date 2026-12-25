@@ -238,7 +238,9 @@ export class CheckSession {
     if (this.prune(segments)) this.deps.onChange();
     const fresh = segments.filter((s) => !this.sent.has(s.id));
     if (!full && fresh.length === 0) {
-      if (this.status === 'idle' || this.status === 'off') { this.status = 'ok'; this.deps.onChange(); }
+      // Also when the text is back to what was checked: what was found applies again.
+      if (this.status === 'idle' || this.status === 'off') this.status = 'ok';
+      this.deps.onChange();
       return;
     }
     if (!this.withinRate(now)) { this.schedule('now'); return; }
