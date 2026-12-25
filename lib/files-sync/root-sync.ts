@@ -1372,20 +1372,39 @@ class Round {
 
   // ─── New on this computer ───────────────────────────────────
 
+  /** Whether a synced item is on its way from its place in Files: moved, renamed or deleted here, and not sent yet. */
+  private leaves(id: string): boolean {
+    const item = this.base.get(id);
+    if (!item) return false;
+    const entry = this.matched.get(id);
+    return !entry || baseName(entry.path) !== baseName(item.path) || this.idAtLocal(parentPath(entry.path)) !== item.parentId;
+  }
+
   async localNew(): Promise<number> {
     let did = 0;
     const fresh = [...this.local.byKey.values()]
       .filter((entry) => !this.isClaimed(entry) && !isSystemFileName(baseName(entry.path)))
       .sort((a, b) => depthOf(a.path) - depthOf(b.path));
+    const keyOf = (parentId: string | null, name: string) => `${parentId ?? ''}/${name}`;
+    const inFiles = new Map<string, string>();
+    if (fresh.length > 0) for (const node of this.view.values()) inFiles.set(keyOf(node.parentId, node.name), node.id);
     for (const entry of fresh) {
       if (this.isClaimed(entry) || this.sync.isSkipped(entry.path)) continue;
       const parentId = this.idAtLocal(parentPath(entry.path));
       if (parentId === undefined) continue;
       did += await this.step(null, entry.path, 'up', async () => {
-        const name = this.remote.acceptedName(baseName(entry.path));
+        let name = this.remote.acceptedName(baseName(entry.path));
+        const sibling = inFiles.get(keyOf(parentId, name));
+        if (sibling !== undefined) {
+          // Files refuses two of one name. Moved or deleted here: the name is free in the next round.
+          if (this.leaves(sibling)) return false;
+          const taken = new Set([...this.view.values()].filter((node) => node.parentId === parentId).map((node) => nameKey(node.name, this.naming)));
+          name = freeLocalName(name, taken, this.naming);
+        }
         if (entry.kind === 'directory') {
           const node = await this.remote.createFolder(name, parentId);
           this.tree.put(node);
+          inFiles.set(keyOf(parentId, node.name), node.id);
           this.view.set(node.id, node);
           const local = this.drive ? await this.markDrive(entry.path, node.id, entry).catch(() => entry) : entry;
           this.claim(entry);
@@ -1398,6 +1417,7 @@ class Round {
         if (!bytes) return false;
         const node = await this.remote.createFile(name, parentId, bytes);
         this.tree.put(node);
+        inFiles.set(keyOf(parentId, node.name), node.id);
         this.view.set(node.id, node);
         const local = await this.markDrive(entry.path, node.id, bytes.read);
         this.claim(entry);
