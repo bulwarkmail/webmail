@@ -6502,6 +6502,7 @@
     "skip_too_large": "Lielāki, nekā serveris pieņem: {count}",
     "skip_deleted": "Dzēsti programmā Thunderbird: {count}",
     "skip_embedded": "Ziņojumi, kas pievienoti citiem ziņojumiem: {count}",
+    "skip_attachment": "Pielikumi, kurus nevarēja nolasīt: {count}",
     "skip_contact": "Kontakti: {count}",
     "skip_calendar": "Kalendāra vienumi: {count}",
     "skip_other": "Citi vienumi: {count}",

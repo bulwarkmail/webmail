@@ -6859,6 +6859,7 @@
     "skip_too_large": "Større enn tenaren tek imot: {count}",
     "skip_deleted": "Sletta i Thunderbird: {count}",
     "skip_embedded": "Meldingar som er lagde ved andre meldingar: {count}",
+    "skip_attachment": "Vedlegg som ikkje kunne lesast: {count}",
     "skip_contact": "Kontaktar: {count}",
     "skip_calendar": "Kalenderoppføringar: {count}",
     "skip_other": "Andre oppføringar: {count}",

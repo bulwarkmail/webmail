@@ -6855,6 +6855,7 @@
     "skip_too_large": "بزرگ‌تر از حد مجاز سرور: {count}",
     "skip_deleted": "حذف‌شده در Thunderbird: {count}",
     "skip_embedded": "پیام‌های پیوست‌شده به پیام‌های دیگر: {count}",
+    "skip_attachment": "پیوست‌هایی که خوانده نشدند: {count}",
     "skip_contact": "مخاطبان: {count}",
     "skip_calendar": "موارد تقویم: {count}",
     "skip_other": "موارد دیگر: {count}",

@@ -6503,6 +6503,7 @@
     "skip_too_large": "Większe, niż przyjmuje serwer: {count}",
     "skip_deleted": "Usunięte w Thunderbirdzie: {count}",
     "skip_embedded": "Wiadomości dołączone do innych wiadomości: {count}",
+    "skip_attachment": "Załączniki, których nie udało się odczytać: {count}",
     "skip_contact": "Kontakty: {count}",
     "skip_calendar": "Elementy kalendarza: {count}",
     "skip_other": "Inne elementy: {count}",

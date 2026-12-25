@@ -6505,6 +6505,7 @@
     "skip_too_large": "Più grandi di quanto accetta il server: {count}",
     "skip_deleted": "Eliminati in Thunderbird: {count}",
     "skip_embedded": "Messaggi allegati ad altri messaggi: {count}",
+    "skip_attachment": "Allegati che non è stato possibile leggere: {count}",
     "skip_contact": "Contatti: {count}",
     "skip_calendar": "Elementi del calendario: {count}",
     "skip_other": "Altri elementi: {count}",

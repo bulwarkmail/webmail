@@ -6502,6 +6502,7 @@
     "skip_too_large": "超过服务器允许的大小：{count}",
     "skip_deleted": "已在 Thunderbird 中删除：{count}",
     "skip_embedded": "附在其他邮件中的邮件：{count}",
+    "skip_attachment": "无法读取的附件：{count}",
     "skip_contact": "联系人：{count}",
     "skip_calendar": "日历项目：{count}",
     "skip_other": "其他项目：{count}",

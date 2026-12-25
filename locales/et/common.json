@@ -6858,6 +6858,7 @@
     "skip_too_large": "Suuremad, kui server lubab: {count}",
     "skip_deleted": "Thunderbirdis kustutatud: {count}",
     "skip_embedded": "Teiste kirjade külge lisatud kirjad: {count}",
+    "skip_attachment": "Manused, mida ei saanud lugeda: {count}",
     "skip_contact": "Kontaktid: {count}",
     "skip_calendar": "Kalendrikirjed: {count}",
     "skip_other": "Muud üksused: {count}",

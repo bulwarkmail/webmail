@@ -6861,6 +6861,7 @@
     "skip_too_large": "Més grans del que accepta el servidor: {count}",
     "skip_deleted": "Suprimits a Thunderbird: {count}",
     "skip_embedded": "Missatges adjunts a altres missatges: {count}",
+    "skip_attachment": "Fitxers adjunts que no s'han pogut llegir: {count}",
     "skip_contact": "Contactes: {count}",
     "skip_calendar": "Elements del calendari: {count}",
     "skip_other": "Altres elements: {count}",

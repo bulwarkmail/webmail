@@ -6863,6 +6863,7 @@
     "skip_too_large": "Larger than the server accepts: {count}",
     "skip_deleted": "Deleted in Thunderbird: {count}",
     "skip_embedded": "Messages attached to other messages: {count}",
+    "skip_attachment": "Attachments that couldn't be read: {count}",
     "skip_contact": "Contacts: {count}",
     "skip_calendar": "Calendar items: {count}",
     "skip_other": "Other items: {count}",

@@ -13,6 +13,7 @@ export type PstItem =
       receivedAt?: string;
       label: string;
       embeddedSkipped: number;
+      attachmentsSkipped: number;
       folderRole?: string;
     }
   | { kind: "skipped"; index: number; reason: SkipReason; label?: string };
@@ -94,6 +95,7 @@ export function walkPst(pst: any, options: { skipBefore: number; skipAlso?: Set<
           receivedAt: utcDate(message.receivedAt),
           label,
           embeddedSkipped: message.embedded,
+          attachmentsSkipped: message.unreadableAttachments,
           folderRole: ref.topRole,
         };
       }

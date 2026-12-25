@@ -6505,6 +6505,7 @@
     "skip_too_large": "Більші, ніж приймає сервер: {count}",
     "skip_deleted": "Видалені в Thunderbird: {count}",
     "skip_embedded": "Повідомлення, вкладені в інші повідомлення: {count}",
+    "skip_attachment": "Вкладення, які не вдалося прочитати: {count}",
     "skip_contact": "Контакти: {count}",
     "skip_calendar": "Елементи календаря: {count}",
     "skip_other": "Інші елементи: {count}",

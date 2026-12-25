@@ -6860,6 +6860,7 @@
     "skip_too_large": "גדולות ממה שהשרת מקבל: {count}",
     "skip_deleted": "נמחקו ב-Thunderbird: {count}",
     "skip_embedded": "הודעות שצורפו להודעות אחרות: {count}",
+    "skip_attachment": "קבצים מצורפים שלא ניתן היה לקרוא: {count}",
     "skip_contact": "אנשי קשר: {count}",
     "skip_calendar": "פריטי לוח שנה: {count}",
     "skip_other": "פריטים אחרים: {count}",

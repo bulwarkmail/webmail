@@ -29,7 +29,7 @@ const ACCEPT = ".eml,.zip,.mbox,.mbx,.pst,.ost,message/rfc822,application/zip,ap
 /** The desktop app doesn't take .ost files: no real one was ever tested (decision 7). */
 const ACCEPT_DESKTOP = ".eml,.zip,.mbox,.mbx,.pst,message/rfc822,application/zip,application/mbox";
 const TOP = "\u0000top";
-const SKIP_ORDER: SkipReason[] = ["too_large", "deleted", "embedded", "unreadable", "contact", "calendar", "other"];
+const SKIP_ORDER: SkipReason[] = ["too_large", "deleted", "embedded", "attachment", "unreadable", "contact", "calendar", "other"];
 
 interface Picked {
   file: File;

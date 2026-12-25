@@ -6866,6 +6866,7 @@
     "skip_too_large": "Större än servern tar emot: {count}",
     "skip_deleted": "Borttaget i Thunderbird: {count}",
     "skip_embedded": "Meddelanden som bilagor till andra meddelanden: {count}",
+    "skip_attachment": "Bilagor som inte kunde läsas: {count}",
     "skip_contact": "Kontakter: {count}",
     "skip_calendar": "Kalenderposter: {count}",
     "skip_other": "Övriga poster: {count}",

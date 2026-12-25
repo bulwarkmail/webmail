@@ -27,6 +27,8 @@ export type SkipReason =
   | "other"
   /** Messages attached to a PST message, which pst-extractor can't read. */
   | "embedded"
+  /** Attachments of a PST message whose content can't be read; the message itself comes in. */
+  | "attachment"
   /** PST items after a broken one in the same folder, which pst-extractor can't reach. */
   | "unreadable"
   /** Imported by an earlier run of the same import. */
@@ -47,6 +49,8 @@ export interface ImportMessage {
   label: string;
   /** Messages attached to this one that couldn't be read. */
   embeddedSkipped?: number;
+  /** Other attachments of this message that couldn't be read. */
+  attachmentsSkipped?: number;
   /** The special folder (inbox, sent, drafts, trash, junk) the top folder of `folder` is, when the file says so. */
   folderRole?: string;
 }

@@ -653,6 +653,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
             continue;
           }
           if (item.embeddedSkipped) skip("embedded", item.embeddedSkipped);
+          if (item.attachmentsSkipped) skip("attachment", item.attachmentsSkipped);
           await startUpload(item, f);
           report();
         }

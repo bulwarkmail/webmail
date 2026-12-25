@@ -6860,6 +6860,7 @@
     "skip_too_large": "Väčšie, než server prijme: {count}",
     "skip_deleted": "Odstránené v Thunderbirde: {count}",
     "skip_embedded": "Správy priložené k iným správam: {count}",
+    "skip_attachment": "Prílohy, ktoré sa nepodarilo prečítať: {count}",
     "skip_contact": "Kontakty: {count}",
     "skip_calendar": "Položky kalendára: {count}",
     "skip_other": "Iné položky: {count}",

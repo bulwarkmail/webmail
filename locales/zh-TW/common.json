@@ -6860,6 +6860,7 @@
     "skip_too_large": "超過伺服器允許的大小：{count}",
     "skip_deleted": "已在 Thunderbird 中刪除：{count}",
     "skip_embedded": "附在其他郵件中的郵件：{count}",
+    "skip_attachment": "無法讀取的附件：{count}",
     "skip_contact": "聯絡人：{count}",
     "skip_calendar": "行事曆項目：{count}",
     "skip_other": "其他項目：{count}",

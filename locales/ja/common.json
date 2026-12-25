@@ -6503,6 +6503,7 @@
     "skip_too_large": "サーバーの上限より大きい: {count}",
     "skip_deleted": "Thunderbird で削除済み: {count}",
     "skip_embedded": "他のメッセージに添付されたメッセージ: {count}",
+    "skip_attachment": "読み取れなかった添付ファイル: {count}",
     "skip_contact": "連絡先: {count}",
     "skip_calendar": "カレンダーの項目: {count}",
     "skip_other": "その他の項目: {count}",

@@ -6865,6 +6865,7 @@
     "skip_too_large": "Večje, kot sprejme strežnik: {count}",
     "skip_deleted": "Izbrisano v Thunderbirdu: {count}",
     "skip_embedded": "Sporočila, priložena drugim sporočilom: {count}",
+    "skip_attachment": "Priloge, ki jih ni bilo mogoče prebrati: {count}",
     "skip_contact": "Stiki: {count}",
     "skip_calendar": "Elementi koledarja: {count}",
     "skip_other": "Drugi elementi: {count}",

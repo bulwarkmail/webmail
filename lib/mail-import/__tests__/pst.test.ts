@@ -39,6 +39,7 @@ describe('PST import (Outlook.pst fixture)', () => {
     const unread = messages.filter((m) => !m.keywords.$seen).map((m) => m.label).sort();
     expect(unread).toEqual(['message 1', 'message 2']);
     expect(messages.reduce((n, m) => n + m.embeddedSkipped, 0)).toBe(4);
+    expect(messages.reduce((n, m) => n + m.attachmentsSkipped, 0)).toBe(0);
   });
 
   it('builds a received message from its original headers with a fresh MIME body', async () => {
@@ -192,6 +193,19 @@ describe('PST safety', () => {
     expect(parsed.from).toMatchObject({ name: 'Eva Sender', address: 'eva-sender@unknown.invalid' });
     expect(parsed.to).toMatchObject([{ name: 'Jörg Müller', address: 'jorg-muller@unknown.invalid' }, { name: '山田', address: '5c717530@unknown.invalid' }]);
     expect(parsed.cc).toMatchObject([{ name: 'Ann', address: 'ann@example.org' }]);
+  });
+
+  it('counts attachments it cannot read and keeps the others', () => {
+    const broken = { length: 3, readCompletely: () => { throw new Error('broken block'); } };
+    const read = readPstMessage({
+      ...message([
+        { attachMethod: 1, fileInputStream: broken, filename: 'a.txt' },
+        { attachMethod: 1, get fileInputStream() { throw new Error('broken node'); }, filename: 'b.txt' },
+        { attachMethod: 1, fileInputStream: stream(2), filename: 'c.txt' },
+      ]),
+    });
+    expect(read.unreadableAttachments).toBe(2);
+    expect(read.mail.attachments.map((a) => a.filename)).toEqual(['c.txt']);
   });
 
   it('counts what is left of a folder after a broken item as unreadable', () => {

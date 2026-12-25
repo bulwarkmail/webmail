@@ -6861,6 +6861,7 @@
     "skip_too_large": "Mai mari decât acceptă serverul: {count}",
     "skip_deleted": "Șterse în Thunderbird: {count}",
     "skip_embedded": "Mesaje atașate la alte mesaje: {count}",
+    "skip_attachment": "Atașamente care nu au putut fi citite: {count}",
     "skip_contact": "Contacte: {count}",
     "skip_calendar": "Elemente de calendar: {count}",
     "skip_other": "Alte elemente: {count}",

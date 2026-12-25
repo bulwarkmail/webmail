@@ -6856,6 +6856,7 @@
     "skip_too_large": "أكبر مما يقبله الخادم: {count}",
     "skip_deleted": "محذوفة في Thunderbird: {count}",
     "skip_embedded": "رسائل مرفقة برسائل أخرى: {count}",
+    "skip_attachment": "مرفقات تعذّرت قراءتها: {count}",
     "skip_contact": "جهات الاتصال: {count}",
     "skip_calendar": "عناصر التقويم: {count}",
     "skip_other": "عناصر أخرى: {count}",

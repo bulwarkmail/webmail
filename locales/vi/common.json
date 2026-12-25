@@ -6863,6 +6863,7 @@
     "skip_too_large": "Lớn hơn mức máy chủ nhận: {count}",
     "skip_deleted": "Đã xóa trong Thunderbird: {count}",
     "skip_embedded": "Thư đính kèm trong thư khác: {count}",
+    "skip_attachment": "Tệp đính kèm không đọc được: {count}",
     "skip_contact": "Danh bạ: {count}",
     "skip_calendar": "Mục lịch: {count}",
     "skip_other": "Mục khác: {count}",

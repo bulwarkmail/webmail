@@ -6858,6 +6858,7 @@
     "skip_too_large": "Større end serveren tillader: {count}",
     "skip_deleted": "Slettet i Thunderbird: {count}",
     "skip_embedded": "Beskeder vedhæftet andre beskeder: {count}",
+    "skip_attachment": "Vedhæftede filer, der ikke kunne læses: {count}",
     "skip_contact": "Kontakter: {count}",
     "skip_calendar": "Kalenderelementer: {count}",
     "skip_other": "Andre elementer: {count}",

@@ -213,6 +213,8 @@ export interface PstMessage {
   receivedAt?: Date;
   /** Attached messages pst-extractor can't read. */
   embedded: number;
+  /** Attachments whose content can't be read: the message comes in without them. */
+  unreadableAttachments: number;
   /** Bigger than the server takes: nothing was read in. */
   tooLarge?: boolean;
 }
@@ -230,6 +232,7 @@ function streamLength(stream: PstObject): number {
 export function readPstMessage(m: PstObject, maxBytes = Number.POSITIVE_INFINITY): PstMessage {
   const attachments: PstAttachmentData[] = [];
   let embedded = 0;
+  let unreadableAttachments = 0;
   const count = Number(m.numberOfAttachments) || 0;
   if (Number.isFinite(maxBytes)) {
     let declared = 0;
@@ -242,23 +245,23 @@ export function readPstMessage(m: PstObject, maxBytes = Number.POSITIVE_INFINITY
       }
     }
     if (Math.ceil(declared / 3) * 4 > maxBytes) {
-      return { mail: { subject: str(m.subject), to: [], cc: [], bcc: [], attachments: [] }, keywords: {}, embedded: 0, tooLarge: true };
+      return { mail: { subject: str(m.subject), to: [], cc: [], bcc: [], attachments: [] }, keywords: {}, embedded: 0, unreadableAttachments: 0, tooLarge: true };
     }
   }
   for (let i = 0; i < count; i++) {
     let a: PstObject;
-    try { a = m.getAttachment(i); } catch { continue; }
-    if (!a) continue;
-    if (a.attachMethod === ATTACH_EMBEDDED_MSG) { embedded++; continue; }
-    const stream = a.fileInputStream;
-    if (!stream) continue;
-    const length = streamLength(stream);
-    const buffer = new Uint8Array(length);
+    let buffer: Uint8Array<ArrayBuffer>;
     try {
+      a = m.getAttachment(i);
+      if (a?.attachMethod === ATTACH_EMBEDDED_MSG) { embedded++; continue; }
+      const stream = a?.fileInputStream;
+      if (!stream) { unreadableAttachments++; continue; }
+      buffer = new Uint8Array(streamLength(stream));
       // pst-extractor wants a Buffer; one over our bytes fills them in place.
       const B = (globalThis as { Buffer?: { from(b: ArrayBuffer, o: number, l: number): Uint8Array } }).Buffer;
       stream.readCompletely(B ? B.from(buffer.buffer, buffer.byteOffset, buffer.byteLength) : buffer);
     } catch {
+      unreadableAttachments++;
       continue;
     }
     const filename = str(a.longFilename) || str(a.filename) || `attachment-${i + 1}`;
@@ -300,5 +303,6 @@ export function readPstMessage(m: PstObject, maxBytes = Number.POSITIVE_INFINITY
     keywords,
     receivedAt: delivered ?? submitted ?? undefined,
     embedded,
+    unreadableAttachments,
   };
 }

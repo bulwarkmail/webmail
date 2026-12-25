@@ -6856,6 +6856,7 @@
     "skip_too_large": "Серверийн хүлээн авахаас том: {count}",
     "skip_deleted": "Thunderbird-д устгасан: {count}",
     "skip_embedded": "Өөр захидалд хавсаргасан захидал: {count}",
+    "skip_attachment": "Уншиж чадаагүй хавсралт: {count}",
     "skip_contact": "Харилцагчид: {count}",
     "skip_calendar": "Хуанлийн зүйлс: {count}",
     "skip_other": "Бусад зүйлс: {count}",

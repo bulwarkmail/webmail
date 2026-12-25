@@ -6857,6 +6857,7 @@
     "skip_too_large": "Nagyobb, mint amit a szerver elfogad: {count}",
     "skip_deleted": "Thunderbirdben törölve: {count}",
     "skip_embedded": "Más üzenetekhez csatolt üzenetek: {count}",
+    "skip_attachment": "Nem olvasható mellékletek: {count}",
     "skip_contact": "Névjegyek: {count}",
     "skip_calendar": "Naptárelemek: {count}",
     "skip_other": "Egyéb elemek: {count}",

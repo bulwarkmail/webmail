@@ -6503,6 +6503,7 @@
     "skip_too_large": "Větší, než server přijme: {count}",
     "skip_deleted": "Smazané v Thunderbirdu: {count}",
     "skip_embedded": "Zprávy připojené k jiným zprávám: {count}",
+    "skip_attachment": "Přílohy, které nešlo přečíst: {count}",
     "skip_contact": "Kontakty: {count}",
     "skip_calendar": "Položky kalendáře: {count}",
     "skip_other": "Jiné položky: {count}",

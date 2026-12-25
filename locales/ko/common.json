@@ -6501,6 +6501,7 @@
     "skip_too_large": "서버가 받는 크기보다 큼: {count}",
     "skip_deleted": "Thunderbird에서 삭제됨: {count}",
     "skip_embedded": "다른 메시지에 첨부된 메시지: {count}",
+    "skip_attachment": "읽을 수 없는 첨부 파일: {count}",
     "skip_contact": "연락처: {count}",
     "skip_calendar": "캘린더 항목: {count}",
     "skip_other": "기타 항목: {count}",

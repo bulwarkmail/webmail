@@ -6863,6 +6863,7 @@
     "skip_too_large": "Μεγαλύτερο από αυτό που δέχεται ο διακομιστής: {count}",
     "skip_deleted": "Διαγράφηκε στο Thunderbird: {count}",
     "skip_embedded": "Μηνύματα που επισυνάπτονται σε άλλα μηνύματα: {count}",
+    "skip_attachment": "Συνημμένα που δεν ήταν δυνατό να διαβαστούν: {count}",
     "skip_contact": "Επαφές: {count}",
     "skip_calendar": "Στοιχεία ημερολογίου: {count}",
     "skip_other": "Άλλα είδη: {count}",

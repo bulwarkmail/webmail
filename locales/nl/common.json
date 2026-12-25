@@ -6503,6 +6503,7 @@
     "skip_too_large": "Groter dan de server toestaat: {count}",
     "skip_deleted": "Verwijderd in Thunderbird: {count}",
     "skip_embedded": "Berichten die aan andere berichten hangen: {count}",
+    "skip_attachment": "Bijlagen die niet gelezen konden worden: {count}",
     "skip_contact": "Contacten: {count}",
     "skip_calendar": "Agenda-items: {count}",
     "skip_other": "Andere items: {count}",
