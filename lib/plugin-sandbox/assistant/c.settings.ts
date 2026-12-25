@@ -20,7 +20,7 @@ import { noThirdPartyTraffic } from '../../third-party-mode';
 import { toastDurationAtLeast } from '../../accessibility-settings';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { settingForPlugins, settingFromPlugin } from '@/lib/hover-actions';
-import { getByPath, settingsTabLabelKey } from '../../settings-search';
+import { settingsTabLabelKey } from '../../settings-search';
 import {
   DENIED_SETTINGS, PAGE_GATES, SETTINGS_SCHEMA, isAllowedSettingValue, settingValueLabelKey,
   type SettingSchemaEntry,
@@ -33,6 +33,7 @@ import type {
 } from './c.types';
 import { sameJson } from '@/lib/same-json';
 import { isRecord } from '@/lib/is-record';
+import { getByPath } from '@/lib/get-by-path';
 
 /** Most settings one call names. */
 export const MAX_PLUGIN_SETTINGS = 20;

@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/locales/en/common.json';
+import { getByPath } from '@/lib/get-by-path';
 
 // R-SET-5: every settings search result lands on a row of its page. This
 // renders every settings page in English, with the Advanced switch on and
@@ -53,7 +54,7 @@ const { useFilesSyncStore } = await import('@/stores/files-sync-store');
 const { TourProvider } = await import('@/components/tour/tour-provider');
 const { SETTINGS_TAB_IDS } = await import('@/lib/settings-tabs');
 const { AdvancedSettingsProvider } = await import('../settings-section');
-const { tabSearchEntries, getByPath, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
+const { tabSearchEntries, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
 const { setStoreBackend } = await import('@/lib/store/client/api');
 const pages = {
   account: (await import('../account-settings')).AccountSettings,

@@ -4,7 +4,6 @@ import de from '@/locales/de/common.json';
 import {
   type SettingsSearchTab,
   descriptionKeyFor,
-  getByPath,
   matchesAllWords,
   matchesSubResult,
   tabKeywords,
@@ -13,6 +12,7 @@ import {
   tabSearchEntries,
   withAppName,
 } from '../settings-search';
+import { getByPath } from '@/lib/get-by-path';
 
 const labelsFor = (tab: SettingsSearchTab) => settingsSubResults(en, tab, 'Bulwark').map((r) => r.label);
 const resultsFor = (tab: SettingsSearchTab, query: string) =>

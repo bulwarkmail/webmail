@@ -28,6 +28,7 @@ import { sanitizePolicyDefaults } from './policy-defaults';
 import { sanitizeDefaultSidebarApps } from '@/lib/sidebar-apps';
 import { sameJson } from '@/lib/same-json';
 import { isRecord } from '@/lib/is-record';
+import { getByPath } from '@/lib/get-by-path';
 
 export interface PolicyScopeOverrides {
   features?: Partial<FeatureGates>;
@@ -234,8 +235,7 @@ function organisationLeaves(value: DeepPartial<OrganisationPolicy>): Record<stri
 }
 
 export function organisationDefaultLeaf(path: string): unknown {
-  const [section, key] = path.split('.');
-  return (DEFAULT_ORGANISATION_POLICY as unknown as Record<string, Record<string, unknown>>)[section]?.[key];
+  return getByPath(DEFAULT_ORGANISATION_POLICY, path);
 }
 
 /**

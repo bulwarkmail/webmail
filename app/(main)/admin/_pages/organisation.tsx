@@ -14,6 +14,7 @@ import { DOMAIN_PATTERN_RE, GROUP_RE, resolvePolicy, type PolicyScope } from '@/
 import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { moveItem } from '@/lib/move-item';
+import { getByPath } from '@/lib/get-by-path';
 
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 
@@ -134,14 +135,6 @@ function sourceLabel(source: string, scopes: PolicyScope[], everyone: string): s
   return scopes.find((s) => s.id === source)?.label ?? source;
 }
 
-function valueAt(policy: Record<string, unknown>, path: string): unknown {
-  const [root, ...rest] = path.split('.');
-  // Keys of features, restrictions and defaults never contain dots; organisation paths are section.key.
-  let value: unknown = policy[root];
-  for (const part of rest) value = (value as Record<string, unknown> | undefined)?.[part];
-  return value;
-}
-
 /** A value for the table; `empty` (admin.organisation.empty) stands for an empty text. */
 function formatValue(value: unknown, empty: string): string {
   if (typeof value === 'string') return value.length > 60 ? `${value.slice(0, 60)}…` : value || empty;
@@ -202,7 +195,7 @@ function EffectivePolicy({ draft }: { draft: OrgPolicyDraft }) {
                   {rows.map(([path, source]) => (
                     <tr key={path} className="border-t border-border">
                       <td className="px-3 py-1.5 font-mono text-xs break-all">{path}</td>
-                      <td className="px-3 py-1.5 font-mono text-xs break-all"><div className="min-w-[5ch]">{formatValue(valueAt(resolved.policy as unknown as Record<string, unknown>, path), t('empty'))}</div></td>
+                      <td className="px-3 py-1.5 font-mono text-xs break-all"><div className="min-w-[5ch]">{formatValue(getByPath(resolved.policy, path), t('empty'))}</div></td>
                       <td className="px-3 py-1.5 text-xs">{sourceLabel(source, draft.scopes, everyone)}</td>
                     </tr>
                   ))}

@@ -1619,7 +1619,7 @@ export async function refreshPendingApprovals(): Promise<void> {
     }));
     if (status !== 'approved') continue;
     const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
-      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/settings-search'),
+      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/get-by-path'),
     ]);
     const messages = await messagesFor(getEffectiveLocale());
     const say = (key: string) => {

@@ -17,12 +17,13 @@ import { productName } from '@/lib/product-name';
 import { IS_LITE } from '@/lib/lite';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import {
-  getByPath, settingsSubResults, settingsTabLabelKey, tabKeywords, tabSearchEntries, type SettingsSearchTab,
+  settingsSubResults, settingsTabLabelKey, tabKeywords, tabSearchEntries, type SettingsSearchTab,
 } from '@/lib/settings-search';
 import { currentSessionLimits } from '@/lib/session-policy/limits';
 import { settingForPlugins } from '@/lib/hover-actions';
 import type { AppInfoView, AppSettingsView, SettingsSearchResult } from '../plugin-types';
 import type { ApiMethods } from './api-method';
+import { getByPath } from '@/lib/get-by-path';
 
 type Messages = Record<string, unknown>;
 

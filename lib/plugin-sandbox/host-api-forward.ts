@@ -37,13 +37,13 @@ import { toast } from '@/stores/toast-store';
 // Registers the organisation signature check and the disclaimer.
 import '@/lib/org/outgoing';
 import { plainTextFromEmail } from '../plugin-projection';
-import { getByPath } from '../settings-search';
 import { readNamedEmail } from './host-api-mail';
 import { messagesFor } from './host-api-app';
 import { approvalAccount, forwardApprovals, saveForwardApprovals } from './forward-approvals';
 import { addressOf, readAddressList, readId, readObject, readString, sessionClient, assertWithinRate } from './host-api-input';
 import { undoDelayUntil } from '@/lib/outgoing/undo-delay';
 import { displayName } from './plugin-display';
+import { getByPath } from '@/lib/get-by-path';
 
 /** Most recipients of one forward. */
 export const MAX_FORWARD_RECIPIENTS = 10;

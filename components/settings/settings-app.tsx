@@ -93,7 +93,6 @@ import {
   type SettingsSearchEntry,
   type SettingsSearchTab,
   type SubResult,
-  getByPath,
   matchesAllWords,
   matchesSubResult,
   settingsSubResults,
@@ -116,6 +115,7 @@ import { useDesktopWindowName } from '@/lib/desktop/window-name';
 import { MvTopBar } from "@/components/layout/mv-top-bar";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { scrollBehavior } from '@/lib/reduced-motion';
+import { getByPath } from '@/lib/get-by-path';
 
 type Tab = SettingsSearchTab;
 

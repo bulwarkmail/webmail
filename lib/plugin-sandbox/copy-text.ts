@@ -9,11 +9,11 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import { toast } from '@/stores/toast-store';
-import { getByPath } from '../settings-search';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { messagesFor } from './host-api-app';
 import { assertWithinRate } from './host-api-input';
 import { actedRecentlyOrSoon } from './user-actions';
+import { getByPath } from '@/lib/get-by-path';
 
 const METHOD = 'ui.copyText';
 /** The most text one copy takes. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import en from '@/locales/en/common.json';
-import { getByPath } from '../settings-search';
+import { getByPath } from '@/lib/get-by-path';
 
 // SET-23 / R10: sentence case for labels in Settings.
 
