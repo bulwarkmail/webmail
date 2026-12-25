@@ -60,18 +60,21 @@ function tokenName(key: string): string {
 function emitTokens(
   tokens: Record<string, string>,
   derive: boolean,
+  /** The tokens of the common block, which this block is written after. */
+  common: Record<string, string> = {},
 ): { lines: string[]; warnings: string[] } {
   const warnings: string[] = [];
   const expanded: Record<string, string> = { ...tokens };
 
   if (derive) {
+    const own = new Set(Object.entries({ ...common, ...tokens }).filter(([, value]) => value).map(([key]) => tokenName(key)));
     for (const [base, fg] of DERIVE_PAIRS) {
-      if (expanded[base] && !expanded[fg]) {
+      if (expanded[base] && !own.has(tokenName(fg))) {
         expanded[fg] = pickForeground(expanded[base]);
       }
     }
     // Common alias: --color-foreground used as page text colour.
-    if (expanded.background && !expanded.foreground) {
+    if (expanded.background && !own.has(tokenName('foreground'))) {
       expanded.foreground = pickForeground(expanded.background);
     }
   }
@@ -255,7 +258,7 @@ export function compileAdvancedTheme(
     warnings.push(...w);
   }
   if (wantsLight && tokens.light) {
-    const { lines, warnings: w } = emitTokens(tokens.light, derive);
+    const { lines, warnings: w } = emitTokens(tokens.light, derive, tokens.common);
     rootLines.push(...lines);
     warnings.push(...w);
   }
@@ -277,7 +280,7 @@ export function compileAdvancedTheme(
       warnings.push(...w);
     }
     if (tokens.dark) {
-      const { lines, warnings: w } = emitTokens(tokens.dark, derive);
+      const { lines, warnings: w } = emitTokens(tokens.dark, derive, tokens.common);
       darkLines.push(...lines);
       warnings.push(...w);
     }
