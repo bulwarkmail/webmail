@@ -68,9 +68,12 @@ function isKnownValue(key: string, value: unknown): boolean {
   return allowed ? allowed.includes(value) : typeof value === typeof DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS];
 }
 
+/** Lists whose entries are all text. */
+const TEXT_LISTS = new Set(['trustedSenders', 'attachmentReminderKeywords', 'hiddenCompanyCalendars', 'attachmentActions']);
+
 /** The entries of a blob's list this build can use: one it can't doesn't cost the others. */
 function usableEntries(key: string, list: unknown[]): unknown[] {
-  if (key === 'trustedSenders') return list.filter((entry) => typeof entry === 'string');
+  if (TEXT_LISTS.has(key)) return list.filter((entry) => typeof entry === 'string');
   if (key === 'sidebarApps') return list.flatMap((entry) => syncedSidebarApps([entry]) ?? []);
   if (key === 'emailKeywords') {
     return list

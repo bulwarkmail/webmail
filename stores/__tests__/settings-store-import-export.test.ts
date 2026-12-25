@@ -79,10 +79,16 @@ describe('settings export', () => {
     const tag = { id: 'work', label: 'Work', color: '#aabbcc', visibility: 'unread', addedBy: 'plugin-a' };
     expect(imports({
       trustedSenders: ['a@example.org', null, 5, '@example.net'],
+      attachmentReminderKeywords: [null, 'enclosed', 5],
+      hiddenCompanyCalendars: [null, 'holidays'],
+      attachmentActions: ['download', null],
       emailKeywords: [tag, null, { id: 7, label: 'No id' }, { id: 'plain', label: 'Plain' }],
       sidebarApps: [app, null, { ...app, id: 'bad', url: 'javascript:alert(1)' }],
     })).toBe(true);
     expect(settings().trustedSenders).toEqual(['a@example.org', '@example.net']);
+    expect(settings().attachmentReminderKeywords).toEqual(['enclosed']);
+    expect(settings().hiddenCompanyCalendars).toEqual(['holidays']);
+    expect(settings().attachmentActions).toEqual(['download']);
     expect(settings().emailKeywords).toEqual([tag, { id: 'plain', label: 'Plain', color: 'gray' }]);
     expect(settings().sidebarApps).toEqual([app]);
   });
