@@ -11,6 +11,7 @@ import { useConnectionState } from '@/hooks/use-connection-state';
 import { IS_LITE } from '@/lib/lite';
 import { serverKey, useOfflineStore } from '@/lib/offline/state';
 import { useAuthStore } from '@/stores/auth-store';
+import { readText, writeText } from '@/lib/browser-storage';
 // The outbox (and offline mode behind it) loads when the dialog opens.
 const OutboxList = dynamic(() => import('./outbox-list').then((m) => m.OutboxList), { ssr: false });
 
@@ -29,14 +30,6 @@ const OutboxList = dynamic(() => import('./outbox-list').then((m) => m.OutboxLis
  */
 const HIDDEN_KEY = 'bulwark.offlineBanner.hidden';
 
-function hiddenFor(): string | null {
-  try {
-    return sessionStorage.getItem(HIDDEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
 export function OfflineBanner() {
   const t = useTranslations('offline');
   const account = useAuthStore((s) => s.activeAccountId);
@@ -52,7 +45,7 @@ export function OfflineBanner() {
   const tDrafts = useTranslations('offlineDrafts');
   const tChrome = useTranslations('windowChrome');
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState<string | null>(hiddenFor);
+  const [hidden, setHidden] = useState<string | null>(() => readText(HIDDEN_KEY, 'session'));
   const [banner, setBanner] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(banner);
   const connection = useConnectionState();
@@ -76,11 +69,7 @@ export function OfflineBanner() {
   const says = `${browserOffline ? 'offline' : serverDown ? 'down' : 'online'}|${waiting}|${conflicts}|${waitingDrafts}|${refusedDrafts}`;
   if (IS_LITE || !active || (!offline && waiting === 0 && conflicts === 0 && refusedDrafts === 0 && waitingDrafts === 0 && !open)) return null;
   const hide = () => {
-    try {
-      sessionStorage.setItem(HIDDEN_KEY, says);
-    } catch {
-      // Hidden for now all the same.
-    }
+    writeText(HIDDEN_KEY, says, 'session');
     setHidden(says);
   };
   const close = (

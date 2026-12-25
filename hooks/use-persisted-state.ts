@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, type SetStateAction } from "react";
+import { writeText } from "@/lib/browser-storage";
 
 /** How a value is kept in localStorage. */
 export interface StoredFormat<T> {
@@ -61,13 +62,7 @@ export function readStored<T>(key: string, initial: T, format: StoredFormat<T>):
 
 /** Stores `value` under `key`; blocked or full storage leaves the value for this visit only. */
 export function writeStored<T>(key: string, value: T, format: StoredFormat<T>): void {
-  try {
-    const raw = format.serialize(value);
-    if (raw === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, raw);
-  } catch {
-    // Storage blocked or full.
-  }
+  writeText(key, format.serialize(value));
 }
 
 /**

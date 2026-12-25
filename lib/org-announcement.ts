@@ -12,6 +12,7 @@
 
 import type { OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { dateMs } from '@/lib/date-ms';
+import { readText, writeText } from '@/lib/browser-storage';
 
 export type Announcement = OrganisationPolicy['announcement'];
 
@@ -103,20 +104,12 @@ function storageKey(accountId: string | null | undefined): string {
 
 /** Whether this account dismissed exactly this announcement. */
 export function isAnnouncementDismissed(announcement: Announcement, accountId: string | null | undefined): boolean {
-  try {
-    return localStorage.getItem(storageKey(accountId)) === announcementKey(announcement);
-  } catch {
-    return false;
-  }
+  return readText(storageKey(accountId)) === announcementKey(announcement);
 }
 
 /** Remembers the dismissal for this account; a later edit shows the announcement again. */
 export function dismissAnnouncement(announcement: Announcement, accountId: string | null | undefined): void {
-  try {
-    localStorage.setItem(storageKey(accountId), announcementKey(announcement));
-  } catch {
-    // Storage blocked: the banner stays closed until the page reloads.
-  }
+  writeText(storageKey(accountId), announcementKey(announcement));
 }
 
 /** Same link pattern as the plain-text reader (lib/email-text.ts plainTextToSafeHtml). */

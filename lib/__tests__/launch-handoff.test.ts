@@ -51,6 +51,7 @@ let caches: FakeCaches;
 
 beforeEach(() => {
   caches = new FakeCaches();
+  vi.stubGlobal('window', { location: new URL('https://mail.example.com/') });
   vi.stubGlobal('caches', caches);
   vi.stubGlobal('sessionStorage', memoryStorage());
 });

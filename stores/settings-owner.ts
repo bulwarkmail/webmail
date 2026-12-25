@@ -3,6 +3,8 @@ import { createListeners } from '@/lib/listeners';
 // Which account the local settings mirror, and whose settings load from
 // the server has finished in this page.
 
+import { readText, writeText } from '@/lib/browser-storage';
+
 // settings-storage is one store for the whole browser. This key names the
 // account whose server copy it currently mirrors, so a different account
 // signing in can tell the local settings are not its own (#1185). Unset in
@@ -34,21 +36,11 @@ export const onSettingsLoadSettled = settledListeners.subscribe;
 
 /** The account whose server copy the local settings (and template list) mirror; null if none. */
 export function readSettingsOwner(): string | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage.getItem(SETTINGS_OWNER_KEY);
-  } catch {
-    return null;
-  }
+  return readText(SETTINGS_OWNER_KEY);
 }
 
 export function writeSettingsOwner(accountId: string | null): void {
-  try {
-    if (typeof window === 'undefined') return;
-    if (accountId) window.localStorage.setItem(SETTINGS_OWNER_KEY, accountId);
-    else window.localStorage.removeItem(SETTINGS_OWNER_KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  writeText(SETTINGS_OWNER_KEY, accountId || null);
 }
 
 /** The settings load of this account finished, with or without a copy. */

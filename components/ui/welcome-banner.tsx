@@ -81,12 +81,7 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
     // One-time migration: if the legacy per-device flag is set but the synced
     // setting isn't yet, mirror it into synced state so the user isn't shown
     // the banner again on this device after the upgrade.
-    try {
-      const legacy = localStorage.getItem(ONBOARDING_KEY) === "true";
-      if (legacy && !onboardingCompleted) {
-        updateSetting("onboardingCompleted", true);
-      }
-    } catch { /* localStorage unavailable */ }
+    if (!onboardingCompleted && hasStoredFlag(ONBOARDING_KEY)) updateSetting("onboardingCompleted", true);
   }, [onboardingCompleted, updateSetting]);
 
   useEffect(() => {
