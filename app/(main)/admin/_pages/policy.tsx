@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
 import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
@@ -132,16 +132,28 @@ export function PolicyPage() {
     setMessage(null);
   }
 
+  // The default relay whose address was emptied to type another one.
+  const emptiedDefaultRelay = useRef<number | null>(null);
+
   function setPushRelayUrl(value: string) {
+    emptiedDefaultRelay.current = null;
     setPolicy(prev => ({ ...prev, pushRelayUrl: value }));
     setDirty(true);
     setMessage(null);
   }
 
   function updatePushRelay(index: number, patch: Partial<PushRelayOption>) {
+    const defaultUrl = normalizeRelayUrl(policy.pushRelayUrl);
+    const isDefault = defaultUrl
+      ? (policy.pushRelays ?? []).findIndex((relay) => normalizeRelayUrl(relay.url) === defaultUrl) === index
+      : emptiedDefaultRelay.current === index;
+    // The default is stored as an address, so it follows the relay's.
+    const movedDefault = isDefault && patch.url !== undefined ? normalizeRelayUrl(patch.url) : null;
+    if (movedDefault !== null) emptiedDefaultRelay.current = movedDefault ? null : index;
     setPolicy(prev => ({
       ...prev,
       pushRelays: (prev.pushRelays ?? []).map((relay, i) => (i === index ? { ...relay, ...patch } : relay)),
+      ...(movedDefault !== null ? { pushRelayUrl: movedDefault } : {}),
     }));
     setDirty(true);
     setMessage(null);
@@ -154,6 +166,7 @@ export function PolicyPage() {
   }
 
   function removePushRelay(index: number) {
+    emptiedDefaultRelay.current = null;
     setPolicy(prev => {
       const remaining = (prev.pushRelays ?? []).filter((_, i) => i !== index);
       const removedUrl = normalizeRelayUrl((prev.pushRelays ?? [])[index]?.url);
@@ -233,6 +246,7 @@ export function PolicyPage() {
   }
 
   function discard() {
+    emptiedDefaultRelay.current = null;
     setPolicy(savedPolicy);
     setDirty(false);
     setMessage(null);

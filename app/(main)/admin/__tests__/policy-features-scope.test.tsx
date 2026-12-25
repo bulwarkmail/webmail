@@ -75,6 +75,19 @@ describe('Features and settings', () => {
     expect(saved.scopes[0].policy.features).toEqual({ calendarEnabled: false });
   });
 
+  it('keeps a push relay the default when its address changes, also when it was emptied first', async () => {
+    stored.pushRelays = [{ label: 'Other', url: 'https://other.example' }, { label: 'Ours', url: 'https://old.example' }];
+    stored.pushRelayUrl = 'https://old.example';
+    render(<PolicyPage />);
+    const url = (await screen.findAllByLabelText('Relay URL'))[1];
+    fireEvent.change(url, { target: { value: '' } });
+    fireEvent.change(url, { target: { value: 'h' } });
+    fireEvent.change(url, { target: { value: 'https://new.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ pushRelayUrl: 'https://new.example', pushRelays: [{ url: 'https://other.example' }, { url: 'https://new.example' }] });
+  });
+
   it('keeps features the server checks itself for everyone', async () => {
     render(<PolicyPage />);
     await waitFor(() => expect(features()).toBeTruthy());
