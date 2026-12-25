@@ -127,6 +127,20 @@ describe('admin pages keep their content while reloading', () => {
     expect(input).toHaveValue('Acme');
   });
 
+  it.each([
+    ['branding', BrandingPage, 'loginCompanyName'],
+    ['monitoring', MonitoringPage, 'errorReportingEnvironment'],
+  ])('%s: a refused revert says why', async (_page, Page, key) => {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return new Response('{"error":"The configuration is read-only"}', { status: 409 });
+      return json({ ...config(), [key]: { source: 'admin', value: 'Acme' } });
+    });
+    toast.error.mockClear();
+    render(<Page />);
+    fireEvent.click(await screen.findByRole('button', { name: /Revert/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The configuration is read-only'));
+  });
+
   it('branding: the field stays mounted through the reload after a save', async () => {
     const { release } = holdReloads(config);
     render(<BrandingPage />);

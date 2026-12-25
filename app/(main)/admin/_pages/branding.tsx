@@ -414,38 +414,27 @@ export function BrandingPage() {
   }
 
   async function handleRevert(key: string) {
-    if (selectedHost) {
-      // Domain scope: drop the field from the entry and PATCH the array.
-      const updated = buildUpdatedDomainBranding({ [key]: '' });
-      const res = await apiFetch('/api/admin/config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domainBranding: updated }),
-      });
+    // A domain drops the field from its entry and saves the list; the default
+    // scope removes the admin's value.
+    const init = selectedHost
+      ? { method: 'PATCH', body: JSON.stringify({ domainBranding: buildUpdatedDomainBranding({ [key]: '' }) }) }
+      : { method: 'DELETE', body: JSON.stringify({ key }) };
+    try {
+      const res = await apiFetch('/api/admin/config', { ...init, headers: { 'Content-Type': 'application/json' } });
       if (res.ok) {
         setEdits(prev => {
           const next = { ...prev };
           delete next[key];
           return next;
         });
+        if (!selectedHost && key === 'themeFonts') setFontDraft(null);
         await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
       }
-      return;
-    }
-    // Default scope: revert via DELETE /api/admin/config
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    if (res.ok) {
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-      if (key === 'themeFonts') setFontDraft(null);
-      await fetchConfig();
+    } catch {
+      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
     }
   }
 

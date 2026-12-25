@@ -134,18 +134,25 @@ export function MonitoringPage() {
   }
 
   async function handleRevert(key: string) {
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    if (res.ok) {
-      setEdits((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
+    try {
+      const res = await apiFetch('/api/admin/config', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
       });
-      await load();
+      if (res.ok) {
+        setEdits((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        await load();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
     }
   }
 
