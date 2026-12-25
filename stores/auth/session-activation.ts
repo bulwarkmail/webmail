@@ -13,6 +13,7 @@ import type { Identity } from '@/lib/jmap/types';
 import { authHooks } from '@/lib/plugin-hooks';
 import { checkStoreOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
+import { generateUUID } from '@/lib/uuid';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
@@ -349,6 +350,7 @@ export async function activateSession(
   accountStore.updateAccount(accountId, {
     cookieSlot,
     providerSession,
+    signInId: generateUUID(),
     ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
   });
   // What the account left in its earlier slot is no one's now: signing out

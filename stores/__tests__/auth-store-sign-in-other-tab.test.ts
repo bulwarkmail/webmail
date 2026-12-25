@@ -398,3 +398,89 @@ describe('an account signed out here after another tab signed it out and gave it
     await vi.waitFor(() => expect(deletes()).toEqual(BOTH(1)));
   });
 });
+
+describe('an account this tab drops after another tab signed it in again to the same slot', () => {
+  const tId = `${T}@mail.example.com`;
+  const deletes = () => requests.filter((r) => r.startsWith('DELETE')).sort();
+  const SLOT_0 = ['DELETE /api/auth/session?slot=0', 'DELETE /api/auth/token?slot=0'];
+  const settled = () => vi.waitFor(() => expect(closingSlots.size).toBe(0));
+
+  /** T in slot 0 and B on screen. The other tab drops T and signs it in with its new password; this one still has the list from before. */
+  async function signedInAgainElsewhere(): Promise<void> {
+    const auth = useAuthStore.getState();
+    expect(await auth.login(SERVER, T, 'old-password', undefined, true)).toBe(true);
+    expect(await auth.login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+    const { accounts, activeAccountId } = useAccountStore.getState();
+    auth.removeAccount(tId, 'evicted');
+    await settled();
+    expect(await auth.login(SERVER, T, 'new-password', undefined, true)).toBe(true);
+    expect(useAccountStore.getState().getAccountById(tId)?.cookieSlot).toBe(0);
+    useAccountStore.setState({ accounts, activeAccountId });
+    useAuthStore.setState({ activeAccountId });
+    requests = [];
+  }
+
+  it.each([
+    ['is removed', () => useAuthStore.getState().removeAccount(tId, 'evicted')],
+    ['has to sign in again', () => requireAccountSignIn(tId, null)],
+    ['ends on screen', () => {
+      useAuthStore.setState({ activeAccountId: tId });
+      return useAuthStore.getState().logout({ endProviderSession: false, keepLocalData: true });
+    }],
+  ])('keeps its new sign-in when it %s', async (_name, drop) => {
+    await signedInAgainElsewhere();
+    await drop();
+    await settled();
+    expect(deletes()).toEqual([]);
+  });
+
+  it('keeps its new sign-in when this tab only heard of it and is refused later', async () => {
+    await signedInAgainElsewhere();
+    // This tab ran on tokens until now, and an open message keeps it from starting again.
+    useAccountStore.getState().updateAccount(tId, { authMode: 'oauth' });
+    useAuthStore.setState({ activeAccountId: tId });
+    renewal = () => new Response(JSON.stringify({ error: 'No refresh token' }), { status: 401 });
+    const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed: 1, timedOut: false } as never);
+    await useAuthStore.getState().refreshAccessToken({ accountId: tId });
+    expect(useAccountStore.getState().getAccountById(tId)?.authMode).toBe('basic');
+    await useAuthStore.getState().logout({ endProviderSession: false, keepLocalData: true });
+    await settled();
+    expect(deletes()).toEqual([]);
+    flush.mockRestore();
+  });
+
+  it('is cleared when this tab ran on the new sign-in itself', async () => {
+    await signedInAgainElsewhere();
+    clients.clear();
+    session = () => new Response(JSON.stringify({ serverUrl: SERVER, username: T, password: 'new-password' }), { status: 200 });
+    await useAuthStore.getState().switchAccount(tId);
+    expect(useAuthStore.getState()).toMatchObject({ activeAccountId: tId, client: { password: 'new-password' } });
+    await requireAccountSignIn(tId, null);
+    await vi.waitFor(() => expect(deletes()).toEqual(SLOT_0));
+  });
+
+  it('is cleared when this tab renewed the new sign-in\'s tokens', async () => {
+    await signedInAgainElsewhere();
+    useAccountStore.getState().updateAccount(tId, { authMode: 'oauth' });
+    renewal = () => new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 });
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: tId })).toBe(T);
+    // The record is of a password sign-in: only which sign-in it was is looked at here.
+    useAccountStore.getState().updateAccount(tId, { authMode: 'basic' });
+    await requireAccountSignIn(tId, null);
+    await vi.waitFor(() => expect(deletes()).toEqual(SLOT_0));
+  });
+
+  it('keeps the password another tab changed it to', async () => {
+    const auth = useAuthStore.getState();
+    expect(await auth.login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+    expect(await auth.login(SERVER, T, 'old-password', undefined, true)).toBe(true);
+    const { accounts } = useAccountStore.getState();
+    Object.assign(clients.get(tId)!, { updateBasicAuth: () => {} });
+    await auth.updateBasicPassword('new-password');
+    useAccountStore.setState({ accounts });
+    requests = [];
+    await requireAccountSignIn(tId, null);
+    await settled();
+    expect(deletes()).toEqual([]);
+  });
+});

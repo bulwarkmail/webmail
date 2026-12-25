@@ -71,6 +71,13 @@ export interface AccountEntry {
    * from here. `undefined` = signed in before this was recorded.
    */
   signedInAt?: number;
+  /**
+   * The sign-in whose credentials this page runs on: a random id, renewed with
+   * each one. It tells a sign-in another tab made since from this page's
+   * (stores/auth/session-ownership.ts). `undefined` = signed in before this
+   * was recorded.
+   */
+  signInId?: string;
   /** Whether this account is currently connected */
   isConnected: boolean;
   /** Whether this account had a connection error */

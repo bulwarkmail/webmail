@@ -129,7 +129,7 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
-type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'> & Partial<Pick<AccountEntry, 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt'>>;
+type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'> & Partial<Pick<AccountEntry, 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
 
 /**
  * The account list as stored, which every tab writes and no tab reads back
@@ -175,15 +175,30 @@ function writeSlotSignIns(entries: SlotHolder[]): void {
   }
 }
 
-/** The account has just signed in, to the slot its entry names. */
+/**
+ * The account has just signed in, to the slot its entry names, or changed its
+ * password there. The entry has the new `signInId` already.
+ */
 export function noteSlotSignIn(accountId: string): void {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account) return;
-  const { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt } = account;
+  const { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
   writeSlotSignIns([
     ...slotSignIns().filter((entry) => entry.id !== id && entry.cookieSlot !== cookieSlot),
-    { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt },
+    { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId },
   ]);
+}
+
+/**
+ * Call before asking for the credentials in the account's slot, and the
+ * result once they came: this page runs on the slot's last sign-in then, also
+ * when another tab made it.
+ */
+export function adoptSignInOf({ id, cookieSlot }: AccountEntry): () => void {
+  const signInId = slotSignIns().find((entry) => entry.id === id && entry.cookieSlot === cookieSlot)?.signInId;
+  return () => {
+    if (signInId) useAccountStore.getState().updateAccount(id, { signInId });
+  };
 }
 
 /** The slot the account signed in to last, in any tab. */
@@ -195,10 +210,12 @@ export function lastSignInSlot(accountId: string): number | undefined {
  * This page signs `account` out: the slot whose credentials go with it, read
  * before the account list changes. Null when there is none to clear: another
  * tab gave the slot to another account, or (`evicted`, a sign-out nobody
- * asked for) signed the account in again elsewhere, which stays.
+ * asked for) signed the account in again, which stays.
  */
 export function releaseSlot(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number | null {
-  if (evicted && signInElsewhere(account)) return null;
+  const recordedId = slotSignIns().find((entry) => entry.id === account.id)?.signInId;
+  const signedInSince = !!recordedId && !!account.signInId && recordedId !== account.signInId;
+  if (evicted && (signedInSince || signInElsewhere(account))) return null;
   const slot = lastSignInSlot(account.id) ?? account.cookieSlot;
   if (storedSlotOwner(slot, account.id) === 'other') return null;
   const entries = slotSignIns();
@@ -216,7 +233,8 @@ export function unlistedSignInSlots(): number[] {
  * A sign-in of the account in another tab that this tab doesn't know of: with
  * a password or a pasted token, or to another slot. The slot this tab
  * knows has no credentials any more then, which says nothing against that
- * sign-in. Null when there is none.
+ * sign-in. Null when there is none. The entry gets the new sign-in's id only
+ * once this page runs on it (adoptSignInOf).
  */
 export function signInElsewhere(account: AccountEntry): Partial<AccountEntry> | null {
   const recorded = slotSignIns().find((entry) => entry.id === account.id);

@@ -15,7 +15,7 @@ import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
 import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { signInElsewhere, storedSlotOwner } from './session-ownership';
+import { adoptSignInOf, signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -763,7 +763,9 @@ export type SlotCredential =
  * credential are that sign-in's.
  */
 export async function readSlotCredential(account: AccountEntry): Promise<SlotRead> {
+  const adoptSignIn = adoptSignInOf(account);
   const read = await readCredentialOf(account);
+  if (read.credential) adoptSignIn();
   if (read.credential || (read.answer.status !== 401 && read.answer.status !== 409)) return read;
   const elsewhere = signInElsewhere(account);
   if (!elsewhere) return read;

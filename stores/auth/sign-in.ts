@@ -8,6 +8,7 @@ import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
 import { checkStoreOwner, clearEvicted, dropEvictedOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
+import { generateUUID } from '@/lib/uuid';
 import { nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
@@ -18,7 +19,7 @@ import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, e
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
+import { noteSlotSignIn, trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -568,6 +569,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       if (account.rememberMe || IS_LITE || keepsUntickedSignInNow()) {
         await persistSession(account.cookieSlot, { serverUrl: account.serverUrl, username: account.username, password: newPassword }, account.rememberMe);
       }
+      useAccountStore.getState().updateAccount(account.id, { signInId: generateUUID() });
+      noteSlotSignIn(account.id);
     },
 
     signInRestoredAccount: async (accountId, password, rememberMe) => {

@@ -14,7 +14,7 @@ import { EXPIRY_DRAFT_FLUSH_MS, noteRefusedLogin, saveDraftsBeforeExpiry } from 
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
 import { markSessionExpired } from './login-redirect';
 import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh, clearRefreshTimer } from './refresh-schedule';
-import { signInElsewhere, signInGenerations } from './session-ownership';
+import { adoptSignInOf, signInElsewhere, signInGenerations } from './session-ownership';
 import { connectSlotClient } from './slot-restore';
 
 /** Renewing an account's access token. */
@@ -243,6 +243,7 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
           // the current token is unusable (rejected by JMAP, or due for
           // scheduled renewal), so the server-side cache must be skipped.
           // Session restore passes allowCached to reuse a still-valid token.
+          const adoptSignIn = account ? adoptSignInOf(account) : null;
           let res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe, account });
           // Refused, but another tab may have signed the account in again.
           const elsewhere = account && res.status === 401 ? signInElsewhere(account) : null;
@@ -294,6 +295,7 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
 
           const owner = (accountId ? clients.get(accountId) : undefined) ?? (isActive ? get().client : null);
           owner?.updateAccessToken(access_token, expires_in);
+          adoptSignIn?.();
 
           if (account) {
             await syncStalwartAuthContext(
