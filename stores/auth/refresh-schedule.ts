@@ -99,13 +99,13 @@ export function clearRefreshTimer(accountId?: string): void {
       refreshTimers.delete(accountId);
     }
     refreshPromises.delete(accountId);
-    refreshFailureCounts.delete(accountId);
+    resetRefreshBackoff(accountId);
   } else {
     if (refreshTimer) {
       clearTimeout(refreshTimer);
       refreshTimer = null;
     }
-    refreshFailureCounts.delete(GLOBAL_REFRESH);
+    resetRefreshBackoff();
     refreshPromises.delete(GLOBAL_REFRESH);
   }
 }
@@ -116,4 +116,5 @@ export function clearAllRefreshTimers(): void {
   refreshTimers.clear();
   refreshPromises.clear();
   refreshFailureCounts.clear();
+  permanentRefreshFailureCounts.clear();
 }
