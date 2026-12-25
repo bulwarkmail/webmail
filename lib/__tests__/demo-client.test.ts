@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DemoJMAPClient } from '@/lib/demo/demo-client';
 import { computeReplyThreadingHeaders } from '@/lib/email-threading';
 import { DEMO_KEYWORDS } from '@/lib/demo/fixtures/keywords';
@@ -84,6 +84,20 @@ describe('DemoJMAPClient getEmail', () => {
 
 // A move, its Undo and a restore from the trash are all parentId updates;
 // none of them may make a file look edited.
+describe('DemoJMAPClient attachment download', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('keeps the file URL until the click task is over', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:demo');
+    const revoke = vi.fn();
+    URL.revokeObjectURL = revoke;
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await new DemoJMAPClient().downloadBlob('no-such-blob', 'plan.pdf');
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(revoke).not.toHaveBeenCalled();
+  });
+});
+
 describe('DemoJMAPClient files', () => {
   it('keeps a file\'s Modified time when it is moved or renamed', async () => {
     const client = new DemoJMAPClient();
