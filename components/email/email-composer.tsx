@@ -4814,9 +4814,10 @@ export function EmailComposer({
                   className="flex-initial max-w-[40rem] bg-transparent text-sm text-foreground outline-none cursor-pointer hover:text-muted-foreground transition-colors min-w-0 truncate"
                 >
                   {/* The chosen address of a login that left the list: still
-                      shown as the sender, and not to be picked again. */}
-                  {composerFrom.unlisted && currentIdentity && (
-                    <option value={currentIdentity.id} disabled dir="ltr" data-composer-from-unlisted="">
+                      shown as the sender, and not to be picked again. And the
+                      sender while its login's addresses are still read. */}
+                  {currentIdentity && !identities.some((identity) => identity.id === currentIdentity.id) && (
+                    <option value={currentIdentity.id} disabled={composerFrom.unlisted} dir="ltr" data-composer-from-unlisted="">
                       {currentIdentity.email
                         ? (currentIdentity.name ? `${currentIdentity.name} <${toUnicodeEmail(currentIdentity.email)}>` : toUnicodeEmail(currentIdentity.email))
                         : toUnicodeEmail(useAccountStore.getState().getAccountById(identityLogin ?? '')?.email ?? identityLogin ?? '')}

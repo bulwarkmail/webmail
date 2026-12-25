@@ -170,6 +170,36 @@ describe('the login a send names', () => {
     expect(onSend.mock.calls[0][0]).toMatchObject({ localAccountId: 'login-home', identityId: 'id-me', fromEmail: 'me@example.com' });
   });
 
+  it('is the login From shows, with From left alone and another login active since', async () => {
+    const home = { localAccountId: 'login-home', accountLabel: 'Home', identities: [{ ...HOME, id: `login-home::${HOME.id}` }] };
+    const other = { localAccountId: 'login-other', accountLabel: 'Other', identities: [{ id: 'login-other::b', email: 'other@example.net', name: 'Other' }] };
+    const list = (...groups: Array<typeof home>) => { multi.current = { enabled: true, groups, allIdentities: groups.flatMap((group) => group.identities) }; };
+    const shown = () => (screen.getByTestId('composer-from') as HTMLSelectElement).selectedOptions[0]?.textContent;
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const untouched = { ...READY, selectedIdentityId: null };
+    list(home, other);
+    const { rerender } = render(<EmailComposer initialData={untouched} onSend={onSend} />);
+    expect(shown()).toContain(HOME.email);
+
+    const { useAuthStore } = await import('@/stores/auth-store');
+    await act(async () => {
+      (useAuthStore as unknown as { setState: (patch: object) => void }).setState({ activeAccountId: 'login-other' });
+      // The first login's addresses are read again: not listed yet.
+      list(other);
+      rerender(<EmailComposer initialData={untouched} onSend={onSend} />);
+    });
+    expect(shown()).toContain(HOME.email);
+    await act(async () => {
+      list(other, home);
+      rerender(<EmailComposer initialData={untouched} onSend={onSend} />);
+    });
+    expect(shown()).toContain(HOME.email);
+
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(onSend.mock.calls[0][0]).toMatchObject({ localAccountId: 'login-home', identityId: 'id-me', fromEmail: HOME.email });
+  });
+
   it('stays that login when another one becomes the active one before Send', async () => {
     const onSend = vi.fn().mockResolvedValue(undefined);
     const { rerender } = render(<EmailComposer initialData={{ ...READY, selectedIdentityId: HOME.id }} onSend={onSend} />);

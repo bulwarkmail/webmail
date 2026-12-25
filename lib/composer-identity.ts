@@ -21,8 +21,9 @@ export interface ComposerFrom {
  * An identity id names its login (`<login>::<id>`) while several logins are
  * connected, and is the bare id otherwise, so the same identity can be
  * listed under the other form than the one that was chosen; it is still
- * that identity. One of the composer's own login that is gone from the list
- * (deleted on the server) falls back to the primary identity of that login.
+ * that identity. With none chosen, and for one of the composer's own login that
+ * is gone from the list (deleted on the server), it is the primary identity of
+ * that login, under the id the list has it by.
  *
  * An identity of another login that is not listed is never replaced by one
  * of this login: the message would leave from another address, through
@@ -36,20 +37,23 @@ export function resolveComposerFrom(
   composerLogin: string | null | undefined,
   lastListed: Identity | null,
 ): ComposerFrom {
-  if (!selectedId) return { identity: primary, unlisted: false };
+  const inOwnLogin = (rawId: string) => (composerLogin
+    ? identities.find((identity) => identity.id === `${buildCrossAccountIdPrefix(composerLogin)}${rawId}`)
+    : undefined);
+  const primaryAsListed = (primary && inOwnLogin(primary.id)) ?? primary;
+  if (!selectedId) return { identity: primaryAsListed, unlisted: false };
   const listed = identities.find((identity) => identity.id === selectedId);
   if (listed) return { identity: listed, unlisted: false };
 
   const { localAccountId, rawId } = stripCrossAccountIdentityPrefix(selectedId);
   if (!localAccountId) {
     // Chosen while one login was connected; the list names logins now.
-    const named = composerLogin ? identities.find((identity) => identity.id === `${buildCrossAccountIdPrefix(composerLogin)}${selectedId}`) : undefined;
-    return { identity: named ?? primary, unlisted: false };
+    return { identity: inOwnLogin(selectedId) ?? primaryAsListed, unlisted: false };
   }
   if (localAccountId === composerLogin) {
     // Chosen while several logins were connected; the list is this login's own now.
     const own = identities.find((identity) => identity.id === rawId);
-    return { identity: own ?? primary, unlisted: false };
+    return { identity: own ?? primaryAsListed, unlisted: false };
   }
   const kept = lastListed?.id === selectedId ? lastListed : ({ id: selectedId, email: '', name: '' } as Identity);
   return { identity: kept, unlisted: true };

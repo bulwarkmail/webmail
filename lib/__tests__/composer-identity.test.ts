@@ -16,6 +16,12 @@ describe('resolveComposerFrom', () => {
     expect(resolveComposerFrom(null, [HOME, HOME_ALIAS], HOME, 'login-home', null)).toEqual({ identity: HOME, unlisted: false });
   });
 
+  it('is the primary identity by the id it is listed under, for From to show it', () => {
+    const listed = [WORK, identity('login-home::b', HOME.email)];
+    expect(resolveComposerFrom(null, listed, HOME, 'login-home', null)).toEqual({ identity: listed[1], unlisted: false });
+    expect(resolveComposerFrom('login-home::gone', listed, HOME, 'login-home', null)).toEqual({ identity: listed[1], unlisted: false });
+  });
+
   it('is the chosen identity while it is listed', () => {
     expect(resolveComposerFrom('c', [HOME, HOME_ALIAS], HOME, 'login-home', null)).toEqual({ identity: HOME_ALIAS, unlisted: false });
     expect(resolveComposerFrom(WORK.id, [identity('login-home::b', HOME.email), WORK], HOME, 'login-home', null))
