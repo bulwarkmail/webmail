@@ -27,10 +27,8 @@ import { readJsonBody } from '@/lib/api/json-body';
 const MAX_BACKGROUND_SIZE = 5 * 1024 * 1024; // 5 MB
 const BACKGROUND_SLOTS = new Set<string>(['loginBackgroundLightUrl', 'loginBackgroundDarkUrl']);
 
-type UploadSlot = BrandingOverrideKey;
-
 /** Slots that correspond to branding config keys */
-const VALID_SLOTS = new Set<UploadSlot>([
+const VALID_SLOTS = new Set<BrandingOverrideKey>([
   'faviconUrl',
   'pwaIconUrl',
   'notificationBadgeUrl',
@@ -77,15 +75,15 @@ function mergeDomainEntry(
 
 /** Remove keys from a host's entry. If the entry has nothing left besides
  *  `host`, drop it entirely. */
-function clearDomainKeys(
+function clearDomainKey(
   current: DomainBrandingEntry[],
   host: string,
-  keys: BrandingOverrideKey[],
+  key: BrandingOverrideKey,
 ): DomainBrandingEntry[] {
   const idx = current.findIndex(e => e.host === host);
   if (idx === -1) return current;
   const entry = { ...current[idx] };
-  for (const key of keys) delete (entry as Record<string, unknown>)[key];
+  delete (entry as Record<string, unknown>)[key];
   const next = current.slice();
   if (Object.keys(entry).filter(k => k !== 'host').length === 0) {
     next.splice(idx, 1);
@@ -127,7 +125,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing file or slot' }, { status: 400 });
     }
 
-    if (!VALID_SLOTS.has(slot as UploadSlot)) {
+    if (!VALID_SLOTS.has(slot as BrandingOverrideKey)) {
       return NextResponse.json({ error: `Invalid slot: ${slot}` }, { status: 400 });
     }
 
@@ -197,7 +195,7 @@ export async function DELETE(request: NextRequest) {
     const slot = body.slot;
     const rawHost = body.host ?? '';
 
-    if (!slot || !VALID_SLOTS.has(slot as UploadSlot)) {
+    if (!slot || !VALID_SLOTS.has(slot as BrandingOverrideKey)) {
       return NextResponse.json({ error: 'Invalid or missing slot' }, { status: 400 });
     }
 
@@ -211,7 +209,7 @@ export async function DELETE(request: NextRequest) {
     await configManager.ensureLoaded();
     if (host) {
       await configManager.updateAdminConfig<unknown>('domainBranding', (current) =>
-        clearDomainKeys(parseDomainBranding(current), host, [slot as BrandingOverrideKey]), []);
+        clearDomainKey(parseDomainBranding(current), host, slot as BrandingOverrideKey), []);
     } else {
       await configManager.removeAdminOverride(slot);
     }

@@ -59,8 +59,3 @@ export async function GET() {
   const { status, body } = await readiness();
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
-
-export async function HEAD() {
-  const { status } = await readiness();
-  return new NextResponse(null, { status, headers: { 'Cache-Control': 'no-store' } });
-}

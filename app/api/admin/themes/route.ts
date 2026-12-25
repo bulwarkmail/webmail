@@ -8,6 +8,7 @@ import {
   saveTheme,
   deleteTheme as removeTheme,
   themeCSSResolver,
+  updateThemeMeta,
   type ServerTheme,
 } from '@/lib/admin/plugin-registry';
 import { forgetExtensionInPolicy } from '@/lib/admin/extension-cleanup';
@@ -133,7 +134,6 @@ export async function PATCH(request: NextRequest) {
     if (typeof enabled === 'boolean') updates.enabled = enabled;
     if (typeof forceEnabled === 'boolean') updates.forceEnabled = forceEnabled;
 
-    const { updateThemeMeta } = await import('@/lib/admin/plugin-registry');
     const updated = await updateThemeMeta(id, updates);
     if (!updated) {
       return NextResponse.json({ error: 'Theme not found' }, { status: 404 });

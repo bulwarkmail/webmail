@@ -81,11 +81,7 @@ export async function POST(request: NextRequest) {
       if (!res.ok) continue;
       const text = await res.text();
       if (looksLikeJmapSession(text)) {
-        return NextResponse.json({
-          status: 'jmap_detected',
-          endpoint,
-          httpStatus: res.status,
-        });
+        return NextResponse.json({ status: 'jmap_detected' });
       }
     } catch {
       // Try the next endpoint; we'll fall through to a final reachability
@@ -95,14 +91,8 @@ export async function POST(request: NextRequest) {
 
   // No JMAP session found. Was the server even reachable?
   try {
-    const res = await probe(base, 'HEAD');
-    return NextResponse.json({
-      status: 'reachable_no_jmap',
-      httpStatus: res.status,
-      message:
-        'Server responded but no JMAP session was found at standard paths. ' +
-        'This is OK if a reverse proxy routes JMAP separately.',
-    });
+    await probe(base, 'HEAD');
+    return NextResponse.json({ status: 'reachable_no_jmap' });
   } catch (error) {
     return NextResponse.json({
       status: 'unreachable',

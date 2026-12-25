@@ -34,10 +34,6 @@ export async function POST(request: NextRequest) {
   try {
     const result = await requireAdminAuth(request);
     if ('error' in result) return result.error;
-    // AdminSessionPayload carries only role/iat/exp; we use a stable label
-    // for the audit trail rather than a per-user identity.
-    const adminUser = 'admin';
-    void result;
     const ip = getClientIP(request);
 
     const b = ((await readJsonBody(request)) ?? {}) as { pluginId?: unknown; bundleHash?: unknown; decision?: unknown };
@@ -53,7 +49,7 @@ export async function POST(request: NextRequest) {
       if (refused) return refused;
     }
 
-    const entry = await decideApproval(b.pluginId, b.bundleHash, b.decision, adminUser);
+    const entry = await decideApproval(b.pluginId, b.bundleHash, b.decision, 'admin');
     await auditLog('plugin.approval', { pluginId: entry.pluginId, bundleHash: entry.bundleHash, decision: entry.status }, ip);
     return NextResponse.json({ entry });
   } catch (err) {
@@ -68,10 +64,6 @@ export async function DELETE(request: NextRequest) {
   try {
     const result = await requireAdminAuth(request);
     if ('error' in result) return result.error;
-    // AdminSessionPayload carries only role/iat/exp; we use a stable label
-    // for the audit trail rather than a per-user identity.
-    const adminUser = 'admin';
-    void result;
     const ip = getClientIP(request);
 
     const pluginId = request.nextUrl.searchParams.get('pluginId');
@@ -80,7 +72,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'invalid pluginId or bundleHash' }, { status: 400 });
     }
     await revokeApproval(pluginId, bundleHash);
-    await auditLog('plugin.approval.revoke', { pluginId, bundleHash, by: adminUser }, ip);
+    await auditLog('plugin.approval.revoke', { pluginId, bundleHash, by: 'admin' }, ip);
     return NextResponse.json({ ok: true });
   } catch (err) {
     const readOnly = configWriteErrorResponse(err);

@@ -16,7 +16,7 @@ const STATUS = {
   url: 'https://example.org/release', advisory: null, checkedAt: '2026-12-01T00:00:00Z',
 };
 const answer = (status: typeof STATUS | null) =>
-  new Response(JSON.stringify({ status, lastCheckedAt: null, lastSuccessAt: null }), { status: 200 });
+  new Response(JSON.stringify({ status }), { status: 200 });
 
 async function settle() {
   await vi.advanceTimersByTimeAsync(0);

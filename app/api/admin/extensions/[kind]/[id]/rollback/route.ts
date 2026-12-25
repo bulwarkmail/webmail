@@ -61,7 +61,7 @@ export async function POST(
     }
 
     const body = (await readJsonBody(request)) ?? {};
-    const version = typeof body?.version === 'string' ? body.version.trim() : '';
+    const version = typeof body.version === 'string' ? body.version.trim() : '';
     if (!version || version.length > 64) {
       return NextResponse.json({ error: 'Missing version' }, { status: 400 });
     }

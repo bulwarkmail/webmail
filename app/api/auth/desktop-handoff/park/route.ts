@@ -6,7 +6,7 @@ import { getPasswordLoginScope } from '@/lib/oauth/tokens';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { resolveDesktopHandoffServer } from '@/lib/auth/desktop-handoff-server';
 import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
-import { reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
+import { boundedString, reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
@@ -28,10 +28,6 @@ import { readJsonBody } from '@/lib/api/json-body';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-function bounded(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= max;
-}
-
 function answer(error: string, status: number, headers: Record<string, string> = NO_STORE) {
   return NextResponse.json({ error }, { status, headers });
 }
@@ -50,9 +46,9 @@ export async function POST(request: NextRequest) {
       !isMobileCodeChallenge(challenge)
       || !state
       || state.length > 512
-      || !bounded(body?.server_url, 2048)
-      || !bounded(body?.username, 512)
-      || !bounded(body?.password, 4096)
+      || !boundedString(body?.server_url, 2048)
+      || !boundedString(body?.username, 512)
+      || !boundedString(body?.password, 4096)
       || (totp !== undefined && totp.length > 16)
     ) {
       return answer('invalid_request', 400);

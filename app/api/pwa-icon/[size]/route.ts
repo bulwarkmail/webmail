@@ -85,9 +85,7 @@ export async function GET(
     // would leave the 'contain' padding transparent.
     if (background) resized = await sharp(resized).flatten({ background }).png().toBuffer();
 
-    const ab = new ArrayBuffer(resized.byteLength);
-    new Uint8Array(ab).set(resized);
-    return new Blob([ab], { type: 'image/png' });
+    return new Blob([new Uint8Array(resized)], { type: 'image/png' });
   });
 
   try {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
-import { reserveHandoffCreate, stashHandoff } from '@/lib/auth/handoff-store';
+import { boundedString, reserveHandoffCreate, stashHandoff } from '@/lib/auth/handoff-store';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
@@ -25,10 +25,6 @@ import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-acco
 // never reach the browser.
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
-
-function boundedString(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= max;
-}
 
 export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);

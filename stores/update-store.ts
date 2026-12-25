@@ -18,8 +18,6 @@ let inFlight: Promise<void> | null = null;
 
 interface ApiResponse {
   status: UpdateStatus | null;
-  lastCheckedAt: string | null;
-  lastSuccessAt: string | null;
 }
 
 export const useUpdateStore = create<UpdateState>()((set, get) => ({

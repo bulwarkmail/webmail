@@ -62,7 +62,7 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
   {
     id: 'push-relay',
     host: 'notifications.relay.bulwarkmail.org',
-    files: ['lib/push-relays.ts', 'app/api/dev-jmap/_mock/push.ts'],
+    files: ['lib/push-relays.ts'],
     side: 'browser',
     usedBy: 'Built-in Web Push relay that wakes the browser for new mail.',
     off: 'Add your own relays under Users > Features and settings > Push relays and lock the choice.',
@@ -187,7 +187,6 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'stalw.art', why: 'comment', files: ['app/api/auth/impersonate/route.ts'] },
   { host: 'tabler.io', why: 'icon credit link', files: ['app/(main)/admin/_pages/policy.tsx'] },
   { host: 'www.youtube-nocookie.com', why: 'example in a comment', files: ['lib/plugin-types.ts'] },
-  { host: 'randomuser.me', why: 'docs links in a comment of the mock server', files: ['app/api/dev-jmap/_mock/contacts.ts'] },
   { host: 'schema.org', why: 'vocabulary names in booking markup, matched and never requested', files: ['lib/structured-mail/extract.ts'] },
 ];
 

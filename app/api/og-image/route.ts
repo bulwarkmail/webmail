@@ -132,9 +132,7 @@ export async function GET(req: NextRequest) {
       .png()
       .toBuffer();
 
-    const ab = new ArrayBuffer(card.byteLength);
-    new Uint8Array(ab).set(card);
-    return new Blob([ab], { type: 'image/png' });
+    return new Blob([new Uint8Array(card)], { type: 'image/png' });
   });
 
   try {

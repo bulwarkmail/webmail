@@ -304,11 +304,6 @@ export async function POST(request: NextRequest) {
         ? { at: String(meta.yanked.at ?? ''), reason: typeof meta.yanked.reason === 'string' ? meta.yanked.reason.slice(0, 500) : null }
         : null,
     };
-    const installExtras = {
-      signature: signature.status,
-      channel: meta.channel,
-      yanked: meta.yanked,
-    };
 
     if (type === 'theme') {
       const read = await readThemePackage(buffer, { resolveExtends: await themeCSSResolver() });
@@ -361,7 +356,7 @@ export async function POST(request: NextRequest) {
         // inside the bundle's manifest.json; trusting it would make the
         // update never appear to "stick" — the registry would keep showing
         // the older version even after a successful update.
-        version: version || manifest.version,
+        version,
         author: manifest.author || 'Unknown',
         description: manifest.description || '',
         variants: manifest.variants,
@@ -393,7 +388,7 @@ export async function POST(request: NextRequest) {
         ip,
       );
 
-      return NextResponse.json({ success: true, theme, warnings, updated: isUpdate, previousVersion: existingTheme?.version ?? null, ...installExtras });
+      return NextResponse.json({ success: true, theme, warnings, updated: isUpdate, previousVersion: existingTheme?.version ?? null, signature: signature.status });
     }
 
     // Plugin installation
@@ -472,7 +467,7 @@ export async function POST(request: NextRequest) {
       name: manifest.name,
       // See theme branch: trust the directory-published version, not
       // manifest.version, so updates actually stick in the registry.
-      version: version || manifest.version,
+      version,
       author: manifest.author,
       description: manifest.description,
       type: manifest.type,
@@ -523,7 +518,7 @@ export async function POST(request: NextRequest) {
       ip,
     );
 
-    return NextResponse.json({ success: true, plugin, warnings: pkg.warnings, updated: isUpdate, previousVersion: existingPlugin?.version ?? null, ...installExtras });
+    return NextResponse.json({ success: true, plugin, warnings: pkg.warnings, updated: isUpdate, previousVersion: existingPlugin?.version ?? null, signature: signature.status });
   } catch (error) {
     const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;

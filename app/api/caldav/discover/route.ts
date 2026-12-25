@@ -15,7 +15,6 @@ interface DiscoveryAccountRequest {
 
 interface DiscoveryResult {
   url: string | null;
-  resolvedAccount: string | null;
 }
 
 /** Bounds on the fan-out of one request (each candidate is a PROPFIND upstream). */
@@ -93,15 +92,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
       )).slice(0, MAX_CANDIDATES_PER_ACCOUNT);
 
       let url: string | null = null;
-      let resolvedAccount: string | null = null;
 
       for (const candidate of candidates) {
         try {
           url = await probeCalendarHome(creds.serverUrl, creds.authHeader, candidate, creds.trusted, loginClientAddress(request));
-          if (url) {
-            resolvedAccount = candidate;
-            break;
-          }
+          if (url) break;
         } catch (error) {
           logger.warn('CalDAV discovery probe failed', {
             accountKey: account.key,
@@ -111,7 +106,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
         }
       }
 
-      discovered[account.key] = { url, resolvedAccount };
+      discovered[account.key] = { url };
     }
 
     return NextResponse.json({

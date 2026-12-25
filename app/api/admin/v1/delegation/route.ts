@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { auditLog } from '@/lib/admin/audit';
 import { configManager } from '@/lib/admin/config-manager';
@@ -10,9 +11,8 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 
-const headers = { 'Cache-Control': 'no-store' };
 function error(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status, headers });
+  return NextResponse.json({ error: message }, { status });
 }
 
 async function issuers() {
@@ -22,21 +22,21 @@ async function issuers() {
   return [...new Set([main, ...servers.map(s => s.url)].filter(url => url && grantsAdminAccess(url, main, servers)))];
 }
 
-export async function GET(request: Request) {
+export const GET = noStore(async function GET(request: Request) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    if (!enabled()) return NextResponse.json({ enabled: false }, { headers });
+    if (!enabled()) return NextResponse.json({ enabled: false });
     return NextResponse.json({
       enabled: true, readOnly: isConfigReadOnly(), inventory: process.env.ADMIN_SESSION_INVENTORY === 'true',
       servers: await issuers(), ...await readAccess(),
-    }, { headers });
+    });
   } catch (cause) {
     return configWriteErrorResponse(cause) ?? error('Could not load delegated access', 500);
   }
-}
+});
 
-export async function PUT(request: Request) {
+export const PUT = noStore(async function PUT(request: Request) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
@@ -53,7 +53,7 @@ export async function PUT(request: Request) {
       return error('Use dryRun=true to preview a change', 400);
     }
     if (params.get('dryRun') === 'true') {
-      return NextResponse.json({ policy, saved: false }, { headers });
+      return NextResponse.json({ policy, saved: false });
     }
     assertWritable('save delegated access');
     const before = await readAccess();
@@ -62,8 +62,8 @@ export async function PUT(request: Request) {
     const written = await adminConfigDocs().put(ACCESS_FILE, JSON.stringify(before.reviews.length ? { ...policy, reviews: before.reviews } : policy), { ifVersion: input.version });
     if (!written.ok) return conflict();
     await auditLog('admin.delegation', { before: before.policy, after: policy }, getClientIP(request));
-    return NextResponse.json({ policy, version: written.version, saved: true }, { headers });
+    return NextResponse.json({ policy, version: written.version, saved: true });
   } catch (cause) {
     return configWriteErrorResponse(cause) ?? error('Could not save delegated access', 500);
   }
-}
+});

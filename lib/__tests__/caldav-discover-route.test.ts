@@ -21,7 +21,7 @@ function makeReq(body: unknown): Parameters<typeof POST>[0] {
   return { headers: { get: () => null }, json: async () => body } as unknown as Parameters<typeof POST>[0];
 }
 function read(res: unknown) {
-  return res as { status: number; json: () => Promise<{ wellKnownUrl: string; accounts: Record<string, { url: string | null; resolvedAccount: string | null }> }> };
+  return res as { status: number; json: () => Promise<{ wellKnownUrl: string; accounts: Record<string, { url: string | null }> }> };
 }
 const target = (c: string) => `https://mail.example.com/dav/cal/${c}`;
 
@@ -48,7 +48,7 @@ describe('POST /api/caldav/discover', () => {
     const data = await res.json();
 
     expect(data.wellKnownUrl).toBe('https://mail.example.com/.well-known/caldav');
-    expect(data.accounts.A).toEqual({ url: target('c1'), resolvedAccount: 'c1' });
+    expect(data.accounts.A).toEqual({ url: target('c1') });
     expect(fetchSpy).toHaveBeenCalledTimes(1); // c2 never probed
     expect(fetchSpy).toHaveBeenCalledWith(target('c1'), expect.objectContaining({ method: 'PROPFIND' }));
   });
@@ -57,14 +57,15 @@ describe('POST /api/caldav/discover', () => {
     fetchSpy.mockResolvedValue({ status: 302, headers: new Headers({ Location: '/dav/cal/real-home' }) });
     const res = read(await POST(makeReq({ accounts: [{ key: 'A', candidates: ['c1'] }] })));
     const data = await res.json();
-    expect(data.accounts.A).toEqual({ url: 'https://mail.example.com/dav/cal/real-home', resolvedAccount: 'c1' });
+    expect(data.accounts.A).toEqual({ url: 'https://mail.example.com/dav/cal/real-home' });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('returns null url when every candidate fails, but still 200', async () => {
     fetchSpy.mockResolvedValue({ status: 404, headers: new Headers() });
     const res = read(await POST(makeReq({ accounts: [{ key: 'A', candidates: ['c1', 'c2'] }] })));
     expect(res.status).toBe(200);
-    expect((await res.json()).accounts.A).toEqual({ url: null, resolvedAccount: null });
+    expect((await res.json()).accounts.A).toEqual({ url: null });
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
@@ -83,7 +84,7 @@ describe('POST /api/caldav/discover', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce({ status: 207, headers: new Headers() });
     const res = read(await POST(makeReq({ accounts: [{ key: 'A', candidates: ['c1', 'c2'] }] })));
-    expect((await res.json()).accounts.A).toEqual({ url: target('c2'), resolvedAccount: 'c2' });
+    expect((await res.json()).accounts.A).toEqual({ url: target('c2') });
   });
 
   it('keeps the path prefix of a server mounted below the root', async () => {
