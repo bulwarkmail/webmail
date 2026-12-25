@@ -5,6 +5,7 @@ import type { ApiMethod, ApiMethods } from './api-method';
 import { EncryptionAtRestConfig, PublicKeyInfo, PublicKeyInput, useAccountSecurityStore } from '@/stores/account-security-store';
 import { wkdAllowed } from '../outgoing-hosts';
 import { apiFetch } from '../browser-navigation';
+import { currentStoreEpoch } from '../store-epoch';
 
 type PRFResult = 
   | { success: true; credentialId: number[]; prfSecret: number[] }
@@ -110,10 +111,23 @@ async function doCreatePRF(
   }
 }
 
-async function getPublicKeys(): Promise<PublicKeyInfo[]> {
-  const store = useAccountSecurityStore.getState();
-  await store.fetchPublicKeys();
-  return store.publicKeys;
+/**
+ * What `load` fetched into the account security store. The store keeps a
+ * failure to itself and leaves the old value, so a value that wasn't replaced
+ * is a request that failed.
+ */
+async function fetchedFromStore<K extends 'publicKeys' | 'encryptionConfig'>(key: K, load: 'fetchPublicKeys' | 'fetchCryptoInfo', failed: string) {
+  const epoch = currentStoreEpoch();
+  const before = useAccountSecurityStore.getState();
+  await before[load]();
+  const after = useAccountSecurityStore.getState();
+  if (currentStoreEpoch() !== epoch) throw new Error(`${failed}: the account changed`);
+  if (after[key] === before[key]) throw new Error(after.error ? `${failed}: ${after.error}` : failed);
+  return after[key];
+}
+
+function getPublicKeys(): Promise<PublicKeyInfo[]> {
+  return fetchedFromStore('publicKeys', 'fetchPublicKeys', 'The public keys could not be loaded');
 }
 async function doCreatePublicKey(input: PublicKeyInput): Promise<string> {
   const store = useAccountSecurityStore.getState();
@@ -123,10 +137,8 @@ async function doRemovePublicKey(keyId: string): Promise<void> {
   const store = useAccountSecurityStore.getState();
   return await store.removePublicKey(keyId);
 }
-async function doGetEncryptionAtRest(): Promise<EncryptionAtRestConfig> {
-  const store = useAccountSecurityStore.getState();
-  await store.fetchCryptoInfo();
-  return store.encryptionConfig;
+function doGetEncryptionAtRest(): Promise<EncryptionAtRestConfig> {
+  return fetchedFromStore('encryptionConfig', 'fetchCryptoInfo', 'The encryption settings could not be loaded');
 }
 async function doSetEncryptionAtRest(config: EncryptionAtRestConfig): Promise<void> {
   const store = useAccountSecurityStore.getState();
