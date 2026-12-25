@@ -92,7 +92,7 @@ describe('setup wizard in three steps', () => {
     expect(String(values('security').sessionSecret).length).toBeGreaterThanOrEqual(32);
     expect(values('security')).toMatchObject({ settingsSyncEnabled: true, telemetryConsent: 'off' });
     expect(values('logging')).toEqual({ logFormat: 'text', logLevel: 'info' });
-    expect(values('branding')).toEqual({ loginCompanyName: 'Example GmbH' });
+    expect(values('branding')).toMatchObject({ loginCompanyName: 'Example GmbH', loginLogoLightUrl: '' });
     expect(values('server')).toEqual({ appName: 'Example Mail' });
   });
 
