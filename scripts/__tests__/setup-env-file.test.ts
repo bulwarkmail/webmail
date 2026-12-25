@@ -313,6 +313,22 @@ describe('setup.sh port in docker-compose.yml', SLOW, () => {
     expect(compose).not.toContain('- "127.0.0.1:3000:3000"');
     expect(readdirSync(d)).toEqual(['docker-compose.yml']);
   });
+
+  it('moves a port it set before, also back to 3000, and keeps the address', () => {
+    const d = scratch();
+    const file = path.join(d, 'docker-compose.yml');
+    writeFileSync(file, 'ports:\n  - "127.0.0.1:8080:3000"\n');
+    run(['port', posix(d), '9090']);
+    expect(readFileSync(file, 'utf8')).toBe('ports:\n  - "127.0.0.1:9090:3000"\n');
+    run(['port', posix(d), '3000']);
+    expect(readFileSync(file, 'utf8')).toBe('ports:\n  - "127.0.0.1:3000:3000"\n');
+  });
+
+  it('says so when it finds no port to change', () => {
+    const d = scratch();
+    writeFileSync(path.join(d, 'docker-compose.yml'), 'ports:\n  - "${PORT}:3000"\n');
+    expect(run(['port', posix(d), '9090']).out).toContain('Could not set port 9090');
+  });
 });
 
 describe('setup.sh build', SLOW, () => {

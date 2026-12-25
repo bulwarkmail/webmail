@@ -1319,15 +1319,23 @@ ENVEOF
 }
 
 update_docker_compose_port() {
-    if [[ "$CFG_PORT" != "3000" && -f "${SCRIPT_DIR}/docker-compose.yml" ]]; then
-        if [[ "$DRY_RUN" == true ]]; then
-            echo -e "    ${DIM}[dry-run] Would update docker-compose.yml port --> 127.0.0.1:${CFG_PORT}:3000${RESET}"
-            return
-        fi
-        # -i.bak works with GNU and BSD sed alike; the copy goes right after.
-        sed -i.bak "s/\"127\.0\.0\.1:3000:3000\"/\"127.0.0.1:${CFG_PORT}:3000\"/" "${SCRIPT_DIR}/docker-compose.yml" 2>/dev/null || true
-        rm -f "${SCRIPT_DIR}/docker-compose.yml.bak"
-        echo -e "    ${OK} Updated docker-compose.yml port mapping"
+    local file="${SCRIPT_DIR}/docker-compose.yml"
+    [[ -f "$file" ]] || return 0
+    if [[ "$DRY_RUN" == true ]]; then
+        echo -e "    ${DIM}[dry-run] Would update docker-compose.yml port --> ${CFG_PORT}:3000${RESET}"
+        return
+    fi
+    # A port entry for the container's 3000, up to the host port; an address
+    # in front of it stays.
+    local entry="^([[:space:]]*-[[:space:]]*[\"']?([0-9.]+:|\[[^]]*\]:)?)"
+    # -i.bak works with GNU and BSD sed alike; the copy goes right after.
+    sed -E -i.bak "s/${entry}[0-9]+:3000([^0-9]|\$)/\1${CFG_PORT}:3000\3/" "$file" || true
+    rm -f "${file}.bak"
+    if grep -qE "${entry}${CFG_PORT}:3000([^0-9]|\$)" "$file"; then
+        echo -e "    ${OK} docker-compose.yml publishes port ${CFG_PORT}"
+    else
+        echo -e "    ${WARN} ${YELLOW}Could not set port ${CFG_PORT} in docker-compose.yml.${RESET}"
+        echo -e "         ${DIM}Set it under \"ports\" by hand, as \"127.0.0.1:${CFG_PORT}:3000\".${RESET}"
     fi
 }
 
