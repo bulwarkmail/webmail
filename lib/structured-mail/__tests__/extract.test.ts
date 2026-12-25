@@ -100,3 +100,13 @@ describe('extractStructuredData: microdata', () => {
     expect(extractStructuredData(html)[0].item).toMatchObject({ '@type': 'Order', orderNumber: '1' });
   });
 });
+
+describe('items nested in items', () => {
+  it('are read once, each with its own values', () => {
+    const item = '<div itemscope itemtype="http://schema.org/Order"><meta itemprop="orderNumber" content="1">';
+    const found = extractStructuredData(`${item.repeat(400)}<i>${'<b itemprop="x"></b>'.repeat(20_000)}<b itemprop="name">N</b>`);
+    expect(found).toHaveLength(400);
+    expect(found[0].item).toEqual({ '@context': 'https://schema.org', '@type': 'Order', orderNumber: '1' });
+    expect(found[399].item).toMatchObject({ orderNumber: '1', name: 'N' });
+  });
+});

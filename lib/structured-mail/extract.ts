@@ -55,8 +55,24 @@ function itemTypes(element: Element): string[] {
     .filter((value): value is string => !!value);
 }
 
-function propertyValue(element: Element, depth: number): unknown {
-  if (element.hasAttribute('itemscope')) return microdataItem(element, depth + 1);
+/** The elements with `itemprop` of each item: those whose nearest `itemscope` ancestor it is. */
+type ItemProperties = Map<Element, Element[]>;
+
+/** Read once for the document, so items inside items are not searched again for each. */
+function itemProperties(doc: Document): ItemProperties {
+  const properties: ItemProperties = new Map();
+  for (const element of Array.from(doc.querySelectorAll('[itemprop]'))) {
+    const owner = element.parentElement?.closest('[itemscope]');
+    if (!owner) continue;
+    const own = properties.get(owner);
+    if (own) own.push(element);
+    else properties.set(owner, [element]);
+  }
+  return properties;
+}
+
+function propertyValue(element: Element, depth: number, properties: ItemProperties): unknown {
+  if (element.hasAttribute('itemscope')) return microdataItem(element, depth + 1, properties);
   const content = element.getAttribute('content');
   if (content !== null) return content.trim();
   const tag = element.tagName.toLowerCase();
@@ -76,7 +92,7 @@ function propertyValue(element: Element, depth: number): unknown {
  * nearest `itemscope` ancestor is this item. A space-separated itemprop gives
  * the value to each name; a repeated name becomes an array.
  */
-function microdataItem(scope: Element, depth: number): RawItem | undefined {
+function microdataItem(scope: Element, depth: number, properties: ItemProperties): RawItem | undefined {
   if (depth > MAX_MICRODATA_DEPTH) return undefined;
   const item: RawItem = {};
   const types = itemTypes(scope);
@@ -88,10 +104,8 @@ function microdataItem(scope: Element, depth: number): RawItem | undefined {
     else if (Array.isArray(existing)) existing.push(value);
     else item[name] = [existing, value];
   };
-  for (const element of Array.from(scope.querySelectorAll('[itemprop]'))) {
-    const owner = element.parentElement?.closest('[itemscope]');
-    if (owner !== scope) continue;
-    const value = propertyValue(element, depth);
+  for (const element of properties.get(scope) ?? []) {
+    const value = propertyValue(element, depth, properties);
     for (const name of (element.getAttribute('itemprop') ?? '').split(/\s+/).filter(Boolean)) add(name, value);
   }
   return item;
@@ -119,10 +133,11 @@ export function extractStructuredData(
   }
 
   const tops = Array.from(doc.querySelectorAll('[itemscope]')).filter((element) => !element.hasAttribute('itemprop'));
+  const properties = itemProperties(doc);
   for (const scope of tops.slice(0, MAX_MICRODATA_ITEMS)) {
     // Only items typed on schema.org count; an untyped or foreign item is noise.
     if (itemTypes(scope).length === 0 || isQuoted(scope, doc)) continue;
-    const item = microdataItem(scope, 0);
+    const item = microdataItem(scope, 0, properties);
     if (item) found.push({ item: { '@context': 'https://schema.org', ...item }, source: 'microdata' });
   }
   return found;
