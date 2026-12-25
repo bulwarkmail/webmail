@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.22.4 (2026-12-25)
+
+1.22.4 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.3 with one fix and nothing else. If you have accounts on more than one mail server and sign in through SSO or with a one-time code, please update soon.
+
+The Docker tags `1.22.4` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+### Security
+
+- **Sign-in**: Fixes a security problem with accounts on several mail servers in one browser, for sign-ins through SSO or with a one-time code. In Bulwark Lite it also concerns sign-ins with a password alone
+
 ## 1.22.3 (2026-12-25)
 
 1.22.3 is a security release for servers that can't move to Stalwart 1.0.3 yet. Bulwark 1.22 is the last line that works with Stalwart 0.16 (0.16.6 or later) and with 1.0.0 to 1.0.2. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
