@@ -22,7 +22,7 @@ import { EMAIL_BODY_PROPERTIES, EMAIL_LIST_PROPERTIES, MAIL_USING, type EmailObj
 import { CLOCK_SKEW_MARGIN_MS, readRecent } from '../outbox/dedupe';
 import { isLocalBlobId } from '../outbox/items';
 import type { RecordState } from '../outbox/patches';
-import type { DraftGhost, PendingDraft } from './calls';
+import { replacedKey, type DraftGhost, type PendingDraft } from './calls';
 import { blobPartsOf, heldBlobsOf, withUploadedBlobs, type CreatePart } from './local-email';
 import type { DraftError, DraftVersion } from './pending';
 import { errorMessage } from '@/lib/error-message';
@@ -137,7 +137,7 @@ async function readReplaced(io: DraftFlushIo, row: PendingDraft): Promise<Record
   for (const [jmap, ids] of byAccount) {
     const response = await io.request([['Email/get', { accountId: jmap, ids, properties: EMAIL_LIST_PROPERTIES }, 'r']], MAIL_USING);
     const list = responseFor(response, 'r')[1].list as EmailObject[];
-    for (const id of ids) out[id] = list.find((email) => email.id === id) ?? null;
+    for (const id of ids) out[replacedKey(jmap, id)] = list.find((email) => email.id === id) ?? null;
   }
   return out;
 }
