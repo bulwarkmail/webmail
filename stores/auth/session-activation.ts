@@ -15,7 +15,7 @@ import { checkStoreOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { clearSlotCredentials, keepsUntickedSignInNow, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
+import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
@@ -247,6 +247,8 @@ interface SessionActivation {
   /** The access token of a sign-in that renews it. */
   token: { accessToken: string; expiresIn: number } | null;
   emailStore: EmailStoreLoad;
+  /** The write that keeps a password or pasted token for the next visit (persistSession), when there is one. */
+  sessionWrite?: Promise<boolean> | null;
 }
 
 /**
@@ -260,7 +262,7 @@ export async function activateSession(
   get: AuthGet,
   session: SessionActivation,
 ): Promise<void> {
-  const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token } = session;
+  const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token, sessionWrite } = session;
   const accountStore = useAccountStore.getState();
 
   // The account may have run on renewed tokens until now. The server drops
@@ -285,7 +287,7 @@ export async function activateSession(
     // remembered session of an earlier sign-in.
     syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, authMode === 'oauth'
       ? { tokenSignIn: true }
-      : { newSignIn: true, sessionKept: rememberMe || keepsUntickedSignInNow() }),
+      : { newSignIn: true, sessionKept: !!sessionWrite }),
   ]);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
@@ -354,6 +356,12 @@ export async function activateSession(
     tokenExpiresAt: token ? Date.now() + token.expiresIn * 1000 : null,
   });
 
+  // The context above left the slot's remembered session to that write. It
+  // failed: what is there is an earlier account's, for a reload to open.
+  void sessionWrite?.then((kept) => {
+    if (kept || clients.get(accountId) !== client) return;
+    return syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
+  });
   if (replacedClient !== client) replacedClient?.disconnect();
 
   if (token) {

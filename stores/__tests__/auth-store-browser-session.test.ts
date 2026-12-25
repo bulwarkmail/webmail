@@ -27,6 +27,7 @@ vi.mock('@/lib/jmap/client', async () => {
     static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || tokenUser.name); }
     getAuthHeader() { return this.password ? 'Basic eA==' : 'Bearer at'; }
     updateBasicAuth(password: string) { this.password = password; }
+    updateAccessToken() {}
   }
   return { JMAPClient: Client };
 });
@@ -47,6 +48,8 @@ const account = (overrides: Record<string, unknown> = {}) => ({
   hasError: false, lastLoginAt: 1, avatarColor: '#000000', isDefault: true, ...overrides,
 });
 
+/** Off: the server can't keep a remembered sign-in right now. */
+let sessionKept = true;
 type Call = { method: string; url: string; body?: Record<string, unknown> };
 const calls: Call[] = [];
 /** What the cookies hold: a session cookie for slot 0, a refresh token, or neither. */
@@ -68,6 +71,7 @@ beforeAll(() => {
       if (cookies.refreshToken === 'refused') return json({ error: 'Invalid refresh token' }, 401);
       return cookies.refreshToken ? json({ access_token: 'at', expires_in: 3600 }) : json({ error: 'No refresh token' }, 401);
     }
+    if (url.startsWith('/api/auth/session') && method === 'POST' && !sessionKept) return json({ error: 'unavailable' }, 503);
     if (url === '/api/auth/totp-token-exchange') return json({ access_token: 'at', expires_in: 3600, has_refresh_token: true });
     return json({ ok: true });
   }));
@@ -79,6 +83,7 @@ beforeEach(() => {
   USER = `bob${run}@x.test`;
   ID = `${USER}@mail.x.test`;
   calls.length = 0;
+  sessionKept = true;
   tokenUser.name = 'token-user@x.test';
   setting.on = false;
   setting.cached = true;
@@ -124,6 +129,25 @@ describe('signing in with the box unticked', () => {
     calls.length = 0;
     await useAuthStore.getState().updateBasicPassword('pw2');
     expect(contexts()).toEqual([expect.not.objectContaining({ newSignIn: true })]);
+  });
+
+  it.each([
+    ['a password', () => useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)],
+    ['a pasted token', () => useAuthStore.getState().loginWithToken(SERVER, 'tok', true)],
+    ['the password of a restored account', () => {
+      useAccountStore.setState({ accounts: [account({ awaitingSignIn: true, rememberMe: true })] as never });
+      return useAuthStore.getState().signInRestoredAccount(ID, 'pw', true);
+    }],
+  ])("has the server drop an earlier account's remembered sign-in when that of %s could not be kept", async (_name, signIn) => {
+    tokenUser.name = USER;
+    sessionKept = false;
+    const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
+
+    expect(await signIn()).toBe(true);
+
+    await vi.waitFor(() => expect(contexts()).toHaveLength(2));
+    expect(contexts()[1]).toMatchObject({ username: USER, newSignIn: true });
+    expect(contexts()[1]).not.toHaveProperty('sessionKept');
   });
 
   it('has the server drop the earlier remembered sign-in once one with a code is up, and not at a renewal', async () => {

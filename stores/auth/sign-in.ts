@@ -218,9 +218,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // out; the regular build only writes the cookie when the user asked
         // to be remembered, or, unticked, when the admin keeps such a
         // sign-in until the browser closes.
-        if ((IS_LITE ? tokenLoginUnavailable : rememberMe || keepsUntickedSignInNow()) && !upgradedToOAuth) {
-          void persistSession(cookieSlot, { serverUrl, username, password }, !!rememberMe);
-        }
+        const sessionWrite = (IS_LITE ? tokenLoginUnavailable : rememberMe || keepsUntickedSignInNow()) && !upgradedToOAuth
+          ? persistSession(cookieSlot, { serverUrl, username, password }, !!rememberMe)
+          : null;
 
         await activateSession(set, get, {
           client,
@@ -235,6 +235,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           identities: client.getIdentities(),
           token,
           emailStore,
+          sessionWrite,
         });
         return true;
       } catch (error) {
@@ -283,9 +284,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // Lite keeps the token with the tab either way, like its Basic
         // sessions; the regular build only when asked to remember it, or
         // until the browser closes when the admin allows that.
-        if (IS_LITE || rememberMe || keepsUntickedSignInNow()) {
-          void persistSession(cookieSlot, { serverUrl, username, token }, !!rememberMe);
-        }
+        const sessionWrite = IS_LITE || rememberMe || keepsUntickedSignInNow()
+          ? persistSession(cookieSlot, { serverUrl, username, token }, !!rememberMe)
+          : null;
 
         await activateSession(set, get, {
           client,
@@ -302,6 +303,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           // the server stops accepting it.
           token: null,
           emailStore,
+          sessionWrite,
         });
         return true;
       } catch (error) {
@@ -593,13 +595,15 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Without a remembered session the next reload would drop the account
       // again, like any sign-in made without "Remember me" (unless the admin
       // keeps those until the browser closes).
-      await Promise.all([
+      const [kept] = await Promise.all([
         rememberMe || IS_LITE || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, password }, rememberMe) : null,
         syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, {
           newSignIn: true,
           sessionKept: rememberMe || keepsUntickedSignInNow(),
         }),
       ]);
+      // An earlier account's session is still in the slot, for a reload to open.
+      if (kept === false) await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
       // As every sign-in ends: an account gone or a slot taken meanwhile
       // keeps nothing of this one.
       try {

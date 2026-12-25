@@ -342,18 +342,20 @@ export async function slotCookieGone(res: Response): Promise<boolean> {
 
 /**
  * POST /api/auth/session?slot=N - keep a password or access token for `slot`:
- * for 30 days when `remember`, until the browser closes otherwise.
+ * for 30 days when `remember`, until the browser closes otherwise. Resolves to
+ * whether it was kept. When it wasn't, the slot may still hold the session of
+ * an earlier account, which a new sign-in then has to clear.
  */
-export async function persistSession(slot: number, session: RememberedSession, remember = true): Promise<void> {
+export async function persistSession(slot: number, session: RememberedSession, remember = true): Promise<boolean> {
   if (IS_LITE) {
     // Only reached for a password when the server has no token login: keep
     // the credentials with this tab so a reload does not sign the user out.
     await saveLiteBasicSession(slot, session);
-    return;
+    return true;
   }
   // A slot being signed out must not get its cookie back; sign-out waits for
   // a write still running (login doesn't wait for it, see there).
-  if (closingSlots.has(slot)) return;
+  if (closingSlots.has(slot)) return false;
   try {
     const res = await trackSessionWrite(slot, (signal) => apiFetch(`/api/auth/session?slot=${slot}`, {
       method: 'POST',
@@ -362,8 +364,10 @@ export async function persistSession(slot: number, session: RememberedSession, r
       signal,
     })).then((answer) => noteSessionAnswer(answer, slot));
     if (!res.ok) debug.error('Failed to store session: server returned', res.status);
+    return res.ok;
   } catch (err) {
     debug.error('Failed to store session:', err);
+    return false;
   }
 }
 
