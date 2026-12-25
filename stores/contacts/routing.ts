@@ -1,37 +1,18 @@
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { buildCrossAccountIdPrefix, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { loginIds, loginKeys, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import { scopedId, scopedKeys, splitScopedId } from '@/lib/jmap/scoped-ids';
 
 // Namespaced per login as described in lib/cross-account-ids.ts.
-export function prefixAddressBooksWithLocalAccount(
-  books: AddressBook[],
-  localAccountId: string,
-): AddressBook[] {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
-  return books.map((b) => ({
-    ...b,
-    id: `${prefix}${b.id}`,
-    originalId: b.originalId ?? b.id,
-    localAccountId,
-  }));
+export function prefixAddressBooksWithLocalAccount(books: AddressBook[], localAccountId: string): AddressBook[] {
+  return books.map((b) => ({ ...b, ...loginIds(b, localAccountId) }));
 }
 
-export function prefixContactsWithLocalAccount(
-  contacts: ContactCard[],
-  localAccountId: string,
-): ContactCard[] {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
+export function prefixContactsWithLocalAccount(contacts: ContactCard[], localAccountId: string): ContactCard[] {
   return contacts.map((c) => ({
     ...c,
-    id: `${prefix}${c.id}`,
-    originalId: c.originalId ?? c.id,
-    localAccountId,
-    addressBookIds: c.addressBookIds
-      ? Object.fromEntries(
-          Object.entries(c.addressBookIds).map(([bookId, v]) => [`${prefix}${bookId}`, v]),
-        )
-      : c.addressBookIds,
+    ...loginIds(c, localAccountId),
+    addressBookIds: c.addressBookIds && loginKeys(c.addressBookIds, localAccountId),
   }));
 }
 
