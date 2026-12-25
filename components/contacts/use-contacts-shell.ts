@@ -21,7 +21,7 @@ import { isAppShortcutBlocked } from "@/lib/keyboard";
 import { directoryKey } from "@/components/contacts/directory-browser";
 import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useAskInPlace } from "@/components/ui/ask-in-place";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { useIsMobile, useIsFullDesktop } from "@/hooks/use-media-query";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { usePrintStore } from "@/stores/print-store";
@@ -160,7 +160,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   // its directory (Stalwart 1.0 for normal users): there's nothing to browse.
   const showDirectory = !!client?.supportsPrincipals() && showContactsDirectory && directoryStatus !== "forbidden";
   const hasFetched = useRef(false);
-  const ask = useAskInPlace();
+  const ask = useAskForAccount();
   const isMobile = useIsMobile();
   // Below the full desktop the sidebar opens over the page.
   const isFullDesktop = useIsFullDesktop();

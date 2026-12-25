@@ -16,7 +16,7 @@ import { shownErrorText } from "@/lib/error-message";
 import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
-  const { tasksSurface, appName, canSubscribe, isNarrow, setNarrowSidebarOpen, client } = page.shell;
+  const { tasksSurface, appName, canSubscribe, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, client } = page.shell;
   const { events, selectedDate, updateCalendar, removeCalendar, clearCalendarEvents,
     showWeekNumbers, updateSetting, setSharedCalendarColor, removeSharedCalendarColor,
     taskStore } = page.data;
@@ -68,6 +68,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         <PendingInvitations userEmailsFor={userEmailsFor} onOpen={handlePendingOpen} onContextMenu={page.details.handleContextMenuEvent} onRespond={handlePendingRespond} />
       )}
       <CalendarSidebarPanel
+        outOfSight={isNarrow && !narrowSidebarOpen}
         viewMode={normalizedViewMode}
         // The rail has the Tasks app; the calendar's sidebar needs no way there.
         showTasksEntry={!tasksSurface && !tasksAppOn}

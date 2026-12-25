@@ -19,7 +19,7 @@ import {
   type AppIcon, AlarmSnooze, FilePen, LabelImportant, CursorText, Icons,
 } from '@/components/icons';
 import { IconButton } from '@/components/ui/icon-button';
-import { useAskForAccount } from './use-ask-for-account';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { cn } from '@/lib/cn';

@@ -16,7 +16,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { AddressBook, AddressBookRights } from "@/lib/jmap/types";
 import { ShareCollectionDialog } from "./share-collection-dialog";
 import { InlineNameField } from "@/components/ui/inline-name-field";
-import { useAskForAccount } from "./use-ask-for-account";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { useDeleteCategory } from "@/hooks/use-delete-category";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";

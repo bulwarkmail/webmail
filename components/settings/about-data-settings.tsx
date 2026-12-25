@@ -15,7 +15,7 @@ import { getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { clearCachedData } from '@/lib/clear-cached-data';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAskInPlace } from '@/components/ui/ask-in-place';
-import { ASKING_ROW } from './use-ask-for-account';
+import { ASKING_ROW } from '@/components/ui/use-ask-for-account';
 import { toast } from '@/stores/toast-store';
 import { DebugSettings } from './debug-settings';
 import { MailBackupSettings } from '@/components/mail-transfer/mail-backup-settings';

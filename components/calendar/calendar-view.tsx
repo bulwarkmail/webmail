@@ -49,7 +49,7 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
       calendars={displayCalendars}
       filter={taskStore.filter}
       {...taskMenuActions(page, page.tasks.askDeleteTaskInRow)}
-      asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4") } : null}
+      asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4"), onGone: () => page.editors.setDeleteAsk((ask) => (ask?.at === "row" ? null : ask)) } : null}
       onQuickCreate={(title, due) => {
         // Into the first task-only list, else the default calendar,
         // else the first the user may write to (pim-8).

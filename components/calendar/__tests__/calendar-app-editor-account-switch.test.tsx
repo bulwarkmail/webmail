@@ -143,6 +143,38 @@ describe('the calendar\'s editors across an account switch', () => {
     expect(store.updateEvent.mock.calls.map((call) => call[0])).toEqual([clientA]);
   });
 
+  const pressUndo = async () => {
+    const undo = useToastStore.getState().toasts.find((toast) => toast.title === 'discard.done')!.action!;
+    // The toast closes on its button.
+    await act(async () => { useToastStore.setState({ toasts: [] }); undo.onClick(); });
+  };
+
+  it('offers Undo again when the login of the form can\'t be reached', async () => {
+    useAuthStore.setState({ switchAccount: vi.fn(async () => {}) } as never);
+    render(<CalendarApp />);
+    openEditorOnStandup();
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    switchToLoginB();
+    await pressUndo();
+    expect(screen.queryByPlaceholderText('form.title_example')).toBeNull();
+    useAuthStore.setState({ switchAccount: vi.fn(async () => { useAuthStore.setState({ client: clientA as never, activeAccountId: 'login-a' }); }) } as never);
+    await pressUndo();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+  });
+
+  it('opens a new event with the input when the event was deleted before Undo', async () => {
+    render(<CalendarApp />);
+    openEditorOnStandup();
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'form.cancel' }).at(-1)!);
+    act(() => { useCalendarStore.setState({ events: [] }); });
+    await pressUndo();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+    await saveIfOpen();
+    expect(store.updateEvent).not.toHaveBeenCalled();
+    expect(store.createEvent).toHaveBeenCalledOnce();
+  });
+
   it('closes the event\'s card', async () => {
     render(<CalendarApp />);
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);

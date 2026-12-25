@@ -36,11 +36,11 @@ const RIGHTS = {
 };
 const calendars = [{ id: 'cal', name: 'Work', color: '#123456', isDefault: true, myRights: RIGHTS }] as unknown as Calendar[];
 
-function eventEditor(start: string, duration: string) {
+function eventEditor(start: string, duration: string, more: Partial<CalendarEvent> = {}) {
   const event = {
     id: 'e1', uid: 'u1', '@type': 'Event', title: 'Planning', description: '',
     start, duration, timeZone: null,
-    showWithoutTime: false, calendarIds: { cal: true }, participants: null, alerts: null, recurrenceRules: null,
+    showWithoutTime: false, calendarIds: { cal: true }, participants: null, alerts: null, recurrenceRules: null, ...more,
   } as unknown as CalendarEvent;
   const onSave = vi.fn().mockResolvedValue(undefined);
   render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
@@ -89,6 +89,41 @@ describe('typing a start time (#1616)', () => {
     fireEvent.keyDown(start, { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({ start: '2026-11-05T09:30:00', duration: 'PT1H' });
+  });
+});
+
+describe('a typed time in a repeating event', () => {
+  const repeating = { recurrenceId: '2026-11-05T10:00:00' };
+
+  it('shows the choice on the first Ctrl+Enter and saves on the second', async () => {
+    const onSave = eventEditor('2026-11-05T10:00:00', 'PT1H', repeating);
+    const start = field('form.start_time');
+    start.focus();
+    typeInto(start, '930');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    await act(async () => { fireEvent.keyDown(start, { key: 'Enter', ctrlKey: true }); });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { checked: true })).toHaveFocus();
+    fireEvent.click(screen.getByRole('radio', { name: 'all_events' }));
+    await act(async () => { fireEvent.keyDown(screen.getByRole('radio', { checked: true }), { key: 'Enter', ctrlKey: true }); });
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][3]).toBe('all');
+  });
+
+  it('shows the choice when the press on Save is what takes the typed time', async () => {
+    const onSave = eventEditor('2026-11-05T10:00:00', 'PT1H', repeating);
+    const start = field('form.start_time');
+    start.focus();
+    typeInto(start, '930');
+    const save = screen.getByText('form.save').closest('button')!;
+    fireEvent.pointerDown(save);
+    fireEvent.mouseDown(save);
+    act(() => save.focus());
+    await act(async () => { fireEvent.click(save); });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.pointerDown(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
   });
 });
 

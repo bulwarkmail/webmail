@@ -33,7 +33,7 @@ import { generateUUID } from "@/lib/uuid";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { useTaskStore } from "@/stores/task-store";
 import { defaultTaskList } from "@/components/calendar/task-list-view";
-import { SeriesScopeField, useSeriesSaveLabel } from "@/components/calendar/series-scope";
+import { SeriesScopeField, useScopeSeen, useSeriesSaveLabel } from "@/components/calendar/series-scope";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
 import { cn } from "@/lib/cn";
@@ -379,6 +379,8 @@ function useTaskActions(form: TaskForm) {
     onSave, onClose, onDraftChange, title, setSaving, isDirty, repeats, scope, question,
   } = form;
 
+  const scoped = repeats && isDirty;
+  const seen = useScopeSeen(scoped);
   // The shortcut can come again, or repeat, while a save is still running.
   const savingRef = useRef(false);
   const handleSave = async () => {
@@ -416,10 +418,11 @@ function useTaskActions(form: TaskForm) {
       // The due time field hands on its typed time on this Enter, and React
       // renders it in a microtask queued before this one: save after that,
       // not with the time from before it.
-      queueMicrotask(() => void saveRef.current());
+      seen.press();
+      queueMicrotask(() => { if (seen.counts()) void saveRef.current(); });
     }
-  }, [onClose]);
-  return { handleSave, handleKeyDown };
+  }, [onClose, seen]);
+  return { handleSave, handleKeyDown, scoped, seen };
 }
 
 function TaskDetails({ form }: { form: TaskForm }) {
@@ -673,14 +676,12 @@ function TaskOptions({ form }: { form: TaskForm }) {
 export function TaskModal(props: TaskModalProps) {
   useCornerInUse();
   const form = useTaskFields(props);
-  const { handleSave, handleKeyDown } = useTaskActions(form);
+  const { handleSave, handleKeyDown, scoped, seen } = useTaskActions(form);
   const {
     task, onDelete, isMobile, t, tCommon, setHeader, closeFirst, id, isEdit, pluginTaskProps, title,
     saving, onClose, question, repeats, isDirty, scope, setScope,
   } = form;
   const saveSeries = useSeriesSaveLabel("task", scope);
-  const scoped = repeats && isDirty;
-
   const close = (
     <IconButton label={tCommon("close")} onClick={onClose}>
       <X />
@@ -715,7 +716,7 @@ export function TaskModal(props: TaskModalProps) {
 
       {/* Footer */}
       <div data-toast-avoid="bottom" className={cn("px-4 py-3 border-t border-border", question && "hidden")}>
-        {scoped && <SeriesScopeField item="task" value={scope} onChange={setScope} className="mb-3" />}
+        {scoped && <SeriesScopeField ref={seen.ref} item="task" value={scope} onChange={setScope} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {isEdit && onDelete && task && (
@@ -734,7 +735,7 @@ export function TaskModal(props: TaskModalProps) {
             <Button variant="outline" size="sm" onClick={onClose}>
               {t("tasks.cancel")}
             </Button>
-            <Button size="sm" onClick={handleSave} disabled={!title.trim() || saving}>
+            <Button size="sm" onPointerDown={seen.press} onClick={() => { if (seen.counts()) void handleSave(); }} disabled={!title.trim() || saving}>
               {scoped ? saveSeries : t("tasks.save")}
             </Button>
           </div>

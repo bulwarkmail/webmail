@@ -22,7 +22,7 @@ import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
 import { fromDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
-import { useAskForAccount } from './use-ask-for-account';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { TermInfo } from '@/components/ui/term';
 import { IconButton } from '@/components/ui/icon-button';
 import { MailAppsSetup } from './mail-apps-setup';

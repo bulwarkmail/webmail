@@ -13,6 +13,8 @@ import { usePromiseDialog } from "@/hooks/use-promise-dialog";
 import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { isAppLockedNow } from "@/lib/app-lock/state";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
 import type { PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { syncOpenEditTask } from "@/lib/calendar-tasks";
@@ -21,7 +23,7 @@ import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 import type { useCalendarDetails } from "@/components/calendar/use-calendar-details";
 import type { useCalendarEventActions } from "@/components/calendar/use-calendar-event-actions";
 import type { useCalendarLinks } from "@/components/calendar/use-calendar-links";
-import { returnToCalendar, useCalendarOnScreen, useCalendarReturnStore, type CalendarReturn } from "@/components/calendar/calendar-return";
+import { isOpenedOnGone, returnToCalendar, useCalendarOnScreen, useCalendarReturnStore, type CalendarReturn } from "@/components/calendar/calendar-return";
 import type { EventFormDraft } from "@/components/calendar/use-event-changes";
 import type { TaskFormDraft } from "@/components/calendar/task-modal";
 import type { MoveQuestionRequest } from "@/components/calendar/move-question";
@@ -212,7 +214,6 @@ export function useCalendarOpenEditors(
   useLayoutEffect(() => {
     latest.current = { editors, login: activeAccountId };
   });
-  const undoToastRef = useRef<string | null>(null);
   // An open editor with unsaved changes is about to close: says so, with an Undo that
   // opens it again as it was. True when there was something to keep. `login`: whose
   // event it is, when that isn't the active one any more.
@@ -223,6 +224,8 @@ export function useCalendarOpenEditors(
     if (!eventForm && !taskForm) return false;
     eventDraftRef.current = null;
     taskDraftRef.current = null;
+    // Signed out: nobody is left to go back to it.
+    if (!useAuthStore.getState().isAuthenticated) return true;
     const e = latest.current.editors;
     const kept: CalendarReturn = {
       surface: tasksSurface ? "tasks" : "calendar",
@@ -235,31 +238,26 @@ export function useCalendarOpenEditors(
           }
         : { kind: "task", task: e.editTask, parent: e.newTaskParent, dueDate: e.defaultTaskDueDate, form: taskForm! },
     };
-    undoToastRef.current = toast.success(t("discard.done"), {
-      group: "calendar-discarded",
-      action: { label: t("notifications.undo"), onClick: () => returnToCalendar(kept) },
-    });
+    const offerUndo = () => {
+      toast.success(t("discard.done"), {
+        group: "calendar-discarded",
+        // Its login couldn't be reached just now: the input isn't given up for that.
+        action: { label: t("notifications.undo"), onClick: () => returnToCalendar(kept, offerUndo) },
+      });
+    };
+    offerUndo();
     return true;
   }, [t, tasksSurface, eventDraftRef, taskDraftRef, setRestored]);
 
-  // Closes an editor in the way, then runs `then`.
+  // Closes an editor in the way, then runs `then`. The Undo of one closed before stays:
+  // opening the form again by hand is what people do after closing it by mistake.
   const whenEditorsDiscarded = useCallback((then: () => void) => {
     discardEditors();
     setDeleteAsk(null);
     then();
   }, [discardEditors, setDeleteAsk]);
-  // The same for what opens an editor: the input of one closed earlier goes with its Undo.
-  const inNewEditor = useCallback((then: () => void) => {
-    const earlier = undoToastRef.current;
-    if (!discardEditors() && earlier) {
-      undoToastRef.current = null;
-      toast.dismiss(earlier);
-    }
-    setDeleteAsk(null);
-    then();
-  }, [discardEditors, setDeleteAsk]);
 
-  const openCreateModal = useCallback((date?: Date, endDate?: Date, allDay?: boolean) => inNewEditor(() => {
+  const openCreateModal = useCallback((date?: Date, endDate?: Date, allDay?: boolean) => whenEditorsDiscarded(() => {
     setQuickDraft(null);
     setDefaultModalTitle(undefined);
     setEditEvent(null);
@@ -273,12 +271,12 @@ export function useCalendarOpenEditors(
     setEditTask(null);
     setShowEventModal(true);
   }), [
-    selectedDate, setSelectedDate, inNewEditor, setCopySource, setDefaultModalAllDay,
+    selectedDate, setSelectedDate, whenEditorsDiscarded, setCopySource, setDefaultModalAllDay,
     setDefaultModalDate, setDefaultModalEndDate, setDefaultModalTitle, setEditEvent,
     setEditTask, setQuickDraft, setShowEventModal, setShowTaskModal,
   ]);
 
-  const openEditModal = useCallback((event: CalendarEvent, startInForm = false) => (startInForm ? inNewEditor : whenEditorsDiscarded)(() => {
+  const openEditModal = useCallback((event: CalendarEvent, startInForm = false) => whenEditorsDiscarded(() => {
     setModalStartsInEdit(startInForm);
     setCopySource(null);
     setEditEvent(event);
@@ -287,7 +285,7 @@ export function useCalendarOpenEditors(
     setEditTask(null);
     setShowEventModal(true);
   }), [
-    whenEditorsDiscarded, inNewEditor, setCopySource, setDefaultModalDate, setEditEvent, setEditTask,
+    whenEditorsDiscarded, setCopySource, setDefaultModalDate, setEditEvent, setEditTask,
     setModalStartsInEdit, setShowEventModal, setShowTaskModal,
   ]);
 
@@ -305,26 +303,26 @@ export function useCalendarOpenEditors(
     setShowEventModal,
   ]);
 
-  const openCreateTaskModal = useCallback((dueDate?: Date) => inNewEditor(() => {
+  const openCreateTaskModal = useCallback((dueDate?: Date) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     setEditTask(null);
     setDefaultTaskDueDate(dueDate);
     setEditTaskAutoFocus(true);
     setNewTaskParent(null);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, inNewEditor, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent, setShowTaskModal]);
 
   // The list's "Add subtask…" (#1048): a new task under `parent`.
-  const openCreateSubtaskModal = useCallback((parent: CalendarTask) => inNewEditor(() => {
+  const openCreateSubtaskModal = useCallback((parent: CalendarTask) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     setEditTask(null);
     setDefaultTaskDueDate(undefined);
     setEditTaskAutoFocus(true);
     setNewTaskParent(parent);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, inNewEditor, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent, setShowTaskModal]);
 
-  const openEditTaskModal = useCallback((task: CalendarTask) => inNewEditor(() => {
+  const openEditTaskModal = useCallback((task: CalendarTask) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     // The occurrence itself: the scope dialog needs its recurrenceId; saving
     // finds the series through seriesId.
@@ -332,10 +330,10 @@ export function useCalendarOpenEditors(
     setEditTaskAutoFocus(true);
     setEditTask(task);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, inNewEditor, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setShowTaskModal]);
 
   return {
-    discardEditors, whenEditorsDiscarded, inNewEditor, openCreateModal, openEditModal, openCreateTaskModal, openCreateSubtaskModal,
+    discardEditors, whenEditorsDiscarded, openCreateModal, openEditModal, openCreateTaskModal, openCreateSubtaskModal,
     openEditTaskModal,
   };
 }
@@ -424,8 +422,9 @@ export function useCalendarDismissal(
   useEffect(() => {
     if (!editorDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      // The app lock asks nobody: the page is going to the lock screen.
-      if (!isAppLockedNow()) e.preventDefault();
+      // The app lock asks nobody: the page is going to the lock screen. Nor does the
+      // desktop app, where a stopped unload is a window that doesn't close.
+      if (!isAppLockedNow() && !getDesktopBridge()?.lifecycle) e.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -486,24 +485,21 @@ export function useCalendarReturn(
 ) {
   const waiting = useCalendarReturnStore((s) => s.waiting);
   const ready = !!client && supportsCalendar && calendars.length > 0 && (isEmbedded || !proInterfaceActive);
+  const mountedRef = useRef(false);
   useEffect(() => {
-    if (!waiting || !ready || waiting.surface !== (tasksSurface ? "tasks" : "calendar")) return;
-    if (waiting.login && waiting.login !== activeAccountId) return;
-    useCalendarReturnStore.setState({ waiting: null });
-    const { action } = waiting;
-    closeInlineApp();
-    if (action.kind === "delete") {
-      requestDelete(action.event);
-      return;
-    }
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  /** Opens a discarded form again. `gone`: what it was opened on is deleted, so it comes back as a new one. */
+  const reopen = (action: Exclude<CalendarReturn["action"], { kind: "delete" }>, gone: boolean) => {
     whenEditorsDiscarded(() => {
       setQuickDraft(null);
       closeDetail();
       if (action.kind === "event") {
         setShowTaskModal(false);
         setEditTask(null);
-        setEditEvent(action.event);
-        setCopySource(action.copyOf);
+        setEditEvent(gone ? null : action.event);
+        setCopySource(gone ? action.event : action.copyOf);
         setDefaultModalDate(action.date);
         setDefaultModalEndDate(action.endDate);
         setDefaultModalAllDay(action.allDay);
@@ -515,7 +511,7 @@ export function useCalendarReturn(
       } else {
         setShowEventModal(false);
         setEditEvent(null);
-        setEditTask(action.task);
+        setEditTask(gone ? null : action.task);
         setNewTaskParent(action.parent);
         setDefaultTaskDueDate(action.dueDate);
         setEditTaskAutoFocus(true);
@@ -523,5 +519,29 @@ export function useCalendarReturn(
         setShowTaskModal(true);
       }
     });
+  };
+  const reopenRef = useRef(reopen);
+  useLayoutEffect(() => {
+    reopenRef.current = reopen;
   });
+  useEffect(() => {
+    if (!waiting || !ready || !client || waiting.surface !== (tasksSurface ? "tasks" : "calendar")) return;
+    if (waiting.login && waiting.login !== activeAccountId) return;
+    useCalendarReturnStore.setState({ waiting: null });
+    const { action } = waiting;
+    closeInlineApp();
+    if (action.kind === "delete") {
+      requestDelete(action.event);
+      return;
+    }
+    if (!(action.kind === "event" ? action.event : action.task)) {
+      reopenRef.current(action, false);
+      return;
+    }
+    void isOpenedOnGone(client, action).then((gone) => {
+      // The page or the login changed while the server was asked: the next one takes it up.
+      if (mountedRef.current && useAuthStore.getState().activeAccountId === activeAccountId) reopenRef.current(action, gone);
+      else useCalendarReturnStore.setState({ waiting });
+    });
+  }, [waiting, ready, client, tasksSurface, activeAccountId, closeInlineApp, requestDelete]);
 }

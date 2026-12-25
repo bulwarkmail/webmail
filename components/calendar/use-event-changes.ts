@@ -10,7 +10,7 @@ import { useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
-import { isRecurringEvent } from "@/components/calendar/series-scope";
+import { isRecurringEvent, useScopeSeen } from "@/components/calendar/series-scope";
 import { looksLikeEmailAddress } from "@/lib/validation";
 import type { RecurrenceOption, useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
@@ -100,10 +100,13 @@ export function useEventDiscard(
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const repeats = !!event && isRecurringEvent(event);
+  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || looksLikeEmailAddress(guestText.trim()));
+  const scopeSeen = useScopeSeen(scoped);
   const series = {
     repeats,
     /** The changes are for some of the occurrences, so the editor asks for which. */
-    scoped: repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || looksLikeEmailAddress(guestText.trim())),
+    scoped,
+    seen: scopeSeen,
     /** A change every occurrence takes, whichever is saved. */
     seriesWide: privacy !== initialForm.privacy || keywordsStr !== initialForm.keywordsStr || !!categoryDraft.trim(),
     scope,
@@ -165,7 +168,7 @@ export function useEventKeyboard(
     onToggleExpand, question }: ReturnType<typeof editorProps>,
   { isEdit, mode }: ReturnType<typeof useEventDisplay>,
   { canEditBody, canRsvp, userParticipantId }: ReturnType<typeof useEventPermissions>,
-  { backToView }: ReturnType<typeof useEventDiscard>,
+  { backToView, series: { seen } }: ReturnType<typeof useEventDiscard>,
   handleSave: () => Promise<void>,
 ) {
   // The user's own answer, and the owner's in a calendar shared with them
@@ -238,12 +241,14 @@ export function useEventKeyboard(
         // A time field hands on its typed time on this Enter, and React
         // renders it in a microtask queued before this one: save after that,
         // not with the time from before it.
-        if (canEditBody && mode === "edit" && !question) queueMicrotask(() => void saveRef.current());
+        if (!canEditBody || mode !== "edit" || question) return;
+        seen.press();
+        queueMicrotask(() => { if (seen.counts()) void saveRef.current(); });
       }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question]);
+  }, [ownsKeyboard, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
 
   return {
     answerView, handleAnswer, handleDuplicate, titleRef, primaryRef, isModal, modalRef,

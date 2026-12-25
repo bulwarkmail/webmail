@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useId, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore, isSameDay } from "date-fns";
 import {
@@ -77,7 +77,7 @@ interface TaskListViewProps extends TaskMenuActions {
   /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
   onQuickCreate?: (title: string, due: string | null) => void;
   /** The row that asks something in place of the task. */
-  asking?: { taskId: string; question: ReactNode } | null;
+  asking?: { taskId: string; question: ReactNode; onGone: () => void } | null;
 }
 
 // A subtask's row starts further in, one step per level, up to four.
@@ -328,6 +328,15 @@ export function TaskListView({
   const rows = useMemo(() => nestTasks(filteredTasks), [filteredTasks]);
 
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(tasks, { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask });
+
+  // The task that asks has left the list (a filter, done tasks hidden, another view):
+  // nobody can answer any more.
+  const askingId = asking?.taskId ?? null;
+  const askingListed = askingId === null || rows.some(({ task }) => task.id === askingId);
+  const onGoneRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { onGoneRef.current = asking?.onGone; });
+  useEffect(() => { if (!askingListed) onGoneRef.current?.(); }, [askingListed]);
+  useEffect(() => () => { onGoneRef.current?.(); }, []);
 
   // Del on a task (its row has the focus) asks to delete it.
   const handleRowKeyDown = (e: React.KeyboardEvent, task: CalendarTask) => {

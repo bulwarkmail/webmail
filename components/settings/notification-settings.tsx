@@ -13,7 +13,7 @@ import { Loader2, RefreshCw, Volume2, AlertCircle } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
-import { ASKING_ROW, useAskForAccount } from './use-ask-for-account';
+import { ASKING_ROW, useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { AccountPushSwitches, usePushAccounts } from './multi-account-push';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { isAppleMobile } from '@/lib/download-guard';

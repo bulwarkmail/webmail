@@ -228,6 +228,22 @@ describe('ContactsApp', () => {
     expect(await screen.findByPlaceholderText('surname')).toHaveValue('Marie');
   });
 
+  it('takes Undo after an account switch back to the account the form was filled in for', async () => {
+    const switchAccount = vi.fn(async (id: string) => { useAuthStore.setState({ activeAccountId: id }); });
+    act(() => { useAuthStore.setState({ activeAccountId: 'login-a', switchAccount } as never); });
+    onTestFinished(() => { act(() => { useAuthStore.setState({ activeAccountId: null }); }); });
+    renderContacts();
+    fireEvent.click(screen.getByText('Alice Smith'));
+    fireEvent.click(screen.getByRole('button', { name: /detail.edit|edit/ }));
+    fireEvent.change(screen.getByPlaceholderText('surname'), { target: { value: 'Marie' } });
+
+    act(() => { useAuthStore.setState({ activeAccountId: 'login-b' }); });
+    expect(screen.queryByPlaceholderText('surname')).toBeNull();
+    undoDiscard();
+    await waitFor(() => expect(switchAccount).toHaveBeenCalledWith('login-a'));
+    expect(await screen.findByPlaceholderText('surname')).toHaveValue('Marie');
+  });
+
   it('leaves an untouched contact form without asking', () => {
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));

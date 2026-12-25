@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { useAskForAccount } from "../use-ask-for-account";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { Calendar, FileText, Folder, Loader2, X, Book, Share } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { localizeMailboxName } from "@/lib/mailbox-label";

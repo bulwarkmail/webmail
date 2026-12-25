@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { SignatureEditor, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { OrgLockedNote } from './org-locked-note';
-import { useAskForAccount } from './use-ask-for-account';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { useDiscardChanges, type ButtonRow } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';

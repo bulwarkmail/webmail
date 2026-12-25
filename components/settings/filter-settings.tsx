@@ -9,7 +9,7 @@ import { SettingsLinkRow, goToSettings } from "./settings-link-row";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { TermInfo } from "@/components/ui/term";
-import { useAskForAccount } from "./use-ask-for-account";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { usePeriodStatus } from "@/hooks/use-period-status";
 import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";

@@ -40,7 +40,7 @@ import { CALENDAR_COLORS, sharedCalendarColorKey } from '@/lib/shared-calendar-c
 import { IS_LITE } from '@/lib/lite';
 import { shareRecipientNames, useShareRecipientLabels } from '@/hooks/use-share-recipient-labels';
 import { calendarAccountKey, moveCalendar } from '@/lib/calendar-sort';
-import { useAskForAccount } from './use-ask-for-account';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { TermInfo } from '@/components/ui/term';
 import { useMediaQuery } from '@/hooks/use-media-query';

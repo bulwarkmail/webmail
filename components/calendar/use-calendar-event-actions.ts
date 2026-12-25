@@ -175,7 +175,10 @@ export function useCalendarEventActions(
     toast.success(tP2Cal("copied_to_account", { address: accountAddress(target.account) }), {
       action: {
         label: tP2Cal("delete_original"),
-        onClick: () => returnToCalendar({ surface: "calendar", login: activeAccountId, action: { kind: "delete", event } }),
+        onClick: () => returnToCalendar(
+          { surface: "calendar", login: activeAccountId, action: { kind: "delete", event } },
+          () => toast.error(t("notifications.event_delete_error")),
+        ),
       },
     });
   }, [copyEventInto, tP2Cal, activeAccountId]);

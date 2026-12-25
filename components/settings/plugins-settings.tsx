@@ -11,7 +11,7 @@ import { Puzzle, Upload, Loader2, ChevronRight, ChevronDown } from '@/components
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
 import { useAskInPlace } from '@/components/ui/ask-in-place';
-import { ASKING_ROW } from './use-ask-for-account';
+import { ASKING_ROW } from '@/components/ui/use-ask-for-account';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import type { InstalledPlugin } from '@/lib/plugin-types';

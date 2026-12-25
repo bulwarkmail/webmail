@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react";
 import { useTranslations } from "next-intl";
 import { isAppLockedNow } from "@/lib/app-lock/state";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
@@ -31,8 +32,10 @@ export function useContactsEditorGuard(shell: ContactsShell) {
   const [restored, setRestored] = useState<ContactsDraft | null>(null);
 
   const keepDraft = useCallback((draft: ContactsDraft | null) => {
+    // As the first change is made, not on every later one: the form hands its draft over
+    // again while the account is being switched, and would then count as the next one's.
+    if (draft && !draftRef.current) loginRef.current = useAuthStore.getState().activeAccountId;
     draftRef.current = draft;
-    if (draft) loginRef.current = useAuthStore.getState().activeAccountId;
     setEditorDirty(!!draft);
   }, []);
   useEffect(() => {
@@ -52,11 +55,15 @@ export function useContactsEditorGuard(shell: ContactsShell) {
     // Signed out: nobody is left to go back to it.
     if (!useAuthStore.getState().isAuthenticated) return;
     const login = isEmbedded ? null : loginRef.current;
-    const toastId = toast.success(tCalendar("discard.done"), {
-      group: "contacts-discarded",
-      action: { label: t("undo"), onClick: () => returnToContacts({ login, draft }) },
-    });
-    discardedRef.current = { form: draft.form, toastId };
+    const offerUndo = () => {
+      const toastId = toast.success(tCalendar("discard.done"), {
+        group: "contacts-discarded",
+        // Its login couldn't be reached just now: the input isn't given up for that.
+        action: { label: t("undo"), onClick: () => returnToContacts({ login, draft }, offerUndo) },
+      });
+      discardedRef.current = { form: draft.form, toastId };
+    };
+    offerUndo();
   }, [isEmbedded, keepDraft, setView, t, tCalendar]);
 
   /** Opens a discarded form again; the caller sets the view it is in. */
@@ -100,8 +107,9 @@ export function useContactsEditorGuard(shell: ContactsShell) {
   useEffect(() => {
     if (!editorDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      // The app lock asks nobody: the page is going to the lock screen.
-      if (!isAppLockedNow()) e.preventDefault();
+      // The app lock asks nobody: the page is going to the lock screen. Nor does the
+      // desktop app, where a stopped unload is a window that doesn't close.
+      if (!isAppLockedNow() && !getDesktopBridge()?.lifecycle) e.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);

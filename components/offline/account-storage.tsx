@@ -7,7 +7,7 @@ import { SettingItem, Select, ToggleSwitch } from '@/components/settings/setting
 import { OrgLockedNote } from '@/components/settings/org-locked-note';
 import { Button } from '@/components/ui/button';
 import { useAskInPlace } from '@/components/ui/ask-in-place';
-import { ASKING_ROW } from '@/components/settings/use-ask-for-account';
+import { ASKING_ROW } from '@/components/ui/use-ask-for-account';
 import { formatFileSize } from '@/lib/file-size';
 import { chooseScope, clearAccount, disableOffline, dismissStoreReset, enableOffline, scopeForAccount, unsentCount } from '@/lib/offline/offline-mode';
 import { attachmentCapOptions, maxAttachmentMb, totalCapOptions, windowOptions } from '@/lib/offline/scope';

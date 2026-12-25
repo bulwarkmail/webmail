@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import type { CalendarEvent } from "@/lib/jmap/types";
@@ -32,19 +32,45 @@ export function useSeriesSaveLabel(item: SeriesItem, scope: RecurrenceEditScope)
 }
 
 /**
+ * Save pressed in the moment the choice appears. A typed time counts only as its field is
+ * left, which the press on Save (or Ctrl+Enter) does itself: nobody has seen the choice
+ * then. That press only shows it and puts the focus on it, the next one saves.
+ */
+export function useScopeSeen(scoped: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drawn = useRef(scoped);
+  const drawnAtPress = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    drawn.current = scoped;
+  });
+  return useMemo(() => ({
+    ref,
+    press: () => { drawnAtPress.current = drawn.current; },
+    /** Whether the press goes on to save. */
+    counts: (): boolean => {
+      const appeared = drawnAtPress.current === false && drawn.current;
+      drawnAtPress.current = null;
+      if (appeared) ref.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+      return !appeared;
+    },
+  }), []);
+}
+
+/**
  * "Change applies to", above an editor's button row: which occurrences of the series
  * Save changes. Radios drawn as one bar, so the arrow keys move the choice.
  */
-export function SeriesScopeField({ item, value, onChange, className }: {
+export function SeriesScopeField({ item, value, onChange, className, ref }: {
   item: SeriesItem;
   value: RecurrenceEditScope;
   onChange: (scope: RecurrenceEditScope) => void;
   className?: string;
+  ref?: Ref<HTMLDivElement>;
 }) {
   const t = useTranslations("calendar.recurrence_scope");
   const id = useId();
   return (
-    <div role="radiogroup" aria-labelledby={`${id}-label`} data-testid="series-scope" className={className}>
+    <div ref={ref} role="radiogroup" aria-labelledby={`${id}-label`} data-testid="series-scope" className={className}>
       <div id={`${id}-label`} className="mb-2 text-sm text-muted-foreground">{t("applies_to")}</div>
       <div className="flex overflow-hidden rounded-md border border-input">
         {OPTIONS[item].map((option, index) => (

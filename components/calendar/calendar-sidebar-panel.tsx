@@ -25,7 +25,7 @@ import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import { toast } from "@/stores/toast-store";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { useAskInPlace } from "@/components/ui/ask-in-place";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { InlineNameField } from "@/components/ui/inline-name-field";
 import { isTaskOverdue, taskListsOf } from "@/components/calendar/task-list-view";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -35,6 +35,8 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
 interface CalendarSidebarPanelProps {
+  /** The drawer this is in is closed: a question asked in it is answered no. */
+  outOfSight?: boolean;
   calendars: Calendar[];
   selectedCalendarIds: string[];
   onToggleVisibility: (id: string) => void;
@@ -62,6 +64,7 @@ interface CalendarSidebarPanelProps {
 }
 
 export function CalendarSidebarPanel({
+  outOfSight = false,
   calendars,
   selectedCalendarIds,
   onToggleVisibility,
@@ -248,7 +251,7 @@ export function CalendarSidebarPanel({
   };
 
   // Clearing, deleting and unsubscribing ask in the calendar's own row (R3).
-  const ask = useAskInPlace();
+  const ask = useAskForAccount();
   const tConfirm = useTranslations('confirm_dialog');
   const handleClear = async (cal: Calendar) => {
     const ok = await ask.confirm({
@@ -388,7 +391,7 @@ export function CalendarSidebarPanel({
     }
 
     return (
-      <div key={cal.id}>{ask.place(cal.id, (
+      <div key={cal.id}>{ask.place(outOfSight ? "" : cal.id, (
         <div className="relative group/cal">
           <button
             onClick={onToggle}

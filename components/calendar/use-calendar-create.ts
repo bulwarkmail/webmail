@@ -30,7 +30,7 @@ export function useCalendarCreate(
   { setShowEventModal, setDefaultCalendarIdForCreate, setEditEvent, setDefaultModalDate,
     setDefaultModalEndDate, pendingPreview, quickDraft, setQuickDraft, setDefaultModalTitle,
     setModalStartsInEdit, setCopySource, setShowTaskModal, setEditTask }: ReturnType<typeof useCalendarEditors>,
-  { whenEditorsDiscarded, inNewEditor, openCreateModal, openCreateTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
+  { whenEditorsDiscarded, openCreateModal, openCreateTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
   { closeDetail }: ReturnType<typeof useCalendarDetails>,
   { handleSaveEvent }: ReturnType<typeof useCalendarSave>,
 ) {
@@ -179,7 +179,7 @@ export function useCalendarCreate(
   // the same date and time, as in Google and Outlook. Nothing is saved until
   // Save, so a mistaken click leaves nothing behind (pim-p2-17). The copy goes
   // to the original's calendar when the user can write there.
-  const handleDuplicateEvent = useCallback((event: CalendarEvent) => inNewEditor(() => {
+  const handleDuplicateEvent = useCallback((event: CalendarEvent) => whenEditorsDiscarded(() => {
     const primary = getPrimaryCalendarId(event);
     const calendar = calendars.find((c) => c.id === primary);
     setDefaultCalendarIdForCreate(calendar && !calendar.isTasksOnly && canCreateEventsIn(calendar, isSubscriptionCalendar) ? calendar.id : undefined);
@@ -193,7 +193,7 @@ export function useCalendarCreate(
     setEditTask(null);
     setShowEventModal(true);
   }), [
-    calendars, isSubscriptionCalendar, inNewEditor, setCopySource,
+    calendars, isSubscriptionCalendar, whenEditorsDiscarded, setCopySource,
     setDefaultCalendarIdForCreate, setDefaultModalDate, setDefaultModalEndDate,
     setDefaultModalTitle, setEditEvent, setEditTask, setModalStartsInEdit, setShowEventModal,
     setShowTaskModal,

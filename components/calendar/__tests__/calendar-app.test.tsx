@@ -281,14 +281,16 @@ describe('CalendarApp unsaved editor changes', () => {
     expect(screen.queryByRole('dialog', { name: 'quick_create.aria_label' })).toBeNull();
   });
 
-  it('drops the input once another editor opens', async () => {
+  it('still offers the input after another editor was opened by hand', async () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
     fireEvent.click(screen.getByText('form.cancel'));
     await waitFor(() => expect(toastTitles()).toContain('discard.done'));
     openEditorOn();
-    expect(toastTitles()).not.toContain('discard.done');
+    expect(toastTitles()).toContain('discard.done');
+    undoDiscard();
+    await waitFor(() => expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch'));
   });
 
   it('closes a changed task on Cancel, and Undo opens it again', async () => {

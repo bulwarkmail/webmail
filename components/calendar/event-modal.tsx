@@ -327,7 +327,7 @@ export function EventModal(input: EventModalProps) {
       </div>
 
       <div data-toast-avoid="bottom" className={cn("px-6 py-4 border-t border-border flex-shrink-0", question && "hidden")}>
-        {series.scoped && <SeriesScopeField item="event" value={series.scope} onChange={series.setScope} className="mb-3" />}
+        {series.scoped && <SeriesScopeField ref={series.seen.ref} item="event" value={series.scope} onChange={series.setScope} className="mb-3" />}
         <div className="flex flex-wrap items-center gap-2">
           {isEdit && onDelete && (
             <IconButton size="icon" label={t("events.delete")} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
@@ -349,7 +349,8 @@ export function EventModal(input: EventModalProps) {
               {t("form.cancel")}
             </Button>
             <Button
-              onClick={handleSave}
+              onPointerDown={series.seen.press}
+              onClick={() => { if (series.seen.counts()) void handleSave(); }}
               disabled={isSaving}
               className="whitespace-nowrap"
             >
