@@ -422,10 +422,14 @@ export function generateDates(
 
     for (const d of filtered) {
       if (until && d > until) break;
-      if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
 
       // Spec rule 4: eliminate dates before event start
       if (d < eventStart) continue;
+
+      // The start is the first occurrence and uses up one of `count`, also
+      // when the rule itself does not give it.
+      if (includeStartDate && totalCount === 0 && d.getTime() !== eventStart.getTime()) totalCount++;
+      if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
 
       totalCount++;
       if (d >= rangeStart && d < rangeEnd) {
@@ -444,13 +448,13 @@ export function generateDates(
   }
 
   // Spec rule 1: the initial start date-time is ALWAYS the first occurrence
-  if (includeStartDate && dates.length > 0 && dates[0].getTime() !== eventStart.getTime()) {
-    if (eventStart >= rangeStart && eventStart < rangeEnd) {
-      // Check it's not already in the list
-      if (!dates.some(d => d.getTime() === eventStart.getTime())) {
-        dates.unshift(eventStart);
-      }
-    }
+  if (
+    includeStartDate
+    && eventStart >= rangeStart && eventStart < rangeEnd
+    && !(until && eventStart > until)
+    && dates[0]?.getTime() !== eventStart.getTime()
+  ) {
+    dates.unshift(new Date(eventStart));
   }
 
   return dates;

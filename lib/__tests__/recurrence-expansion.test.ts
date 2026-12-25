@@ -842,6 +842,21 @@ describe('expandRecurringEvents', () => {
 // What the scope code asks when a series is split or changed: how much of
 // a COUNT the occurrences before a date use up, and whether a series still
 // has an occurrence at a recurrence id.
+describe('a start its own rule does not give', () => {
+  // Monday, repeating every Tuesday, 3 times.
+  const event = makeEvent({
+    recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'weekly', byDay: [{ day: 'tu' }], count: 3 })],
+  });
+
+  it('is shown in a range that holds nothing else, and counts as the first occurrence', () => {
+    expect(starts(expand(event, '2025-01-06T00:00:00', '2025-01-07T00:00:00'))).toEqual(['2025-01-06T09:00:00']);
+    expect(starts(expand(event, '2025-01-14T00:00:00', '2025-02-01T00:00:00'))).toEqual(['2025-01-14T09:00:00']);
+    expect(starts(expand(event, '2025-01-01T00:00:00', '2025-02-01T00:00:00'))).toEqual([
+      '2025-01-06T09:00:00', '2025-01-07T09:00:00', '2025-01-14T09:00:00',
+    ]);
+  });
+});
+
 describe('occurrencesBefore', () => {
   it('counts the occurrences before a date, the start included', () => {
     expect(occurrencesBefore('2026-12-07T10:00:00', rule({ frequency: 'weekly', count: 6 }), '2026-12-21T10:00:00')).toBe(2);
