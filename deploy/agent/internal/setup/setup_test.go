@@ -449,6 +449,11 @@ func TestEnvFile(t *testing.T) {
 	if string(b2) != string(b) {
 		t.Fatalf("round trip: %q", b2)
 	}
+	// Of two lines with one key Docker uses the last, so that one stays.
+	twice, _ := FormatEnvFile("", ParseEnvFile([]byte("JMAP_SERVER_URL=https://old\nA=1\nJMAP_SERVER_URL=https://new\n")))
+	if string(twice) != "JMAP_SERVER_URL=https://new\nA=1\n" {
+		t.Fatalf("repeated key: %q", twice)
+	}
 	if _, err := FormatEnvFile("", []EnvVar{{"PEM", "a\nb"}}); err == nil {
 		t.Fatal("a line break must be refused")
 	}

@@ -87,7 +87,8 @@ type EnvVar struct{ Key, Value string }
 var envKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // ParseEnvFile reads a Docker env file (--env-file): KEY=VALUE per line,
-// the value taken literally, # comments and blank lines skipped.
+// the value taken literally, # comments and blank lines skipped. Of a
+// repeated key the last line counts, as it does for Docker.
 func ParseEnvFile(b []byte) []EnvVar {
 	var out []EnvVar
 	for _, line := range strings.Split(string(b), "\n") {
@@ -101,7 +102,7 @@ func ParseEnvFile(b []byte) []EnvVar {
 		if !ok || !envKeyRe.MatchString(k) {
 			continue
 		}
-		out = append(out, EnvVar{k, v})
+		out = SetEnv(out, k, v)
 	}
 	return out
 }
