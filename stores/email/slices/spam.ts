@@ -183,6 +183,10 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         void get().fetchMailboxes(client);
       } catch (error) {
         console.error('Failed to restore email:', error);
+        // The folder it came from is gone: the next try goes to the Inbox.
+        const folders = record?.sourceClientAccountId && record.accountId ? sourceMailboxes(get(), record.sourceClientAccountId, record.accountId) : get().mailboxes;
+        if (record && folders.length > 0 && !folders.some((m) => m.id === record.originalMailboxId || m.originalId === record.originalMailboxId)
+          && get().spamUndoCache.get(recordKey) === record) get().spamUndoCache.delete(recordKey);
         throw error;
       }
       return true;

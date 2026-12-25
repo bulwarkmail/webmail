@@ -19,6 +19,7 @@
 
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
+import { onBeforeSignOut } from '@/lib/sign-out-cleanup';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Identity, MailboxRights } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
@@ -1163,6 +1164,16 @@ export function resetTeamMailboxStore(): void {
   unsubscribePush = null;
   useTeamMailboxStore.setState({ teams: {}, seen: {} });
 }
+
+// While the login is still connected: after that, what was seen could only stay in this browser.
+onBeforeSignOut(async (accountId) => {
+  for (const [loginId, entry] of seenLogins) {
+    if (!entry.timer || (accountId !== 'all' && accountId !== loginId)) continue;
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    await flushSeen(loginId);
+  }
+});
 
 registerAccountStore('teamMailbox', {
   clear: resetTeamMailboxStore,
