@@ -216,7 +216,7 @@ describe('trusted senders and recent recipients across an account switch', () =>
     const a = loginClient('a');
     clearAllStores();
     await Promise.all(load(a));
-    getRegisteredAccountStore('contact')!.initFeature!(loginClient('b') as never);
+    getRegisteredAccountStore('contact')!.initFeature!(loginClient('b') as never, false);
     expect(held()).toEqual({ trusted: [], book: null, recent: [] });
     expect(useContactStore.getState().trustedSendersLoaded).toBe(false);
   });
