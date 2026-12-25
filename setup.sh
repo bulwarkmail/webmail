@@ -20,34 +20,23 @@ done
 # -- Colors & Symbols ---------------------------------------------------------
 BOLD='\033[1m'
 DIM='\033[2m'
-ITALIC='\033[3m'
-UNDERLINE='\033[4m'
 RESET='\033[0m'
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
-BLUE='\033[0;34m'
 MAGENTA='\033[0;35m'
 CYAN='\033[0;36m'
 WHITE='\033[1;37m'
-BG_BLUE='\033[44m'
-BG_GREEN='\033[42m'
-BG_MAGENTA='\033[45m'
 
 # ASCII-safe symbols (no Unicode that breaks when piped)
 OK="${GREEN}[OK]${RESET}"
 FAIL="${RED}[!!]${RESET}"
 WARN="${YELLOW}[!!]${RESET}"
 SKIP="${DIM}[--]${RESET}"
-INFO="${CYAN}>>>${RESET}"
-TIP="${YELLOW}TIP${RESET}"
-ARROW="${CYAN}-->${RESET}"
 STAR="${CYAN}*${RESET}"
 
 # -- State --------------------------------------------------------------------
-set +u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-set -u
 ENV_FILE="${SCRIPT_DIR}/.env.local"
 REPO_URL="https://github.com/bulwarkmail/webmail.git"
 

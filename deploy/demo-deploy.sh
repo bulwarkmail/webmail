@@ -16,10 +16,6 @@
 #                  recreate the container, check it, roll back on failure
 #   rollback       go back to the image the last deploy replaced
 #   status         print the running image, its version and health
-#
-# Replaces Watchtower for this container: the webmail repo deploys here after
-# it publishes a release image (.github/workflows/deploy-demo.yml). The two
-# rbm.systems containers are still on Watchtower's watch list.
 set -euo pipefail
 
 IMAGE=ghcr.io/bulwarkmail/webmail

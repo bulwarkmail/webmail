@@ -72,10 +72,8 @@ type Adoption struct {
 	ImageID    string
 	Project    string
 	WorkingDir string
-	ConfigFile string
 	Layout     string            // layout.LayoutLegacy or LayoutSingle
 	Volumes    map[string]string // mount point -> volume name or host path
-	Binds      []string          // mount points backed by host directories
 	// Published is the host address of container port 3000, "" when it
 	// publishes none.
 	PublishedIP   string
@@ -96,7 +94,6 @@ func PlanAdoption(c InspectContainer, imageEnv []string) (*Adoption, error) {
 		ImageRef: c.Config.Image, ImageID: c.Image,
 		Project:    c.Config.Labels["com.docker.compose.project"],
 		WorkingDir: c.Config.Labels["com.docker.compose.project.working_dir"],
-		ConfigFile: c.Config.Labels["com.docker.compose.project.config_files"],
 		Volumes:    map[string]string{},
 	}
 	var other []string
@@ -112,7 +109,6 @@ func PlanAdoption(c InspectContainer, imageEnv []string) (*Adoption, error) {
 			src = m.Name
 		case "bind":
 			src = path.Clean(m.Source)
-			a.Binds = append(a.Binds, dst)
 		default:
 			return nil, fmt.Errorf("%s keeps %s on a %s mount, which goes away with the container; move it to a volume first", a.Container, dst, m.Type)
 		}
@@ -121,7 +117,6 @@ func PlanAdoption(c InspectContainer, imageEnv []string) (*Adoption, error) {
 		}
 		a.Volumes[dst] = src
 	}
-	sort.Strings(a.Binds)
 	if len(other) > 0 {
 		sort.Strings(other)
 		return nil, fmt.Errorf("%s has mounts outside /app/data that the agent does not carry over: %s. Remove them from the compose file (or put a CA certificate's content in the environment) and run setup again", a.Container, strings.Join(other, ", "))

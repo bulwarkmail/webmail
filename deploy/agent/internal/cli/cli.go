@@ -264,7 +264,7 @@ type errorOut struct {
 
 func done(env Env, o opts, data any, human string) int {
 	if o.json {
-		writeJSON(env.Stdout, output{OK: true, Data: data})
+		api.WriteJSON(env.Stdout, output{OK: true, Data: data})
 		return 0
 	}
 	if human != "" {
@@ -288,17 +288,11 @@ func fail(env Env, o opts, data any, err error) int {
 		code = codes.InvalidValue
 	}
 	if o.json {
-		writeJSON(env.Stdout, output{Error: &errorOut{Code: code, Message: err.Error()}, Data: data})
+		api.WriteJSON(env.Stdout, output{Error: &errorOut{Code: code, Message: err.Error()}, Data: data})
 		return status
 	}
 	fmt.Fprintf(env.Stderr, "bulwark: %s\n", plain.Lines(explain(code, err)))
 	return status
-}
-
-func writeJSON(w io.Writer, v any) {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.Encode(v)
 }
 
 // explain adds how to fix it where the code alone doesn't say.
@@ -315,8 +309,6 @@ func explain(c codes.Code, err error) string {
 		return msg + "\nThe image's signature does not match a Bulwark release; it was not installed."
 	case codes.OlderBuild:
 		return msg + "\n`bulwark update --version X --force` installs it anyway."
-	case codes.Busy:
-		return msg
 	}
 	if errors.Is(err, api.ErrNoAgent) || os.Geteuid() != 0 && strings.Contains(msg, "permission denied") {
 		if os.Geteuid() != 0 {

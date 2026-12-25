@@ -1,5 +1,5 @@
 // Package layout is the host layout of a Bulwark install: every path the
-// agent, the CLI and (later) setup touch, the install description that setup
+// agent, the CLI and setup touch, the install description that setup
 // writes and the optional developer overrides. Nothing here is configurable
 // through the files the webmail container can write.
 package layout
@@ -183,11 +183,11 @@ func (in *Install) Validate() error {
 	}
 	switch in.Proxy {
 	case ProxyCaddy:
-		if len(in.Hostname) > 253 || !hostnameRe.MatchString(in.Hostname) {
+		if !ValidHostname(in.Hostname) {
 			return fmt.Errorf("install.json: hostname %q is not a DNS name", in.Hostname)
 		}
 	case ProxyLocal:
-		if in.Hostname != "" && (len(in.Hostname) > 253 || !hostnameRe.MatchString(in.Hostname)) {
+		if in.Hostname != "" && !ValidHostname(in.Hostname) {
 			return fmt.Errorf("install.json: hostname %q is not a DNS name", in.Hostname)
 		}
 	default:

@@ -50,8 +50,6 @@ func MainCaddyfile(in *layout.Install, upstreamPath, email, acmeCA string) strin
 		if g.Len() > 0 {
 			fmt.Fprintf(&b, "{\n%s}\n\n", g.String())
 		}
-	}
-	if in.Proxy == layout.ProxyCaddy {
 		fmt.Fprintf(&b, "%s {\n\timport %s\n}\n\n", in.Hostname, upstreamPath)
 	}
 	fmt.Fprintf(&b, "http://:%d {\n\tbind 127.0.0.1 [::1]\n\timport %s\n}\n", layout.ProxyCheckPort, upstreamPath)

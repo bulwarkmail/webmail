@@ -275,11 +275,11 @@ func (e *Engine) finish(rl *runlog.Log, run control.Run, result string, reason e
 		r := run
 		s.Last = &r
 	})
-	e.AppendHistory(run)
+	AppendHistoryTo(e.Paths, run)
 	return run
 }
 
-// History is the last 50 runs, newest first.
+// historyKeep is how many runs history.json holds.
 const historyKeep = 50
 
 // ReadHistory returns the stored history.
@@ -293,10 +293,7 @@ func ReadHistory(p layout.Paths) []control.Run {
 	return h
 }
 
-// AppendHistory adds run to history.json, newest first.
-func (e *Engine) AppendHistory(run control.Run) { AppendHistoryTo(e.Paths, run) }
-
-// AppendHistoryTo adds run to the history below p.
+// AppendHistoryTo adds run to the history below p, newest first.
 func AppendHistoryTo(p layout.Paths, run control.Run) {
 	h := ReadHistory(p)
 	h = append([]control.Run{run}, h...)
@@ -699,7 +696,7 @@ func (e *Engine) ensureRunning(ctx context.Context, d *state.Deployment, rl Prin
 		rl.Printf("%s runs another image, creating it again", name)
 		e.Docker.Remove(ctx, name)
 		fallthrough
-	case !c.Exists || c.Labels[docker.LabelDigest] != d.Digest:
+	case !c.Exists:
 		if err := e.Docker.Run(ctx, e.Spec(d.Slot, d.Image)); err != nil {
 			rl.Printf("warning: start %s again: %v", name, err)
 		} else {
