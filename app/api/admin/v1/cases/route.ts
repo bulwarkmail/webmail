@@ -8,10 +8,10 @@ import { createCase, updateCase, visibleCase, type DiscoveryCase } from '@/lib/a
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { noStore } from '@/lib/api/no-store';
+import { jsonError } from '@/lib/api/responses';
 
-const failure = (error: string, status: number) => NextResponse.json({ error }, { status });
-const absent = () => failure('Case not found', 404);
-const conflict = () => failure('Case changed. Reload before continuing.', 409);
+const absent = () => jsonError('Case not found', 404);
+const conflict = () => jsonError('Case changed. Reload before continuing.', 409);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const capabilities = { preservation: false, mailboxSearch: false, contentExport: false };
 
@@ -24,7 +24,7 @@ async function handle(request: Request, write: boolean) {
     }
     const identity = auth.payload.caseIdentity;
     if (!identity || auth.payload.slot === undefined || auth.payload.delegation) {
-      return failure('Sign in again with a named mail server administrator account to use cases.', 403);
+      return jsonError('Sign in again with a named mail server administrator account to use cases.', 403);
     }
     const { issuer, account } = identity;
     const prefix = 'case-' + createHash('sha256').update(issuer).digest('hex').slice(0, 32) + '-';
@@ -41,7 +41,7 @@ async function handle(request: Request, write: boolean) {
     };
     if (!write && id === null) {
       const after = params.get('after');
-      if (after !== null && !uuid.test(after)) return failure('Invalid cursor', 400);
+      if (after !== null && !uuid.test(after)) return jsonError('Invalid cursor', 400);
       const rows = [];
       let next: string | null = null;
       for (const key of await docs.list(prefix)) {
@@ -67,22 +67,22 @@ async function handle(request: Request, write: boolean) {
     }
     assertWritable('save case metadata');
     const input = await readJsonBody(request);
-    if (!input || typeof input !== 'object' || Array.isArray(input)) return failure('Invalid case operation', 400);
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return jsonError('Invalid case operation', 400);
     const fields = ['version', 'action', 'title', 'value', 'scope', 'from', 'through'];
-    if (Object.keys(input).some(k => !fields.includes(k))) return failure('Unsupported case operation', 400);
+    if (Object.keys(input).some(k => !fields.includes(k))) return jsonError('Unsupported case operation', 400);
     if (current && current.version !== input.version) return conflict();
-    if (!current && input.action !== 'create') return failure('Specify a case', 400);
+    if (!current && input.action !== 'create') return jsonError('Specify a case', 400);
     const time = new Date().toISOString();
     const item = current ? updateCase(current.item, account, input, time, randomUUID())
       : createCase(randomUUID(), input.title, account, issuer, time);
-    if (!item) return failure('Invalid case operation. Check ownership, case status, custodians and dates.', 400);
+    if (!item) return jsonError('Invalid case operation. Check ownership, case status, custodians and dates.', 400);
     await auditLog('case.change_requested', { caseId: item.id, operation: input.action }, ip, undefined, { requirePersistence: true });
     const written = await docs.put(prefix + item.id + '.json', JSON.stringify(item), { ifVersion: current?.version ?? null });
     if (!written.ok) return conflict();
     await auditLog('case.change', { caseId: item.id, operation: input.action }, ip);
     return NextResponse.json({ item, version: written.version, capabilities }, { status: current ? 200 : 201 });
   } catch (error) {
-    return configWriteErrorResponse(error) ?? failure('Case records unavailable', 500);
+    return configWriteErrorResponse(error) ?? jsonError('Case records unavailable', 500);
   }
 }
 

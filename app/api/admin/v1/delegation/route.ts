@@ -10,10 +10,7 @@ import { grantsAdminAccess } from '@/lib/admin/jmap-servers';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
-
-function error(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status });
-}
+import { jsonError } from '@/lib/api/responses';
 
 async function issuers() {
   await configManager.ensureLoaded();
@@ -32,7 +29,7 @@ export const GET = noStore(async function GET(request: Request) {
       servers: await issuers(), ...await readAccess(),
     });
   } catch (cause) {
-    return configWriteErrorResponse(cause) ?? error('Could not load delegated access', 500);
+    return configWriteErrorResponse(cause) ?? jsonError('Could not load delegated access', 500);
   }
 });
 
@@ -40,30 +37,30 @@ export const PUT = noStore(async function PUT(request: Request) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    if (!enabled()) return error('Delegation is disabled', 404);
+    if (!enabled()) return jsonError('Delegation is disabled', 404);
     const input = await readJsonBody(request);
     if (duplicateRoleName(input?.policy?.roles)) {
-      return error('Rename duplicate custom roles before saving. Built-in role names are reserved.', 400);
+      return jsonError('Rename duplicate custom roles before saving. Built-in role names are reserved.', 400);
     }
     const policy = validateAccess(input?.policy, await issuers());
-    if (!policy || !(input.version === null || typeof input.version === 'string')) return error('Invalid role or assignment', 400);
+    if (!policy || !(input.version === null || typeof input.version === 'string')) return jsonError('Invalid role or assignment', 400);
     const params = new URL(request.url).searchParams;
     if ([...params.keys()].some(key => key !== 'dryRun') || params.getAll('dryRun').length > 1 ||
         (params.has('dryRun') && !['true', 'false'].includes(params.get('dryRun')!))) {
-      return error('Use dryRun=true to preview a change', 400);
+      return jsonError('Use dryRun=true to preview a change', 400);
     }
     if (params.get('dryRun') === 'true') {
       return NextResponse.json({ policy, saved: false });
     }
     assertWritable('save delegated access');
     const before = await readAccess();
-    const conflict = () => error('Access changed. Reload before saving.', 409);
+    const conflict = () => jsonError('Access changed. Reload before saving.', 409);
     if (before.version !== input.version) return conflict();
     const written = await adminConfigDocs().put(ACCESS_FILE, JSON.stringify(before.reviews.length ? { ...policy, reviews: before.reviews } : policy), { ifVersion: input.version });
     if (!written.ok) return conflict();
     await auditLog('admin.delegation', { before: before.policy, after: policy }, getClientIP(request));
     return NextResponse.json({ policy, version: written.version, saved: true });
   } catch (cause) {
-    return configWriteErrorResponse(cause) ?? error('Could not save delegated access', 500);
+    return configWriteErrorResponse(cause) ?? jsonError('Could not save delegated access', 500);
   }
 });

@@ -25,6 +25,7 @@ import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import { noStore } from '@/lib/api/no-store';
+import { jsonError } from '@/lib/api/responses';
 
 // The desktop app's side of "Sign in with your browser", on an instance. The app's own
 // page posts the code its loopback listener received, with the PKCE verifier behind the
@@ -36,30 +37,26 @@ import { noStore } from '@/lib/api/no-store';
 // may use a server of the user's own. A refused server gets nothing written, and a token
 // minted for it is revoked.
 
-function answer(error: string, status: number, extra: Record<string, unknown> = {}) {
-  return NextResponse.json({ error, ...extra }, { status });
-}
-
 export const POST = noStore(async function POST(request: NextRequest) {
-  if (IS_DESKTOP_BUILD) return answer('Not found', 404);
+  if (IS_DESKTOP_BUILD) return jsonError('Not found', 404);
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const notJson = rejectNonJsonBody(request);
   if (notJson) return notJson;
   await configManager.ensureLoaded();
-  if (!desktopHandoffEnabled()) return answer('disabled', 403);
+  if (!desktopHandoffEnabled()) return jsonError('disabled', 403);
   let refund: BudgetRefund | null = null;
   try {
     refund = await reserveHandoffRedeem(loginClientAddress(request));
-    if (!refund) return answer('too_many_requests', 429);
+    if (!refund) return jsonError('too_many_requests', 429);
 
     const body = await readJsonBody(request);
     const code = body?.code;
     const verifier = body?.code_verifier;
-    if (!isHandoffCode(code)) return answer('invalid_request', 400);
+    if (!isHandoffCode(code)) return jsonError('invalid_request', 400);
     if (!isHandoffCodeVerifier(verifier)) {
       await redeemHandoff(code, '');
-      return answer('invalid_verifier', 400);
+      return jsonError('invalid_verifier', 400);
     }
     const slot = typeof body?.slot === 'number' && Number.isInteger(body.slot) && body.slot >= 0 && body.slot < MAX_ACCOUNT_SLOTS ? body.slot : 0;
     const remember = body?.remember !== false;
@@ -68,14 +65,14 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const result = await redeemHandoff(code, verifier);
     if (!result.ok) {
       logger.warn('Desktop hand-off redeem refused', { reason: result.reason });
-      return answer(result.reason === 'verifier_mismatch' ? 'invalid_verifier' : `${result.reason}_code`, 400);
+      return jsonError(result.reason === 'verifier_mismatch' ? 'invalid_verifier' : `${result.reason}_code`, 400);
     }
     const parked = result.bundle;
     // A code the mobile path parked isn't one of ours.
-    if (parked.flow !== 'desktop-password' && parked.flow !== 'desktop-tokens') return answer('invalid_code', 400);
+    if (parked.flow !== 'desktop-password' && parked.flow !== 'desktop-tokens') return jsonError('invalid_code', 400);
     if (!jmapServerAllowed(allowedServers, parked.server_url) || (parked.custom && body?.custom_servers_allowed !== true)) {
       await revokeParkedTokens(parked);
-      return answer('blocked_by_policy', 403, { code: 'blocked_by_policy' });
+      return jsonError('blocked_by_policy', 403, { code: 'blocked_by_policy' });
     }
 
     // Tokens sign the app in with the cookies below: a server that is only an
@@ -147,6 +144,6 @@ export const POST = noStore(async function POST(request: NextRequest) {
       return storeUnavailableResponse();
     }
     logger.error('Desktop hand-off redeem error', { error: loggableError(error) });
-    return answer('Internal server error', 500);
+    return jsonError('Internal server error', 500);
   }
 });
