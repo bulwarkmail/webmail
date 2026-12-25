@@ -437,7 +437,7 @@ export function BrandingPage() {
     }
   }
 
-  async function handleAddDomain() {
+  function handleAddDomain() {
     const host = newHostInput.trim().toLowerCase().replace(/\.+$/, '');
     if (!host) {
       setNewHostError(t('host_empty'));
@@ -452,7 +452,15 @@ export function BrandingPage() {
       return;
     }
     setNewHostError(null);
+    // The page goes on to the new domain, so it asks first, as for a switch to another one.
+    requestLeave(() => {
+      setEdits({});
+      setFontDraft(null);
+      void addDomain(host);
+    }, 'branding');
+  }
 
+  async function addDomain(host: string) {
     const next: DomainBrandingEntry[] = [...domainEntries, { host }];
     const res = await apiFetch('/api/admin/config', {
       method: 'PATCH',
@@ -463,7 +471,6 @@ export function BrandingPage() {
       setNewHostInput('');
       setAddingHost(false);
       setSelectedHost(host);
-      setEdits({});
       await fetchConfig();
     } else {
       const data = await res.json();
@@ -618,7 +625,7 @@ export function BrandingPage() {
                 autoFocus
                 value={newHostInput}
                 onChange={(e) => { setNewHostInput(e.target.value); setNewHostError(null); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') void handleAddDomain(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDomain(); }}
                 placeholder={t('host_placeholder', { exact: 'mail.example.com', wildcard: '*.example.com' })}
                 aria-label={t('hostname')}
                 autoComplete="off"
