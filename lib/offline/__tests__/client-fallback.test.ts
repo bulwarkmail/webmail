@@ -322,4 +322,21 @@ describe('saying a connection is needed', () => {
     expect(notices.filter((n) => n.kind === 'refused-other')).toHaveLength(1);
     stop();
   });
+
+  it('for a scheduled message that is cancelled, not for the list of scheduled messages', async () => {
+    // The notice of the test before holds back the next one for a while.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    const { client, stop } = await ready();
+    const { getOfflineHooks } = await import('@/lib/jmap/offline-hooks');
+    const notices: { kind: string }[] = [];
+    setOfflineNotifier((notice) => notices.push(notice));
+    await offline(async () => {
+      await getOfflineHooks()?.answer(client, [['EmailSubmission/query', { filter: { undoStatus: 'pending' } }, '0'], ['EmailSubmission/get', { ids: [] }, '1']]);
+      expect(notices.filter((n) => n.kind.startsWith('refused'))).toEqual([]);
+      await getOfflineHooks()?.answer(client, [['EmailSubmission/set', { update: { s1: { undoStatus: 'canceled' } } }, '0']]);
+    });
+    expect(notices.filter((n) => n.kind === 'refused-other')).toHaveLength(1);
+    now.mockRestore();
+    stop();
+  });
 });
