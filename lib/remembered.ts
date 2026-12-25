@@ -17,6 +17,7 @@
 
 import { setBounded } from '@/lib/bounded-map';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
+import { browserStorage } from '@/lib/stored-record';
 
 export interface RememberedOptions<V> {
   /** The storage key, with the format version in it (`bulwark-...-v1`). */
@@ -56,14 +57,7 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
   let cache: Map<string, Entry<V>> | null = null;
   let flushQueued = false;
 
-  const storage = (): Storage | null => {
-    try {
-      if (typeof window === 'undefined') return null;
-      return options.session ? window.sessionStorage : window.localStorage;
-    } catch {
-      return null;
-    }
-  };
+  const storage = () => browserStorage(options.session ? 'session' : 'local');
 
   const expired = (entry: Entry<V>, now: number) =>
     options.maxAgeMs !== undefined && now - entry.at > options.maxAgeMs;

@@ -1,6 +1,7 @@
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { scrubRoutePath } from '@/lib/route-groups';
+import { browserStorage } from '@/lib/stored-record';
 import { debugIdsByPath } from './debug-ids';
 import {
   appVersion, buildEnvelope, buildEvent, envelopeUrl, isErrorCode, newEventId, parseDsn, releaseName,
@@ -56,17 +57,9 @@ function state(): ClientState {
   return (g[KEY] ??= { settings: undefined, pending: [], breadcrumbs: [], limiter: null, installed: false, watchingConsent: false, withdrawn: false });
 }
 
-function sessionStore(): Storage | null {
-  try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 function limiter(): ReportLimiter {
   const s = state();
-  return (s.limiter ??= new ReportLimiter({ perMinute: 10, perSession: 30, dedupWindowMs: Infinity, storage: sessionStore() }));
+  return (s.limiter ??= new ReportLimiter({ perMinute: 10, perSession: 30, dedupWindowMs: Infinity, storage: browserStorage('session') }));
 }
 
 function currentRoute(): string | undefined {

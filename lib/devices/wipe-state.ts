@@ -7,6 +7,7 @@
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { EVICTED_KEEP_MS, readEvicted } from '@/lib/offline/state';
 import type { WipeReason } from './types';
+import { readStoredJson } from '@/lib/stored-record';
 
 const PENDING_KEY = 'bulwark-wipe-pending';
 const CONFIRM_KEY = 'bulwark-wipe-confirm';
@@ -23,15 +24,6 @@ export const WHOLE_DEVICE = '*';
  */
 export const CREDENTIALS_REFUSED_CONFIRM_MS = 60_000;
 
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function writeJson(key: string, value: unknown, empty: boolean): void {
   try {
     if (empty) localStorage.removeItem(key);
@@ -44,7 +36,7 @@ function writeJson(key: string, value: unknown, empty: boolean): void {
 // ---- A wipe under way: finished at the next page load if this one dies ----
 
 export function readPendingWipes(): Record<string, WipeReason> {
-  return readJson<Record<string, WipeReason>>(PENDING_KEY, {});
+  return readStoredJson<Record<string, WipeReason>>(PENDING_KEY) ?? {};
 }
 
 export function markWipePending(account: string, reason: WipeReason): void {
@@ -72,7 +64,7 @@ export interface WipeConfirmation {
 }
 
 export function readWipeConfirmations(): WipeConfirmation[] {
-  const list = readJson<WipeConfirmation[]>(CONFIRM_KEY, []);
+  const list = readStoredJson<WipeConfirmation[]>(CONFIRM_KEY) ?? [];
   return Array.isArray(list) ? list : [];
 }
 
@@ -94,7 +86,7 @@ export interface WipeNote {
 }
 
 export function addWipeNote(unsent: number | null): void {
-  const before = readJson<WipeNote | null>(NOTE_KEY, null);
+  const before = readStoredJson<WipeNote>(NOTE_KEY);
   const note: WipeNote = { unsent: (before?.unsent ?? 0) + (unsent ?? 0) };
   if (before?.unknown || unsent === null) note.unknown = true;
   writeJson(NOTE_KEY, note, false);
@@ -102,7 +94,7 @@ export function addWipeNote(unsent: number | null): void {
 
 /** Once: whoever shows it takes it. Null when no wipe left a word. */
 export function consumeWipeNote(): WipeNote | null {
-  const note = readJson<WipeNote | null>(NOTE_KEY, null);
+  const note = readStoredJson<WipeNote>(NOTE_KEY);
   writeJson(NOTE_KEY, null, true);
   if (!note || typeof note.unsent !== 'number') return null;
   return note.unknown ? { unsent: note.unsent, unknown: true } : { unsent: note.unsent };
@@ -136,7 +128,7 @@ export interface RefusedLoginMark {
 }
 
 export function readRefusedLogins(): Record<string, RefusedLogin> {
-  return readJson<Record<string, RefusedLogin>>(REFUSED_KEY, {});
+  return readStoredJson<Record<string, RefusedLogin>>(REFUSED_KEY) ?? {};
 }
 
 const refusedListeners = new Set<() => void>();
@@ -241,7 +233,7 @@ export function waitDate(until: number): string {
 // ---- Plugin databases a running frame kept open: tried again at the next load ----
 
 export function readBlockedDatabases(): Record<string, number> {
-  return readJson<Record<string, number>>(DATABASES_KEY, {});
+  return readStoredJson<Record<string, number>>(DATABASES_KEY) ?? {};
 }
 
 export function writeBlockedDatabases(blocked: Record<string, number>): void {

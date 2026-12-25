@@ -10,6 +10,7 @@ import {
   stalwartLoginBody,
   type StalwartLoginOutcome,
 } from '@/lib/auth/stalwart-login-request';
+import { browserStorage, readStoredJson } from '@/lib/stored-record';
 
 /**
  * Cookie-free sessions for the static Lite build.
@@ -156,24 +157,6 @@ const BASIC_KEY_PREFIX = 'bulwark-lite:basic:';
  */
 const ACCESS_TOKEN_MIN_REMAINING_SECONDS = 60;
 
-function storage(kind: 'local' | 'session'): Storage | null {
-  try {
-    if (typeof window === 'undefined') return null;
-    return kind === 'local' ? window.localStorage : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-function readJson<T>(store: Storage | null, key: string): T | null {
-  try {
-    const raw = store?.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Whether the value was written. */
 function writeJson(store: Storage | null, key: string, value: unknown): boolean {
   try {
@@ -197,22 +180,22 @@ function remove(store: Storage | null, key: string): void {
 /** The slot's record under `prefix`: localStorage (remembered) first, then sessionStorage (this tab). */
 function findRecord(prefix: string, slot: number): { record: Record<string, unknown>; persistent: boolean } | null {
   for (const persistent of [true, false]) {
-    const record = readJson<unknown>(storage(persistent ? 'local' : 'session'), `${prefix}${slot}`);
+    const record = readStoredJson<unknown>(`${prefix}${slot}`, persistent ? 'local' : 'session');
     if (record && typeof record === 'object') return { record: record as Record<string, unknown>, persistent };
   }
   return null;
 }
 
 function removeRecords(prefix: string, slot: number): void {
-  remove(storage('local'), `${prefix}${slot}`);
-  remove(storage('session'), `${prefix}${slot}`);
+  remove(browserStorage('local'), `${prefix}${slot}`);
+  remove(browserStorage('session'), `${prefix}${slot}`);
 }
 
 /** Slots with a record under `prefix`, in either storage. */
 function slotsWithRecords(prefix: string): number[] {
   const slots = new Set<number>();
   for (const kind of ['local', 'session'] as const) {
-    const store = storage(kind);
+    const store = browserStorage(kind);
     try {
       for (let i = 0; store && i < store.length; i++) {
         const key = store.key(i);
@@ -467,7 +450,8 @@ function storeSealed<T>(
   persistent: boolean,
 ): Promise<void> {
   const key = `${prefix}${slot}`;
-  const store = storage(persistent ? 'local' : 'session');
+  const kind = persistent ? 'local' : 'session';
+  const store = browserStorage(kind);
   const id = newRecordId();
   removeRecords(prefix, slot);
   if (!canSeal() || !writeJson(store, key, { ...fields, id, sealed: null })) {
@@ -476,7 +460,7 @@ function storeSealed<T>(
   }
   held.set(slot, { id, value, persistent });
   return seal(secret).then((sealed) => {
-    const current = readJson<Record<string, unknown>>(store, key);
+    const current = readStoredJson<Record<string, unknown>>(key, kind);
     if (current?.id !== id) return;
     if (sealed && writeJson(store, key, { ...current, sealed })) return;
     remove(store, key);
@@ -627,7 +611,7 @@ export function nameLiteRefreshToken(slot: number, username: string): void {
   }
   const { record, persistent } = found;
   if (!isSealedRecord(record)) return;
-  if (record.username !== username) writeJson(storage(persistent ? 'local' : 'session'), `${REFRESH_KEY_PREFIX}${slot}`, { ...record, username });
+  if (record.username !== username) writeJson(browserStorage(persistent ? 'local' : 'session'), `${REFRESH_KEY_PREFIX}${slot}`, { ...record, username });
   if (holds(held, record)) held.value = { ...held.value, username };
 }
 
@@ -713,7 +697,7 @@ function hasPlainCredential(entry: Partial<StoredBasicSession>): entry is Stored
  * are stored; a sign-out meanwhile leaves nothing behind.
  */
 export async function saveLiteBasicSession(slot: number, entry: StoredBasicSession): Promise<void> {
-  const store = storage('session');
+  const store = browserStorage('session');
   const key = `${BASIC_KEY_PREFIX}${slot}`;
   const { password, token, ...rest } = entry;
   const fields = { ...rest, serverUrl: withoutTrailingSlashes(entry.serverUrl) };
@@ -724,13 +708,13 @@ export async function saveLiteBasicSession(slot: number, entry: StoredBasicSessi
     return;
   }
   const sealed = await seal(JSON.stringify(token !== undefined ? { token } : { password }));
-  if (readJson<Partial<SealedRecord>>(store, key)?.id !== id) return;
+  if (readStoredJson<Partial<SealedRecord>>(key, 'session')?.id !== id) return;
   // Without a seal the tab keeps it plain: the next reload has nothing else to sign in with.
   writeJson(store, key, sealed ? { ...fields, id, sealed } : plain);
 }
 
 export async function readLiteBasicSession(slot: number): Promise<StoredBasicSession | null> {
-  const stored = () => readJson<Partial<StoredBasicSession> & Partial<SealedRecord>>(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
+  const stored = () => readStoredJson<Partial<StoredBasicSession> & Partial<SealedRecord>>(`${BASIC_KEY_PREFIX}${slot}`, 'session');
   let entry = stored();
   // Still being sealed: a little while, as for the tokens.
   for (let attempt = 0; entry?.id && entry.sealed === null && attempt < SEAL_WAIT_ATTEMPTS; attempt++) {
@@ -752,7 +736,7 @@ export async function readLiteBasicSession(slot: number): Promise<StoredBasicSes
 }
 
 export function clearLiteBasicSession(slot: number): void {
-  remove(storage('session'), `${BASIC_KEY_PREFIX}${slot}`);
+  remove(browserStorage('session'), `${BASIC_KEY_PREFIX}${slot}`);
 }
 
 export function clearLiteSlot(slot: number): void {
@@ -890,7 +874,7 @@ export async function revokeAllLiteSessions(revoke = true): Promise<void> {
 
 export function clearAllLiteSessions(): void {
   for (const kind of ['local', 'session'] as const) {
-    const store = storage(kind);
+    const store = browserStorage(kind);
     if (!store) continue;
     const keys: string[] = [];
     try {

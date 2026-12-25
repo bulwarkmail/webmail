@@ -1,4 +1,5 @@
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
+import { browserStorage } from '@/lib/stored-record';
 
 /**
  * localStorage for a persisted store that is open in several browser tabs.
@@ -23,16 +24,8 @@ export interface MergeOnWriteStorage<S> extends PersistStorage<S> {
 
 type Fields = Record<string, unknown>;
 
-function localStore(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function readStored<S>(name: string): StorageValue<S> | null {
-  const text = localStore()?.getItem(name) ?? null;
+  const text = browserStorage()?.getItem(name) ?? null;
   if (text === null) return null;
   try {
     return JSON.parse(text) as StorageValue<S>;
@@ -65,7 +58,7 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
       return stored;
     },
     setItem: (name, value) => {
-      const storage = localStore();
+      const storage = browserStorage();
       if (!storage) return;
       const ours = value.state as Fields;
       const baseline = baselineOf(name);
@@ -89,7 +82,7 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
     },
     removeItem: (name) => {
       baselines.delete(name);
-      localStore()?.removeItem(name);
+      browserStorage()?.removeItem(name);
     },
     keep: (key, value) => {
       keptFields.set(key, value);

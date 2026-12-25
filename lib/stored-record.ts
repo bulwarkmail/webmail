@@ -1,3 +1,24 @@
+/** localStorage or sessionStorage, or null when the browser refuses it or there is none. */
+export function browserStorage(kind: 'local' | 'session' = 'local'): Storage | null {
+  try {
+    // Asks for the window: newer Node has a localStorage of its own on the server.
+    if (typeof window === 'undefined') return null;
+    return kind === 'local' ? window.localStorage : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The JSON value kept under `key`; null when it is missing, damaged or blocked. Its shape is unchecked. */
+export function readStoredJson<T>(key: string, kind: 'local' | 'session' = 'local'): T | null {
+  try {
+    const raw = browserStorage(kind)?.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A JSON object kept in localStorage under `key`, with every value passed
  * through `read`; values it returns undefined for are left out. Anything that

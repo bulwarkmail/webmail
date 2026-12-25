@@ -1,3 +1,5 @@
+import { readStoredJson } from '@/lib/stored-record';
+
 /**
  * The starred folders and recent files of the Files app, kept on this device
  * per login. Folder paths and file ids repeat between logins, so a list only
@@ -31,14 +33,6 @@ const isRecent = (value: unknown): value is RecentFile => {
   return !!entry && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.name === 'string';
 };
 
-function read(key: string): unknown {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null');
-  } catch {
-    return null;
-  }
-}
-
 /** Blocked or full storage keeps the lists for this visit only. */
 function write(key: string, value: unknown): void {
   try {
@@ -54,7 +48,7 @@ function listOf<T>(value: unknown, isEntry: (entry: unknown) => entry is T): T[]
 }
 
 function byLogin(key: string): Map<string, unknown> {
-  const stored = read(key);
+  const stored = readStoredJson<unknown>(key);
   return new Map(stored && typeof stored === 'object' && !Array.isArray(stored) ? Object.entries(stored) : []);
 }
 
@@ -101,8 +95,8 @@ export function forgetFileLists(login: string): void {
  * empty; the rest waits for the other logins. Null when there is nothing to take.
  */
 export function takeOldLists(isOwn: { favorite: (path: string) => boolean; recent: (file: RecentFile) => boolean }): FileLists | null {
-  const favorites = listOf(read(OLD_FAVORITES_KEY), isPath);
-  const recentFiles = listOf(read(OLD_RECENT_KEY), isRecent);
+  const favorites = listOf(readStoredJson<unknown>(OLD_FAVORITES_KEY), isPath);
+  const recentFiles = listOf(readStoredJson<unknown>(OLD_RECENT_KEY), isRecent);
   if (favorites.length === 0 && recentFiles.length === 0) return null;
   const taken = { favorites: favorites.filter(isOwn.favorite), recentFiles: recentFiles.filter(isOwn.recent) };
   const left = <T>(list: T[], gone: T[]) => {

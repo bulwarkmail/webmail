@@ -8,6 +8,7 @@
 
 import { openPopoutChannel, newPopoutId, type PopoutChannel } from './channel';
 import type { ComposePopoutPayload } from './compose-payload';
+import { readStoredJson } from '@/lib/stored-record';
 
 /** A handoff nobody asked for after this long is dropped. Above the time a save can take. */
 const PENDING_TTL_MS = 120_000;
@@ -131,12 +132,7 @@ export function forgetComposePayload(handoffId: string): void {
 
 /** The draft this window holds from before a reload. */
 export function rememberedComposePayload(handoffId: string): ComposePopoutPayload | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_PREFIX + handoffId);
-    return raw ? (JSON.parse(raw) as ComposePopoutPayload) : null;
-  } catch {
-    return null;
-  }
+  return readStoredJson<ComposePopoutPayload>(STORAGE_PREFIX + handoffId, 'session');
 }
 
 /**
