@@ -221,17 +221,17 @@ function CalendarDot({ calendarId, color }: { calendarId?: string; color?: numbe
     const calendar = s.calendars.find((c) => c.id === calendarId || c.originalId === calendarId);
     return calendar ? sanitizeColor(calendar.color) : undefined;
   });
-  const loaded = useCalendarStore((s) => s.calendars.length > 0);
-  const client = useAuthStore((s) => s.client);
+  // The calendars are read at sign-in. When that failed, nothing else on the mail view asks again.
+  const failed = useCalendarStore((s) => s.calendars.length === 0 && !s.isLoading && s.error !== null);
+  const account = useAuthStore((s) => s.activeAccountId);
   useEffect(() => {
-    // The mail view doesn't read the calendars itself: once, for the dots.
-    if (calendarId !== undefined && !loaded && client) requestCalendars(client);
-  }, [calendarId, loaded, client]);
+    if (calendarId !== undefined && failed) retryCalendars();
+  }, [calendarId, failed]);
   useEffect(() => {
-    if (calendarId !== undefined && fromCalendar) rememberDotColor(calendarId, sanitizeColor(fromCalendar));
-  }, [calendarId, fromCalendar]);
+    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), sanitizeColor(fromCalendar));
+  }, [account, calendarId, fromCalendar]);
   const hex = calendarId !== undefined
-    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(calendarId) ?? paletteColor(color))
+    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color))
     : paletteColor(color);
   return (
     <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">
@@ -244,11 +244,21 @@ function paletteColor(index: number | undefined): string | undefined {
   return index === undefined ? undefined : CALENDAR_COLORS[index % CALENDAR_COLORS.length];
 }
 
-let calendarsAsked = false;
-function requestCalendars(client: NonNullable<ReturnType<typeof useAuthStore.getState>['client']>): void {
-  if (calendarsAsked) return;
-  calendarsAsked = true;
-  void useCalendarStore.getState().fetchCalendars(client, { background: true }).catch(() => { calendarsAsked = false; });
+const CALENDARS_RETRY_MS = 60_000;
+let calendarsRetry: ReturnType<typeof setTimeout> | null = null;
+/** Reads the calendars again in a while, once for all dots, unless something else has by then. */
+function retryCalendars(): void {
+  calendarsRetry ??= setTimeout(() => {
+    calendarsRetry = null;
+    const { client } = useAuthStore.getState();
+    const { calendars, isLoading, fetchCalendars } = useCalendarStore.getState();
+    if (client && calendars.length === 0 && !isLoading) void fetchCalendars(client, { background: true });
+  }, CALENDARS_RETRY_MS);
+}
+
+/** Calendar ids repeat across accounts. */
+function dotKey(account: string | null, calendarId: string): string {
+  return `${account ?? ''}|${calendarId}`;
 }
 
 const DOT_COLORS_KEY = 'plugin-sidebar-calendar-colors';
@@ -274,16 +284,16 @@ function dotColorsNow(): Record<string, string> {
   return dotColors;
 }
 
-function rememberedDotColor(calendarId: string): string | undefined {
-  const value = dotColorsNow()[calendarId];
+function rememberedDotColor(key: string): string | undefined {
+  const value = dotColorsNow()[key];
   return typeof value === 'string' ? sanitizeColor(value, '') || undefined : undefined;
 }
 
-function rememberDotColor(calendarId: string, hex: string): void {
+function rememberDotColor(calendar: string, hex: string): void {
   const colors = dotColorsNow();
-  if (colors[calendarId] === hex) return;
-  delete colors[calendarId];
-  colors[calendarId] = hex;
+  if (colors[calendar] === hex) return;
+  delete colors[calendar];
+  colors[calendar] = hex;
   const keys = Object.keys(colors);
   for (const key of keys.slice(0, Math.max(0, keys.length - MAX_DOT_COLORS))) delete colors[key];
   try { localStorage.setItem(DOT_COLORS_KEY, JSON.stringify(colors)); } catch { /* the next load reads the calendars */ }
