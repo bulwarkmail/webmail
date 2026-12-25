@@ -198,7 +198,6 @@ export default function ProHome() {
   const logout = useAuthStore((s) => s.logout);
   const authLoading = useAuthStore((s) => s.isLoading);
   const quota = useEmailStore((s) => s.quota);
-  const isPushConnected = useEmailStore((s) => s.isPushConnected);
   const proInterface = useSettingsStore((s) => s.proInterface);
   const topBar = useSettingsStore((s) => s.topBar);
   const statusBar = useSettingsStore((s) => s.statusBar);
@@ -604,7 +603,6 @@ export default function ProHome() {
               collapsed
               foldable
               quota={quota}
-              isPushConnected={isPushConnected}
               onLogout={logout}
               onShowShortcuts={() => setShowShortcutsModal(true)}
               onManageApps={handleManageApps}

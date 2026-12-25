@@ -63,9 +63,6 @@ function SidebarAppForm({
         newErrors.url = t('url_invalid');
       }
     }
-    if (!formData.icon) {
-      newErrors.icon = t('icon_required');
-    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -167,9 +164,6 @@ function SidebarAppForm({
           value={formData.icon}
           onChange={(icon) => setFormData({ ...formData, icon })}
         />
-        {errors.icon && (
-          <p className="text-sm text-destructive mt-1">{errors.icon}</p>
-        )}
       </div>
 
       {/* Actions */}

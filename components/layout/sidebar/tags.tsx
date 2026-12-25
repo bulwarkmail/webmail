@@ -24,8 +24,6 @@ import { countsGivenBefore } from "@/lib/jmap/tag-counts";
 import { trashAndJunkIds } from "@/lib/unified-mailbox";
 import { toast } from "@/stores/toast-store";
 import { buildSettingsPath } from "@/lib/deep-links";
-import {
-} from "@/lib/notification-mutes";
 import { SidebarRow } from "@/components/layout/sidebar/sidebar-row";
 import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header";
 

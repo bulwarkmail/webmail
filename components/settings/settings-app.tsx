@@ -290,7 +290,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const isEmbedded = useIsEmbedded();
   // Mountain View's desktop chrome: its top bar in place of the left rail.
   const mvShell = useMountainViewShell(isEmbedded);
-  const { quota, isPushConnected } = useEmailStore();
+  const { quota } = useEmailStore();
   const { stalwartFeaturesEnabled, appName: configAppName } = useConfig();
   const appName = productName(configAppName);
   const { isFeatureEnabled } = usePolicyStore();
@@ -1220,7 +1220,6 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           <NavigationRail
             collapsed
             quota={quota}
-            isPushConnected={isPushConnected}
             onLogout={logout}
             onManageApps={handleManageApps}
             onInlineApp={handleInlineApp}

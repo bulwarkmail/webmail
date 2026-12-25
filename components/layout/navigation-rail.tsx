@@ -49,7 +49,6 @@ interface NavigationRailProps {
   collapsed?: boolean;
   className?: string;
   quota?: StorageQuota | null;
-  isPushConnected?: boolean;
   onLogout?: () => void;
   onShowShortcuts?: () => void;
   onManageApps?: () => void;

@@ -138,33 +138,20 @@ export function renderRailFooter({
 
       <div data-rail-line="" className="w-8 border-t" style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }} />
 
-      {onShowShortcuts && (
-        <button
-          data-rail-button=""
-          onClick={onShowShortcuts}
-          data-tour="nav-shortcuts"
-          className="flex items-center justify-center w-10 h-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          title={t("keyboard_shortcuts")}
-        >
-          <Keyboard className="w-[18px] h-[18px]" />
-        </button>
-      )}
+      <button
+        data-rail-button=""
+        onClick={onShowShortcuts ?? (() => setShowShortcutsModal(true))}
+        data-tour="nav-shortcuts"
+        className="flex items-center justify-center w-10 h-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        title={t("keyboard_shortcuts")}
+      >
+        <Keyboard className="w-[18px] h-[18px]" />
+      </button>
       {!onShowShortcuts && (
-        <>
-          <button
-            data-rail-button=""
-            onClick={() => setShowShortcutsModal(true)}
-            data-tour="nav-shortcuts"
-            className="flex items-center justify-center w-10 h-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title={t("keyboard_shortcuts")}
-          >
-            <Keyboard className="w-[18px] h-[18px]" />
-          </button>
-          <LazyKeyboardShortcutsModal
-            isOpen={showShortcutsModal}
-            onClose={() => setShowShortcutsModal(false)}
-          />
-        </>
+        <LazyKeyboardShortcutsModal
+          isOpen={showShortcutsModal}
+          onClose={() => setShowShortcutsModal(false)}
+        />
       )}
 
       {quota && quota.total > 0 ? (

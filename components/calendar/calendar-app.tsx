@@ -41,7 +41,7 @@ export function CalendarApp(props: CalendarAppProps = {}) {
   const page = useCalendarPage(props);
   const { bookingOpen, setBookingOpen, meetingPollsEnabled, bookingPagesEnabled, pollsOpen,
     setPollsOpen, pollSlot, isMobile, isEmbedded, mvShell, inlineApp, handleManageApps,
-    handleInlineApp, closeInlineApp, client, isAuthenticated, logout, quota, isPushConnected } = page.shell;
+    handleInlineApp, closeInlineApp, client, isAuthenticated, logout, quota } = page.shell;
   const { supportsCalendar, calendarEnabled, calendars } = page.data;
   const { activeLocalAccountId, printing } = page.identity;
   const { pendingWebcalAccountChoice } = page.editors;
@@ -77,7 +77,6 @@ export function CalendarApp(props: CalendarAppProps = {}) {
             <NavigationRail
               collapsed
               quota={quota}
-              isPushConnected={isPushConnected}
               onLogout={logout}
               onManageApps={handleManageApps}
               onInlineApp={handleInlineApp}

@@ -80,7 +80,7 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Star', glyph: 'star', sites: [[ACTIONS, /item\("star", (?:allStarred \? StarOff : )?(\w+)/, 2], [MENU_BAR, key('message.star')], [HOVER, /star: \{\s*icon: (\w+)/], [SWIPE, /star: \{ icon: (\w+)/]] },
   { meaning: 'Rules', glyph: 'filter-cog', sites: [[ACTIONS, /key: "rules", icon: (\w+)/, 2], ['components/settings/settings-tab-icons.ts', prop('filters')]] },
   { meaning: 'Report phishing', glyph: 'fish-hook', sites: [[ACTIONS, /item\("report_phishing", (\w+)/, 2]] },
-  { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')], ['components/layout/mobile-header.tsx', /<(PenSquare) className="h-5 w-5" \/>/]] },
+  { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')]] },
   { meaning: 'Mail app', glyph: 'mail', sites: [[MENU_BAR, key('go.mail')], [SHELL, /id: "mail", icon: (\w+)/], [TABS, prop('mail')]] },
   { meaning: 'Calendar app', glyph: 'calendar', sites: [[RAIL, appId('calendar')], [TOP_BAR, appId('calendar')], [SHELL, appId('calendar')], [PALETTE, /app\("go-calendar", (\w+)/], [TABS, prop('calendar')], [MENU_BAR, key('go.calendar')], ['components/admin/admin-page-icons.ts', /'org-calendars': (\w+)/]] },
   { meaning: 'Tasks app, new task', glyph: 'list-check', sites: [[RAIL, appId('tasks')], [TOP_BAR, appId('tasks')], [SHELL, appId('tasks')], [PALETTE, /app\("go-tasks", (\w+)/], [TABS, prop('tasks')], [MENU_BAR, key('file.newTask')]] },

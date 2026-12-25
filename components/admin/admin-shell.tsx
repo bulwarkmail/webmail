@@ -86,9 +86,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
       logout: s.logout,
     })),
   );
-  const { quota, isPushConnected } = useEmailStore(
-    useShallow((s) => ({ quota: s.quota, isPushConnected: s.isPushConnected })),
-  );
+  const quota = useEmailStore((s) => s.quota);
   const hasRestorableAccount = accounts.some((a) => !a.awaitingSignIn);
   const hasActiveAccount = !!authActiveAccountId && accounts.some((a) => a.id === authActiveAccountId);
   const hasWebmailAccount = hasRestorableAccount && (isAuthenticated || hasActiveAccount);
@@ -479,7 +477,6 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                 collapsed
                 adminActive
                 quota={hasWebmailAccount ? quota : null}
-                isPushConnected={isPushConnected}
                 onLogout={hasWebmailAccount ? webmailLogout : undefined}
                 onCompose={hasWebmailAccount ? handleRailCompose : undefined}
                 onShowShortcuts={() => setShowShortcutsModal(true)}
