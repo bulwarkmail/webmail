@@ -278,7 +278,7 @@ async function switchTo(set: AuthSet, get: AuthGet, accountId: string, generatio
 
   // The identities in the same update, so the name changes at once.
   // Without a snapshot the stores were cleared, and they load below.
-  set({ ...signedInState(targetAccount, targetClient), ...identityFields() });
+  set({ ...signedInState(accountStore.getAccountById(accountId) ?? targetAccount, targetClient), ...identityFields() });
 
   if (!restored) {
     // Fetch fresh data

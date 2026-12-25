@@ -564,6 +564,32 @@ export async function fetchSlotSession(slot?: number, account?: AccountEntry): P
 }
 
 /**
+ * After a renewal of `account` was refused because its slot has no refresh
+ * token: the answer with the password or pasted token the slot holds for it
+ * instead. Another tab may have signed it in again with one, and this tab may
+ * have written its own view of the account list over that. Null when the slot
+ * holds none; an answer that isn't ok says nothing against the sign-in.
+ */
+export async function sessionInsteadOfTokens(account: AccountEntry, refused: Response): Promise<Response | null> {
+  if (IS_LITE || refused.status !== 401 || (await signInOf(refused)).error !== 'No refresh token') return null;
+  const answer = await fetchSlotSession(account.cookieSlot, account);
+  if (!answer.ok) return answer.status === 401 ? null : answer;
+  return (await sessionMode(answer)) ? answer : null;
+}
+
+async function sessionMode(answer: Response): Promise<'basic' | 'token' | null> {
+  const session = await answer.clone().json().catch(() => null) as Partial<RememberedSession> | null;
+  if (session?.token) return 'token';
+  return session?.password ? 'basic' : null;
+}
+
+/** The account goes on with what {@link sessionInsteadOfTokens} found. */
+export async function goOnWithSession(account: AccountEntry, answer: Response): Promise<void> {
+  const authMode = await sessionMode(answer);
+  if (authMode) useAccountStore.getState().updateAccount(account.id, { authMode, providerSession: false });
+}
+
+/**
  * DELETE one of the credential endpoints. Resolves to the JSON body, or null
  * when the server could not clear it - reported, since those credentials may
  * then still resume the session. keepalive lets a request that outlives the
@@ -708,7 +734,12 @@ export type SlotCredential =
 export async function readSlotCredential(account: AccountEntry): Promise<{ credential: SlotCredential } | { credential: null; answer: Response }> {
   if (account.authMode === 'oauth') {
     const answer = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
-    if (!answer.ok) return { credential: null, answer };
+    if (!answer.ok) {
+      const instead = await sessionInsteadOfTokens(account, answer);
+      if (!instead?.ok) return { credential: null, answer: instead ?? answer };
+      await goOnWithSession(account, instead);
+      return { credential: { session: await instead.json() } };
+    }
     const { access_token, expires_in } = await answer.json();
     return { credential: { accessToken: access_token, expiresIn: expires_in } };
   }

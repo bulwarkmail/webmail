@@ -127,7 +127,7 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
-type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'> & Partial<Pick<AccountEntry, 'authMode'>>;
+type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'> & Partial<Pick<AccountEntry, 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt'>>;
 
 /**
  * The account list as stored, which every tab writes and no tab reads back
@@ -149,13 +149,18 @@ function storedAccounts(): SlotHolder[] | null {
 }
 
 /**
- * Another tab signed the account in again with a password or a pasted token.
- * Its slot has no refresh token any more, which says nothing against that
- * sign-in; this tab's entry still says otherwise.
+ * What the stored list says about an account another tab signed in again:
+ * with a password or a pasted token, or to another slot. The slot this tab
+ * knows has no refresh token any more then, which says nothing against that
+ * sign-in. Null when the list knows of none.
  */
-export function signedInWithoutRenewalElsewhere(accountId: string): boolean {
-  const authMode = storedAccounts()?.find((account) => account.id === accountId)?.authMode;
-  return authMode === 'basic' || authMode === 'token';
+export function signInElsewhere(account: AccountEntry): Partial<AccountEntry> | null {
+  const stored = storedAccounts()?.find((entry) => entry.id === account.id);
+  if (!stored?.authMode) return null;
+  const moved = stored.cookieSlot !== account.cookieSlot && !stored.awaitingSignIn && !otherSlotOwner(stored.cookieSlot, account.id);
+  if (stored.authMode === 'oauth' && !moved) return null;
+  const { authMode, cookieSlot, rememberMe = account.rememberMe, providerSession, signedInAt } = stored;
+  return { authMode, cookieSlot: moved ? cookieSlot : account.cookieSlot, rememberMe, providerSession, signedInAt };
 }
 
 /** Who has `slot` other than `targetId`, in this tab's list or in the stored one. */

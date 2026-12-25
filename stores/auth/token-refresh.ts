@@ -8,13 +8,13 @@ import { requestWindowSession } from '@/lib/popout/channel';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { forcedSignOutOf } from './login-errors';
-import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken, SLOT_OF_OTHER_ACCOUNT } from './slot-credentials';
+import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken, sessionInsteadOfTokens, goOnWithSession, SLOT_OF_OTHER_ACCOUNT } from './slot-credentials';
 import { clients } from './connected-clients';
 import { EXPIRY_DRAFT_FLUSH_MS, noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
 import { requireAccountSignIn } from './account-eviction';
 import { markSessionExpired } from './login-redirect';
 import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh, clearRefreshTimer } from './refresh-schedule';
-import { signedInWithoutRenewalElsewhere, signInGenerations } from './session-ownership';
+import { signInElsewhere, signInGenerations } from './session-ownership';
 
 /** Renewing an account's access token. */
 
@@ -206,7 +206,11 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
           // the current token is unusable (rejected by JMAP, or due for
           // scheduled renewal), so the server-side cache must be skipped.
           // Session restore passes allowCached to reuse a still-valid token.
-          const res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe, account });
+          let res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe, account });
+          // Refused, but another tab may have signed the account in again.
+          const elsewhere = account && res.status === 401 ? signInElsewhere(account) : null;
+          const session = account && !elsewhere ? await sessionInsteadOfTokens(account, res) : null;
+          if (session) res = session;
 
           // Possibly a long wait for another window's renewal. A slot closing
           // or an account gone by now says nothing about any session, and a
@@ -223,13 +227,25 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
             return null;
           }
 
+          if (account && elsewhere) {
+            useAccountStore.getState().updateAccount(account.id, elsewhere);
+            // Its tokens are in another slot now: the next renewal asks there.
+            if (elsewhere.authMode === 'oauth') scheduleRefresh(0, () => get().refreshAccessToken({ accountId: account.id }), account.id);
+            else await startPageAgain(get, account);
+            return null;
+          }
+          if (account && session?.ok) {
+            await goOnWithSession(account, session);
+            await startPageAgain(get, account);
+            return null;
+          }
+
           if (!res.ok) {
             // Only a definitive 401 ends the session. Anything else (5xx
             // while the server restarts, proxy errors) is an outage - keep
             // the session and retry shortly so "stay signed in" survives
             // maintenance windows and offline spells.
-            if (res.status === 401 && account && signedInWithoutRenewalElsewhere(account.id)) await startPageAgain(get, account);
-            else if (res.status === 401) await endRefusedSession(get, res, accountId, slot);
+            if (res.status === 401) await endRefusedSession(get, res, accountId, slot);
             else await retryFailedRenewal(get, res.status, accountId, slot);
             return null;
           }

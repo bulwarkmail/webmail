@@ -273,7 +273,8 @@ describe.each(['basic', 'token', 'oauth'] as const)('%s account retention with b
     cookies.session = false;
     cookies.refreshToken = false;
     await reload(account({ authMode }));
-    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
+    // One on tokens is also looked for as a password sign-in of another tab.
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(authMode === 'oauth' ? 2 : 1);
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     const registry = localStorage.getItem('account-registry') ?? '';
     expect(registry).not.toContain(USER);
