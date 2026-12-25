@@ -205,6 +205,13 @@ describe('api.calendar', () => {
     await expect(call(WRITE, 'calendar.updateEvent', 'e1', {})).rejects.toThrow(/patch is empty/);
   });
 
+  it('moves an event to a time in UTC and keeps its time zone', async () => {
+    await call(WRITE, 'calendar.updateEvent', 'e1', { start: '2026-05-01T07:30:00Z' });
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({
+      start: '2026-05-01T09:30:00', duration: 'PT15M', timeZone: 'Europe/Berlin',
+    }), false, undefined);
+  });
+
   // A plugin writes plain text; left labelled text/html, other clients would
   // run its lines together.
   it('labels a description written over an HTML one as plain text', async () => {

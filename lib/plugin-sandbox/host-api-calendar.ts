@@ -37,6 +37,7 @@ import { expandRecurringEvents } from '../recurrence-expansion';
 import { buildParticipantMap } from '../calendar-participants';
 import { locationsWithName } from '../calendar-event-normalization';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { formatIsoInTimeZone } from '@/lib/calendar-utils';
 import { parseAlertOffset, withOwnAlertIds } from '../calendar-alerts';
 import { plainDescriptionFields } from '../calendar-description';
 import { patchPath } from '../jmap/patch-object';
@@ -555,13 +556,20 @@ export async function doCalendarUpdateEvent(id: unknown, patch: unknown): Promis
     const wasAllDay = !!existing.showWithoutTime;
     const isAllDay = data.isAllDay === undefined ? wasAllDay : data.isAllDay;
     const keepLength = data.end === undefined && data.duration === undefined && isAllDay === wasAllDay;
-    Object.assign(updates, buildTiming(method, {
+    const inUtc = !isAllDay && typeof data.start === 'string' && data.start.endsWith('Z');
+    const timing = buildTiming(method, {
       start: data.start ?? (wasAllDay ? existing.start.slice(0, 10) : existing.start.slice(0, 19)),
       end: data.end,
       duration: keepLength ? existing.duration : data.duration,
-      timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay ? undefined : existing.timeZone ?? undefined),
+      timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay || inUtc ? undefined : existing.timeZone ?? undefined),
       isAllDay,
-    }));
+    });
+    // An event moved to a time in UTC stays in its own time zone.
+    if (inUtc && data.timeZone === undefined && existing.timeZone) {
+      const timeZone = readTimeZone(existing.timeZone, method);
+      Object.assign(timing, { start: formatIsoInTimeZone(new Date(`${timing.start}Z`), timeZone), timeZone });
+    }
+    Object.assign(updates, timing);
   }
 
   await useCalendarStore.getState().updateEvent(client, eventId, updates, false);
