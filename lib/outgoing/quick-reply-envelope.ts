@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Identity } from '@/lib/jmap/types';
+import type { RescuedDraft } from '@/lib/popout/channel';
 import { computeReplyThreadingHeaders } from '@/lib/email-threading';
 import { deliveryAddresses, findComposeIdentityId, findDraftIdentityId, findReplyIdentityId } from '@/lib/reply-identity';
 import { buildReplyRecipients, isSelfSent } from '@/lib/reply-recipients';
@@ -75,16 +76,7 @@ export function quickReplyRecipients(
     .map((r) => ({ name: r.name || undefined, email: r.email }));
 }
 
-/**
- * Saves the text of a quick reply as a draft reply: before an automatic
- * sign-out (lib/compose-flush-registry.ts), or when its send failed after the
- * reader moved on (lib/outgoing/unsent-quick-reply.ts). Plain text, threaded
- * like the reply would be (In-Reply-To, References), to the recipients and
- * from the identity the reply would have had; the signature is added when it
- * is sent. Resolves to the draft's id.
- */
-export async function saveQuickReplyDraft(input: {
-  client: IJMAPClient;
+interface QuickReplyDraftInput {
   email: Email;
   identities: Identity[];
   body: string;
@@ -93,23 +85,65 @@ export async function saveQuickReplyDraft(input: {
   pluginIdentityId?: string | null;
   /** Self-sent addresses scoped to the mailbox holding `email` (#2194). */
   selfSentEmails?: string[];
-}): Promise<string> {
-  const { client, email, identities, body, replyPrefix } = input;
+}
+
+/** The draft reply saveQuickReplyDraft saves. */
+function quickReplyDraft(input: QuickReplyDraftInput) {
+  const { email, identities, body, replyPrefix } = input;
   const { recipients, sendingIdentity } = quickReplyEnvelope(email, identities, input.pluginIdentityId, input.selfSentEmails);
   const threading = computeReplyThreadingHeaders({ messageId: email.messageId, references: email.references });
-  return client.createDraft(
-    recipients,
-    buildReplySubject(email.subject || '', replyPrefix),
+  return {
+    to: recipients,
+    subject: buildReplySubject(email.subject || '', replyPrefix),
     body,
+    identityId: sendingIdentity?.id,
+    fromEmail: sendingIdentity?.email,
+    fromName: sendingIdentity?.name || undefined,
+    inReplyTo: threading?.inReplyTo,
+    references: threading?.references,
+  };
+}
+
+/**
+ * Saves the text of a quick reply as a draft reply: before an automatic
+ * sign-out (lib/compose-flush-registry.ts), when its message is left, or when
+ * its send failed after the reader moved on (lib/outgoing/unsent-quick-reply.ts).
+ * Plain text, threaded like the reply would be (In-Reply-To, References), to
+ * the recipients and from the identity the reply would have had; the signature
+ * is added when it is sent. Resolves to the draft's id.
+ */
+export async function saveQuickReplyDraft({ client, ...input }: QuickReplyDraftInput & { client: IJMAPClient }): Promise<string> {
+  const draft = quickReplyDraft(input);
+  return client.createDraft(
+    draft.to,
+    draft.subject,
+    draft.body,
     undefined,
     undefined,
-    sendingIdentity?.id,
-    sendingIdentity?.email,
+    draft.identityId,
+    draft.fromEmail,
     undefined,
     undefined,
-    sendingIdentity?.name || undefined,
+    draft.fromName,
     undefined,
-    threading?.inReplyTo,
-    threading?.references,
+    draft.inReplyTo,
+    draft.references,
   );
+}
+
+/** The same draft for the main window to save through `login`, as a message window closes (watchMainWindow). */
+export function rescuedQuickReply({ login, ...input }: QuickReplyDraftInput & { login: string }): RescuedDraft {
+  const draft = quickReplyDraft(input);
+  return {
+    ...draft,
+    localAccountId: login,
+    cc: [],
+    bcc: [],
+    attachments: [],
+    state: {
+      to: draft.to.join(', '), cc: '', bcc: '', subject: draft.subject, body: draft.body, showCc: false, showBcc: false,
+      selectedIdentityId: draft.identityId ?? null, subAddressTag: '', mode: 'compose', draftId: null, plainTextMode: true,
+      composerLogin: login, inReplyTo: draft.inReplyTo, references: draft.references, unsaved: true,
+    },
+  };
 }

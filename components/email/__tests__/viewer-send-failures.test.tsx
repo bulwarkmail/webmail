@@ -595,16 +595,18 @@ describe('a quick reply whose send fails', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('failed, then sent again and gone out, then a new text typed and left: nothing is saved', async () => {
+  it('failed, then sent again and gone out, then a new text typed and left: only that one is saved, and not as a failed reply', async () => {
     const { failNow, leaveTo, onQuickReply } = await setUp();
     await failNow();
     onQuickReply.mockImplementationOnce(() => Promise.resolve());
     fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(box().value).toBe(''));
-    // Typed but never sent: no reply that failed, so leaving keeps nothing.
     fireEvent.change(box(), { target: { value: 'Just a thought' } });
+    toastError.mockClear();
     await leaveTo(makeEmail({ id: 'e2' }));
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith('Just a thought', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('failed while still open, then the reader closes: the reply is saved as a draft', async () => {
@@ -688,6 +690,78 @@ describe('a quick reply whose send fails', () => {
     fireEvent.change(box(), { target: { value: 'typed under own' } });
     rerender(<EmailViewer email={makeEmail({ sourceClientAccountId: 'login-a', sourceAccountId: 'shared-acc' })} {...props} />);
     expect(box().value).toBe('');
+  });
+});
+
+describe('a quick reply typed and left without sending it', () => {
+  const box = () => screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement;
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  const save = vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>();
+  const handOver = vi.fn<(body: string) => boolean>();
+  beforeEach(() => {
+    resetComposeFlushRegistry();
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => ({ getAccountId: () => 'acc-a' }) } as never);
+    save.mockReset().mockResolvedValue('draft-1');
+    handOver.mockReset().mockReturnValue(true);
+  });
+  afterEach(() => {
+    useAuthStore.setState({ isAuthenticated: false, activeAccountId: null, getClientForAccount: () => undefined } as never);
+  });
+  const typed = (onQuickReply = vi.fn<() => Promise<void>>()) => {
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox', onQuickReply, onSaveQuickReplyDraft: save, onHandOverQuickReply: handOver };
+    const view = render(<EmailViewer email={makeEmail()} {...props} />);
+    fireEvent.change(box(), { target: { value: 'Half a thought' } });
+    return { ...view, show: (email: Email) => view.rerender(<EmailViewer email={email} {...props} />) };
+  };
+  const closeWindow = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('is saved once as a draft reply to its own message, through its login', async () => {
+    const { show, unmount } = typed();
+    show(makeEmail({ id: 'e2' }));
+    await settle();
+    expect(box().value).toBe('');
+    unmount();
+    await settle();
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith('Half a thought', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+  });
+
+  it('is saved when the reader closes', async () => {
+    typed().unmount();
+    await settle();
+    expect(save).toHaveBeenCalledWith('Half a thought', expect.objectContaining({ login: 'login-a' }));
+  });
+
+  it('is not saved while it is on its way as a reply', async () => {
+    const { unmount } = typed(vi.fn(() => new Promise<void>(() => {})));
+    fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
+    unmount();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('is not saved again after a sign-out in another window had it saved', async () => {
+    const { unmount } = typed();
+    await act(async () => { await flushComposers(1000); });
+    unmount();
+    await settle();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('goes to another window as this one closes, and the browser asks when there is none', () => {
+    typed();
+    handOver.mockReturnValue(false);
+    expect(closeWindow()).toBe(true);
+    handOver.mockReturnValue(true);
+    expect(closeWindow()).toBe(false);
+    expect(handOver).toHaveBeenLastCalledWith('Half a thought', undefined);
+    // Handed over: not a second time.
+    closeWindow();
+    expect(handOver).toHaveBeenCalledTimes(2);
   });
 });
 
