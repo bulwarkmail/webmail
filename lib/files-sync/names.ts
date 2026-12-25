@@ -82,6 +82,13 @@ export function numberedName(name: string, n: number): string {
   return `${name} (${n})`;
 }
 
+/** `name`, or the first of "name (1)", "name (2)" and so on that isn't taken. */
+export function uniqueName(name: string, isTaken: (name: string) => boolean): string {
+  let candidate = name;
+  for (let n = 1; isTaken(candidate); n += 1) candidate = numberedName(name, n);
+  return candidate;
+}
+
 /**
  * A free local name for `wanted` in a folder whose other names are `taken` (as nameKey gives
  * them): the disk's form of it, numbered when that's already there.

@@ -20,6 +20,7 @@ import {
   TRASH_FOLDER_NAME, TRASH_LOCATION, TRASH_PATH, findTrashFolder, isTrashLocation, trashBatchName,
   trashSubtreeIds, trashedItems,
 } from '@/lib/files-trash';
+import { depthOf, isUnderPath, parentPath as folderPartOf, uniqueName } from '@/lib/files-sync/names';
 import { buildZip, planZip, saveBlob, type ZipProgress } from '@/lib/files-zip';
 import { saveFilesToFolder, type FolderHandle, type FolderSaveResult } from '@/lib/attachments/save-to-folder';
 import { downloadAllowed } from '@/lib/download-guard';
@@ -617,16 +618,6 @@ function relativePathOf(file: File): string {
   return (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
 }
 
-/** The folder part of a relative path; '' for the top. */
-function dirOf(relativePath: string): string {
-  const slash = relativePath.lastIndexOf('/');
-  return slash >= 0 ? relativePath.slice(0, slash) : '';
-}
-
-function levelsOf(path: string): number {
-  return path ? path.split('/').length : 0;
-}
-
 /** What of a folder upload lands right in the target folder: a dropped file, or the top folder of its path. */
 function topOf(file: File): UploadConflict {
   const relativePath = relativePathOf(file);
@@ -643,7 +634,7 @@ function folderPathsOf(files: File[]): string[] {
       dirs.add(parts.slice(0, i).join('/'));
     }
   }
-  return [...dirs].sort((a, b) => levelsOf(a) - levelsOf(b));
+  return [...dirs].sort((a, b) => depthOf(a) - depthOf(b));
 }
 
 /**
@@ -712,7 +703,7 @@ class UploadFolders {
         this.errors.set(dir, this.errors.get(parentPath));
         continue;
       }
-      if (this.tooDeep(levelsOf(dir))) {
+      if (this.tooDeep(depthOf(dir))) {
         this.errors.set(dir, folderDepthError());
         continue;
       }
@@ -738,7 +729,7 @@ class UploadFolders {
   folderOf(dirPath: string): { id: string | null } | { error: unknown } {
     const id = this.ids.get(dirPath);
     if (id === undefined) return { error: this.errors.get(dirPath) };
-    if (this.tooDeep(levelsOf(dirPath) + 1)) return { error: folderDepthError() };
+    if (this.tooDeep(depthOf(dirPath) + 1)) return { error: folderDepthError() };
     return { id };
   }
 
@@ -750,23 +741,13 @@ class UploadFolders {
   }
 }
 
-function getUniqueName(name: string, existingNames: Set<string>): string {
-  if (!existingNames.has(name)) return name;
-  const dotIndex = name.lastIndexOf('.');
-  const base = dotIndex > 0 ? name.substring(0, dotIndex) : name;
-  const ext = dotIndex > 0 ? name.substring(dotIndex) : '';
-  let counter = 1;
-  while (existingNames.has(`${base} (${counter})${ext}`)) counter++;
-  return `${base} (${counter})${ext}`;
-}
-
 // The files on a shared-files page come from any of the owner's folders, so
 // two may have the same name, while the Files view tells rows apart by name.
 // Later ones are numbered the way uploads are; serverName keeps the real name.
 function withUniqueNames(resources: FileResource[]): FileResource[] {
   const used = new Set<string>();
   return resources.map(r => {
-    const name = getUniqueName(r.name, used);
+    const name = uniqueName(r.name, (taken) => used.has(taken));
     used.add(name);
     return name === r.name ? r : { ...r, name };
   });
@@ -781,10 +762,6 @@ function folderPath(folders: FileResource[], id: string): string | null {
     if (names.length > 256) return null;
   }
   return names.length > 0 ? '/' + names.join('/') : null;
-}
-
-function isUnder(path: string, base: string): boolean {
-  return path === base || path.startsWith(base + '/');
 }
 
 /** The path a folder of the own drive had and the one it has now. */
@@ -926,7 +903,7 @@ function updateFavorites(login: string | null, change: (favorites: string[]) => 
 function followPaths(login: string | null, changes: PathChange[]): void {
   if (changes.length === 0) return;
   updateFavorites(login, (list) => [...new Set(changes.reduce(
-    (paths, { from, to }) => paths.map(f => (isUnder(f, from) ? to + f.slice(from.length) : f)), list,
+    (paths, { from, to }) => paths.map(f => (isUnderPath(f, from) ? to + f.slice(from.length) : f)), list,
   ))]);
 }
 
@@ -1069,7 +1046,7 @@ async function leaveRemovedNode(
   extra: Partial<FileState> = {},
 ): Promise<void> {
   const { currentAccountId: login, pathStack, navigate, refresh } = before;
-  if (path) updateFavorites(login, (list) => list.filter(f => !isUnder(f, path)));
+  if (path) updateFavorites(login, (list) => list.filter(f => !isUnderPath(f, path)));
   // Recent files only know their own id; drop the one removed, the rest are
   // pruned by the next listing.
   updateRecentFiles(login, (list) => list.filter(r => r.id !== id));
@@ -1386,13 +1363,13 @@ export const useFileStore = create<FileState>((set, get) => ({
       const file = kept[i];
       // New content for the node that is there: same id, same shares.
       const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
-      const uniqueName = replaceId ? file.name : getUniqueName(file.name, existingNames);
-      existingNames.add(uniqueName);
+      const freeName = replaceId ? file.name : uniqueName(file.name, (taken) => existingNames.has(taken));
+      existingNames.add(freeName);
       try {
         const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
           progress.signal, progress.show);
         if (progress.signal.aborted) break;
-        await fileUploadedBlob(client, file, uniqueName, upload, currentParentId, replaceId, currentPath);
+        await fileUploadedBlob(client, file, freeName, upload, currentParentId, replaceId, currentPath);
         report.uploaded++;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') break;
@@ -1423,7 +1400,7 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     // Ask plugins about every file before anything is created, so a folder
     // that only held refused files is not created either.
-    const files = await uploadsPluginsAllow(allFiles, (file) => joinPath(currentPath, dirOf(relativePathOf(file))));
+    const files = await uploadsPluginsAllow(allFiles, (file) => joinPath(currentPath, folderPartOf(relativePathOf(file))));
     if (files.length === 0) return report;
 
     // A name that is taken right in the target folder asks first (pim-10).
@@ -1449,7 +1426,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       if (progress.signal.aborted) break;
       const file = kept[i];
       const relativePath = relativePathOf(file);
-      const dirPath = dirOf(relativePath);
+      const dirPath = folderPartOf(relativePath);
       const folder = folders.folderOf(dirPath);
       if ('error' in folder) {
         report.failed.push({ name: relativePath, error: folder.error });
@@ -1969,7 +1946,7 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     // Like a delete: recent files and stars of what went drop off.
     const gonePaths = trashed.filter(r => r.isDirectory).map(r => joinPath(currentPath, r.name));
-    updateFavorites(login, (list) => list.filter(f => !gonePaths.some(path => isUnder(f, path))));
+    updateFavorites(login, (list) => list.filter(f => !gonePaths.some(path => isUnderPath(f, path))));
     updateRecentFiles(login, (list) => list.filter(r => !moved.has(r.id)));
     set({
       ...(here() ? { selectedResources: new Set<string>() } : {}),
@@ -2046,7 +2023,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       // A folder that is gone (or itself in the trash) gives the item back to the root.
       const target = from !== null && folderIds.has(from) ? from : null;
       const used = namesIn(target);
-      const name = getUniqueName(item.serverName, used);
+      const name = uniqueName(item.serverName, (taken) => used.has(taken));
       used.add(name);
       updates[item.id] = name === item.serverName ? { parentId: target } : { parentId: target, name };
       targets.set(item.id, target);
