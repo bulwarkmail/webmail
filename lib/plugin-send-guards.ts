@@ -20,7 +20,10 @@
  * send paths need no import of it (lib/outgoing/plugin-send-check.ts).
  */
 
+import { normalHash } from './plugin-sandbox/bundle-integrity';
+import { bundleOf, readBundleRecord, type PluginKey } from './plugin-sandbox/bundle-record';
 import type { InstalledPlugin } from './plugin-types';
+import { isString, writeStoredJson } from './stored-record';
 
 export interface SendGuardSource {
   snapshot(): {
@@ -84,15 +87,9 @@ export function getSendGuardSource(): SendGuardSource | null {
 
 const HOOKS_KEY_PREFIX = 'plugin-declared-hooks:';
 
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
-
 /** Called by the loader once a plugin has started: the hooks it registered. */
 export function rememberDeclaredHooks(plugin: Pick<InstalledPlugin, 'id' | 'version'>, hash: string, hooks: readonly string[]): void {
-  try {
-    localStorage.setItem(HOOKS_KEY_PREFIX + plugin.id, JSON.stringify({ hash: normalHash(hash), version: plugin.version, hooks }));
-  } catch {
-    // Storage blocked or full: the permission decides until next time.
-  }
+  writeStoredJson(HOOKS_KEY_PREFIX + plugin.id, { hash: normalHash(hash), version: plugin.version, hooks });
 }
 
 export function forgetDeclaredHooks(pluginId: string): void {
@@ -100,17 +97,9 @@ export function forgetDeclaredHooks(pluginId: string): void {
 }
 
 /** The hooks the plugin registered at its last start with this bundle, or null when unknown. */
-export function rememberedHooks(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>): string[] | null {
-  try {
-    const raw = localStorage.getItem(HOOKS_KEY_PREFIX + plugin.id);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; hooks?: unknown };
-    const same = plugin.bundleHash ? rec.hash === normalHash(plugin.bundleHash) : rec.version === plugin.version;
-    if (!same || !Array.isArray(rec.hooks)) return null;
-    return rec.hooks.filter((h): h is string => typeof h === 'string');
-  } catch {
-    return null;
-  }
+export function rememberedHooks(plugin: PluginKey): string[] | null {
+  return readBundleRecord(() => localStorage.getItem(HOOKS_KEY_PREFIX + plugin.id), bundleOf(plugin), (record) =>
+    Array.isArray(record.hooks) ? record.hooks.filter(isString) : null);
 }
 
 /** Whether a plugin checks mail before it is sent. */

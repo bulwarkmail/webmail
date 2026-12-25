@@ -11,6 +11,8 @@
 // an app-page slot). Only numbers the host measured itself are stored, clamped
 // to the slot's limit. Removed with the plugin (forgetSlotHeights).
 
+import { writeStoredJson } from '@/lib/stored-record';
+import { readBundleRecord } from './bundle-record';
 import { clampSlotHeight, clampSlotWidth } from './slot-layout';
 import { forgetSlotUse, noteSlotUsed } from './slot-use';
 
@@ -36,17 +38,8 @@ function keyOf(slot: string, kind: string): string {
   return `${slot}|${kind.slice(0, MAX_KIND_LENGTH)}`;
 }
 
-function read(pluginId: string, hash: string): HeightRecord | null {
-  try {
-    const raw = localStorage.getItem(PREFIX + pluginId);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as Partial<HeightRecord>;
-    if (rec.hash !== hash || !rec.sizes || typeof rec.sizes !== 'object') return null;
-    return { hash, sizes: rec.sizes };
-  } catch {
-    return null;
-  }
-}
+const read = (pluginId: string, hash: string) => readBundleRecord<HeightRecord>(() => localStorage.getItem(PREFIX + pluginId), { hash }, ({ sizes }) =>
+  sizes && typeof sizes === 'object' ? { hash, sizes: sizes as HeightRecord['sizes'] } : null);
 
 /** The size this slot had the last time, for the same bundle, or null. */
 export function rememberedSlotSize(pluginId: string, hash: string | undefined, slot: string, kind: string): RememberedSize | null {
@@ -74,11 +67,7 @@ export function rememberSlotSize(pluginId: string, hash: string | undefined, slo
   rec.sizes[key] = width === null ? [height] : [height, width];
   const keys = Object.keys(rec.sizes);
   for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SLOT_HEIGHT_ENTRIES))) delete rec.sizes[old];
-  try {
-    localStorage.setItem(PREFIX + pluginId, JSON.stringify(rec));
-  } catch {
-    // Storage blocked or full: the frame just starts without a reserved height.
-  }
+  writeStoredJson(PREFIX + pluginId, rec);
 }
 
 /** Forget a plugin's sizes (it was removed). */

@@ -15,7 +15,7 @@ import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { createListeners } from '../listeners';
-import { normalHash } from './bundle-integrity';
+import { bundleOf, readBundleRecord, type PluginKey } from './bundle-record';
 import { PLUGIN_KEYWORD_RE } from './actions';
 
 export interface KeywordBadge {
@@ -77,11 +77,6 @@ export function allKeywordBadges(): readonly RegisteredKeywordBadge[] {
   return snapshot;
 }
 
-type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-const bundleOf = (plugin: PluginKey): { hash: string } | { version: string } => {
-  const hash = normalHash(plugin.bundleHash);
-  return hash ? { hash } : { version: plugin.version };
-};
 /** Plugins whose badges come from the last page load. */
 const rememberedOnly = new Set<string>();
 const graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -109,16 +104,8 @@ export function setKeywordBadges(plugin: PluginKey, badges: KeywordBadge[]): voi
 
 /** The badges this bundle of the plugin declared last time, checked again. */
 export function rememberedKeywordBadgesOf(plugin: PluginKey): KeywordBadge[] {
-  try {
-    const raw = readAccountRecord(plugin.id, 'keyword-badges', KEYWORD_BADGES_PREFIX + plugin.id);
-    if (!raw) return [];
-    const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; badges?: unknown };
-    const want = bundleOf(plugin);
-    const same = 'hash' in want ? rec.hash === want.hash : rec.version === want.version;
-    return same ? checkKeywordBadges(rec.badges) : [];
-  } catch {
-    return [];
-  }
+  const read = () => readAccountRecord(plugin.id, 'keyword-badges', KEYWORD_BADGES_PREFIX + plugin.id);
+  return readBundleRecord(read, bundleOf(plugin), (record) => checkKeywordBadges(record.badges)) ?? [];
 }
 
 /** Draws the remembered badges of the plugins that are on, before any of them starts. */

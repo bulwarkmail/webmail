@@ -18,7 +18,7 @@ import { SIDEBAR_ROWS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
 import { createListeners } from '../listeners';
 import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
-import { normalHash } from './bundle-integrity';
+import { bundleOf, readBundleRecord, type PluginKey } from './bundle-record';
 
 export interface SidebarSectionRow {
   id: string;
@@ -170,28 +170,14 @@ export function sidebarSections(): readonly DrawnSidebarSection[] {
   return snapshot;
 }
 
-type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {
-  const hash = normalHash(plugin.bundleHash);
-  return hash ? { hash } : { version: plugin.version };
-}
-
 function remember(plugin: PluginKey, section: PluginSidebarSection | null): void {
   writeAccountRecord(plugin.id, 'sidebar-rows', section ? JSON.stringify({ ...bundleOf(plugin), section }) : null);
 }
 
 /** The section this bundle of the plugin gave last time, checked again, or null. */
 export function rememberedSidebarSectionOf(plugin: PluginKey): PluginSidebarSection | null {
-  try {
-    const raw = readAccountRecord(plugin.id, 'sidebar-rows', SIDEBAR_ROWS_PREFIX + plugin.id);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; section?: unknown };
-    const want = bundleOf(plugin);
-    const same = 'hash' in want ? rec.hash === want.hash : rec.version === want.version;
-    return same ? checkSidebarSection(rec.section) : null;
-  } catch {
-    return null;
-  }
+  const read = () => readAccountRecord(plugin.id, 'sidebar-rows', SIDEBAR_ROWS_PREFIX + plugin.id);
+  return readBundleRecord(read, bundleOf(plugin), (record) => checkSidebarSection(record.section));
 }
 
 /** `api.ui.setSidebarSection(section | null)`. */

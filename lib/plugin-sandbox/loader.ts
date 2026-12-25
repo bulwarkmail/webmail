@@ -19,6 +19,7 @@ import { frontMailView } from '@/stores/email/front-view';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
+import { readBundleRecord } from './bundle-record';
 import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
 import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo } from './host-bridge';
 import { resolvePluginTier } from './tier';
@@ -54,6 +55,7 @@ import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_S
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 import { thrownText } from '../error-message';
+import { writeStoredJson } from '@/lib/stored-record';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
 import { markPluginStart } from './perf-marks';
 import { displayName } from './plugin-display';
@@ -170,26 +172,14 @@ async function getBundleCode(plugin: InstalledPlugin): Promise<{ code: string; h
 // the background one. The real list replaces them when init is done. The
 // record only says where to draw: the same permission filter applies and
 // the frames run the same verified code. A changed bundle has another hash.
-function readSlotOffers(pluginId: string, hash: string): InitDoneInfo['slots'] | null {
-  try {
-    const raw = localStorage.getItem(SLOT_OFFERS_PREFIX + pluginId);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; slots?: unknown };
-    if (rec.hash !== hash || !Array.isArray(rec.slots)) return null;
-    return rec.slots.filter((o): o is InitDoneInfo['slots'][number] =>
-      !!o && typeof o === 'object' && typeof (o as { name?: unknown }).name === 'string');
-  } catch {
-    return null;
-  }
-}
+const readSlotOffers = (pluginId: string, hash: string) =>
+  readBundleRecord(() => localStorage.getItem(SLOT_OFFERS_PREFIX + pluginId), { hash }, ({ slots }) =>
+    Array.isArray(slots)
+      ? slots.filter((o): o is InitDoneInfo['slots'][number] => !!o && typeof o === 'object' && typeof (o as { name?: unknown }).name === 'string')
+      : null);
 
-function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['slots']): void {
-  try {
-    localStorage.setItem(SLOT_OFFERS_PREFIX + pluginId, JSON.stringify({ hash, slots }));
-  } catch {
-    // Storage blocked or full: the next start just waits for init again.
-  }
-}
+const writeSlotOffers = (pluginId: string, hash: string, slots: InitDoneInfo['slots']) =>
+  writeStoredJson(SLOT_OFFERS_PREFIX + pluginId, { hash, slots });
 
 /** Forget a plugin's remembered slots and their heights (it was removed). */
 export function forgetSlotOffers(pluginId: string): void {

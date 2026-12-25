@@ -17,8 +17,9 @@
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 import { allPages, checkPages, dropRememberedPages, isRememberedOnly, showRememberedPages, type PluginPage } from './pages';
+import { isString, readStoredList } from '@/lib/stored-record';
 import { displayName } from './plugin-display';
-import { normalHash } from './bundle-integrity';
+import { bundleOf, readBundleRecord, type PluginKey } from './bundle-record';
 
 const PAGES_KEY_PREFIX = 'plugin-pages:';
 /** The plugins in the order the rail listed them last (they come in as they start). */
@@ -30,14 +31,6 @@ const ORDER_KEY = 'plugin-pages-order';
  * activate(); some first ask their own service.
  */
 export const REMEMBERED_PAGES_GRACE_MS = 15_000;
-
-type PluginKey = Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>;
-
-/** Which bundle a record is for: its hash, or its version for an older record without one. */
-function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {
-  const hash = normalHash(plugin.bundleHash);
-  return hash ? { hash } : { version: plugin.version };
-}
 
 /** Called for every `ui.setPages` the host accepted. */
 export function rememberPages(plugin: PluginKey, pages: readonly PluginPage[]): void {
@@ -57,18 +50,10 @@ export function rememberPages(plugin: PluginKey, pages: readonly PluginPage[]): 
 
 /** The pages this bundle of the plugin declared last time, or null. */
 export function rememberedPagesOf(plugin: PluginKey): PluginPage[] | null {
-  try {
-    const raw = localStorage.getItem(PAGES_KEY_PREFIX + plugin.id);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; pages?: unknown };
-    const want = bundleOf(plugin);
-    const same = 'hash' in want ? rec.hash === want.hash : rec.version === want.version;
-    if (!same) return null;
-    const pages = checkPages(rec.pages);
+  return readBundleRecord(() => localStorage.getItem(PAGES_KEY_PREFIX + plugin.id), bundleOf(plugin), (record) => {
+    const pages = checkPages(record.pages);
     return pages.length > 0 ? pages : null;
-  } catch {
-    return null;
-  }
+  });
 }
 
 export function forgetRememberedPages(pluginId: string): void {
@@ -84,14 +69,7 @@ export function forgetRememberedPages(pluginId: string): void {
   } catch { /* ignore */ }
 }
 
-function rememberedOrder(): string[] {
-  try {
-    const order: unknown = JSON.parse(localStorage.getItem(ORDER_KEY) ?? '[]');
-    return Array.isArray(order) ? order.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+const rememberedOrder = () => readStoredList(ORDER_KEY, isString);
 
 /**
  * Draws the remembered pages of the plugins that are on, before any of them
