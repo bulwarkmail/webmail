@@ -75,6 +75,13 @@ const HELD_HOOK_DEADLINE_MS = 10 * 60_000;
 
 class HookTimeoutError extends Error {}
 
+/** The sandbox stopped waiting for a handler's answer; the handler may still be running. */
+export class HookNoAnswerError extends Error {
+  constructor(hookName: string) {
+    super(`hook ${hookName} got no answer`);
+  }
+}
+
 /** Tells the hook timer when a plugin is waiting on the user. */
 export interface HookDialogGate {
   /** True while the plugin has a dialog open or queued. */
@@ -165,6 +172,34 @@ const runningTakeOvers = new Map<string, number>();
 
 export function pluginRunsTakeOver(pluginId: string): boolean {
   return (runningTakeOvers.get(pluginId) ?? 0) > 0;
+}
+
+/**
+ * The first argument of each `takeOver` a plugin ran out of time on, while
+ * its handler may still run: what that one sends later belongs to nothing
+ * the user is waiting for any more.
+ */
+const givenUpTakeOvers = new Map<string, Set<{ request: unknown }>>();
+
+/** Whether `pluginId` was given up on with a request that `matches`; the match is forgotten. */
+export function takeGivenUpTakeOver(pluginId: string, matches: (request: unknown) => boolean): boolean {
+  const entries = givenUpTakeOvers.get(pluginId);
+  const found = [...entries ?? []].find(({ request }) => matches(request));
+  return !!found && !!entries?.delete(found);
+}
+
+/** The plugin's frame is gone: nothing of it runs any more. */
+export function forgetGivenUpTakeOvers(pluginId: string): void {
+  givenUpTakeOvers.delete(pluginId);
+}
+
+function noteGivenUp(pluginId: string, request: unknown, running: unknown): void {
+  const entries = givenUpTakeOvers.get(pluginId) ?? new Set();
+  givenUpTakeOvers.set(pluginId, entries);
+  const entry = { request };
+  entries.add(entry);
+  const done = () => { entries.delete(entry); };
+  void Promise.resolve(running).then(done, (err: unknown) => { if (!(err instanceof HookNoAnswerError)) done(); });
 }
 
 /** A handler returns `{ abort: true }` to stop a `takeOver` operation. */
@@ -404,10 +439,13 @@ export class HookBus<T extends (...args: any[]) => any> {
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) return 'failed';
       let result: unknown;
+      let running: unknown;
       runningTakeOvers.set(pluginId, (runningTakeOvers.get(pluginId) ?? 0) + 1);
       try {
-        result = await withTimeout(pluginId, handler(...args), Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
+        running = handler(...args);
+        result = await withTimeout(pluginId, running, Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
       } catch (err) {
+        if (err instanceof HookTimeoutError) noteGivenUp(pluginId, args[0], running);
         // Not a strike: turning the plugin off would let the next message go without it.
         console.error(`[plugin:${pluginId}] Hook error:`, err);
         return 'failed';

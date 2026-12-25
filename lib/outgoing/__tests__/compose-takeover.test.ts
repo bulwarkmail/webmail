@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HookNoAnswerError } from '@/lib/plugin-hook-bus';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
-import { beginComposeTakeover, composeTakeoverOptions, endComposeTakeover, openComposeTakeover, resetComposeTakeovers } from '../compose-takeover';
+import { beginComposeTakeover, composeTakeoverOptions, endComposeTakeover, openComposeTakeover, refuseGivenUpSend, resetComposeTakeovers } from '../compose-takeover';
 
 // The header options the composer registers with a takeover, as a raw send
 // from the plugin that runs it reads them back.
@@ -79,5 +80,50 @@ describe('the options of a composer send', () => {
     expect(await third).toBeTruthy();
     expect(opened).toEqual(['second', 'third']);
     expect(await read()).toEqual({});
+  });
+});
+
+describe('a raw send that comes after the composer gave up on the plugin', () => {
+  /** A takeover for i1 that runs out of time; `settle` ends the plugin's handler afterwards. */
+  async function givenUp() {
+    let settle!: { resolve: (value: unknown) => void; reject: (error: Error) => void };
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      emailHooks.onComposeSend.register('smime', () => new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+      const token = beginComposeTakeover('i1', { requireTls: true });
+      const taken = emailHooks.onComposeSend.takeOver({ identityId: 'acct-2::i1' } as never);
+      await vi.advanceTimersByTimeAsync(10 * 60_000 + 100);
+      expect(await taken).toBe('failed');
+      endComposeTakeover(token);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      clearAllHooks();
+    }
+    return settle;
+  }
+  const late = (pluginId = 'smime', identityId = 'i1') => () => refuseGivenUpSend(pluginId, identityId);
+
+  it('is refused once, also after the wait for an answer ended, and the next one goes', async () => {
+    const handler = await givenUp();
+    handler.reject(new HookNoAnswerError('onComposeSend'));
+    await Promise.resolve();
+    expect(late('other')).not.toThrow();
+    expect(late('smime', 'i2')).not.toThrow();
+    expect(late()).toThrow('Not sent');
+    expect(late()).not.toThrow();
+  });
+
+  it('is refused while another send from the address is open, instead of taking its options', async () => {
+    await givenUp();
+    beginComposeTakeover('i1', OPTIONS);
+    expect(await during('smime', () => { try { refuseGivenUpSend('smime', 'i1'); return 'sent'; } catch { return 'refused'; } })).toBe('refused');
+  });
+
+  it('is no longer expected once the plugin is done with the message', async () => {
+    const handler = await givenUp();
+    handler.resolve({ abort: true });
+    await vi.waitFor(() => expect(late()).not.toThrow());
   });
 });

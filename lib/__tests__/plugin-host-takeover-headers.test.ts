@@ -69,6 +69,27 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
     expect(() => endComposeTakeover(token)).toThrow(expect.objectContaining({ name: 'SendUnconfirmedError', keepsCopy }));
   });
 
+  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('refuses the %s of a takeover the composer gave up on', async method => {
+    const send = () => dispatchApiCall(SMIME, method, [bytes(), 'id-a', {}], { privileged: true });
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      emailHooks.onComposeSend.register('smime', () => new Promise(() => {}));
+      const token = beginComposeTakeover('id-a', { requireTls: true });
+      const taken = emailHooks.onComposeSend.takeOver({ identityId: 'id-a' } as never);
+      await vi.advanceTimersByTimeAsync(10 * 60_000 + 100);
+      expect(await taken).toBe('failed');
+      endComposeTakeover(token);
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect(send()).rejects.toThrow('Not sent');
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(submitRawEmail).not.toHaveBeenCalled();
+    // Not for good: the next one goes.
+    await expect(send()).resolves.toBeDefined();
+  });
+
   // A plugin that catches the unconfirmed error and sends again would deliver
   // the message twice.
   it.each(['jmap.sendRaw', 'jmap.submitRaw'])('sends nothing more in a takeover whose %s is unconfirmed', async method => {

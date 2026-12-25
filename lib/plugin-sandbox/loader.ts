@@ -13,7 +13,7 @@ import {
   messageListTabHooks,
   removeAllPluginHooks,
 } from '../plugin-hooks';
-import { pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
+import { forgetGivenUpTakeOvers, pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { frontMailView } from '@/stores/email/front-view';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
@@ -694,6 +694,7 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   try { entry.background.destroy(); } catch { /* ignore */ }
   cancelForPlugin(pluginId);
   pluginErrorTracker.reset(pluginId);
+  forgetGivenUpTakeOvers(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
 }

@@ -15,6 +15,7 @@ import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type Regio
 import { privilegedFramePlace } from './frame-origin';
 import { FRAME_ESCAPE_EVENT } from './frame-escape';
 import { generateUUID } from '../uuid';
+import { HookNoAnswerError } from '../plugin-hook-bus';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
@@ -795,7 +796,7 @@ export class SandboxInstance {
       // The bus gives up on a slow handler, but the entry used to stay here
       // until the iframe answered, which a hung plugin never does.
       const timer = setTimeout(() => {
-        if (this.pendingHookInvokes.delete(id)) reject(new Error(`hook ${hookName} got no answer`));
+        if (this.pendingHookInvokes.delete(id)) reject(new HookNoAnswerError(hookName));
       }, HOOK_INVOKE_TTL_MS);
       this.pendingHookInvokes.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
