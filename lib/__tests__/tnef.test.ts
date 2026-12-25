@@ -73,6 +73,18 @@ describe('parseTnef', () => {
     expect(r.htmlBody).toBe('<b>hi</b>'); // trailing NUL stripped
   });
 
+  it.each([
+    ['double', 0x0005, [0, 0, 0, 0, 0, 0, 0xf0, 0x3f]],
+    ['currency', 0x0006, [0x10, 0x27, 0, 0, 0, 0, 0, 0]],
+    ['application time', 0x0007, [0, 0, 0, 0, 0, 0, 0xf0, 0x3f]],
+    ['object', 0x000d, [1, 0, 0, 0, 5, 0, 0, 0, 1, 2, 3, 4, 5, 0, 0, 0]],
+  ])('reads what follows a %s property', (_label, propType, value) => {
+    const html = mapiStringProp(PR_BODY_HTML, '<b>hi</b>').slice(4); // without its count
+    const w = header(new W());
+    record(w, LVL_MESSAGE, attMAPIProps, [...new W().u32(2).u16(propType).u16(0x0001).raw(value).raw(html).build()]);
+    expect(parseTnef(w.build()).htmlBody).toBe('<b>hi</b>');
+  });
+
   it('assembles an attachment from renddata + title + data', () => {
     const w = header(new W());
     record(w, LVL_ATTACHMENT, attAttachRenddata, [0, 0]); // start attachment
