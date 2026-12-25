@@ -928,6 +928,8 @@ export async function disableOffline(account: string): Promise<void> {
     // Remembered where the app would turn it on by itself.
     if (offlineDefaultOn()) writeChoice(account, { on: false });
   } finally {
+    // Agreed for this once, also when nothing was waiting.
+    confirmed.delete(account);
     disabling.delete(account);
   }
 }
@@ -946,6 +948,7 @@ export async function clearAccount(account: string): Promise<void> {
   syncTimers.delete(account);
   await nameLost(account, false);
   named.delete(account);
+  confirmed.delete(account);
   try {
     await getStore().remove(account);
   } catch {

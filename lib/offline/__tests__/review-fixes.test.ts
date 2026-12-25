@@ -17,6 +17,7 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import {
   confirmLoss,
+  disableOffline,
   enforcePolicy,
   offlineSessionFor,
   pluginsNotRunning,
@@ -25,6 +26,7 @@ import {
   startOfflineMode,
   stricterNow,
   unsentCount,
+  wipeAccount,
   wipeEverything,
 } from '../offline-mode';
 import { offlineSupported } from '../availability';
@@ -155,6 +157,17 @@ describe('3: every sign-out the user didn’t agree to names the lost messages',
     confirmLoss('all');
     await runBeforeSignOut('all');
     expect(consumeLost()).toEqual([]);
+  });
+
+  it('switching offline mode off with nothing waiting agrees to no later loss', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
+    writeEnabled(['acc', 'other']);
+    stop = startOfflineMode();
+    await disableOffline('acc');
+    writeEnabled(['other', 'acc']);
+    await queueSend('acc', { subject: 'Not agreed', to: [] }, { kind: 'email', args: [] });
+    await wipeAccount('acc');
+    expect(consumeLost()).toEqual(['Not agreed']);
   });
 
   it('an account removed while another stays signed in: a notice now', async () => {
