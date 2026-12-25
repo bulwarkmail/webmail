@@ -5,21 +5,26 @@ import { parseHtmlSafely, plainTextToSafeHtml } from '@/lib/email-text';
 import { escapeHtml } from '@/lib/html-escape';
 import { htmlDeclaredLanguage } from '@/lib/mail-language';
 import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
+import { BODY_PART_ATTR, markPlainTextQuote } from '@/lib/quote-collapse';
 
 type BodySource = Pick<Email, 'htmlBody' | 'textBody' | 'bodyValues'> & Partial<Pick<Email, 'attachments' | 'bodyStructure'>>;
 
 type Piece =
-  | { kind: 'html' | 'text'; part: EmailBodyPart; value: string }
+  | { kind: 'html' | 'text'; part: EmailBodyPart; value: string; closed?: string }
   | { kind: 'picture'; part: EmailBodyPart; cid: string };
 
 /** The body of a message that has several parts to show. */
 export interface JoinedBody {
   /** The parts to show as one HTML body, in order; null when they are all plain text. */
   html: string | null;
+  /** `html` as the reader shows it: each part marked, for folding quotes part by part. */
+  readerHtml: string | null;
   /** `html` without the pictures the app placed in it, for a reply's quote; null when plain text is left. */
   htmlWithoutPictures: string | null;
   /** The plain text to show or quote, joined; null when the message has none of its own. */
   text: string | null;
+  /** The parts `text` is joined from. */
+  texts: string[];
   /** The HTML parts alone, one after the other as the sender wrote them. */
   ownHtml: string;
   /** The plain-text parts alone, whichever body they are shown in. */
@@ -45,29 +50,32 @@ function closedHtml(html: string): string {
   return (styles + (doc.body?.innerHTML ?? '')).replace(/<(\/?)plaintext/gi, '<$1pre');
 }
 
-function pieceMarkup(piece: Piece): string {
+/** `forReader`: with the app's marks, which don't go out with a quote. */
+function pieceMarkup(piece: Piece, forReader: boolean): string {
+  const mark = forReader ? ` ${BODY_PART_ATTR}=""` : '';
   if (piece.kind === 'picture') {
     const alt = noCidReference(escapeHtml(piece.part.name || ''));
-    return `<div><img src="cid:${escapeHtml(piece.cid)}" alt="${alt}" style="max-width:100%;height:auto"></div>`;
+    return `<div${mark}><img src="cid:${escapeHtml(piece.cid)}" alt="${alt}" style="max-width:100%;height:auto"></div>`;
   }
-  if (piece.kind === 'html') return `<div>${closedHtml(piece.value)}</div>`;
-  const lines = noCidReference(plainTextToSafeHtml(piece.value)).replace(/\r?\n/g, '<br>');
-  return `<div style="white-space:pre-wrap">${lines}</div>`;
+  if (piece.kind === 'html') return `<div${mark}>${piece.closed ??= closedHtml(piece.value)}</div>`;
+  const safe = noCidReference(plainTextToSafeHtml(piece.value));
+  return `<div${mark} style="white-space:pre-wrap">${forReader ? markPlainTextQuote(safe) : safe.replace(/\r?\n/g, '<br>')}</div>`;
 }
 
-function joinHtml(pieces: Piece[]): string {
+function joinHtml(pieces: Piece[], forReader = false): string {
   if (pieces.length === 1 && pieces[0].kind === 'html') return pieces[0].value;
   const first = pieces.find((piece) => piece.kind === 'html');
   const lang = first?.kind === 'html' ? htmlDeclaredLanguage(first.value) : null;
-  const body = pieces.map(pieceMarkup).join('');
+  const body = pieces.map((piece) => pieceMarkup(piece, forReader)).join('');
   return lang ? `<html lang="${escapeHtml(lang)}">${body}</html>` : body;
 }
 
-function joinText(pieces: Piece[]): string {
-  return pieces
-    .flatMap((piece) => (piece.kind === 'text' ? [piece.value] : []))
-    .reduce((all, value) => (all && !all.endsWith('\n') ? `${all}\n${value}` : all + value), '');
+/** Texts one below the other, each starting on a line of its own. */
+export function joinTexts(texts: string[]): string {
+  return texts.reduce((all, text) => (all && !all.endsWith('\n') ? `${all}\n${text}` : all + text), '');
 }
+
+const textsOf = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.kind === 'text' ? [piece.value] : []));
 
 function joinBody(email: BodySource): JoinedBody | null {
   const values = email.bodyValues ?? {};
@@ -104,11 +112,21 @@ function joinBody(email: BodySource): JoinedBody | null {
   const bareBesideText = hasOwnText && !html.some((piece) => piece.kind === 'html' && hasMeaningfulHtmlBody(piece.value));
   const bare = bareBesideText && (text.some(isPicture) || !html.some(isPicture));
   const shown = html.some(isHtml) && !bare ? html : text.length > 0 ? text : html;
-  const ownText = joinText(text.some((piece) => piece.kind === 'text') ? text : html);
+  const texts = textsOf(text.some((piece) => piece.kind === 'text') ? text : html);
+  const ownText = joinTexts(texts);
+  const rich = shown.some((piece) => piece.kind !== 'text');
+  // Worked out when asked for: the reader needs the one, a reply or forward the others.
+  let plainHtml: string | undefined;
+  let readerHtml: string | undefined;
+  let withoutPictures: string | undefined;
   return {
-    html: shown.some((piece) => piece.kind !== 'text') ? joinHtml(shown) : null,
-    htmlWithoutPictures: shown.some(isHtml) && !bareBesideText ? joinHtml(shown.filter((piece) => !isPicture(piece))) : null,
+    get html() { return rich ? plainHtml ??= joinHtml(shown) : null; },
+    get readerHtml() { return rich ? readerHtml ??= joinHtml(shown, true) : null; },
+    get htmlWithoutPictures() {
+      return shown.some(isHtml) && !bareBesideText ? withoutPictures ??= joinHtml(shown.filter((piece) => !isPicture(piece))) : null;
+    },
     text: textHasHtml ? null : ownText || null,
+    texts: textHasHtml ? [] : texts,
     ownHtml: html.flatMap((piece) => (piece.kind === 'html' ? [piece.value] : [])).join('\n'),
     ownText,
     hasPicture: shown.some(isPicture),
@@ -149,7 +167,7 @@ export function joinedBody(email: BodySource): JoinedBody | null {
  */
 export function getRenderableHtmlBody(email: BodySource): string | null {
   const joined = joinedBody(email);
-  if (joined) return joined.html;
+  if (joined) return joined.readerHtml;
 
   const htmlPart = email.htmlBody?.[0];
   if (!htmlPart?.partId || !email.bodyValues?.[htmlPart.partId]) return null;

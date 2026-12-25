@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { Email } from '@/lib/jmap/types';
 import { useEmailBodyHtml, type DecodedBodies } from '@/hooks/use-email-body-html';
+import { setupQuoteCollapse } from '@/lib/quote-collapse';
 import { addBodyMediaToAttachments } from '@/lib/jmap/body-media-attachments';
 import { conversationVisibleAttachments } from '@/components/email/thread-conversation-view';
 
@@ -98,6 +99,40 @@ describe('a message with several body parts', () => {
     const next = Array.from(doc.querySelectorAll('p')).find((el) => el.textContent === 'two');
     // In a place of its own next to the first part, not inside anything it opened.
     expect(next?.parentElement?.parentElement).toBe(doc.body);
+  });
+
+  describe('with a quote in one of them', () => {
+    const folded = (message: Email) => {
+      const doc = new DOMParser().parseFromString(show(message).shown.html, 'text/html');
+      const found = setupQuoteCollapse(doc, { show: 'show', hide: 'hide' });
+      return {
+        found,
+        open: doc.querySelector<HTMLInputElement>('[data-quote-toggle] input')?.checked,
+        hidden: Array.from(doc.querySelectorAll('[data-quote-collapsed]'), (el) => el.textContent).join('|'),
+      };
+    };
+    const footer = part('9', 'text/plain');
+
+    it.each([
+      ['a quote', '<p>My reply</p><div class="gmail_quote">On Monday Bob wrote: <blockquote>Old words</blockquote></div>'],
+      ['an Outlook header', '<p>My reply</p><div style="border-top:solid #E1E1E1 1.0pt">From: Bob</div><p>Old words</p>'],
+    ])('folds %s in HTML and leaves the list footer after it', (_what, html) => {
+      const { found, open, hidden } = folded(received([part('1', 'text/html'), footer], { 1: html, 9: 'List footer' }));
+      expect({ found, open }).toEqual({ found: true, open: false });
+      expect(hidden).toContain('Old words');
+      expect(hidden).not.toContain('List footer');
+    });
+
+    it('folds the quote of a plain-text part when a photo follows', () => {
+      const { found, open, hidden } = folded(received([part('1', 'text/plain'), photo], { 1: 'My reply\n\nBob wrote:\n> Old words\n> more\n' }));
+      expect({ found, open }).toEqual({ found: true, open: false });
+      expect(hidden).toBe('> Old words> more');
+    });
+
+    it('folds the quote of plain text when a list footer follows', () => {
+      const { html } = show(received([part('1', 'text/plain'), footer], { 1: 'My reply\n\nBob wrote:\n> Old words\n', 9: 'List footer' })).shown;
+      expect(html).toMatch(/My reply[\s\S]*<details>[\s\S]*Old words[\s\S]*<\/details>[\s\S]*List footer$/);
+    });
   });
 
   it('keeps text outside a signature apart, and lists it', () => {

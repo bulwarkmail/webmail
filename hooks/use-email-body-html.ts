@@ -7,7 +7,7 @@ import { escapeHtmlText } from "@/lib/html-escape";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { plainTextToSafeHtml } from "@/lib/email-text";
-import { getPlainTextBody, getRenderableHtmlBody, getShownText } from "@/lib/email-body-selection";
+import { getPlainTextBody, getRenderableHtmlBody, getShownText, joinedBody, joinTexts } from "@/lib/email-body-selection";
 import { rewriteCidReferences } from "@/lib/attachment-visibility";
 import { namesTag } from "@/lib/html-nesting";
 import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
@@ -120,10 +120,10 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
       if (textContent !== null) {
         return {
           // Trailing ">"-quoted block collapses behind a <details> toggle (#480).
-          html: collapsePlainTextQuotes(plainTextToSafeHtml(textContent), {
+          html: joinTexts((joinedBody(email)?.texts ?? [textContent]).map((text) => collapsePlainTextQuotes(plainTextToSafeHtml(text), {
             show: t('show_quoted_text'),
             hide: t('hide_quoted_text'),
-          }, { always: alwaysCollapseQuotes }),
+          }, { always: alwaysCollapseQuotes }))),
           isHtml: false,
           hasStyleTag: false,
           externalBlocked: false,
@@ -199,14 +199,16 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
   }, [body, ownBody, email]);
 
   const shown = useMemo<EmailBodyHtml>(() => {
+    const ownTexts = body === ownBody && email ? joinedBody(email)?.texts : undefined;
     const view = !plainView || !body.isHtml ? body : {
-      html: collapsePlainTextQuotes(plainTextToSafeHtml(readableText()), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }),
+      html: joinTexts((ownTexts?.length ? ownTexts : [readableText()]).map((text) =>
+        collapsePlainTextQuotes(plainTextToSafeHtml(text), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }))),
       isHtml: false,
       hasStyleTag: false,
       externalBlocked: false,
     };
     return phishing ? { ...view, html: turnOffLinks(view.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : view;
-  }, [plainView, body, readableText, t, phishing, tPhishing, alwaysCollapseQuotes]);
+  }, [plainView, body, ownBody, email, readableText, t, phishing, tPhishing, alwaysCollapseQuotes]);
 
   return { body, shown, readableText };
 }

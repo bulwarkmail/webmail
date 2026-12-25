@@ -30,6 +30,8 @@ import { parseHtmlSafely } from './email-text';
 // Order matters only for readability - document order decides which marker
 // wins when several are present (querySelector on the comma-joined list).
 const CONTAINER_SELECTORS = [
+  // The ">" lines of a plain-text part among several (markPlainTextQuote).
+  '[data-body-quote]',
   // Bulwark's own reply/forward island (see components/email/quoted-html.ts).
   // The attribute survives sanitization via an explicit ADD_ATTR entry.
   'div[data-quoted-html]',
@@ -131,6 +133,13 @@ function isVisibleImage(node: Node): boolean {
   const img = node as HTMLImageElement;
   return !img.hasAttribute('data-blocked-src') && img.style.display !== 'none';
 }
+
+/**
+ * Marks each part of a body the app joined from several (joinedBody). What
+ * follows a quote in the next part, a photo or a mailing list's footer, says
+ * nothing about the quote and is never folded with it.
+ */
+export const BODY_PART_ATTR = 'data-body-part';
 
 /** True when any text node outside `marker` on the given side of it has visible content. */
 function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 'after'): boolean {
@@ -236,7 +245,18 @@ interface FoundQuote {
  * bare-blockquote fallback has content after it and its boundary is less certain.
  */
 function findQuote(body: HTMLElement): FoundQuote | null {
-  const marker = body.querySelector(ALL_SELECTORS) ?? findAttributedBlockquote(body);
+  const parts = Array.from(body.children).filter((el): el is HTMLElement => el.hasAttribute(BODY_PART_ATTR));
+  if (parts.length < 2) return findQuoteIn(body, body);
+  for (const part of parts) {
+    const quote = findQuoteIn(part, body);
+    if (quote) return quote;
+  }
+  return null;
+}
+
+/** The quote inside `part`, which is the whole body or one part of it. */
+function findQuoteIn(part: HTMLElement, body: HTMLElement): FoundQuote | null {
+  const marker = part.querySelector(ALL_SELECTORS) ?? findAttributedBlockquote(part);
   if (!marker) return null;
 
   let isSeparator = SEPARATOR_SELECTORS.some((sel) => marker.matches(sel));
@@ -244,8 +264,8 @@ function findQuote(body: HTMLElement): FoundQuote | null {
 
   // Never collapse the entire message down to just the toggle.
   if (!hasVisibleContent(body, marker, 'before')) return null;
-  if (!isSeparator && hasVisibleContent(body, marker, 'after')) {
-    if (onlyQuotesAfter(body, marker)) {
+  if (!isSeparator && marker.getAttribute('data-body-quote') !== 'end' && hasVisibleContent(part, marker, 'after')) {
+    if (onlyQuotesAfter(part, marker)) {
       // More quote follows: fold the whole run from here to the end.
       isSeparator = true;
     } else if (CONTAINER_SELECTORS.some((sel) => marker.matches(sel))) {
@@ -259,7 +279,7 @@ function findQuote(body: HTMLElement): FoundQuote | null {
 
   return {
     marker,
-    range: isSeparator ? collectSeparatorRange(body, marker) : [marker as HTMLElement],
+    range: isSeparator ? collectSeparatorRange(part, marker) : [marker as HTMLElement],
     startsExpanded,
   };
 }
@@ -339,6 +359,54 @@ export function setupQuoteCollapse(
   return true;
 }
 
+const isBlankLine = (line: string) => line.trim() === '';
+
+/**
+ * Runs of quote lines in escaped plain text as [first, last]. Blank lines
+ * BETWEEN quote lines are part of a run, so it starts and ends on a quote line.
+ */
+function plainQuoteRuns(lines: string[]): Array<[number, number]> {
+  const runs: Array<[number, number]> = [];
+  let gapIsBlank = true;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*&gt;/.test(lines[i])) {
+      if (!isBlankLine(lines[i])) gapIsBlank = false;
+      continue;
+    }
+    const last = runs[runs.length - 1];
+    if (last && gapIsBlank) last[1] = i;
+    else runs.push([i, i]);
+    gapIsBlank = true;
+  }
+  return runs;
+}
+
+/** Whether nothing but blank lines or a "-- " signature block follows the run. */
+function endsWithQuote(lines: string[], run: [number, number]): boolean {
+  let inSignature = false;
+  for (let i = run[1] + 1; i < lines.length; i++) {
+    if (inSignature || isBlankLine(lines[i])) continue;
+    if (!/^--\s*$/.test(lines[i].trim())) return false;
+    inSignature = true;
+  }
+  return true;
+}
+
+/**
+ * Escaped plain text as markup with its line breaks, for a part shown among
+ * others in the reader's frame. Its last run of ">" lines is marked, so
+ * setupQuoteCollapse folds it as it folds a quote in HTML.
+ */
+export function markPlainTextQuote(safeHtml: string): string {
+  const lines = safeHtml.split(/\r?\n/);
+  const run = plainQuoteRuns(lines).pop();
+  if (!run) return lines.join('<br>');
+  const [start, end] = run;
+  const before = lines.slice(0, start).map((line) => `${line}<br>`).join('');
+  const kind = endsWithQuote(lines, run) ? 'end' : '';
+  return `${before}<div data-body-quote="${kind}">${lines.slice(start, end + 1).join('<br>')}</div>${lines.slice(end + 1).join('<br>')}`;
+}
+
 /**
  * Collapse the trailing ">"-quoted block of a plain-text email.
  *
@@ -365,41 +433,18 @@ export function collapsePlainTextQuotes(
   options: QuoteCollapseOptions = {},
 ): string {
   const lines = safeHtml.split('\n');
-  const isQuote = (l: string) => /^\s*&gt;/.test(l);
-  const blank = (l: string) => l.trim() === '';
-
-  // Runs of quote lines as [first, last]. Blank lines BETWEEN quote lines are
-  // part of a run, so it starts and ends on a quote line.
-  const runs: Array<[number, number]> = [];
-  let gapIsBlank = true;
-  for (let i = 0; i < lines.length; i++) {
-    if (!isQuote(lines[i])) {
-      if (!blank(lines[i])) gapIsBlank = false;
-      continue;
-    }
-    const last = runs[runs.length - 1];
-    if (last && gapIsBlank) last[1] = i;
-    else runs.push([i, i]);
-    gapIsBlank = true;
-  }
+  const runs = plainQuoteRuns(lines);
   if (runs.length === 0) return safeHtml;
 
   let folded = runs;
   if (!options.always) {
-    // Only the last run, and everything after it must be blank or a "-- "
-    // signature block.
     folded = runs.slice(-1);
-    let inSignature = false;
-    for (let i = folded[0][1] + 1; i < lines.length; i++) {
-      if (inSignature || blank(lines[i])) continue;
-      if (/^--\s*$/.test(lines[i].trim())) { inSignature = true; continue; }
-      return safeHtml;
-    }
+    if (!endsWithQuote(lines, folded[0])) return safeHtml;
   }
 
   // Never collapse the entire message down to just the toggle: a run with
   // nothing before it stays open.
-  if (lines.slice(0, folded[0][0]).every(blank)) folded = folded.slice(1);
+  if (lines.slice(0, folded[0][0]).every(isBlankLine)) folded = folded.slice(1);
   if (folded.length === 0) return safeHtml;
 
   // Same pill look as the HTML-path toggle button; list-style:none hides the

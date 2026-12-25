@@ -158,6 +158,8 @@ export function sanitizeComposerIslandHtml(html: string): string {
  */
 export const EMAIL_IFRAME_SANITIZE_CONFIG = {
   ...EMAIL_SANITIZE_CONFIG,
+  // The app's marks on a body joined from several parts, for the quote toggle (lib/quote-collapse.ts).
+  ADD_ATTR: [...EMAIL_SANITIZE_CONFIG.ADD_ATTR, 'data-body-part', 'data-body-quote'],
   FORBID_TAGS: EMAIL_SANITIZE_CONFIG.FORBID_TAGS.filter((t) => t !== 'style'),
 };
 
