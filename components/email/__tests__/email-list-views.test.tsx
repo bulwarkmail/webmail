@@ -611,6 +611,11 @@ describe('the Unread first inbox', () => {
       expect(rowKeys()).toHaveLength(4);
       // Loaded with the section, the list has only part of the unread mail.
       expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'inbox', { background: true });
+      // Paging ends: the section is loaded again, once.
+      fetchEmails.mockClear();
+      act(() => useEmailStore.setState({ unreadSection: null }));
+      act(() => useSettingsStore.setState({ simpleMode: false }));
+      expect(fetchEmails).toHaveBeenCalledTimes(1);
       useAuthStore.setState({ client: null });
     });
 

@@ -237,6 +237,8 @@ const SWITCH_SKELETON_DELAY_MS = 300;
 
 /** Rows per page in simple mode's paged list. */
 const LIST_PAGE_SIZE = 50;
+/** The stores whose list was shown paged, so without the Unread section: it is loaded again when paging ends. */
+const shownPaged = new WeakSet<object>();
 
 export const EmailList = memo(function EmailList({
   emails,
@@ -522,8 +524,11 @@ export const EmailList = memo(function EmailList({
   // load it again without the section once the list is paged.
   const loadedWithSection = useEmailStore((state) => !!state.unreadSection && state.unreadSection.mailboxId === state.selectedMailbox
     && !state.searchQuery && isFilterEmpty(state.searchFilters) && !state.selectedKeyword && !state.isUnifiedView && !state.isScheduledView);
+  // And with it again once the list is no longer paged, which can be a visit to Settings later.
   useEffect(() => {
-    if (paged && loadedWithSection && client) void emailStore.getState().fetchEmails(client, selectedMailbox, { background: true });
+    if (paged) shownPaged.add(emailStore);
+    const reload = paged ? loadedWithSection : shownPaged.delete(emailStore);
+    if (reload && client) void emailStore.getState().fetchEmails(client, selectedMailbox, { background: true });
   }, [paged, loadedWithSection, client, emailStore, selectedMailbox]);
   const timeZoneSetting = useSettingsStore((state) => state.timeZone);
   const dateLocale = useSettingsStore((state) => state.dateLocale);
