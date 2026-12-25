@@ -114,6 +114,17 @@ describe('statements above the rules Bulwark wrote', () => {
     expect(save(once)).toBe(once);
   });
 
+  it.each<[string, string, string]>([
+    ['server rules above', '# --- Server rules (managed outside Bulwark) ---\nif true { addflag "seen"; }\n# --- End of server rules ---\n', ''],
+    ['server rules below', '', '\n# --- Server rules (managed outside Bulwark) ---\nif true { addflag "seen"; }\n# --- End of server rules ---\n'],
+    ['a rule of their own below', '', '\nif header :contains "from" "x" {\n  addflag "seen";\n}\n'],
+  ])('leave the extensions they require to %s', (_name, above, below) => {
+    const once = save(`require ["fileinto", "imap4flags"];\n${above}${own}${below}`);
+    expect(once).toContain('addflag "seen";');
+    expect(required(once)).toBe('"fileinto", "imap4flags"');
+    expect(save(once)).toBe(once);
+  });
+
   it('are not dropped for a second server rules region below', () => {
     const region = (name: string) => `# --- Server rules (managed outside Bulwark) ---\ninclude :personal "${name}";\n# --- End of server rules ---\n`;
     expect(parseScript(`require ["include"];\n${region('one')}${own}\n${region('two')}`).isOpaque).toBe(true);

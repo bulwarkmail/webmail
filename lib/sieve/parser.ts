@@ -954,17 +954,19 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // is treated as 'bulwark' everywhere downstream.
   const bulwarkRules: FilterRule[] = metadata.rules;
 
-  let externalRequires = [...new Set([...external.externalRequires, ...nextcloud.requires])];
-
   const filteredExternal = external.rules.filter(r => !isBulwarkBlock(r.rawBlock || '', metadata, bulwarkRules));
 
   const { vacationScriptName, vacationAudienceIdle } = findVacationInclude(external.rules, metadata);
+
+  const otherRules = [...nextcloud.rules, ...filteredExternal];
+  // Someone who adds a rule may put its `require` at the top of the script.
+  const aboveRequires = serverRules || otherRules.length > 0 ? above.requires : [];
+  let externalRequires = [...new Set([...external.externalRequires, ...nextcloud.requires, ...aboveRequires])];
 
   // "include" belongs to the vacation include and the server rules, which
   // the generator adds back on its own; keep it only if an external rule
   // uses it too, so that turning the auto-reply off drops it from the
   // script.
-  const otherRules = [...nextcloud.rules, ...filteredExternal];
   if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || ''))) {
     externalRequires = externalRequires.filter(r => r !== 'include');
   }
@@ -979,34 +981,37 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(metadata.vacationAudience ? { vacationAudience: metadata.vacationAudience } : {}),
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
     ...(serverRules ? { serverRules } : {}),
-    ...sectionsPart([...above.sections, ...plugin.sections], content.slice(0, beginIdx)),
+    ...sectionsPart([...above.sections, ...plugin.sections], above.requires),
   };
 }
 
 /**
  * What stands above Bulwark's metadata block: the server rules region and
- * plugin sections, which have a place of their own on a save, and whether
- * there is any other statement. Comments and `require` lines are none.
+ * plugin sections, which have a place of their own on a save, the
+ * capabilities required there, and whether there is any other statement.
+ * Comments and `require` lines are none.
  */
-function readPreamble(preamble: string): { sections: PluginSection[]; serverRules: string; hasStatements: boolean } {
+function readPreamble(preamble: string): {
+  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean;
+} {
   const plugin = extractPluginSections(preamble);
   const server = extractServerRules(plugin.cleaned);
   return {
     sections: plugin.sections,
     serverRules: server.serverRules,
+    requires: requiredCapabilities(preamble),
     hasStatements: scanTopLevel(server.cleaned).some((block) => block.kind !== 'require'),
   };
 }
 
 /**
  * The kept plugin sections for a ParseResult. A plugin puts the `require`
- * its section needs at the top of the script, before Bulwark's metadata,
- * where nothing else reads it: those capabilities go with the sections, on
- * top of what each section is seen to use.
+ * its section needs at the top of the script, before Bulwark's metadata:
+ * those capabilities go with the sections, on top of what each section is
+ * seen to use.
  */
-function sectionsPart(sections: PluginSection[], preamble: string): { pluginSections?: PluginSection[] } {
+function sectionsPart(sections: PluginSection[], preambleRequires: string[]): { pluginSections?: PluginSection[] } {
   if (sections.length === 0) return {};
-  const preambleRequires = requiredCapabilities(preamble);
   return {
     pluginSections: sections.map((section) => ({
       ...section,
@@ -1033,7 +1038,7 @@ export function parseScript(content: string): ParseResult {
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
   const serverPart = {
     ...(server.serverRules ? { serverRules: server.serverRules } : {}),
-    ...sectionsPart(plugin.sections, ''),
+    ...sectionsPart(plugin.sections, []),
   };
 
   const allRules = [...nextcloud.rules, ...external.rules];
