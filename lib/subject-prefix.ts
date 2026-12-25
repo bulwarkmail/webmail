@@ -45,7 +45,8 @@ const FORWARD_TOKENS = [
   "Inol",    // Italian (Inoltro)
   // NB: deliberately no bare "I" token — see the REPLY_TOKENS note above.
   "PD",      // Polish (Przekazane Dalej)
-  "PR",      // Czech (Preposlat)
+  // NB: no "PR" (Czech Preposlat). The Czech locale writes "Fwd:", and "PR:"
+  // starts real subjects like "PR: launch plan", which must not be stripped.
   "İlt",     // Turkish (Ilet)
   "Ilt",     // Turkish ASCII
   "Пересл",  // Russian (Peresylka)

@@ -32,6 +32,11 @@ describe('stripSubjectPrefixes', () => {
     expect(stripSubjectPrefixes('Re：foo')).toBe('foo');
   });
 
+  it('does not strip the PR token', () => {
+    expect(stripSubjectPrefixes('PR: launch plan')).toBe('PR: launch plan');
+    expect(stripSubjectPrefixes('Re: PR: launch plan')).toBe('PR: launch plan');
+  });
+
   it('still does not strip a bare single-letter "R:"', () => {
     expect(stripSubjectPrefixes('R: budget 2024')).toBe('R: budget 2024');
   });
