@@ -811,13 +811,14 @@ class Round {
       if (isOffline(error) || isAuthRefused(error)) throw error;
       const local = errorOfLocal(error);
       if (local === 'inactive') throw new Stop('inactive');
+      // First: main puts `changed` beside it once it has said it.
+      if (id && isShortcutRefusal(error)) {
+        this.sync.noteHeldBack(id, version ?? versionOf(this.view.get(id)?.blobId, path), path, direction);
+        return 0;
+      }
       // Changed meanwhile: the next round looks again. Not an error anyone has to see.
       if (local === 'changed' || local === 'exists' || local === 'missing') {
         this.sync.markRetry(path);
-        return 0;
-      }
-      if (id && isShortcutRefusal(error)) {
-        this.sync.noteHeldBack(id, version ?? versionOf(this.view.get(id)?.blobId, path), path, direction);
         return 0;
       }
       const name = local ? localErrorName(local) : remoteErrorName(error);

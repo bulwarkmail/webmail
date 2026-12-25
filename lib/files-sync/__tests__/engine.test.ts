@@ -682,6 +682,27 @@ describe('reading and uploading', () => {
     expect(s.disk.read('r1', 'doc.docx')).toBe('edited there');
   });
 
+  it('says that a shortcut is held back, and brings its next version, when the shell knew of it before', async () => {
+    const s = await setup({ seed: (server) => server.file('note.txt', server.find('Sync')!.id, 'remote') });
+    const id = s.server.find('Sync/note.txt')!.id;
+    // An earlier record went: main answers `changed` from the start.
+    const { move, commitWrite } = s.disk;
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    const told = <T extends { ok: boolean }>(result: T): T => (!result.ok && 'reason' in result ? { ...result, error: 'changed' } : result);
+    s.disk.move = async (rootId, from, to, expect_) => told(await move.call(s.disk, rootId, from, to, expect_));
+    s.disk.commitWrite = async (writeId) => told(await commitWrite.call(s.disk, writeId));
+    s.server.rename(id, 'note.lnk');
+    s.server.file('new.lnk', s.server.find('Sync')!.id, 'remote new');
+    await s.sync();
+    await s.sync();
+    expect(s.engine.activity.filter((entry) => entry.messageKey === 'errors.shortcut').map((entry) => entry.path).sort()).toEqual(['new.lnk', 'note.txt']);
+    expect(s.engine.items('a1')[id]).toBe('error');
+    s.server.edit(id, 'harmless');
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['note.lnk']);
+    expect(s.disk.read('r1', 'note.lnk')).toBe('harmless');
+  });
+
   it('says once per file that the drive held one back, until the engine stops', async () => {
     const s = await setup({ drive: true });
     const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
