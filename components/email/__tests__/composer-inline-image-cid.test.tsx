@@ -213,3 +213,28 @@ describe('reply/forward inline image cid normalization', () => {
     }
   });
 });
+
+describe('a re-opened draft with a picture in the text', () => {
+  afterEach(() => {
+    useAuthStore.setState({ client: null });
+    vi.clearAllMocks();
+  });
+
+  it('sends the picture as an inline part, not as a data: address other clients drop', async () => {
+    const uploadBlob = vi.fn(async () => ({ blobId: 'again-1' }));
+    useAuthStore.setState({ client: { uploadBlob, hasDelayedSend: () => false, getMaxDelayedSend: () => 0 } as never });
+    const onSend = vi.fn();
+    const picture = '<img src="data:image/png;base64,iVBORw0KGgo=" data-cid="photo@webmail" alt="a bike">';
+    render(<EmailComposer onSend={onSend} initialData={{
+      to: 'bob@example.com', cc: '', bcc: '', subject: 'Photo', body: `<p>Look</p>${picture}${picture}`, showCc: false, showBcc: false,
+      selectedIdentityId: 'id-me', subAddressTag: '', mode: 'compose', draftId: null,
+    }} />);
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    const sent = onSend.mock.calls[0][0] as { htmlBody: string; attachments: { blobId: string; cid: string; disposition: string }[] };
+    expect(sent.htmlBody.match(/src="cid:photo@webmail"/g)).toHaveLength(2);
+    expect(sent.htmlBody).not.toContain('data:image');
+    expect(sent.attachments).toEqual([expect.objectContaining({ blobId: 'again-1', cid: 'photo@webmail', disposition: 'inline', type: 'image/png' })]);
+    expect(uploadBlob).toHaveBeenCalledTimes(1);
+  });
+});

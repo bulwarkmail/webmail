@@ -88,7 +88,7 @@ import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
-import { copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
+import { adoptEmbeddedImages, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
 import { ComposerTitle } from "./composer-title";
 import { ComposerIdentityOptions } from "./composer-identity-options";
@@ -3537,7 +3537,10 @@ export function EmailComposer({
         ? (await composerClient?.resolveSendAccountId?.(sender.fromEmail)) ?? composerClient?.getAccountId?.()
         : undefined;
       await rehomeForeignBlobs(targetAccountId, inlineCids);
-      if (inlineCids?.size) await refreshStaleInlineUploads(inlineCids);
+      if (inlineCids?.size) {
+        await refreshStaleInlineUploads(inlineCids);
+        if (composerClient) await adoptEmbeddedImages(composerClient, body, inlineImagesRef.current);
+      }
     } catch (error) {
       // Nothing was sent; the composer and its draft stay as they are.
       debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
