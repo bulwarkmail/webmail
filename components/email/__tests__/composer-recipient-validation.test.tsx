@@ -5,16 +5,10 @@ import { EmailComposer } from '../email-composer';
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
 
-const editorKeyDown = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: () => React.createElement('div', {
-    'data-testid': 'rich-text-editor',
-    onKeyDown: (event: React.KeyboardEvent) => {
-      if (!event.defaultPrevented) editorKeyDown();
-    },
-  }),
+  RichTextEditor: () => React.createElement('div', { 'data-testid': 'rich-text-editor' }),
 }));
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -87,8 +81,6 @@ vi.mock('@/stores/email-store', () => {
   return { useEmailStore: hook };
 });
 
-const updateSetting = vi.fn();
-
 vi.mock('@/stores/settings-store', () => {
   const state = {
     timeFormat: '24h',
@@ -104,7 +96,7 @@ vi.mock('@/stores/settings-store', () => {
     requestReadReceiptDefault: false,
     addTrustedSender: () => {},
     trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
+    updateSetting: () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;
@@ -211,8 +203,6 @@ const sendButton = () => screen.getAllByTestId('composer-send')[0] as HTMLButton
 describe('composer recipient validation', () => {
   beforeEach(() => {
     toastError.mockClear();
-    updateSetting.mockClear();
-    editorKeyDown.mockClear();
   });
 
   it('adds a typed address when a comma follows it', () => {

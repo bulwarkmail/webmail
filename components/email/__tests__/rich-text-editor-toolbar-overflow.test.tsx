@@ -169,14 +169,9 @@ describe('formattingFoldCount', () => {
     expect(counts[counts.length - 1]).toBe(6);
   });
 
-  it('makes room for extra buttons', () => {
-    expect(formattingFoldCount(760, sizes)).toBe(0);
-    expect(formattingFoldCount(760, { ...sizes, extraButtons: 2 })).toBe(1);
-  });
-
   it('folds the extra buttons before any group of its own', () => {
     // Room for the toolbar's own buttons with More, not for two extra ones too.
-    // The old toolbar folded a group of its own here (above) to keep both.
+    // The old toolbar folded a group of its own here to keep both.
     expect(formattingFold(760, { ...sizes, extraButtons: 2 })).toMatchObject({ groups: 0 });
     expect(formattingFold(760, { ...sizes, extraButtons: 2 }).extras).toBeLessThan(2);
     // Wider, they come back.

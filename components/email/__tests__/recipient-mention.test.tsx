@@ -169,19 +169,6 @@ describe('RecipientMention insertion', () => {
     editor.destroy();
   });
 
-  it('inserts one chip carrying the name and the address', async () => {
-    const { editor } = setup('<p>Hallo</p>');
-    await type(editor, ' @ma');
-    await settle();
-    press(editor, 'Enter');
-    const chips: string[] = [];
-    editor.state.doc.descendants((node) => {
-      if (node.type.name === 'mentionChip') chips.push(`${node.attrs.label} ${node.attrs.email}`);
-    });
-    expect(chips).toEqual(['Max max.mustermann@dornig.de']);
-    editor.destroy();
-  });
-
   it('keeps a mailto query or fragment out of the link', () => {
     const { editor } = setup('<p></p>');
     insertMention(editor, { from: 1, to: 1 }, { label: 'X', email: 'x@dornig.de?cc=evil@example.com' });

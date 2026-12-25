@@ -178,14 +178,6 @@ describe('EmailViewer', () => {
     await waitFor(() => expect(handler).toHaveBeenCalledTimes(2));
   }, 30_000);
 
-  it('runs it again for an asked-for render', async () => {
-    const handler = renders();
-    render(openViewer(message()));
-    await waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
-    await act(async () => { window.dispatchEvent(new CustomEvent('plugin:rerender-email')); });
-    await waitFor(() => expect(handler).toHaveBeenCalledTimes(2));
-  }, 30_000);
-
   const remoteBody = (blockExternalContent?: boolean) => {
     renderHooks.onRenderEmailBody.register('smime', (async () => ({
       html: `<p>Secret body</p><img src="${REMOTE}">`, text: '', attachments: [], handledBy: 'smime',

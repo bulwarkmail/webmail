@@ -5,8 +5,6 @@ import { EmailComposer } from '../email-composer';
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
 
-const toastError = vi.hoisted(() => vi.fn());
-
 // Shows where the composer asked for the toolbar, and whether for the bar over a selection.
 vi.mock('@/components/email/rich-text-editor', () => ({
   RichTextEditor: ({ toolbarPlacement, selectionToolbar, onShowToolbar }: { toolbarPlacement?: string; selectionToolbar?: boolean; onShowToolbar?: () => void }) =>
@@ -90,8 +88,6 @@ vi.mock('@/stores/email-store', () => {
   return { useEmailStore: hook };
 });
 
-const updateSetting = vi.fn();
-
 vi.mock('@/stores/settings-store', () => {
   const state = {
     timeFormat: '24h',
@@ -107,7 +103,7 @@ vi.mock('@/stores/settings-store', () => {
     requestReadReceiptDefault: false,
     addTrustedSender: () => {},
     trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
+    updateSetting: () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;
@@ -141,7 +137,7 @@ vi.mock('@/stores/template-store', () => {
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: toastError, success: () => {} },
+  toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
 vi.mock('@/lib/plugin-hooks', () => ({
@@ -212,8 +208,6 @@ const DATA = {
 
 describe('the formatting toolbar', () => {
   beforeEach(() => {
-    toastError.mockClear();
-    updateSetting.mockClear();
     localStorage.removeItem('composer-formatting-bar');
   });
 

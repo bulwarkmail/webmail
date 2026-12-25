@@ -7,16 +7,10 @@ import { RequestNotSentError, RequestTimeoutError } from '@/lib/jmap/core/errors
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
 
-const editorKeyDown = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock('@/components/email/rich-text-editor', () => ({
-  RichTextEditor: () => React.createElement('div', {
-    'data-testid': 'rich-text-editor',
-    onKeyDown: (event: React.KeyboardEvent) => {
-      if (!event.defaultPrevented) editorKeyDown();
-    },
-  }),
+  RichTextEditor: () => React.createElement('div', { 'data-testid': 'rich-text-editor' }),
 }));
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
@@ -89,8 +83,6 @@ vi.mock('@/stores/email-store', () => {
   return { useEmailStore: hook };
 });
 
-const updateSetting = vi.fn();
-
 vi.mock('@/stores/settings-store', () => {
   const state = {
     timeFormat: '24h',
@@ -106,7 +98,7 @@ vi.mock('@/stores/settings-store', () => {
     requestReadReceiptDefault: false,
     addTrustedSender: () => {},
     trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
+    updateSetting: () => {},
   };
   const hook = (sel?: (s: typeof state) => unknown) =>
     typeof sel === 'function' ? sel(state) : state;
@@ -258,8 +250,6 @@ describe('send errors', () => {
   describe('composer send errors', () => {
     beforeEach(() => {
       toastError.mockClear();
-      updateSetting.mockClear();
-      editorKeyDown.mockClear();
     });
 
     it('says the user is offline instead of "Failed to fetch"', async () => {
@@ -348,12 +338,6 @@ describe('closed during a send', () => {
   const sendButton = () => screen.getAllByTestId('composer-send')[0] as HTMLButtonElement;
 
   describe('composer closed during send', () => {
-    beforeEach(() => {
-      toastError.mockClear();
-      updateSetting.mockClear();
-      editorKeyDown.mockClear();
-    });
-
     it('does not hand the sent message back as a draft', async () => {
       const onSaveState = vi.fn();
       render(<Host onSend={() => new Promise((r) => setTimeout(r, 20))} onSaveState={onSaveState} />);
@@ -386,12 +370,6 @@ describe('the title', () => {
   };
 
   describe('composer title', () => {
-    beforeEach(() => {
-      toastError.mockClear();
-      updateSetting.mockClear();
-      editorKeyDown.mockClear();
-    });
-
     it.each([
       ['compose', 'new_message'],
       ['reply', 'reply'],

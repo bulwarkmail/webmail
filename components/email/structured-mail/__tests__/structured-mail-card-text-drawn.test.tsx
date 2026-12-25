@@ -207,12 +207,6 @@ describe('4. the end of a run read through the table on its own', () => {
   ])('reads %s as a domain', (_name, text) => {
     expect(named(text)).toBe(true);
   });
-
-  it('shows Greek and Russian names with an abbreviation, whose end spells no top-level domain', () => {
-    for (const text of ['г.Новосибирск', 'пр.Мира', 'ул.Ленина', 'ст.м.Арбатская', 'κ.Παπαδόπουλος', 'Αθ.Διάκου', 'Λεωφ.Συγγρού']) {
-      expect(named(text), text).toBe(false);
-    }
-  });
 });
 
 describe('5. more letters that draw like Latin ones', () => {

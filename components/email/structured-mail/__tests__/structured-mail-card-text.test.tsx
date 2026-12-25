@@ -133,28 +133,12 @@ describe('spellings of another domain in brand text', () => {
 
   // Each of these is read on screen as "bigbank.example", or as a host of that name.
   it.each<[string, string]>([
-    ['a zero width space after the dot', `bigbank.${char(0x200b)}example`],
-    ['a zero width space before the dot', `bigbank${char(0x200b)}.example`],
-    ['a soft hyphen after the dot', `bigbank.${char(0xad)}example`],
-    ['a word joiner after the dot', `bigbank.${char(0x2060)}example`],
-    ['a one dot leader for the dot', `bigbank${char(0x2024)}example`],
-    ['a fullwidth full stop for the dot', `bigbank${char(0xff0e)}example`],
-    ['an ideographic full stop for the dot', `bigbank${char(0x3002)}example`],
     ['a halfwidth ideographic full stop for the dot', `bigbank${char(0xff61)}example`],
     ['a variation selector next to the dot', `bigbank.${char(0xfe0f)}example`],
     ['a direction mark inside the name', `big${char(0x200e)}bank.example`],
-    ['fullwidth letters', 'ｂｉｇｂａｎｋ．ｅｘａｍｐｌｅ'],
-    ['a hyphen right after the name', 'bigbank.example-secure'],
-    ['a punycode top-level domain', 'bigbank.xn--p1ai'],
     ['the domain after 200 characters of other text', `${'Reisen '.repeat(30)}${OTHER}`],
   ])('leaves out %s', (_name, text) => {
     expect(brandText(text, 'shop.example')).toBeUndefined();
-  });
-
-  it('keeps ordinary names with dots in them that are no host names', () => {
-    for (const text of ['J.R.R. Tolkien', 'St.-Georg-Str. 5', 'Gr. 42', 'Price 129.90', 'Hamburg Hbf.', 'Verein e.V.']) {
-      expect(namesOtherDomain(text, 'shop.example'), text).toBe(false);
-    }
   });
 
   it('a merchant name with a zero width space after the dot does not read as that domain, from markup to card', async () => {

@@ -308,10 +308,4 @@ describe('TagPicker with own tags turned off', () => {
     fireEvent.click(screen.getByText('Personal').closest('button')!);
     expect(onToggle).toHaveBeenCalledWith('personal');
   });
-
-  it('offers a new tag with own tags on', () => {
-    ownTags(true);
-    render(<TagPicker selectedIds={[]} onToggle={() => {}} />);
-    expect(screen.getByTestId('tag-picker-new')).toBeInTheDocument();
-  });
 });

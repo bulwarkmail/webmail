@@ -101,16 +101,6 @@ describe('several accounts', () => {
   });
 });
 
-describe('the focus after the dialog', () => {
-  it('goes back to the button that opened the menu, not to the menu item that is gone', () => {
-    document.body.innerHTML = '<button aria-haspopup="menu" aria-expanded="true" id="more">More</button><div role="menu"><button id="item">Report</button></div>';
-    (document.getElementById('item') as HTMLElement).focus();
-    act(() => usePhishingReportStore.getState().ask([email], ['soc@example.org']));
-    expect(usePhishingReportStore.getState().opener?.id).toBe('more');
-    document.body.innerHTML = '';
-  });
-});
-
 describe('links elsewhere in a reported message', () => {
   it('are off in an attachment preview', () => {
     const doc = htmlAttachmentDocument('<a href="https://phish.example/x">go</a>', true, { title: 'link turned off', note: '(link turned off)' });

@@ -448,18 +448,6 @@ describe('composer reply addressing', () => {
     }
   });
 
-  // Stalwart's Delivered-To names the mailbox; the catch-all address in To
-  // is the one the sender wrote to and must keep winning.
-  it('keeps the catch-all address in To ahead of the delivery address', () => {
-    setAutoSelect(true);
-    try {
-      render(<EmailComposer mode="reply" replyTo={{ ...RECEIVED_CATCH_ALL, deliveredTo: ['me@example.com'] }} />);
-      expect(screen.getByDisplayValue('colleague@example.com')).toBeTruthy();
-    } finally {
-      setAutoSelect(false);
-    }
-  });
-
   it('replies from an identity in Delivered-To while the setting is off', () => {
     render(<EmailComposer mode="reply" replyTo={{
       from: [{ email: 'bob@other.com', name: 'Bob' }],

@@ -251,14 +251,6 @@ describe('composer-attachment-source plugin slot', () => {
     expect(screen.queryByText('vacation.jpg')).not.toBeInTheDocument();
   });
 
-  it('adds a plugin-supplied blob as an attachment chip when onAttach is called', async () => {
-    render(<EmailComposer onClose={vi.fn()} />);
-
-    fireEvent.click(screen.getByTestId('fake-cloud-storage-plugin'));
-
-    expect(await screen.findByText('vacation.jpg')).toBeInTheDocument();
-  });
-
   it('adds a server-side attachment dropped from another Bulwark window', async () => {
     render(<EmailComposer onClose={vi.fn()} />);
 

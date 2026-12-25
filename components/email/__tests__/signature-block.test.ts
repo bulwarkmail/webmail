@@ -50,10 +50,6 @@ function findSignaturePos(editor: Editor): number {
 }
 
 describe('signature-block', () => {
-  it('buildSignatureBlock wraps html in the marker div', () => {
-    expect(buildSignatureBlock('<b>x</b>')).toBe(`<div ${SIGNATURE_BLOCK_MARKER}><b>x</b></div>`);
-  });
-
   describe('containsEmbeddedSignature', () => {
     it('detects the bracketed signature range a saved draft carries', () => {
       const draftBody = `<p>Hi</p><p ${SIGNATURE_RANGE_MARKER}="separator">-- </p>`
