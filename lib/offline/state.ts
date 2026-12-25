@@ -229,6 +229,15 @@ export function readStoreOwners(): Record<string, StoreOwner> {
   return readRecord<StoreOwner>(OFFLINE_OWNERS_KEY);
 }
 
+/** Takes out the owner records `gone` says yes to, with what's noted beside them. */
+export function forgetStoreOwners(gone: (account: string) => boolean): void {
+  for (const key of [OFFLINE_OWNERS_KEY, OFFLINE_ORIGIN_ONLY_OWNERS_KEY]) {
+    const records = Object.entries(readRecord<unknown>(key));
+    const kept = records.filter(([account]) => !gone(account));
+    if (kept.length < records.length) writeStoredRecord(key, Object.fromEntries(kept));
+  }
+}
+
 let storeOwnerChanged: ((account: string) => Promise<void>) | null = null;
 
 /** Lib/offline/offline-mode.ts takes the data away. No Lite, no store: nothing does. */

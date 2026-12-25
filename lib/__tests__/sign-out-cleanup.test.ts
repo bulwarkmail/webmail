@@ -126,6 +126,14 @@ describe('what a full sign-out leaves of the notification list and the device wi
       expect(localStorage.getItem(key)).toBeNull();
     });
 
+    it.each(['bulwark-offline-owners'])('takes the addresses in %s along with the local store, and only then', (key) => {
+      localStorage.setItem(key, '{"alice@example.org@mail.example.org":true}');
+      purgeSignedOutData({ keepLocalStore: true });
+      expect(localStorage.getItem(key)).not.toBeNull();
+      purgeSignedOutData();
+      expect(localStorage.getItem(key)).toBeNull();
+    });
+
     it('keeps the local store\'s own keys for a sign-out the app decided on', () => {
       localStorage.setItem('bulwark-offline-accounts', '["alice"]');
       localStorage.setItem('notification-center', JSON.stringify([{ id: '1', time: 1, level: 'info', title: 'x', body: '', read: false }]));

@@ -96,7 +96,7 @@ import { deleteDatabase as deleteAnyway } from '@/lib/idb';
 // Offline mode itself only when a wipe runs: the check that runs on every start
 // (startDeviceWipe) doesn't need it, and it's a big module.
 const offlineMode = () => import('./offline-mode');
-import { clearEvicted, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
+import { clearEvicted, forgetStoreOwners, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
 import { runWipeCleaners } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
@@ -611,6 +611,7 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   if (!ownOnly) {
     await forgetLockIfNobodyStays(account).catch(() => {});
     await signOutAccount(account);
+    if (deleted) forgetStoreOwners((id) => id === account);
     await endWebPushIfNobodyLeft().catch(() => {});
   }
   tellWorkerAppLock();

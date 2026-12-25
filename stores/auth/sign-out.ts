@@ -21,7 +21,7 @@ import { forgetLoginLeftovers, forgetSignedOutTemplates } from '@/lib/login-left
 import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { authHooks } from '@/lib/plugin-hooks';
-import { readEvicted } from '@/lib/offline/state';
+import { forgetStoreOwners, readEvicted, useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet, LogoutOptions, LogoutReason } from './types';
 import { closingSlots, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
 import { clients } from './connected-clients';
@@ -92,6 +92,9 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   // A dropped account's data outlives anyone else's sign-out. The account that
   // signed out takes its own along when it leaves the registry.
   purgeSignedOutData({ keepLocalStore: options.keepLocalStore || Object.keys(readEvicted()).length > 0 });
+  // An address with nothing kept for it has no reason to stay.
+  const { enabled } = useOfflineStore.getState();
+  forgetStoreOwners((account) => !enabled.includes(account));
   if (keptCalendarView) setCalendarViewAside(keptCalendarView);
   // Other tabs still hold the accounts' mail in memory.
   broadcastSignOut();

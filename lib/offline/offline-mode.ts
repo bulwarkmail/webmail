@@ -71,6 +71,7 @@ import {
   onStoreOwnerChanged,
   forgetAccountState,
   forgetAllAccountState,
+  forgetStoreOwners,
   forgetMailSnapshot,
   isEvicted,
   isOfflineNow,
@@ -1138,6 +1139,8 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
     writeEnabled(useOfflineStore.getState().enabled.filter((id) => id !== account));
   }
   forgetAccountState(account);
+  // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
+  if (!useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
   // Nobody keeps mail here any more: everything goes (and isn't opened
   // again, which would create it anew).
   if (useOfflineStore.getState().enabled.length === 0) {
@@ -1339,7 +1342,9 @@ function followPolicy(): void {
  */
 function followAccountsGone(): void {
   cleanups.push(onAccountRemoved((id, reason) => {
-    if (reason === 'explicit') void wipeAccount(id);
+    if (reason !== 'explicit') return;
+    forgetStoreOwners((account) => account === id);
+    void wipeAccount(id);
   }));
   void sweepAccountsGone();
   // Also for an app that stays open past the 30 days.

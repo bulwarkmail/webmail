@@ -77,6 +77,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // Which accounts' data waits for a new sign-in, and until when.
   'bulwark-offline-evicted',
   'bulwark-offline-evicted-owners',
+  // Whose each store is: as long as one waits, the next sign-in under its address is compared with it.
   'bulwark-offline-owners',
   'bulwark-store-opened',
   // What each account chose to keep, and what's known about its store.
@@ -86,7 +87,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark-receipt-checked',
 ];
 
-const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
+const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
 
 /**
  * What's the accounts' but isn't the local store's: a wipe of one account that leaves others

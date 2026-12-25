@@ -354,6 +354,15 @@ describe('wipe on the next connect', () => {
     expect((await keys.getDeviceRecord(BOB))?.id).toBe(BOB_ROW);
   });
 
+  it('forgets whose store the wiped account\'s was, and still knows it for the others', async () => {
+    useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
+    state.writeEnabled([ALICE, BOB]);
+    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
+    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(Object.keys(state.readStoreOwners())).toEqual([BOB]);
+  });
+
   it('after the last of several accounts goes, the rest keep their row', async () => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
     // Bob keeps nothing here but has a row: the desktop app, say.
