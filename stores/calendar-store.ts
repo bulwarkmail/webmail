@@ -14,6 +14,7 @@ export { isCalendarViewMode, readCalendarView, setCalendarViewAside, restoreCale
 import { persist } from 'zustand/middleware';
 import { mergeOnWriteStorage } from '@/lib/merge-on-write-storage';
 import { displayNow } from '@/lib/timezone';
+import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { format } from 'date-fns';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import { debug } from '@/lib/debug';
@@ -139,9 +140,8 @@ export const useCalendarStore = create<CalendarStore>()(
           lastEventCalendarIds: preservedPicks,
           taskCalendarKinds: preservedTaskKinds,
         });
-        import('./calendar-notification-store').then(({ useCalendarNotificationStore }) => {
-          useCalendarNotificationStore.getState().clearAll();
-        }).catch(() => {});
+        // At once: a late write would put an entry back into storage a wipe has just emptied.
+        useCalendarNotificationStore.getState().clearAll();
       },
     }),
     {
