@@ -62,22 +62,20 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
   }
 }
 
-/** The accounts whose lost slot was dealt with, by id and sign-in: every refused request asks again. */
-const slotsGone = new Set<string>();
+/** The accounts whose outdated sign-in was dealt with, by id and sign-in: every refused request asks again. */
+const outdated = new Set<string>();
 
 /**
- * The page still shows an account whose slot went to another one. When it is
- * the one on screen, its open messages are saved and the page starts again
- * from the stored list. It stays open, and says so, when that would lose a
- * message or the sign-in of an account that doesn't outlive a reload. While
- * the page starts there is no client yet, and the restore decides.
+ * The page runs on a sign-in of the account that another tab replaced. When
+ * it is the one on screen, its open messages are saved and the page starts
+ * again from the stored list. It stays open, and says so, when that would
+ * lose a message or the sign-in of an account that doesn't outlive a reload.
  */
-async function leaveLostSlot(get: AuthGet, account: AccountEntry): Promise<void> {
+async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void> {
   clearRefreshTimer(account.id);
-  const client = clients.get(account.id);
   const key = `${account.id}|${account.signedInAt ?? ''}`;
-  if (!client || slotsGone.has(key)) return;
-  slotsGone.add(key);
+  if (outdated.has(key)) return;
+  outdated.add(key);
   const reloadLoses = useAccountStore.getState().accounts.some((other) => other.id !== account.id && !other.rememberMe && clients.has(other.id));
   if (get().activeAccountId !== account.id || reloadLoses) return notifySignInAgain();
   // A save that needs a new token gets none at once instead of waiting on this renewal.
@@ -88,8 +86,17 @@ async function leaveLostSlot(get: AuthGet, account: AccountEntry): Promise<void>
     return notifySignInAgain();
   }
   // Nothing of it writes this page's list any more.
-  client.disconnect();
+  clients.get(account.id)?.disconnect();
   replaceWindowLocation(window.location.pathname + window.location.search);
+}
+
+/**
+ * The page still shows an account whose slot went to another one. While the
+ * page starts there is no client yet, and the restore decides.
+ */
+async function leaveLostSlot(get: AuthGet, account: AccountEntry): Promise<void> {
+  if (clients.has(account.id)) await startPageAgain(get, account);
+  else clearRefreshTimer(account.id);
 }
 
 export function notifySignInAgain(): void {
@@ -106,12 +113,6 @@ function shouldRetryRefresh(get: AuthGet, slot: number, accountId?: string): boo
   if (closingSlots.has(slot)) return false;
   if (accountId) return !!useAccountStore.getState().getAccountById(accountId);
   return get().isAuthenticated;
-}
-
-/** This page runs on tokens another tab replaced: it starts again on the sign-in the slot holds now. */
-async function reloadOnNewSignIn(): Promise<void> {
-  await flushComposers(EXPIRY_DRAFT_FLUSH_MS).catch(() => {});
-  replaceWindowLocation(window.location.pathname + window.location.search);
 }
 
 /** The server refused to renew the login's session: it signs out, the data waits. */
@@ -227,7 +228,7 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
             // while the server restarts, proxy errors) is an outage - keep
             // the session and retry shortly so "stay signed in" survives
             // maintenance windows and offline spells.
-            if (res.status === 401 && account && signedInWithoutRenewalElsewhere(account.id)) await reloadOnNewSignIn();
+            if (res.status === 401 && account && signedInWithoutRenewalElsewhere(account.id)) await startPageAgain(get, account);
             else if (res.status === 401) await endRefusedSession(get, res, accountId, slot);
             else await retryFailedRenewal(get, res.status, accountId, slot);
             return null;

@@ -12,6 +12,7 @@ import * as nav from '@/lib/browser-navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
+import { closingSlots } from '@/stores/auth/slot-credentials';
 
 const SERVER = 'https://mail.example.com';
 const T = 't@example.com';
@@ -23,6 +24,8 @@ let renewal: () => Response = () => new Response('{}', { status: 200 });
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
+  // A page that starts again keeps its slot closing; here the page stays.
+  closingSlots.clear();
   requests = [];
   onContextRequest = null;
   renewal = () => new Response('{}', { status: 200 });
@@ -89,6 +92,7 @@ it('goes by its own list when the stored one cannot be read', async () => {
 });
 
 describe('an account on renewed tokens that another tab signs in to with its password', () => {
+  let signIns = 0;
   /** T signed in here on tokens. */
   async function signedInOnTokens(): Promise<string> {
     renewal = () => new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 });
@@ -96,6 +100,7 @@ describe('an account on renewed tokens that another tab signs in to with its pas
       label: T, serverUrl: SERVER, username: T, authMode: 'oauth', rememberMe: true,
       displayName: T, email: T, lastLoginAt: 1, isConnected: false, hasError: false, isDefault: true,
     });
+    useAccountStore.getState().updateAccount(id, { signedInAt: ++signIns });
     await useAuthStore.getState().checkAuth();
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
     requests = [];
@@ -115,6 +120,33 @@ describe('an account on renewed tokens that another tab signs in to with its pas
     expect(requests.filter((r) => r.startsWith('DELETE'))).toEqual([]);
     expect(JSON.parse(localStorage.getItem('account-registry')!)).toEqual(stored);
     expect(sessionStorage.getItem('session_expired')).toBeNull();
+  });
+
+  it.each([
+    ['another account is on screen', { active: B }],
+    ['a message could not be saved', { failed: 1 }],
+    ['saving a message takes too long', { timedOut: true }],
+    ['another account would not outlive the reload', { forgetful: true }],
+  ])('stays open and asks for a new sign-in when %s', async (_name, { active, failed = 0, timedOut = false, forgetful = false }: { active?: string; failed?: number; timedOut?: boolean; forgetful?: boolean }) => {
+    const { toast } = await import('@/stores/toast-store');
+    const error = vi.spyOn(toast, 'error');
+    if (forgetful) expect(await useAuthStore.getState().login(SERVER, B, 'fake-password', undefined, false)).toBe(true);
+    const id = await signedInOnTokens();
+    useAuthStore.setState({ activeAccountId: active ?? id });
+    const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed, timedOut } as never);
+    const stored = JSON.parse(localStorage.getItem('account-registry')!);
+    stored.state.accounts.find((account: { id: string }) => account.id === id).authMode = 'basic';
+    localStorage.setItem('account-registry', JSON.stringify(stored));
+    vi.mocked(nav.replaceWindowLocation).mockClear();
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+    await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
+    expect(nav.replaceWindowLocation).not.toHaveBeenCalled();
+    expect(requests.filter((r) => r.startsWith('DELETE'))).toEqual([]);
+    flush.mockRestore();
+    error.mockRestore();
   });
 
   it('still ends here when the renewal is refused and no other tab signed in to it', async () => {
