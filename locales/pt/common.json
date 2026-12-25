@@ -2701,7 +2701,8 @@
           "owner_signin_required": "Entre nesta conta novamente e tente outra vez.",
           "https_required": "Isso requer uma conexão segura (HTTPS).",
           "storage_failed": "O servidor não conseguiu ler ou armazenar a lista. Tente novamente mais tarde."
-        }
+        },
+        "other_server": "{count, plural, one {# conta não foi adicionada} other {# contas não foram adicionadas}}: este navegador já tem uma conta com o mesmo nome de usuário em outro servidor no mesmo endereço. Remova essa conta primeiro e restaure a lista novamente."
       },
       "shared_accounts": {
         "title": "Compartilhados comigo",

@@ -2700,7 +2700,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, other {# 個帳戶}}未新增：此瀏覽器中已有一個使用者名稱相同的帳戶，位於相同位址的另一部伺服器上。請先移除該帳戶，然後重新還原清單。"
       },
       "shared_accounts": {
         "title": "與我共用",

@@ -2701,7 +2701,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# cont nu a fost adăugat} few {# conturi nu au fost adăugate} other {# de conturi nu au fost adăugate}}: acest browser are deja un cont cu același nume de utilizator pe alt server de la aceeași adresă. Eliminați mai întâi acel cont, apoi restaurați din nou lista."
       },
       "shared_accounts": {
         "title": "Partajat cu mine",

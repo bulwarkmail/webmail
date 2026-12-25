@@ -2701,7 +2701,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {No s'ha afegit # compte} other {No s'han afegit # comptes}}: aquest navegador ja té un compte amb el mateix nom d'usuari en un altre servidor a la mateixa adreça. Elimineu primer aquest compte i torneu a restaurar la llista."
       },
       "shared_accounts": {
         "title": "Compartit amb mi",

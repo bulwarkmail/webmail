@@ -2700,7 +2700,8 @@
           "owner_signin_required": "Accedi di nuovo a questo account, poi riprova.",
           "https_required": "Serve una connessione sicura (HTTPS).",
           "storage_failed": "Il server non è riuscito a leggere o salvare l'elenco. Riprova più tardi."
-        }
+        },
+        "other_server": "{count, plural, one {# account non è stato aggiunto} other {# account non sono stati aggiunti}}: questo browser ha già un account con lo stesso nome utente su un altro server allo stesso indirizzo. Rimuovi prima quell'account, poi ripristina di nuovo l'elenco."
       },
       "shared_accounts": {
         "title": "Condivisi con me",

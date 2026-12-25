@@ -2706,7 +2706,8 @@
           "owner_signin_required": "Logga in på det här kontot igen och försök sedan igen.",
           "https_required": "Det här kräver en säker anslutning (HTTPS).",
           "storage_failed": "Servern kunde inte läsa eller spara listan. Försök igen senare."
-        }
+        },
+        "other_server": "{count, plural, one {# konto lades} other {# konton lades}} inte till: den här webbläsaren har redan ett konto med samma användarnamn på en annan server på samma adress. Ta först bort det kontot och återställ sedan listan igen."
       },
       "shared_accounts": {
         "title": "Delat med mig",

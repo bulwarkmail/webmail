@@ -2698,7 +2698,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, other {# 件のアカウント}}は追加されませんでした。このブラウザーには、同じアドレスの別のサーバーに同じユーザー名のアカウントがすでにあります。先にそのアカウントを削除してから、もう一度リストを復元してください。"
       },
       "shared_accounts": {
         "title": "自分と共有",

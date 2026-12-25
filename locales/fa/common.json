@@ -2695,7 +2695,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# حساب اضافه نشد} other {# حساب اضافه نشدند}}: این مرورگر از قبل حسابی با همین نام کاربری روی سرور دیگری در همین نشانی دارد. ابتدا آن حساب را حذف کنید و سپس فهرست را دوباره بازیابی کنید."
       },
       "shared_accounts": {
         "title": "اشتراکی با من",

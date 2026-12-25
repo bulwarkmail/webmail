@@ -2698,7 +2698,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# account is} other {# accounts zijn}} niet toegevoegd: deze browser heeft al een account met dezelfde gebruikersnaam op een andere server op hetzelfde adres. Verwijder eerst dat account en herstel de lijst daarna opnieuw."
       },
       "shared_accounts": {
         "title": "Gedeeld met mij",

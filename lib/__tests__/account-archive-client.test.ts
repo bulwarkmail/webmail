@@ -49,6 +49,29 @@ describe('collectAccounts', () => {
 });
 
 describe('restoreArchive', () => {
+  it('leaves an account of another server on the same host alone, and gives it no password', async () => {
+    const id = add('a@example.com', 'basic');
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, isConnected: false });
+    const before = useAccountStore.getState().getAccountById(id);
+    const result = await restoreArchive([
+      { username: 'a@example.com', serverUrl: 'https://mail.example.com:8443', label: 'Other', avatarColor: '#16a34a', password: 'other-secret' },
+    ], true);
+    expect(auth.signIn).not.toHaveBeenCalled();
+    expect(useAccountStore.getState().getAccountById(id)).toEqual(before);
+    expect(result).toMatchObject({ added: 0, updated: 0, skipped: 0, otherServer: 1, waiting: 0 });
+  });
+
+  it('takes two spellings of one server address as the same server', async () => {
+    const id = add('a@example.com', 'basic');
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, isConnected: false });
+    auth.signIn.mockResolvedValue(true);
+    const result = await restoreArchive([
+      { username: 'a@example.com', serverUrl: 'https://MAIL.example.com:443/', label: 'Mine', avatarColor: '#16a34a', password: 'right' },
+    ], true);
+    expect(auth.signIn).toHaveBeenCalledWith(id, 'right', true);
+    expect(result).toMatchObject({ updated: 1, otherServer: 0, signedIn: 1 });
+  });
+
   const entry = (username: string, password?: string) => ({ username, serverUrl: server, label: username, avatarColor: '#2563eb', password });
 
   it('signs in to the accounts saved with a password and leaves the others waiting', async () => {

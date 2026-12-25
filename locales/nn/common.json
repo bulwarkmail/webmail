@@ -2699,7 +2699,8 @@
           "owner_signin_required": "Logg inn på denne kontoen på nytt, og prøv igjen.",
           "https_required": "Dette krev ei sikker (HTTPS) tilkopling.",
           "storage_failed": "Tenaren klarte ikkje lese eller lagre lista. Prøv igjen seinare."
-        }
+        },
+        "other_server": "{count, plural, one {# konto vart} other {# kontoar vart}} ikkje lagde til: denne nettlesaren har allereie ein konto med same brukarnamn på ein annan tenar på same adresse. Fjern den kontoen først, og gjenopprett så lista på nytt."
       },
       "shared_accounts": {
         "title": "Delt med meg",

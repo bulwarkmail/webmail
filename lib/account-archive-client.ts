@@ -1,7 +1,8 @@
 import { apiFetch } from '@/lib/browser-navigation';
 import { IS_LITE } from '@/lib/lite';
 import { generateAccountId, getMaxAccounts } from '@/lib/account-utils';
-import { useAccountStore } from '@/stores/account-store';
+import { mailServerKey } from '@/lib/offline/state';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ArchiveEnvelope, ArchiveOwner, ArchivedAccount } from './account-archive';
 
@@ -45,16 +46,30 @@ export function collectAccounts(includePasswords = false): ArchivedAccount[] {
   });
 }
 
+/** The account id leaves out the port and path, so it can name an account of another server on the same host. */
+function sameServer(account: AccountEntry, entry: ArchivedAccount): boolean {
+  return mailServerKey(account.serverUrl) === mailServerKey(entry.serverUrl);
+}
+
+/** This browser's account for an archived one, on the same server. */
+function accountFor(entry: ArchivedAccount): AccountEntry | undefined {
+  const account = useAccountStore.getState().getAccountById(generateAccountId(entry.username, entry.serverUrl));
+  return account && sameServer(account, entry) ? account : undefined;
+}
+
 /**
  * Adds the archived accounts this browser lacks, each waiting for its own
- * sign-in, and gives the ones it has their archived label and colour.
+ * sign-in, and gives the ones it has their archived label and colour. One
+ * whose id an account of another server has is left out (`otherServer`).
  */
-export function restoreAccounts(archived: ArchivedAccount[]): { added: number; updated: number; skipped: number } {
+export function restoreAccounts(archived: ArchivedAccount[]): { added: number; updated: number; skipped: number; otherServer: number } {
   const store = useAccountStore.getState();
-  let added = 0, updated = 0, skipped = 0;
+  let added = 0, updated = 0, skipped = 0, otherServer = 0;
   for (const entry of archived) {
     const id = generateAccountId(entry.username, entry.serverUrl);
-    if (store.getAccountById(id)) {
+    const existing = store.getAccountById(id);
+    if (existing && !sameServer(existing, entry)) { otherServer++; continue; }
+    if (existing) {
       store.updateAccount(id, { label: entry.label, avatarColor: entry.avatarColor });
       updated++;
       continue;
@@ -68,7 +83,7 @@ export function restoreAccounts(archived: ArchivedAccount[]): { added: number; u
     store.updateAccount(id, { avatarColor: entry.avatarColor });
     added++;
   }
-  return { added, updated, skipped };
+  return { added, updated, skipped, otherServer };
 }
 
 /**
@@ -88,16 +103,14 @@ export async function restoreArchive(archived: ArchivedAccount[], rememberMeAllo
   let signedIn = 0, signInFailed = 0, serverTooOld = 0;
   for (const entry of archived) {
     if (!entry.password) continue;
-    const id = generateAccountId(entry.username, entry.serverUrl);
-    const account = useAccountStore.getState().getAccountById(id);
-    if (!account || account.authMode !== 'basic' || useAuthStore.getState().getClientForAccount(id)) continue;
-    const outcome = await useAuthStore.getState().signInRestoredAccount(id, entry.password, rememberMe);
+    const account = accountFor(entry);
+    if (!account || account.authMode !== 'basic' || useAuthStore.getState().getClientForAccount(account.id)) continue;
+    const outcome = await useAuthStore.getState().signInRestoredAccount(account.id, entry.password, rememberMe);
     if (outcome === true) signedIn++;
     else signInFailed++;
     // Its server is too old for Bulwark: the summary says so, not only that it failed.
     if (outcome === 'server_too_old') serverTooOld++;
   }
-  const waiting = archived.filter(e => useAccountStore.getState()
-    .getAccountById(generateAccountId(e.username, e.serverUrl))?.awaitingSignIn).length;
+  const waiting = archived.filter(e => accountFor(e)?.awaitingSignIn).length;
   return { ...result, signedIn, signInFailed, serverTooOld, waiting };
 }

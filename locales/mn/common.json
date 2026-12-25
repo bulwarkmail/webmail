@@ -2696,7 +2696,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# бүртгэл} other {# бүртгэл}} нэмэгдсэнгүй: энэ хөтчид ижил хаяг дээрх өөр серверт ижил хэрэглэгчийн нэртэй бүртгэл аль хэдийн байна. Эхлээд тэр бүртгэлийг хасаад, дараа нь жагсаалтыг дахин сэргээнэ үү."
       },
       "shared_accounts": {
         "title": "Надтай хуваалцсан",

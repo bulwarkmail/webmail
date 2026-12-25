@@ -2698,7 +2698,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# účet nebyl přidán} few {# účty nebyly přidány} many {# účtu nebylo přidáno} other {# účtů nebylo přidáno}}: v tomto prohlížeči už je účet se stejným uživatelským jménem na jiném serveru se stejnou adresou. Nejprve tento účet odeberte a potom seznam obnovte znovu."
       },
       "shared_accounts": {
         "title": "Sdíleno se mnou",

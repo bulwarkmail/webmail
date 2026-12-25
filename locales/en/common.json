@@ -2703,7 +2703,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# account was} other {# accounts were}} not added: this browser already has an account with the same username on another server at the same address. Remove that account first, then restore the list again."
       },
       "shared_accounts": {
         "title": "Shared with me",

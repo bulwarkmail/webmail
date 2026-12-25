@@ -2701,7 +2701,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# учётная запись не добавлена} few {# учётные записи не добавлены} many {# учётных записей не добавлено} other {# учётной записи не добавлено}}: в этом браузере уже есть учётная запись с тем же именем пользователя на другом сервере по тому же адресу. Сначала удалите её, а затем восстановите список ещё раз."
       },
       "shared_accounts": {
         "title": "Доступные мне",

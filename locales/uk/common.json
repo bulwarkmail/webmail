@@ -2700,7 +2700,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# обліковий запис не додано} few {# облікові записи не додано} many {# облікових записів не додано} other {# облікового запису не додано}}: у цьому браузері вже є обліковий запис із тим самим іменем користувача на іншому сервері за тією самою адресою. Спочатку вилучіть його, а потім відновіть список ще раз."
       },
       "shared_accounts": {
         "title": "Доступні мені",

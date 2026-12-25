@@ -2640,7 +2640,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {חשבון אחד לא נוסף} two {שני חשבונות לא נוספו} other {# חשבונות לא נוספו}}: בדפדפן הזה כבר יש חשבון עם אותו שם משתמש בשרת אחר באותה כתובת. יש להסיר קודם את החשבון ההוא ואז לשחזר שוב את הרשימה."
       },
       "shared_accounts": {
         "title": "משותף איתי",

@@ -2699,7 +2699,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# hesap} other {# hesap}} eklenmedi: bu tarayıcıda aynı adresteki başka bir sunucuda aynı kullanıcı adına sahip bir hesap zaten var. Önce o hesabı kaldırın, ardından listeyi yeniden geri yükleyin."
       },
       "shared_accounts": {
         "title": "Benimle paylaşılanlar",

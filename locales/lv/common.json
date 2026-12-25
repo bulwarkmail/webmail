@@ -2697,7 +2697,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, zero {# konti netika pievienoti} one {# konts netika pievienots} other {# konti netika pievienoti}}: šajā pārlūkā jau ir konts ar tādu pašu lietotājvārdu citā serverī tajā pašā adresē. Vispirms noņemiet to kontu un pēc tam atjaunojiet sarakstu vēlreiz."
       },
       "shared_accounts": {
         "title": "Kopīgots ar mani",

@@ -2698,7 +2698,8 @@
           "owner_signin_required": "Logi sellesse kontosse uuesti sisse ja proovi siis uuesti.",
           "https_required": "See vajab turvalist (HTTPS) ühendust.",
           "storage_failed": "Server ei saanud nimekirja lugeda ega salvestada. Proovi hiljem uuesti."
-        }
+        },
+        "other_server": "{count, plural, one {# kontot} other {# kontot}} ei lisatud: selles brauseris on juba sama kasutajanimega konto teises serveris samal aadressil. Eemalda esmalt see konto ja taasta siis nimekiri uuesti."
       },
       "shared_accounts": {
         "title": "Minuga jagatud",

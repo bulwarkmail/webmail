@@ -2696,7 +2696,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, other {계정 #개}}가 추가되지 않았습니다. 이 브라우저에는 같은 주소의 다른 서버에 같은 사용자 이름을 쓰는 계정이 이미 있습니다. 먼저 그 계정을 제거한 다음 목록을 다시 복원하세요."
       },
       "shared_accounts": {
         "title": "나와 공유됨",

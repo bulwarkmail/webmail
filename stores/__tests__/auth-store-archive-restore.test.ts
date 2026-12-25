@@ -53,7 +53,7 @@ it('adds missing accounts awaiting sign-in and relabels the ones already here', 
   expect(collectAccounts()).toEqual([
     { username: signedIn.username, serverUrl: signedIn.serverUrl, label: 'Bob', avatarColor: '#000000' },
   ]);
-  expect(restoreAccounts(archived)).toEqual({ added: 1, updated: 1, skipped: 0 });
+  expect(restoreAccounts(archived)).toEqual({ added: 1, updated: 1, skipped: 0, otherServer: 0 });
   const [bob, alice] = useAccountStore.getState().accounts;
   expect(bob).toMatchObject({ label: 'Bob at work', avatarColor: '#2563eb', isDefault: true });
   expect(bob.awaitingSignIn).toBeUndefined();

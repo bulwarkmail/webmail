@@ -2703,7 +2703,8 @@
           "owner_signin_required": "Hãy đăng nhập lại vào tài khoản này rồi thử lại.",
           "https_required": "Điều này cần có kết nối an toàn (HTTPS).",
           "storage_failed": "Máy chủ không thể đọc hoặc lưu trữ danh sách. Hãy thử lại sau."
-        }
+        },
+        "other_server": "Không thêm được {count, plural, other {# tài khoản}}: trình duyệt này đã có tài khoản cùng tên người dùng trên một máy chủ khác ở cùng địa chỉ. Hãy xóa tài khoản đó trước, rồi khôi phục lại danh sách."
       },
       "shared_accounts": {
         "title": "Đã chia sẻ với tôi",

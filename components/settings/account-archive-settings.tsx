@@ -32,6 +32,7 @@ export function restoreSummary(t: BackupT, tLoginError: BackupT, result: Awaited
     result.signInFailed ? t('sign_in_failed', { count: result.signInFailed }) : '',
     result.serverTooOld ? tLoginError('server_too_old') : '',
     result.skipped ? t('skipped', { count: result.skipped }) : '',
+    result.otherServer ? t('other_server', { count: result.otherServer }) : '',
   ].join(' ').trim();
 }
 

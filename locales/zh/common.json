@@ -2697,7 +2697,8 @@
           "owner_signin_required": "请重新登录此账户后再试。",
           "https_required": "需要安全的（HTTPS）连接。",
           "storage_failed": "服务器无法读取或保存列表，请稍后再试。"
-        }
+        },
+        "other_server": "{count, plural, other {# 个账户}}未添加：此浏览器中已有一个用户名相同的账户，位于同一地址的另一台服务器上。请先移除该账户，然后重新恢复列表。"
       },
       "shared_accounts": {
         "title": "与我共享",

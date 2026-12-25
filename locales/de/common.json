@@ -2699,7 +2699,8 @@
           "owner_signin_required": "Melden Sie sich erneut bei diesem Konto an und versuchen Sie es dann noch einmal.",
           "https_required": "Dafür ist eine sichere (HTTPS-)Verbindung nötig.",
           "storage_failed": "Der Server konnte die Liste nicht lesen oder speichern. Versuchen Sie es später erneut."
-        }
+        },
+        "other_server": "{count, plural, one {# Konto wurde} other {# Konten wurden}} nicht hinzugefügt: In diesem Browser gibt es bereits ein Konto mit demselben Benutzernamen auf einem anderen Server unter derselben Adresse. Entfernen Sie zuerst dieses Konto und stellen Sie die Liste dann erneut wieder her."
       },
       "shared_accounts": {
         "title": "Mit mir geteilt",

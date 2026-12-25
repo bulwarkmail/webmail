@@ -2697,7 +2697,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# fiók nem lett hozzáadva} other {# fiók nem lett hozzáadva}}: ebben a böngészőben már van azonos felhasználónevű fiók egy másik kiszolgálón, ugyanazon a címen. Előbb távolítsa el azt a fiókot, majd állítsa vissza újra a listát."
       },
       "shared_accounts": {
         "title": "Velem megosztva",

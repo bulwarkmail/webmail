@@ -2696,7 +2696,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, zero {لم يُضَف أي حساب} one {لم يُضَف حساب واحد} two {لم يُضَف حسابان} few {لم تُضَف # حسابات} many {لم يُضَف # حسابًا} other {لم يُضَف # حساب}}: يوجد في هذا المتصفح حساب باسم المستخدم نفسه على خادم آخر في العنوان نفسه. أزِل ذلك الحساب أولًا، ثم استعد القائمة مرة أخرى."
       },
       "shared_accounts": {
         "title": "مشترك معي",

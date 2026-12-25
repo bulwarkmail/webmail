@@ -2705,7 +2705,8 @@
           "owner_signin_required": "Znova se prijavite v ta račun in poskusite znova.",
           "https_required": "Za to je potrebna varna povezava (HTTPS).",
           "storage_failed": "Strežnik seznama ni mogel prebrati ali shraniti. Poskusite znova pozneje."
-        }
+        },
+        "other_server": "{count, plural, one {# račun ni bil dodan} two {# računa nista bila dodana} few {# računi niso bili dodani} other {# računov ni bilo dodanih}}: v tem brskalniku je že račun z istim uporabniškim imenom na drugem strežniku na istem naslovu. Najprej odstranite ta račun, nato znova obnovite seznam."
       },
       "shared_accounts": {
         "title": "Deljeno z mano",

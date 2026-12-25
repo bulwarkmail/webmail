@@ -2698,7 +2698,8 @@
           "owner_signin_required": "Logg på denne kontoen på nytt, og prøv igjen.",
           "https_required": "Dette krever en sikker tilkobling (HTTPS).",
           "storage_failed": "Serveren kunne ikke lese eller lagre listen. Prøv igjen senere."
-        }
+        },
+        "other_server": "{count, plural, one {# konto ble} other {# kontoer ble}} ikke lagt til: Denne nettleseren har allerede en konto med samme brukernavn på en annen tjener på samme adresse. Fjern den kontoen først, og gjenopprett deretter listen på nytt."
       },
       "shared_accounts": {
         "title": "Delt med meg",
