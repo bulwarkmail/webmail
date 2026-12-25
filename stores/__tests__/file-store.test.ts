@@ -413,6 +413,33 @@ describe('file-store hierarchy (issue #379)', () => {
     expect(nodes.find(n => n.id === 'a')).toMatchObject({ name: 'a.txt', parentId: docs!.id });
   });
 
+  it('keeps the marker of a folder it could not create, and makes the folder on the next visit', async () => {
+    const client = makeMockClient([marker('photos', 'Photos 100%', null), marker('docs', 'Docs', null)]);
+    const { createFileDirectory, updateFileNode } = client;
+    client.createFileDirectory = async (name, parentId) => {
+      if (name !== 'Docs') throw new Error('over quota');
+      return createFileDirectory(name, parentId);
+    };
+    useFileStore.getState().initClient(client);
+    expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(true);
+    expect(client._nodes().find(n => n.id === 'photos')).toMatchObject({ name: 'Photos 100%' });
+    expect(client._nodes().find(n => n.id === 'docs')).toBeUndefined();
+
+    // Nor is the name lost when giving it back fails as well.
+    client.updateFileNode = async (id, updates) => {
+      if (updates.name === 'Photos 100%') throw new Error('offline');
+      return updateFileNode(id, updates);
+    };
+    await useFileStore.getState().migrateLegacyFlatNodes();
+    expect(client._nodes().find(n => n.id === 'photos')).toBeDefined();
+
+    Object.assign(client, { createFileDirectory, updateFileNode });
+    expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(true);
+    const nodes = client._nodes();
+    expect(nodes.find(n => n.id === 'photos')).toBeUndefined();
+    expect(nodes.find(n => n.name === 'Photos 100%')?.blobId).toBeNull();
+  });
+
   it('leaves names with a slash of the user alone, and does not run again once it is done', async () => {
     const client = makeMockClient([file('wide', 'AC／DC.mp3', null), file('fraction', '1⁄2.txt', null)]);
     useFileStore.getState().initClient(client, 'migrated-login');
