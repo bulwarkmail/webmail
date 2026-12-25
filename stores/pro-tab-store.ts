@@ -354,7 +354,7 @@ interface ProTabState extends ProTabCoreState {
   openSidebarAppTab: (appId: string, name: string) => string;
   openPluginPageTab: (page: ProPluginPageTabData, name: string) => string;
   /** A document has one tab: opening it again goes there. */
-  openDocumentTab: (doc: OpenableDocument, opts?: OpenTabOptions) => string;
+  openDocumentTab: (doc: NonNullable<ProTab['documentData']>, opts?: OpenTabOptions) => string;
   /** Its name and type, read again after a reload. */
   nameDocumentTab: (id: string, doc: OpenableDocument) => void;
   /** Closes an app's tab, if it is open: a policy turned the app off. */
@@ -917,7 +917,11 @@ export const useProTabStore = create<ProTabState>()(
           else if (closed.folderData) get().openFolderTab(closed.folderData, { pane });
           else if (closed.searchData) get().openSearchTab(closed.searchData, { pane });
           else if (closed.appData) get().openSidebarAppTab(closed.appData.appId, closed.title ?? '');
-          else if (closed.documentData) get().openDocumentTab({ ...closed.documentData, name: closed.documentData.name ?? closed.title ?? '' }, { pane });
+          else if (closed.documentData) {
+            // Closed before its name was read again: it is read now, as after a reload (useRestoredTabTitles).
+            const name = closed.documentData.name ?? (closed.title === TITLE_UNTIL_LOADED ? undefined : closed.title);
+            get().openDocumentTab({ ...closed.documentData, name }, { pane });
+          }
           else if (closed.pageData) get().openPluginPageTab(closed.pageData, closed.title ?? '');
           else get().openTab(closed.kind as ProAppTabKind);
           return true;
@@ -1102,7 +1106,7 @@ export const useProTabStore = create<ProTabState>()(
           const existing = get().tabs.find((tab) => tab.documentData && documentKey(tab.documentData) === documentKey(doc));
           if (existing) return showExisting(existing, opts);
           const newTab: ProTab = {
-            id: makeId(), kind: 'document', labelKey: '', title: doc.name, closeable: true, documentData: doc,
+            id: makeId(), kind: 'document', labelKey: '', title: doc.name ?? TITLE_UNTIL_LOADED, closeable: true, documentData: doc,
             paneId: opts?.pane ?? get().focusedPaneId,
           };
           addTab(newTab, opts);

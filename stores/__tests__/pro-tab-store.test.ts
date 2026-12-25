@@ -769,6 +769,18 @@ describe('closed tabs', () => {
     assertInvariants();
   });
 
+  it('bring a document closed before its name was back without one, so it is still looked up', () => {
+    const doc = { kind: 'file', id: 'f1', login: 'login-a', owner: 'acc' } as const;
+    useProTabStore.setState({ closedTabs: [{ id: 'x', kind: 'document', labelKey: '', title: '…', paneId: 'main', documentData: doc }] });
+    store().reopenClosedTab();
+    const tab = store().tabs.find((candidate) => candidate.kind === 'document')!;
+    expect(tab.documentData?.name).toBeUndefined();
+    store().nameDocumentTab(tab.id, { ...doc, name: 'Budget.xlsx' });
+    store().closeTab(tab.id);
+    store().reopenClosedTab();
+    expect(store().tabs.find((candidate) => candidate.kind === 'document')?.title).toBe('Budget.xlsx');
+  });
+
   it('have no message that was being written, and nothing of an account signed out', () => {
     store().closeTab(store().openComposeTabHere({ sessionId: 1, mode: 'compose', title: 'Draft' }));
     store().closeTab(store().openEmailTab({ ...data(1), clientAccountId: 'login-b' }));
