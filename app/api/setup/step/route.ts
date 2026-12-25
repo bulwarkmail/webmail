@@ -3,6 +3,8 @@ import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response'
 import { configManager } from '@/lib/admin/config-manager';
 import { CONFIG_ENV_MAP } from '@/lib/admin/types';
 import { parseJmapServers } from '@/lib/admin/jmap-servers';
+import { mailProxyUrl } from '@/lib/mail-proxy/client';
+import { withoutTrailingSlashes } from '@/lib/http-url';
 import { effectiveConsent, updateState, reschedule } from '@/lib/telemetry';
 import { logger } from '@/lib/logger';
 import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
@@ -140,6 +142,13 @@ export async function POST(request: NextRequest) {
 
   try {
     await configManager.ensureLoaded();
+    // A JMAP server chosen after the mail proxy (PUT /api/setup/mail-proxy, or
+    // JMAP_INTERNAL_SERVER_URL in its Compose file): Bulwark's own requests
+    // must not keep going to the proxy.
+    if ('jmapServerUrl' in updates) {
+      const internal = (configManager.get<string>('jmapInternalServerUrl', '') || '').trim();
+      if (internal && withoutTrailingSlashes(internal) === mailProxyUrl()) updates.jmapInternalServerUrl = '';
+    }
     await configManager.setAdminConfig(updates);
     if (emptied.length > 0) {
       const sources = configManager.getAllWithSources();

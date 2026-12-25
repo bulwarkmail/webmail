@@ -22,6 +22,7 @@ vi.mock('@/lib/browser-navigation', () => ({
   getPathPrefix: () => '',
   withBasePath: (p: string) => p,
 }));
+vi.mock('@/lib/setup/browser-reach', () => ({ reachFromBrowser: async () => 'ok' }));
 vi.mock('@/lib/setup/url-token', () => ({ takeSetupTokenFromUrl: () => '' }));
 
 const { default: SetupWizardPage } = await import('../page');
@@ -36,6 +37,7 @@ describe('setup wizard, additional servers', () => {
         <SetupWizardPage />
       </NextIntlClientProvider>,
     );
+    fireEvent.click(await screen.findByLabelText('Stalwart', { exact: false }));
     await screen.findByText(en.setup.server.additional_title);
     fireEvent.change(screen.getByLabelText(en.setup.server.url_label), { target: { value: 'https://mail.example.com' } });
     fireEvent.click(screen.getByRole('button', { name: en.setup.server.add }));
@@ -62,6 +64,7 @@ describe('setup wizard, additional servers', () => {
         <SetupWizardPage />
       </NextIntlClientProvider>,
     );
+    fireEvent.click(await screen.findByLabelText('Stalwart', { exact: false }));
     await screen.findByText(en.setup.server.additional_title);
     fireEvent.change(screen.getByLabelText(en.setup.server.url_label), { target: { value: 'https://mail.example.com' } });
     fireEvent.click(screen.getByRole('button', { name: en.setup.server.add }));

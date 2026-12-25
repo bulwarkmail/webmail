@@ -1,51 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { configManager } from '@/lib/admin/config-manager';
 import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
 import { readJsonBody } from '@/lib/api/json-body';
-import { classifyProbeError } from '@/lib/setup/probe-error';
+import { mailProxyUrl } from '@/lib/mail-proxy/client';
+import { parseHttpUrl, withoutTrailingSlashes } from '@/lib/http-url';
+import { probeJmapServer } from '@/lib/setup/jmap-probe';
 
 export const dynamic = 'force-dynamic';
 
-const JMAP_ENDPOINTS = ['/.well-known/jmap', '/jmap/session', '/jmap'];
-const FETCH_TIMEOUT_MS = 5000;
-const MAX_REDIRECTS = 3;
-
 /**
- * Follow redirects by hand and only towards the same host (path / trailing
- * slash fixes) or an https upgrade of it. The wizard's server is allowed to
- * be private (it usually is - docker-internal Stalwart), but a probe URL must
- * not be steerable at some *other* internal host via a redirect chain.
+ * The address Bulwark's own server will use for the server under test: an
+ * internal one the operator set (JMAP_INTERNAL_SERVER_URL), as after setup.
+ * The mail proxy's address is none: it belongs to IMAP servers.
  */
-async function probe(url: string, method: 'GET' | 'HEAD'): Promise<Response> {
-  let current = new URL(url);
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    let res: Response;
-    try {
-      res = await fetch(current, { method, redirect: 'manual', signal: controller.signal });
-    } finally {
-      clearTimeout(timer);
-    }
-    if (res.status < 300 || res.status >= 400) return res;
-    const location = res.headers.get('location');
-    if (!location) return res;
-    const next = new URL(location, current);
-    const sameHost = next.host === current.host && next.protocol === current.protocol;
-    const httpsUpgrade = next.protocol === 'https:' && next.hostname === current.hostname;
-    if (!sameHost && !httpsUpgrade) {
-      throw new Error(`Redirected to a different host (${next.host})`);
-    }
-    await res.body?.cancel().catch(() => {});
-    current = next;
-  }
-  throw new Error('Too many redirects');
+async function internalAddress(): Promise<string | null> {
+  await configManager.ensureLoaded();
+  const url = withoutTrailingSlashes((configManager.get<string>('jmapInternalServerUrl', '') || '').trim());
+  return url && url !== mailProxyUrl() && parseHttpUrl(url) ? url : null;
 }
 
 /**
- * POST /api/setup/test-jmap - server-side probe of a JMAP server. Mirrors
- * the check_jmap_server() helper in setup.sh: we hit a few common session
- * endpoints and look for capability strings to confirm the URL is actually
- * a JMAP server (vs. a generic HTTP 200 page).
+ * POST /api/setup/test-jmap - looks at a JMAP server from Bulwark's own
+ * server and says whether people can sign in to it, and if not, why
+ * (lib/setup/jmap-probe.ts). The wizard then asks the browser the same.
  *
  * Body: { url: string }
  */
@@ -71,40 +48,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ status: 'invalid_url', reason: 'scheme', message: 'URL must use http or https' });
   }
 
-  const base = raw.replace(/\/+$/, '');
-
-  for (const endpoint of JMAP_ENDPOINTS) {
-    const target = base + endpoint;
-    try {
-      const res = await probe(target, 'GET');
-
-      if (!res.ok) continue;
-      const text = await res.text();
-      if (looksLikeJmapSession(text)) {
-        return NextResponse.json({ status: 'jmap_detected' });
-      }
-    } catch {
-      // Try the next endpoint; we'll fall through to a final reachability
-      // check below if none match.
-    }
-  }
-
-  // No JMAP session found. Was the server even reachable?
-  try {
-    await probe(base, 'HEAD');
-    return NextResponse.json({ status: 'reachable_no_jmap' });
-  } catch (error) {
-    return NextResponse.json({
-      status: 'unreachable',
-      // What went wrong, so the wizard can say what to fix; the message
-      // stays for logs and older clients.
-      reason: classifyProbeError(error, parsed.hostname),
-      host: parsed.host,
-      message: error instanceof Error ? error.message : 'Connection failed',
-    });
-  }
-}
-
-function looksLikeJmapSession(body: string): boolean {
-  return /"capabilities"|"apiUrl"|"downloadUrl"|"urn:ietf:params:jmap/i.test(body);
+  return NextResponse.json(await probeJmapServer((await internalAddress()) ?? raw));
 }

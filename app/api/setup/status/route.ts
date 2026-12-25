@@ -5,6 +5,7 @@ import { isStoreUnavailableError } from '@/lib/shared-store';
 import { configManager } from '@/lib/admin/config-manager';
 import { isConfigReadOnly } from '@/lib/admin/paths';
 import { SENSITIVE_CONFIG_KEYS } from '@/lib/admin/types';
+import { mailProxyUrl } from '@/lib/mail-proxy/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +54,7 @@ export async function GET() {
       authenticated,
       readOnly: isConfigReadOnly(),
       partialConfig,
+      ...(authenticated ? { mailProxy: mailProxyUrl() !== null } : {}),
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );
