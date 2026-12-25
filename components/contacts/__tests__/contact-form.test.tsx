@@ -683,6 +683,17 @@ describe('ContactForm keeps what was not edited', () => {
     });
   });
 
+  it('saves a department without an organization', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
+    fireEvent.change(screen.getByLabelText('given_name'), { target: { value: 'Nora' } });
+    fireEvent.change(screen.getByPlaceholderText('department_placeholder'), { target: { value: 'Sales' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].organizations).toEqual({ o0: { units: [{ name: 'Sales' }] } });
+  });
+
   it("shows street and number in the address's own order, German fields as Street, Postcode + City", () => {
     render(<ContactForm contact={card} onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByDisplayValue('Hauptstraße 1')).toBeInTheDocument();

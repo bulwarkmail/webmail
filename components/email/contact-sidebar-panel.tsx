@@ -194,7 +194,7 @@ export function ContactSidebarPanel({
                   <div key={i} className="text-sm">
                     {o.name}
                     {o.units && o.units.length > 0 && (
-                      <span className="text-muted-foreground"> - {o.units.map(u => u.name).join(", ")}</span>
+                      <span className="text-muted-foreground">{o.name ? " - " : ""}{o.units.map(u => u.name).join(", ")}</span>
                     )}
                   </div>
                 ))}

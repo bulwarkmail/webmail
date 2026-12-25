@@ -393,12 +393,13 @@ function addTitle(card: ContactCard, name: string, kind: "title" | "role"): void
 const WORK_PROPERTIES: Record<string, PropertyHandler> = {
   ORG: ({ card }, { val }) => {
     if (!card.organizations) card.organizations = {};
-    const orgParts = val.split(";").filter(Boolean);
+    // ";Sales" is a department without an organization name.
+    const [name, ...units] = val.split(";");
     const key = nextValueKey(card.organizations, "o");
     if (!key) return;
     card.organizations[key] = {
-      name: orgParts[0],
-      units: orgParts.slice(1).map(u => ({ name: u })),
+      name: name || undefined,
+      units: units.filter(Boolean).map(u => ({ name: u })),
     };
   },
   TITLE: ({ card }, { val }) => addTitle(card, val, "title"),
