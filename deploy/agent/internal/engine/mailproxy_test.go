@@ -63,22 +63,38 @@ func (r *rig) assertProxy(version, digest, data string) {
 }
 
 func TestMailProxyUpdateAndRollback(t *testing.T) {
+	// The data stays unless --restore-data asks for the backup.
+	for restore, data := range map[bool]string{false: "new-format", true: "logins"} {
+		r := proxyRig(t)
+		if run := r.updateProxy(dNew, "1.2.1"); run.Result != control.ResultOK {
+			t.Fatalf("%+v", run)
+		}
+		r.assertProxy("1.2.1", dNew, "new-format")
+
+		l := r.log("mail-proxy-rollback")
+		defer l.Close()
+		run := r.e.RollbackProxy(context.Background(), restore, l)
+		if run.Result != control.ResultOK || (run.DataRestored != nil) != restore {
+			t.Fatalf("restore %v: %+v", restore, run)
+		}
+		r.assertProxy("1.2.0", dOld, data)
+		// The version left behind is not installed again by itself.
+		if ProxyUpdate(r.e.State.Get().MailProxy, state.Image{Digest: dNew, Version: "1.2.1"}) {
+			t.Fatal("1.2.1 comes back after the rollback")
+		}
+	}
+}
+
+func TestMailProxyRollbackThatFailsKeepsTheCurrentVersion(t *testing.T) {
 	r := proxyRig(t)
-	if run := r.updateProxy(dNew, "1.2.1"); run.Result != control.ResultOK {
+	r.updateProxy(dNew, "1.2.1")
+	r.docker.images[dOld] = behaviour{} // 1.2.0 can't use the newer data
+	l := r.log("mail-proxy-rollback")
+	defer l.Close()
+	if run := r.e.RollbackProxy(context.Background(), false, l); run.Result != control.ResultFailed {
 		t.Fatalf("%+v", run)
 	}
 	r.assertProxy("1.2.1", dNew, "new-format")
-
-	l := r.log("mail-proxy-rollback")
-	defer l.Close()
-	if run := r.e.RollbackProxy(context.Background(), l); run.Result != control.ResultOK {
-		t.Fatalf("%+v", run)
-	}
-	r.assertProxy("1.2.0", dOld, "logins")
-	// The version left behind is not installed again by itself.
-	if ProxyUpdate(r.e.State.Get().MailProxy, state.Image{Digest: dNew, Version: "1.2.1"}) {
-		t.Fatal("1.2.1 comes back after the rollback")
-	}
 }
 
 func TestMailProxyBrokenUpdateGoesBack(t *testing.T) {

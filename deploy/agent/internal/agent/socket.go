@@ -149,7 +149,7 @@ func (a *Agent) handle(ctx context.Context, req api.Request, started func(string
 		return out, nil
 	case api.CmdRollback:
 		if req.MailProxy {
-			return a.runJob(ctx, &job{action: engine.RunProxyRollback}, started)
+			return a.runJob(ctx, &job{action: engine.RunProxyRollback, restoreData: req.RestoreData}, started)
 		}
 		return a.runJob(ctx, &job{action: "rollback", restoreData: req.RestoreData}, started)
 	case api.CmdRestart:

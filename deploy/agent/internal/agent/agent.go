@@ -547,7 +547,7 @@ func (a *Agent) execute(ctx context.Context, j *job) result {
 		run = a.Engine.UpdateProxy(ctx, *j.proxy, rl)
 	case engine.RunProxyRollback:
 		a.setPhase(control.StateRollingBack)
-		run = a.Engine.RollbackProxy(ctx, rl)
+		run = a.Engine.RollbackProxy(ctx, j.restoreData, rl)
 	case engine.RunProxyRestart:
 		a.setPhase(control.StateRestarting)
 		run = a.Engine.RestartProxy(ctx, rl)

@@ -47,6 +47,16 @@ func (u UninstallPlan) Volumes() []string {
 	return v
 }
 
+// Containers are the ones uninstall removes. A container with the mail proxy's
+// name belongs to someone else when this install has no mail proxy.
+func (u UninstallPlan) Containers() []string {
+	c := []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles}
+	if u.Install != nil && u.Install.MailProxy {
+		c = append(c, layout.ContainerMailProxy)
+	}
+	return c
+}
+
 // Binds are the host directories an adopted install keeps its data in;
 // uninstall never deletes them.
 func (u UninstallPlan) Binds() []string {
@@ -150,7 +160,7 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 	o.ok("stopped the Bulwark agent")
 
-	for _, c := range []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles, layout.ContainerMailProxy} {
+	for _, c := range plan.Containers() {
 		if out, err := s.Run(ctx, "docker", "container", "inspect", "--format", "{{.Name}}", c); err == nil && strings.TrimSpace(out) != "" {
 			if _, err := s.Run(ctx, "docker", "rm", "--force", c); err != nil {
 				return nil, fail("remove the webmail containers", err, "Run uninstall again.")

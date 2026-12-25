@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
@@ -97,8 +99,28 @@ func (r *run) writeMailProxy(ctx context.Context) error {
 	return nil
 }
 
+// waitForAgent waits for the agent's current run, such as an update of the
+// webmail: stopping the agent now would cut it off.
+func (r *run) waitForAgent(ctx context.Context, every time.Duration) error {
+	told := false
+	for deadline := time.Now().Add(15 * time.Minute); ; time.Sleep(every) {
+		data, err := api.Call(ctx, r.p.Socket(), api.Request{Cmd: api.CmdStatus}, nil)
+		var s control.Status
+		if err != nil || json.Unmarshal(data, &s) != nil || s.State == control.StateIdle {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fail("install the mail proxy", fmt.Errorf("the agent is still busy (%s)", s.State), "`sudo bulwark status` says when it is done. "+rerun)
+		}
+		if !told {
+			told = true
+			r.o.note("waiting for the agent to finish its current run (%s)", s.State)
+		}
+	}
+}
+
 // firstMailProxy installs the mail proxy when the install has none yet.
-func (r *run) firstMailProxy(ctx context.Context) (err error) {
+func (r *run) firstMailProxy(ctx context.Context) error {
 	if !r.in.MailProxy {
 		return nil
 	}
@@ -108,14 +130,13 @@ func (r *run) firstMailProxy(ctx context.Context) (err error) {
 			r.o.ok("mail proxy %s is installed", mp.Current.Version)
 			return nil
 		}
+		if err := r.waitForAgent(ctx, 2*time.Second); err != nil {
+			return err
+		}
+		r.agentStopped, r.agentRestart = true, true
 		if err := r.sys.systemctl(ctx, "stop", "bulwark-agent"); err != nil {
 			return fail("install the mail proxy", err, rerun)
 		}
-		defer func() {
-			if err != nil {
-				r.sys.systemctl(ctx, "start", "bulwark-agent")
-			}
-		}()
 		st, err := state.Open(r.p.StateFile())
 		if err != nil {
 			return fail("install the mail proxy", err, rerun)

@@ -53,7 +53,7 @@ const usage = `Usage: bulwark <command> [--json]
   update [X] [--force]            install the newest release now (or version X)
   rollback [--restore-data]       go back to the previous version
   restart                         start the webmail again without dropping requests
-  rollback --mail-proxy, restart --mail-proxy
+  rollback --mail-proxy [--restore-data], restart --mail-proxy
                                   the same for the mail proxy (IMAP servers)
   reboot                          reboot the machine now
   channel [stable|beta|off]       show or set the update channel

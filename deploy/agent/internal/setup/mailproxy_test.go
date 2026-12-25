@@ -2,10 +2,19 @@ package setup
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 )
 
@@ -89,9 +98,15 @@ func TestUninstallTakesTheMailProxysVolume(t *testing.T) {
 	if v := (UninstallPlan{Install: in}).Volumes(); len(v) != 2 || v[1] != layout.MailProxyVolume {
 		t.Fatalf("got %q", v)
 	}
+	if c := (UninstallPlan{Install: in}).Containers(); !slices.Contains(c, layout.ContainerMailProxy) {
+		t.Fatalf("the mail proxy stays: %q", c)
+	}
 	in.MailProxy = false
 	if v := (UninstallPlan{Install: in}).Volumes(); len(v) != 1 {
 		t.Fatalf("without a mail proxy: %q", v)
+	}
+	if c := (UninstallPlan{Install: in}).Containers(); slices.Contains(c, layout.ContainerMailProxy) {
+		t.Fatalf("someone else's container is removed: %q", c)
 	}
 }
 
@@ -108,5 +123,59 @@ func TestConsoleAnswerImap(t *testing.T) {
 	}
 	if a, m := MergeAnswers(&cfg, CloudInitInfo{}); m.Any() || a.MailServer != MailServerOther {
 		t.Fatalf("%+v, still missing %+v", a, m)
+	}
+}
+
+// A setup that fails after the mail proxy went in must not leave the agent
+// stopped, or the webmail gets no more updates.
+func TestFailedSetupStartsTheAgentAgain(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte("#!/bin/sh\necho \"$@\" >> "+log+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	broken := errors.New("broken")
+	for _, stopped := range []bool{true, false} {
+		os.WriteFile(log, nil, 0o600)
+		r := &run{}
+		err := r.runSteps(context.Background(), []func(context.Context) error{
+			func(context.Context) error { r.agentStopped = stopped; return nil },
+			func(context.Context) error { return broken },
+		})
+		if b, _ := os.ReadFile(log); err != broken || strings.Contains(string(b), "start bulwark-agent") != stopped {
+			t.Fatalf("stopped %v: %v, systemctl got %q", stopped, err, b)
+		}
+	}
+}
+
+func TestSetupWaitsForARunningUpdate(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	if err := os.MkdirAll(filepath.Dir(p.Socket()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", p.Socket())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	states := make(chan string, 2)
+	states <- control.StateUpdating
+	states <- control.StateIdle
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			c.Read(make([]byte, 1024))
+			data, _ := json.Marshal(control.Status{State: <-states})
+			json.NewEncoder(c).Encode(api.Line{OK: true, Data: data})
+			c.Close()
+		}
+	}()
+	r := &run{p: p, o: &out{w: io.Discard}}
+	if err := r.waitForAgent(context.Background(), time.Millisecond); err != nil || len(states) != 0 {
+		t.Fatalf("%v, went on with %d answers left", err, len(states))
 	}
 }

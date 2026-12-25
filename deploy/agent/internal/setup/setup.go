@@ -128,6 +128,9 @@ type run struct {
 	// mailProxyAdded: an existing install got the mail proxy.
 	mailProxyAdded bool
 	newContainer   bool
+	// agentStopped: firstMailProxy stopped the agent; a failed setup starts it
+	// again.
+	agentStopped bool
 	// snap holds the files a proxy mode switch rewrites, to put back when
 	// the switch fails.
 	snap           []snapFile
@@ -291,15 +294,25 @@ func (r *run) run(ctx context.Context) (*Result, error) {
 		r.restartWebmail,
 		r.waitReady,
 	}
+	if err := r.runSteps(ctx, steps); err != nil {
+		return nil, err
+	}
+	return r.result(ctx)
+}
+
+func (r *run) runSteps(ctx context.Context, steps []func(context.Context) error) error {
 	for _, s := range steps {
 		if err := s(ctx); err != nil {
 			if r.snap != nil {
-				return nil, r.revertSwitch(ctx, err)
+				return r.revertSwitch(ctx, err)
 			}
-			return nil, err
+			if r.agentStopped {
+				r.sys.systemctl(ctx, "start", "bulwark-agent")
+			}
+			return err
 		}
 	}
-	return r.result(ctx)
+	return nil
 }
 
 // switching reports whether this run moves an existing install between

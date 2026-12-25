@@ -394,7 +394,7 @@ func (e *Engine) undoProxy(ctx context.Context, j *state.ProxyJournal, run contr
 		if err := e.Docker.Stop(ctx, name, brokenStopTimeout); err != nil {
 			rl.Printf("warning: stop %s: %v", name, err)
 		}
-		if err := e.ProxyBackups().Restore(ctx, j.BackupID, j.From.Ref(), ProxyVolume(), rl.Printf); err != nil {
+		if err := e.restoreProxy(ctx, j, &run, rl); err != nil {
 			rl.Printf("restore failed: %v", err)
 			result, why = control.ResultFailed, err
 		}
@@ -406,9 +406,26 @@ func (e *Engine) undoProxy(ctx context.Context, j *state.ProxyJournal, run contr
 	return e.finishProxy(rl, run, result, why, skipIt)
 }
 
-// RollbackProxy goes back to the previous version and the data from before
-// the current one was installed: a newer version may have changed its format.
-func (e *Engine) RollbackProxy(ctx context.Context, rl *runlog.Log) control.Run {
+// restoreProxy puts j's backup back into the stopped proxy's volume and notes
+// in run what that undid.
+func (e *Engine) restoreProxy(ctx context.Context, j *state.ProxyJournal, run *control.Run, rl *runlog.Log) error {
+	until := e.Clock.Now().UTC()
+	if err := e.ProxyBackups().Restore(ctx, j.BackupID, j.From.Ref(), ProxyVolume(), rl.Printf); err != nil {
+		return err
+	}
+	from := until
+	if m, err := e.ProxyBackups().Get(j.BackupID); err == nil {
+		from = m.At
+	}
+	run.DataRestored = &control.DataRestored{Backup: j.BackupID, From: from, Until: until}
+	rl.Printf("the mail proxy's data is back as it was at %s; sign-ins, signatures and settings saved since then are lost", from.Format(time.RFC3339))
+	return nil
+}
+
+// RollbackProxy goes back to the previous version. The data stays, which an
+// older proxy reads; with restoreData it goes back too, to the backup from
+// before the current version was installed.
+func (e *Engine) RollbackProxy(ctx context.Context, restoreData bool, rl *runlog.Log) control.Run {
 	p := e.proxyState()
 	run := control.Run{ID: rl.ID, Action: RunProxyRollback, From: proxyVersion(p.Current), To: proxyVersion(p.Previous), StartedAt: e.Clock.Now().UTC()}
 	switch {
@@ -416,17 +433,21 @@ func (e *Engine) RollbackProxy(ctx context.Context, rl *runlog.Log) control.Run 
 		return e.finishProxy(rl, run, control.ResultFailed, codes.Wrap(codes.NotInstalled, errors.New("the mail proxy is not installed")), nil)
 	case p.Previous == nil:
 		return e.finishProxy(rl, run, control.ResultFailed, codes.Wrap(codes.NoPrevious, errors.New("there is no previous version of the mail proxy")), nil)
-	case p.BackupBefore == "":
+	case restoreData && p.BackupBefore == "":
 		return e.finishProxy(rl, run, control.ResultFailed, codes.Wrap(codes.NoBackup, errors.New("no backup was taken before the current version")), nil)
 	}
-	if _, err := e.ProxyBackups().Get(p.BackupBefore); err != nil {
-		return e.finishProxy(rl, run, control.ResultFailed, err, nil)
+	backupID := ""
+	if restoreData {
+		if _, err := e.ProxyBackups().Get(p.BackupBefore); err != nil {
+			return e.finishProxy(rl, run, control.ResultFailed, err, nil)
+		}
+		backupID = p.BackupBefore
 	}
 	if err := e.Docker.Pull(ctx, p.Previous.Ref()); err != nil {
 		rl.Printf("pull %s: %v (using the local copy)", p.Previous.Ref(), err)
 	}
 	// The same way back as from a failed update, so a stopped agent finishes it.
-	j := &state.ProxyJournal{RunID: rl.ID, StartedAt: run.StartedAt, From: p.Previous, To: *p.Current, BackupID: p.BackupBefore, Rollback: true}
+	j := &state.ProxyJournal{RunID: rl.ID, StartedAt: run.StartedAt, From: p.Previous, To: *p.Current, BackupID: backupID, Rollback: true}
 	e.proxyJournal(j, proxyStepWatch)
 	return e.finishProxyRollback(ctx, j, run, rl)
 }
@@ -436,17 +457,23 @@ func (e *Engine) finishProxyRollback(ctx context.Context, j *state.ProxyJournal,
 	if err := e.Docker.Stop(ctx, name, proxyStopTimeout); err != nil {
 		rl.Printf("warning: stop %s: %v", name, err)
 	}
-	if err := e.ProxyBackups().Restore(ctx, j.BackupID, j.From.Ref(), ProxyVolume(), rl.Printf); err != nil {
-		if err2 := e.Docker.Start(ctx, name); err2 != nil {
-			rl.Printf("warning: start %s: %v", name, err2)
+	if j.BackupID != "" {
+		if err := e.restoreProxy(ctx, j, &run, rl); err != nil {
+			if err2 := e.Docker.Start(ctx, name); err2 != nil {
+				rl.Printf("warning: start %s: %v", name, err2)
+			}
+			return e.finishProxy(rl, run, control.ResultFailed, err, nil)
+		}
+	}
+	if err := e.runProxy(ctx, *j.From, rl); err != nil {
+		e.logTail(ctx, name, rl)
+		rl.Printf("%s does not stay healthy, starting %s again", j.From.Version, j.To.Version)
+		if err2 := e.runProxy(ctx, j.To, rl); err2 != nil {
+			rl.Printf("warning: %s is not healthy either: %v", j.To.Version, err2)
 		}
 		return e.finishProxy(rl, run, control.ResultFailed, err, nil)
 	}
-	result, reason := control.ResultOK, e.runProxy(ctx, *j.From, rl)
-	if reason != nil {
-		result = control.ResultFailed
-	}
-	return e.finishProxy(rl, run, result, reason, func(p *state.MailProxy) {
+	return e.finishProxy(rl, run, control.ResultOK, nil, func(p *state.MailProxy) {
 		from := *j.From
 		p.Current, p.Previous, p.BackupBefore = &from, nil, ""
 		p.Since = e.Clock.Now().UTC()
