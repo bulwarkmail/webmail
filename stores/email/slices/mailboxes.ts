@@ -582,14 +582,16 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     setMailboxSubscribed: async (client, mailboxId, isSubscribed) => {
       const target = resolveMailboxMutationContext(get, client, mailboxId);
       const viewingId = get().viewingAccountId;
+      // The answer is about this login: after an account switch it touches nothing.
+      const setHere = setForThisLogin(set);
       const apply = (value: boolean) => {
         const patch = (list: Mailbox[]) => list.map(mb => mb.id === mailboxId ? { ...mb, isSubscribed: value } : mb);
         if (viewingId) {
-          set((state) => ({
+          setHere((state) => ({
             accountMailboxes: { ...state.accountMailboxes, [viewingId]: patch(state.accountMailboxes[viewingId] ?? []) },
           }));
         } else {
-          set((state) => ({ mailboxes: patch(state.mailboxes) }));
+          setHere((state) => ({ mailboxes: patch(state.mailboxes) }));
         }
       };
       const previous = resolveActionMailboxes(get).find(mb => mb.id === mailboxId)?.isSubscribed ?? true;

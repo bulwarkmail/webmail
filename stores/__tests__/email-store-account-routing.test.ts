@@ -2914,6 +2914,14 @@ describe('chained fetch switch', () => {
       expectNothingOfAOnScreen();
     });
 
+    it('hiding a folder A’s server refuses: B’s folder with that id stays as it is', async () => {
+      const hidden = () => useEmailStore.getState().mailboxes.map((mb) => mb.isSubscribed);
+      useEmailStore.setState({ mailboxes: [{ ...folder('inbox', 'inbox', 'A-Inbox'), isSubscribed: false }] });
+      const refused = { then: (_ok: unknown, fail: (error: Error) => void) => fail(new Error('forbidden')) };
+      await answerAfterSwitch('updateMailbox', () => useEmailStore.getState().setMailboxSubscribed(a, 'inbox', true), refused);
+      expect(hidden()).toEqual([true]);
+    });
+
     it('not spam: A’s list and folders are not loaded into B', async () => {
       const before = await answerAfterSwitch('undoSpam', () => useEmailStore.getState().undoSpam(a, 'x'));
       expect(mk(a).getEmails.mock.calls.length).toBe(before.emails);
