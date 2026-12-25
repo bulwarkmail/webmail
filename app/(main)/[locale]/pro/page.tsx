@@ -668,7 +668,8 @@ export default function ProHome() {
             />
             </DragDropProvider>
             {isSplit && (
-              <div className="absolute inset-y-0 w-0" style={{ left: `${splitRatio * 100}%` }}>
+              // The split counts from the left in every language.
+              <div dir="ltr" className="absolute inset-y-0 w-0" style={{ left: `${splitRatio * 100}%` }}>
                 <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-px w-px" style={{ background: 'rgba(128, 128, 128, 0.3)' }} />
                 <ResizeHandle
                   label={t('pro_tabs.divider')}

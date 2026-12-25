@@ -152,6 +152,17 @@ describe('ResizeHandle', () => {
       expect(onResize).toHaveBeenCalledWith(15);
     });
 
+    it('follows the pointer and the arrows in a right-to-left layout', () => {
+      const onResize = vi.fn();
+      const { getByRole } = render(<div dir="rtl"><ResizeHandle onResize={onResize} /></div>);
+      down(getByRole('separator'), 100);
+      move(115);
+      expect(onResize).toHaveBeenLastCalledWith(-15);
+      up();
+      fireEvent.keyDown(getByRole('separator'), { key: 'ArrowLeft' });
+      expect(onResize).toHaveBeenLastCalledWith(10);
+    });
+
     it('should measure vertically for a horizontal handle', () => {
       const onResize = vi.fn();
       const { getByRole } = render(<ResizeHandle orientation="horizontal" onResize={onResize} />);

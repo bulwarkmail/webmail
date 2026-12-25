@@ -53,7 +53,7 @@ export function useSidePanelWidth() {
       min={APP_SIDE_PANEL_MIN_WIDTH}
       max={APP_SIDE_PANEL_MAX_WIDTH}
       onResizeStart={() => { atStart.current = width; }}
-      onResize={(delta) => save(atStart.current + (document.documentElement.dir === 'rtl' ? delta : -delta))}
+      onResize={(delta) => save(atStart.current - delta)}
       onResizeEnd={() => { atStart.current = width; }}
       onDoubleClick={() => save(SIDE_PANEL_DEFAULT_WIDTH)}
     />

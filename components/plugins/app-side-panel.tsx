@@ -345,7 +345,7 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
           min={APP_SIDE_PANEL_MIN_WIDTH}
           max={Math.min(APP_SIDE_PANEL_MAX_WIDTH, dockedMax)}
           onResizeStart={() => { widthAtStart.current = width; }}
-          // The panel is on the right: dragging left makes it wider.
+          // The panel is at the end: dragging towards the view makes it wider.
           onResize={(delta) => setWidth(clampWidth(Math.min(dockedMax, widthAtStart.current - delta)))}
           onResizeEnd={() => { widthAtStart.current = width; }}
           onDoubleClick={() => setWidth(Math.min(dockedMax, APP_SIDE_PANEL_DEFAULT_WIDTH))}
