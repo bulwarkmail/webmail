@@ -118,7 +118,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         });
         migrateLocalVisibility();
       } catch (error) {
-        if (currentStoreEpoch() !== epoch) return;
+        if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
         debug.error('Failed to fetch calendars:', error);
         set({ error: 'Failed to load calendars', isLoading: false });
       }
@@ -177,7 +177,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         });
         migrateLocalVisibility();
       } catch (error) {
-        if (currentStoreEpoch() !== epoch) return;
+        if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
         debug.error('Failed to fetch all-account calendars:', error);
         set({ error: 'Failed to load calendars', isLoading: false });
       }

@@ -50,6 +50,19 @@ describe('calendar selection after a fetch', () => {
     expect(state.error).toBe('Failed to load calendars');
   });
 
+  it('ignores the failure of a load that a newer one has replaced', async () => {
+    let fail!: (error: Error) => void;
+    const slow = { getAllCalendarsWithFailures: () => new Promise((_, reject) => { fail = reject; }) } as unknown as IJMAPClient;
+    const older = useCalendarStore.getState().fetchCalendars(slow);
+    await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: own }));
+
+    fail(new Error('Network error'));
+    await older;
+
+    expect(useCalendarStore.getState().error).toBeNull();
+    expect(useCalendarStore.getState().calendars).toHaveLength(2);
+  });
+
   it('falls back to the default when only the birthday calendar is left', async () => {
     // The state the bug left behind: it heals on the next fetch.
     useCalendarStore.setState({ selectedCalendarIds: [BIRTHDAY_CALENDAR_ID] });
