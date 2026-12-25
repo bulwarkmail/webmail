@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server';
 // deleted their data and connected accounts.
 
 const doc = { mode: 'ok' as 'ok' | 'eperm' | 'garbage' | 'nolist' | 'missing' };
+const writes: string[] = [];
 const GOOD = JSON.stringify({
   plugins: [{
     id: 'guard', name: 'Guard', version: '1.0.0', author: 'a', description: '', type: 'hook', permissions: [],
@@ -29,6 +30,12 @@ vi.mock('@/lib/admin/extension-store', async (orig) => {
         default: return { data: Buffer.from(GOOD) };
       }
     },
+    put: async (id: string) => { writes.push(id); return { ok: true, version: '1' }; },
+    update: async (id: string, change: (current: Buffer | null) => string | undefined) => {
+      const data = change((await fake.get(id))?.data ?? null);
+      if (data !== undefined) writes.push(id);
+      return { data: data === undefined ? undefined : Buffer.from(data) };
+    },
   };
   return { ...real, pluginDocs: () => fake, themeDocs: () => fake };
 });
@@ -38,7 +45,8 @@ vi.mock('@/lib/admin/plugin-dev', () => ({ listDevPlugins: vi.fn(async () => [])
 vi.mock('@/lib/admin/third-party-mode', () => ({ isNoThirdPartyTrafficOn: vi.fn(async () => false) }));
 vi.mock('@/lib/admin/plugin-config', () => ({ getPluginConfig: vi.fn(async () => ({})) }));
 
-import { getPluginRegistry } from '../plugin-registry';
+import { deletePlugin, getPluginRegistry, saveTheme, updatePluginMeta, type ServerTheme } from '../plugin-registry';
+import { configReadOnlyResponse } from '../config-read-only-response';
 import { GET } from '@/app/api/plugins/revisions/route';
 
 async function revisions(): Promise<{ status: number; gone?: string[] }> {
@@ -51,6 +59,7 @@ beforeEach(() => {
   // No copy read before: each test starts as a fresh server.
   delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.admin.pluginRegistry')];
   doc.mode = 'ok';
+  writes.length = 0;
 });
 
 describe('a registry that cannot be read', () => {
@@ -74,5 +83,15 @@ describe('a registry that cannot be read', () => {
     doc.mode = 'missing';
     expect((await getPluginRegistry()).plugins).toEqual([]);
     expect((await revisions()).gone).toEqual(['guard']);
+  });
+
+  it.each(['garbage', 'nolist'] as const)('(%s) refuses a change instead of writing a registry with only the new entry', async (mode) => {
+    doc.mode = mode;
+    const theme = { id: 'dusk', name: 'Dusk', version: '1.0.0', author: 'a', description: '', variants: ['dark'], enabled: true, installedAt: '', updatedAt: '' } satisfies ServerTheme;
+    for (const change of [() => saveTheme(theme, ':root{}'), () => updatePluginMeta('guard', { enabled: false }), () => deletePlugin('guard')]) {
+      const error = await change().then(() => null, (e: unknown) => e);
+      expect(configReadOnlyResponse(error)?.status).toBe(409);
+    }
+    expect(writes).toEqual([]);
   });
 });

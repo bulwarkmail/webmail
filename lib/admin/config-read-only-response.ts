@@ -9,6 +9,8 @@ import { isStoreUnavailableError } from '@/lib/shared-store';
  * - 409 when the write hit ADMIN_CONFIG_READONLY, carrying the
  *   ConfigReadOnlyError message so the panel can show why nothing was
  *   saved (#1249).
+ * - 409 when the registry of plugins or themes is damaged
+ *   (RegistryDamagedError), with what to do about it.
  * - 503 with Retry-After when the shared store can't be reached (#1066):
  *   nothing was saved, and trying again in a moment may work.
  *
@@ -18,7 +20,7 @@ import { isStoreUnavailableError } from '@/lib/shared-store';
  * class, and a read-only refusal then answered 500.
  */
 export function configWriteErrorResponse(error: unknown): NextResponse | null {
-  if (error instanceof Error && error.name === 'ConfigReadOnlyError') {
+  if (error instanceof Error && (error.name === 'ConfigReadOnlyError' || error.name === 'RegistryDamagedError')) {
     return NextResponse.json({ error: error.message }, { status: 409 });
   }
   if (isStoreUnavailableError(error)) {
