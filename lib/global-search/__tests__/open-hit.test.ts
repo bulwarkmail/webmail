@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FileHit, MailHit } from '../types';
+import type { ContactHit, FileHit, MailHit } from '../types';
 import type { FileNode } from '@/lib/jmap/types';
-import { appPath } from '@/lib/deep-links';
+import { appPath, buildContactsPath } from '@/lib/deep-links';
 
 // Opening a Files hit: a node of a drive shared with the user has no path
 // under the login's own root, so its link names it by id.
@@ -152,5 +152,21 @@ describe('openHit for mail in the standard layout', () => {
     const navigate = vi.fn();
     await openHit(mailHit, { proShell: false, navigate });
     expect(navigate).toHaveBeenCalledWith(appPath('/mail/message/eaaaaab?owner=c'));
+  });
+});
+
+describe('openHit for contacts in the standard layout', () => {
+  const contactHit = (storeId: string): ContactHit => ({
+    kind: 'contacts', localAccountId: 'login-a', jmapAccountId: 'owner1', id: 'c8', accountLabel: 'A', title: 'Bob',
+    subtitle: '', date: T, source: 'remote', contact: { id: 'owner1:c8', originalId: 'c8' } as ContactHit['contact'], storeId,
+  });
+
+  it('links a shared contact by the id the contacts page lists it under', async () => {
+    const navigate = vi.fn();
+    await openHit(contactHit('login-a::owner1:c8'), { proShell: false, navigate });
+    await openHit(contactHit('owner1:c8'), { proShell: false, navigate });
+    await openHit(contactHit('login-a::c8'), { proShell: false, navigate });
+    expect(navigate.mock.calls.map(([path]) => path))
+      .toEqual(['owner1:c8', 'owner1:c8', 'c8'].map((contactId) => appPath(buildContactsPath({ contactId }))));
   });
 });
