@@ -817,32 +817,31 @@ describe('reading and uploading', () => {
     expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
   });
 
-  it.each(['the app stops before the move', 'the file is open and the app stops before the next save'])('keeps an edit on the drive when Files changed the file too and %s', async (how) => {
+  it.each(['the app stops before the move', 'the file is open and the app stops at the next upload'])('keeps an edit on the drive when Files changed the file too and %s', async (how) => {
     const s = await setup({ drive: true, seed: (server) => server.file('b.docx', null, 'v1') });
     const id = s.server.find('b.docx')!.id;
     s.disk.editInPlace('r1', 'b.docx', 'my edit');
     s.server.edit(id, 'their edit');
-    const { move, saveState } = s.disk;
-    s.disk.move = async (rootId, from, to, expect_) => {
-      if (how === 'the app stops before the move') s.disk.locked = true;
-      else {
-        // One more save, then nothing: the next one is the end of the pass.
-        let saves = 1;
-        s.disk.saveState = async (root, state) => {
-          if (saves <= 0) s.disk.locked = true;
-          saves -= 1;
-          return saveState.call(s.disk, root, state);
-        };
-        return { ok: false, error: 'busy' };
-      }
-      return move.call(s.disk, rootId, from, to, expect_);
-    };
+    s.disk.write('r1', 'other.txt', 'other');
+    const { move, openRead } = s.disk;
+    if (how === 'the app stops before the move') {
+      s.disk.move = (rootId, from, to, expect_) => {
+        s.disk.locked = true;
+        return move.call(s.disk, rootId, from, to, expect_);
+      };
+    } else {
+      s.disk.move = async () => ({ ok: false, error: 'busy' });
+      s.disk.openRead = (rootId, path) => {
+        s.disk.locked = true;
+        return openRead.call(s.disk, rootId, path);
+      };
+    }
     await s.sync();
     const kept = parseRecord(s.disk.states.get('r1') ?? null, null).items.some((item) => item.id === id);
     expect(kept).toBe(how !== 'the app stops before the move');
     s.engine.stop();
     s.disk.move = move;
-    s.disk.saveState = saveState;
+    s.disk.openRead = openRead;
     s.disk.locked = false;
     const again = new FilesSyncEngine({ controls: s.disk, naming: namingFor('win32'), device: 'Laptop', readUrl: s.disk.readUrl, timing: FAST, now: () => s.disk.clock });
     again.start();
@@ -853,8 +852,8 @@ describe('reading and uploading', () => {
     await again.settled();
     again.stop();
     const listing = s.server.listing();
-    expect(listing).toEqual([expect.stringMatching(/^b \(conflict, Laptop, [^()]*\)\.docx$/), 'b.docx']);
-    expect(listing.map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['my edit', 'their edit']);
+    expect(listing).toEqual([expect.stringMatching(/^b \(conflict, Laptop, [^()]*\)\.docx$/), 'b.docx', 'other.txt']);
+    expect(listing.map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['my edit', 'their edit', 'other']);
     expect(s.server.find('b.docx')!.id).toBe(id);
     expect(s.disk.listing('r1')).toEqual(listing);
     expect(s.disk.read('r1', listing[0])).toBe('my edit');
