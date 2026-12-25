@@ -121,6 +121,8 @@ export interface UndoAction {
   sourceParentId: string | null;
   /** A delete into the trash: the trash folder its items went into, removed on undo. */
   trashBatchId?: string;
+  /** The paths of the folders it renamed or moved, whose stars go back with them. */
+  paths?: PathChange[];
 }
 
 interface FileState {
@@ -764,6 +766,17 @@ function isUnder(path: string, base: string): boolean {
   return path === base || path.startsWith(base + '/');
 }
 
+/** The path a folder of the own drive had and the one it has now. */
+interface PathChange { from: string; to: string }
+
+/** Where a rename or move takes folder `id` of the own drive; null for a file, or when either path isn't known. */
+function pathChangeOf(folders: FileResource[], id: string, change: Partial<Pick<FileNode, 'name' | 'parentId'>>): PathChange | null {
+  if (isCrossAccountId(id) || isCrossAccountId(change.parentId ?? null)) return null;
+  const from = folderPath(folders, id);
+  const to = folderPath(folders.map(f => (f.id === id ? { ...f, ...change } : f)), id);
+  return from !== null && to !== null && from !== to ? { from, to } : null;
+}
+
 type PathStep = { id: string | null; name: string };
 
 /**
@@ -888,6 +901,14 @@ function updateFavorites(login: string | null, change: (favorites: string[]) => 
   if (login !== null) keepFavorites(login, next);
 }
 
+/** Stars are kept by path: those on the changed folders and below them follow. */
+function followPaths(login: string | null, changes: PathChange[]): void {
+  if (changes.length === 0) return;
+  updateFavorites(login, (list) => [...new Set(changes.reduce(
+    (paths, { from, to }) => paths.map(f => (isUnder(f, from) ? to + f.slice(from.length) : f)), list,
+  ))]);
+}
+
 /** Changes `login`'s recent files, on this device and on screen while its files are. */
 function updateRecentFiles(login: string | null, change: (recentFiles: RecentFile[]) => RecentFile[]): void {
   const state = useFileStore.getState();
@@ -976,6 +997,33 @@ const undoneActions = new WeakSet<UndoAction>();
 function nodeView(allFolders: FileResource[], resources: FileResource[], id: string): FileResourceView {
   const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
   return known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id);
+}
+
+/**
+ * Moves listed items into folder `targetId` (null: the root), one at a time,
+ * and shows the folder on screen without them. Undo takes them all back.
+ */
+async function moveItems(
+  before: Pick<FileState, 'currentAccountId' | 'allFolders' | 'refresh'>,
+  client: IJMAPClient,
+  here: () => boolean,
+  items: FileResource[],
+  targetId: string | null,
+  toPath: string,
+): Promise<void> {
+  const { currentAccountId: login, allFolders, refresh } = before;
+  const entries: UndoAction['entries'] = [];
+  const paths: PathChange[] = [];
+  await reportMoves(items, toPath, async (resource) => {
+    await client.updateFileNode(resource.id, { parentId: targetId });
+    entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetId } });
+    const path = pathChangeOf(allFolders, resource.id, { parentId: targetId });
+    if (path) paths.push(path);
+  });
+  followPaths(login, paths);
+  if (here()) useFileStore.setState({ selectedResources: new Set<string>() });
+  if (entries.length > 0) useFileStore.setState({ lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths } });
+  await refresh();
 }
 
 /**
@@ -1474,7 +1522,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   renameResource: async (oldName: string, newName: string) => {
-    const { client, currentAccountId: login, resources, currentPath, refresh } = get();
+    const { client, currentAccountId: login, resources, allFolders, currentPath, refresh } = get();
     if (!client) return false;
 
     const resource = resources.find(r => r.name === oldName);
@@ -1485,6 +1533,9 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     await client.updateFileNode(resource.id, { name: newName });
     void fileHooks.onFileRename.emit({ file: { ...file, name: newName }, previousName: oldName });
+    const path = pathChangeOf(allFolders, resource.id, { name: newName });
+    const paths = path ? [path] : [];
+    followPaths(login, paths);
 
     set({
       lastAction: {
@@ -1493,6 +1544,7 @@ export const useFileStore = create<FileState>((set, get) => ({
         type: 'rename',
         entries: [{ id: resource.id, from: { name: resource.serverName ?? oldName }, to: { name: newName } }],
         sourceParentId: null,
+        paths,
       },
     });
     await refresh();
@@ -1613,7 +1665,8 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   moveToFolder: async (names: string[], targetFolder: string) => {
-    const { client, currentAccountId: login, resources, currentPath, refresh } = get();
+    const before = get();
+    const { client, resources, currentPath } = before;
     if (!client) return false;
     const here = watchDrive();
 
@@ -1626,21 +1679,13 @@ export const useFileStore = create<FileState>((set, get) => ({
     const toPath = joinPath(currentPath, targetFolder);
     if (!(await approveMove(toMove, currentPath, toPath))) return false;
 
-    const entries: UndoAction['entries'] = [];
-    await reportMoves(toMove, toPath, async (resource) => {
-      await client.updateFileNode(resource.id, { parentId: targetResource.id });
-      entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetResource.id } });
-    });
-    set({
-      ...(here() ? { selectedResources: new Set<string>() } : {}),
-      lastAction: { login, client, type: 'move', entries, sourceParentId: null },
-    });
-    await refresh();
+    await moveItems(before, client, here, toMove, targetResource.id, toPath);
     return true;
   },
 
   moveToParent: async (names: string[]) => {
-    const { client, currentAccountId: login, resources, pathStack, currentPath, refresh } = get();
+    const before = get();
+    const { client, resources, pathStack, currentPath } = before;
     if (!client || pathStack.length <= 1) return false;
     const here = watchDrive();
 
@@ -1654,21 +1699,13 @@ export const useFileStore = create<FileState>((set, get) => ({
     const toPath = buildPathFromStack(pathStack.slice(0, -1));
     if (!(await approveMove(toMove, currentPath, toPath))) return false;
 
-    const entries: UndoAction['entries'] = [];
-    await reportMoves(toMove, toPath, async (resource) => {
-      await client.updateFileNode(resource.id, { parentId: newParentId });
-      entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: newParentId } });
-    });
-    set({
-      ...(here() ? { selectedResources: new Set<string>() } : {}),
-      lastAction: { login, client, type: 'move', entries, sourceParentId: null },
-    });
-    await refresh();
+    await moveItems(before, client, here, toMove, newParentId, toPath);
     return true;
   },
 
   moveToFolderId: async (names: string[], targetId: string | null) => {
-    const { client, currentAccountId: login, resources, currentParentId, currentPath, allFolders, refresh } = get();
+    const before = get();
+    const { client, resources, currentParentId, currentPath, allFolders } = before;
     if (!client || targetId === currentParentId) return false;
     assertCanAddTo(targetId);
     const here = watchDrive();
@@ -1688,16 +1725,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const toPath = parentPath(allFolders, targetId);
     if (!(await approveMove(toMove, currentPath, toPath))) return false;
 
-    const entries: UndoAction['entries'] = [];
-    await reportMoves(toMove, toPath, async (resource) => {
-      await client.updateFileNode(resource.id, { parentId: targetId });
-      entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetId } });
-    });
-    set({
-      ...(here() ? { selectedResources: new Set<string>() } : {}),
-      lastAction: entries.length > 0 ? { login, client, type: 'move', entries, sourceParentId: null } : get().lastAction,
-    });
-    await refresh();
+    await moveItems(before, client, here, toMove, targetId, toPath);
     return true;
   },
 
@@ -1718,7 +1746,10 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!(await fileHooks.onBeforeFileMove.intercept({ files: [view], toPath }))) return false;
     await client.updateFileNode(id, { parentId: targetId });
     void fileHooks.onFileMove.emit({ files: [view], toPath });
-    set({ lastAction: { login, client, type: 'move', entries: [{ id, from: { parentId: from }, to: { parentId: targetId } }], sourceParentId: null } });
+    const path = pathChangeOf(allFolders, id, { parentId: targetId });
+    const paths = path ? [path] : [];
+    followPaths(login, paths);
+    set({ lastAction: { login, client, type: 'move', entries: [{ id, from: { parentId: from }, to: { parentId: targetId } }], sourceParentId: null, paths } });
     await refresh();
     return true;
   },
@@ -1770,7 +1801,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   pasteResources: async () => {
-    const { client, currentAccountId: login, currentParentId, currentPath, clipboard, refresh } = get();
+    const { client, currentAccountId: login, currentParentId, currentPath, allFolders, clipboard, refresh } = get();
     if (!client || !clipboard || clipboard.login !== login) return false;
     assertCanAddTo(currentParentId);
 
@@ -1782,6 +1813,7 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     const entries: UndoAction['entries'] = [];
     const done: FileResourceView[] = [];
+    const paths: PathChange[] = [];
     // Each copy reads the source and target trees; read them once per paste.
     const listings: FileNodeListings = new Map();
 
@@ -1794,6 +1826,8 @@ export const useFileStore = create<FileState>((set, get) => ({
           await client.updateFileNode(id, { parentId: currentParentId });
           const from = clipboard.sourceParentIds ? clipboard.sourceParentIds[i] : clipboard.sourceParentId;
           entries.push({ id, from: { parentId: from }, to: { parentId: currentParentId } });
+          const path = pathChangeOf(allFolders, id, { parentId: currentParentId });
+          if (path) paths.push(path);
           const view = viewOf(id);
           if (view) done.push({ ...view, path: currentPath });
         } else {
@@ -1810,10 +1844,11 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
 
     if (clipboard.mode === 'cut') {
+      followPaths(login, paths);
       set({
         // Something else may have been cut or copied meanwhile.
         ...(get().clipboard === clipboard ? { clipboard: null } : {}),
-        lastAction: { login, client, type: 'move', entries, sourceParentId: null },
+        lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths },
       });
     }
     await refresh();
@@ -1924,25 +1959,20 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   renameNode: async (id: string, newName: string) => {
-    const { client, currentAccountId: login, allFolders, resources, favorites, refresh } = get();
+    const { client, currentAccountId: login, allFolders, resources, refresh } = get();
     if (!client) return false;
     const here = watchDrive();
     const node = allFolders.find(f => f.id === id);
-    const oldPath = folderPath(allFolders, id);
     const file = nodeView(allFolders, resources, id);
     if (!(await fileHooks.onBeforeFileRename.intercept({ file, newName }))) return false;
     await client.updateFileNode(id, { name: newName });
     void fileHooks.onFileRename.emit({ file: { ...file, name: newName }, previousName: file.name });
-    // Starred folders are kept by path: follow the rename.
-    if (oldPath) {
-      const newPath = oldPath.slice(0, oldPath.lastIndexOf('/') + 1) + newName;
-      if (favorites.some(f => isUnder(f, oldPath))) {
-        updateFavorites(login, (list) => list.map(f => (isUnder(f, oldPath) ? newPath + f.slice(oldPath.length) : f)));
-      }
-    }
+    const path = pathChangeOf(allFolders, id, { name: newName });
+    const paths = path ? [path] : [];
+    followPaths(login, paths);
     set({
       lastAction: node
-        ? { login, client, type: 'rename', entries: [{ id, from: { name: node.name }, to: { name: newName } }], sourceParentId: null }
+        ? { login, client, type: 'rename', entries: [{ id, from: { name: node.name }, to: { name: newName } }], sourceParentId: null, paths }
         : get().lastAction,
     });
     // A renamed ancestor changes the path on screen; rebuild it from the ids.
@@ -2163,6 +2193,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       undoneActions.delete(undone);
       throw error;
     }
+    followPaths(undone.login, (undone.paths ?? []).map(({ from, to }) => ({ from: to, to: from })));
     if (get().lastAction === undone) set({ lastAction: null });
     void fileHooks.onFileUndo.emit({
       action: {

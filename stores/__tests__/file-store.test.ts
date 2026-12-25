@@ -1148,6 +1148,28 @@ describe('file-store actions by id', () => {
     expect(useFileStore.getState().favorites).toEqual(['/Alpha/B', '/Other']);
   });
 
+  it.each([
+    ['renamed in the list', () => useFileStore.getState().renameResource('B', 'Beta'), '/A/Beta'],
+    ['moved by drop', () => useFileStore.getState().moveToFolderId(['B'], 'x'), '/X/B'],
+    ['moved in the tree', () => useFileStore.getState().moveNode('b', null), '/B'],
+    ['cut and pasted', async () => {
+      useFileStore.getState().cutResources(['B']);
+      await useFileStore.getState().navigate('x', 'X');
+      await useFileStore.getState().pasteResources();
+    }, '/X/B'],
+  ])('keeps the stars on a folder %s and below it, and on Undo', async (_how, act, path) => {
+    const client = makeMockClient([dir('a', 'A', null), dir('b', 'B', 'a'), dir('c', 'C', 'b'), dir('x', 'X', null)]);
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    await useFileStore.getState().navigate('a', 'A');
+    useFileStore.setState({ favorites: ['/A/B', '/A/B/C', '/A'] });
+
+    await act();
+    expect(useFileStore.getState().favorites).toEqual([path, `${path}/C`, '/A']);
+    await useFileStore.getState().undoLastAction();
+    expect(useFileStore.getState().favorites).toEqual(['/A/B', '/A/B/C', '/A']);
+  });
+
   it('updates the path on screen when an open folder is renamed', async () => {
     const client = makeMockClient([dir('a', 'A', null), dir('b', 'B', 'a')]);
     useFileStore.getState().initClient(client);
