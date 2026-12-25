@@ -115,6 +115,32 @@ describe('an account the session no longer lists', () => {
     expect(tablesHolding(db, SHARED)).not.toContain('sync_state');
     expect(tablesHolding(db, SHARED)).not.toContain('object');
   });
+
+  it('keeps a draft saved while a large share is being removed', async () => {
+    const server = new FakeJmap();
+    // More than one batch.
+    for (let i = 0; i < 210; i += 1) server.addEmail();
+    const session = sessionWith(MAIL);
+    const { db, engine } = engineFor(server, session);
+    await engine.requestSync();
+    const left = () => db.all<{ id: string }>('SELECT id FROM email WHERE jmap = ?', [SHARED]);
+    expect(left()).toHaveLength(210);
+    let draft: string | undefined;
+    const transaction = db.transaction.bind(db);
+    db.transaction = (work) => {
+      const result = transaction(work);
+      const rest = left();
+      if (!draft && rest.length < 210) {
+        draft = rest[0].id;
+        db.run("INSERT INTO draft_pending (local_id, jmap, seq, create_json, message_id, created_at) VALUES (?, ?, 1, '{}', 'm@x', 0)", [draft, SHARED]);
+      }
+      return result;
+    };
+    engine.setSession(withoutShare(session));
+    await engine.requestSync();
+    expect(draft).toBeDefined();
+    expect(left()).toEqual([{ id: draft }]);
+  });
 });
 
 describe('a session that is not whole', () => {

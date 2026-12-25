@@ -23,15 +23,18 @@ function widened(previous: number | null, next: number | null): boolean {
 
 /** Deletes one account's messages in batches, up to a time or all of them. Says whether any went. */
 async function deleteMessages(ctx: SyncContext, jmap: string, before: number | null): Promise<boolean> {
-  // A draft only on this device has no other copy. A change waiting for any
-  // other message goes out by its id, whether it's kept or not.
-  const spared = ctx.sparedRecords(jmap, 'Email');
-  const notSpared = spared.length > 0 ? `AND id NOT IN (${spared.map(() => '?').join(', ')})` : '';
   const older = before === null ? '' : 'AND received_at < ?';
-  const params = [jmap, ...(before === null ? [] : [before]), ...spared, DELETE_BATCH];
   let removed = false;
   while (!ctx.stopped()) {
-    const rows = ctx.db.all<{ rowid: number }>(`SELECT rowid FROM email WHERE jmap = ? ${older} ${notSpared} LIMIT ?`, params);
+    // A draft only on this device has no other copy, and one can be saved
+    // between two batches. A change waiting for any other message goes out by
+    // its id, whether it's kept or not.
+    const spared = ctx.sparedRecords(jmap, 'Email');
+    const notSpared = spared.length > 0 ? `AND id NOT IN (${spared.map(() => '?').join(', ')})` : '';
+    const rows = ctx.db.all<{ rowid: number }>(
+      `SELECT rowid FROM email WHERE jmap = ? ${older} ${notSpared} LIMIT ?`,
+      [jmap, ...(before === null ? [] : [before]), ...spared, DELETE_BATCH],
+    );
     if (rows.length === 0) break;
     ctx.db.transaction(() => {
       for (const row of rows) deleteEmailRow(ctx.db, Number(row.rowid));
