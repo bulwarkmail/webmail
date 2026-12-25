@@ -121,6 +121,16 @@ export interface QuoteCollapseOptions {
   always?: boolean;
 }
 
+/**
+ * An image counts as content (image-only replies exist), but not a hidden one
+ * or the 1x1 placeholders left by blocked external images.
+ */
+function isVisibleImage(node: Node): boolean {
+  if ((node as Element).tagName !== 'IMG') return false;
+  const img = node as HTMLImageElement;
+  return !img.hasAttribute('data-blocked-src') && img.style.display !== 'none';
+}
+
 /** True when any text node outside `marker` on the given side of it has visible content. */
 function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 'after'): boolean {
   const positionBit = side === 'before'
@@ -137,11 +147,8 @@ function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 
       // The reader appends its own stylesheet to body; CSS is not mail text.
       if (node.parentElement?.tagName === 'STYLE') continue;
       if ((node.nodeValue || '').trim() !== '') return true;
-    } else if ((node as Element).tagName === 'IMG') {
-      // An image counts as content (image-only replies exist), but not the
-      // 1x1 placeholders left by blocked external images.
-      const img = node as HTMLImageElement;
-      if (!img.hasAttribute('data-blocked-src') && (img.style.display !== 'none')) return true;
+    } else if (isVisibleImage(node)) {
+      return true;
     }
   }
   return false;
@@ -163,7 +170,7 @@ function onlyQuotesAfter(body: HTMLElement, marker: Element): boolean {
     if (node.nodeType === Node.TEXT_NODE && node.parentElement?.tagName === 'STYLE') continue;
     const visible = node.nodeType === Node.TEXT_NODE
       ? (node.nodeValue || '').trim() !== ''
-      : (node as Element).tagName === 'IMG' && !(node as Element).hasAttribute('data-blocked-src');
+      : isVisibleImage(node);
     if (!visible) continue;
     const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node as Element;
     if (!el?.closest(containers)) return false;
