@@ -26,7 +26,6 @@ import {
   DEVICE_LOCAL_SETTING_KEYS,
   PER_ACCOUNT_MAP_KEYS,
   booleanRecord,
-  hasOwn,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
   isWritingLanguage,
@@ -401,7 +400,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       };
       Object.keys(settings).forEach((key) => {
         // explicitSettings is merged below, once it is known which settings were taken over.
-        if (!hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
+        if (!Object.hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
         const perAccountMap = fromServer && PER_ACCOUNT_MAP_KEYS.has(key);
         if (keepsLocal(key) && !perAccountMap) return;
         const value = importedValue(key, settings[key]);

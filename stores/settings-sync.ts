@@ -25,7 +25,6 @@ import {
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
   builtInDefault,
-  hasOwn,
   type GetSettings,
   type SetSettings,
   type SettingsActionDeps,
@@ -534,7 +533,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     const keptChoices = signedOutChoices();
     for (const key of keptChoices) delete defaults[key];
     // Settings left as they are keep their "chosen by the user" mark.
-    defaults.explicitSettings = get().explicitSettings.filter((key) => !hasOwn(defaults, key));
+    defaults.explicitSettings = get().explicitSettings.filter((key) => !Object.hasOwn(defaults, key));
     const wasLoading = isLoadingFromServer;
     isLoadingFromServer = true;
     try {

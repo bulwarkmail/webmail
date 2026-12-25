@@ -40,8 +40,6 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
-
 /** The sentence for an updater code in the admin's language (lib/updater/codes), or the code itself when it is unknown. */
 function codeText(code: string | null | undefined, t: Translate): string | null {
   if (!code) return null;
@@ -225,7 +223,7 @@ function resultBadge(result: string, t: Translate): { label: string; tone: Badge
 }
 
 function runTitle(run: UpdaterRun, t: Translate): string {
-  const action = hasOwn(ACTION_KEYS, run.action) ? t(ACTION_KEYS[run.action]) : run.action;
+  const action = Object.hasOwn(ACTION_KEYS, run.action) ? t(ACTION_KEYS[run.action]) : run.action;
   if (run.from && run.to && run.from !== run.to) return `${action} ${run.from} → ${run.to}`;
   return run.to || run.from ? `${action} ${run.to ?? run.from}` : action;
 }

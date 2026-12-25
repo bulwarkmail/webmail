@@ -9,7 +9,6 @@ import { orderForMailbox, type SortLevel } from '@/lib/message-list-order';
 import {
   DEFAULT_SETTINGS,
   builtInDefault,
-  hasOwn,
   type InterfaceLayout,
   type SettingsState,
   type SidebarApp,
@@ -170,7 +169,7 @@ export const useSettingsStore = create<SettingsState>()(
           applySetting(key, value);
           // The user chose this value, so an admin default no longer replaces it.
           const { explicitSettings } = get();
-          if (hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !explicitSettings.includes(key)) {
+          if (Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !explicitSettings.includes(key)) {
             set({ explicitSettings: [...explicitSettings, key] });
             // Whether the focus outline was chosen shows on <html> too.
             if (ACCESSIBILITY_DOM_KEYS.has(key)) applyAccessibility(get());
@@ -205,7 +204,7 @@ export const useSettingsStore = create<SettingsState>()(
       resetSettings: (keys) => {
         const { themeOverrides, ownLayout } = get();
         // Under a theme a layout setting goes back to the theme's value; the user's own stays.
-        const covered = keys.filter((key) => isLayoutSetting(key) && hasOwn(ownLayout, key));
+        const covered = keys.filter((key) => isLayoutSetting(key) && Object.hasOwn(ownLayout, key));
         if (covered.length > 0) {
           const kept = withoutOverrides(get(), covered);
           if (kept.themeOverrides !== themeOverrides) set(kept);
@@ -214,7 +213,7 @@ export const useSettingsStore = create<SettingsState>()(
         // What the theme says nothing about is the user's own there, too: the default counts under the theme alone.
         const underTheme = get().themeLayerId === null ? [] : keys.filter((key) => isLayoutSetting(key) && !covered.includes(key) && !usePolicyStore.getState().isSettingLocked(key));
         for (const key of underTheme) get().updateSetting(key as keyof SettingsState, builtInDefault(key) as never);
-        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
+        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
         if (own.length === 0) return;
         const before = get() as unknown as Record<string, unknown>;
         const previous = Object.fromEntries(own.map((key) => [key, before[key]]));

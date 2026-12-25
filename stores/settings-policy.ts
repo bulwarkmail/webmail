@@ -15,7 +15,6 @@ import {
   MESSAGE_DOUBLE_CLICK,
   MONTH_TIMED_EVENT_STYLES,
   builtInDefault,
-  hasOwn,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
   type MessageDoubleClick,
@@ -74,7 +73,7 @@ function policyKeywordList(value: unknown): KeywordDefinition[] | null {
     const { id, label, color } = entry;
     if (typeof id !== 'string' || !isValidKeywordDefinitionId(id) || seen.has(id.toLowerCase())) return null;
     if (typeof label !== 'string' || label.trim().length === 0 || label.length > MAX_KEYWORD_LABEL_LENGTH) return null;
-    if (typeof color !== 'string' || !hasOwn(KEYWORD_PALETTE, color)) return null;
+    if (typeof color !== 'string' || !Object.hasOwn(KEYWORD_PALETTE, color)) return null;
     seen.add(id.toLowerCase());
     out.push({ id, label: label.trim(), color });
   }
@@ -114,8 +113,8 @@ export function sameSettingValue(a: unknown, b: unknown): boolean {
  * string), the lists in POLICY_LIST_SETTINGS, and the tag list.
  */
 function isPolicySettingKey(key: string): boolean {
-  if (key === 'explicitSettings' || key === 'emailKeywordsChoiceTracked' || !hasOwn(DEFAULT_SETTINGS, key)) return false;
-  if (hasOwn(POLICY_LIST_SETTINGS, key) || key === 'emailKeywords') return true;
+  if (key === 'explicitSettings' || key === 'emailKeywordsChoiceTracked' || !Object.hasOwn(DEFAULT_SETTINGS, key)) return false;
+  if (Object.hasOwn(POLICY_LIST_SETTINGS, key) || key === 'emailKeywords') return true;
   const type = typeof builtInDefault(key);
   return type === 'boolean' || type === 'number' || type === 'string';
 }
@@ -128,7 +127,7 @@ function isPolicySettingKey(key: string): boolean {
 function isAllowedPolicyValue(key: string, value: unknown, restriction?: SettingRestriction): boolean {
   if (!isPolicySettingKey(key)) return false;
   if (key === 'emailKeywords') return policyKeywordList(value) !== null;
-  if (hasOwn(POLICY_LIST_SETTINGS, key)) {
+  if (Object.hasOwn(POLICY_LIST_SETTINGS, key)) {
     return Array.isArray(value) && POLICY_LIST_SETTINGS[key](value) && new Set(value).size === value.length;
   }
   if (typeof value !== typeof builtInDefault(key)) return false;
@@ -191,7 +190,7 @@ function syncedSidebarApps(value: unknown): SidebarApp[] | null {
  */
 export function acceptMetadataSettingValue(key: string, value: unknown, checked: boolean): unknown {
   if (key === 'theme') return value === 'light' || value === 'dark' || value === 'system' ? value : undefined;
-  if (!hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings' || DEVICE_LOCAL_SETTING_KEYS.has(key)) return undefined;
+  if (!Object.hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings' || DEVICE_LOCAL_SETTING_KEYS.has(key)) return undefined;
   if (key === 'sidebarApps') return syncedSidebarApps(value) ?? undefined;
   if (isPolicySettingKey(key)) {
     const restriction = usePolicyStore.getState().policy.restrictions?.[key];
@@ -205,11 +204,11 @@ export function acceptMetadataSettingValue(key: string, value: unknown, checked:
  * locks `animationsEnabled`; it now means the same `reduceMotion` value.
  */
 function withLegacyPolicyKeys<T>(record: Record<string, T>): Record<string, T> {
-  if (!hasOwn(record, 'animationsEnabled') || hasOwn(record, 'reduceMotion')) return record;
+  if (!Object.hasOwn(record, 'animationsEnabled') || Object.hasOwn(record, 'reduceMotion')) return record;
   const { animationsEnabled: legacy, ...rest } = record as Record<string, unknown>;
   const toMotion = (v: unknown) => (v === false ? 'on' : v === true ? 'system' : v);
   const mapped = isRecord(legacy)
-    ? { ...legacy, ...(hasOwn(legacy, 'value') ? { value: toMotion(legacy.value) } : {}) }
+    ? { ...legacy, ...(Object.hasOwn(legacy, 'value') ? { value: toMotion(legacy.value) } : {}) }
     : toMotion(legacy);
   return { ...rest, reduceMotion: mapped } as Record<string, T>;
 }
@@ -252,7 +251,7 @@ export function adminPolicyPatch(
   const defaults = withLegacyPolicyKeys(isRecord(policy.defaults) ? policy.defaults : {});
   const restrictions = withLegacyPolicyKeys<SettingRestriction>(isRecord(policy.restrictions) ? policy.restrictions : {});
   const restrictionFor = (key: string) =>
-    (hasOwn(restrictions, key) && !POLICY_DEFAULT_ONLY_KEYS.has(key) ? restrictions[key] : undefined);
+    (Object.hasOwn(restrictions, key) && !POLICY_DEFAULT_ONLY_KEYS.has(key) ? restrictions[key] : undefined);
   const patch: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries(defaults)) {
     if (explicit.has(key)) continue;
@@ -266,7 +265,7 @@ export function adminPolicyPatch(
   for (const [key, restriction] of Object.entries(restrictions)) {
     if (!isRecord(restriction) || restriction.locked !== true) continue;
     if (POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
-    const value = policyValueFor(key, hasOwn(restriction, 'value') ? restriction.value : hasOwn(defaults, key) ? defaults[key] : undefined);
+    const value = policyValueFor(key, Object.hasOwn(restriction, 'value') ? restriction.value : Object.hasOwn(defaults, key) ? defaults[key] : undefined);
     if (!isAllowedPolicyValue(key, value, restriction)) continue;
     // Text size, contrast, motion and the other reading aids can't be
     // locked: a lock on one of them works as a default the user may change.
@@ -297,7 +296,7 @@ export function adminPolicyReleasePatch(
     for (const [key, value] of Object.entries(defaults)) out.set(key, policyValueFor(key, value));
     for (const [key, restriction] of Object.entries(restrictions)) {
       if (!isRecord(restriction) || restriction.locked !== true || POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;
-      out.set(key, policyValueFor(key, hasOwn(restriction, 'value') ? restriction.value : hasOwn(defaults, key) ? defaults[key] : undefined));
+      out.set(key, policyValueFor(key, Object.hasOwn(restriction, 'value') ? restriction.value : Object.hasOwn(defaults, key) ? defaults[key] : undefined));
     }
     return out;
   };

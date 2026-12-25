@@ -1032,5 +1032,4 @@ export interface SettingsActionDeps {
   applyVisualSettings: () => void;
 }
 
-export const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
 export const builtInDefault = (key: string) => (DEFAULT_SETTINGS as Record<string, unknown>)[key];
