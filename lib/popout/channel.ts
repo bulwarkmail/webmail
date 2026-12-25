@@ -318,18 +318,21 @@ function announceToMainWindow(
   });
 }
 
+/** Sends one message to the other windows, expecting no answer. */
+export function postToWindows(message: PopoutMessage): void {
+  const channel = openPopoutChannel(() => {});
+  channel?.post(message);
+  channel?.close();
+}
+
 /** Tells the main windows that this pop-out changed mail they may be showing. */
 export function announceMailChanged(accountId: string | null): void {
-  const channel = openPopoutChannel(() => {});
-  channel?.post({ type: 'mail-changed', accountId });
-  channel?.close();
+  postToWindows({ type: 'mail-changed', accountId });
 }
 
 /** Tells the main window that a closing pop-out kept its draft. */
 export function announceDraftKept(notice: DraftKeptNotice): void {
-  const channel = openPopoutChannel(() => {});
-  channel?.post({ type: 'draft-kept', requestId: generateUUID(), notice });
-  channel?.close();
+  postToWindows({ type: 'draft-kept', requestId: generateUUID(), notice });
 }
 
 /**

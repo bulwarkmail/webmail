@@ -2,7 +2,7 @@
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { clientForLogin } from '@/lib/login-client';
-import { openPopoutChannel, type PopoutMessage, type PopoutSentNotice } from '@/lib/popout/channel';
+import { type PopoutMessage, type PopoutSentNotice, postToWindows } from '@/lib/popout/channel';
 import { useAuthStore } from '@/stores/auth-store';
 import type { EmailWriteSource } from '@/stores/email/types';
 import { markOriginal } from './held-sends';
@@ -48,9 +48,7 @@ export function announceUndoneHold(accountId: string | null, held: NonNullable<P
     ...(paused === undefined ? { cancelledSubmissionId: held.submissionId } : { checkingSubmissionId: held.submissionId, paused }),
     submissionAccountId: held.submissionAccountId,
   };
-  const channel = openPopoutChannel(() => {});
-  channel?.post(notice);
-  channel?.close();
+  postToWindows(notice);
 }
 
 export function cancelPopoutReply(notice: UndoNotice) {

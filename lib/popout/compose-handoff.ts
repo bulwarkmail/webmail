@@ -6,7 +6,7 @@
  * screen, with the text in it.
  */
 
-import { openPopoutChannel, type PopoutChannel } from './channel';
+import { openPopoutChannel, type PopoutChannel, postToWindows } from './channel';
 import { writeStoredJson } from '@/lib/stored-record';
 import type { ComposePopoutPayload } from './compose-payload';
 import { readStoredJson } from '@/lib/stored-record';
@@ -164,9 +164,7 @@ export function receiveComposeHandoff(handoffId: string, timeoutMs: number = HAN
 
 /** The composer with the text is on screen here: the opening window can let go. */
 export function acknowledgeComposeHandoff(handoffId: string): void {
-  const sender = openPopoutChannel(() => {});
-  sender?.post({ type: 'handoff-rendered', handoffId });
-  sender?.close();
+  postToWindows({ type: 'handoff-rendered', handoffId });
 }
 
 /** Calls `onCancel` if the opening window takes the draft back. Returns the stop. */
