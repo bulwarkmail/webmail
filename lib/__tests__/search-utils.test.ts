@@ -10,6 +10,7 @@ import {
   DEFAULT_SEARCH_FILTERS,
 } from '../jmap/search-utils';
 import type { SearchFilters } from '../jmap/search-utils';
+import { useSettingsStore } from '@/stores/settings-store';
 
 type Filter = Record<string, unknown>;
 
@@ -332,6 +333,18 @@ describe('buildJMAPFilter', () => {
         expect(buildJMAPFilter('', { ...emptyFilters, dateAfter: '2026-10-05' })).toEqual({ after: start });
         expect(buildJMAPFilter('', { ...emptyFilters, dateBefore: '2026-10-05' })).toEqual({ before: end });
       } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it('takes the days in the time zone set in the app, not the browser\'s', () => {
+      vi.stubEnv('TZ', 'Europe/Berlin');
+      useSettingsStore.setState({ timeZone: 'America/New_York' });
+      try {
+        expect(buildJMAPFilter('', { ...emptyFilters, dateAfter: '2026-10-05', dateBefore: '2026-10-05' }))
+          .toEqual({ operator: 'AND', conditions: [{ after: '2026-10-05T04:00:00.000Z' }, { before: '2026-10-06T03:59:59.999Z' }] });
+      } finally {
+        useSettingsStore.setState({ timeZone: 'auto' });
         vi.unstubAllEnvs();
       }
     });

@@ -1,3 +1,5 @@
+import { fromDisplayDate } from '@/lib/timezone';
+
 export interface SearchFilters {
   from: string;
   to: string;
@@ -183,20 +185,24 @@ export function normalizePluginFilter(what: string, query: unknown): Record<stri
   return filter;
 }
 
+function searchInstant(value: string, time: string): Date | null {
+  const isDay = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(isDay ? `${value}T${time}` : value);
+  if (isNaN(date.getTime())) return null;
+  return isDay ? fromDisplayDate(date) : date;
+}
+
 /**
  * When a search day (`yyyy-mm-dd`) starts in the user's time zone, or null for
  * no date. `new Date("yyyy-mm-dd")` alone is midnight UTC.
  */
 export function startOfSearchDay(value: string): Date | null {
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
-  return isNaN(date.getTime()) ? null : date;
+  return searchInstant(value, "00:00:00");
 }
 
 /** The last millisecond of a search day in the user's time zone, or null for no date. */
 export function endOfSearchDay(value: string): Date | null {
-  const date = startOfSearchDay(value);
-  date?.setHours(23, 59, 59, 999);
-  return date;
+  return searchInstant(value, "23:59:59.999");
 }
 
 /** The KB size field as a positive byte count, or null when unset/invalid. */
