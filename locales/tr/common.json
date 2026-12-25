@@ -8668,7 +8668,8 @@
       "not_found": "Artık mevcut değil",
       "policy": "Kuruluşunuz buna izin vermiyor",
       "failed": "Bir sorun oluştu",
-      "shortcut": "Bu, başka bir bilgisayara giden bir kısayol olduğundan bu bilgisayara kaydedilmez"
+      "shortcut": "Bu, başka bir bilgisayara giden bir kısayol olduğundan bu bilgisayara kaydedilmez",
+      "name_held": "Dosyalar'da bu adla başka bir bilgisayara giden bir kısayol var, bu yüzden dosyanız gönderilmiyor. Dosyayı başka bir adla kaydedin"
     },
     "item": {
       "label": "Bu bilgisayarda",

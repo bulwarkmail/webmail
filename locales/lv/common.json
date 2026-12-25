@@ -8666,7 +8666,8 @@
       "not_found": "Tas vairs nepastāv",
       "policy": "Jūsu organizācija to neatļauj",
       "failed": "Radās kļūda",
-      "shortcut": "Tā ir saīsne uz citu datoru, tāpēc šajā datorā tā netiek saglabāta"
+      "shortcut": "Tā ir saīsne uz citu datoru, tāpēc šajā datorā tā netiek saglabāta",
+      "name_held": "Failos ar šo nosaukumu ir saīsne uz citu datoru, tāpēc jūsu fails netiek nosūtīts. Saglabājiet to ar citu nosaukumu"
     },
     "item": {
       "label": "Šajā datorā",

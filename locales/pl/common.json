@@ -8667,7 +8667,8 @@
       "not_found": "Już nie istnieje",
       "policy": "Twoja organizacja na to nie pozwala",
       "failed": "Coś poszło nie tak",
-      "shortcut": "To skrót do innego komputera, dlatego nie jest zapisywany na tym"
+      "shortcut": "To skrót do innego komputera, dlatego nie jest zapisywany na tym",
+      "name_held": "W Plikach jest pod tą nazwą skrót do innego komputera, dlatego Twój plik nie jest wysyłany. Zapisz go pod inną nazwą"
     },
     "item": {
       "label": "Na tym komputerze",

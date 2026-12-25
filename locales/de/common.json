@@ -8668,7 +8668,8 @@
       "not_found": "Nicht mehr vorhanden",
       "policy": "Ihre Organisation erlaubt das nicht",
       "failed": "Etwas ist schiefgelaufen",
-      "shortcut": "Es ist eine Verknüpfung zu einem anderen Computer und wird deshalb nicht auf diesem abgelegt"
+      "shortcut": "Es ist eine Verknüpfung zu einem anderen Computer und wird deshalb nicht auf diesem abgelegt",
+      "name_held": "In Dateien liegt unter diesem Namen eine Verknüpfung zu einem anderen Computer, deshalb wird Ihre Datei nicht hochgeladen. Speichern Sie sie unter einem anderen Namen"
     },
     "item": {
       "label": "Auf diesem Computer",

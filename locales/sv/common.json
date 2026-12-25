@@ -8672,7 +8672,8 @@
       "not_found": "Den finns inte längre",
       "policy": "Din organisation tillåter inte detta",
       "failed": "Något gick fel",
-      "shortcut": "Det är en genväg till en annan dator, så den läggs inte på den här"
+      "shortcut": "Det är en genväg till en annan dator, så den läggs inte på den här",
+      "name_held": "Filer har en genväg till en annan dator med det här namnet, så din fil skickas inte. Spara den under ett annat namn"
     },
     "item": {
       "label": "På den här datorn",

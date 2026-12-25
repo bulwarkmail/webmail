@@ -8670,7 +8670,8 @@
       "not_found": "Não existe mais",
       "policy": "Sua organização não permite isso",
       "failed": "Algo deu errado",
-      "shortcut": "É um atalho para outro computador, por isso não é salvo neste"
+      "shortcut": "É um atalho para outro computador, por isso não é salvo neste",
+      "name_held": "Arquivos tem um atalho para outro computador com este nome, por isso o seu arquivo não é enviado. Salve-o com outro nome"
     },
     "item": {
       "label": "Neste computador",

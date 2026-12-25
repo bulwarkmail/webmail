@@ -8667,7 +8667,8 @@
       "not_found": "Het bestaat niet meer",
       "policy": "Je organisatie staat dit niet toe",
       "failed": "Er ging iets mis",
-      "shortcut": "Dit is een snelkoppeling naar een andere computer en wordt daarom niet op deze gezet"
+      "shortcut": "Dit is een snelkoppeling naar een andere computer en wordt daarom niet op deze gezet",
+      "name_held": "Bestanden heeft onder deze naam een snelkoppeling naar een andere computer, daarom wordt uw bestand niet verzonden. Sla het op onder een andere naam"
     },
     "item": {
       "label": "Op deze computer",

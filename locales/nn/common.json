@@ -8665,7 +8665,8 @@
       "not_found": "Det er ikkje lenger der",
       "policy": "Organisasjonen din tillèt ikkje dette",
       "failed": "Noko gjekk galt",
-      "shortcut": "Det er ein snarveg til ei anna datamaskin, så han blir ikkje lagd på denne"
+      "shortcut": "Det er ein snarveg til ei anna datamaskin, så han blir ikkje lagd på denne",
+      "name_held": "Filer har ein snarveg til ei anna datamaskin med dette namnet, så fila di blir ikkje send. Lagre ho under eit anna namn"
     },
     "item": {
       "label": "På denne datamaskina",

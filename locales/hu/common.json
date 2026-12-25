@@ -8663,7 +8663,8 @@
       "not_found": "Már nem létezik",
       "policy": "A szervezeted ezt nem engedélyezi",
       "failed": "Hiba történt",
-      "shortcut": "Ez egy másik számítógépre mutató parancsikon, ezért erre a gépre nem kerül"
+      "shortcut": "Ez egy másik számítógépre mutató parancsikon, ezért erre a gépre nem kerül",
+      "name_held": "A Fájlokban ezen a néven egy másik számítógépre mutató parancsikon van, ezért az Ön fájlja nem kerül elküldésre. Mentse más néven"
     },
     "item": {
       "label": "Ezen a számítógépen",

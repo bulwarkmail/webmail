@@ -8669,7 +8669,8 @@
       "not_found": "Không còn ở đó nữa",
       "policy": "Tổ chức của bạn không cho phép việc này",
       "failed": "Đã xảy ra lỗi",
-      "shortcut": "Đây là lối tắt đến một máy tính khác nên không được lưu trên máy này"
+      "shortcut": "Đây là lối tắt đến một máy tính khác nên không được lưu trên máy này",
+      "name_held": "Tệp có một lối tắt đến máy tính khác mang tên này nên tệp của bạn không được gửi. Hãy lưu tệp với tên khác"
     },
     "item": {
       "label": "Trên máy tính này",

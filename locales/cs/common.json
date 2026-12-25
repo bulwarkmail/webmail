@@ -8667,7 +8667,8 @@
       "not_found": "Už neexistuje",
       "policy": "Vaše organizace to nepovoluje",
       "failed": "Něco se pokazilo",
-      "shortcut": "Je to zástupce odkazující na jiný počítač, proto se do tohoto neukládá"
+      "shortcut": "Je to zástupce odkazující na jiný počítač, proto se do tohoto neukládá",
+      "name_held": "V Souborech je pod tímto názvem zástupce odkazující na jiný počítač, proto se váš soubor neodesílá. Uložte ho pod jiným názvem"
     },
     "item": {
       "label": "V tomto počítači",

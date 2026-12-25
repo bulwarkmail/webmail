@@ -3,7 +3,7 @@ import type { FilesSyncActivity, FilesSyncRootState, FilesSyncRootStatus } from 
 
 /** The engine's message keys, under `files_sync.errors.`. */
 export const FILES_SYNC_ERROR_KEYS = [
-  "offline", "server_refused", "too_large", "name_invalid", "disk_full", "denied", "busy", "quota", "not_found", "policy", "shortcut", "failed",
+  "offline", "server_refused", "too_large", "name_invalid", "disk_full", "denied", "busy", "quota", "not_found", "policy", "shortcut", "name_held", "failed",
 ] as const;
 
 /**

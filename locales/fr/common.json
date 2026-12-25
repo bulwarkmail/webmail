@@ -8671,7 +8671,8 @@
       "not_found": "Il n'existe plus",
       "policy": "Votre organisation ne l'autorise pas",
       "failed": "Une erreur s'est produite",
-      "shortcut": "C'est un raccourci vers un autre ordinateur, il n'est donc pas placé sur celui-ci"
+      "shortcut": "C'est un raccourci vers un autre ordinateur, il n'est donc pas placé sur celui-ci",
+      "name_held": "Fichiers contient sous ce nom un raccourci vers un autre ordinateur, votre fichier n'est donc pas envoyé. Enregistrez-le sous un autre nom"
     },
     "item": {
       "label": "Sur cet ordinateur",

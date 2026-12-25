@@ -18,6 +18,7 @@ export type FilesSyncErrorName =
   | 'not_found'
   | 'policy'
   | 'shortcut'
+  | 'name_held'
   | 'failed';
 
 /** The key in the `files_sync` namespace. */

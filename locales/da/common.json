@@ -8664,7 +8664,8 @@
       "not_found": "Den findes ikke længere",
       "policy": "Din organisation tillader ikke dette",
       "failed": "Noget gik galt",
-      "shortcut": "Det er en genvej til en anden computer, så den lægges ikke på denne"
+      "shortcut": "Det er en genvej til en anden computer, så den lægges ikke på denne",
+      "name_held": "Filer har en genvej til en anden computer med dette navn, så din fil sendes ikke. Gem den under et andet navn"
     },
     "item": {
       "label": "På denne computer",

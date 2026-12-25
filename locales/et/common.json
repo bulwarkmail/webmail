@@ -8664,7 +8664,8 @@
       "not_found": "Seda pole enam olemas",
       "policy": "Sinu organisatsioon ei luba seda",
       "failed": "Midagi läks valesti",
-      "shortcut": "See on otsetee teise arvutisse, seepärast seda siia arvutisse ei panda"
+      "shortcut": "See on otsetee teise arvutisse, seepärast seda siia arvutisse ei panda",
+      "name_held": "Failides on selle nimega otsetee teise arvutisse, seepärast teie faili ei saadeta. Salvestage see teise nimega"
     },
     "item": {
       "label": "Selles arvutis",

@@ -8667,7 +8667,8 @@
       "not_found": "Ja no hi és",
       "policy": "La vostra organització no ho permet",
       "failed": "Alguna cosa ha anat malament",
-      "shortcut": "És una drecera a un altre ordinador i per això no es desa en aquest"
+      "shortcut": "És una drecera a un altre ordinador i per això no es desa en aquest",
+      "name_held": "A Fitxers hi ha una drecera a un altre ordinador amb aquest nom, per això el vostre fitxer no s'envia. Deseu-lo amb un altre nom"
     },
     "item": {
       "label": "En aquest ordinador",

@@ -8673,7 +8673,8 @@
       "not_found": "Ya no existe",
       "policy": "Tu organización no lo permite",
       "failed": "Algo salió mal",
-      "shortcut": "Es un acceso directo a otro ordenador, por eso no se guarda en este"
+      "shortcut": "Es un acceso directo a otro ordenador, por eso no se guarda en este",
+      "name_held": "En Archivos hay un acceso directo a otro ordenador con este nombre, por eso su archivo no se envía. Guárdelo con otro nombre"
     },
     "item": {
       "label": "En este ordenador",

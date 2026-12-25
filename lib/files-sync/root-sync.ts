@@ -493,6 +493,7 @@ export class RootSync {
     // Too large and gone from here since: nothing to say about it any more.
     const here = new Set(entries.map((entry) => entry.path));
     for (const path of Object.keys(this.record_.tooLarge)) if (!here.has(path)) delete this.record_.tooLarge[path];
+    for (const path of Object.keys(this.record_.unsent)) if (!here.has(path)) delete this.record_.unsent[path];
 
     for (const id of Object.keys(this.record_.heldBack)) if (!view.has(id)) delete this.record_.heldBack[id];
 
@@ -600,6 +601,15 @@ export class RootSync {
     // Two: a refused rename of what's here, and a refused new content.
     this.record_.heldBack[id] = [...(this.record_.heldBack[id] ?? []), version].slice(-2);
     this.logFailure(path, 'shortcut', direction);
+  }
+  /** @internal A file here can't go up: Files' own under its name is held back. Said once per version. */
+  noteUnsent(entry: FilesLocalEntry): void {
+    if (entry.kind !== 'file' || isSystemFileName(baseName(entry.path))) return;
+    const { unsent } = this.record_;
+    const known = unsent[entry.path];
+    if (known && known.size === entry.size && known.mtimeMs === entry.mtimeMs) return;
+    unsent[entry.path] = { size: entry.size, mtimeMs: entry.mtimeMs };
+    this.logFailure(entry.path, 'name_held', 'up');
   }
   /** @internal Nothing more with it in this pass. */
   skip(path: string): void {
@@ -933,6 +943,7 @@ class Round {
       } else if (this.sync.isHeldBack(item.id, versionOf(node.blobId, entry.path))) {
         // Files' version can't come: what's here stays as it is, also when it changed.
         this.sync.noteError(item.id);
+        if (localChanged) this.sync.noteUnsent(entry);
       } else if (!localChanged && remoteChanged) {
         did += await this.step(item.id, entry.path, 'down', () => this.downloadOver(item, entry, node));
       } else {
@@ -1252,6 +1263,7 @@ class Round {
         if (this.sync.isHeldBack(node.id, version)) {
           // The one here stays under its name, which Files has taken.
           this.sync.noteError(node.id);
+          this.sync.noteUnsent(there);
           this.sync.skip(there.path);
         }
         continue;

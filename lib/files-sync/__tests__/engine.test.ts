@@ -571,7 +571,7 @@ describe('reading and uploading', () => {
     // Aside for the moment of the commit, and back.
     expect(moves.map((move) => move.replace(/ \(conflict[^)]*\)/, ' copy'))).toEqual(['a.lnk > a copy.lnk', 'a copy.lnk > a.lnk', 'b.lnk > b copy.lnk', 'b copy.lnk > b.lnk']);
     expect(remoteUnder(s.server)).toEqual(['a.lnk', 'b.lnk']);
-    expect(s.engine.activity.filter((entry) => entry.kind === 'error' || entry.kind === 'conflict').map((entry) => `${entry.path} ${entry.messageKey}`)).toEqual(['b.lnk errors.shortcut', 'a.lnk errors.shortcut']);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error' || entry.kind === 'conflict').map((entry) => `${entry.path} ${entry.messageKey}`)).toEqual(['b.lnk errors.name_held', 'b.lnk errors.shortcut', 'a.lnk errors.name_held', 'a.lnk errors.shortcut']);
     expect(s.server.downloads).toHaveLength(2);
     // Renamed in Files to something that is no shortcut: it comes down.
     s.server.rename(s.server.find('Sync/a.lnk')!.id, 'a.txt');
@@ -718,6 +718,27 @@ describe('reading and uploading', () => {
     expect([s.server.find('Old/r.txt')!.id, s.server.find('Fresh/q.txt')!.id]).toEqual([r, q]);
     expect(['Old/r.txt', 'r.txt', 'Fresh/q.txt', 'q.txt'].map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['the old report', 'new', 'old q', 'new q']);
     expect(s.disk.node('r1', 'Old/r.txt').placeholder).toMatchObject({ identity: r, inSync: true });
+  });
+
+  it("says once per version that a file here isn't sent because its name is held back in Files", async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.lnk', sync.id, 'remote'); server.file('b.lnk', sync.id, 'b'); } });
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    s.disk.deleteUser('r1', 'a.lnk');
+    s.server.edit(s.server.find('Sync/a.lnk')!.id, 'remote a');
+    s.server.edit(s.server.find('Sync/b.lnk')!.id, 'remote b');
+    await s.sync();
+    const said = () => s.engine.activity.filter((entry) => entry.messageKey === 'errors.name_held').map((entry) => `${entry.direction} ${entry.path}`).sort();
+    expect(said()).toEqual([]);
+    s.disk.write('r1', 'a.lnk', 'mine');
+    s.disk.write('r1', 'b.lnk', 'mine too');
+    await s.sync();
+    await s.sync();
+    expect(said()).toEqual(['up a.lnk', 'up b.lnk']);
+    s.disk.write('r1', 'a.lnk', 'mine 2');
+    await s.sync();
+    await s.sync();
+    expect(said()).toEqual(['up a.lnk', 'up a.lnk', 'up b.lnk']);
+    expect(s.server.uploads).toEqual([]);
   });
 
   it('says once per file that the drive held one back, until the engine stops', async () => {

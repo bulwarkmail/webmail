@@ -8669,7 +8669,8 @@
       "not_found": "Non esiste più",
       "policy": "La tua organizzazione non lo consente",
       "failed": "Qualcosa è andato storto",
-      "shortcut": "È un collegamento a un altro computer, quindi non viene salvato su questo"
+      "shortcut": "È un collegamento a un altro computer, quindi non viene salvato su questo",
+      "name_held": "In File c'è un collegamento a un altro computer con questo nome, quindi il tuo file non viene inviato. Salvalo con un altro nome"
     },
     "item": {
       "label": "Su questo computer",

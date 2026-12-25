@@ -8669,7 +8669,8 @@
       "not_found": "It's no longer there",
       "policy": "Your organisation doesn't allow this",
       "failed": "Something went wrong",
-      "shortcut": "It is a shortcut to another computer, so it isn't put on this one"
+      "shortcut": "It is a shortcut to another computer, so it isn't put on this one",
+      "name_held": "Files has a shortcut to another computer under this name, so yours isn't sent. Save it under another name"
     },
     "item": {
       "label": "On this computer",

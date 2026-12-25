@@ -8664,7 +8664,8 @@
       "not_found": "Den finnes ikke lenger",
       "policy": "Organisasjonen din tillater ikke dette",
       "failed": "Noe gikk galt",
-      "shortcut": "Det er en snarvei til en annen datamaskin, så den legges ikke på denne"
+      "shortcut": "Det er en snarvei til en annen datamaskin, så den legges ikke på denne",
+      "name_held": "Filer har en snarvei til en annen datamaskin med dette navnet, så filen din sendes ikke. Lagre den under et annet navn"
     },
     "item": {
       "label": "På denne datamaskinen",

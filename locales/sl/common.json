@@ -8671,7 +8671,8 @@
       "not_found": "Ni je več tam",
       "policy": "Vaša organizacija tega ne dovoli",
       "failed": "Nekaj je šlo narobe",
-      "shortcut": "To je bližnjica do drugega računalnika, zato se ne shrani v tega"
+      "shortcut": "To je bližnjica do drugega računalnika, zato se ne shrani v tega",
+      "name_held": "V Datotekah je pod tem imenom bližnjica do drugega računalnika, zato se vaša datoteka ne pošlje. Shranite jo pod drugim imenom"
     },
     "item": {
       "label": "V tem računalniku",
