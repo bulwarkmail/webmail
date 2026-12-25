@@ -23,6 +23,7 @@ on:
       - lib/email-text.ts
       - lib/html-escape.ts
       - lib/html-nesting.ts
+      - lib/own-body-parts.ts
       - lib/remote-content-proxy.ts
       - lib/style-declarations.ts
       - lib/trim-end.ts
