@@ -24,6 +24,7 @@ import { contactHooks } from "@/lib/plugin-hooks";
 import { contactToView } from "@/lib/plugin-projection";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
+import { genderText } from "@/lib/contacts/gender";
 import { groupsOfContact } from "@/lib/contacts/merge";
 
 interface ContactDetailProps {
@@ -382,7 +383,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                 <FieldRow icon={UserCircle} label={t("detail.gender")}>
                   <div className="text-sm">
                     {contact.speakToAs?.grammaticalGender && (
-                      <span>{t(`detail.gender_${contact.speakToAs.grammaticalGender}`, { defaultValue: contact.speakToAs.grammaticalGender })}</span>
+                      <span>{genderText(contact.speakToAs.grammaticalGender, t)}</span>
                     )}
                     {contact.speakToAs?.pronouns && (() => {
                       const firstPronoun = Object.values(contact.speakToAs!.pronouns!)[0]?.pronouns;
