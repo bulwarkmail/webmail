@@ -154,6 +154,12 @@ export class FakeDisk implements FilesControls {
     if (node.placeholder) node.placeholder = { ...node.placeholder, inSync: false, hydrated: true };
   }
 
+  /** An attribute was set (read-only, hidden): Windows drops the in-sync mark, size and time stay. */
+  loseSyncMark(rootId: string, path: string): void {
+    const node = this.node(rootId, path);
+    if (node.placeholder) node.placeholder = { ...node.placeholder, inSync: false };
+  }
+
   mkdirUser(rootId: string, path: string): void {
     this.ensureParents(rootId, `${path}/x`);
   }
@@ -518,7 +524,7 @@ export class FakeDisk implements FilesControls {
         const node = stored ? disk.tree(rootId).get(stored) : undefined;
         if (!node) return fail('missing');
         if (!disk.matches(node, expect)) return fail('changed');
-        node.placeholder = { identity, inSync: true, hydrated: true, pin: node.placeholder?.pin ?? 'unspecified' };
+        node.placeholder = { identity, inSync: true, hydrated: node.placeholder?.hydrated ?? true, pin: node.placeholder?.pin ?? 'unspecified' };
         return ok(disk.entry(stored as string, node));
       },
       onFetch: (listener) => {

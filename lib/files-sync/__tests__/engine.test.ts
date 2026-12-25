@@ -639,6 +639,58 @@ describe('the drive', () => {
     expect(s.disk.node('r1', 'a.txt')).toMatchObject({ size: 11, placeholder: { hydrated: false, inSync: true } });
   });
 
+  it('marks an online-only file in sync again after an attribute change, and leaves it online-only', async () => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    s.disk.loseSyncMark('r1', 'a.txt');
+    await s.sync();
+    expect(s.disk.node('r1', 'a.txt').placeholder).toMatchObject({ hydrated: false, inSync: true });
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it.each([['online-only', false], ['opened', true]])('updates an %s file that lost its in-sync mark when it changed in Files', async (_state, opened) => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    const node = s.disk.node('r1', 'a.txt');
+    if (opened) {
+      node.data = new TextEncoder().encode('v1');
+      node.placeholder!.hydrated = true;
+    }
+    s.disk.loseSyncMark('r1', 'a.txt');
+    s.server.edit(s.server.find('a.txt')!.id, 'version two');
+    await s.sync();
+    expect(s.disk.node('r1', 'a.txt')).toMatchObject({ size: 11, placeholder: { hydrated: false, inSync: true } });
+    expect(s.disk.listing('r1')).toEqual(['a.txt']);
+  });
+
+  it.each(['before', 'after'])('keeps an edit made right %s the lost in-sync mark is set again', async (when) => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    s.disk.loseSyncMark('r1', 'a.txt');
+    const controls = s.disk.drive!;
+    const mark = controls.markInSync;
+    let edited = false;
+    const edit = () => {
+      if (edited) return;
+      edited = true;
+      s.disk.editInPlace('r1', 'a.txt', 'here');
+    };
+    controls.markInSync = async (...args) => {
+      if (when === 'before') edit();
+      const result = await mark(...args);
+      edit();
+      return result;
+    };
+    const id = s.server.find('a.txt')!.id;
+    s.server.edit(id, 'there');
+    await s.sync();
+    await s.sync();
+    expect(edited).toBe(true);
+    const copy = s.disk.listing('r1').find((path) => path.includes('(conflict, Laptop,'))!;
+    expect(s.server.content(id)).toBe('there');
+    expect(s.server.content(s.server.find(copy)!.id)).toBe('here');
+  });
+
   it('uploads a file made in Explorer and marks it in sync', async () => {
     const s = await drive();
     s.disk.write('r1', 'new.txt', 'from explorer');

@@ -700,6 +700,14 @@ class Round {
     return entry.size !== item.localSize || entry.mtimeMs !== item.mtimeMs;
   }
 
+  /**
+   * For a drive file that localChanged calls unchanged: whether it can be marked in sync.
+   * Content that isn't here was not edited, but a file cut to another size was.
+   */
+  private contentKept(item: BaseItem, entry: FilesLocalEntry): boolean {
+    return !!entry.placeholder?.hydrated || entry.size === item.localSize;
+  }
+
   private remoteChanged(item: BaseItem, node: RemoteNode): boolean {
     return item.kind === 'file' && node.blobId !== item.blobId;
   }
@@ -835,8 +843,8 @@ class Round {
       const localChanged = this.localChanged(item, entry);
       const remoteChanged = this.remoteChanged(item, node);
       if (!localChanged && !remoteChanged) {
-        if (this.drive && item.fileId && entry.placeholder && !entry.placeholder.inSync && entry.placeholder.hydrated) {
-          // The same size and time as synced: Windows dropped "in sync" for an attribute.
+        if (this.drive && item.fileId && entry.placeholder && !entry.placeholder.inSync && this.contentKept(item, entry)) {
+          // The same content as synced: Windows dropped "in sync" for an attribute.
           const marked = await this.host.controls.drive?.markInSync(this.root.id, entry.path, item.id, expectOf(entry));
           if (marked?.ok) this.remember(this.adoptLocal(item, marked.value));
         } else if (!item.fileId) {
@@ -968,6 +976,16 @@ class Round {
     if (this.drive) {
       const drive = this.host.controls.drive;
       if (!drive) return false;
+      if (entry.placeholder?.identity && !entry.placeholder.inSync && this.contentKept(item, entry)) {
+        // An attribute change dropped the mark, and Windows updates only what is in sync. An
+        // edit since the scan changes the time, and both this and the update refuse it.
+        const marked = await drive.markInSync(this.root.id, entry.path, item.id, expectOf(entry));
+        if (!marked.ok && marked.error === 'changed') {
+          this.sync.markRetry(entry.path);
+          return false;
+        }
+        unwrap(marked);
+      }
       const result = await drive.update(this.root.id, entry.path, { size: node.size, mtimeMs: node.modifiedMs || this.host.now(), identity: node.id, dehydrate: true }, expectOf(entry));
       if (!result.ok && result.error === 'changed') {
         // Saved over meanwhile with a plain write: a change here, which the next round sees.
