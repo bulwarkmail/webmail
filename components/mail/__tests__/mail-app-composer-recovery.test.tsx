@@ -6,6 +6,8 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
+import { flushComposers } from '@/lib/compose-flush-registry';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -407,6 +409,30 @@ describe('text waiting under Continue draft', () => {
     waiting('Of nobody else');
     expect(within(await bar()).getByText('Of nobody else')).toBeInTheDocument();
     expect(takeRescuedDraft()).toMatchObject({ subject: 'Of the other account' });
+  });
+
+  it('leaves the bar while its account is signed out, saves nothing in another one, and comes back with it', async () => {
+    const before = useAccountStore.getState().accounts;
+    const entry = (id: string) => ({ id, label: id, email: id, username: id, serverUrl: 'https://mail.example', isConnected: false }) as never;
+    try {
+      useAccountStore.setState({ accounts: [entry('login-a'), entry('login-b')] });
+      render(<MailApp />);
+      waiting('Of account B', { composerLogin: 'login-b' });
+      await bar();
+
+      act(() => useAccountStore.setState({ accounts: [entry('login-a')] }));
+      expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+      // Signing out account A saves what is open there.
+      await act(async () => { await flushComposers(500); });
+      expect(screen.queryByTestId('composer-subject')).toBeNull();
+      expect(client.createDraft).not.toHaveBeenCalled();
+
+      act(() => useAccountStore.setState({ accounts: [entry('login-a'), entry('login-b')] }));
+      expect(within(await bar()).getByText('Of account B')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      useAccountStore.setState({ accounts: before });
+    }
   });
 
   it.each([

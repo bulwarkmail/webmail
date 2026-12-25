@@ -12,7 +12,7 @@ import { MessageListTabs, useMessageListPanelProps } from "@/components/email/me
 import type { ComposerDraftData } from "@/components/email/email-composer";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
 import { toUnicodeEmail } from "@/lib/idn";
-import { useComposerSession } from "@/components/mail/use-composer-session";
+import { draftLoginIsHere, useComposerSession } from "@/components/mail/use-composer-session";
 import { useComposeEntries, type DraftRequest } from "@/components/mail/use-compose-entries";
 import { useMailDataSync } from "@/components/mail/use-mail-data-sync";
 import { usePhoneConversation } from "@/components/mail/use-phone-conversation";
@@ -1527,12 +1527,19 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     if (isFolderTab) return;
     const adopt = () => {
       if (pendingDraft || showComposerRef.current) return;
-      const draft = takeRescuedDraft(({ composerLogin }) => !composerLogin || !!useAccountStore.getState().getAccountById(composerLogin));
+      const draft = takeRescuedDraft(draftLoginIsHere);
       if (draft) setPendingDraft(draft);
     };
     adopt();
     return onRescuedDraft(adopt);
-  }, [isFolderTab, pendingDraft, showComposer, showComposerRef, setPendingDraft]);
+  }, [isFolderTab, pendingDraft, showComposer, showComposerRef, setPendingDraft, accounts, activeAccountId]);
+  // The login of the text in the slot was signed out: back in line until it is here again.
+  const waitingLoginGone = !showComposer && !!pendingDraft && !draftLoginIsHere(pendingDraft);
+  useEffect(() => {
+    if (!waitingLoginGone || !pendingDraft || !useAuthStore.getState().isAuthenticated) return;
+    setPendingDraft(null);
+    if (pendingDraft.unsaved) keepRescuedDraft(pendingDraft);
+  }, [waitingLoginGone, pendingDraft, setPendingDraft]);
   const composerPopOut = (login: string | null) => {
     const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
@@ -1555,7 +1562,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   // A minimised composer's edits live only in pendingDraft. Before an
   // automatic sign-out it is opened again and saves them itself.
-  useMinimisedComposerFlush(!showComposer && pendingDraft?.unsaved === true, () => {
+  useMinimisedComposerFlush(!showComposer && pendingDraft?.unsaved === true && !waitingLoginGone, () => {
     composerStaysHereRef.current = true;
     setShowComposer(true);
   });
@@ -1931,7 +1938,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // "Continue draft" is over the message, or over the list where that pane is hidden.
   const readerHidden = isMobile ? (paneMobile ? activeView : mobileView) !== 'viewer' : shouldHideViewerPane || shouldHideHorizontalViewerPane;
   const continueDraftBanner = renderContinueDraftBanner({
-    handleDiscardDraft, offerDraft, pendingDraft, revealComposer, setPendingDraft, showComposer, t, tComposeUx,
+    handleDiscardDraft, offerDraft, pendingDraft: waitingLoginGone ? null : pendingDraft, revealComposer, setPendingDraft, showComposer, t, tComposeUx,
   });
   // Where the empty reading pane shows beside the list, it holds the
   // first-run tips (mail-15) and a selection's actions (mail-10).

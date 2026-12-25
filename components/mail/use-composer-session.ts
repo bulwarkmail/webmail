@@ -7,6 +7,18 @@ import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import type { QuoteHeader } from "@/lib/plugin-types";
 import { draftWasDeleted, onDraftsDeleted } from "@/lib/compose/deleted-drafts";
 import { keepRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
+import { useAccountStore } from "@/stores/account-store";
+import { useAuthStore } from "@/stores/auth-store";
+
+/**
+ * Whether the login `draft` was written in is still here. A composer takes the
+ * active login where it is not, so such a draft is not opened: it waits
+ * (keepRescuedDraft) until that login is back.
+ */
+export function draftLoginIsHere({ composerLogin }: ComposerDraftData): boolean {
+  return !composerLogin || composerLogin === useAuthStore.getState().activeAccountId
+    || !!useAccountStore.getState().getAccountById(composerLogin);
+}
 
 export type ComposerMode = 'compose' | 'reply' | 'replyAll' | 'forward';
 
@@ -109,7 +121,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
 
   /** The waiting text of a saved draft about to be opened: the newest there is, and opened twice it would become two drafts. */
   const takeWaitingDraft = useCallback((draft: { id: string; accountId?: string; localAccountId?: string }): ComposerDraftData | null => {
-    const isIt = (waiting: ComposerDraftData) => draftWasDeleted({ ids: [draft.id], accountId: draft.accountId, localAccountId: draft.localAccountId }, waiting);
+    const isIt = (waiting: ComposerDraftData) => draftLoginIsHere(waiting) && draftWasDeleted({ ids: [draft.id], accountId: draft.accountId, localAccountId: draft.localAccountId }, waiting);
     const waiting = pendingDraftRef.current;
     if (showComposerRef.current || !waiting?.unsaved || !isIt(waiting)) return takeRescuedDraft(isIt);
     pendingDraftRef.current = null;
@@ -149,6 +161,10 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
    * with text began with that text too.
    */
   const openFreshComposer = useCallback((mode: ComposerMode, start: { draft?: ComposerDraftData; draftText?: string; attachOriginals?: boolean } = {}) => {
+    if (start.draft && !draftLoginIsHere(start.draft)) {
+      keepRescuedDraft(start.draft);
+      return;
+    }
     startFreshComposerSession();
     if (start.draft) setPendingDraft(start.draft);
     setComposerDraftText(start.draftText ?? '');

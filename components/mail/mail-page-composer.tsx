@@ -5,7 +5,8 @@ import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useAccountStore } from "@/stores/account-store";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Mailbox, type Email, type Attachment, type EmailAddress } from "@/lib/jmap/types";
-import { type ComposerMode } from "@/components/mail/use-composer-session";
+import { draftLoginIsHere, type ComposerMode } from "@/components/mail/use-composer-session";
+import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { type ComposerDraftData } from "@/components/email/email-composer";
 import { type ComposePrefill } from "@/lib/plugin-compose-gate";
 import { type ComposerMessage } from "@/lib/outgoing/send-composer-message";
@@ -169,6 +170,10 @@ export function renderMailComposer(get: StoreGet, {
           return outcome;
         }}
         onSendFailed={(state) => {
+          if (!draftLoginIsHere(state)) {
+            keepRescuedDraft(state);
+            return;
+          }
           keepWaitingDraft();
           setPendingDraft(state);
           revealComposer();
