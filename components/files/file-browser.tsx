@@ -28,7 +28,7 @@ import { fileNameProblem } from "@/lib/file-name-rules";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
 import { PluginFileSearchResults, usePluginFileSearchResults } from "@/components/files/plugin-file-search-results";
 import { EmptyState } from "@/components/ui/empty-state";
-import { isAudioFile, isImageFile, isPdfFile, isTextFile, isVideoFile } from "@/components/files/file-icons";
+import { isImageFile } from "@/components/files/file-icons";
 import { useFilesSettings } from "@/components/files/files-settings";
 import { FilesSidebar, type CreateKind } from "@/components/files/files-sidebar";
 import { FilesHeader, type Crumb, type SortDir, type SortKey, type ViewMode } from "@/components/files/files-header";
@@ -43,7 +43,7 @@ import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { EdgeDrawer } from "@/components/layout/edge-drawer";
 import { getDroppedFilesAndFolders } from "@/lib/webdav/drop-utils";
-import { getFilePreviewKind } from "@/lib/file-preview";
+import { isFilePreviewable } from "@/lib/file-preview";
 import type { FileAppAction } from "@/lib/files-app-actions";
 import { useAppSidePanel } from "@/components/plugins/app-side-panel";
 import { MAX_SIDE_PANEL_FILES } from "@/lib/plugin-sandbox/assistant/f.types";
@@ -174,11 +174,6 @@ interface FileBrowserProps {
   onOpenInApp?: (resource: FileResource) => void;
   /** A principal was given access to a node they couldn't see before. */
   onShared?: (resource: FileResource, principalId: string) => void;
-}
-
-function isPreviewable(name: string): boolean {
-  // A saved message opens like a mail (pim-p2-7).
-  return isImageFile(name) || isTextFile(name) || isPdfFile(name) || isAudioFile(name) || isVideoFile(name) || getFilePreviewKind(name) === "eml";
 }
 
 type MenuData = { kind: "item"; resource: FileResource } | { kind: "empty" } | { kind: "new" };
@@ -569,7 +564,7 @@ export function FileBrowser({
     // A symlink has nothing to open (Stalwart 1.0).
     if (resource.isSymlink) return;
     // A deleted folder is restored before it is opened; a deleted file can be looked at.
-    if (resource.trash && (resource.isDirectory || !isPreviewable(resource.name))) return;
+    if (resource.trash && (resource.isDirectory || !isFilePreviewable(resource.name))) return;
     if (resource.isDirectory) {
       onNavigate(pathOf(resource), resource.id);
     } else if (isOfficeEditable?.(resource.name) && onEditFile) {
@@ -578,7 +573,7 @@ export function FileBrowser({
       return;
     } else if (isImageFile(resource.name)) {
       onPreviewImage(resource.name);
-    } else if (isPreviewable(resource.name)) {
+    } else if (isFilePreviewable(resource.name)) {
       onPreviewFile(resource.name);
     } else if (onShowFileInfo) {
       onShowFileInfo(resource.name);
@@ -950,7 +945,7 @@ export function FileBrowser({
           {onRestore && (
             <ContextMenuItem icon={RotateCcw} label={t("restore")} onClick={() => { closeMenu(); void onRestore(names); }} />
           )}
-          {one && !one.isDirectory && !one.isSymlink && isPreviewable(one.name) && (
+          {one && !one.isDirectory && !one.isSymlink && isFilePreviewable(one.name) && (
             <ContextMenuItem icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(one); }} />
           )}
           {one && !one.isDirectory && !one.isSymlink && !downloadsOff && (
@@ -1004,7 +999,7 @@ export function FileBrowser({
           <ContextMenuItem icon={FolderOpen} label={t("open")} onClick={() => { closeMenu(); openResource(resource); }} />
         ) : resource.isSymlink ? null : (
           <>
-            {isPreviewable(resource.name) && (
+            {isFilePreviewable(resource.name) && (
               <ContextMenuItem icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
             )}
             {isOfficeEditable?.(resource.name) && onEditFile && (
@@ -1016,7 +1011,7 @@ export function FileBrowser({
               <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt(resource, entry.options); }} testId={`files-open-${entry.key}`} />
             ))}
             {/* Neither previewed nor edited here: Open shows what there is (pim-16). */}
-            {!isPreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
+            {!isFilePreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
               <ContextMenuItem icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />
             )}
             {canOpenInApp?.(resource) && onOpenInApp && (
@@ -1320,7 +1315,7 @@ export function FileBrowser({
       ? { key: "open", icon: FolderOpen, label: t("open"), onClick: () => openResource(one), testId: "files-pane-open" }
       : one.isSymlink ? null
         : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: Pencil, label: t("office_edit"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
-          : isPreviewable(one.name) ? { key: "preview", icon: Eye, label: t("preview"), onClick: () => previewResource(one), testId: "files-pane-preview" }
+          : isFilePreviewable(one.name) ? { key: "preview", icon: Eye, label: t("preview"), onClick: () => previewResource(one), testId: "files-pane-preview" }
             : onShowFileInfo ? { key: "open", icon: File, label: t("open"), onClick: () => onShowFileInfo(one.name), testId: "files-pane-open" }
               : null;
     const appAction = isFile ? appActionFor?.(one) : null;

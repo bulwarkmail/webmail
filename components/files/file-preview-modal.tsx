@@ -171,6 +171,7 @@ function processInline(text: string): React.ReactNode {
 
 export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer, nested }: FilePreviewModalProps) {
   const t = useTranslations("files");
+  const tUx = useTranslations("ux_pim_files");
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
   const timeFormat = useSettingsStore((state) => state.timeFormat);
@@ -487,6 +488,13 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
           >
             {content}
           </pre>
+        )}
+
+        {!loading && !error && fileType === "unsupported" && (
+          <div className="bg-background rounded-lg p-8 max-w-sm w-full text-center" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm font-medium break-all" dir="auto">{name}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{tUx("no_preview")}</p>
+          </div>
         )}
 
         {!loading && !error && fileType === "markdown" && content !== null && (
