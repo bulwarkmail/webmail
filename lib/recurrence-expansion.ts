@@ -552,10 +552,11 @@ function expandYearly(
       }
     }
   } else if (rule.byDay?.length) {
-    // byDay with nthOfPeriod in yearly context = nth weekday of year or month
-    for (const mo of months) {
-      const expanded = expandByDayInMonth(year, mo, rule.byDay, h, m, s);
-      dates.push(...expanded);
+    // Numbered weekdays count within the month when byMonth is given, else within the year
+    if (rule.byMonth?.length) {
+      for (const mo of months) dates.push(...expandByDayInMonth(year, mo, rule.byDay, h, m, s));
+    } else {
+      dates.push(...expandByDayInYear(year, rule.byDay, h, m, s));
     }
   } else if (rule.byMonthDay?.length) {
     for (const mo of months) {
@@ -827,6 +828,18 @@ function expandByDayInMonth(
 }
 
 // ---------------------------------------------------------------------------
+// Helper: expand byDay over a whole year; matchesByX picks the numbered ones
+// ---------------------------------------------------------------------------
+function expandByDayInYear(
+  year: number,
+  byDay: CalendarNDay[],
+  h: number, m: number, s: number,
+): Date[] {
+  const weekdays = [...new Set(byDay.map(({ day }) => day))].map((day) => ({ day }));
+  return Array.from({ length: 12 }, (_, month) => expandByDayInMonth(year, month, weekdays, h, m, s)).flat();
+}
+
+// ---------------------------------------------------------------------------
 // Helper: find nth weekday of month
 // ---------------------------------------------------------------------------
 function nthWeekdayOfMonth(
@@ -898,9 +911,8 @@ function resolveMonthDay(year: number, month: number, day: number): Date | null 
 // Helper: day of year (1-indexed)
 // ---------------------------------------------------------------------------
 function getDayOfYear(date: Date): number {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - start.getTime();
-  return Math.floor(diff / 86400000);
+  // Calendar days: an exact difference is an hour short in summer time.
+  return differenceInCalendarDays(date, new Date(date.getFullYear(), 0, 0));
 }
 
 // ---------------------------------------------------------------------------

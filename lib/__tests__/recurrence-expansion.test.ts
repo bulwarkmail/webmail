@@ -857,6 +857,31 @@ describe('a start its own rule does not give', () => {
   });
 });
 
+describe('yearly on a weekday without a month', () => {
+  const originalTZ = process.env.TZ;
+  beforeEach(() => { process.env.TZ = 'Europe/Berlin'; });
+  afterEach(() => {
+    if (originalTZ === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTZ;
+  });
+
+  // All-day: midnight in summer time is the 23rd hour of the day before in winter time.
+  const yearly = (byDay: CalendarRecurrenceRule['byDay']) => makeEvent({
+    start: '2025-01-06T00:00:00',
+    showWithoutTime: true,
+    recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'yearly', byDay })],
+  });
+
+  it('gives that weekday in every month', () => {
+    expect(expand(yearly([{ day: 'mo' }]), '2026-01-01T00:00:00', '2027-01-01T00:00:00')).toHaveLength(52);
+  });
+
+  it('counts a numbered weekday within the year', () => {
+    const out = expand(yearly([{ day: 'mo', nthOfPeriod: 20 }, { day: 'fr', nthOfPeriod: -1 }]), '2026-01-01T00:00:00', '2027-01-01T00:00:00');
+    expect(starts(out)).toEqual(['2026-05-18T00:00:00', '2026-12-25T00:00:00']);
+  });
+});
+
 describe('occurrencesBefore', () => {
   it('counts the occurrences before a date, the start included', () => {
     expect(occurrencesBefore('2026-12-07T10:00:00', rule({ frequency: 'weekly', count: 6 }), '2026-12-21T10:00:00')).toBe(2);
