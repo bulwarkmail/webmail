@@ -682,14 +682,6 @@ describe('expandRecurringEvents', () => {
   // Edge cases
   // -----------------------------------------------------------------------
   describe('edge cases', () => {
-    it('does not exceed 500 occurrences', () => {
-      const event = makeEvent({
-        recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'daily' })],
-      });
-      const result = expand(event, '2025-01-01T00:00:00', '2030-01-01T00:00:00');
-      expect(result.length).toBeLessThanOrEqual(500);
-    });
-
     it('handles invalid start date gracefully', () => {
       const event = makeEvent({
         start: 'invalid',
@@ -959,8 +951,32 @@ describe('daily recurrence across a DST gap', () => {
     for (const frequency of ['weekly', 'monthly'] as const) {
       const series = makeEvent({ start: '2026-03-01T02:30:00', timeZone: 'Europe/Berlin', recurrenceRules: [rule({ frequency, byDay: [{ day: 'su' }] })] });
       expect(starts(expand(series, '2026-03-20T00:00:00', '2026-04-06T00:00:00')))
-        .toEqual(['2026-03-22T02:30:00', '2026-03-29T03:30:00', '2026-04-05T02:30:00']);
+        .toEqual(['2026-03-22T02:30:00', '2026-03-29T02:30:00', '2026-04-05T02:30:00']);
     }
+  });
+
+  // The browser is in Berlin, where 02:30 on 29 March does not exist; in Phoenix it does.
+  describe('for a series in a zone without that gap', () => {
+    const series = (overrides: CalendarEvent['recurrenceOverrides'] = null, start = '2026-03-22T02:30:00') => {
+      process.env.TZ = 'Europe/Berlin';
+      const event = makeEvent({ start, timeZone: 'America/Phoenix', recurrenceRules: [rule({ frequency: 'weekly' })], recurrenceOverrides: overrides });
+      return expand(event, '2026-03-20T00:00:00', '2026-04-08T00:00:00').map((e) => [e.recurrenceId, e.start, e.utcStart, e.title]);
+    };
+
+    it('gives the occurrence its own time and id', () => {
+      expect(series()[1]).toEqual(['2026-03-29T02:30:00', '2026-03-29T02:30:00', '2026-03-29T09:30:00.000Z', 'Test Event']);
+      expect(series(null, '2026-03-29T02:30:00').map(([id]) => id)).toEqual(['2026-03-29T02:30:00', '2026-04-05T02:30:00']);
+    });
+
+    it('leaves a deleted occurrence out and shows a changed one once', () => {
+      expect(series({ '2026-03-29T02:30:00': { excluded: true } as never }).map(([id]) => id)).toEqual(['2026-03-22T02:30:00', '2026-04-05T02:30:00']);
+      expect(series({ '2026-03-29T02:30:00': { title: 'New' } }).map(([, , , title]) => title)).toEqual(['Test Event', 'New', 'Test Event']);
+    });
+
+    it('still finds a change stored under the shifted time', () => {
+      expect(series({ '2026-03-29T03:30:00': { title: 'New' } }).map(([id, , , title]) => [id, title]))
+        .toEqual([['2026-03-22T02:30:00', 'Test Event'], ['2026-03-29T03:30:00', 'New'], ['2026-04-05T02:30:00', 'Test Event']]);
+    });
   });
 
   it('keeps an all-day series going after a midnight gap (Santiago)', () => {
@@ -1018,5 +1034,55 @@ describe('the last month or year of a series', () => {
       .toEqual(['2026-02-05T09:00:00', '2026-02-20T09:00:00', '2026-03-05T09:00:00']);
     expect(starts(expand(series({ frequency: 'yearly', byMonthDay: [5, 20], until: '2027-01-10T00:00:00' }), '2026-02-01T00:00:00', '2028-01-01T00:00:00')))
       .toEqual(['2027-01-05T09:00:00']);
+  });
+});
+
+describe('rules with very many times', () => {
+  const all = (length: number) => Array.from({ length }, (_, i) => i);
+  const weekdays = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map((day) => ({ day }));
+  const everySecond = { byHour: all(24), byMinute: all(60), bySecond: all(60) };
+
+  // Took more than a minute when every time of a period was built first.
+  it.each<[string, Partial<CalendarRecurrenceRule>]>([
+    ['yearly', { frequency: 'yearly', byDay: weekdays, ...everySecond }],
+    ['yearly with a count', { frequency: 'yearly', byDay: weekdays, count: 1_000_000_000, ...everySecond }],
+    ['yearly by position', { frequency: 'yearly', byDay: weekdays, bySetPosition: [1, -1], ...everySecond }],
+    ['daily', { frequency: 'daily', ...everySecond }],
+    ['hourly', { frequency: 'hourly', byMinute: all(60), bySecond: all(60) }],
+  ])('are expanded, counted and excluded without a freeze: %s', (_name, partial) => {
+    const crafted = rule(partial);
+    const started = performance.now();
+    const event = makeEvent({ start: '2020-01-01T00:00:00', timeZone: 'Europe/Berlin', recurrenceRules: [crafted] });
+    expect(expand(event, '2026-01-01T00:00:00', '2027-01-01T00:00:00').length).toBeLessThanOrEqual(10_000);
+    expand({ ...event, recurrenceRules: [rule({ frequency: 'daily' })], excludedRecurrenceRules: [crafted] }, '2026-01-01T00:00:00', '2027-01-01T00:00:00');
+    occurrencesBefore('2020-01-01T00:00:00', crafted, '2026-01-01T00:00:00');
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
+  it('are complete in every range the app and plugins ask for', () => {
+    const halfHours = rule({ frequency: 'daily', byHour: all(11).map((i) => i + 8), byMinute: [0, 30] });
+    const event = makeEvent({ start: '2025-01-01T08:00:00', recurrenceRules: [halfHours] });
+    const year = expand(event, '2026-01-01T00:00:00', '2027-01-02T00:00:00');
+    expect(year).toHaveLength(366 * 22);
+    expect(year.at(-1)!.start).toBe('2027-01-01T18:30:00');
+    expect(expand(makeEvent({ start: '2025-01-01T08:00:00', recurrenceRules: [rule({ frequency: 'hourly' })] }), '2026-01-01T00:00:00', '2027-01-02T00:00:00').at(-1)!.start)
+      .toBe('2027-01-01T23:00:00');
+  });
+
+  it('leave the other series complete and share a limit among themselves', () => {
+    const crowded = all(60).map((i) => makeEvent({ id: `crowded${i}`, uid: `u${i}`, recurrenceRules: [rule({ frequency: 'daily', byHour: all(24), byMinute: all(60) })] }));
+    const daily = makeEvent({ id: 'daily', uid: 'daily', recurrenceRules: [rule({ frequency: 'daily' })] });
+    const events = expandRecurringEvents([...crowded, daily], '2026-01-01T00:00:00', '2026-02-12T00:00:00');
+    expect(events.filter((e) => e.uid === 'daily')).toHaveLength(42);
+    expect(events.length).toBeLessThanOrEqual(60 * 500 + 20_000 + 4200);
+  });
+
+  it('take out every occurrence they name', () => {
+    const daily = makeEvent({ start: '2025-01-01T09:00:00', recurrenceRules: [rule({ frequency: 'daily' })] });
+    for (const excluding of [
+      rule({ frequency: 'daily', byHour: all(24), byMinute: all(60) }), rule({ frequency: 'minutely' }), rule({ frequency: 'secondly', interval: 60 }),
+    ]) {
+      expect(expand({ ...daily, excludedRecurrenceRules: [excluding] }, '2026-01-01T00:00:00', '2027-01-01T00:00:00')).toEqual([]);
+    }
   });
 });

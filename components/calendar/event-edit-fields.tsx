@@ -28,7 +28,7 @@ import { displayNow } from "@/lib/timezone";
 import { TimeZonePicker } from "@/components/settings/time-zone-picker";
 import { formStart, formEnd } from "@/lib/calendar-event-form-values";
 import { parseDurationSeconds } from "@/lib/calendar-duration";
-import { generateDates } from "@/lib/recurrence-expansion";
+import { countDates, generateDates } from "@/lib/recurrence-dates";
 import { displayToZoneWall } from "@/lib/event-time-zone";
 import { timeZoneCity } from "@/lib/time-zone-choices";
 import { ResourceFinder } from "./resource-finder";
@@ -223,7 +223,7 @@ function meetingHasEnded({ when, repeat, props }: EventForm): boolean {
   }
   if (rule.count) {
     // Only claim the series ended if all occurrences have been accounted for.
-    return generateDates(start, rule, start, threshold, true, rule.count).length >= rule.count;
+    return countDates(start, rule, threshold) >= rule.count;
   }
   // UNTIL is inclusive. Skip old periods even for years of daily meetings.
   const until = new Date(rule.until!);
