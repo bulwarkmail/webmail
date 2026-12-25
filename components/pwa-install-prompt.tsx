@@ -149,10 +149,10 @@ export function PWAInstallPrompt() {
       </div>
       <div className="flex flex-col gap-2">
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={handleDismiss}>
+          <Button type="button" variant="outline" size="sm" className="h-auto min-h-9 flex-1 py-1.5" onClick={handleDismiss}>
             {t("not_now")}
           </Button>
-          <Button type="button" size="sm" className="flex-1" onClick={handleInstall}>
+          <Button type="button" size="sm" className="h-auto min-h-9 flex-1 py-1.5" onClick={handleInstall}>
             {t("install")}
           </Button>
         </div>
