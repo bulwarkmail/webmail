@@ -19,6 +19,8 @@ import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { attachmentIcon } from "./attachment-chips";
+import { IBIS_OFFICE_URL } from "@/lib/ibis-attachment";
+import { IbisAttachmentAction } from "./ibis-attachment-action";
 import { AttachmentPluginFrames, AttachmentPluginMenu } from "./reader-plugin-surfaces";
 
 /** An attachment chip of a conversation message: a part of it, or one decoded in the browser. */
@@ -107,6 +109,9 @@ export function renderConversationAttachments({
                 <Download className="w-4 h-4 text-muted-foreground" />
               )}
             </button>
+            {IBIS_OFFICE_URL && !attachment.decoded && (
+              <IbisAttachmentAction attachment={attachment} source={source} phishingMarked={phishingMarked} />
+            )}
             {blobClient && attachment.blobId && !phishingMarked && canEditAttachment(attachment.name) && (
               <button
                 type="button"

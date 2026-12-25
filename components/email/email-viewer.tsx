@@ -24,6 +24,8 @@ import { EmailBodyFrame } from "./email-body-frame";
 import { PluginDetailPanel, usePluginDetailPanel } from "./plugin-detail-panel";
 import { useInAppBlobPreview } from "./in-app-blob-preview";
 import { ReaderAttachments, type AttachmentDragProps } from "./reader-attachments";
+import { IBIS_OFFICE_URL } from "@/lib/ibis-attachment";
+import { IbisAttachmentAction } from "./ibis-attachment-action";
 import { ReaderMoreMenu } from "./reader-more-menu";
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
 import { ReaderViewDialog } from "./reader-view-dialog";
@@ -1099,6 +1101,14 @@ export function EmailViewer({
     thumbUrls: imageThumbUrls,
     opensPreview: (attachment: EffectiveAttachment) => isAttachmentPreviewable(attachment) && (mailAttachmentAction === 'preview' || downloadsOff),
     onOpen: handleEffectiveAttachmentOpen,
+    renderPreviewAction: IBIS_OFFICE_URL ? (attachment: EffectiveAttachment) => messageSource && (
+      <IbisAttachmentAction
+        key={email?.id}
+        attachment={attachment}
+        source={messageSource}
+        phishingMarked={phishingMarked}
+      />
+    ) : undefined,
     onDownload: handleEffectiveAttachmentDownload,
     onDownloadAll: handleDownloadAllAttachments,
     onSaveAllToFolder: canPickFolder() ? () => void handleSaveAllToFolder() : undefined,
