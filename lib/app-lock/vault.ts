@@ -73,7 +73,7 @@ import { ALG_XWING, isKnownSealFormat, type SealedBox } from '@/lib/pqc/ids';
 import { preloadSealing, sealingNow, waitForSealing, type Pqc } from './sealing-code';
 import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
-import { base64ToBytes } from '@/lib/base64url';
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { promisify, transactionDone, withDb } from '@/lib/idb';
 
 export { VAULT_DB };
@@ -173,12 +173,6 @@ interface SealingSecrets extends JsonWebKey {
 }
 
 const SEAL_PURPOSE = 'bulwark-app-lock-seal-v2';
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
 
 function ivTag(iv: Uint8Array): string {
   return Array.from(iv, (byte) => byte.toString(16).padStart(2, '0')).join('');

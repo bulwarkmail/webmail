@@ -1,6 +1,6 @@
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '@/lib/oauth/pkce';
 import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
-import { base64ToBytes } from '@/lib/base64url';
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import {
@@ -327,12 +327,6 @@ function noteKeyDbFailure(error: unknown): void {
   if (error instanceof Error && error.name === 'KeyDbUnavailableError') keyDbUnavailable = true;
 }
 
-function toBase64(bytes: Uint8Array): string {
-  let text = '';
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text);
-}
-
 /** `text` sealed with the key (IV first), or null when this browser can't seal. */
 function seal(text: string): Promise<string | null> {
   if (!canSeal()) return Promise.resolve(null);
@@ -344,7 +338,7 @@ function seal(text: string): Promise<string | null> {
     const out = new Uint8Array(iv.length + data.length);
     out.set(iv);
     out.set(data, iv.length);
-    return toBase64(out);
+    return bytesToBase64(out);
   }).catch((error: unknown) => {
     noteKeyDbFailure(error);
     return null;

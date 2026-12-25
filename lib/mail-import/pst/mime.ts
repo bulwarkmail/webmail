@@ -16,6 +16,7 @@
  */
 
 import { encodedWords, rfc5322Date } from "@/lib/mdn";
+import { bytesToBase64 } from "@/lib/base64url";
 
 export interface MailAddress {
   name?: string;
@@ -51,17 +52,9 @@ export interface PstMailData {
 const CRLF = "\r\n";
 const encoder = new TextEncoder();
 
-function base64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
 /** base64 in lines of 76 characters. */
 export function base64Lines(bytes: Uint8Array): string {
-  const all = base64(bytes);
+  const all = bytesToBase64(bytes);
   const lines: string[] = [];
   for (let i = 0; i < all.length; i += 76) lines.push(all.slice(i, i + 76));
   return lines.join(CRLF);

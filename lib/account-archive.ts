@@ -1,4 +1,4 @@
-import { base64ToBytes } from '@/lib/base64url';
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 /**
  * Encrypted list of a user's accounts, kept on the server so another browser
@@ -67,7 +67,6 @@ export function parseArchivedAccounts(value: unknown): ArchivedAccount[] {
   });
 }
 
-const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 // The owner is sealed in: an envelope copied to another owner's slot will not open there.
 const additionalData = (owner: ArchiveOwner) => new TextEncoder().encode(`bulwark-account-archive:1:${archiveIdentity(owner)}`);
 
@@ -85,8 +84,8 @@ export async function encryptArchive(owner: ArchiveOwner, accounts: ArchivedAcco
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt);
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: additionalData(owner) }, key, plaintext);
-  return parseArchiveEnvelope({ version: 1, iterations: ARCHIVE_ITERATIONS, salt: encode(salt), iv: encode(iv),
-    ciphertext: encode(new Uint8Array(ciphertext)) });
+  return parseArchiveEnvelope({ version: 1, iterations: ARCHIVE_ITERATIONS, salt: bytesToBase64(salt), iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(new Uint8Array(ciphertext)) });
 }
 
 export async function decryptArchive(owner: ArchiveOwner, envelope: ArchiveEnvelope, password: string): Promise<ArchivedAccount[]> {

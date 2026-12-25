@@ -24,7 +24,7 @@
  * lib/pqc loads only when a window asks or answers, never at boot.
  */
 
-import { base64ToBytes } from '@/lib/base64url';
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { fromBase64 as fromCanonicalBase64 } from '@/lib/pqc/bytes';
 import { ALG_P256_AESGCM, ALG_XWING, isKnownSealFormat, type SealedBox, type SealKeyOffer } from '@/lib/pqc/ids';
 
@@ -36,13 +36,6 @@ const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const AES = { name: 'AES-GCM', length: 256 } as const;
 const PURPOSE = 'bulwark-popout-seal-v2';
 const XWING_PUBLIC_KEY_BYTES = 1216;
-
-function toBase64(bytes: ArrayBuffer | Uint8Array): string {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let binary = '';
-  for (let i = 0; i < view.length; i++) binary += String.fromCharCode(view[i]);
-  return btoa(binary);
-}
 
 /** `p256-aesgcm`: older windows' answers and app lock rows from before X-Wing carry no `alg`. */
 export interface LegacySealedAnswer {
@@ -99,7 +92,7 @@ export async function sealLegacy(requester: JsonWebKey, value: unknown): Promise
   const key = await deriveKey(pair.privateKey, requester);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(value)));
-  return { alg: ALG_P256_AESGCM, publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey), iv: toBase64(iv), data: toBase64(data) };
+  return { alg: ALG_P256_AESGCM, publicKey: await crypto.subtle.exportKey('jwk', pair.publicKey), iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(data)) };
 }
 
 /** The X-Wing key a request offers, or null. A malformed offer counts as none. */
@@ -127,7 +120,7 @@ export async function createSessionOpener(): Promise<SessionOpener> {
   ]);
   const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
   const publicKey: SessionRequestKey = recipient
-    ? { ...jwk, offers: [{ alg: ALG_XWING, publicKey: toBase64(recipient.publicKey) }] }
+    ? { ...jwk, offers: [{ alg: ALG_XWING, publicKey: bytesToBase64(recipient.publicKey) }] }
     : jwk;
   return {
     publicKey,
@@ -163,5 +156,5 @@ export async function sealFor(requester: SessionRequestKey, value: unknown): Pro
 
 /** Says which credential the server refused without saying what it is. */
 export async function credentialFingerprint(header: string): Promise<string> {
-  return toBase64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(header)));
+  return bytesToBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(header))));
 }
