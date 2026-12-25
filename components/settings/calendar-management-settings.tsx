@@ -329,6 +329,7 @@ export function CalendarManagementSettings() {
   const tImport = useTranslations('calendar.import');
   const tSub = useTranslations('calendar.subscription');
   const tConfirm = useTranslations('settings.calendar_management');
+  const tNotifications = useTranslations('notifications');
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const sharedCalendarColors = useSettingsStore((s) => s.sharedCalendarColors);
   const setSharedCalendarColor = useSettingsStore((s) => s.setSharedCalendarColor);
@@ -652,9 +653,15 @@ export function CalendarManagementSettings() {
       textArea.style.opacity = '0';
       document.body.appendChild(textArea);
       textArea.select();
-      document.execCommand('copy');
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        // Reported below.
+      }
       document.body.removeChild(textArea);
-      toast.success(t('url_copied'));
+      if (copied) toast.success(t('url_copied'));
+      else toast.error(tNotifications('copy_failed'));
     }
   };
 
