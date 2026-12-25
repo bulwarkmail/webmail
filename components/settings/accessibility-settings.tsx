@@ -21,7 +21,7 @@ import {
   MAIL_TEXT_SCALES,
   READ_ALOUD_RATES,
   TOAST_DURATIONS,
-  toastDurationAtLeast,
+  withinToastMinimum,
   type FontSize,
 } from '@/lib/accessibility-settings';
 import {
@@ -108,8 +108,7 @@ export function AccessibilitySettings() {
   const speechVoices = useSpeechVoices();
 
   const toastMin = getRestriction('toastDuration')?.min;
-  const allowsValue = (key: string, value: unknown) =>
-    key !== 'toastDuration' || typeof toastMin !== 'number' || toastDurationAtLeast(value as number, toastMin);
+  const allowsValue = (key: string, value: unknown) => withinToastMinimum(key, value, toastMin);
 
   const set = (key: string, value: unknown) => updateSetting(key as SettingKey, value as never);
 

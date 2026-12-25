@@ -217,6 +217,11 @@ export function toastDurationAtLeast(value: number, min: number): boolean {
   return value === 0 || value >= min;
 }
 
+/** Whether a preset may set `key` to `value` under the admin's toast minimum, if there is one. */
+export function withinToastMinimum(key: string, value: unknown, min: number | undefined): boolean {
+  return key !== 'toastDuration' || typeof min !== 'number' || toastDurationAtLeast(value as number, min);
+}
+
 /** What applyAccessibilityTo() reads. */
 export type AccessibilityDomState = Pick<AccessibilitySettings,
   'contrast' | 'reduceTransparency' | 'underlineLinks' | 'appFont' | 'lineSpacing' | 'letterSpacing' | 'wordSpacing'
