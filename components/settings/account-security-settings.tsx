@@ -57,6 +57,7 @@ function PasswordChangeSection() {
       return;
     }
 
+    const accountId = useAuthStore.getState().activeAccountId;
     try {
       await changePassword(currentPassword, newPassword, otpEnabled ? otpCode : undefined);
       setCurrentPassword('');
@@ -65,9 +66,11 @@ function PasswordChangeSection() {
       setConfirmPassword('');
       // Stalwart revokes the account's tokens with the old password, refresh
       // token included, so a password plus TOTP session ends here (#1432).
-      if (useAuthStore.getState().authMode !== 'basic') {
+      // Not for another account opened meanwhile.
+      const auth = useAuthStore.getState();
+      if (auth.activeAccountId === accountId && auth.authMode !== 'basic') {
         toast.success(t('password.success'), t('password.sign_in_again'));
-        void useAuthStore.getState().logout({ endProviderSession: false });
+        void auth.logout({ endProviderSession: false });
         return;
       }
       toast.success(t('password.success'));

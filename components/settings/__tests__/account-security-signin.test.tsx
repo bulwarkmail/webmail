@@ -117,6 +117,19 @@ describe('AccountSecuritySettings password change', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('password.success', 'password.sign_in_again');
   });
 
+  it('signs nobody out when another account was opened before the answer came', async () => {
+    signIn('oauth', false);
+    const logout = vi.fn(async () => {});
+    useAccountSecurityStore.setState({
+      changePassword: async () => { useAuthStore.setState({ activeAccountId: 'other@example.com@mail.example.com' }); },
+    });
+    useAuthStore.setState({ logout });
+    const { container } = render(<AccountSecuritySettings />);
+    changePassword(container);
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('password.success'));
+    expect(logout).not.toHaveBeenCalled();
+  });
+
   it('keeps a password session signed in', async () => {
     signIn('basic', false);
     const change = vi.fn(async () => {});

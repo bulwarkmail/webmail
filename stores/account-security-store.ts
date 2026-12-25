@@ -213,19 +213,18 @@ const MAX_GRANT_ROUNDS = 10;
 type SetMethod = 'x:AppPassword/set' | 'x:ApiKey/set';
 
 type StoreGet = () => AccountSecurityState;
-type StoreSet = (partial: Partial<AccountSecurityState>) => void;
 
 async function createCredential(
   get: StoreGet,
-  set: StoreSet,
   method: SetMethod,
   input: AppCredentialInput,
   fallbackError: string,
   onCreated?: () => void,
 ): Promise<{ id: string; secret: string }> {
+  const set = setWhileCurrent();
   set({ isSaving: true, error: null });
   try {
-    const { accountId, request } = getManagementContext();
+    const { accountId, request, isCurrent } = getManagementContext();
     const tmpId = 'new';
     // Without `permissions` the credential gets all of the account's. A
     // session that holds less (an OAuth sign-in without Stalwart's "full"
@@ -261,7 +260,7 @@ async function createCredential(
     }
     onCreated?.();
 
-    await get().fetchAuthInfo();
+    if (isCurrent()) await get().fetchAuthInfo();
     set({ isSaving: false });
     return { id: created.id, secret: created.secret };
   } catch (error) {
@@ -290,20 +289,20 @@ function requireDestroyed(responses: JmapMethodResponse[], method: string, id: s
 
 async function removeCredential(
   get: StoreGet,
-  set: StoreSet,
   method: SetMethod,
   id: string,
   fallbackError: string,
   onRemoved?: () => void,
 ): Promise<void> {
+  const set = setWhileCurrent();
   set({ isSaving: true, error: null });
   try {
-    const { accountId, request } = getManagementContext();
+    const { accountId, request, isCurrent } = getManagementContext();
     const responses = await request([
       [method, { accountId, destroy: [id] }, '0'],
     ]);
     if (requireDestroyed(responses, method, id, fallbackError)) onRemoved?.();
-    await get().fetchAuthInfo();
+    if (isCurrent()) await get().fetchAuthInfo();
     set({ isSaving: false });
   } catch (error) {
     set({
@@ -346,7 +345,7 @@ type SecurityStateUpdate =
   | ((state: AccountSecurityState) => Partial<AccountSecurityState>);
 
 /**
- * A setter for one fetch (setUntilSwitch). With a plain one an answer for the
+ * A setter for one fetch or change (setUntilSwitch). With a plain one an answer for the
  * previous account landed on the next account's page, whose "Remove" buttons
  * then sent that account's credential ids to this one.
  */
@@ -496,9 +495,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   updateEncryptionAtRest: async ({ type, publicKeyId, encryptOnAppend = false, allowSpamTraining = false }) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
 
       type SetError = { type: string; description?: string; properties?: string[] };
       const send = async (encryptionAtRest: Record<string, unknown>): Promise<SetError | undefined> => {
@@ -537,7 +537,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       void accountSecurityHooks.onEncryptionChange.emit({ enabled: type !== 'Disabled' });
 
       // Refresh settings after success
-      await get().fetchCryptoInfo();
+      if (isCurrent()) await get().fetchCryptoInfo();
       set({ isSaving: false });
     } catch (error) {
       set({
@@ -614,6 +614,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   changePassword: async (currentPassword, newPassword, otpCode) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
       const { accountId, request, isCurrent } = getManagementContext();
@@ -653,6 +654,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   updateDisplayName: async (displayName) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
       const { accountId, request } = getManagementContext();
@@ -679,6 +681,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   enableTotp: async (currentPassword, otpUrl, otpCode) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
       const { accountId, request } = getManagementContext();
@@ -710,6 +713,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   disableTotp: async (currentPassword, otpCode) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
       const { accountId, request } = getManagementContext();
@@ -741,21 +745,21 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   createAppPassword: async (input) => {
-    return createCredential(get, set, 'x:AppPassword/set', input, 'Failed to create app password',
+    return createCredential(get, 'x:AppPassword/set', input, 'Failed to create app password',
       () => void accountSecurityHooks.onAppPasswordChange.emit({ change: 'created' }));
   },
 
   removeAppPassword: async (id) => {
-    return removeCredential(get, set, 'x:AppPassword/set', id, 'Failed to remove app password',
+    return removeCredential(get, 'x:AppPassword/set', id, 'Failed to remove app password',
       () => void accountSecurityHooks.onAppPasswordChange.emit({ change: 'removed' }));
   },
 
   createApiKey: async (input) => {
-    return createCredential(get, set, 'x:ApiKey/set', input, 'Failed to create API key');
+    return createCredential(get, 'x:ApiKey/set', input, 'Failed to create API key');
   },
 
   removeApiKey: async (id) => {
-    return removeCredential(get, set, 'x:ApiKey/set', id, 'Failed to remove API key');
+    return removeCredential(get, 'x:ApiKey/set', id, 'Failed to remove API key');
   },
 
   fetchPublicKeys: async () => {
@@ -788,9 +792,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   createPublicKey: async (input) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
       const tmpId = 'new1';
 
       const createPayload: Record<string, unknown> = {
@@ -844,7 +849,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
         throw new Error('Server did not return created public key');
       }
 
-      await get().fetchPublicKeys();
+      if (isCurrent()) await get().fetchPublicKeys();
       set({ isSaving: false });
       return created.id;
     } catch (error) {
@@ -857,9 +862,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   removePublicKey: async (id) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
       const responses = await request([
         [
           'x:PublicKey/set',
@@ -871,7 +877,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
         ],
       ]);
       requireDestroyed(responses, 'x:PublicKey/set', id, 'Failed to remove public key');
-      await get().fetchPublicKeys();
+      if (isCurrent()) await get().fetchPublicKeys();
       set({ isSaving: false });
     } catch (error) {
       set({
