@@ -51,6 +51,33 @@ describe('opening an account', () => {
   });
 });
 
+describe('a database that cannot be prepared', () => {
+  it('is closed again, and a new file goes', async () => {
+    const storage = new FakeStorage();
+    let closed = 0;
+    let broken = true;
+    const open = storage.open.bind(storage);
+    storage.open = async (file) => {
+      const db = await open(file);
+      return {
+        ...db,
+        exec: (sql) => {
+          if (broken) throw new Error('database or disk is full');
+          db.exec(sql);
+        },
+        close() { closed += 1; },
+      };
+    };
+    const running = host(storage);
+    await expect(running.openAccount(params('/a1.db'))).rejects.toThrow('disk is full');
+    expect(closed).toBe(1);
+    expect(storage.files()).toEqual([]);
+    broken = false;
+    expect(await running.openAccount(params('/a1.db'))).toEqual({ created: true });
+    expect(closed).toBe(1);
+  });
+});
+
 describe('re-encrypting an account', () => {
   class FakeCopy implements StoreCopy {
     left = 500;
