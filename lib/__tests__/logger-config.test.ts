@@ -27,7 +27,7 @@ afterEach(async () => {
 describe('logger settings from the admin config', () => {
   it('uses the log level and format saved by the setup wizard', async () => {
     await writeFile(path.join(dir, 'config.json'), JSON.stringify({ logLevel: 'debug', logFormat: 'json' }), 'utf-8');
-    await configManager.reload();
+    await configManager.load();
     out.mockClear();
 
     logger.debug('hello', { a: 1 });
@@ -38,7 +38,7 @@ describe('logger settings from the admin config', () => {
 
   it('picks up a change saved in the admin console without a restart', async () => {
     await writeFile(path.join(dir, 'config.json'), JSON.stringify({}), 'utf-8');
-    await configManager.reload();
+    await configManager.load();
     out.mockClear();
     logger.info('before');
     expect(out).toHaveBeenCalledTimes(1);
@@ -57,7 +57,7 @@ describe('logger settings from the admin config', () => {
   it('falls back to LOG_LEVEL when the admin config has no value', async () => {
     vi.stubEnv('LOG_LEVEL', 'warn');
     await writeFile(path.join(dir, 'config.json'), JSON.stringify({}), 'utf-8');
-    await configManager.reload();
+    await configManager.load();
     out.mockClear();
     logger.info('quiet');
     expect(out).not.toHaveBeenCalled();

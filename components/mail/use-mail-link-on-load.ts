@@ -3,7 +3,7 @@
 import { useRef, useEffect, useLayoutEffect } from "react";
 import { initialLinkSearch } from "@/hooks/use-lite-link-segments";
 import { consumePendingDeepLinkEntry } from "@/lib/deep-link-handoff";
-import { isLinkInLogin, parseMailPath, type MailDeepLink } from "@/lib/deep-links";
+import { isLinkInLogin, isVirtualFolder, messageLinkFolder, parseMailPath, type MailDeepLink } from "@/lib/deep-links";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Email, type Mailbox } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
@@ -77,7 +77,9 @@ export function useMailLinkOnLoad({
         ? parseMailPath(linkSegments, new URLSearchParams(initialSearchRef.current ?? window.location.search))
         : null;
       const opensEarly = !!early && (early.kind === 'message' || early.kind === 'thread')
-        && isLinkInLogin(early, useAuthStore.getState().activeAccountId);
+        && isLinkInLogin(early, useAuthStore.getState().activeAccountId)
+        // A view over several accounts is no folder the boot fetch loads.
+        && !isVirtualFolder(messageLinkFolder(early, mailboxes) ?? '');
       if (!opensEarly) return;
     }
 
@@ -115,6 +117,6 @@ export function useMailLinkOnLoad({
     if (newestUnread) {
       selectEmail(newestUnread);
     }
-  }, [isAuthenticated, client, mailboxes.length, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver, applyMailDeepLinkRef, deepLinkHandledRef, settleStartLink]);
+  }, [isAuthenticated, client, mailboxes, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver, applyMailDeepLinkRef, deepLinkHandledRef, settleStartLink]);
   return {  };
 }

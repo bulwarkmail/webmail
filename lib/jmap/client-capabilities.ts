@@ -37,6 +37,13 @@ export class ClientCapabilitySteps {
 
   // ── Calendar ──
 
+  /**
+   * The most participants an event may have, from the account's calendars
+   * capability (`maxParticipantsPerEvent`; the primary calendar account's
+   * when the account names none), or null when it is not advertised.
+   * Stalwart refuses to create or update an event with more ATTENDEEs, an
+   * answer to an invitation included.
+   */
   getMaxParticipantsPerEvent(accountId?: string): number | null {
     for (const id of [accountId, this.c.api.getCalendarsAccountId()]) {
       if (!id) continue;
@@ -48,6 +55,11 @@ export class ClientCapabilitySteps {
     return null;
   }
 
+  /**
+   * Whether CalendarEvent/set in the account keeps a link that carries a
+   * blobId, which is how a file is attached to an event. Stalwart does and
+   * lists CalendarEvent among the blob capability's supportedTypeNames.
+   */
   supportsCalendarBlobLinks(accountId?: string): boolean {
     const id = accountId || this.c.api.getCalendarsAccountId();
     const blob = this.c.api.getAccountCapability("urn:ietf:params:jmap:blob", id) as { supportedTypeNames?: unknown } | undefined;
@@ -148,6 +160,12 @@ export class ClientCapabilitySteps {
     return this.c.api.hasAccountCapability(MAIL_SHARE_CAPABILITY, accountId || this.c.accountId);
   }
 
+  /**
+   * Whether the server keeps a folder's "mark as read" and keyword rights as
+   * one right, so a read-only share can also flag mail. Stalwart does (a read
+   * grant reads back with maySetKeywords); every Stalwart account lists
+   * principals:owner (see keepsServerTextOrder).
+   */
   sharesSeenWithKeywords(accountId?: string): boolean {
     return this.c.api.hasAccountCapability(PRINCIPALS_OWNER_CAPABILITY, accountId);
   }

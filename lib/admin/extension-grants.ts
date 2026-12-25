@@ -114,7 +114,7 @@ function credentialOriginsOf(credentials: unknown, configSchema: unknown): strin
  * label and how the secret is put into the request (a header name) are left
  * out: they move nothing.
  */
-function credentialBindings(credentials: unknown): string[] {
+export function credentialBindings(credentials: unknown): string[] {
   if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) return [];
   const out = new Set<string>();
   for (const [id, spec] of Object.entries(credentials as Record<string, unknown>)) {
@@ -356,5 +356,26 @@ export function describeReachAdded(added: Grants, firstInstall = false): string[
   }
   if (added.privileged) lines.push('Runs with full access to the app.');
   if (added.skin) lines.push('Brings a skin that restyles every part of the app.');
+  return lines;
+}
+
+/** The `t` of admin.extension, for the admin helpers that are no components. */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** describeReachAdded in the admin's language, for the admin pages (the API routes keep English). */
+export function describeReach(added: Grants, firstInstall: boolean, t: Translate): string[] {
+  const when = firstInstall ? 'first' : 'now';
+  const lines: string[] = [];
+  if (added.httpOrigins.length > 0) lines.push(t('reach_contact', { when, list: added.httpOrigins.join(', ') }));
+  if (added.apiPostPaths.length > 0) lines.push(t('reach_post', { when, list: added.apiPostPaths.join(', ') }));
+  if (added.frameOrigins.length > 0) lines.push(t('reach_embed', { when, list: added.frameOrigins.join(', ') }));
+  if (added.credentialOrigins.length > 0) lines.push(t('reach_send_credentials', { when, list: added.credentialOrigins.join(', ') }));
+  if (added.credentials.length > 0) lines.push(t('reach_credentials', { list: added.credentials.join('; ') }));
+  if (added.formerSecrets.length > 0) {
+    const names = added.formerSecrets.map((key) => `"${key}"`).join(', ');
+    lines.push(t('reach_former_secrets', { count: added.formerSecrets.length, names }));
+  }
+  if (added.privileged) lines.push(t('reach_privileged'));
+  if (added.skin) lines.push(t('reach_skin'));
   return lines;
 }

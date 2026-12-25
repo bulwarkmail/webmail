@@ -1,4 +1,5 @@
 import type { CredentialSpec } from './plugin-secrets/credentials';
+import type { ThemeLayout } from './theme-layout';
 import type { CatalogSlotName } from './plugin-slot-catalog';
 import { ASSISTANT_PERMISSIONS, type AssistantHostFeatures } from './plugin-sandbox/assistant/types';
 import type { AttachmentExtrasB, EmailReadViewExtrasB } from './plugin-sandbox/assistant/b.types';
@@ -123,6 +124,8 @@ export interface ThemeManifest {
   typography?: ThemeTypography;
   /** Fonts, colours and margins of printouts, emitted as `--print-*` vars. */
   print?: ThemePrintTokens;
+  /** How the mail is laid out while the theme is on, by the names of the settings (lib/theme-layout.ts). */
+  layout?: ThemeLayout;
 }
 
 export interface PluginManifest {
@@ -287,7 +290,11 @@ export interface InstalledTheme {
   density?: ThemeDensity;
   radii?: ThemeRadii;
   typography?: ThemeTypography;
+  layout?: ThemeLayout;
 }
+
+/** The directory's S/MIME plugin, which the policy's S/MIME switch turns off. */
+export const SMIME_PLUGIN_ID = 'smime';
 
 /** Error codes on a stopped admin's plugin, shown through plugins.settings.error_* (plugins-settings.tsx). */
 export const PLUGIN_SERVER_REFUSED_ERROR = 'server-refused';
@@ -330,6 +337,21 @@ export interface InstalledPlugin {
    * kept failing), so the admin's default no longer changes it.
    */
   chosen?: boolean;
+  /**
+   * It took part in sending (signed, encrypted or checked mail) when it was
+   * turned off because it kept failing, and the user hasn't answered that
+   * yet: mail waits for the answer (lib/plugin-send-guards.ts). `false`: the
+   * user left it off.
+   */
+  holdsSends?: boolean;
+  /** When `holdsSends` began (ms). */
+  heldSince?: number;
+  /**
+   * When the user last turned it on or off here (ms). Each window writes its
+   * whole plugin list, so another one takes only an answer that is newer than
+   * its hold for an answer to it.
+   */
+  sendsAnsweredAt?: number;
   /** Turned on by the admin's default, not by the user. */
   autoEnabled?: boolean;
   // True when plugin has been approved by an admin. Unapproved plugins cannot be enabled.
@@ -386,6 +408,8 @@ export interface InstalledPlugin {
    * via `api.http.post()`. Carried over from the manifest at install time.
    */
   apiPostPaths?: string[];
+  /** The outside pages its frames may embed (an admin's plugin only). */
+  frameOrigins?: string[];
   /**
    * Permissions the user has explicitly granted. Populated by the in-app
    * consent dialog the first time the plugin is enabled. The host API gate
@@ -413,21 +437,6 @@ export interface InstalledPlugin {
 export type SlotName = CatalogSlotName;
 
 // ─── Plugin API Types ────────────────────────────────────────
-
-export interface SettingsSection {
-  id: string;
-  label: string;
-  icon?: string;
-  render: React.ComponentType;
-}
-
-export interface ContextMenuItem {
-  id: string;
-  label: string;
-  icon?: string;
-  onClick: (emailIds: string[]) => void;
-  order?: number;
-}
 
 export interface CalendarEventFormView {
   title: string;
@@ -737,7 +746,8 @@ export interface ContactView {
   notes: string;
   /**
    * Birthdays, anniversaries and other dates, as `--MM-DD` when the year is
-   * unknown or `YYYY-MM-DD` when it is known.
+   * unknown or `YYYY-MM-DD` when it is known. A day or month that is not known
+   * is left out: `YYYY-MM`, `YYYY` or `--MM`, and '' when nothing is known.
    */
   anniversaries: { kind: string; date: string }[];
 }
@@ -997,16 +1007,6 @@ export type CalendarAlertView =
   | { id: string; eventId: string; eventTitle: string; triggerTime: string }
   | { id: string; taskId: string; taskTitle: string; triggerTime: string };
 
-export interface SearchFilters {
-  from?: string;
-  to?: string;
-  subject?: string;
-  hasAttachment?: boolean;
-  after?: string;
-  before?: string;
-  inMailbox?: string;
-}
-
 export interface VacationView {
   isEnabled: boolean;
   subject: string;
@@ -1057,6 +1057,17 @@ export interface HostFeaturesView extends AssistantHostFeatures {
    * Absent otherwise. See `api.keystore`.
    */
   keystore?: boolean;
+  /**
+   * What this plugin's frames may use (#2274): `media:microphone`,
+   * `media:camera`, `media:screen` (getDisplayMedia) and `ui:fullscreen`.
+   * True once the permission is there and, for the media ones, the user said
+   * yes; the browser may still ask, and refuse. Absent otherwise, also in the
+   * desktop app, which refuses all four to frames.
+   */
+  microphone?: boolean;
+  camera?: boolean;
+  screenCapture?: boolean;
+  fullscreen?: boolean;
   /**
    * onRenderEmailBody may return `blockExternalContent: true` to keep external content
    * off for that body, whatever the settings and trusted senders allow. Per plugin, for
@@ -1118,12 +1129,6 @@ export interface SettingsSearchResult {
 
 /** The user's preferences `api.app.getSettings()` shares: plain values by setting name. */
 export type AppSettingsView = Record<string, string | number | boolean | number[] | string[]>;
-
-export interface FileInfo {
-  name: string;
-  size: number;
-  type: string;
-}
 
 export interface ComposerContext {
   mode: 'new' | 'reply' | 'reply-all' | 'forward';
@@ -1343,12 +1348,6 @@ export interface MailtoContext {
   body?: string;
 }
 
-/**
- * Passed to onTransformOutgoingEmail handlers as a transform value.
- * Handlers receive the email about to be sent and return a (possibly mutated)
- * copy. Use to inject signatures, rewrite links, strip tracking pixels from
- * forwards, encrypt the body, etc. Return undefined to pass through unchanged.
- */
 /** An attachment of an OutgoingEmail. */
 export interface OutgoingAttachment {
   name: string;
@@ -1385,6 +1384,7 @@ export interface OutgoingEmail {
   subject: string;
   htmlBody: string;
   textBody: string;
+  /** The identity it goes out from. onTransformOutgoingEmail can't change it. */
   identityId: string;
   /** Sender email derived from the active identity (incl. sub-address tag, when set) */
   fromEmail?: string;
@@ -1434,6 +1434,16 @@ export interface OutgoingEmail {
    * are dropped, as are invalid ones. At most 10. Starts as an empty list.
    */
   keywords?: string[];
+  /**
+   * Bulwark 1.25 and later, onBeforeEmailSend from the composer, plugins
+   * with `compose:write` only: the check may return `{ subject }` to send
+   * this message with that subject (one header line of plain text, as
+   * api.composer.setSubject takes), for example after the user confirmed a
+   * prefix. The draft keeps its subject; the checks after it, the label and
+   * the delivery get the new one. Without this flag, ask the user to send
+   * again instead.
+   */
+  canReplaceSubject?: boolean;
 }
 /**
  * Passed to onBeforeDraftAutoSave handlers as a transform value.
@@ -1574,14 +1584,11 @@ export type ComposerAttachmentData = {
 
 /**
  * Initial value passed to the onAttachmentPreview transform hook. A handler
- * may return a different `previewUrl` (e.g. a proxied/sanitised URL) or a
- * React component descriptor identified by `customRenderer`. Return undefined
- * to pass through.
+ * may return a different `previewUrl` (e.g. a proxied/sanitised URL). Return
+ * undefined to pass through.
  */
 export interface AttachmentPreview {
   previewUrl?: string;
-  /** Optional plugin-supplied renderer key. The host resolves the renderer. */
-  customRenderer?: string;
 }
 
 /**
@@ -1712,46 +1719,9 @@ export interface RouteContext {
   from?: string;
 }
 
-// ─── Plugin i18n API ─────────────────────────────────────────
-
-/**
- * Localisation API exposed as `api.i18n` inside every plugin.
- *
- * Plugins ship their own translation tables; the app locale is tracked
- * automatically so `t()` always returns the right string without any
- * extra setup from the plugin side.
- */
-export interface PluginI18n {
-  /**
-   * Register translations for one locale.
-   * Multiple calls for the same locale are merged (last-write-wins per key).
-   *
-   * @param locale  BCP-47 tag, e.g. "en", "de", "fr-CA"
-   * @param strings Key → translated string map. Use {paramName} for interpolation.
-   *
-   * @example
-   * api.i18n.addTranslations('en', { 'banner.title': 'Tracking blocked' });
-   * api.i18n.addTranslations('de', { 'banner.title': 'Tracking blockiert' });
-   */
-  addTranslations(locale: string, strings: Record<string, string>): void;
-
-  /**
-   * Return the translated string for `key` using the current app locale,
-   * with optional {param} interpolation.
-   *
-   * Falls back: exact locale → language prefix → "en" → raw key.
-   *
-   * @example
-   * api.i18n.t('banner.title')
-   * api.i18n.t('items_found', { count: 3 })  // 'Found {count} items' → 'Found 3 items'
-   */
-  t(key: string, params?: Record<string, string | number>): string;
-
-  /** The current app locale string (e.g. "en", "de", "fr") */
-  getLocale(): string;
-}
-
 // ─── Permission Reference ────────────────────────────────────
+
+export const MEDIA_PERMISSIONS = ['media:microphone', 'media:camera', 'media:screen'] as const;
 
 export const ALL_PERMISSIONS = [
   'email:read', 'email:write', 'email:send',
@@ -1765,6 +1735,10 @@ export const ALL_PERMISSIONS = [
   // app. Declare it in optionalPermissions: as a plain permission it would be an
   // install error on a webmail that doesn't know it. Privileged tier only.
   'keystore',
+  // The microphone, the camera and screen sharing in the plugin's own frames
+  // (lib/plugin-sandbox/frame-features.ts). Privileged tier only, and the
+  // user is asked even for a plugin an admin installed.
+  ...MEDIA_PERMISSIONS,
   // Submit a fully-formed raw RFC822 message via JMAP (used after a plugin
   // signs/encrypts an outgoing message itself).
   'email:raw-send',
@@ -1829,6 +1803,8 @@ export const ALL_PERMISSIONS = [
   // Show one of the plugin's frames in the toasts' stack, for something to
   // notice while working, such as a call (api.ui.showNotice).
   'ui:notices',
+  // Show one of the plugin's frames full screen (Element.requestFullscreen).
+  'ui:fullscreen',
   // See every web link the user opens, with its text, and stop it or open
   // another address instead (onBeforeExternalLink).
   'links:check',
@@ -1857,6 +1833,9 @@ export type Permission = (typeof ALL_PERMISSIONS)[number];
  * install.
  */
 export const DEPRECATED_PERMISSIONS: readonly string[] = ['smime:read'];
+
+/** Permissions an untrusted plugin never gets. */
+export const PRIVILEGED_ONLY_PERMISSIONS: ReadonlySet<string> = new Set(['keystore', ...MEDIA_PERMISSIONS]);
 
 /** Permissions always granted regardless of manifest */
 export const IMPLICIT_PERMISSIONS: Permission[] = ['ui:observe', 'app:lifecycle'];

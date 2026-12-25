@@ -2,6 +2,8 @@
 // renders, extra keywords per tab, and the walker that turns those subtrees
 // into clickable sub-results. Kept free of React so it can be unit-tested.
 
+import { getByPath } from '@/lib/get-by-path';
+
 export type SettingsSearchTab =
   | 'account'
   | 'general'
@@ -52,12 +54,16 @@ export type SettingsSearchCondition =
   | 'desktopMac'
   /** In the desktop app where its own menu bar can be pinned (not macOS). */
   | 'desktopMenuBar'
+  /** Bulwark Lite. */
+  | 'lite'
   /** In a browser, not the desktop app. */
   | 'browser'
   /** Messages can open in a window of their own (an installed app), outside the desktop app, which has its own switch. */
   | 'messagePopouts'
   /** The account has a calendar and the admin has not turned the calendar off. */
-  | 'calendar';
+  | 'calendar'
+  /** The mail server takes REQUIRETLS (delivery over secure connections only). */
+  | 'requireTls';
 
 export interface SettingsSearchEntry {
   /**
@@ -115,6 +121,8 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'protocol_handlers.mailto_label', when: 'browser' },
     { label: 'protocol_handlers.webcal_label', when: 'browser' },
     { label: 'protocol_handlers.protocol_open_mode_label', advanced: true, when: 'browser' },
+    { label: 'settings.start_app.title' },
+    { label: 'settings.start_app.label' },
     { label: 'tour.settings_section' },
     { label: 'tour.restart_title' },
     { label: 'tour.show_on_new_devices_title', advanced: true },
@@ -166,7 +174,10 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.appearance.sections.text' },
     { label: 'settings.appearance.list_density.label' },
     { label: 'settings.appearance.sections.layout' },
-    { label: 'settings.appearance.interface_layout.label' },
+    {
+      label: 'settings.appearance.interface_layout.label',
+      synonyms: [syn2('tabs'), 'settings.appearance.interface_layout.mountain_view', syn2('search_bar_top')],
+    },
     { label: 'settings.email_behavior.mail_layout.label', synonyms: syn2('reading_pane'), when: 'notMountainView' },
     { label: 'settings.appearance.toolbar_position.label' },
     { label: 'settings.appearance.toolbar_labels.label', when: 'notMountainView' },
@@ -175,8 +186,6 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.appearance.show_folder_total_count.label', when: 'notMountainView' },
     { label: 'print_styles.title' },
     { label: 'print_styles.style_label' },
-    { label: 'settings.appearance.sections.experimental', advanced: true },
-    { label: 'settings.appearance.pro_interface.label', advanced: true },
     { label: 'settings.appearance.sidebar_account_switcher.label' },
     { label: 'settings.appearance.show_rail_account_list.label', when: 'multiAccount' },
   ],
@@ -277,6 +286,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.reading_page.plain_text_font_link.label' },
     { label: 'settings.email_behavior.always_light_mode.label' },
     { label: 'settings.email_behavior.always_collapse_quotes.label' },
+    { label: 'settings.email_behavior.stalwart_spam_score.label', when: 'lite' },
     { label: 'settings.reading_page.sections.attachments' },
     { label: 'settings.email_behavior.attachment_click_action.label' },
     { label: 'settings.email_behavior.attachment_image_previews.label' },
@@ -318,6 +328,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.empty_subject_warning.label' },
     { label: 'settings.email_behavior.placeholder_warning.label' },
     { label: 'settings.email_behavior.archive_after_reply.label' },
+    { label: 'settings.email_behavior.require_tls.label', advanced: true, when: 'requireTls' },
     { label: 'settings.templates.title' },
     { label: 'settings.templates.export_import', advanced: true },
   ],
@@ -501,14 +512,14 @@ export function settingsTabLabelKey(tab: SettingsSearchTab, desktop = false): st
 /** Pages listed in the nav only while "Show advanced settings" is on. Search and links still open them. */
 export const ADVANCED_ONLY_TABS: ReadonlySet<SettingsSearchTab> = new Set(['troubleshooting']);
 
-// Extra English keywords per tab so common search terms hit even when the
-// translation doesn't contain the literal word.
 /** Settings shown only while the admin has the Archive action on (#1257). */
 export const ARCHIVE_ACTION_SEARCH_PATHS: ReadonlySet<string> = new Set([
   'settings.email_behavior.archive_mode.label',
   'settings.email_behavior.archive_after_reply.label',
 ]);
 
+// Extra English keywords per tab so common search terms hit even when the
+// translation doesn't contain the literal word.
 export const tabKeywords: Record<Tab, string> = {
   account: 'profile email user signin signout reorder rearrange drag dropdown switcher multi-account identities from address signature plus addressing unified mailbox shared group',
   general: 'language locale region timezone date time format mailto webcal links default app protocol handler tour onboarding',
@@ -661,16 +672,4 @@ export function matchesSubResult(result: SubResult, query: string): boolean {
     return matchesAllWords(`${result.label} ${result.keywords ?? ''}`, only);
   }
   return matchesAllWords(subResultText(result), query);
-}
-
-export function getByPath(obj: unknown, path: string): unknown {
-  let cur: unknown = obj;
-  for (const key of path.split('.')) {
-    if (cur && typeof cur === 'object' && key in (cur as Record<string, unknown>)) {
-      cur = (cur as Record<string, unknown>)[key];
-    } else {
-      return undefined;
-    }
-  }
-  return cur;
 }

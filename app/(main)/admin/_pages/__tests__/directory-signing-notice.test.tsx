@@ -2,6 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectorySigningNotice, type DirectorySigning } from '../directory-signing-notice';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 afterEach(() => vi.unstubAllGlobals());
 
 const ed25519Only: DirectorySigning = { scheme: 'ed25519', official: false, requirePostQuantum: false, setting: 'auto', settingSource: 'default', settingError: null, refusal: null };

@@ -7,7 +7,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useAccountStore } from "@/stores/account-store";
 import { leaveWhenAllowed } from "@/lib/leave-guard";
 import { parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
-import { CROSS_VIEW_IDS, isUnifiedMailboxId } from "@/lib/jmap/types";
+import { isCrossViewId, isUnifiedMailboxId } from "@/lib/jmap/types";
 
 /**
  * Whether the folders of every account can be shown as one: the unified
@@ -25,7 +25,7 @@ export function useAllAccountsReachable(): boolean {
 /** A folder of "All accounts": one role across every account, or a cross view (All unread, ...). */
 export function isAllAccountsMailbox(mailboxId: string | null | undefined): boolean {
   if (!mailboxId) return false;
-  return isUnifiedMailboxId(mailboxId) || Object.values(CROSS_VIEW_IDS).includes(mailboxId);
+  return isUnifiedMailboxId(mailboxId) || isCrossViewId(mailboxId);
 }
 
 /**

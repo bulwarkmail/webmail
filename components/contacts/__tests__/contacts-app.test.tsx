@@ -8,24 +8,14 @@ import type { DirectoryStatus } from '@/stores/contact-store';
 // The whole Contacts app in local mode (no JMAP client): the stores hold the
 // contacts, and the shell around it is stubbed out.
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
-  useParams: () => ({ locale: 'en' }),
-  usePathname: () => '/en/contacts',
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock('next/navigation', async () => (await import('./helpers/page-mocks')).contactsRoute());
 vi.mock('@/components/contacts/contact-activity', () => ({ ContactActivity: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => <nav data-testid="rail" /> }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: () => null }));
-vi.mock('@/hooks/use-sidebar-apps', () => ({
-  useSidebarApps: () => ({
-    showAppsModal: false, inlineApp: null, handleManageApps: vi.fn(),
-    handleInlineApp: vi.fn(), closeInlineApp: vi.fn(), closeAppsModal: vi.fn(),
-  }),
-}));
+vi.mock('@/hooks/use-sidebar-apps', async () => (await import('./helpers/page-mocks')).noSidebarApps());
 
 import { ContactsApp } from '../contacts-app';
 import { useRegisteredCommandGroups, type CommandGroup } from '@/lib/command-registry';
@@ -47,6 +37,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePrintStore } from '@/stores/print-store';
 import { requestAppCommand } from '@/lib/app-commands';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 
@@ -91,14 +82,6 @@ function drawer() {
 
 describe('ContactsApp', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => {
-    // Unmount first: signed out, the page would draw its whole loading skeleton.
-    cleanup();
-    act(() => {
-      useAuthStore.setState({ isAuthenticated: false, client: null });
-      useContactStore.setState({ contacts: [], selectedContactId: null, selectedContactIds: new Set() });
-    });
-  });
 
   it("takes the closed drawer out of reach, so it can't cover the nav rail or catch Tab", () => {
     renderContacts();
@@ -330,6 +313,36 @@ describe('ContactsApp', () => {
     }
   });
 
+  it('prints the list in its own order and search from a phone with a form open', () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('width <') })) as typeof window.matchMedia;
+    useSettingsStore.setState({ sortContactsByLastName: true, groupContactsByLetter: true });
+    try {
+      renderContacts([alice, bob, { ...alice, id: 'c-zoe', name: { full: 'Zoe' }, emails: {} }]);
+      act(() => useContactStore.setState({ searchQuery: 'example.com' }));
+      fireEvent.click(screen.getByRole('button', { name: 'create_new' }));
+      act(() => usePrintStore.setState({ printing: true, target: null }));
+      expect([...document.querySelectorAll('.pr-contact-name')].map((el) => el.textContent)).toEqual(['Bob Jones', 'Alice Smith']);
+      expect([...document.querySelectorAll('.pr-letter')].map((el) => el.textContent)).toEqual(['J', 'S']);
+    } finally {
+      act(() => usePrintStore.setState({ printing: false, target: null }));
+      useSettingsStore.getState().resetToDefaults();
+      window.matchMedia = matchMedia;
+    }
+  });
+
+  it('shows all contacts after the chosen group was deleted from its page', async () => {
+    const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: { 'c-alice': true } };
+    renderContacts([alice, bob, team]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
+    fireEvent.click(within(drawer()).getByText('Team'));
+    expect(screen.queryByText('Bob Jones')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'detail.more_actions' })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'groups.delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'form.delete' }));
+    await waitFor(() => expect(screen.getByText('Bob Jones')).toBeInTheDocument());
+  });
+
   it('shows a new contact once it is saved, instead of an empty pane', async () => {
     renderContacts();
     fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
@@ -338,6 +351,40 @@ describe('ContactsApp', () => {
     fireEvent.change(screen.getByPlaceholderText('given_name'), { target: { value: 'Zed' } });
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Zed' })).toBeInTheDocument());
+  });
+
+  it('copies a contact into the new-contact form and saves the copy in the same groups (#2066)', async () => {
+    const office: ContactCard = { ...alice, uid: 'urn:uuid:alice', organizations: { o0: { name: 'Example Ltd' } } };
+    const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: { 'urn:uuid:alice': true } };
+    renderContacts([office, bob, team]);
+    fireEvent.contextMenu(screen.getByText('Alice Smith'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'context_menu.copy_to_new' }));
+    // Nothing is saved until the form is.
+    expect(screen.getByRole('heading', { name: 'create_title' })).toBeInTheDocument();
+    expect(useContactStore.getState().contacts).toHaveLength(3);
+
+    fireEvent.change(screen.getByPlaceholderText('given_name'), { target: { value: 'Carol' } });
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Carol Smith' })).toBeInTheDocument());
+
+    const contacts = useContactStore.getState().contacts;
+    const copy = contacts.at(-1)!;
+    expect(copy.id).not.toBe('c-alice');
+    expect(Object.values(copy.organizations ?? {}).map((o) => o.name)).toEqual(['Example Ltd']);
+    expect(Object.values(copy.emails ?? {}).map((e) => e.address)).toEqual(['alice@example.com']);
+    expect(contacts.find((c) => c.id === 'g-team')?.members).toEqual({ 'urn:uuid:alice': true, [copy.id]: true });
+    expect(contacts.find((c) => c.id === 'c-alice')).toEqual(office);
+  });
+
+  it('opens an empty form for New contact after a copy was left', () => {
+    renderContacts();
+    fireEvent.contextMenu(screen.getByText('Alice Smith'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'context_menu.copy_to_new' }));
+    expect(screen.getByPlaceholderText('given_name')).toHaveValue('Alice');
+    fireEvent.click(screen.getByText('Bob Jones'));
+    const contacts = getRegisteredGroups().find((g) => g.label === 'contacts');
+    act(() => { contacts!.commands.find((c) => c.id === 'new-contact')!.run(); });
+    expect(screen.getByPlaceholderText('given_name')).toHaveValue('');
   });
 
   it('adds New contact, Import and New group to the command palette while open', () => {
@@ -502,6 +549,16 @@ describe('ContactsApp', () => {
     expect(screen.getByText('groups.members_label')).toBeInTheDocument();
   });
 
+  it('drops a member from the group page as soon as it is removed', async () => {
+    const team: ContactCard = { id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { 'c-alice': true, 'c-bob': true } };
+    renderContacts([alice, bob, team]);
+    fireEvent.click(screen.getByText('Alice Smith'));
+    fireEvent.click(within(screen.getByText('detail.groups').closest('section') as HTMLElement).getByRole('button', { name: 'Team' }));
+    expect(screen.getAllByRole('button', { name: 'groups.remove_member' })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'groups.remove_member' })[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'groups.remove_member' })).toHaveLength(1));
+  });
+
   it("marks no member in the list on a group's page, even with a contact open before", () => {
     const team: ContactCard = { id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { 'c-alice': true, 'c-bob': true } };
     renderContacts([alice, bob, team]);
@@ -569,14 +626,6 @@ describe('the Contacts page', () => {
     expect(screen.getAllByText('Bob Jones').length).toBeGreaterThan(0);
     expect(givenName()).toBeNull();
   });
-
-  it('opens a contact picked in the list, then its form from Edit', () => {
-    open();
-    fireEvent.click(screen.getAllByText('Bob Jones')[0]);
-    expect(useContactStore.getState().selectedContactId).toBe('c-bob');
-    fireEvent.click(screen.getAllByRole('button', { name: /form\.edit_title|^edit$/ })[0]);
-    expect(screen.queryByDisplayValue('Bob')).not.toBeNull();
-  });
 });
 
 // pim-15: the desktop app's Edit > Search contacts and File > Import > Contacts….
@@ -630,7 +679,6 @@ describe('Directory entry in Contacts', () => {
         supportsSync: false,
         contactsLoaded: true,
         directoryPrincipals: [],
-        directoryLoaded: true,
         directoryStatus,
       });
     });

@@ -1,5 +1,5 @@
 import type { StoreArea, StoreContext } from '../area';
-import { dismiss, holdFired, readBatch, readReminder, releaseMissed, renewMissed, settleMissed, snooze, takeMissed, tick, type TickParams } from './ledger';
+import { dismiss, forgetReminders, holdFired, readBatch, readReminder, releaseMissed, renewMissed, settleMissed, snooze, takeMissed, tick, type TickParams } from './ledger';
 import { REMINDER_MIGRATIONS } from './schema';
 
 const CALENDARS = 'urn:ietf:params:jmap:calendars';
@@ -14,6 +14,7 @@ export const remindersArea: StoreArea = {
   migrations: REMINDER_MIGRATIONS,
   methods: {},
   syncers: [],
+  forgetAccount: (ctx, jmap) => forgetReminders(ctx.db, jmap),
   calls: {
     'reminders.tick': (ctx, params: TickParams) => tick(ctx.db, ctx.now(), { ...params, prefer: primaryAccount(ctx) }),
     'reminders.takeMissed': (ctx, params: { timeZone: string }) => takeMissed(ctx.db, ctx.now(), { ...params, prefer: primaryAccount(ctx) }),

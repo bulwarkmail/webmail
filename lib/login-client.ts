@@ -21,3 +21,9 @@ export function clientForLogin<T extends IJMAPClient | null | undefined>(
 ): IJMAPClient | undefined | T {
   return login ? loginClientOf(login) : fallback;
 }
+
+/** Whether `login` is another signed-in account than the active one. */
+export function isOtherAccount(login: string | null | undefined): login is string {
+  const auth = useAuthStore.getState();
+  return !!login && login !== auth.activeAccountId && !!auth.getClientForAccount?.(login);
+}

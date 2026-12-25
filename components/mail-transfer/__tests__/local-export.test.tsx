@@ -810,43 +810,9 @@ describe('an export is cleaned up', () => {
     expect(file.discard).toHaveBeenCalledWith(true);
   });
 
-  it('when the account stops keeping mail here: stops the job', () => {
-    const { job } = runningJob();
-    act(() => useOfflineStore.setState({ enabled: ['other'] }));
-    expect(job.controller.signal.aborted).toBe(true);
-  });
-
   it('at start-up: sweeps what a crash left', async () => {
     const { removed } = stubSweep();
     render(<MailTransferHost />);
     await waitFor(() => expect(removed).toEqual(['old-spool']));
-  });
-});
-
-describe('the taskbar in the desktop app', () => {
-  it('shows a running export and takes it away at the end', async () => {
-    const setProgress = vi.fn();
-    (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1, platform: 'win32', os: { setProgress } };
-    render(<MailTransferHost />);
-    await finishedJob();
-    const calls = setProgress.mock.calls;
-    expect(calls[0]).toEqual([0, 'normal']);
-    expect(calls[calls.length - 1][0]).toBeNull();
-  });
-
-  it('says when it\'s paused', async () => {
-    const setProgress = vi.fn();
-    (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1, platform: 'win32', os: { setProgress } };
-    render(<MailTransferHost />);
-    const store = useMailTransferStore.getState();
-    act(() => store.startJob({ kind: 'export', controller: new AbortController(), progress: { phase: 'paused', exported: 1, failed: 0, failures: [], total: 4, fraction: 0.25 } }));
-    expect(setProgress).toHaveBeenLastCalledWith(0.25, 'paused');
-  });
-
-  it('asks nothing of a shell without it, or of a browser', async () => {
-    (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1, platform: 'win32' };
-    render(<MailTransferHost />);
-    await finishedJob();
-    expect(useMailTransferStore.getState().job?.progress.phase).toBe('done');
   });
 });

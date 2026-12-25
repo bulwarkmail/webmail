@@ -18,6 +18,9 @@ vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNod
 
 import { BrandingPage } from '../_pages/branding';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 afterEach(() => {
   useAdminUnsavedStore.setState({ dirty: {}, pendingLeave: null, pendingScope: null });
 });

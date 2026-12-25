@@ -176,6 +176,7 @@ export function renderMailSearchBar({
             {/* The folder's actions, as the Mountain View list ⋮ has them. */}
             <MailFolderMenu
               pluginActions={!isMobile}
+              viewItems={!isMobile}
               disabled={isScheduledView}
               folderRole={conversationRole}
               onRefresh={handleManualRefresh}

@@ -8,6 +8,7 @@ import { TemplateForm } from '@/components/templates/template-form';
 import { useDiscardChanges } from '@/components/settings/use-discard-changes';
 import { useTemplateSources } from '@/hooks/use-template-sources';
 import { inlineImageDataUrl } from '@/lib/email-composer-utils';
+import { folderRoles } from '@/lib/folder-roles';
 import type { Email } from '@/lib/jmap/types';
 import { isStoredInAccount, personalTemplatesFor } from '@/lib/templates/personal-templates';
 import type { TemplateData } from '@/lib/templates/template-reducer';
@@ -19,13 +20,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { mailboxesInView, resolveEmailBlobContext } from '@/stores/email/routing';
 import { useSaveAsTemplateStore } from '@/stores/save-as-template-store';
 import { toast } from '@/stores/toast-store';
-
-function folderRolesOf(email: Email): string[] {
-  const mailboxes = mailboxesInView(useEmailStore.getState());
-  return Object.keys(email.mailboxIds ?? {})
-    .map((id) => mailboxes.find((box) => box.id === id || box.originalId === id)?.role)
-    .filter((role): role is string => !!role);
-}
+import { mainMailView } from '@/stores/email/store-handle';
 
 /** What the quick dialog saves: no category, recipients or identity. */
 function quickData({ subject, body, isHTML }: TemplateDraftFromEmail, name: string): TemplateData {
@@ -39,7 +34,7 @@ function quickData({ subject, body, isHTML }: TemplateDraftFromEmail, name: stri
  */
 async function readTemplateDraft(email: Email): Promise<{ draft: TemplateDraftFromEmail; accountId: string | null } | 'not_connected'> {
   const auth = useAuthStore.getState();
-  const context = resolveEmailBlobContext(email, auth.client);
+  const context = resolveEmailBlobContext(mainMailView(), email, auth.client);
   const client = context.client;
   if (!client) return 'not_connected';
   let full = email;
@@ -51,7 +46,7 @@ async function readTemplateDraft(email: Email): Promise<{ draft: TemplateDraftFr
   }
   const ownAddresses = auth.identities.map((identity) => identity.email).filter(Boolean);
   const draft = await templateDraftFromEmail(full, {
-    ownMail: isOwnMail(full, folderRolesOf(email), ownAddresses),
+    ownMail: isOwnMail(full, folderRoles(email, mailboxesInView(useEmailStore.getState())), ownAddresses),
     loadImage: async (part) => {
       const buffer = await client.fetchBlobArrayBuffer(part.blobId, part.name || 'inline', part.type, context.accountId);
       return (await inlineImageDataUrl(buffer, part.type))?.dataUrl ?? null;

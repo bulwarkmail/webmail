@@ -50,11 +50,28 @@ export interface OutboxError {
   text?: string;
 }
 
+/**
+ * The other rules in force when the message was finished
+ * (lib/offline/outgoing-rules.ts). Texts and rules as hashes: an entry only
+ * has to tell whether they are the same today.
+ */
+export interface NotedRules {
+  disclaimer?: string;
+  /** The organisation's signature, when it was locked. */
+  signature?: string;
+  /** The question before mail leaves the organisation. */
+  recipientWarning?: boolean;
+  /** The data protection rules that stop or ask. */
+  protection?: string[];
+}
+
 /** What the organisation required when the message was finished. */
 export interface PolicyFingerprint {
   labelRequired: boolean;
   hasLabel: boolean;
   guards: string[];
+  /** Missing on an entry queued by an older version. */
+  rules?: NotedRules;
 }
 
 export interface StoredOutboxEntry {

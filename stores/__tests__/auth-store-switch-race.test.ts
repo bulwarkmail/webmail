@@ -14,27 +14,12 @@ const IDS: Record<string, Array<{ id: string; email: string; name: string; mayDe
 const DELAY: Record<string, number> = {};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer() { throw new Error('not used'); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     async getIdentities() { await sleep(DELAY[this.username] ?? 0); return IDS[this.username]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -44,6 +29,7 @@ import { useIdentityStore } from '@/stores/identity-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { evictAccount } from '@/lib/account-state-manager';
+import { clients } from '@/stores/auth/connected-clients';
 
 const acct = (username: string, host: string, slot: number) => ({
   id: `${username}@${host}`, label: username, serverUrl: `https://${host}`, username, authMode: 'basic' as const,
@@ -114,4 +100,26 @@ it("keeps the outgoing account's mail on screen while its settings are saved", a
   }
   expect(onScreen).toEqual(['mail of A']);
   expect(useAuthStore.getState().activeAccountId).toBe(B.id);
+});
+
+it.each([
+  ['connected', false],
+  ['not connected yet', true],
+])('stays on the account picked again while the switch to one that is %s runs', async (_name, evict) => {
+  useAccountStore.setState({ accounts: [A, B] as never, activeAccountId: A.id, defaultAccountId: A.id });
+  useAuthStore.setState({ isAuthenticated: true, activeAccountId: A.id, client: null });
+  const sw = (id: string) => useAuthStore.getState().switchAccount(id);
+  await sw(B.id); await sw(A.id);
+  useEmailStore.setState({ emails: [{ id: 'mA', subject: 'mail of A' }] as never });
+  if (evict) clients.delete(B.id);
+
+  const switching = sw(B.id);
+  await sw(A.id);
+  await switching;
+
+  const state = useAuthStore.getState();
+  expect(state.activeAccountId).toBe(A.id);
+  expect(state.isLoading).toBe(false);
+  expect((state.client as unknown as { username: string }).username).toBe('a@x.test');
+  expect(useEmailStore.getState().emails.map((e) => e.subject)).toEqual(['mail of A']);
 });

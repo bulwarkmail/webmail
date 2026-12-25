@@ -2,8 +2,10 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { format, subDays } from "date-fns";
 import { Check, Mail, MailOpen, Paperclip, RotateCcw, Star, Tag } from "@/components/icons";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { activeFilterCount, type SearchFilters } from "@/lib/jmap/search-utils";
 import { cn } from "@/lib/cn";
@@ -36,9 +38,7 @@ export const SELECT_CLASS =
 
 /** `days` before today as the yyyy-mm-dd a date input holds, in local time. */
 export function daysAgo(days: number, now = new Date()): string {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return format(subDays(now, days), "yyyy-MM-dd");
 }
 
 function datePresetOf(filters: SearchFilters): string {
@@ -166,21 +166,21 @@ export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folde
         ))}
         {datePreset === "custom" && (
           <div className="col-start-2 grid grid-cols-2 gap-2">
-            <Input
-              type="date"
+            <DateField
               aria-label={t("date_after")}
               title={t("date_after")}
               value={filters.dateAfter}
-              onChange={(e) => onChange({ dateAfter: e.target.value }, "now")}
-              className="h-8 text-sm"
+              onChange={(dateAfter) => onChange({ dateAfter }, "now")}
+              className="h-8 min-w-0"
+              inputClassName="px-2 py-1"
             />
-            <Input
-              type="date"
+            <DateField
               aria-label={t("date_before")}
               title={t("date_before")}
               value={filters.dateBefore}
-              onChange={(e) => onChange({ dateBefore: e.target.value }, "now")}
-              className="h-8 text-sm"
+              onChange={(dateBefore) => onChange({ dateBefore }, "now")}
+              className="h-8 min-w-0"
+              inputClassName="px-2 py-1"
             />
           </div>
         )}

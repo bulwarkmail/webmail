@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UnsavedChangesGuard } from '../_unsaved-changes-guard';
 import { useAdminUnsavedChanges, useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
+// The dialog's texts come from the catalog: render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 function DirtySection({ id = 'settings', dirty }: { id?: string; dirty: boolean }) {
   useAdminUnsavedChanges(id, dirty);
   return null;

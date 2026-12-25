@@ -103,6 +103,12 @@ export async function mergeLocalTrustedSenders(
   for (const entry of local) {
     const address = entry.toLowerCase().trim();
     if (!address || emails.has(address)) continue;
+    // Domain-wide trust (@company.example) has no contact card: it stays in
+    // the device's settings list (#2328).
+    if (address.startsWith('@')) {
+      unfiled.push(address);
+      continue;
+    }
     try {
       await client.createContact({
         addressBookIds: { [bookId]: true },

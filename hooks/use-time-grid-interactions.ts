@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { endAfterEventLength, eventLengthDuration } from "@/lib/calendar-event-length";
+import { endAfterEventLength } from "@/lib/calendar-event-length";
 import { toast } from "@/stores/toast-store";
 import { debug } from "@/lib/debug";
 import { formatIsoInTimeZone, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
@@ -11,7 +11,8 @@ import { eventDragGrab } from "@/lib/calendar/event-drag-grab";
 import { fromDisplayDate, getEffectiveTimeZone } from "@/lib/timezone";
 import { movedEventUpdates } from "@/lib/calendar-participants";
 import { useEventUserEmails } from "@/hooks/use-event-user-emails";
-import type { Calendar, CalendarEvent } from "@/lib/jmap/types";
+import type { CalendarEvent } from "@/lib/jmap/types";
+import { parseDayKey } from "@/lib/calendar-scroll-window";
 
 /** Where in an hour's cell a click landed: 30 in its lower half, else 0. */
 export function slotMinuteAt(e: ReactMouseEvent<HTMLElement>): number {
@@ -43,13 +44,6 @@ interface ResizeState {
   durationMinutes: number;
 }
 
-export interface QuickCreateState {
-  dayKey: string;
-  day: Date;
-  hour: number;
-  top: number;
-}
-
 interface DropTargetState {
   dayKey: string;
   minutes: number;
@@ -59,13 +53,10 @@ interface DropTargetState {
 
 interface UseTimeGridInteractionsOptions {
   hourHeight: number;
-  calendars: Calendar[];
   onCreateRange: (startDate: Date, endDate?: Date) => void;
   errorMessages: {
     resize: string;
     move: string;
-    created: string;
-    error: string;
   };
   /** The message for a refused move or resize, `fallback` when there is nothing more to say. */
   describeError?: (error: unknown, fallback: string) => string;
@@ -114,11 +105,6 @@ export function draggedMinutes(deltaY: number, hourHeight: number): number {
   return Math.round((deltaY / hourHeight) * 60 / 15) * 15 || 0;
 }
 
-function dayOfKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
 /**
  * Where a dragged event starts after a drop: moved by the distance dragged since it was
  * grabbed (and by the days between the columns), as Google Calendar and Outlook do, not
@@ -130,7 +116,7 @@ export function movedEventStart(
   drop: { dayKey: string; columnY: number },
   hourHeight: number,
 ): Date | null {
-  const days = Math.round((dayOfKey(drop.dayKey).getTime() - dayOfKey(grab.dayKey).getTime()) / 86_400_000);
+  const days = Math.round((parseDayKey(drop.dayKey).getTime() - parseDayKey(grab.dayKey).getTime()) / 86_400_000);
   const minutes = draggedMinutes(drop.columnY - grab.columnY, hourHeight);
   if (days === 0 && minutes === 0) return null;
   const moved = new Date(eventStart);
@@ -140,7 +126,6 @@ export function movedEventStart(
 
 export function useTimeGridInteractions({
   hourHeight,
-  calendars,
   onCreateRange,
   errorMessages,
   describeError,
@@ -384,9 +369,8 @@ export function useTimeGridInteractions({
     }
   }, [computeResize, errorMessages.resize, describeError, userEmailsFor, onMoveEvent]);
 
-  // --- Click / Double-click / Quick-create ---
+  // --- Click / Double-click ---
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [quickCreate, setQuickCreate] = useState<QuickCreateState | null>(null);
 
   // Pass an explicit end alongside the clicked slot: the event modal only
   // honors a timed `defaultDate` when `defaultEndDate` is present — without it
@@ -423,44 +407,6 @@ export function useTimeGridInteractions({
     }
     onCreateRange(...slotToRange(day, hour, minute));
   }, [onCreateRange, slotToRange]);
-
-  const handleQuickCreateSubmit = useCallback(async (title: string) => {
-    if (!quickCreate) return;
-    const client = useAuthStore.getState().client;
-    if (!client) {
-      setQuickCreate(null);
-      toast.error(errorMessages.error);
-      return;
-    }
-    try {
-      const startDate = new Date(quickCreate.day);
-      startDate.setHours(quickCreate.hour, 0, 0, 0);
-      const startStr = format(startDate, "yyyy-MM-dd'T'HH:mm:ss");
-      const timeZone = getEffectiveTimeZone();
-      const defaultCal = calendars.find(c => c.isDefault) || calendars[0];
-      const created = await useCalendarStore.getState().createEvent(client, {
-        title,
-        start: startStr,
-        duration: eventLengthDuration(eventLength),
-        timeZone,
-        calendarIds: defaultCal ? { [defaultCal.id]: true } : {},
-        status: "confirmed",
-        freeBusyStatus: "busy",
-        privacy: "public",
-      });
-      setQuickCreate(null);
-      if (created) toast.success(errorMessages.created);
-      else toast.error(errorMessages.error);
-    } catch (error) {
-      debug.error("Failed to quick-create event:", error);
-      setQuickCreate(null);
-      toast.error(errorMessages.error);
-    }
-  }, [quickCreate, calendars, eventLength, errorMessages.created, errorMessages.error]);
-
-  const handleQuickCreateCancel = useCallback(() => {
-    setQuickCreate(null);
-  }, []);
 
   // --- DnD drop ---
   const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null);
@@ -558,11 +504,8 @@ export function useTimeGridInteractions({
     handleResizePointerMove,
     handleResizePointerUp,
     wasDragging,
-    quickCreate,
     handleSlotClick,
     handleSlotDoubleClick,
-    handleQuickCreateSubmit,
-    handleQuickCreateCancel,
     dropTarget,
     handleColumnDragOver,
     handleColumnDragLeave,

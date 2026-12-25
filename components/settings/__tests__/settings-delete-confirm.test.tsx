@@ -117,7 +117,8 @@ describe('resetting the raw script to the visual builder', () => {
     useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
     useFilterStore.setState({
       rules: [], rawScript: 'keep;', isSupported: true, isLoading: false, isOpaque: true, activeScriptId: 's1',
-      selectedAccountId: 'primary', sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
+      selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
     });
     render(<FilterSettings />);
 

@@ -5,27 +5,11 @@ import { forgetAccountKey, getAccountRecord } from '../client/keys';
 import { purgeStoreFiles } from '../client/purge';
 import { StoreClient, StoreOwnerGoneError } from '../client/store-client';
 import { storeFilesToPrune } from '../worker/host';
+import { FakeChannel } from './helpers/fake-channel';
 import { FAKE_SESSION } from './helpers/fake-jmap';
 
 /** vi.waitFor, looking every millisecond instead of every 50: the fakes here answer within a few ticks. */
 const waitFor = <T>(callback: () => T | Promise<T>) => vi.waitFor(callback, { interval: 1 });
-
-/** Everything on one page: a BroadcastChannel that also reaches other objects here, as in a browser. */
-class FakeChannel {
-  static open = new Set<FakeChannel>();
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  constructor(readonly name: string) {
-    FakeChannel.open.add(this);
-  }
-  postMessage(data: unknown): void {
-    for (const channel of FakeChannel.open) {
-      if (channel !== this && channel.name === this.name) channel.onmessage?.({ data } as MessageEvent);
-    }
-  }
-  close(): void {
-    FakeChannel.open.delete(this);
-  }
-}
 
 class FakeWorker {
   static all: FakeWorker[] = [];
@@ -59,14 +43,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setStoreBackend(null);
   configureStore(null);
+  delete (window.navigator as { storage?: unknown }).storage;
+  delete (window.navigator as { locks?: unknown }).locks;
 });
 
 describe('whether the store can run here', () => {
-  afterEach(() => {
-    delete (window.navigator as { storage?: unknown }).storage;
-    delete (window.navigator as { locks?: unknown }).locks;
-  });
-
   it('doesn’t ask the page for what only exists in a worker', () => {
     expect(StoreClient.supported()).toBe(false);
     Object.defineProperty(window.navigator, 'storage', { configurable: true, value: { getDirectory: async () => ({}) } });
@@ -91,11 +72,6 @@ describe('re-encrypting a store', () => {
     vi.stubGlobal('FileSystemFileHandle', class {});
     return { failed };
   }
-
-  afterEach(() => {
-    delete (window.navigator as { storage?: unknown }).storage;
-    delete (window.navigator as { locks?: unknown }).locks;
-  });
 
   const settle = (worker: FakeWorker, kind: string, error?: string) => {
     const message = worker.posted.find((entry) => entry.kind === kind && !(entry as { answered?: boolean }).answered);
@@ -166,17 +142,21 @@ describe('re-encrypting a store', () => {
 });
 
 describe('a tab that starts after the owner', () => {
-  it('asks who owns the store, so its calls don\'t wait for an announcement that never comes', async () => {
+  /** Another tab owns the store and gives every call this answer. Says what it heard. */
+  function ownedElsewhere(answer: Record<string, unknown>) {
     const owner = new FakeChannel('bulwark-store-rpc');
     const asked: unknown[] = [];
     owner.onmessage = (event) => {
       asked.push(event.data);
-      if ((event.data as { kind: string }).kind === 'who-owns') owner.postMessage({ kind: 'owner-changed', owner: 'other-tab' });
-      if ((event.data as { kind: string }).kind === 'rpc') {
-        const { id, from } = event.data as { id: string; from: string };
-        owner.postMessage({ kind: 'reply', id, to: from, result: { answered: true } });
-      }
+      const { kind, id, from } = event.data as { kind: string; id: string; from: string };
+      if (kind === 'who-owns') owner.postMessage({ kind: 'owner-changed', owner: 'other-tab' });
+      if (kind === 'rpc') owner.postMessage({ kind: 'reply', id, to: from, ...answer });
     };
+    return asked;
+  }
+
+  it('asks who owns the store, so its calls don\'t wait for an announcement that never comes', async () => {
+    const asked = ownedElsewhere({ result: { answered: true } });
     const client = new StoreClient();
     client.start();
     expect(asked).toEqual([{ kind: 'who-owns' }]);
@@ -185,14 +165,7 @@ describe('a tab that starts after the owner', () => {
   });
 
   it('passes the error\'s name over the channel, so a caller can wait for the account to open', async () => {
-    const owner = new FakeChannel('bulwark-store-rpc');
-    owner.onmessage = (event) => {
-      if ((event.data as { kind: string }).kind === 'who-owns') owner.postMessage({ kind: 'owner-changed', owner: 'other-tab' });
-      if ((event.data as { kind: string }).kind === 'rpc') {
-        const { id, from } = event.data as { id: string; from: string };
-        owner.postMessage({ kind: 'reply', id, to: from, error: 'Not open', errorName: 'StoreAccountClosedError' });
-      }
-    };
+    ownedElsewhere({ error: 'Not open', errorName: 'StoreAccountClosedError' });
     const client = new StoreClient();
     client.start();
     await expect(client.area('a', 'x.y')).rejects.toMatchObject({ name: 'StoreAccountClosedError' });
@@ -287,11 +260,6 @@ describe('purgeStoreFiles', () => {
     Object.defineProperty(window.navigator, 'storage', { configurable: true, value: { getDirectory: async () => ({ removeEntry }) } });
   }
 
-  afterEach(() => {
-    delete (window.navigator as { storage?: unknown }).storage;
-    delete (window.navigator as { locks?: unknown }).locks;
-  });
-
   it('forgets the keys first, tells every tab, and deletes the pool holding the owner lock', async () => {
     const seen: unknown[] = [];
     const tab = new FakeChannel('bulwark-store-rpc');
@@ -375,13 +343,14 @@ describe('the page\'s store', () => {
 
   describe('when the key or the file of a store is gone', () => {
     const lost = vi.fn();
+    const configure = () => configureStore({
+      inputs: () => ({ session: FAKE_SESSION, auth: 'Basic x', invertedKeywordSort: true }),
+      refreshAuth: async () => null,
+      onEvent: () => {},
+      onStoreLost: lost,
+    });
     const open = async () => {
-      configureStore({
-        inputs: () => ({ session: FAKE_SESSION, auth: 'Basic x', invertedKeywordSort: true }),
-        refreshAuth: async () => null,
-        onEvent: () => {},
-        onStoreLost: lost,
-      });
+      configure();
       const store = getStore();
       await store.ensureOpen('lost@x');
       const worker = FakeWorker.all[FakeWorker.all.length - 1];
@@ -426,12 +395,7 @@ describe('the page\'s store', () => {
       await open();
       const before = await getAccountRecord('lost@x');
       await forgetAccountKey('lost@x');
-      configureStore({
-        inputs: () => ({ session: FAKE_SESSION, auth: 'Basic x', invertedKeywordSort: true }),
-        refreshAuth: async () => null,
-        onEvent: () => {},
-        onStoreLost: lost,
-      });
+      configure();
       const store = getStore();
       await store.ensureOpen('lost@x');
       const worker = FakeWorker.all[FakeWorker.all.length - 1];

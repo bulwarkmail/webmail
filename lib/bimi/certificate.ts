@@ -1,7 +1,8 @@
-import { X509Certificate, verify as verifySignature } from 'node:crypto';
+import { X509Certificate, verify as verifySignature, type KeyObject } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import {
   certificateExtensions,
+  certificateParts,
   children,
   content,
   decodeOid,
@@ -30,7 +31,28 @@ const SCT_LIST_OID = '1.3.6.1.4.1.11129.2.4.2';
 const CRL_DISTRIBUTION_POINTS_OID = '2.5.29.31';
 const MARK_TYPE_OID = '1.3.6.1.4.1.53087.1.13';
 const MAX_CHAIN = 6;
+/** A mark certificate, one or two intermediates and the root, with room for a cross-signed or replaced one. */
+const MAX_CERTIFICATES = 8;
+/** Signature checks for one file. A chain takes one per step, and one more for each other CA of the same name. */
+const MAX_SIGNATURE_CHECKS = 16;
+/** The curves the Mark Certificate requirements (6.1.5) name. */
+const CA_CURVES = new Set(['prime256v1', 'secp384r1', 'secp521r1']);
+const MIN_CA_RSA_BITS = 2048;
+const MAX_CA_RSA_BITS = 4096;
+const MAX_CA_RSA_EXPONENT = BigInt(0xffffffff);
 const MAX_SVG_BYTES = 64 * 1024;
+/*
+ * Limits for one certificate, checked before node:crypto reads it. The work
+ * OpenSSL does for a certificate grows with some parts times others: each CRL
+ * distribution point may get a copy of the issuer's name. Mark certificates
+ * stay far below all of them; only the logo is large.
+ */
+const MAX_NAME_BYTES = 4096;
+const MAX_CRL_POINTS_BYTES = 2048;
+const MAX_CRL_POINTS = 8;
+const MAX_EXTENSIONS = 64;
+/** The certificate without its logo. */
+const MAX_BYTES_WITHOUT_LOGO = 32 * 1024;
 
 export type MarkType = 'verified' | 'common';
 
@@ -67,11 +89,11 @@ const PEM_BEGIN = '-----BEGIN CERTIFICATE-----';
 const PEM_END = '-----END CERTIFICATE-----';
 
 /**
- * The certificates in a PEM bundle, each from a BEGIN line to the next END
- * line. Reads the text once: a BEGIN with no END after it ends the bundle.
+ * The certificates in a PEM bundle as text, each from a BEGIN line to the next
+ * END line. Reads the text once: a BEGIN with no END after it ends the bundle.
  */
-export function splitPem(pem: string): X509Certificate[] {
-  const certificates: X509Certificate[] = [];
+export function splitPem(pem: string): string[] {
+  const certificates: string[] = [];
   let pos = 0;
   for (;;) {
     const begin = pem.indexOf(PEM_BEGIN, pos);
@@ -79,9 +101,41 @@ export function splitPem(pem: string): X509Certificate[] {
     const end = pem.indexOf(PEM_END, begin + PEM_BEGIN.length);
     if (end === -1) break;
     pos = end + PEM_END.length;
-    certificates.push(new X509Certificate(pem.slice(begin, pos)));
+    certificates.push(pem.slice(begin, pos));
   }
   return certificates;
+}
+
+/** Whether the size of every part of a certificate is one a mark certificate may have. Throws for one that isn't DER. */
+function hasUsualSize(der: Uint8Array): boolean {
+  const { issuer, subject, extensions } = certificateParts(der);
+  if ([issuer, subject].some((name) => name.end - name.start > MAX_NAME_BYTES) || extensions.length > MAX_EXTENSIONS) return false;
+  let withoutLogo = der.length;
+  for (const { oid, whole, value } of extensions) {
+    if (oid === LOGOTYPE_OID) withoutLogo -= whole.end - whole.start;
+    if (oid === CRL_DISTRIBUTION_POINTS_OID
+      && (value.length > MAX_CRL_POINTS_BYTES || children(value, readNode(value, 0)).length > MAX_CRL_POINTS)) return false;
+  }
+  return withoutLogo <= MAX_BYTES_WITHOUT_LOGO;
+}
+
+/** One PEM block as a certificate. Null when a part of it is larger than a mark certificate's. */
+function readCertificate(block: string): X509Certificate | null {
+  const der = Buffer.from(block.slice(PEM_BEGIN.length, -PEM_END.length), 'base64');
+  if (!hasUsualSize(der)) return null;
+  // Written out again as PEM, so node:crypto reads exactly the bytes that were checked.
+  return new X509Certificate(`${PEM_BEGIN}\n${der.toString('base64').match(/.{1,64}/g)!.join('\n')}\n${PEM_END}\n`);
+}
+
+/** Each certificate once, however often the bundle repeats it. Null when one of them is refused for its size. */
+function distinctCertificates(blocks: readonly string[]): X509Certificate[] | null {
+  const byFingerprint = new Map<string, X509Certificate>();
+  for (const block of blocks) {
+    const cert = readCertificate(block);
+    if (!cert) return null;
+    if (!byFingerprint.has(cert.fingerprint256)) byFingerprint.set(cert.fingerprint256, cert);
+  }
+  return [...byFingerprint.values()];
 }
 
 function hasBimiEku(cert: X509Certificate): boolean {
@@ -94,12 +148,32 @@ function within(cert: X509Certificate, now: number): boolean {
   return Number.isFinite(from) && Number.isFinite(to) && from <= now && now <= to;
 }
 
-function issuedBy(cert: X509Certificate, issuer: X509Certificate): boolean {
-  try {
-    return cert.checkIssued(issuer) && cert.verify(issuer.publicKey);
-  } catch {
-    return false;
-  }
+/** Whether a mark certificate CA may have this key: RSA with 2048 to 4096 bits, or one of CA_CURVES. */
+function isCaKey(key: KeyObject): boolean {
+  const { modulusLength, publicExponent, namedCurve } = key.asymmetricKeyDetails ?? {};
+  if (key.asymmetricKeyType === 'ec') return namedCurve !== undefined && CA_CURVES.has(namedCurve);
+  return key.asymmetricKeyType === 'rsa'
+    && modulusLength !== undefined && modulusLength >= MIN_CA_RSA_BITS && modulusLength <= MAX_CA_RSA_BITS
+    && publicExponent !== undefined && publicExponent <= MAX_CA_RSA_EXPONENT;
+}
+
+/**
+ * Tells whether one certificate issued another. Checks at most
+ * MAX_SIGNATURE_CHECKS signatures; after that nothing counts as issued.
+ */
+function issuerCheck(): (cert: X509Certificate, issuer: X509Certificate) => boolean {
+  let left = MAX_SIGNATURE_CHECKS;
+  return (cert, issuer) => {
+    try {
+      if (!cert.checkIssued(issuer)) return false;
+      const key = issuer.publicKey;
+      if (!isCaKey(key) || left <= 0) return false;
+      left--;
+      return cert.verify(key);
+    } catch {
+      return false;
+    }
+  };
 }
 
 /** Values of one attribute in an X509Certificate subject or issuer string. */
@@ -242,12 +316,15 @@ async function isRevoked(
 
 export async function validateMarkCertificate(pem: string, options: CertificateOptions): Promise<CertificateCheck> {
   const now = options.now ?? Date.now();
-  let certs: X509Certificate[];
+  const blocks = splitPem(pem);
+  if (blocks.length > MAX_CERTIFICATES) return { ok: false, reason: 'too many certificates' };
+  let certs: X509Certificate[] | null;
   try {
-    certs = splitPem(pem);
+    certs = distinctCertificates(blocks);
   } catch {
     return { ok: false, reason: 'unparsable PEM' };
   }
+  if (!certs) return { ok: false, reason: 'certificate too large' };
   const leaves = certs.filter((cert) => !cert.ca && hasBimiEku(cert));
   if (leaves.length !== 1) return { ok: false, reason: leaves.length ? 'more than one mark certificate' : 'no mark certificate' };
   const leaf = leaves[0];
@@ -255,6 +332,7 @@ export async function validateMarkCertificate(pem: string, options: CertificateO
   // Walk up through the certificates the sender supplied until one is
   // signed by a pinned root's key. A root in the PEM itself proves nothing:
   // it can only ever be a step on the way, never the end.
+  const issuedBy = issuerCheck();
   const chain = [leaf];
   let root: X509Certificate | undefined;
   while (!root && chain.length <= MAX_CHAIN) {

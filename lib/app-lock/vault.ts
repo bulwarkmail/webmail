@@ -73,6 +73,9 @@ import { ALG_XWING, isKnownSealFormat, type SealedBox } from '@/lib/pqc/ids';
 import { preloadSealing, sealingNow, waitForSealing, type Pqc } from './sealing-code';
 import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
+import { promisify, transactionDone, withDb, deleteDatabase } from '@/lib/idb';
+import { toHex } from '@/lib/hex';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
@@ -84,7 +87,7 @@ const SEALED = 'sealed';
  * an X-Wing row there; it never opens this database. Its wipe deletes this one with every database
  * it doesn't know, which is what a wipe should do.
  */
-const XWING_DB = `${VAULT_DB}-xwing`;
+export const XWING_DB = `${VAULT_DB}-xwing`;
 const XWING_ROWS = 'rows';
 const VAULT_ID = 'vault';
 const ATTEMPTS_ID = 'attempts';
@@ -172,23 +175,9 @@ interface SealingSecrets extends JsonWebKey {
 
 const SEAL_PURPOSE = 'bulwark-app-lock-seal-v2';
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
-
-function base64ToBytes(text: string): Uint8Array {
-  return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
-}
-
-function ivTag(iv: Uint8Array): string {
-  return Array.from(iv, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 /** Which wrap something is in: changes whenever it is wrapped again, which every PIN change does. */
 function wrapTag(wrapped: WrappedBytes | undefined): string {
-  return wrapped ? ivTag(wrapped.iv) : '';
+  return wrapped ? toHex(wrapped.iv) : '';
 }
 
 /** Which public keys a vault seals to: changes when a PIN change or an upgrade makes new keys. */
@@ -206,21 +195,6 @@ export interface AttemptsRecord {
   blockedUntil: number;
 }
 
-function promisify<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
 function openDb(): Promise<IDBDatabase> {
   const request = indexedDB.open(VAULT_DB, DB_VERSION);
   request.onupgradeneeded = () => {
@@ -231,17 +205,8 @@ function openDb(): Promise<IDBDatabase> {
   return promisify(request);
 }
 
-async function withDb<T>(run: (db: IDBDatabase) => Promise<T>): Promise<T> {
-  const db = await openDb();
-  try {
-    return await run(db);
-  } finally {
-    db.close();
-  }
-}
-
 async function readRecord<T>(id: string): Promise<T | null> {
-  return withDb(async (db) => (await promisify(db.transaction(RECORDS, 'readonly').objectStore(RECORDS).get(id)) as T | undefined) ?? null);
+  return withDb(openDb, async (db) => (await promisify(db.transaction(RECORDS, 'readonly').objectStore(RECORDS).get(id)) as T | undefined) ?? null);
 }
 
 /**
@@ -250,7 +215,7 @@ async function readRecord<T>(id: string): Promise<T | null> {
  * since its caller read it. True when written.
  */
 async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): Promise<boolean> {
-  return withDb(async (db) => {
+  return withDb(openDb, async (db) => {
     const tx = db.transaction(RECORDS, 'readwrite');
     const store = tx.objectStore(RECORDS);
     let written = false;
@@ -263,7 +228,7 @@ async function updateVault(change: (vault: VaultRecord) => VaultRecord | null): 
         written = true;
       }
     };
-    await done(tx);
+    await transactionDone(tx);
     return written;
   });
 }
@@ -452,7 +417,7 @@ export async function createVault(pin: string): Promise<Uint8Array> {
     if (await readVault()) return false;
     // Rows an older build's sign-out left behind, sealed to a key that's gone.
     await clearXWingRows();
-    return withDb(async (db) => {
+    return withDb(openDb, async (db) => {
       const tx = db.transaction(RECORDS, 'readwrite');
       let added = false;
       // add, not put: a vault another window made meanwhile stays.
@@ -461,7 +426,7 @@ export async function createVault(pin: string): Promise<Uint8Array> {
         added = true;
       };
       request.onerror = (event) => event.preventDefault();
-      await done(tx).catch(() => undefined);
+      await transactionDone(tx).catch(() => undefined);
       return added;
     });
   });
@@ -502,10 +467,10 @@ export async function pinBlockedUntil(now = Date.now()): Promise<number> {
 }
 
 async function resetAttempts(): Promise<void> {
-  await withDb(async (db) => {
+  await withDb(openDb, async (db) => {
     const tx = db.transaction(RECORDS, 'readwrite');
     tx.objectStore(RECORDS).put({ id: ATTEMPTS_ID, failures: 0, blockedUntil: 0 } satisfies AttemptsRecord);
-    await done(tx);
+    await transactionDone(tx);
   });
 }
 
@@ -514,7 +479,7 @@ async function resetAttempts(): Promise<void> {
  * screens guessing at once each count. Throws while a wait is due.
  */
 async function countAttempt(now: number): Promise<void> {
-  const blockedUntil = await withDb(async (db) => {
+  const blockedUntil = await withDb(openDb, async (db) => {
     const tx = db.transaction(RECORDS, 'readwrite');
     const store = tx.objectStore(RECORDS);
     let blocked = 0;
@@ -528,7 +493,7 @@ async function countAttempt(now: number): Promise<void> {
       const failures = attempts.failures + 1;
       store.put({ id: ATTEMPTS_ID, failures, blockedUntil: now + waitAfter(failures) } satisfies AttemptsRecord);
     };
-    await done(tx);
+    await transactionDone(tx);
     return blocked;
   });
   if (blockedUntil) throw new PinBlockedError(blockedUntil);
@@ -571,8 +536,8 @@ async function peppered(vault: VaultRecord, pin: string, raw: Uint8Array): Promi
   await getDesktopBridge()?.appLock?.prove(await mainProof(raw)).catch(() => false);
 }
 
-/** How long a PIN change waits for the X-Wing code before it is refused. */
-const PIN_CHANGE_CODE_WAIT_MS = 10_000;
+/** How long a PIN change waits for the X-Wing code before it is refused (SealingCodeMissingError). */
+export const PIN_CHANGE_CODE_WAIT_MS = 10_000;
 const ROTATE_ATTEMPTS = 3;
 
 /**
@@ -787,19 +752,6 @@ export async function deleteVault(): Promise<void> {
   });
 }
 
-function deleteDatabase(name: string): Promise<void> {
-  return new Promise<void>((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(name);
-      request.onsuccess = () => resolve();
-      request.onerror = () => resolve();
-      request.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}
-
 /**
  * With the lock key and the X-Wing code here (the controller calls it at an unlock, and again once
  * the code has loaded): brings the vault to this build's shape. A vault an older build made gets
@@ -1001,7 +953,7 @@ async function inRows<T>(which: RowStore, mode: IDBTransactionMode, run: (store:
     const tx = db.transaction(name, mode);
     const request = run(tx.objectStore(name));
     const result = request ? promisify(request) : Promise.resolve(undefined);
-    await done(tx);
+    await transactionDone(tx);
     return await result;
   } finally {
     db.close();
@@ -1042,7 +994,7 @@ async function addRow(which: RowStore, row: SealedRow, { keepEqual = false }: { 
         id = added.result as number;
       };
     }
-    await done(tx);
+    await transactionDone(tx);
     return id;
   } finally {
     db.close();
@@ -1126,13 +1078,11 @@ async function openRows<T>(lockKey: CryptoKey, pick: (row: SealedRow) => boolean
       seen.add(row.nonce);
       return true;
     });
-    out.length = 0;
-    out.push(...once);
     await pauseForTests?.('open-deliver');
-    await deliver(out);
+    await deliver(once);
     await deleteRows('legacy', doneLegacy).catch(() => {});
     await deleteRows('xwing', doneXWing).catch(() => {});
-    return out;
+    return once;
   });
 }
 
@@ -1162,15 +1112,22 @@ export async function countSealed(): Promise<number> {
   return (await rowsIn('legacy')).length + (await rowsIn('xwing')).length;
 }
 
-/** A wipe: sealed text can't be told apart by account, and a device told to remove it keeps none. */
-export async function clearSealed(): Promise<void> {
+/**
+ * A wipe: a device told to remove an account keeps none of its text, and most sealed text can't be
+ * told apart by account. `keep`: the rows, by the name they were sealed under (none for a draft),
+ * that are known to be another account's.
+ */
+export async function clearSealed(keep: (name: string | undefined) => boolean = () => false): Promise<void> {
   if (!(await vaultExists())) return;
   const clear = async () => {
     // First the stamp: a lock-time seal that read the vault before it drops its row after it.
     await updateVault((current) => ({ ...current, wipe: bytesToBase64(randomBytes(9)) }));
-    await inRows('legacy', 'readwrite', (store) => store.clear());
+    const clearRows = async (which: RowStore) => {
+      await deleteRows(which, (await rowsIn(which)).filter((row) => !keep(row.local)).map((row) => row.id!));
+    };
+    await clearRows('legacy');
     // The wipe may have deleted the X-Wing database already; clearing it would make it again.
-    if (typeof indexedDB.databases !== 'function' || (await indexedDB.databases()).some((db) => db.name === XWING_DB)) await clearXWingRows();
+    if (typeof indexedDB.databases !== 'function' || (await indexedDB.databases()).some((db) => db.name === XWING_DB)) await clearRows('xwing');
   };
   // A wipe always gets through, as a sign-out does.
   await withVaultLock(clear).catch(async (error: unknown) => {

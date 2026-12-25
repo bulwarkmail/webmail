@@ -5,6 +5,7 @@ import { parseSearchSnippet, snippetFilterFor } from '@/lib/search-snippet';
 import { DEFAULT_SCOPE } from '../area';
 import { AccountEngine } from '../engine/account-engine';
 import { mailArea } from '../mail';
+import { textCondition } from '../mail/search';
 import { bodyText, deleteEmail } from '../mail/records';
 import { FAKE_SESSION, FakeJmap } from './helpers/fake-jmap';
 import { openMemoryStore } from './helpers/node-adapter';
@@ -155,6 +156,31 @@ describe('matching', () => {
       body: 'rechnung',
     }, 'inbox');
     expect(await query(filter)).toEqual(['hit']);
+  });
+
+  it('finds Russian е and ё both ways and highlights the original spelling', async () => {
+    const { query, snippets } = await storeWith([
+      { id: 'dots', subject: 'СЧЁТ', ...withBody('Перелёт') },
+      { id: 'plain', subject: 'Счет', ...withBody('Перелет') },
+      { id: 'other', subject: 'Щит' },
+    ]);
+    for (const text of ['счет', 'СЧЁТ', 'сче\u0308т', 'сче*', '"счёт"']) {
+      expect(await query({ text })).toEqual(['dots', 'plain']);
+    }
+    expect(await query({ body: 'перелет' })).toEqual(['dots', 'plain']);
+    expect(await query({ body: 'перелёт' })).toEqual(['dots', 'plain']);
+    expect((await snippets({ subject: 'счет' }, ['dots'])).list[0].subject).toBe('<mark>СЧЁТ</mark>');
+  });
+
+  it('keeps Russian phrase variants bounded and leaves email addresses alone', async () => {
+    const { query } = await storeWith([
+      { id: 'both', subject: 'Ещё счёт' },
+      { id: 'plain', subject: 'Еще счет' },
+    ]);
+    expect(await query({ subject: '"еще счет"' })).toEqual(['both', 'plain']);
+    expect(await query({ subject: '"ещё счёт"' })).toEqual(['both', 'plain']);
+    expect(textCondition('subject', 'е'.repeat(200)).params.length).toBeLessThanOrEqual(16);
+    expect(textCondition('from', 'семен@example.org').params).toHaveLength(2);
   });
 
   it('ignores diacritics both ways', async () => {

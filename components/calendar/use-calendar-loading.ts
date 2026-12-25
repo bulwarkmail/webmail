@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { useProTabStore } from "@/stores/pro-tab-store";
 import { useAuthGate } from "@/hooks/use-auth-gate";
 import { toast } from "@/stores/toast-store";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
@@ -76,6 +77,14 @@ export function useCalendarAccess(
   useEffect(() => {
     // Signed out: the gate above goes to the login.
     if (initialCheckDone && !isAuthenticated && !authLoading) return;
+    if (isEmbedded) {
+      // A Pro tab has no page to leave for: the standard one goes back to Pro,
+      // which would mount this tab again, and so on. Its tab closes instead.
+      const off = tasksSurface ? !(calendarEnabled && enableCalendarTasks && tasksPolicyEnabled) : !calendarEnabled;
+      const unsupported = !supportsCalendar && !pendingWebcalAccountChoice && !isProtocolAccountSwitching && !pendingSubscription && !hasPendingWebcal();
+      if (client && (off || unsupported)) useProTabStore.getState().closeAppTab(tasksSurface ? "tasks" : "calendar");
+      return;
+    }
     if (client && !calendarEnabled) {
       // Calendar disabled by admin policy - send the user back to mail.
       router.push("/");
@@ -85,7 +94,7 @@ export function useCalendarAccess(
     } else if (client && !supportsCalendar && !pendingWebcalAccountChoice && !isProtocolAccountSwitching && !pendingSubscription && !hasPendingWebcal()) {
       router.push("/");
     }
-  }, [initialCheckDone, isAuthenticated, authLoading, client, calendarEnabled, supportsCalendar, pendingWebcalAccountChoice, isProtocolAccountSwitching, pendingSubscription, router, tasksSurface, enableCalendarTasks, tasksPolicyEnabled]);
+  }, [initialCheckDone, isAuthenticated, authLoading, client, calendarEnabled, supportsCalendar, pendingWebcalAccountChoice, isProtocolAccountSwitching, pendingSubscription, router, tasksSurface, enableCalendarTasks, tasksPolicyEnabled, isEmbedded]);
 
   useEffect(() => {
     if (error) {

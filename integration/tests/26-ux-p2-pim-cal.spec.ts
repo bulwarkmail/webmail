@@ -1,8 +1,9 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { format } from 'date-fns';
 import { contextOptions } from './helpers/ent';
+import { calendarObjects, destroyCalendarObjects } from './helpers/calendar-objects';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login, addAccount } from './helpers/app';
 
 /**
  * Usability pass 2, calendar with two accounts: pim-p2-2 (no task list for
@@ -34,38 +35,7 @@ async function calendars(c: JmapClient): Promise<Array<{ id: string; name: strin
   return r.methodResponses[0][1].list;
 }
 
-async function objects(c: JmapClient, startsWith: string): Promise<Obj[]> {
-  const r = await c.request([
-    ['CalendarEvent/query', { accountId: c.accountId, limit: 1000 }, 'q'],
-    ['CalendarEvent/get', {
-      accountId: c.accountId,
-      '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
-      properties: ['id', '@type', 'title', 'calendarIds', 'start', 'participants'],
-    }, 'g'],
-  ], [CORE, CAL]);
-  return (r.methodResponses[1][1].list as Obj[]).filter((o) => typeof o.title === 'string' && o.title.startsWith(startsWith));
-}
-
-async function destroyAll(c: JmapClient, startsWith: string): Promise<void> {
-  const ids = (await objects(c, startsWith)).map((o) => o.id);
-  if (ids.length) await c.request([['CalendarEvent/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CAL]);
-}
-
-async function signIn(page: Page, email: string): Promise<void> {
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-}
-
-async function activeEmail(page: Page): Promise<string | null> {
-  const id = await accountSwitcher(page).getAttribute('data-active-account-id');
-  if (!id) return null;
-  await accountSwitcher(page).click();
-  const email = await page.locator(`[data-testid="account-option"][data-account-id="${id}"]`).first().getAttribute('data-account-email');
-  await page.keyboard.press('Escape');
-  return email;
-}
+const objects = (c: JmapClient, prefix: string) => calendarObjects<Obj>(c, prefix, ['@type', 'calendarIds', 'start', 'participants']);
 
 /** The label of the optgroup the selected option sits in, and every option's text by group. */
 async function selectState(select: Locator): Promise<{ checkedGroup: string | null; groups: Record<string, string[]> }> {
@@ -86,7 +56,7 @@ test.describe('Two accounts in Calendar (pim-p2-2, p2-3, p2-4, p2-13, p2-16)', (
   test.afterAll(async () => {
     for (const email of [A, B]) {
       const c = await JmapClient.connect(email, PASSWORD);
-      await destroyAll(c, prefix);
+      await destroyCalendarObjects(c, prefix);
     }
   });
 
@@ -100,15 +70,9 @@ test.describe('Two accounts in Calendar (pim-p2-2, p2-3, p2-4, p2-13, p2-16)', (
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await neutralizeDevOverlay(page);
-    await page.goto('/');
-    await signIn(page, A);
-    await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-    await accountSwitcher(page).click();
-    await page.locator('[data-testid="add-account"]').click();
-    await signIn(page, B);
+    await login(page, { email: A, password: PASSWORD });
     // B is the account on screen from here on.
-    await expect.poll(() => activeEmail(page), { timeout: 60000 }).toBe(B);
+    await addAccount(page, { email: B, password: PASSWORD });
 
     const today = format(new Date(), 'yyyy-MM-dd');
     await page.goto(`/calendar/week/${today}`);

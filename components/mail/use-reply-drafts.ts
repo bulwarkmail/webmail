@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { threadDrafts, findReplyDraft } from "@/lib/reply-drafts";
-import { useEmailStore } from "@/stores/email-store";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Email } from "@/lib/jmap/types";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { type DraftSource } from "@/lib/draft-source";
 import { type useTranslations } from "next-intl";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 export interface ReplyDraftsInput {
   activeAccountId: string | null;
@@ -38,6 +38,7 @@ export function useReplyDrafts({
   mvConversationResult, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
   showComposer, tComposeUx, viewTrashIds,
 }: ReplyDraftsInput) {
+  const emailStore = useEmailStoreApi();
   // The open message's reply draft (compose-p2-6), also in Mountain View,
   // whose conversation leaves drafts out (#1937). Not on a phone, whose
   // conversation lists them.
@@ -60,7 +61,7 @@ export function useReplyDrafts({
       setReplyDraft(null);
       return;
     }
-    const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(open, client);
+    const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(emailStore.getState, open, client);
     if (!threadClient) return;
     let cancelled = false;
     void (async () => {
@@ -78,7 +79,7 @@ export function useReplyDrafts({
   }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, isMobile, isScheduledView]);
   // A composer closing may have saved, sent or discarded a reply draft.
   const scanReplyDrafts = () => {
-    const open = useEmailStore.getState().selectedEmail;
+    const open = emailStore.getState().selectedEmail;
     if (open) setReplyDraftScan((prev) => ({ emailId: open.id, n: (prev?.n ?? 0) + 1 }));
   };
   const composerWasOpenRef = useRef(showComposer);

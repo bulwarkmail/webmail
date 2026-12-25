@@ -102,12 +102,6 @@ export class DemoShares extends DemoDomain {
   supportsAvailability(): boolean { return this.host.api.supportsPrincipals(); }
   async mayGetAvailability(): Promise<boolean> { return this.host.api.supportsAvailability(); }
 
-  async getPrincipalAvailability(principalId: string, utcStart: Date, utcEnd: Date): Promise<BusyPeriod[]> {
-    const answer = (await this.host.api.getPrincipalsAvailability([principalId], utcStart, utcEnd))[principalId];
-    if (!answer || 'error' in answer) throw Object.assign(new Error('Failed to query availability'), { type: answer?.error ?? 'notFound' });
-    return answer.periods;
-  }
-
   async getPrincipalsAvailability(principalIds: string[], utcStart: Date, utcEnd: Date): Promise<Record<string, PrincipalAvailability>> {
     const results: Record<string, PrincipalAvailability> = {};
     if (!this.host.api.supportsAvailability()) return results;

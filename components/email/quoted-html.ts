@@ -8,7 +8,8 @@ import type { Editor } from "@tiptap/react";
 import { addParagraphSpacing, addTrailingParagraphBreaks } from "@/components/email/paragraph-breaks";
 import { buildSignatureBlock } from "@/components/email/signature-markers";
 import { sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
-import { PARKED_PICTURE_CSS, parkRemoteResources, restoreRemoteResources } from "@/lib/email-external-resources";
+import { CONTAINED_HTML_CSS } from "@/lib/contained-html";
+import { PARKED_PICTURE_CSS, parkRemoteResources, restoreRemoteResources, withoutAppOriginResources } from "@/lib/email-external-resources";
 import { useSettingsStore } from "@/stores/settings-store";
 import { remoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { remoteContentProxyBaseNow } from "@/hooks/use-remote-content-proxy";
@@ -50,12 +51,24 @@ export function restoreCaretAfterContentSync(editor: Editor, caret: number): voi
 const QUOTE_BAR_STYLE =
   "border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;";
 
-// Editor-only, never serialized into the sent mail: the quoted original is a
-// sender's HTML rendered in the app document (the shadow root isolates its
-// styles, not its layout), so a `position:fixed` element in it would cover
-// the composer and the app with whatever the sender drew. `contain:paint`
-// with a positioned, clipping box confines painting to the quote's own box.
-const QUOTE_ISLAND_CONTAINMENT_STYLE = "position:relative;overflow:hidden;contain:paint;";
+// Editor-only: the quoted original in a dark theme. It keeps the sender's
+// colours, made for a white page (Outlook writes `color: rgb(0, 0, 0)` on every
+// line), and the reader's dark pass does not run here: the quote is what the
+// reply sends, so nothing may be written into it. It is drawn as on a white
+// page and inverted instead, hue kept; pictures are inverted back. Text
+// without a colour of its own gets the white page's dark default first, or
+// the inversion would turn the composer's light text dark.
+const QUOTE_DARK_ATTR = "data-quote-dark";
+const QUOTE_DARK_CSS =
+  `[${QUOTE_DARK_ATTR}]{color:#1a1a1a;color-scheme:light;filter:invert(1) hue-rotate(180deg);}` +
+  `[${QUOTE_DARK_ATTR}] :is(img,video,canvas,svg){filter:invert(1) hue-rotate(180deg);}`;
+
+/** In a dark theme, unless the composer is a light page or the browser picks every colour. */
+function quoteShowsDark(host: HTMLElement): boolean {
+  if (!document.documentElement.classList.contains("dark")) return false;
+  if (host.closest("[data-light-paper]")) return false;
+  return !(typeof window.matchMedia === "function" && window.matchMedia("(forced-colors: active)").matches);
+}
 
 /**
  * QuotedHtml — an atomic block node that carries the *verbatim* HTML of a
@@ -96,7 +109,9 @@ export const QuotedHtml = TiptapNode.create({
         // an atom, ProseMirror does NOT descend into the children, so they
         // never hit the schema - nor its attribute allowlist, so sanitize
         // here: a re-opened draft hands this wrapper in unsanitized.
-        parseHTML: (el) => sanitizeComposerIslandHtml(el.innerHTML),
+        // Like a new reply's quote it loads nothing from the webmail itself,
+        // where a picture's address would be a request with the user's session.
+        parseHTML: (el) => withoutAppOriginResources(sanitizeComposerIslandHtml(el.innerHTML)),
         // Not rendered as an attribute - the real content round-trips via the
         // custom serializer. renderHTML below only needs the wrapper.
         renderHTML: () => ({}),
@@ -169,7 +184,9 @@ export const QuotedHtml = TiptapNode.create({
       dom.className = "quoted-html-island";
       const updateQuoteStyle = (showBorder: boolean) => {
         dom.style.cssText = (showBorder ? QUOTE_BAR_STYLE : "margin-top:8px;")
-          + QUOTE_ISLAND_CONTAINMENT_STYLE;
+          // Editor-only, never serialized into the sent mail. The shadow root
+          // isolates the sender's styles, not their layout.
+          + CONTAINED_HTML_CSS;
       };
       updateQuoteStyle(node.attrs.showQuoteBorder !== false);
 
@@ -184,6 +201,24 @@ export const QuotedHtml = TiptapNode.create({
       const inner = document.createElement("div");
       inner.contentEditable = "true";
       inner.style.cssText = "outline:none;";
+
+      // Dark theme: see QUOTE_DARK_CSS. The attribute is on the editable
+      // wrapper, which readBack never serialises. The theme changes on the
+      // root's class, "Always show emails in light mode" on the writing
+      // area's data-light-paper; the writing area is only there once
+      // ProseMirror has put the quote in the page.
+      const darkSheet = document.createElement("style");
+      darkSheet.textContent = QUOTE_DARK_CSS;
+      const applyDark = () => inner.toggleAttribute(QUOTE_DARK_ATTR, quoteShowsDark(dom));
+      const darkObserver = new MutationObserver(applyDark);
+      darkObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+      applyDark();
+      let darkFrame = requestAnimationFrame(function watchWriting() {
+        const writing = dom.closest("[data-composer-writing]");
+        if (writing) darkObserver.observe(writing, { attributes: true, attributeFilter: ["data-light-paper"] });
+        applyDark();
+        if (!dom.isConnected) darkFrame = requestAnimationFrame(watchWriting);
+      });
 
       // The quote renders in the app document, where the viewer's iframe
       // CSP does not reach: unless the quoted message may load remote
@@ -227,6 +262,7 @@ export const QuotedHtml = TiptapNode.create({
       const stopWatchingPolicy = [usePolicyStore, useAuthStore, useAccountSubjects].map((store) => store.subscribe(applyNoSave));
       shadow.appendChild(inner);
       shadow.appendChild(noSave);
+      shadow.appendChild(darkSheet);
       // Parked pictures are hidden, as the viewer hides blocked ones.
       if (parks) {
         const parkedPictures = document.createElement("style");
@@ -257,7 +293,7 @@ export const QuotedHtml = TiptapNode.create({
           const pos = getPos();
           if (pos == null) return;
           const current = readBack();
-          if (current === node.attrs.html) return;
+          if (current === editor.state.doc.nodeAt(pos)?.attrs.html) return;
           renderedHtml = current;
           editor.view.dispatch(
             editor.view.state.tr
@@ -294,6 +330,8 @@ export const QuotedHtml = TiptapNode.create({
         destroy: () => {
           cancelAnimationFrame(frame);
           inner.removeEventListener("input", syncBack);
+          cancelAnimationFrame(darkFrame);
+          darkObserver.disconnect();
           for (const stop of stopWatchingPolicy) stop();
         },
       };

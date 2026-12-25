@@ -5,6 +5,7 @@ import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { matchesSubResult, settingsSubResults, type SettingsSearchTab } from '@/lib/settings-search';
+import { installBridge } from './helpers/desktop-bridge';
 
 // settings-p3-6 (usability pass 3, 2026-11-04): "Do not disturb" was on Accessibility,
 // "Quiet hours" on Notifications, two names on two pages. Both are on Notifications now,
@@ -12,44 +13,10 @@ import { matchesSubResult, settingsSubResults, type SettingsSearchTab } from '@/
 // Strings are keys here (next-intl mock).
 
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
-vi.mock('@/lib/web-push', () => ({
-  WebPushUnsupportedError: class WebPushUnsupportedError extends Error {},
-  isWebPushSupported: () => false,
-  isWebPushEnabled: vi.fn(async () => false),
-  enableWebPush: vi.fn(),
-  enableWebPushForAccounts: vi.fn(),
-  disableWebPush: vi.fn(),
-  listPushDevices: vi.fn(async () => []),
-  mailAccountsWithoutPush: vi.fn(() => []),
-  revokePushDevice: vi.fn(),
-  serverSupportsEmailPush: vi.fn(() => false),
-}));
+vi.mock('@/lib/web-push', async () => (await import('./helpers/web-push')).noWebPush());
 
 const { NotificationSettings } = await import('../notification-settings');
 const { AccessibilitySettings } = await import('../accessibility-settings');
-
-const osStatus = {
-  settings: {
-    closeToTray: true, startAtLogin: false, startMinimized: false, attentionOnNewMail: true,
-    quietHoursEnabled: true, quietHoursStart: '22:00', quietHoursEnd: '07:00', showShortcut: null,
-  },
-  pausedUntil: null,
-  shortcutActive: false,
-};
-
-function installBridge() {
-  (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
-    version: 1,
-    platform: 'win32',
-    os: {
-      getStatus: vi.fn(async () => osStatus),
-      defaultAppStatus: vi.fn(async () => ({ mailto: false })),
-      onStatusChange: vi.fn(() => () => {}),
-      setSettings: vi.fn(async () => osStatus),
-      openDefaultAppSettings: vi.fn(),
-    },
-  };
-}
 
 async function settle() {
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -80,7 +47,7 @@ describe('Do not disturb on Notifications', () => {
   });
 
   it('has quiet hours right under it in the desktop app', async () => {
-    installBridge();
+    installBridge({ quietHoursEnabled: true });
     render(<NotificationSettings />);
     await settle();
     const section = pauseSection()!;

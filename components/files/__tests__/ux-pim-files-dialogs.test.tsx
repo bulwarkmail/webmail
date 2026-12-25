@@ -5,8 +5,8 @@ import { FileNoPreview } from '../file-no-preview';
 import { EmptyFolder } from '../file-empty-state';
 import { FileBrowser } from '../file-browser';
 import { sharedNodeLink } from '../share-message';
-import { useFileStore, type FileResource } from '@/stores/file-store';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { FileResource } from '@/stores/file-store';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 // The share dialog itself isn't ours: a stand-in that adds and changes a share.
@@ -86,24 +86,10 @@ describe('after sharing with someone new (pim-26)', () => {
       id: 'r1', name: 'report.pdf', serverName: 'report.pdf', isDirectory: false, contentType: 'application/pdf', contentLength: 5,
       lastModified: '', blobId: 'b', parentId: null, shareWith: { 'p-old': { mayRead: true } },
     } as unknown as FileResource;
-    const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-    act(() => {
-      useFileStore.setState({ client, sharedRoots: [], allFolders: [], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-    });
+    const client = showRoot();
     const onShare = vi.fn(async () => {});
     const onShared = vi.fn();
-    const noop = vi.fn(async () => {});
-    render(
-      <FileBrowser
-        currentPath="/" resources={[report]} isLoading={false} error={null} selectedResources={new Set()} uploadProgress={null} clipboard={null}
-        onNavigate={vi.fn()} onSetSelection={vi.fn()} onToggleSelect={vi.fn()} onPreviewFile={vi.fn()} onPreviewImage={vi.fn()} onDownload={noop}
-        onCreateFolder={noop} onUploadFiles={noop} onUploadFolder={noop} onCancelUpload={vi.fn()} onDelete={noop} onBatchDelete={noop}
-        onRename={noop} onBatchDownload={noop} onRefresh={noop} onClearSelection={vi.fn()} onCut={vi.fn()} onCopy={vi.fn()} onPaste={noop}
-        onMoveTo={noop} onCreateFile={noop} onDuplicate={noop} getImageUrl={async () => ''} favorites={[]} recentFiles={[]}
-        onToggleFavorite={vi.fn()} onOpenRecent={vi.fn()} onRenameNode={noop} onDeleteNode={noop} onDownloadNode={noop} onRevealNode={noop}
-        onRemoveRecent={vi.fn()} client={client} ownAccountId="a" sharingEnabled onShare={onShare} onShared={onShared}
-      />,
-    );
+    render(<FileBrowser {...browserProps(client)} resources={[report]} sharingEnabled onShare={onShare} onShared={onShared} />);
     fireEvent.contextMenu(screen.getByTitle('report.pdf'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'files_share' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'change old' })); });

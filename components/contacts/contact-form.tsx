@@ -8,6 +8,7 @@ import { X, Plus, User, Building, Camera } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { DateField, invalidDateField } from "@/components/ui/date-field";
 import { Avatar } from "@/components/ui/avatar";
 import { findContactPhotoEntry, getContactPhotoRef, type ContactPhotoRef } from "@/stores/contact-store";
 import type { ContactSaveOptions } from "@/lib/contact-media";
@@ -20,13 +21,14 @@ import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
 import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywords";
 import { OrganizationInput } from "./organization-input";
 import {
-  PHONE_FEATURES, PHONE_LABEL, anniversaryDateToString, compact, contextOf, contextsToSave, entriesToSave,
-  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, stringToPartialDate,
+  PHONE_FEATURES, PHONE_LABEL, compact, contextOf, contextsToSave, entriesToSave,
+  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, shownTitleKey, stringToPartialDate, titlesToSave, unitsToSave,
   type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
   type PhoneEntry, type PhotoEdit,
 } from "./contact-form-model";
 import { processImageFile } from "./contact-photo-file";
 import { CategoryComboBox } from "./category-combo-box";
+import { anniversaryDateToString } from "@/lib/vcard/dates";
 
 const CONTEXTS = ["work", "private"];
 /** Fields the form adds with a link of their own under the essentials. */
@@ -37,6 +39,13 @@ function storedOption(value: string | undefined, offered: string[], text?: strin
   return <option value={value}>{text ?? value}</option>;
 }
 
+export interface ContactCreatePrefill {
+  email?: string;
+  name?: string;
+  /** "Copy to new contact": the new card starts with this card's fields, its photo left out. */
+  copyOf?: ContactCard;
+}
+
 interface ContactFormProps {
   contact?: ContactCard | null;
   addressBooks?: AddressBook[];
@@ -45,7 +54,7 @@ interface ContactFormProps {
   allOrganizations?: string[];
   defaultAddressBookId?: string;
   /** Prefills the create form (ignored when `contact` is set). */
-  prefill?: { email?: string; name?: string };
+  prefill?: ContactCreatePrefill;
   /** `options.photoKey` names the `media` entry holding a newly picked photo. */
   onSave: (data: Partial<ContactCard>, options?: ContactSaveOptions) => Promise<void>;
   onCancel: () => void;
@@ -87,12 +96,15 @@ function Select({ value, onChange, children, className, id, disabled, "aria-labe
   );
 }
 
-export function ContactForm({ contact, addressBooks, allKeywords, allOrganizations, defaultAddressBookId, prefill, onSave, onCancel, loadCurrentMedia, onDirtyChange }: ContactFormProps) {
+export function ContactForm({ contact: editedContact, addressBooks, allKeywords, allOrganizations, defaultAddressBookId, prefill, onSave, onCancel, loadCurrentMedia, onDirtyChange }: ContactFormProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("contacts.form");
   const tx = useTranslations("ux_pim_contact");
   const locale = useLocale();
-  const isEditing = !!contact;
+  const isEditing = !!editedContact;
+  // The card the fields start from: the one being edited, or the one a new
+  // card copies. Only an edited card's photo and unchanged properties are kept.
+  const contact = editedContact ?? prefill?.copyOf;
   // The header's close goes to its start when the window's own close is at its end.
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(header);
@@ -178,20 +190,9 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     return !hasPersonName && !!Object.values(contact.organizations || {})[0]?.name;
   });
 
-  const [jobTitle, setJobTitle] = useState(() => {
-    if (contact?.titles) {
-      const t = Object.values(contact.titles).find(t => t.kind !== "role");
-      return t?.name || "";
-    }
-    return "";
-  });
-  const [role, setRole] = useState(() => {
-    if (contact?.titles) {
-      const r = Object.values(contact.titles).find(t => t.kind === "role");
-      return r?.name || "";
-    }
-    return "";
-  });
+  const shownTitle = (kind: "title" | "role") => contact?.titles?.[shownTitleKey(contact.titles, kind) ?? ""]?.name || "";
+  const [jobTitle, setJobTitle] = useState(() => shownTitle("title"));
+  const [role, setRole] = useState(() => shownTitle("role"));
 
   const [addresses, setAddresses] = useState<AddressEntry[]>(() => {
     if (contact?.addresses) {
@@ -270,18 +271,18 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     }
     // New contacts land in the account's default book unless told otherwise -
     // preselect it so the form shows where the contact will actually go.
-    if (!contact && defaultBook) return defaultBook.id;
+    if (!editedContact && defaultBook) return defaultBook.id;
     return "";
-  }, [contact, defaultAddressBookId, addressBooks, defaultBook]);
+  }, [contact, editedContact, defaultAddressBookId, addressBooks, defaultBook]);
   const [selectedBookId, setSelectedBookId] = useState(currentBookId);
 
   // The stored photo may be a data: URI (Stalwart 0.16) or a blob (1.0); the
   // form only ever writes the photo the user picks, never the one it shows.
-  const initialPhotoKey = useMemo(() => (contact ? findContactPhotoEntry(contact)?.[0] : undefined), [contact]);
+  const initialPhotoKey = useMemo(() => (editedContact ? findContactPhotoEntry(editedContact)?.[0] : undefined), [editedContact]);
   const [photoEdit, setPhotoEdit] = useState<PhotoEdit>({ kind: "unchanged" });
   const previewPhoto: ContactPhotoRef | null =
     photoEdit.kind === "new" ? { uri: photoEdit.uri }
-      : photoEdit.kind === "unchanged" && contact ? getContactPhotoRef(contact) ?? null
+      : photoEdit.kind === "unchanged" && editedContact ? getContactPhotoRef(editedContact) ?? null
         : null;
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -402,9 +403,14 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSaving || photoUploading) return;
+    const unreadDate = invalidDateField(e.currentTarget);
+    if (unreadDate) {
+      unreadDate.focus();
+      return;
+    }
     setError(null);
 
     // An organization name identifies the card just as well as a personal name.
@@ -472,14 +478,11 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
       ? { components: nameComponents, isOrdered: true, full: fullName || undefined }
       : { full: orgName };
 
-    const titlesMap: Record<string, { name: string; kind?: "title" | "role" }> = {};
-    if (jobTitle.trim()) titlesMap["t0"] = { name: jobTitle.trim(), kind: "title" };
-    if (role.trim()) titlesMap["t1"] = { name: role.trim(), kind: "role" };
-
     const firstOrg = Object.values(contact?.organizations ?? {})[0];
     const orgUnits = firstOrg && department === initialRows.department
       ? firstOrg.units
-      : department.trim() ? [{ name: department.trim() }] : undefined;
+      : unitsToSave(firstOrg?.units, department.trim());
+    const pronouns = firstEntryToSave(contact?.speakToAs?.pronouns, "p0", genderIdentity.trim() ? { pronouns: genderIdentity.trim() } : null);
 
     // An address the user didn't touch goes back as the card had it. An edited
     // one is rebuilt in its country's order ("Hauptstraße" + "1", then
@@ -555,19 +558,16 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
       nicknames: firstEntryToSave(contact?.nicknames, "n0", nickname.trim() ? { name: nickname.trim() } : null),
       emails: Object.keys(emailsMap).length > 0 ? emailsMap : undefined,
       phones: Object.keys(phonesMap).length > 0 ? phonesMap : undefined,
-      titles: Object.keys(titlesMap).length > 0 ? titlesMap : undefined,
-      organizations: firstEntryToSave(contact?.organizations, "o0", orgName ? { name: orgName, units: orgUnits } : null),
+      titles: titlesToSave(contact?.titles, jobTitle.trim(), role.trim()),
+      organizations: firstEntryToSave(contact?.organizations, "o0", orgName || orgUnits?.length ? { name: orgName || undefined, units: orgUnits } : null),
       addresses: Object.keys(addressesMap).length > 0 ? addressesMap : undefined,
       onlineServices: Object.keys(onlineServicesMap).length > 0 ? onlineServicesMap : undefined,
       anniversaries: Object.keys(anniversariesMap).length > 0 ? anniversariesMap : undefined,
       personalInfo: Object.keys(personalInfoMap).length > 0 ? personalInfoMap : undefined,
       keywords: Object.keys(keywordsMap).length > 0 ? keywordsMap : undefined,
       notes: firstEntryToSave(contact?.notes, "n0", note.trim() ? { note: note.trim() } : null),
-      speakToAs: (genderSex.trim() || genderIdentity.trim())
-        ? {
-            grammaticalGender: genderSex.trim() || undefined,
-            pronouns: genderIdentity.trim() ? { p0: { pronouns: genderIdentity.trim() } } : undefined,
-          }
+      speakToAs: (genderSex.trim() || pronouns)
+        ? { ...contact?.speakToAs, grammaticalGender: genderSex.trim() || undefined, pronouns }
         : undefined,
       calendarUri: calendarUri.trim() || undefined,
       schedulingUri: schedulingUri.trim() || undefined,
@@ -577,7 +577,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
 
     // An existing card gets only what changed: every property left out stays
     // on the server exactly as it is.
-    if (contact) {
+    if (editedContact) {
       const before = JSON.parse(initialPropertyFields) as Record<string, unknown>;
       for (const [property, value] of Object.entries(propertyFields)) {
         if (JSON.stringify(value) === JSON.stringify(before[property])) delete data[property as keyof ContactCard];
@@ -595,8 +595,8 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
       // blobIds do not exist or are not accessible").
       let photoKey: string | undefined;
       if (photoEdit.kind === "new" || (photoEdit.kind === "removed" && initialPhotoKey)) {
-        const current = contact && loadCurrentMedia ? await loadCurrentMedia().catch(() => null) : null;
-        const known = contact?.media ?? {};
+        const current = editedContact && loadCurrentMedia ? await loadCurrentMedia().catch(() => null) : null;
+        const known = editedContact?.media ?? {};
         const edited = mediaForPhotoEdit(current ? current.media ?? {} : known, known, initialPhotoKey, photoEdit);
         // Absent, not undefined: contactToWire sends an undefined key as null.
         data.media = edited.media as Record<string, ContactMedia>;
@@ -1054,11 +1054,10 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
               <div className="space-y-2">
                 {anniversaries.map((ann, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <Input
+                    <DateField
                       id={fieldId(`anniversary-${i}`)}
-                      type="date"
                       value={ann.date}
-                      onChange={(e) => { const n = [...anniversaries]; n[i] = { ...n[i], date: e.target.value }; setAnniversaries(n); }}
+                      onChange={(date) => { const n = [...anniversaries]; n[i] = { ...n[i], date }; setAnniversaries(n); }}
                       aria-label={t("anniversary_date")}
                       className="flex-1"
                     />

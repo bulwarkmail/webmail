@@ -3,6 +3,7 @@ import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { textToHtmlLines } from "@/lib/html-escape";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { rewriteCidImagesForEditor } from "@/lib/email-composer-utils";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import type { QuoteHeader } from "@/lib/plugin-types";
@@ -52,13 +53,16 @@ export function buildInitialBody({
   const { identity, separator } = signature;
   if (plainTextMode) {
     const prefix = draftText || "";
+    // Nothing for a signature without text (only a picture), not even its separator.
+    const signatureText = getPlainTextSignature(identity);
+    const plainSignature = signatureText
+      ? `${wantsSignatureSeparator(separator, identity) ? '\n\n-- \n' : '\n\n'}${signatureText}`
+      : '';
     // Compose mode: ignore any leftover replyTo (e.g. a selected mail in the
     // viewer) and embed the signature directly into the body so it's
     // editable. Fixes #329 (A,B).
     if (mode === 'compose') {
-      if (!signature.inNewMail) return prefix;
-      const sep = wantsSignatureSeparator(separator, identity) ? '\n\n-- \n' : '\n\n';
-      return `${prefix}${sep}${getPlainTextSignature(identity)}`;
+      return signature.inNewMail ? `${prefix}${plainSignature}` : prefix;
     }
     if (!replyTo || !quoteHeader) return prefix;
 
@@ -68,16 +72,15 @@ export function buildInitialBody({
     // When "above quote" is configured, splice signature between the user's
     // drafting area and the quoted content so it reads naturally as a
     // closing for the reply body. Send-time append is skipped then.
-    const plainSep = wantsSignatureSeparator(separator, identity) ? '\n\n-- \n' : '\n\n';
-    const signatureBlock = signature.aboveQuote
-      ? `${plainSep}${getPlainTextSignature(identity)}`
-      : '';
+    const signatureBlock = signature.aboveQuote ? plainSignature : '';
 
     const quoted = mode === 'forward' ? originalText : quotedText;
     return `${prefix}${signatureBlock}\n\n${quoteHeader.text}\n${quoted}`;
   }
 
-  const prefix = draftText ? `<p>${textToHtmlLines(draftText)}</p>` : "";
+  // A plugin's reply text (compose.reply) keeps its shape: a blank line starts
+  // a new paragraph, a single one a line break (#2228).
+  const prefix = draftText ? plainTextToComposerBody(draftText) : "";
   // Compose mode: ignore any leftover replyTo and embed the signature
   // directly into the body so the user can edit/delete it. The leading
   // empty paragraph gives the cursor a place to land above the signature.

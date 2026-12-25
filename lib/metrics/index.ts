@@ -21,17 +21,26 @@ export type UpstreamTarget = typeof UPSTREAM_TARGETS[number];
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 const DURATION_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 
+/** The token file is asked for with every request; a changed one counts within this time. */
+const TOKEN_FILE_TTL_MS = 30_000;
+let tokenFile: { path: string; readAt: number; token: string | null } | null = null;
+
 /** The bearer token /api/metrics wants, or null when the endpoint is off. */
 export function metricsToken(): string | null {
   const direct = process.env.METRICS_TOKEN?.trim();
   if (direct) return direct;
-  const file = process.env.METRICS_TOKEN_FILE?.trim();
-  if (!file) return null;
+  const path = process.env.METRICS_TOKEN_FILE?.trim();
+  if (!path) return null;
+  const now = performance.now();
+  if (tokenFile && tokenFile.path === path && now - tokenFile.readAt < TOKEN_FILE_TTL_MS) return tokenFile.token;
+  let token: string | null = null;
   try {
-    return readFileSync(file, 'utf8').trim() || null;
+    token = readFileSync(path, 'utf8').trim() || null;
   } catch {
-    return null;
+    // Missing or unreadable: the endpoint is off until the file is there.
   }
+  tokenFile = { path, readAt: now, token };
+  return token;
 }
 
 export function metricsEnabled(): boolean {

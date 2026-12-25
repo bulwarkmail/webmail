@@ -6,17 +6,17 @@ import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response'
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { parseRetentionRules, previewRetention, validSample, type RetentionSample } from '@/lib/admin/retention-preview';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
+import { noStore } from '@/lib/api/no-store';
 
 const file = 'retention-preview.json';
-const headers = { 'Cache-Control': 'no-store' };
-const failure = (error: string, status = 400) => NextResponse.json({ error }, { status, headers });
+const failure = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 async function handle(request: Request, method: 'read' | 'save' | 'preview') {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
     if (process.env.ADMIN_RETENTION_PREVIEW !== 'true') {
-      return method === 'read' ? NextResponse.json({ enabled: false }, { headers }) : failure('Retention preview disabled', 404);
+      return method === 'read' ? NextResponse.json({ enabled: false }) : failure('Retention preview disabled', 404);
     }
     const docs = adminConfigDocs();
     if (method === 'read') {
@@ -24,7 +24,7 @@ async function handle(request: Request, method: 'read' | 'save' | 'preview') {
       const rules = current ? parseRetentionRules(JSON.parse(current.data.toString())) : [];
       if (!rules) return failure('Invalid saved retention draft', 500);
       return NextResponse.json({ enabled: true, enforcement: false, readOnly: isConfigReadOnly(),
-        version: current?.version ?? null, rules }, { headers });
+        version: current?.version ?? null, rules });
     }
     const input = await readJsonBody(request);
     const rules = parseRetentionRules(input?.rules);
@@ -38,7 +38,7 @@ async function handle(request: Request, method: 'read' | 'save' | 'preview') {
       const written = await docs.put(file, JSON.stringify(rules), { ifVersion: input.version });
       if (!written.ok) return failure('Draft changed. Reload before saving.', 409);
       await auditLog('retention.draft', { count: rules.length }, getClientIP(request));
-      return NextResponse.json({ version: written.version, rules, enforcement: false }, { headers });
+      return NextResponse.json({ version: written.version, rules, enforcement: false });
     }
     if (!rules.length || !Array.isArray(input.samples) || !input.samples.length || input.samples.length > 500 ||
         !input.samples.every(validSample)) return failure('Supply rules and between 1 and 500 metadata samples.');
@@ -46,12 +46,12 @@ async function handle(request: Request, method: 'read' | 'save' | 'preview') {
     const counts: Record<string, number> = {};
     for (const { outcome } of results) counts[outcome] = (counts[outcome] ?? 0) + 1;
     await auditLog('retention.preview', { count: results.length, counts }, getClientIP(request), undefined, { requirePersistence: true });
-    return NextResponse.json({ enforcement: false, counts, results }, { headers });
+    return NextResponse.json({ enforcement: false, counts, results });
   } catch (error) {
     return configWriteErrorResponse(error) ?? failure('Retention preview unavailable', 500);
   }
 }
 
-export const GET = (request: Request) => handle(request, 'read');
-export const PUT = (request: Request) => handle(request, 'save');
-export const POST = (request: Request) => handle(request, 'preview');
+export const GET = noStore((request: Request) => handle(request, 'read'));
+export const PUT = noStore((request: Request) => handle(request, 'save'));
+export const POST = noStore((request: Request) => handle(request, 'preview'));

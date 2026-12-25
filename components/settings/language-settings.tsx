@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import type { DateFormat, DateLocale, TimeFormat, FirstDayOfWeek } from '@/stores/settings-state';
 import { formatDate } from '@/lib/date-format';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
@@ -20,6 +21,7 @@ export function LanguageSettings() {
   const desktop = useIsDesktopApp();
 
   const { dateFormat, dateLocale, timeFormat, firstDayOfWeek, timeZone, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
 
   // Subscribe to locale changes so the preview re-renders on language switch
   // (formatDate reads it via getState() and would otherwise stay stale).
@@ -91,7 +93,8 @@ export function LanguageSettings() {
         <LanguageSwitcher />
       </SettingItem>
 
-      <SettingItem label={t('date_format.label')} description={t('date_format.description')}>
+      {!isSettingHidden('dateFormat') && (
+      <SettingItem label={t('date_format.label')} description={t('date_format.description')} locked={isSettingLocked('dateFormat')}>
         <div className="flex flex-col items-end gap-2">
           <Select
             value={dateFormat}
@@ -118,8 +121,10 @@ export function LanguageSettings() {
           </div>
         </div>
       </SettingItem>
+      )}
 
-      <SettingItem advanced label={t('date_locale.label')} description={t('date_locale.description')}>
+      {!isSettingHidden('dateLocale') && (
+      <SettingItem advanced label={t('date_locale.label')} description={t('date_locale.description')} locked={isSettingLocked('dateLocale')}>
         <Select
           value={dateLocale}
           onChange={(value) => updateSetting('dateLocale', value as DateLocale)}
@@ -131,8 +136,10 @@ export function LanguageSettings() {
           ]}
         />
       </SettingItem>
+      )}
 
-      <SettingItem label={t('time_format.label')} description={t('time_format.description')}>
+      {!isSettingHidden('timeFormat') && (
+      <SettingItem label={t('time_format.label')} description={t('time_format.description')} locked={isSettingLocked('timeFormat')}>
         <RadioGroup
           value={timeFormat}
           onChange={(value) => updateSetting('timeFormat', value as TimeFormat)}
@@ -142,10 +149,13 @@ export function LanguageSettings() {
           ]}
         />
       </SettingItem>
+      )}
 
+      {!isSettingHidden('timeZone') && (
       <SettingItem
         label={t('time_zone.label')}
         description={desktop ? tGeneral('time_zone_desktop_description') : t('time_zone.description')}
+        locked={isSettingLocked('timeZone')}
       >
         <div className="flex flex-col items-end gap-2">
           <TimeZonePicker value={timeZone} onChange={(value) => updateSetting('timeZone', value)} />
@@ -157,8 +167,10 @@ export function LanguageSettings() {
           )}
         </div>
       </SettingItem>
+      )}
 
-      <SettingItem label={t('first_day.label')} description={t('first_day.description')}>
+      {!isSettingHidden('firstDayOfWeek') && (
+      <SettingItem label={t('first_day.label')} description={t('first_day.description')} locked={isSettingLocked('firstDayOfWeek')}>
         <Select
           value={firstDayOfWeek.toString()}
           onChange={(value) => updateSetting('firstDayOfWeek', parseInt(value) as FirstDayOfWeek)}
@@ -169,6 +181,7 @@ export function LanguageSettings() {
           ]}
         />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }

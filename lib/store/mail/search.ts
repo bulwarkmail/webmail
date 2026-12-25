@@ -30,8 +30,10 @@
 
 import { MethodError, type MethodHandler } from '../area';
 import type { SqlValue, StorageAdapter } from '../storage';
+import { escapeRegExp } from '../../escape-regexp';
 import { bodyText, INDEX_BODY_CHARS } from './records';
 import { escapeHtml } from '../../html-escape';
+import { utf8Bytes } from '../../utf8-bytes';
 
 export const TEXT_FIELDS = ['text', 'subject', 'from', 'to', 'cc', 'bcc', 'body'] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
@@ -113,6 +115,30 @@ function spellings(needle: string): { written: string | null; plain: string | nu
   return { written: written === lower ? null : written, plain: plain === lower ? null : plain };
 }
 
+// SQLite's diacritic removal leaves Cyrillic ё intact. Try the common
+// spellings against existing indexes, without changing the displayed text.
+// Bound the work even for long phrases: first omit all dots, then try
+// each single ё, then combinations if there is room.
+function russianSpellings(needle: string): Set<string> {
+  const variants = new Set<string>();
+  const plain = needle.toLowerCase().replace(/ё/g, 'е');
+  variants.add(plain);
+  const limit = 8;
+  for (const match of plain.matchAll(/е/g)) {
+    if (variants.size >= limit) break;
+    variants.add(plain.slice(0, match.index) + 'ё' + plain.slice(match.index + 1));
+  }
+  for (const variant of variants) {
+    if (variants.size >= limit) break;
+    for (const match of variant.matchAll(/е/g)) {
+      variants.add(variant.slice(0, match.index) + 'ё' + variant.slice(match.index + 1));
+      if (variants.size >= limit) break;
+    }
+  }
+  variants.delete(needle.toLowerCase());
+  return variants;
+}
+
 function probesFor(term: Term): Probe[] {
   const probes: Probe[] = [];
   const addWord = (text: string) => {
@@ -123,13 +149,17 @@ function probesFor(term: Term): Probe[] {
     if (term.kind === 'word' && chars(text) >= MIN_TRIGRAM_CHARS) probes.push({ index: 'tri', text, prefix: false });
   };
   addAll(term.needle);
+  if (/[её]/iu.test(term.needle) && !term.needle.includes('@')) {
+    for (const spelling of russianSpellings(term.needle)) addAll(spelling);
+  }
   const { written, plain } = spellings(term.needle);
   if (written) addAll(written);
   if (plain) addWord(plain);
   return probes;
 }
 
-function quote(term: string): string {
+/** An FTS5 string: everything in it is text. */
+export function quote(term: string): string {
   return `"${term.replace(/"/g, '""')}"`;
 }
 
@@ -293,10 +323,6 @@ function foldWithMap(text: string): { folded: string; map: number[] } {
   return { folded, map };
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
-}
-
 /** What a probe finds, as a pattern over folded text, so a mark lands where the index matched. */
 function probePattern(probe: Probe): string | null {
   const text = fold(probe.text);
@@ -340,15 +366,6 @@ function snippetTerms(filter: Filter | null | undefined): { subject: Term[]; bod
   };
   if (filter) walk(filter);
   return { subject, body };
-}
-
-function utf8Bytes(text: string): number {
-  let bytes = 0;
-  for (const ch of text) {
-    const code = ch.codePointAt(0) as number;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
 }
 
 /** The whole text, escaped, with its matches marked; null when nothing matches. */

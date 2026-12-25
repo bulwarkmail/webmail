@@ -1,9 +1,10 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { logger } from '@/lib/logger';
 import { ensureStateDir, getStatePath } from '@/lib/admin/paths';
 import { getStore, isSharedMode } from '@/lib/shared-store';
+import { sameText } from '@/lib/security/same-text';
 
 const TOKEN_FILE = '.setup-token';
 const TOKEN_BYTES = 32;
@@ -113,8 +114,18 @@ export async function ensureSetupToken(ttlSeconds: number = DEFAULT_TTL_SECONDS)
     ttlSeconds,
   };
   const path = getStatePath(TOKEN_FILE);
+  const text = JSON.stringify(payload, null, 2);
   // Owner-only: whoever reads it can finish the setup wizard.
-  await writeFile(path, JSON.stringify(payload, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  try {
+    // 'wx': another container on the same volume that made one a moment ago keeps its token.
+    await writeFile(path, text, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    const other = await readToken();
+    if (other) return other.token;
+    // Unreadable: replace it, as before.
+    await writeFile(path, text, { encoding: 'utf-8', mode: 0o600 });
+  }
   return token;
 }
 
@@ -125,12 +136,7 @@ export async function ensureSetupToken(ttlSeconds: number = DEFAULT_TTL_SECONDS)
 export async function verifySetupToken(submitted: string): Promise<boolean> {
   if (!submitted || typeof submitted !== 'string') return false;
   const stored = await readToken();
-  if (!stored) return false;
-
-  const a = Buffer.from(submitted);
-  const b = Buffer.from(stored.token);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  return stored !== null && sameText(submitted, stored.token);
 }
 
 /**

@@ -20,9 +20,10 @@ import { DEVICE_ACCOUNT_ATTR, noMediaSavingProps, restrictMediaControls } from "
 import { deviceSubjectOf } from "@/lib/device-policy";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
-import { stripBidiControls } from "@/lib/bidi";
+import { shownFileName } from "@/lib/attachment-name";
+import { inlinePieces } from "@/lib/markdown-inline";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
-import { attachmentFrameDocument, type AttachmentFramePolicy } from "@/lib/attachment-frame-document";
+import { attachmentFrameDocument } from "@/lib/attachment-frame-document";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
@@ -33,7 +34,8 @@ import { printMessageInWindow } from "@/components/email/message-print-window";
 import { printLabels } from "@/components/email/conversation-print";
 
 /**
- * An HTML attachment as a document for a fully locked frame (sandbox="",
+ * The sanitised body of an HTML attachment: what the preview shows and Print
+ * prints. The preview is a document for a fully locked frame (sandbox="",
  * srcdoc): the sender's markup sanitised like a mail body, remote content
  * blocked under the same setting, and a CSP as the network backstop. It used
  * to be shown from a text/html blob: URL, which is a document of the webmail
@@ -42,11 +44,6 @@ import { printLabels } from "@/components/email/conversation-print";
  * (the mechanism of GHSA-xvjh-v9c6-qcvc), while nothing sanitised it or
  * stopped its remote images and meta refreshes.
  */
-export function htmlAttachmentDocument(html: string, blockRemote: boolean, linksOff?: LinksOffText, policy: AttachmentFramePolicy = { noPrint: false, noDownloads: false }): string {
-  return attachmentFrameDocument(htmlAttachmentBody(html, blockRemote, linksOff), blockRemote, policy);
-}
-
-/** The sanitised body of htmlAttachmentDocument: what the preview shows and Print prints. */
 function htmlAttachmentBody(html: string, blockRemote: boolean, linksOff?: LinksOffText): string {
   const clean = sanitizeEmailBodyForIframe(html, blockRemote).html;
   // An attachment of a message reported as phishing: its links are off too.
@@ -103,9 +100,12 @@ interface FilePreviewModalProps {
    * ("Opened by the plugin X", for a file a plugin opened or printed).
    */
   source?: string;
-  /** Over plugin dialogs, for a file a plugin opened (PreviewShell's `layer`). */
+  /** Over plugin dialogs, for a file a plugin opened, or in a pane of its own (PreviewShell's `layer`). */
   layer?: PreviewLayer;
+  nested?: boolean;
 }
+
+const noClose = () => {};
 
 function SimpleMarkdown({ content, containerRef }: { content: string; containerRef?: React.Ref<HTMLDivElement> }) {
   const lines = content.split("\n");
@@ -154,52 +154,20 @@ function SimpleMarkdown({ content, containerRef }: { content: string; containerR
 
 function processInline(text: string): React.ReactNode {
   // Process bold, italic, code inline
-  const parts: React.ReactNode[] = [];
-  let remaining = text;
-  let key = 0;
-
-  while (remaining.length > 0) {
-    // Bold
-    const boldMatch = remaining.match(/\*\*(.+?)\*\*/);
-    // Inline code
-    const codeMatch = remaining.match(/`([^`]+)`/);
-    // Italic
-    const italicMatch = remaining.match(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/);
-
-    const matches = [
-      boldMatch && { type: "bold", match: boldMatch },
-      codeMatch && { type: "code", match: codeMatch },
-      italicMatch && { type: "italic", match: italicMatch },
-    ].filter(Boolean).sort((a, b) => (a!.match.index ?? 0) - (b!.match.index ?? 0));
-
-    if (matches.length === 0) {
-      parts.push(remaining);
-      break;
+  const parts = inlinePieces(text).map((piece, key) => {
+    switch (piece.kind) {
+      case "bold": return <strong key={key}>{piece.text}</strong>;
+      case "code": return <code key={key} className="bg-muted px-1 py-0.5 rounded text-sm font-mono">{piece.text}</code>;
+      case "italic": return <em key={key}>{piece.text}</em>;
+      default: return piece.text;
     }
-
-    const first = matches[0]!;
-    const idx = first.match.index ?? 0;
-
-    if (idx > 0) {
-      parts.push(remaining.slice(0, idx));
-    }
-
-    if (first.type === "bold") {
-      parts.push(<strong key={key++}>{first.match[1]}</strong>);
-    } else if (first.type === "code") {
-      parts.push(<code key={key++} className="bg-muted px-1 py-0.5 rounded text-sm font-mono">{first.match[1]}</code>);
-    } else {
-      parts.push(<em key={key++}>{first.match[1]}</em>);
-    }
-
-    remaining = remaining.slice(idx + first.match[0].length);
-  }
-
+  });
   return parts.length === 1 ? parts[0] : <>{parts}</>;
 }
 
-export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer }: FilePreviewModalProps) {
+export function FilePreviewModal({ name, onClose, onDownload, getFileContent, file, neighbours, linksOff, policyAccount, extraAction, autoPrint, source, layer, nested }: FilePreviewModalProps) {
   const t = useTranslations("files");
+  const tUx = useTranslations("ux_pim_files");
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
   const timeFormat = useSettingsStore((state) => state.timeFormat);
@@ -271,10 +239,12 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   }, []);
 
   // Back closes the preview instead of leaving Files.
-  useCloseOnBack({ onBack: onClose });
-  const closeFromBackdrop = useBackdropClose(onClose);
+  useCloseOnBack({ onBack: onClose, active: layer !== "pane" || nested === true });
+  const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
 
   const fileType = resolvedFileType;
+  // The browser's own tab for it has no watermark, and prints.
+  const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark;
   // The browser's own PDF viewer has Download and Print buttons of its own.
   const pdfViaPdfJs = devices.noDownloads || devices.noPrint;
   // Print in the header too, the same in every browser and in the desktop
@@ -322,7 +292,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
           if (!cancelled) setContent(text);
         } else if (previewType === "html") {
           // Sanitised text in a srcdoc frame, like the .eml preview; never a
-          // blob: URL of the sender's bytes (see htmlAttachmentDocument).
+          // blob: URL of the sender's bytes (see htmlAttachmentBody).
           const text = await blob.text();
           if (!cancelled) setHtmlBody(htmlAttachmentBody(text, blockRemote, linksOffText));
         } else if (previewType === "eml") {
@@ -381,7 +351,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const openEmlAttachment = (att: EmlAttachment) => {
     if (!att.content) return;
     setNestedPreview({
-      name: att.filename ? stripBidiControls(att.filename) : "attachment",
+      name: att.filename ? shownFileName(att.filename) : "attachment",
       // content is a real ArrayBuffer/Uint8Array at runtime; cast for the
       // strict BlobPart lib type, as EmlPreview's download does.
       blob: new Blob([att.content as BlobPart], { type: att.mimeType || "application/octet-stream" }),
@@ -418,6 +388,8 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         getFileContent={nestedContent}
         linksOff={linksOff}
         policyAccount={policyAccount}
+        layer={layer}
+        nested
       />
     );
   }
@@ -465,6 +437,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
       neighbours={neighbours}
       source={source}
       layer={layer}
+      nested={nested}
       // An installed app hands the new window to the system browser, which
       // cannot load our blob: URL (#865): no dead button there.
       actions={(
@@ -484,7 +457,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
               <Printer />
             </IconButton>
           )}
-          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && !downloadsOff && canOpenUrlInNewWindow(objectUrl) && (
+          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && newTabAllowed && canOpenUrlInNewWindow(objectUrl) && (
             <IconButton label={t("open_in_new_tab")} onClick={() => { if (isInlineSafeBlob(newTabBlob)) window.open(objectUrl, "_blank", "noopener,noreferrer"); }}>
               <ExternalLink />
             </IconButton>
@@ -511,6 +484,13 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
           >
             {content}
           </pre>
+        )}
+
+        {!loading && !error && fileType === "unsupported" && (
+          <div className="bg-background rounded-lg p-8 max-w-sm w-full text-center" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm font-medium break-all" dir="auto">{name}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{tUx("no_preview")}</p>
+          </div>
         )}
 
         {!loading && !error && fileType === "markdown" && content !== null && (
@@ -563,7 +543,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
             className="w-full max-w-3xl h-full overflow-auto rounded-lg bg-neutral-200 dark:bg-neutral-800 p-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={!downloadsOff} />
+            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={newTabAllowed} />
           </div>
         )}
 

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next-intl', () => {
   const t = Object.assign((key: string) => key, { raw: (key: string) => key });
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/hooks/use-config', () => ({
@@ -68,6 +68,18 @@ describe('AccountSecuritySettings sign-in section', () => {
     expect(screen.getByRole('heading', { name: 'totp.label' })).toBeInTheDocument();
   });
 
+  it('drops the two-step setup when the switch goes off before the code was confirmed', () => {
+    signIn('basic', false);
+    render(<AccountSecuritySettings />);
+    const twoStep = screen.getByRole('switch', { name: 'totp.label' });
+    fireEvent.click(twoStep);
+    expect(screen.getByText('totp.setup_instructions')).toBeInTheDocument();
+    fireEvent.click(twoStep);
+    expect(twoStep).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('totp.setup_instructions')).toBeNull();
+    expect(screen.queryByText('totp.disable_confirm_prompt')).toBeNull();
+  });
+
   it.each([
     ['an identity-provider sign-in', 'oauth', true],
     ['a session from before providerSession was recorded', 'oauth', undefined],
@@ -103,6 +115,19 @@ describe('AccountSecuritySettings password change', () => {
     await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false }));
     expect(change).toHaveBeenCalledWith('old-password', 'new-password-1', undefined);
     expect(mocks.toastSuccess).toHaveBeenCalledWith('password.success', 'password.sign_in_again');
+  });
+
+  it('signs nobody out when another account was opened before the answer came', async () => {
+    signIn('oauth', false);
+    const logout = vi.fn(async () => {});
+    useAccountSecurityStore.setState({
+      changePassword: async () => { useAuthStore.setState({ activeAccountId: 'other@example.com@mail.example.com' }); },
+    });
+    useAuthStore.setState({ logout });
+    const { container } = render(<AccountSecuritySettings />);
+    changePassword(container);
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('password.success'));
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('keeps a password session signed in', async () => {

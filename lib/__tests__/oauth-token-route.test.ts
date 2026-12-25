@@ -7,6 +7,7 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));
@@ -28,11 +29,17 @@ const getRequiredConfig = vi.fn();
 getRequiredConfig.mockImplementation(() => ({ clientId: 'webmail', serverUrl: 'https://mail.example.com' }));
 const exchangeCodeForTokens = vi.fn();
 const defaultClientOptions = vi.fn(async (_serverId?: unknown) => ({ fallbackClientId: 'bulwark-webmail' }));
+// Every host in this test counts as a public address.
+vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/security/url-guard')>()),
+  fetchPublicUrl: (url: string, init: RequestInit) => fetch(url, init),
+}));
+
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),
   buildOAuthParams: (...args: unknown[]) => buildOAuthParams(...args),
   getMetadata: (...args: unknown[]) => getMetadata(...args),
-  getRequiredConfig: (...args: unknown[]) => getRequiredConfig(...args),
+  getRequiredConfig: (...args: unknown[]) => ({ discoveryUrl: 'https://auth.example.com', ...getRequiredConfig(...args) }),
   getTokenEndpoint: (...args: unknown[]) => getTokenEndpoint(...args),
   defaultClientOptions: (serverId: unknown) => defaultClientOptions(serverId),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
@@ -79,11 +86,12 @@ beforeEach(async () => {
   (await import('@/lib/oauth/slot-renewal')).resetRedemptionsForTests();
 });
 
+let requestHost: string | null = null;
 function mockRequest(params: Record<string, string> = {}, method = 'PUT', body?: unknown): unknown {
   return {
     method,
     // The app sends its bodies as JSON.
-    headers: { get: (name: string) => (body !== undefined && name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+    headers: { get: (name: string) => (body !== undefined && name.toLowerCase() === 'content-type' ? 'application/json' : name.toLowerCase() === 'host' ? requestHost : null) },
     nextUrl: { searchParams: { get: (k: string) => params[k] ?? null }, basePath: '' },
     json: async () => body,
   };
@@ -129,6 +137,16 @@ describe('oauth token route - access token cache (#552)', () => {
     // The whole point: no refresh is spent, so an nbf-gated IdP never sees an
     // early redemption attempt.
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('names the mail server of the token, cached or renewed', async () => {
+    getRequiredConfig.mockImplementation(() => ({ clientId: 'webmail', serverUrl: 'https://mail.example.com' }));
+    cookieStore.set('jmap_rt', 'refresh-token');
+    seedCachedToken('cached-access', 1800);
+    expect((await callPut()).body).toMatchObject({ access_token: 'cached-access', server_url: 'https://mail.example.com' });
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ access_token: 'fresh', expires_in: 3600 }), text: async () => '{"access_token":"fresh","expires_in":3600}' });
+    expect((await callPut({ force: 'true' })).body).toMatchObject({ access_token: 'fresh', server_url: 'https://mail.example.com' });
   });
 
   it('reports remaining lifetime, not the original lifetime', async () => {
@@ -456,6 +474,20 @@ describe('oauth token route - sign-in keeps the id token (#905)', () => {
     expect(cookieStore.get('jmap_idt')?.value).toBe('i'.repeat(1300));
   });
 
+  it('counts the remembered session it sets aside toward that limit', async () => {
+    exchangeCodeForTokens.mockResolvedValue({
+      access_token: 'a'.repeat(1500), expires_in: 300, refresh_token: 'r'.repeat(650), id_token: 'i'.repeat(500),
+    });
+    const session = 's'.repeat(1200);
+    cookieStore.set('jmap_session', session);
+
+    await callRoute('POST', {}, { code: 'c', code_verifier: 'v', redirect_uri: 'https://mail.example.com/en/auth/callback' });
+
+    expect([...cookieStore.store.values()]).toContain(session);
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+    expect(cookieStore.get('jmap_idt')?.value).toBe('i'.repeat(500));
+  });
+
   it('sends no deletions for cookies a fresh sign-in never had', async () => {
     // Each deletion is a Set-Cookie header of its own, eating into the same
     // header buffer.
@@ -582,6 +614,18 @@ describe('oauth token route - sign-out (#905)', () => {
     expect(url.searchParams.has('post_logout_redirect_uri')).toBe(false);
   });
 
+  it('clears a slot its account left for another without ending the grant at the provider', async () => {
+    cookieStore.set('jmap_rt', 'rt');
+    cookieStore.set('jmap_at', 'at');
+
+    const { status } = await callRoute('DELETE', { slot: '0', revoke: 'false' });
+
+    expect(status).toBe(200);
+    expect(cookieStore.get('jmap_rt')).toBeUndefined();
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('revokes and clears the slot before answering', async () => {
     seedSlot(0);
 
@@ -620,6 +664,21 @@ describe('oauth token route - sign-out (#905)', () => {
     const { body } = await callRoute('DELETE', { slot: '0', end_session: 'true' });
 
     expect(endSessionParams(body.end_session_url).get('tenant')).toBe('mail');
+  });
+
+  // #2273: with one page configured for every host, signing out on another
+  // organisation's host led to the first one's sign-in page.
+  it.each([['mail.example.com', true], ['mail.org2.example', false]])('on a host bound to a server (%s) returns only to a page on that host', async (host, sent) => {
+    seedSlot(0);
+    configValues.oauthPostLogoutRedirectUri = 'https://mail.example.com/en/login';
+    configValues.jmapServers = [{ id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example' }];
+    configValues.domainBranding = [{ host, loginServerId: 'org2' }];
+    requestHost = host;
+
+    const { body } = await callRoute('DELETE', { slot: '0', end_session: 'true' });
+    requestHost = null;
+
+    expect(endSessionParams(body.end_session_url).has('post_logout_redirect_uri')).toBe(sent);
   });
 
   it('sends the configured post-logout redirect verbatim', async () => {

@@ -6,6 +6,7 @@ import { useAuthStore } from '../auth-store';
 import { pickEndSessionSlot } from '../auth/slot-credentials';
 import { redirectToLogin, saveRedirectAfterLogin } from '../auth/login-redirect';
 import { useAccountStore, type AccountEntry } from '../account-store';
+import { usePolicyStore } from '../policy-store';
 import { consumeSignedOut } from '@/lib/auto-sso-guards';
 
 // Sign-out ordering and RP-initiated logout (#905).
@@ -62,6 +63,8 @@ function account(overrides: Partial<AccountEntry> = {}): AccountEntry {
 function signIn(accounts: AccountEntry[], activeId = accounts[0]?.id ?? null) {
   useAccountStore.setState({ accounts, activeAccountId: activeId, defaultAccountId: accounts[0]?.id ?? null });
   const active = accounts.find((a) => a.id === activeId);
+  // The organisation's policy is in: a signed-in page without one keeps asking for it.
+  usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({
     isAuthenticated: true,
     authMode: active?.authMode ?? 'oauth',
@@ -183,7 +186,7 @@ describe('single-account sign-out and the identity provider', () => {
   it('leaves the provider alone when the session expired on its own', async () => {
     signIn([account()]);
     const { calls } = mockFetch({
-      'PUT /api/auth/token?slot=0&force=true': () => ({ ok: false, status: 401, json: async () => ({}) }),
+      'PUT /api/auth/token?slot=0&force=true': () => Response.json({}, { status: 401 }),
       'DELETE /api/auth/session?slot=0': () => ok(),
       'DELETE /api/auth/token?slot=0': () => ok(),
     });
@@ -445,18 +448,19 @@ describe('signing out of several accounts', () => {
   });
 
   it('reports max reason when token renewal is refused for session max age, and omits user reason on generic expiry', async () => {
-    const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
-    signIn([account()]);
-    mockFetch({
+    const refuseRenewal = (body: object) => mockFetch({
       'PUT /api/auth/token?slot=0&force=true': () => ({
         ok: false,
         status: 401,
         clone() { return this; },
-        json: async () => ({ error: 'session_expired', maxHours: 8 }),
+        json: async () => body,
       }),
       'DELETE /api/auth/session?slot=0': () => ok(),
       'DELETE /api/auth/token?slot=0': () => ok(),
     });
+    const notifySpy = vi.spyOn(iframeBridge, 'notifyParent').mockImplementation(() => {});
+    signIn([account()]);
+    refuseRenewal({ error: 'session_expired', maxHours: 8 });
 
     await useAuthStore.getState().refreshAccessToken();
     await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());
@@ -469,16 +473,7 @@ describe('signing out of several accounts', () => {
     resetComposeFlushRegistry();
     registerComposeFlush(async () => { throw new Error('draft save failed'); });
     signIn([account()]);
-    mockFetch({
-      'PUT /api/auth/token?slot=0&force=true': () => ({
-        ok: false,
-        status: 401,
-        clone() { return this; },
-        json: async () => ({ error: 'session_expired', maxHours: 8 }),
-      }),
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0': () => ok(),
-    });
+    refuseRenewal({ error: 'session_expired', maxHours: 8 });
 
     await useAuthStore.getState().refreshAccessToken();
     await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());
@@ -490,16 +485,7 @@ describe('signing out of several accounts', () => {
     notifySpy.mockClear();
     replaceSpy.mockClear();
     signIn([account()]);
-    mockFetch({
-      'PUT /api/auth/token?slot=0&force=true': () => ({
-        ok: false,
-        status: 401,
-        clone() { return this; },
-        json: async () => ({ error: 'invalid_grant' }),
-      }),
-      'DELETE /api/auth/session?slot=0': () => ok(),
-      'DELETE /api/auth/token?slot=0': () => ok(),
-    });
+    refuseRenewal({ error: 'invalid_grant' });
 
     await useAuthStore.getState().refreshAccessToken();
     await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalled());

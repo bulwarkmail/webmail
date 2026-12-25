@@ -4,6 +4,7 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
+import { displayText } from "@/lib/bidi";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
@@ -33,11 +34,16 @@ import { useThemeStore } from "@/stores/theme-store";
 import { useShallow } from "zustand/react/shallow";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
+import { shownSender } from "@/lib/sender-name";
+import { BreakableAddress } from "@/components/ui/breakable-address";
+import { SenderCheckNotice } from "./sender-check-notice";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
 
 import { cn } from "@/lib/cn";
+import { domainToTrust } from "@/lib/trust-domain";
+import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { IconButton } from "@/components/ui/icon-button";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -60,6 +66,8 @@ import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversationMessageId, printConversationMessage, printLabels, useConversationPrintSource } from "./conversation-print";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import { EmailSourceView } from "./email-source-view";
+import { SourceViewContext, useSourceView, useSourceViewState } from "@/hooks/use-source-view";
 import { MessagePrint } from "./message-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 
@@ -123,6 +131,7 @@ import { DEVICE_ACCOUNT_ATTR } from "@/lib/device-frame";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { TeamAssigneeLine } from "@/components/team-mailboxes/team-actions";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 export type ConversationAttachmentHandler = (
   blobId: string, name: string, type: string | undefined, source: EmailBlobContext,
@@ -200,25 +209,32 @@ export function ThreadConversationView({
   // Auto-expand the newest email (your own reply too) AND all unread emails
   // when the thread opens. With "Show the whole conversation" off only the
   // newest opens; the others stay rows to open one at a time.
+  // A message that joins later opens by the same rule; the others stay as the
+  // user left them when one is deleted or marked.
   const opensUnread = useSettingsStore((state) => state.showConversationInReader);
+  const openedRef = useRef<{ key: string; known: Set<string>; newestId: string | null } | null>(null);
   useEffect(() => {
     if (ordered.length > 0) {
       const idsToExpand = new Set<string>();
+      const key = `${thread.threadKey}|${opensUnread}`;
+      const before = openedRef.current?.key === key ? openedRef.current : null;
+      openedRef.current = { key, known: new Set([...(before?.known ?? []), ...ordered.map((email) => email.id)]), newestId };
 
-      if (newestId) idsToExpand.add(newestId);
+      if (newestId && newestId !== before?.newestId) idsToExpand.add(newestId);
 
       // Also expand all unread emails
       if (opensUnread) {
         ordered.forEach(email => {
-          if (!email.keywords?.$seen && !email.keywords?.$draft) {
+          if (!before?.known.has(email.id) && !email.keywords?.$seen && !email.keywords?.$draft) {
             idsToExpand.add(email.id);
           }
         });
       }
 
-      setExpandedIds(idsToExpand);
+      if (!before) setExpandedIds(idsToExpand);
+      else if (idsToExpand.size > 0) setExpandedIds((prev) => new Set([...prev, ...idsToExpand]));
     }
-  }, [ordered, newestId, opensUnread]);
+  }, [ordered, newestId, opensUnread, thread.threadKey]);
 
   // Once per conversation, show the newest message: it is at the bottom.
   useEffect(() => {
@@ -255,6 +271,15 @@ export function ThreadConversationView({
     });
   };
 
+  // The source of one message, in the place of its body. It ends with the conversation.
+  const sourceView = useSourceViewState();
+  const { shownId: sourceId, close: closeSource } = sourceView;
+  useEffect(() => closeSource, [thread.threadKey, closeSource]);
+  // Asked for in the header, for a message that may be folded.
+  useEffect(() => {
+    if (sourceId) setExpandedIds((prev) => (prev.has(sourceId) ? prev : new Set(prev).add(sourceId)));
+  }, [sourceId]);
+
   if (isLoading) {
     // The conversation's shape (the page skeleton's), with one status message.
     return (
@@ -266,6 +291,7 @@ export function ThreadConversationView({
   }
 
   return (
+    <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
     <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
@@ -275,8 +301,8 @@ export function ThreadConversationView({
         </IconButton>
         <div className="flex-1 min-w-0">
           {/* Two lines at most, so a long subject leaves the actions their room. */}
-          <h2 className="font-semibold text-foreground break-words line-clamp-2" dir="auto" title={thread.latestEmail.subject || undefined}>
-            {thread.latestEmail.subject || t("email_viewer.no_subject")}
+          <h2 className="font-semibold text-foreground break-words line-clamp-2" dir="auto" title={displayText(thread.latestEmail.subject) || undefined}>
+            {displayText(thread.latestEmail.subject) || t("email_viewer.no_subject")}
           </h2>
           <p className="truncate text-xs sm:text-sm text-muted-foreground">
             {t("threads.messages_count", { count: emails.length })}
@@ -305,8 +331,10 @@ export function ThreadConversationView({
               allowExternal={externalContent.isAllowed(email)}
               allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
               onToggleExpanded={() => toggleExpanded(email.id)}
-              onAllowExternal={() => externalContent.allow(email.id)}
+              onAllowExternal={() => externalContent.allow(emailKeyFor(email))}
               onTrustSender={externalContent.trustSender(email)}
+              onTrustDomain={externalContent.trustDomain(email)}
+              trustHeldBack={externalContent.trustHeldBack(email)}
               isDraft={draft}
               onEditDraft={draft && onEditDraft ? () => onEditDraft(email) : undefined}
               onDiscardDraft={draft && onDiscardDraft ? () => onDiscardDraft(email) : undefined}
@@ -329,6 +357,7 @@ export function ThreadConversationView({
       {focusedPrint && !focusedPrint.noPrint && <MessagePrint fields={focusedPrint.fields} />}
     </div>
     </TeamNotesProvider>
+    </SourceViewContext.Provider>
   );
 }
 
@@ -359,6 +388,8 @@ interface EmailCardProps {
   onToggleExpanded: () => void;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  onTrustDomain?: () => void;
+  trustHeldBack?: boolean;
   onReply?: () => void;
   onReplyAll?: () => void;
   onForward?: () => void;
@@ -450,6 +481,8 @@ function EmailCard({
   onToggleExpanded,
   onAllowExternal,
   onTrustSender,
+  onTrustDomain,
+  trustHeldBack,
   onReply,
   onReplyAll,
   onForward,
@@ -469,7 +502,7 @@ function EmailCard({
   // The same filter PluginActions uses, so the ⋮ shows only when its menu has a plugin item.
   const readerActions = usePluginActions("reader-actions", { mailboxRole: mailboxRole ?? null, ...targetFilter(plugin.actionTarget, undefined) });
   const detailPanel = useConversationDetailPanel(email, isLatest);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const senderWarning = useSenderWarning(email);
   const brandDomain = useBrandDomain(email);
   const formatAddress = useOwnDomainAddress();
@@ -478,10 +511,12 @@ function EmailCard({
   // The details the single reader shows behind "Show details", from the ⋮.
   const [detailsShown, setDetailsShown] = useState(false);
 
+  const emailStore = useEmailStoreApi();
   // Mark as read when email is expanded
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
   const drag = useConversationDrag(email, source, canViewSource);
+  const sourceView = useSourceView();
   // Print in its own ⋮: this message alone.
   const devices = useDevicePolicy(email);
   const onPrint = devices.noPrint
@@ -492,7 +527,7 @@ function EmailCard({
     // Unfolded, focusable by a click (tabIndex -1), so Ctrl+P knows which
     // message the user is in.
     // Its pictures follow its account's "No downloads" (DevicePolicyHost).
-    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email) ?? '' }} className={cn(
+    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email, emailStore.getState) ?? '' }} className={cn(
       "overflow-hidden bg-background outline-none",
       isUnread && !isExpanded && "start-bar [--start-bar-width:2px] [--start-bar:var(--color-primary)]"
     )}>
@@ -517,6 +552,7 @@ function EmailCard({
             className="flex-shrink-0"
             senderWarning={senderWarning}
             brandDomain={brandDomain}
+            brandExact={allowExternal}
           />
         )}
         <div className="flex-1 min-w-0">
@@ -544,12 +580,16 @@ function EmailCard({
               </span>
             )}
             {isStarred && (
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400 flex-shrink-0" />
+              <Star className={cn("w-4 h-4 flex-shrink-0", flagStarClass(flagColorOf(email.keywords)))} />
             )}
             {email.hasAttachment && (
               <Paperclip className="w-4 h-4 text-muted-foreground flex-shrink-0" />
             )}
           </div>
+          {/* The address under the name, as the reader has it. */}
+          {isExpanded && sender?.email && sender.name && sender.name !== sender.email && (
+            <div className="text-xs text-muted-foreground mb-0.5 break-words" data-conversation-sender-address=""><BreakableAddress text={sender.email} /></div>
+          )}
           <div className="text-sm text-muted-foreground">
             {email.isScheduled && email.scheduledSendAt ? (
               <span className="text-primary font-medium inline-flex items-center gap-1">
@@ -586,19 +626,26 @@ function EmailCard({
               </span>
             </div>
           )}
-          {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} />}
+          {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} brandExact={allowExternal} />}
+          <SenderCheckNotice email={email} padding="px-4" />
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
           {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
+          {canViewSource && sourceView.shownId === email.id ? (
+            <EmailSourceView email={email} source={source} onClose={sourceView.close} />
+          ) : (
           <ConversationEmailBody
             email={email}
             allowExternal={allowExternal}
             allowDecodedExternal={allowDecodedExternal}
             onAllowExternal={onAllowExternal}
             onTrustSender={onTrustSender}
+            onTrustDomain={onTrustDomain}
+            trustHeldBack={trustHeldBack}
             onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
           />
+          )}
           <PluginSlot name="email-footer" className="w-full" extraProps={plugin.idProps} />
 
           {/* Action Buttons; plugin reader actions behind a "more" button, as
@@ -671,7 +718,7 @@ function EmailCard({
  * One conversation message's details, opened from its ⋮: the panel the
  * single reader shows, scrolled into view since the ⋮ is under the body.
  */
-function ConversationMessageDetails({ email, brandDomain }: { email: Email; brandDomain?: string }) {
+function ConversationMessageDetails({ email, brandDomain, brandExact }: { email: Email; brandDomain?: string; brandExact?: boolean }) {
   const timeFormat = useSettingsStore((state) => state.timeFormat);
   const username = useAuthStore((state) => state.client?.getUsername());
   const hasPluginSection = usePluginSlotOffers('email-details-section').length > 0;
@@ -685,6 +732,7 @@ function ConversationMessageDetails({ email, brandDomain }: { email: Email; bran
         timeFormat={timeFormat}
         currentUserEmail={username}
         brandDomain={brandDomain}
+        brandExact={brandExact}
         listHeaders={email.headers ? extractListHeaders(email.headers) : null}
         pluginEmailView={pluginEmailView}
         hasPluginSection={hasPluginSection}
@@ -695,7 +743,7 @@ function ConversationMessageDetails({ email, brandDomain }: { email: Email; bran
 }
 
 /** A conversation message's Reply, Reply all, Forward (and draft) buttons. */
-const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2 @max-md/actions:text-[0.6875rem] @max-md/actions:whitespace-normal @max-md/actions:text-center";
+const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2 @max-md/actions:text-2xs @max-md/actions:whitespace-normal @max-md/actions:text-center";
 const MESSAGE_ACTION_ICON_CLASS = "w-4 h-4 me-1.5 shrink-0 @max-md/actions:me-0";
 
 interface ConversationEmailBodyProps {
@@ -710,6 +758,9 @@ interface ConversationEmailBodyProps {
   allowDecodedExternal?: boolean;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
+  onTrustDomain?: () => void;
+  /** A check speaks against the address of a sender the user trusts: this message asks, under "block" too. */
+  trustHeldBack?: boolean;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -744,12 +795,15 @@ export function ConversationEmailBody({
   allowDecodedExternal = false,
   onAllowExternal,
   onTrustSender,
+  onTrustDomain,
+  trustHeldBack = false,
   onDownloadAttachment,
   blobSource,
   bodyStyle,
   className,
   onCard = false,
 }: ConversationEmailBodyProps) {
+  const emailStore = useEmailStoreApi();
   const remoteBlockedByOrg = useRemoteContentBlockedByOrg(email.sourceClientAccountId);
   const t = useTranslations();
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
@@ -786,10 +840,10 @@ export function ConversationEmailBody({
   const { client, isDemoMode } = useAuthStore(useShallow((state) => ({
     client: state.client, revision: state.connectedAccountsRevision, isDemoMode: state.isDemoMode,
   })));
-  const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(email, client)));
+  const fallbackSource = useEmailStore(useShallow(() => resolveEmailBlobContext(emailStore.getState, email, client)));
   const source = blobSource ?? fallbackSource;
   const { client: blobClient, accountId } = source;
-  const editAccount = source.clientAccountId ?? editAccountOf(email);
+  const editAccount = source.clientAccountId ?? editAccountOf(email, emailStore.getState);
   const { canEdit: canEditAttachment, edit: editAttachment } = useEditAttachment(editAccount);
   // Save to Files, as in the reader (email-viewer): the login's own mail or a
   // shared or group account of it, whose blob is copied over. Not with
@@ -893,9 +947,9 @@ export function ConversationEmailBody({
   // The body's language for screen readers (see mailLanguage), and a frame
   // title that tells this message from the others in the conversation.
   const bodyLanguage = useMemo(() => mailLanguage(email, getRenderableHtmlBody(email)), [email]);
-  const frameSender = email.from?.[0];
-  const frameTitle = email.subject
-    ? t('email_viewer.frame_title', { subject: email.subject })
+  const frameSender = shownSender(email.from?.[0]);
+  const frameTitle = displayText(email.subject)
+    ? t('email_viewer.frame_title', { subject: displayText(email.subject) })
     : t('email_viewer.frame_title_from', { sender: frameSender?.name || frameSender?.email || t('email_viewer.unknown_sender') });
   // A mail with its own dark styles gets them in the dark theme (emailColorScheme).
   const ownDarkStyles = useMemo(() => emailContent.isHtml && emailHasNativeDarkMode(emailContent.html), [emailContent.isHtml, emailContent.html]);
@@ -958,6 +1012,7 @@ export function ConversationEmailBody({
       isHtml: emailContent.isHtml,
       attachments: visibleAttachments,
       invitation: invitationPrint,
+      remoteProxyBase,
       timeFormat: printTimeFormat,
       noSubject: t('email_viewer.no_subject'),
       unknownSender: t('email_viewer.unknown_sender'),
@@ -1008,8 +1063,8 @@ export function ConversationEmailBody({
           </span>
           {!remoteBlockedByOrg && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* Only under "ask", as in the reader: "block" means no load per message. */}
-            {externalContentPolicy === 'ask' && (
+            {/* As in the reader: "block" means no load per message, except where the user's trust in the sender didn't count. */}
+            {(externalContentPolicy === 'ask' || (trustHeldBack && !decodedBodyShown)) && (
             <Button
               variant="ghost"
               size="sm"
@@ -1033,6 +1088,19 @@ export function ConversationEmailBody({
                 }}
               >
                 {t("email_viewer.trust_sender")}
+              </Button>
+            )}
+            {onTrustDomain && !decodedBodyShown && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-auto min-h-9 py-1.5 text-start"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTrustDomain();
+                }}
+              >
+                {t("email_viewer.trust_domain", { domain: domainToTrust(email.from?.[0]?.email) ?? '' })}
               </Button>
             )}
           </div>

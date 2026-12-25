@@ -17,7 +17,7 @@ vi.mock('@/hooks/use-tag-drop', () => ({
   useTagDrop: () => ({ dropHandlers: {}, isValidDropTarget: false }),
 }));
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
-vi.mock('@/lib/offline/availability', () => ({ offlineAllowed: () => true }));
+vi.mock('@/lib/offline/availability', () => ({ keptCopyUsable: () => true }));
 vi.mock('@/lib/shared-account-avatar', () => ({
   MAX_AVATAR_FILE_BYTES: 10 * 1024 * 1024,
   renderIconSvgToPng: vi.fn(async () => ({ uri: 'data:image/png;base64,ICONPNG', mediaType: 'image/png' })),
@@ -257,5 +257,18 @@ describe('shared account icon dialog and sidebar menu', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(client.updateContact).toHaveBeenCalledWith('c1', { media: null }, undefined);
+  });
+
+  it('takes the colour of an account whose address comes later', async () => {
+    const { avatarColor } = await import('@/components/ui/avatar');
+    const email = ['a', 'b', 'c', 'd'].map((n) => `${n}@example.org`).find((e) => avatarColor('Support', e) !== avatarColor('Support', 'Support'))!;
+    const client = Object.assign(makeClient(true), { getAccountOwners: vi.fn(async () => ({ g1: { id: 'p1', name: 'Support', email } })) });
+    const onClose = vi.fn();
+    useAuthStore.setState({ activeAccountId: 'login-a', client } as never);
+    render(<SharedAccountIconDialog target={{ accountId: 'g1', accountName: 'Support' }} onClose={onClose} />);
+    await screen.findByText(email);
+    expect(screen.getByLabelText('custom_color')).toHaveValue(avatarColor('Support', email).toLowerCase());
+    fireEvent.keyDown(screen.getByTestId('shared-account-icon-dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
   });
 });

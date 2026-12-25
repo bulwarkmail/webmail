@@ -15,7 +15,10 @@
  * is emptied when everyone signs out.
  */
 
+import { setBounded } from '@/lib/bounded-map';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
+import { browserStorage } from '@/lib/browser-storage';
+import { sameJson } from '@/lib/same-json';
 
 export interface RememberedOptions<V> {
   /** The storage key, with the format version in it (`bulwark-...-v1`). */
@@ -55,14 +58,7 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
   let cache: Map<string, Entry<V>> | null = null;
   let flushQueued = false;
 
-  const storage = (): Storage | null => {
-    try {
-      if (typeof window === 'undefined') return null;
-      return options.session ? window.sessionStorage : window.localStorage;
-    } catch {
-      return null;
-    }
-  };
+  const storage = () => browserStorage(options.session ? 'session' : 'local');
 
   const expired = (entry: Entry<V>, now: number) =>
     options.maxAgeMs !== undefined && now - entry.at > options.maxAgeMs;
@@ -136,15 +132,9 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
       const key = scope + SEPARATOR + id;
       const now = Date.now();
       const existing = entries.get(key);
-      if (existing && !expired(existing, now) && sameValue(existing.value, value)
+      if (existing && !expired(existing, now) && sameJson(existing.value, value)
         && (options.maxAgeMs === undefined || now - existing.at < options.maxAgeMs / 2)) return;
-      entries.delete(key);
-      entries.set(key, { value, at: now });
-      while (entries.size > options.max) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
+      setBounded(entries, key, { value, at: now }, options.max);
       queueFlush();
     },
     delete(scope, id) {
@@ -174,16 +164,6 @@ export function remembered<V>(options: RememberedOptions<V>): Remembered<V> {
   };
   all.add(map as Remembered<unknown>);
   return map;
-}
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  try {
-    return JSON.stringify(a) === JSON.stringify(b);
-  } catch {
-    return false;
-  }
 }
 
 // Nothing the accounts produced stays for the next person at this computer.

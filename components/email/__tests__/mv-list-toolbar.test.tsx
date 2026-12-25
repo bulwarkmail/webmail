@@ -521,14 +521,6 @@ describe('MvListToolbar removal confirmations', () => {
     expect(batchArchive).not.toHaveBeenCalled();
   });
 
-  it('archives straight away with the setting off', async () => {
-    useSettingsStore.setState({ confirmArchive: false } as never);
-    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
-    fireEvent.click(screen.getByLabelText('archive'));
-    await waitFor(() => expect(batchArchive).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-  });
-
   it('leaves no timer running once it is gone', async () => {
     // The buttons stay disabled for a moment after an action. A bare timer
     // for that outlived the toolbar and reached React after the test

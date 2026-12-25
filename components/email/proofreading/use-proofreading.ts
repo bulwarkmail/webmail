@@ -98,7 +98,7 @@ export interface IssuePopupState {
 
 const EMPTY_STATUS: ProofreaderStatus = {
   available: false, on: false, userOn: false, forced: false, lockedOff: false, paused: null,
-  checking: false, trouble: null, count: 0, activeLabels: [], activePlugins: [], availablePlugins: [],
+  checking: false, trouble: null, count: 0, activePlugins: [], availablePlugins: [],
 };
 
 export function useProofreading({ composerId, sessionKey, editor, textareaRef, plainTextMode, ownOptions }: UseProofreadingArgs): Proofreading {
@@ -120,7 +120,6 @@ export function useProofreading({ composerId, sessionKey, editor, textareaRef, p
   useEffect(() => {
     if (!composerId || !hasCheckers) return;
     const p = new ComposerProofreader({
-      composerId,
       checkers: allCheckers,
       readSegments: () => {
         const opts = ownOptions.current ?? {};
@@ -213,7 +212,9 @@ export function useProofreading({ composerId, sessionKey, editor, textareaRef, p
     if (!editor || editor.isDestroyed || !editor.state || plainTextMode) return;
     const ranges = issues.map((i) => ({ key: i.key, from: i.from, to: i.to, kind: i.kind, text: i.annotation.text }));
     const signature = ranges.map((r) => `${r.key}@${r.from}`).join(",");
-    if (signature === drawnRef.current) return;
+    // Typing into an underlined word took its underline away: once the word is as before, it is drawn again.
+    const drawn = new Set(drawnIssues(editor.state).map((r) => r.key));
+    if (signature === drawnRef.current && ranges.every((r) => drawn.has(r.key))) return;
     drawnRef.current = signature;
     setTextIssues(editor, ranges);
   }, [editor, issues, plainTextMode]);

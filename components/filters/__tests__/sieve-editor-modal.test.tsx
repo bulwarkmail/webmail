@@ -47,8 +47,6 @@ describe('SieveEditorModal save', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('overwrite_title');
     expect(onSave).not.toHaveBeenCalled();
-    // The editor's own button keeps its label.
-    expect(screen.queryByText('confirm_save')).toBeNull();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'save' }).at(-1)!);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

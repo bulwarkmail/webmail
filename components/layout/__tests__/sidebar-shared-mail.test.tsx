@@ -144,10 +144,9 @@ describe('Tags next to the shared mailboxes', () => {
       expect(document.querySelectorAll('[data-tour="keyword-tags"]')).toHaveLength(1);
     });
 
-    it('keeps the tags right after the Labels list in Mountain View', () => {
-      setGate(true);
+    it.each([true, false])('keeps the tags right after the Labels list in Mountain View (gate %s)', (gate) => {
+      setGate(gate);
       render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" mvShell />);
-      fireEvent.click(screen.getByText('show_more'));
 
       expect(isBefore(document.querySelector('[data-mv-labels]'), tags())).toBe(true);
       expect(isBefore(tags(), screen.getByTestId('section-shared'))).toBe(true);

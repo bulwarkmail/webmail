@@ -13,14 +13,13 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
-
-const NO_STORE = { 'Cache-Control': 'no-store' };
+import { noStore } from '@/lib/api/no-store';
 
 function answer(body: Record<string, unknown>, status: number) {
-  return NextResponse.json(body, { status, headers: NO_STORE });
+  return NextResponse.json(body, { status });
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const notJson = rejectNonJsonBody(request);
@@ -57,9 +56,10 @@ export async function POST(request: NextRequest) {
     const { signIn } = result;
     // These cookies sign this browser in: a server that is only an extra
     // account needs a sign-in to another server here (#1687).
-    const extraAccount = await checkExtraAccountSignIn(signIn.server_url, '');
+    const extraAccount = await checkExtraAccountSignIn(request, signIn.server_url, '');
     if (!extraAccount.ok) return extraAccount.response;
     writeProviderSignInCookies(await cookies(), slot, {
+      accessToken: signIn.access_token,
       refreshToken: signIn.refresh_token,
       idToken: signIn.id_token,
       serverId: signIn.server_id,
@@ -77,9 +77,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (isStoreUnavailable(error)) {
       if (refund) await refund();
-      return storeUnavailableResponse(NO_STORE);
+      return storeUnavailableResponse();
     }
     logger.error('Web app hand-off redeem error', { error: loggableError(error) });
     return answer({ error: 'Internal server error' }, 500);
   }
-}
+});

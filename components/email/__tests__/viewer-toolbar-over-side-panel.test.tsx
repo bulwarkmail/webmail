@@ -3,6 +3,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import React, { useEffect } from 'react';
 import { cleanup } from '@testing-library/react';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import './helpers/noop-resize-observer';
 
 // On a desktop the reader's top toolbar runs over the plugin side panel to
 // the right edge; the panel starts below it. On a phone the toolbar stays in
@@ -32,13 +33,6 @@ vi.mock('@/components/plugins/plugin-slot', () => ({
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({
   usePluginSlotOffers: (slot: string) => (slot === 'email-detail-sidebar' ? [{ pluginId: 'p', order: 100 }] : []),
 }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 const { useSettingsStore } = await import('@/stores/settings-store');
@@ -119,9 +113,6 @@ describe('the reader toolbar and the plugin side panel', () => {
 
   it('keeps the side panel frame while the user reads on, and between messages', () => {
     const other = { ...email, id: 'e2', blobId: 'b2', threadId: 't2', subject: 'Second' } as unknown as Email;
-    const view = (props: { email: Email | null; isLoading: boolean }) => (
-      <EmailViewer mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} {...props} />
-    );
     mounts['email-detail-sidebar'] = 0;
     const { rerender } = render(view({ email, isLoading: false }));
     expect(mounts['email-detail-sidebar']).toBe(1);
@@ -134,12 +125,24 @@ describe('the reader toolbar and the plugin side panel', () => {
     expect(mounts['email-detail-sidebar']).toBe(1);
   });
 
-  it('offers no second Compose in the empty reading pane: the sidebar has one (settings-p3-19)', () => {
-    // As the mail view used to hand it over.
-    const legacy = { onCompose: vi.fn() } as object;
-    render(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} {...legacy} />);
+  it('offers Compose in the empty reading pane when the host hands it over', () => {
+    const onCompose = vi.fn();
+    const { rerender } = render(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} onCompose={onCompose} />);
     expect(screen.getByText('no_conversation_selected')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /compose/ })).toBeNull();
+    const compose = screen.getByRole('button', { name: 'compose' });
+    expect(compose.getAttribute('type')).toBe('button');
+    expect(compose.getAttribute('title')).toBe('compose_hint');
+    fireEvent.click(compose);
+    expect(onCompose).toHaveBeenCalledTimes(1);
+    rerender(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onDelete={() => {}} />);
+    expect(screen.getByText('no_conversation_selected')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'compose' })).toBeNull();
+  });
+
+  it('offers no Compose in place of a selection\'s actions', () => {
+    render(<EmailViewer email={null} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onCompose={vi.fn()} emptyPaneContent={<p>selection actions</p>} />);
+    expect(screen.getByText('selection actions')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'compose' })).toBeNull();
   });
 
   it('folds and unfolds the side panel from the toolbar', () => {

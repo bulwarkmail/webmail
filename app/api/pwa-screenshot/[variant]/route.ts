@@ -2,12 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
-import { renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
+import { hostBranding } from '@/lib/admin/host-branding';
 
 /**
  * Variant → target output size + admin config key.
@@ -36,11 +32,7 @@ export async function GET(
   const { width, height, configKey } = VARIANTS[variantParam as Variant];
 
   await configManager.ensureLoaded();
-  const host = pickRequestHost(req);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const sources = configManager.getAllWithSources();
   const sourceEntry = sources[configKey];
   const screenshotUrl =
@@ -55,13 +47,8 @@ export async function GET(
     'Cache-Control': 'public, max-age=86400',
     Vary: 'Host, X-Forwarded-Host',
   };
-  const cacheKey = `${variantParam}|${screenshotUrl}`;
 
-  try {
-    if (cache.has(cacheKey)) {
-      return new NextResponse(cache.get(cacheKey)!, { headers: pngHeaders });
-    }
-
+  const render = () => cache.render(`${variantParam}|${screenshotUrl}`, async () => {
     const sourceBuffer = await fetchBrandingAsset(screenshotUrl, 'PWA screenshot');
     // 'cover' fills the target box without letterboxing - screenshots benefit
     // more from cropping than from a transparent frame around them. Users get
@@ -71,14 +58,13 @@ export async function GET(
       .png()
       .toBuffer();
 
-    const ab = new ArrayBuffer(resized.byteLength);
-    new Uint8Array(ab).set(resized);
-    const blob = new Blob([ab], { type: 'image/png' });
-    cache.set(cacheKey, blob);
+    return new Blob([new Uint8Array(resized)], { type: 'image/png' });
+  });
 
-    return new NextResponse(blob, { headers: pngHeaders });
+  try {
+    return new NextResponse(await render(), { headers: pngHeaders });
   } catch (err) {
-    console.error('Failed to generate PWA screenshot:', err);
+    if (!(err instanceof RecentlyFailedError)) console.error('Failed to generate PWA screenshot:', err);
     return new NextResponse('Failed to generate screenshot', { status: 500 });
   }
 }

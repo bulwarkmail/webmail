@@ -11,6 +11,7 @@ import {
   putPolicy,
   requireEntEnv,
   shot,
+  upload,
   userPage,
 } from './helpers/ent';
 
@@ -44,17 +45,6 @@ const ZIP = Buffer.from('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==', 'base64');
 let original: Record<string, unknown>;
 
 const basic = (email: string) => 'Basic ' + Buffer.from(`${email}:${ENT_PASSWORD}`).toString('base64');
-
-async function upload(account: string, bytes: Buffer, type: string): Promise<string> {
-  const client = await jmapAs(account);
-  const res = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
-    method: 'POST',
-    headers: { Authorization: basic(account), 'Content-Type': type },
-    body: bytes,
-  });
-  if (!res.ok) throw new Error(`upload: ${res.status}`);
-  return (await res.json()).blobId as string;
-}
 
 /** Delivers a message with a picture and a ZIP attached, and waits until the recipient has it. */
 async function deliverWithFiles(from: string, to: string, subject: string): Promise<void> {
@@ -480,7 +470,7 @@ test('item 13: in a unified inbox with two accounts each message follows its own
   await page.fill('#password', ENT_PASSWORD);
   await page.click('button[type="submit"]');
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 });
-  await addAccount(page, { user: 'ent-carol', email: ENT.carol, password: ENT_PASSWORD });
+  await addAccount(page, { email: ENT.carol, password: ENT_PASSWORD });
   await folderRow(page, { name: 'unified-inbox' }).first().click({ timeout: 60_000 });
 
   await openMessage(page, forAlice);
@@ -521,7 +511,7 @@ test('item 13: in the Pro shell another account\u2019s folder opened from the si
   await page.fill('#password', ENT_PASSWORD);
   await page.click('button[type="submit"]');
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 });
-  await addAccount(page, { user: 'ent-alice', email: ENT.alice, password: ENT_PASSWORD });
+  await addAccount(page, { email: ENT.alice, password: ENT_PASSWORD });
   await switchAccount(page, ENT.carol);
   await page.goto('/pro').catch(() => {});
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 }).catch(() => {});

@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } fro
 import { useLocale, useTranslations } from "next-intl";
 import { sortFolderTree } from "@/lib/move-menu";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, ChevronDown, ChevronRight, Folder, Forward, MailOpen, Plus, SlidersHorizontal, Star, Tag, Trash2, X, type AppIcon } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
@@ -21,9 +22,9 @@ import { cn } from "@/lib/cn";
 import { sameCondition, type RuleSuggestion } from "@/lib/filters/quick-rules";
 import { appliesToExisting, includesJunk, type ApplyScope } from "@/lib/filters/rule-scope";
 import { ruleForwards, ruleStops } from "@/lib/filters/forward-limit";
-import { hasPeriod, isPeriodBoundary } from "@/lib/sieve/period";
+import { fieldMoment, hasPeriod, isPeriodBoundary, momentField } from "@/lib/sieve/period";
 import { singleLine } from "@/lib/sieve/strings";
-import { fromWallClock, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 import {
   blockedActions,
   checklistFromActions,
@@ -34,6 +35,7 @@ import {
   formatSize,
   keepActionOrder,
   parseSize,
+  unfoldStopAction,
   type Checklist,
   type ChecklistKey,
   type SizeUnit,
@@ -70,7 +72,7 @@ const KINDS: ConditionKind[] = [
 const TEXT_COMPARATORS: FilterComparator[] = [
   "contains", "not_contains", "is", "not_is", "starts_with", "ends_with", "matches",
 ];
-const ADDRESS_COMPARATORS: FilterComparator[] = [...TEXT_COMPARATORS, "address_is", "domain_is"];
+const ADDRESS_COMPARATORS: FilterComparator[] = [...TEXT_COMPARATORS, "address_is", "address_contains", "domain_is"];
 const SIZE_COMPARATORS: FilterComparator[] = ["greater_than", "less_than"];
 const UNIT_KEYS: Record<SizeUnit, "bytes" | "kb" | "mb"> = { "": "bytes", K: "kb", M: "mb" };
 const BODY_COMPARATORS: FilterComparator[] = ["contains", "not_contains"];
@@ -80,9 +82,38 @@ const PLAIN_COMPARATORS = new Set<FilterComparator>(["contains", "is", "address_
 /** Joins which mail and what happens in the name a rule gets when none was typed. */
 const AUTO_NAME_ARROW = " → ";
 
-/** Whether a rule's name is the sentence the editor made of its conditions and actions. */
-export function isAutomaticRuleName(name: string): boolean {
-  return name.includes(AUTO_NAME_ARROW);
+const MAX_AUTO_NAME = 200;
+
+type FilterTexts = ReturnType<typeof useTranslations<"settings.filters">>;
+
+/** Which mail a rule is for, as its automatic name starts: the first condition, and how many more there are. */
+function describeConditions(conditions: FilterCondition[], t: FilterTexts): string {
+  const [c] = conditions;
+  if (!c) return "";
+  const describe = (): string => {
+    const value = valueToInput(c.value);
+    if (c.field === "all") return t("condition_fields.all");
+    if (c.field === "attachment") return c.comparator === "has_any" ? t("editor.has_attachment") : `${t("editor.attachment_type")} ${value}`;
+    const field = c.field === "header" ? (c.headerName || t("condition_fields.header")) : t(`condition_fields.${c.field}`);
+    return PLAIN_COMPARATORS.has(c.comparator) ? `${field} ${value}` : `${field} ${t(`comparators.${c.comparator}`)} ${value}`;
+  };
+  return describe() + (conditions.length > 1 ? ` +${conditions.length - 1}` : "");
+}
+
+/**
+ * Whether a rule's name is the sentence the editor made of its conditions and
+ * actions. Only the conditions are compared: what follows the arrow names
+ * folders and tags, which may have been renamed since. A sentence saved in
+ * another language is known by the value it ends with.
+ */
+export function isAutomaticRuleName(rule: Pick<FilterRule, "name" | "conditions">, t: FilterTexts): boolean {
+  const start = describeConditions(rule.conditions, t);
+  if (!start) return false;
+  if (rule.name.startsWith((start + AUTO_NAME_ARROW).slice(0, MAX_AUTO_NAME))) return true;
+  const value = valueToInput(rule.conditions[0].value).trim();
+  if (!value || takesNoValue(rule.conditions[0])) return false;
+  const more = rule.conditions.length > 1 ? ` +${rule.conditions.length - 1}` : "";
+  return rule.name.includes(` ${value}${more}${AUTO_NAME_ARROW}`);
 }
 
 function kindOf(c: FilterCondition): ConditionKind {
@@ -141,24 +172,12 @@ function regexInvalid(c: FilterCondition): boolean {
 }
 
 function toPeriodInput(boundary: string | undefined): string {
-  if (!isPeriodBoundary(boundary)) return "";
-  const w = getWallClock(new Date(boundary), getEffectiveTimeZone());
-  const pad = (n: number, len = 2) => String(n).padStart(len, "0");
-  return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
+  return isPeriodBoundary(boundary) ? momentField(boundary, getEffectiveTimeZone()) : "";
 }
-
-const PERIOD_INPUT_MAX = "9999-12-31T23:59";
 
 function fromPeriodInput(value: string, saved: string | undefined): string | null | undefined {
   if (!value) return undefined;
-  if (saved !== undefined && value === toPeriodInput(saved)) return saved;
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
-  if (!m) return null;
-  const [year, month, day, hour, minute, second] = m.slice(1).map((part) => Number(part ?? 0));
-  const moment = fromWallClock({ year, month, day, hour, minute, second }, getEffectiveTimeZone());
-  if (Number.isNaN(moment.getTime())) return null;
-  const boundary = moment.toISOString();
-  return isPeriodBoundary(boundary) ? boundary : null;
+  return fieldMoment(value, isPeriodBoundary(saved) ? saved : null, getEffectiveTimeZone());
 }
 
 const fieldClass =
@@ -189,6 +208,11 @@ const INTENTS: { id: IntentId; icon: AppIcon; field: ConditionKind }[] = [
 function isOn(state: Checklist, key: ChecklistKey): boolean {
   const value = state[key];
   return typeof value === "boolean" ? value : value.on;
+}
+
+function startsComplete(rule: FilterRule): boolean {
+  const folded = foldStopAction(rule.actions, rule.stopProcessing);
+  return checklistProblem(checklistFromActions(folded.actions), folded.stopOnly) === null;
 }
 
 function withAction(state: Checklist, key: ChecklistKey, on: boolean): Checklist {
@@ -237,9 +261,9 @@ export function RuleEditor({
   // A new rule starts from what should happen; one that is there, or one
   // handed in with its actions complete, opens as it is.
   const [step, setStep] = useState<"pick" | "edit">(() => isEdit
-    || (!!initialRule && checklistProblem(checklistFromActions(foldStopAction(initialRule.actions, initialRule.stopProcessing).actions)) === null)
+    || (!!initialRule && startsComplete(initialRule))
     ? "edit" : "pick");
-  const [name, setName] = useState(start?.name && !isAutomaticRuleName(start.name) ? start.name : "");
+  const [name, setName] = useState(start?.name && !isAutomaticRuleName(start, t) ? start.name : "");
   const [matchType, setMatchType] = useState<"all" | "any">(start?.matchType || "all");
   const [conditions, setConditions] = useState<FilterCondition[]>(
     start?.conditions.length ? [...start.conditions] : [{ field: "from", comparator: "contains", value: "" }],
@@ -256,10 +280,9 @@ export function RuleEditor({
   const [periodOn, setPeriodOn] = useState(hadPeriod);
   const [periodStart, setPeriodStart] = useState(toPeriodInput(start?.activeFrom));
   const [periodEnd, setPeriodEnd] = useState(toPeriodInput(start?.activeUntil));
-  // Rarely changed: open when the rule already uses one of them.
-  const [moreOpen, setMoreOpen] = useState(hadPeriod || !(start?.enabled ?? true));
-  const periodStartRef = useRef<HTMLInputElement>(null);
-  const periodEndRef = useRef<HTMLInputElement>(null);
+  // Rarely changed: open when the rule already uses one of them. A rule
+  // that only stops has its one action there.
+  const [moreOpen, setMoreOpen] = useState(hadPeriod || !(start?.enabled ?? true) || folded.stopOnly);
   const firstValueRef = useRef<HTMLInputElement>(null);
   const addActionRef = useRef<HTMLSelectElement>(null);
   const focusAfterPick = useRef<"value" | "add" | null>(null);
@@ -340,14 +363,7 @@ export function RuleEditor({
   }, [folderIdFor, mailboxes]);
 
   const autoName = useMemo(() => {
-    const describe = (c: FilterCondition): string => {
-      const value = valueToInput(c.value);
-      if (c.field === "all") return t("condition_fields.all");
-      if (c.field === "attachment") return c.comparator === "has_any" ? tEditor("has_attachment") : `${tEditor("attachment_type")} ${value}`;
-      const field = c.field === "header" ? (c.headerName || t("condition_fields.header")) : t(`condition_fields.${c.field}`);
-      return PLAIN_COMPARATORS.has(c.comparator) ? `${field} ${value}` : `${field} ${t(`comparators.${c.comparator}`)} ${value}`;
-    };
-    const conds = validConditions.length > 0 ? describe(validConditions[0]) + (validConditions.length > 1 ? ` +${validConditions.length - 1}` : "") : "";
+    const conds = describeConditions(validConditions, t);
     const doing: string[] = [];
     if (checklist.markRead) doing.push(t("action_types.mark_read"));
     if (checklist.star) doing.push(t("action_types.star"));
@@ -359,14 +375,16 @@ export function RuleEditor({
     if (checklist.reject.on) doing.push(t("action_types.reject"));
     if (checklist.discard) doing.push(t("action_types.discard"));
     const joined = [conds, doing.join(", ")].filter(Boolean).join(AUTO_NAME_ARROW);
-    return (joined || t("new_rule")).slice(0, 200);
-  }, [validConditions, checklist, folderLabel, t, tEditor, tagName]);
+    return (joined || t("new_rule")).slice(0, MAX_AUTO_NAME);
+  }, [validConditions, checklist, folderLabel, t, tagName]);
 
   const [showErrors, setShowErrors] = useState(false);
-  const [halfFilledPeriod, setHalfFilledPeriod] = useState(false);
+  const [periodIncomplete, setPeriodIncomplete] = useState({ start: false, end: false });
+  const halfFilledPeriod = periodIncomplete.start || periodIncomplete.end;
   const activeFrom = periodOn ? fromPeriodInput(periodStart, start?.activeFrom) : undefined;
   const activeUntil = periodOn ? fromPeriodInput(periodEnd, start?.activeUntil) : undefined;
-  const problem = checklistProblem(resolvedChecklist);
+  const stopOnly = folded.stopOnly && stopProcessing;
+  const problem = checklistProblem(resolvedChecklist, stopOnly);
 
   const withJunk = includesJunk({ actions, includeSpam: includeSpam && filing });
   const [preview, setPreview] = useState<{ key: string; result: RulePreview | null } | null>(null);
@@ -447,13 +465,10 @@ export function RuleEditor({
   const actionInvalid = (key: ChecklistKey) => !!shownError(errors.actions) && problem === key;
 
   const handleSave = async () => {
-    const halfFilled = periodOn &&
-      (!!periodStartRef.current?.validity.badInput || !!periodEndRef.current?.validity.badInput);
-    setHalfFilledPeriod(halfFilled);
-    if (halfFilled || hasErrors) {
+    if (hasErrors) {
       setShowErrors(true);
       // A wrong date sits under More options: open it so the field can be seen.
-      if (halfFilled || errors.period) setMoreOpen(true);
+      if (errors.period) setMoreOpen(true);
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>('[data-rule-error="true"]')?.focus();
       });
@@ -478,7 +493,7 @@ export function RuleEditor({
       enabled,
       matchType,
       conditions: validConditions,
-      actions,
+      actions: unfoldStopAction(actions, stopOnly),
       stopProcessing,
       includeSpam: includeSpam && filing ? true : undefined,
       activeFrom: activeFrom ?? undefined,
@@ -624,6 +639,9 @@ export function RuleEditor({
                 {t("include_spam")}
               </label>
             )}
+            {(key === "move" || !checklist.move.on) && !includeSpam && previewCurrent?.spamBypassed && (
+              <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">{t("include_spam_hint")}</p>
+            )}
           </>
         );
       case "forward":
@@ -701,7 +719,7 @@ export function RuleEditor({
                     <span className="block text-sm font-medium text-foreground">{tEditor(`intent_${id}`)}</span>
                     <span className="block text-xs text-muted-foreground">{tEditor(`intent_${id}_hint`)}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -751,7 +769,7 @@ export function RuleEditor({
             )}
             {!isEdit && (
               <Button variant="ghost" className="me-auto" onClick={() => setStep("pick")}>
-                <ArrowLeft className="w-4 h-4 me-2 rtl:-scale-x-100" />
+                <ArrowLeft className="w-4 h-4 me-2" />
                 {tEditor("back")}
               </Button>
             )}
@@ -1028,8 +1046,7 @@ export function RuleEditor({
               <ChevronDown className={cn("w-4 h-4 transition-transform", moreOpen && "rotate-180")} aria-hidden="true" />
               {tEditor("more_options")}
             </button>
-            {moreOpen && (
-              <div id="rule-more-options" className="space-y-3 ps-5">
+            <div id="rule-more-options" hidden={!moreOpen} className="space-y-3 ps-5">
                 <label className="flex items-center gap-2.5 text-sm text-foreground cursor-pointer">
                   <input
                     type="checkbox"
@@ -1054,28 +1071,28 @@ export function RuleEditor({
                     {periodOn && (
                       <div className="mt-2 ms-6 space-y-2">
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             {t("period_start")}
-                            <input
-                              ref={periodStartRef}
-                              type="datetime-local"
-                              max={PERIOD_INPUT_MAX}
+                            <DateTimeField
+                              aria-label={t("period_start")}
                               value={periodStart}
-                              onChange={(e) => { setPeriodStart(e.target.value); setHalfFilledPeriod(false); }}
-                              className={fieldClass}
+                              defaultTime="00:00"
+                              onChange={setPeriodStart}
+                              onIncompleteChange={(start) => setPeriodIncomplete((was) => ({ ...was, start }))}
+                              className="text-foreground"
                             />
-                          </label>
-                          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             {t("period_end")}
-                            <input
-                              ref={periodEndRef}
-                              type="datetime-local"
-                              max={PERIOD_INPUT_MAX}
+                            <DateTimeField
+                              aria-label={t("period_end")}
                               value={periodEnd}
-                              onChange={(e) => { setPeriodEnd(e.target.value); setHalfFilledPeriod(false); }}
-                              className={fieldClass}
+                              defaultTime="23:59"
+                              onChange={setPeriodEnd}
+                              onIncompleteChange={(end) => setPeriodIncomplete((was) => ({ ...was, end }))}
+                              className="text-foreground"
                             />
-                          </label>
+                          </div>
                         </div>
                         <p className="text-xs text-muted-foreground">{t("period_hint")}</p>
                         <FieldError text={shownError(errors.period)} />
@@ -1094,7 +1111,6 @@ export function RuleEditor({
                   {tEditor("skip_rule")}
                 </label>
               </div>
-            )}
           </section>
         </div>
       </Dialog>

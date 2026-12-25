@@ -3,6 +3,7 @@ import { generateDemoId } from './demo-utils';
 import { GONOGO_INVITE_BLOB } from './fixtures/emails';
 import { GONOGO_EVENT_ID } from './fixtures/calendars';
 import { DemoDomain } from './demo-domain';
+import { applyPatchObject } from '@/lib/jmap/patch-object';
 
 export class DemoCalendars extends DemoDomain {
   // ── Calendars ─────────────────────────────────────────────────
@@ -119,18 +120,7 @@ export class DemoCalendars extends DemoDomain {
   async updateCalendarEvent(eventId: string, updates: Partial<CalendarEvent>): Promise<void> {
     const event = this.data.calendarEvents.find(e => e.id === eventId);
     if (!event) throw new Error('Event not found');
-    const target = event as unknown as Record<string, unknown>;
-    for (const [key, value] of Object.entries(updates as Record<string, unknown>)) {
-      if (!key.includes('/')) { target[key] = value; continue; }
-      const path = key.split('/').map(s => s.replace(/~1/g, '/').replace(/~0/g, '~'));
-      let node = target;
-      for (const segment of path.slice(0, -1)) {
-        if (typeof node[segment] !== 'object' || node[segment] === null) node[segment] = {};
-        node = node[segment] as Record<string, unknown>;
-      }
-      const last = path[path.length - 1];
-      if (value === null) delete node[last]; else node[last] = value;
-    }
+    Object.assign(event, applyPatchObject(event, updates));
     event.updated = new Date().toISOString();
   }
 

@@ -13,6 +13,7 @@
  */
 
 import { AVATARS_PREFIX } from './host-keys';
+import { removeKeys } from '@/lib/browser-storage';
 
 const PLUGIN_PREFIX = 'plugin:';
 /** Where plugin sync keeps its record per account (synced-prefs.ts). */
@@ -25,20 +26,6 @@ function accountTag(accountId: string): string {
 /** Prefix of one plugin's keys for one account. */
 export function pluginStoragePrefix(pluginId: string, accountId: string): string {
   return `${PLUGIN_PREFIX}${pluginId}:${accountTag(accountId)}`;
-}
-
-function removeKeys(match: (key: string) => boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const doomed: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key && match(key)) doomed.push(key);
-    }
-    for (const key of doomed) window.localStorage.removeItem(key);
-  } catch {
-    // Storage unavailable: nothing was kept.
-  }
 }
 
 const claimed = new Set<string>();
@@ -82,13 +69,11 @@ export function hostOnlyPluginKey(pluginId: string, accountId: string, name: str
   return `${PLUGIN_PREFIX}${pluginId}:!${name}:${accountTag(accountId)}`;
 }
 
-/** Delete what every plugin stored for this account. */
 /**
  * Records the plugin system keeps for an account outside api.storage, in
  * memory or under keys of their own (the sender pictures plugins resolved,
  * the notices plugins drew in the reader). Each module registers how to
- * forget them; 
-ull is every account.
+ * forget them; null is every account.
  */
 const forgetters = new Set<(accountId: string | null) => void>();
 
@@ -103,6 +88,7 @@ function runForgetters(accountId: string | null): void {
   }
 }
 
+/** Delete what every plugin stored for this account. */
 export function clearPluginStorageForAccount(accountId: string): void {
   runForgetters(accountId);
   const tag = accountTag(accountId);

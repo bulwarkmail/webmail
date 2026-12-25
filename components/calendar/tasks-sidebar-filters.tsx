@@ -2,10 +2,10 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Circle, CheckCircle2, ListCheck, ClockExclamation } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarTask } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
+import { TASK_FILTERS } from "@/components/calendar/calendar-place-menu";
 import { filterTasksForList } from "@/components/calendar/task-list-view";
 
 interface TasksSidebarFiltersProps {
@@ -16,13 +16,6 @@ interface TasksSidebarFiltersProps {
   onFilterChange: (filter: TaskViewFilter) => void;
 }
 
-const ENTRIES: { filter: TaskViewFilter; icon: typeof ListCheck }[] = [
-  { filter: "all", icon: ListCheck },
-  { filter: "pending", icon: Circle },
-  { filter: "overdue", icon: ClockExclamation },
-  { filter: "completed", icon: CheckCircle2 },
-];
-
 /**
  * The Tasks app's sidebar entries (#1698): the task list's filters as
  * places, each with the number of tasks it lists, in the shape of the
@@ -32,13 +25,13 @@ export function TasksSidebarFilters({ tasks, hiddenTaskListIds, filter, onFilter
   const t = useTranslations("calendar");
   const counts = useMemo(() => {
     const result = {} as Record<TaskViewFilter, number>;
-    for (const { filter: f } of ENTRIES) result[f] = filterTasksForList(tasks, hiddenTaskListIds, f).length;
+    for (const { filter: f } of TASK_FILTERS) result[f] = filterTasksForList(tasks, hiddenTaskListIds, f).length;
     return result;
   }, [tasks, hiddenTaskListIds]);
 
   return (
     <nav aria-label={t("tasks.label")} className="mb-3" data-testid="tasks-sidebar-filters">
-      {ENTRIES.map(({ filter: f, icon: Icon }) => {
+      {TASK_FILTERS.map(({ filter: f, icon: Icon }) => {
         const active = f === filter;
         const count = counts[f];
         return (
@@ -46,6 +39,7 @@ export function TasksSidebarFilters({ tasks, hiddenTaskListIds, filter, onFilter
             key={f}
             type="button"
             onClick={() => onFilterChange(f)}
+            data-nav-row=""
             aria-current={active ? "true" : undefined}
             className={cn(
               "w-full flex items-center gap-2 px-3 text-sm transition-colors min-h-8 pointer-coarse:min-h-11",

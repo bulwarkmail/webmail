@@ -38,7 +38,7 @@ describe('the settings and the Archive action gate', () => {
     render(<MessageListSettings />);
     expect(screen.getByText('archive_mode.label')).toBeInTheDocument();
     expect(screen.getAllByRole('option', { name: 'swipe_actions.archive' })).toHaveLength(2);
-    expect(screen.getByText('hover_actions.archive')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'hover_actions.archive' })).toBeInTheDocument();
     expect(selectFor('swipe_actions.archive').value).toBe('archive');
   });
 

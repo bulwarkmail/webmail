@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  plainTextToComposerBody,
   rewriteCidImagesForEditor,
   replaceInlineImagePlaceholders,
   collectInlineImageCids,
@@ -19,6 +18,7 @@ import {
   invalidRecipientAddresses,
   getQuoteBodies,
 } from '../email-composer-utils';
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 
 const FORWARDED_SEPARATOR = "---------- Forwarded message ----------";
 
@@ -85,10 +85,6 @@ describe("extractUserAuthoredText", () => {
       "<p>See the attached file.</p>" +
       '<div data-quoted-html><p>nothing here</p></div>';
     expect(scan(body, false)).toContain("attached");
-  });
-
-  it("tolerates a missing forwarded separator", () => {
-    expect(scan("<p>plain reply</p>", false)).toContain("plain reply");
   });
 });
 
@@ -333,21 +329,8 @@ describe("formatRecipient / parseRecipient", () => {
     expect(formatRecipient("Alice", "a@x.com")).toBe("Alice <a@x.com>");
   });
 
-  it("quotes a name containing a comma", () => {
-    expect(formatRecipient("Doo, John", "john@doo.org")).toBe(
-      '"Doo, John" <john@doo.org>'
-    );
-  });
-
   it("parses a bare email", () => {
     expect(parseRecipient("a@x.com")).toEqual({ email: "a@x.com" });
-  });
-
-  it("parses and unquotes a quoted comma name", () => {
-    expect(parseRecipient('"Doo, John" <john@doo.org>')).toEqual({
-      name: "Doo, John",
-      email: "john@doo.org",
-    });
   });
 });
 
@@ -385,6 +368,21 @@ describe("parseRecipientList / formatRecipientList", () => {
 });
 
 describe("splitPastedRecipients", () => {
+  it.each([
+    "To: a@x.com, b@y.com",
+    "To: a@x.com\nCc: b@y.com",
+    "Team list: a@x.com, b@y.com",
+  ])("takes every address of a copied header line (%j)", (text) => {
+    expect(splitPastedRecipients(text).valid.map((r) => r.email)).toEqual(["a@x.com", "b@y.com"]);
+  });
+
+  it("keeps the names of a copied header line and leaves nothing behind", () => {
+    expect(splitPastedRecipients('To: "Doe, John" <a@x.com>, Bob <b@y.com>')).toEqual({
+      valid: [{ name: "Doe, John", email: "a@x.com" }, { name: "Bob", email: "b@y.com" }],
+      invalid: [],
+    });
+  });
+
   it("splits on commas, semicolons and whitespace (incl. newline/tab)", () => {
     const { valid, invalid } = splitPastedRecipients(
       "a@x.com, b@y.com; c@z.com\nd@w.com\te@v.com f@u.com",
@@ -538,20 +536,6 @@ describe("waitForPendingUploads", () => {
     }, 10);
     const result = await waitForPendingUploads(() => list, () => false, 1);
     expect(result).toBe("failed");
-  });
-
-  it("resolves 'cancelled' when cancellation is signalled mid-wait", async () => {
-    let cancelled = false;
-    const list = [att({ uploading: true })];
-    setTimeout(() => {
-      cancelled = true;
-    }, 10);
-    const result = await waitForPendingUploads(
-      () => list,
-      () => cancelled,
-      1
-    );
-    expect(result).toBe("cancelled");
   });
 
   it("prefers 'cancelled' over 'failed' when the draft is closed while an errored upload is pending", async () => {

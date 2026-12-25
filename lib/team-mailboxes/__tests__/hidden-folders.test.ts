@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import {
   HiddenFolderRegistry,
-  hiddenFolderClause,
   isTeamNotesFolder,
   splitHiddenFolders,
   withoutHiddenFolders,
@@ -52,15 +51,6 @@ describe('splitHiddenFolders and withoutHiddenFolders', () => {
   });
 });
 
-describe('hiddenFolderClause', () => {
-  it('always leaves notes out by keyword, and by folder once the ids are known', () => {
-    expect(hiddenFolderClause()).toEqual({ notKeyword: '$bulwark-note' });
-    expect(hiddenFolderClause(['n'])).toEqual({
-      operator: 'AND', conditions: [{ notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['n'] }],
-    });
-  });
-});
-
 describe('HiddenFolderRegistry', () => {
   it('keeps ids per account, replaced by full lists and added to by partial ones', () => {
     const registry = new HiddenFolderRegistry();
@@ -68,8 +58,7 @@ describe('HiddenFolderRegistry', () => {
     registry.add('g1', ['m']);
     registry.setAll('g2', ['x']);
     expect(registry.ids('g1').sort()).toEqual(['m', 'n']);
-    expect(registry.has('g2', 'x')).toBe(true);
-    expect(registry.has('g1', 'x')).toBe(false);
+    expect(registry.ids('g2')).toEqual(['x']);
     registry.setAll('g1', []);
     expect(registry.ids('g1')).toEqual([]);
   });

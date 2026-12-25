@@ -62,31 +62,52 @@ describe('lite token storage', () => {
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('new');
   });
 
-  it('clears per slot and all at once, including the Basic fallback', () => {
+  it('keeps the Basic fallback\'s password sealed, and one from before still signs in', async () => {
+    await saveLiteBasicSession(0, { serverUrl: `${SERVER}/`, username: 'a', password: 'secret-pw' });
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('secret-pw');
+    expect(await readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'a', password: 'secret-pw' });
+
+    const plain = { serverUrl: SERVER, username: 'b', password: 'older-pw' };
+    sessionStorage.setItem('bulwark-lite:basic:1', JSON.stringify(plain));
+    expect(await readLiteBasicSession(1)).toEqual(plain);
+    await vi.waitFor(() => expect(JSON.stringify({ ...sessionStorage })).not.toContain('older-pw'));
+    await settleLiteTokenStorage();
+    expect(await readLiteBasicSession(1)).toEqual(plain);
+  });
+
+  it('a sign-out while a password is being sealed leaves nothing behind', async () => {
+    const saving = saveLiteBasicSession(0, { serverUrl: SERVER, username: 'a', password: 'secret-pw' });
+    clearLiteSlot(0);
+    await saving;
+    expect(await readLiteBasicSession(0)).toBeNull();
+    expect(sessionStorage.getItem('bulwark-lite:basic:0')).toBeNull();
+  });
+
+  it('clears per slot and all at once, including the Basic fallback', async () => {
     saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'a', refreshToken: 'r' }, true);
-    saveLiteBasicSession(0, { serverUrl: SERVER, username: 'a', password: 'pw' });
-    saveLiteBasicSession(3, { serverUrl: SERVER, username: 'c', password: 'pw3' });
+    await saveLiteBasicSession(0, { serverUrl: SERVER, username: 'a', password: 'pw' });
+    await saveLiteBasicSession(3, { serverUrl: SERVER, username: 'c', password: 'pw3' });
     localStorage.setItem('unrelated', '1');
 
     clearLiteRefreshToken(0);
     expect(readLiteRefreshToken(0)).toBeNull();
-    expect(readLiteBasicSession(0)?.password).toBe('pw');
+    expect((await readLiteBasicSession(0))?.password).toBe('pw');
 
     clearLiteSlot(0);
-    expect(readLiteBasicSession(0)).toBeNull();
-    expect(readLiteBasicSession(3)?.username).toBe('c');
+    expect(await readLiteBasicSession(0)).toBeNull();
+    expect(await readLiteBasicSession(3)).toMatchObject({ username: 'c', password: 'pw3' });
 
     clearAllLiteSessions();
-    expect(readLiteBasicSession(3)).toBeNull();
+    expect(await readLiteBasicSession(3)).toBeNull();
     expect(localStorage.getItem('unrelated')).toBe('1');
   });
 
-  it('ignores corrupt storage entries', () => {
+  it('ignores corrupt storage entries', async () => {
     localStorage.setItem('bulwark-lite:refresh:0', '{not json');
     sessionStorage.setItem('bulwark-lite:basic:0', JSON.stringify({ username: 'x' }));
     localStorage.setItem('bulwark-lite:access:0', JSON.stringify({ accessToken: 'AT' }));
     expect(readLiteRefreshToken(0)).toBeNull();
-    expect(readLiteBasicSession(0)).toBeNull();
+    expect(await readLiteBasicSession(0)).toBeNull();
     expect(readLiteAccessToken(0)).toBeNull();
   });
 });
@@ -493,7 +514,7 @@ describe('lite tokens replaced by a new sign-in (#1571)', () => {
 
   it('retiring a slot forgets and revokes its token', async () => {
     saveLiteRefreshToken(2, { serverUrl: SERVER, username: 'c', refreshToken: 'r2', revocationEndpoint: REVOKE }, false);
-    saveLiteBasicSession(2, { serverUrl: SERVER, username: 'c', password: 'p' });
+    await saveLiteBasicSession(2, { serverUrl: SERVER, username: 'c', password: 'p' });
     saveLiteRefreshToken(3, { serverUrl: SERVER, username: 'd', refreshToken: 'r3', revocationEndpoint: REVOKE }, true);
 
     await retireLiteSlot(2, true);
@@ -501,7 +522,7 @@ describe('lite tokens replaced by a new sign-in (#1571)', () => {
 
     expect(revoked()).toEqual(['r2', 'r3']);
     expect(readLiteRefreshToken(2)).toBeNull();
-    expect(readLiteBasicSession(2)).toBeNull();
+    expect(await readLiteBasicSession(2)).toBeNull();
     expect(readLiteRefreshToken(3)).toBeNull();
   });
 });

@@ -3,7 +3,8 @@
 import { ContactSelectionView, contactAsPerson } from "@/components/contacts/contact-selection-view";
 import { directoryKey } from "@/components/contacts/directory-browser";
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
-import { profileKey } from "@/lib/contacts/employee-directory";
+import { membersOfGroup } from "@/lib/contacts/merge";
+import { comparableAddress } from "@/lib/rfc5322-mailbox";
 import { requestPrint } from "@/stores/print-store";
 import { PluginActions } from "@/components/plugins/plugin-actions";
 import { ContactForm } from "@/components/contacts/contact-form";
@@ -26,7 +27,7 @@ import type { ContactsShell } from "./use-contacts-shell";
 
 type ContactsRightPanelProps =
   Pick<ContactsCategories, "canMoveContacts" | "handleMoveContacts" | "handleSelectCategory" | "isContactReadOnly"> &
-  Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
+  Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
   Pick<ContactsEditorGuard, "guard" | "setEditorDirty"> &
   Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
@@ -76,6 +77,7 @@ export function ContactsRightPanel({
   handleEdit,
   handleEditGroup,
   handleMergeCards,
+  handleCopyToNew,
   handleMoveContacts,
   handleRemoveGroupMember,
   handleRemoveRelated,
@@ -122,7 +124,7 @@ export function ContactsRightPanel({
       <DirectoryEntryDetail
         entry={selectedPrincipal ?? null}
         profile={selectedPrincipal && (!selectedPrincipal.type || selectedPrincipal.type === "individual")
-          ? profiles.get(profileKey(selectedPrincipal.email)) : undefined}
+          ? profiles.get(comparableAddress(selectedPrincipal.email)) : undefined}
         onBrowseDepartment={key => {
           setDepartment(key);
           setDirectorySelection(new Set());
@@ -149,7 +151,8 @@ export function ContactsRightPanel({
   }
   switch (view) {
     case "create":
-      return <ContactForm addressBooks={addressBooks} allKeywords={allKeywords} allOrganizations={allOrganizations} defaultAddressBookId={defaultBookIdForCreate} prefill={createPrefill} onSave={handleSaveNew} onCancel={guard(handleCancel)} onDirtyChange={setEditorDirty} />;
+      // A new copy while the form is open starts it again from that card.
+      return <ContactForm key={createPrefill?.copyOf?.id} addressBooks={addressBooks} allKeywords={allKeywords} allOrganizations={allOrganizations} defaultAddressBookId={defaultBookIdForCreate} prefill={createPrefill} onSave={handleSaveNew} onCancel={guard(handleCancel)} onDirtyChange={setEditorDirty} />;
 
     case "edit":
       if (!selectedContact) return null;
@@ -242,9 +245,7 @@ export function ContactsRightPanel({
             </button>
             {groups.map((group) => {
               const gName = getContactDisplayName(group);
-              const memberCount = group.members
-                ? Object.values(group.members).filter(Boolean).length
-                : 0;
+              const memberCount = membersOfGroup(group, individuals).length;
               return (
                 <button
                   key={group.id}
@@ -293,6 +294,7 @@ export function ContactsRightPanel({
               ? () => setMergePickFor(selectedContact)
               : undefined
           }
+          onCopyToNew={selectedContact ? guard(() => handleCopyToNew(selectedContact)) : undefined}
           onMoveTo={selectedContact && canMoveContacts ? () => handleMoveContacts([selectedContact.id]) : undefined}
           onPrint={selectedContact && !printOff ? () => { void printContact(selectedContact); } : undefined}
           onOpenContact={handleSelectContact}

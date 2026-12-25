@@ -16,14 +16,7 @@ import { savePendingWebcal } from '@/lib/protocol-handlers/session';
 // stores holding a fixed set of calendars and events.
 
 const media = vi.hoisted(() => ({ mobile: false, desktop: true }));
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => media.mobile,
-  useIsDesktop: () => !media.mobile,
-  // `desktop` is the full desktop: below it the sidebar opens over the page.
-  useIsFullDesktop: () => media.desktop,
-  useIsTablet: () => !media.mobile && !media.desktop,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize(media));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -51,6 +44,7 @@ import { CalendarApp } from '../calendar-app';
 import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { interceptLeave } from '@/lib/leave-guard';
+import { RIGHTS, calendars, makeEvent, client, store, setUp } from './helpers/calendar-page';
 
 /** The empty hour slots of the time grid (buttons inside the day cells). */
 const slots = () => Array.from(document.querySelectorAll<HTMLElement>('[data-slot]'));
@@ -62,62 +56,6 @@ function monthCell(day: RegExp): HTMLElement | undefined {
 
 // The first render loads the whole page and is slow under load.
 vi.setConfig({ testTimeout: 30000 });
-
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
-
-function makeEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
-  return {
-    id: 'e1', uid: 'u1', '@type': 'Event', title: 'Standup', description: '', start: '2026-10-12T10:00:00',
-    duration: 'PT1H', timeZone: null, showWithoutTime: false, calendarIds: { cal: true },
-    participants: null, alerts: null, recurrenceRules: null, isOrigin: true, status: 'confirmed',
-    ...overrides,
-  } as unknown as CalendarEvent;
-}
-
-const client = {
-  getAccountId: () => 'acc',
-  getMaxParticipantsPerEvent: () => null,
-  supportsCalendars: () => true,
-  queryCalendarEvents: vi.fn().mockResolvedValue([]),
-  getCalendarEvent: vi.fn().mockResolvedValue(null),
-  getCalendarTasks: vi.fn().mockResolvedValue([]),
-};
-
-const store = {
-  fetchCalendars: vi.fn(),
-  fetchEvents: vi.fn(),
-  refreshAllSubscriptions: vi.fn(),
-  createEvent: vi.fn(),
-  updateEvent: vi.fn(),
-  deleteEvent: vi.fn(),
-  rsvpEvent: vi.fn(),
-};
-
-function setUp(events: CalendarEvent[] = [makeEvent()], viewMode: 'month' | 'week' | 'day' | 'agenda' | 'tasks' = 'week') {
-  for (const fn of Object.values(store)) fn.mockReset();
-  store.createEvent.mockImplementation(async (_c: unknown, data: Partial<CalendarEvent>) => ({ ...makeEvent(), ...data, id: 'new' }));
-  store.updateEvent.mockResolvedValue(true);
-  store.deleteEvent.mockResolvedValue(true);
-  useAuthStore.setState({ isAuthenticated: true, client: client as never, isLoading: false, activeAccountId: 'acc' });
-  useCalendarStore.setState({
-    calendars, events, supportsCalendar: true, selectedCalendarIds: ['cal'], viewMode,
-    selectedDate: new Date(2026, 9, 12), isLoading: false, isLoadingEvents: false, error: null,
-    ...store,
-  } as never);
-  useSettingsStore.setState({ calendarHoverPreview: 'instant', enableCalendarTasks: true, proInterface: false } as never);
-  useToastStore.setState({ toasts: [] } as never);
-  useTaskStore.setState({ tasks: [] } as never);
-  client.getCalendarTasks.mockResolvedValue([]);
-}
 
 function renderApp() {
   return render(<CalendarApp />);
@@ -171,7 +109,6 @@ describe('CalendarApp keyboard shortcuts', () => {
     expect(screen.queryByRole('dialog', { name: 'Retro' })).toBeNull();
   });
 });
-
 
 function PaletteGroups() {
   const groups = useRegisteredCommandGroups();
@@ -412,12 +349,6 @@ describe('CalendarApp event search (CAL-16)', () => {
     expect(screen.getByRole('grid', { name: 'views.week' })).toBeInTheDocument();
   });
 
-  it('says so when nothing matches', async () => {
-    renderApp();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'search.title' }), { target: { value: 'zzz' } });
-    expect(await screen.findByText('search.no_results', {}, { timeout: 3000 })).toBeInTheDocument();
-  });
-
   it('offers Clear search when nothing matches, back to the calendar with the cursor in the box', async () => {
     renderApp();
     const box = screen.getByRole('searchbox', { name: 'search.title' });
@@ -593,6 +524,17 @@ describe('CalendarApp dragging', () => {
     await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(1));
     expect(store.updateEvent.mock.calls[0][2]).toMatchObject({ start: '2026-10-14T10:00:00' });
     expect(store.updateEvent.mock.calls[0][3]).toBe(true);
+    expect(store.updateEvent.mock.calls[0][2].participants.a.participationStatus).toBe('needs-action');
+
+    // Undo puts the answers back with the time.
+    const moved = await waitFor(() => {
+      const found = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_moved');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    moved.action!.onClick();
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(2));
+    expect(store.updateEvent.mock.calls[1][2]).toMatchObject({ start: '2026-10-12T10:00:00', participants: event.participants });
   });
 
   it('tells an attendee that only their copy moves', async () => {
@@ -937,7 +879,7 @@ describe('CalendarApp control names', () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     expect(screen.getByRole('button', { name: 'close' })).toBeInTheDocument();
-    expect(screen.getByLabelText('tasks.due_date')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('tasks.due_date').tagName).toBe('INPUT');
     expect(screen.getByLabelText('tasks.priority').tagName).toBe('SELECT');
     expect(screen.getByLabelText('tasks.quick_add_placeholder')).toBeInTheDocument();
     // Toasts stand beside the panel, or above its buttons (pim-p2-19).

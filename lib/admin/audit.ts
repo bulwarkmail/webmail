@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, type AppendLog, type LogOptions } from '@/lib/shared-store';
 import { ensureStateDir, getStatePath } from './paths';
 import { currentAdminActor } from './session';
-import { AUDIT_ACTION_LABELS, auditActionLabel, formatAuditActor } from './audit-format';
+import { AUDIT_ACTION_LABELS, auditActionLabel, formatAuditActor, type Translate } from './audit-format';
 import { AUDIT_OUTCOMES, SENSITIVE_CONFIG_KEYS, type AuditActor, type AuditEntry, type AuditOutcome } from './types';
 
 const REDACTED = '[redacted]';
@@ -94,7 +94,7 @@ const AUDIT_LOG_FILE = 'audit.log';
  * 10 MB to .1 … .3; the admin page reads all four, so an entry stays in
  * view until it is deleted from disk. Shared mode: one log for every
  * replica, keeping the newest 50 000 entries (about what one 10 MB file
- * holds).
+ * holds), and a second one for refused sign-ins (ATTEMPT_ACTIONS).
  */
 export const AUDIT_LOG_OPTIONS: LogOptions = {
   local: { path: () => getStatePath(AUDIT_LOG_FILE), maxBytes: MAX_LOG_SIZE, rotations: MAX_ROTATIONS },
@@ -103,6 +103,40 @@ export const AUDIT_LOG_OPTIONS: LogOptions = {
 
 function auditStore(): AppendLog {
   return getStore().log('audit', AUDIT_LOG_OPTIONS);
+}
+
+/**
+ * Sign-ins that didn't get in. Anyone can cause them, so with a shared store,
+ * where a log keeps a number of lines, they have one of their own: however
+ * many there are, what admins did stays. Read together with the other.
+ */
+const ATTEMPT_ACTIONS = new Set(['admin.login_failed', 'admin.login_blocked']);
+const ATTEMPTS_LOG_OPTIONS: LogOptions = {
+  // Never written in local mode; the log interface asks for one.
+  local: { path: () => getStatePath('audit-attempts.log'), maxBytes: MAX_LOG_SIZE, rotations: MAX_ROTATIONS },
+  maxEntries: 10_000,
+};
+
+function attemptsStore(): AppendLog {
+  return getStore().log('audit-attempts', ATTEMPTS_LOG_OPTIONS);
+}
+
+const timeOf = (line: string) => /"ts":"([^"]*)"/.exec(line)?.[1] ?? '';
+
+/** Every line the store holds, oldest first (local mode: the current file). */
+export async function readAuditLines(): Promise<string[]> {
+  if (!isSharedMode()) return auditStore().readAll();
+  const [lines, attempts] = await Promise.all([auditStore().readAll(), attemptsStore().readAll()]);
+  if (attempts.length === 0) return lines;
+  // Both are in order: merged by time, so neither has to be sorted.
+  const merged: string[] = [];
+  let next = 0;
+  for (const line of lines) {
+    const time = timeOf(line);
+    while (next < attempts.length && timeOf(attempts[next]) < time) merged.push(attempts[next++]);
+    merged.push(line);
+  }
+  return merged.concat(attempts.slice(next));
 }
 
 /**
@@ -147,7 +181,7 @@ export async function auditLog(
   try {
     // One line per entry; the store rotates the local file (audit.log.3 →
     // deleted, .2 → .3, .1 → .2, audit.log → .1) once it passes 10 MB.
-    await auditStore().append(JSON.stringify(entry));
+    await (shared && ATTEMPT_ACTIONS.has(action) ? attemptsStore() : auditStore()).append(JSON.stringify(entry));
   } catch (error) {
     if (options.requirePersistence) throw error;
     logger.error('Failed to write audit log', {
@@ -162,7 +196,7 @@ export async function auditLog(
 
 /** Read one file at a time, starting with the current local or shared log. */
 async function* auditFiles(): AsyncGenerator<string[]> {
-  yield await auditStore().readAll();
+  yield await readAuditLines();
   if (isSharedMode()) return;
   const file = path.resolve(AUDIT_LOG_OPTIONS.local.path());
   for (let i = 1; i <= AUDIT_LOG_OPTIONS.local.rotations; i++) {
@@ -204,8 +238,12 @@ export interface AuditFilters {
   to?: string;
 }
 
-/** Filtering always sees the same redacted fields as the admin. Keep only the requested rows. */
-export async function scanAuditLog(filters: AuditFilters, visit: (entry: AuditEntry) => void): Promise<void> {
+/**
+ * Filtering always sees the same redacted fields as the admin. Keep only the requested rows.
+ * With `words` (admin.logs in the admin's language), q and actor also match the names the
+ * admin reads, not only the English ones.
+ */
+export async function scanAuditLog(filters: AuditFilters, visit: (entry: AuditEntry) => void, words?: Translate): Promise<void> {
   const q = filters.q?.toLowerCase();
   const actor = filters.actor?.toLowerCase();
   const from = filters.from ? Date.parse(filters.from) : -Infinity;
@@ -219,21 +257,23 @@ export async function scanAuditLog(filters: AuditFilters, visit: (entry: AuditEn
       const time = Date.parse(entry.ts);
       if (time < from || time >= until) continue;
       const who = formatAuditActor(entry.actor).toLowerCase();
-      if (actor && !who.includes(actor) && entry.actor?.via !== actor) continue;
-      if (q && !who.includes(q) && ![entry.action, auditActionLabel(entry.action), entry.ip, entry.correlationId,
+      const shown = words ? formatAuditActor(entry.actor, words).toLowerCase() : '';
+      if (actor && !who.includes(actor) && !shown.includes(actor) && entry.actor?.via !== actor) continue;
+      if (q && !who.includes(q) && !shown.includes(q) && ![entry.action, auditActionLabel(entry.action, undefined, entry.detail),
+        words && auditActionLabel(entry.action, words, entry.detail), entry.ip, entry.correlationId,
         entry.actor?.via, entry.outcome, JSON.stringify(entry.detail)].some(value => value?.toLowerCase().includes(q))) continue;
       visit(entry);
     }
   }
 }
 
-export async function readAuditLog(page = 1, limit = 50, filters: AuditFilters | string = {}): Promise<{ entries: AuditEntry[]; total: number }> {
+export async function readAuditLog(page = 1, limit = 50, filters: AuditFilters = {}, words?: Translate): Promise<{ entries: AuditEntry[]; total: number }> {
   const entries: AuditEntry[] = [];
   const start = (page - 1) * limit;
   let total = 0;
-  await scanAuditLog(typeof filters === 'string' ? { action: filters } : filters, entry => {
+  await scanAuditLog(filters, entry => {
     if (total >= start && entries.length < limit) entries.push(entry);
     total++;
-  });
+  }, words);
   return { entries, total };
 }

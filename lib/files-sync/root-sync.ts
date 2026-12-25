@@ -39,6 +39,7 @@ import type {
   FilesResult,
   FilesRoot,
 } from '@/lib/desktop/types';
+import { TRASH_FOLDER_NAME, trashBatchName } from '@/lib/files-trash';
 import { errorKey, isAuthRefused, isOffline, LocalError, localErrorName, remoteErrorName, type FilesSyncErrorName } from './errors';
 import {
   baseName,
@@ -57,7 +58,8 @@ import {
 } from './names';
 import type { FilesRemote, RemoteNode, RemoteTree } from './remote';
 import { emptyRecord, parseRecord, serializeRecord, type BaseItem, type RootRecord } from './state';
-import type { FilesSyncActivityKind, FilesSyncItemStatus, FilesSyncRootState, FilesSyncRootStatus, MassDeleteOrigin } from './types';
+import type { FilesSyncActivityKind, FilesSyncItemStatus, FilesSyncRootStatus, MassDeleteOrigin } from './types';
+import { joinBytes } from '@/lib/bytes';
 
 const MAX_ROUNDS = 12;
 /** Both sides have a file of this size or less under one name: compare the bytes before calling it a conflict. */
@@ -108,7 +110,7 @@ interface PendingDelete {
 }
 
 class Stop extends Error {
-  constructor(readonly why: 'inactive' | 'offline' | 'auth' | 'not_found' | 'scan', readonly cause?: unknown) {
+  constructor(readonly why: 'inactive' | 'not_found' | 'scan', readonly cause?: unknown) {
     super(why);
     this.name = 'RootStop';
   }
@@ -209,13 +211,12 @@ export class RootSync {
   /** Something changed while it was looked at: another pass, soon. */
   private retrySoon = false;
   private lastSeen = new Map<string, FilesLocalEntry>();
-  private dirty = false;
   private saveChain: Promise<void> = Promise.resolve();
   private waitingSaid = false;
   /** What waits here, counted when the server went away. */
   private offlineWaiting: number | null = null;
-  /** Nodes being placed by this pass, for items: `syncing`. */
-  private busy = new Set<string>();
+  /** Nodes being placed by this pass, for items (`syncing`), with the status each had before. */
+  private busy = new Map<string, FilesSyncItemStatus | undefined>();
   /** Says the root was stopped for good: no pass runs again. */
   stopped = false;
 
@@ -226,10 +227,6 @@ export class RootSync {
 
   get isDrive(): boolean {
     return this.root.kind === 'drive';
-  }
-
-  get massDeletePending(): boolean {
-    return this.massDelete !== null;
   }
 
   /** The record's items, for coverage. */
@@ -250,12 +247,12 @@ export class RootSync {
     this.host.changed(this.root.id);
   }
 
-  private log(kind: FilesSyncActivityKind, direction: 'up' | 'down' | null, path: string, extra: { detail?: string; messageKey?: string } = {}): void {
+  /** @internal */ logActivity(kind: FilesSyncActivityKind, direction: 'up' | 'down' | null, path: string, extra: { detail?: string; messageKey?: string } = {}): void {
     this.host.activity({ rootId: this.root.id, kind, direction, path, ...extra });
   }
 
-  private logError(path: string, name: FilesSyncErrorName, direction: 'up' | 'down' | null = null): void {
-    this.log('error', direction, path, { messageKey: errorKey(name) });
+  /** @internal */ logFailure(path: string, name: FilesSyncErrorName, direction: 'up' | 'down' | null = null): void {
+    this.logActivity('error', direction, path, { messageKey: errorKey(name) });
   }
 
   // ─── The record ─────────────────────────────────────────────
@@ -283,9 +280,7 @@ export class RootSync {
   private save(): Promise<void> {
     if (!this.record) return Promise.resolve();
     const text = this.snapshot();
-    this.saveChain = this.saveChain.then(() => this.host.controls.saveState(this.root.id, text)).catch(() => {
-      this.dirty = true;
-    });
+    this.saveChain = this.saveChain.then(() => this.host.controls.saveState(this.root.id, text)).catch(() => {});
     return this.saveChain;
   }
 
@@ -382,7 +377,7 @@ export class RootSync {
       await this.save();
     } catch (error) {
       await this.save();
-      if (isOffline(error) || (error as Stop)?.why === 'offline') {
+      if (isOffline(error)) {
         // How much waits, for "Offline. 3 changes wait" (files-p3-6).
         this.offlineWaiting = await this.pendingHere().then((waiting) => waiting.length, () => null);
       }
@@ -419,18 +414,18 @@ export class RootSync {
       this.setStatus({ state: 'error', errorKey: errorKey(local ? localErrorName(local) : 'failed') });
       return 'retry';
     }
-    if (isOffline(error) || why === 'offline') {
+    if (isOffline(error)) {
       const pending = this.offlineWaiting ?? Math.max(this.status.pending, this.failed.size);
       if (!this.waitingSaid) {
         this.waitingSaid = true;
         // No path: the root waits as a whole. `detail`: how many changes.
-        this.log('waiting', null, '', { detail: String(pending), messageKey: errorKey('offline') });
+        this.logActivity('waiting', null, '', { detail: String(pending), messageKey: errorKey('offline') });
       }
       this.updateItems();
       this.setStatus({ state: 'offline', pending });
       return 'retry';
     }
-    if (isAuthRefused(error) || why === 'auth') {
+    if (isAuthRefused(error)) {
       this.setStatus({ state: 'error', errorKey: errorKey('server_refused') });
       return 'retry';
     }
@@ -483,7 +478,7 @@ export class RootSync {
       if (!this.allowDeletes && (over(deletes.local.count) || over(deletes.remote.count))) {
         const count = deletes.local.count + deletes.remote.count;
         this.massDelete = { count, deletedOn, ids: [...deletes.local.ids, ...deletes.remote.ids] };
-        this.log('mass-delete', deletedOn === 'this-computer' ? 'up' : 'down', '', { detail: String(count) });
+        this.logActivity('mass-delete', deletedOn === 'this-computer' ? 'up' : 'down', '', { detail: String(count) });
         await this.save();
         return 'confirm';
       }
@@ -513,7 +508,7 @@ export class RootSync {
     for (const node of subtree) {
       if (!items[node.id]) items[node.id] = this.failed.has(node.id) ? 'error' : 'pending';
     }
-    for (const id of this.busy) items[id] = 'syncing';
+    for (const id of this.busy.keys()) items[id] = 'syncing';
     this.items = items;
     if (!this.isDrive) return;
     // A pin goes to what's under it unless that has one of its own (Explorer's rule).
@@ -567,26 +562,28 @@ export class RootSync {
   /** @internal */ noteDone(): void {
     this.setStatus({ done: this.status.done + 1 });
   }
-  /** @internal */ logActivity(kind: FilesSyncActivityKind, direction: 'up' | 'down' | null, path: string, extra: { detail?: string; messageKey?: string } = {}): void {
-    this.log(kind, direction, path, extra);
-  }
   /**
    * @internal A name Files has that this computer can't hold, so it's another here. `path` is the
    * Files name in its folder here, `detail` the name on disk, `messageKey` why (files-p3-12).
    */
   logDiskName(folder: string, filesName: string, diskName: string): void {
     const why = needsDiskName(filesName, this.host.naming) ? 'disk_name' : 'disk_case';
-    this.log('renamed-for-disk', 'down', joinPath(folder, filesName), { detail: diskName, messageKey: why });
-  }
-  /** @internal */ logFailure(path: string, name: FilesSyncErrorName, direction: 'up' | 'down' | null = null): void {
-    this.logError(path, name, direction);
+    this.logActivity('renamed-for-disk', 'down', joinPath(folder, filesName), { detail: diskName, messageKey: why });
   }
   /** @internal */ setBusy(id: string, on: boolean): void {
-    if (on) this.busy.add(id);
-    else this.busy.delete(id);
-  }
-  /** @internal */ get stateLabel(): FilesSyncRootState {
-    return this.status.state;
+    if (on === this.busy.has(id)) return;
+    if (on) {
+      this.busy.set(id, this.items[id]);
+      this.items[id] = 'syncing';
+    } else {
+      const before = this.busy.get(id);
+      this.busy.delete(id);
+      // What is online-only on the drive is known when the pass ends.
+      const after = this.failed.has(id) ? 'error' : this.base.has(id) && !this.isDrive ? 'synced' : before;
+      if (after) this.items[id] = after;
+      else delete this.items[id];
+    }
+    this.host.changed(this.root.id);
   }
 }
 
@@ -701,6 +698,14 @@ class Round {
       return false;
     }
     return entry.size !== item.localSize || entry.mtimeMs !== item.mtimeMs;
+  }
+
+  /**
+   * For a drive file that localChanged calls unchanged: whether it can be marked in sync.
+   * Content that isn't here was not edited, but a file cut to another size was.
+   */
+  private contentKept(item: BaseItem, entry: FilesLocalEntry): boolean {
+    return !!entry.placeholder?.hydrated || entry.size === item.localSize;
   }
 
   private remoteChanged(item: BaseItem, node: RemoteNode): boolean {
@@ -838,8 +843,8 @@ class Round {
       const localChanged = this.localChanged(item, entry);
       const remoteChanged = this.remoteChanged(item, node);
       if (!localChanged && !remoteChanged) {
-        if (this.drive && item.fileId && entry.placeholder && !entry.placeholder.inSync && entry.placeholder.hydrated) {
-          // The same size and time as synced: Windows dropped "in sync" for an attribute.
+        if (this.drive && item.fileId && entry.placeholder && !entry.placeholder.inSync && this.contentKept(item, entry)) {
+          // The same content as synced: Windows dropped "in sync" for an attribute.
           const marked = await this.host.controls.drive?.markInSync(this.root.id, entry.path, item.id, expectOf(entry));
           if (marked?.ok) this.remember(this.adoptLocal(item, marked.value));
         } else if (!item.fileId) {
@@ -938,7 +943,7 @@ class Round {
     let failure: unknown = null;
     const flush = (all: boolean) => {
       if (pendingBytes === 0 || (!all && pendingBytes < PIECE)) return;
-      const piece = concat(pending, pendingBytes);
+      const piece = joinBytes(pending);
       pending = [];
       pendingBytes = 0;
       written += piece.length;
@@ -971,6 +976,16 @@ class Round {
     if (this.drive) {
       const drive = this.host.controls.drive;
       if (!drive) return false;
+      if (entry.placeholder?.identity && !entry.placeholder.inSync && this.contentKept(item, entry)) {
+        // An attribute change dropped the mark, and Windows updates only what is in sync. An
+        // edit since the scan changes the time, and both this and the update refuse it.
+        const marked = await drive.markInSync(this.root.id, entry.path, item.id, expectOf(entry));
+        if (!marked.ok && marked.error === 'changed') {
+          this.sync.markRetry(entry.path);
+          return false;
+        }
+        unwrap(marked);
+      }
       const result = await drive.update(this.root.id, entry.path, { size: node.size, mtimeMs: node.modifiedMs || this.host.now(), identity: node.id, dehydrate: true }, expectOf(entry));
       if (!result.ok && result.error === 'changed') {
         // Saved over meanwhile with a plain write: a change here, which the next round sees.
@@ -996,12 +1011,8 @@ class Round {
     const local = await this.read(entry);
     if (!local) return false;
     const parts: Uint8Array[] = [];
-    let size = 0;
-    await this.remote.download(node, (part) => {
-      parts.push(part);
-      size += part.length;
-    });
-    return sameBytes(local.data, concat(parts, size));
+    await this.remote.download(node, (part) => { parts.push(part); });
+    return sameBytes(local.data, joinBytes(parts));
   }
 
   /** A free name for the copy that lost, next to `path`. */
@@ -1322,10 +1333,10 @@ class Round {
       did += await this.step(null, items[0].path, 'up', async () => {
         const ids = items.map((item) => item.id);
         const trashBefore = this.tree.trashId();
-        const { trashId, batchId } = await this.remote.trash(ids, parent || null, trashBefore, this.host.now());
         const now = this.host.now();
-        if (!trashBefore) this.tree.put({ id: trashId, parentId: null, name: '.Trash', kind: 'directory', blobId: null, size: 0, modifiedMs: now, type: '' });
-        this.tree.put({ id: batchId, parentId: trashId, name: `${now}~${parent}`, kind: 'directory', blobId: null, size: 0, modifiedMs: now, type: '' });
+        const { trashId, batchId } = await this.remote.trash(ids, parent || null, trashBefore, now);
+        if (!trashBefore) this.tree.put({ id: trashId, parentId: null, name: TRASH_FOLDER_NAME, kind: 'directory', blobId: null, size: 0, modifiedMs: now, type: '' });
+        this.tree.put({ id: batchId, parentId: trashId, name: trashBatchName(parent, now), kind: 'directory', blobId: null, size: 0, modifiedMs: now, type: '' });
         for (const item of items) {
           const node = this.tree.get(item.id);
           if (node) this.tree.put({ ...node, parentId: batchId });
@@ -1366,17 +1377,6 @@ function reservedEntry(node: RemoteNode, path: string): FilesLocalEntry {
 
 function placeholderOf(node: RemoteNode, path: string): FilesPlaceholder {
   return { path, kind: node.kind, size: node.kind === 'file' ? node.size : 0, mtimeMs: node.modifiedMs || Date.now(), identity: node.id };
-}
-
-function concat(parts: Uint8Array[], size: number): Uint8Array {
-  if (parts.length === 1) return parts[0];
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
 }
 
 const TYPES: Record<string, string> = {

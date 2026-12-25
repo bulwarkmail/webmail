@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 // A rollback reloads the extension page when it is done. When the admin had
 // opened another extension meanwhile, that reload filled the other
 // extension's page with the one rolled back.

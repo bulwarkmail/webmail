@@ -351,7 +351,7 @@ export function verificationCodeBodyText(email: Pick<Email, 'htmlBody' | 'textBo
     // left, once, rather than to the end of the whole body once per opener.
     const markup = html
       .slice(0, MAX_BODY_HTML)
-      .replace(/<(style|script|title)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ');
+      .replace(/<(style|script|title)(?=[\t\n\f\r />])[^<>]*>[\s\S]*?(?:<\/\1[\t\n\f\r /]*>|$)/gi, ' ');
     if (!htmlMayNameACode(markup)) return '';
     return htmlToPlainText(markup).slice(0, MAX_BODY_TEXT);
   }

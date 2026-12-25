@@ -5,6 +5,8 @@
  * folder they can go in.
  */
 
+import { createListeners } from '../listeners';
+
 export interface FilesUpload {
   files: File[];
   /** A dropped folder: the files carry their paths, and the upload keeps them. */
@@ -17,11 +19,13 @@ interface FilesTarget {
   take: (upload: FilesUpload) => unknown;
   /** The Pro shell keeps Files mounted on a tab out of sight. */
   visible: () => boolean;
+  /** The Files screen's element, to tell which pane it is in. */
+  root?: () => Element | null;
 }
 
 let target: FilesTarget | null = null;
 let waiting: FilesUpload | null = null;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 export function setFilesDropTarget(next: FilesTarget | null): () => void {
   target = next;
@@ -30,15 +34,18 @@ export function setFilesDropTarget(next: FilesTarget | null): () => void {
   };
 }
 
-/** The Files screen on view, if it can take files where it is. */
-export function filesDropTarget(): FilesTarget | null {
-  return target?.visible() ? target : null;
+/** The Files screen on view, if it can take files where it is. With a pane, only the one in it. */
+export function filesDropTarget(pane?: Element | null): FilesTarget | null {
+  if (!target?.visible()) return null;
+  if (!pane) return target;
+  const root = target.root?.();
+  return root && pane.contains(root) ? target : null;
 }
 
 /** Files for the Files screen to upload when it's ready. A newer drop replaces an older one nobody took. */
 export function queueFilesUpload(upload: FilesUpload): void {
   waiting = upload;
-  for (const listener of listeners) listener();
+  listeners.notify();
 }
 
 export function takeQueuedFilesUpload(): FilesUpload | null {
@@ -51,9 +58,4 @@ export function hasQueuedFilesUpload(): boolean {
   return waiting !== null;
 }
 
-export function subscribeQueuedFilesUpload(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeQueuedFilesUpload = listeners.subscribe;

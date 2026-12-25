@@ -5,14 +5,17 @@ import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useEffectiveMailLayout } from '@/hooks/use-effective-mail-layout';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { ArchiveMode, HoverAction, MvInboxType, SwipeAction } from '@/stores/settings-state';
+import type { ArchiveMode, MvInboxType, SwipeAction } from '@/stores/settings-state';
 import { ALL_HOVER_ACTIONS } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { findArchiveMailbox } from '@/stores/email/archive';
 import { cn } from '@/lib/cn';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
-import { MessageListOrderSettings } from './message-list-order-settings';
-import { PrivacyLinkRow } from './privacy-settings';
+import { HoverActionOrder } from './hover-action-order';
+import { MessageListOrderSettings, refetchCurrentList } from './message-list-order-settings';
+import { OrgLockedNote } from './org-locked-note';
+import { PrivacyLinkRow } from './settings-link-row';
 import { AlertTriangle, Check, Loader2, Archive } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { allowEmailMove, createMailboxWithHooks, emitEmailMove } from '@/lib/plugin-mail-hooks';
@@ -34,6 +37,7 @@ export function MessageListSettings() {
   const [reorganizeResult, setReorganizeResult] = useState<string | null>(null);
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
   const archiveActionEnabled = isFeatureEnabled('archiveActionEnabled');
+  const hoverActionsLocked = isSettingLocked('hoverActions');
   // Swipes exist on touch screens only; a mouse user never sees these rows.
   const touchDevice = useMediaQuery('(pointer: coarse)');
   // With the Archive action off, a stored 'archive' swipe does nothing (the row
@@ -68,7 +72,6 @@ export function MessageListSettings() {
     hoverActionsMode,
     hoverActionsCorner,
     listColumns,
-    mailLayout,
     interfaceLayout,
     mvInboxType,
     mvUnreadSectionSize,
@@ -78,13 +81,20 @@ export function MessageListSettings() {
 
   const isFocusedLayout = useEffectiveMailLayout() === 'focus';
   const mountainView = interfaceLayout === 'mountain-view';
+  // With each of its rows hidden by the admin, a section has nothing to show.
+  const actionRowsHidden = (!isFeatureEnabled('hoverActionsConfigEnabled') ||
+    (isSettingHidden('hoverActions') && isSettingHidden('hoverActionsMode') && (hoverActionsMode !== 'floating' || isSettingHidden('hoverActionsCorner')))) &&
+    (!touchDevice || (isSettingHidden('swipeRightAction') && isSettingHidden('swipeLeftAction')));
+  const deleteRowsHidden = isSettingHidden('deleteAction') && (!archiveActionEnabled || isSettingHidden('archiveMode')) &&
+    isSettingHidden('confirmBulkDelete') && isSettingHidden('permanentlyDeleteJunk');
+  const loadingRowsHidden = isSettingHidden('emailsPerPage') && isSettingHidden('searchDefaultScope') && isSettingHidden('clearSearchOnFolderChange');
 
   const handleReorganizeArchive = async () => {
     const { client } = useAuthStore.getState();
     const { mailboxes, fetchMailboxes } = useEmailStore.getState();
     if (!client) return;
 
-    const archiveMailbox = mailboxes.find(m => m.role === 'archive' || m.name.toLowerCase() === 'archive');
+    const archiveMailbox = findArchiveMailbox(mailboxes, null);
     if (!archiveMailbox) return;
 
     setIsReorganizing(true);
@@ -143,21 +153,18 @@ export function MessageListSettings() {
     }
   };
 
-  const segment = (active: boolean) => cn(
-    'px-3 py-1.5 text-xs rounded-md transition-colors duration-150',
-    active ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted hover:bg-accent text-foreground'
-  );
-
   return (
     <div className="space-y-8">
       <SettingsSection id="display" title={tPage('title')} description={tPage('description')}>
         {/* Stored as "disable threading"; shown as the positive choice. */}
-        <SettingItem label={t('group_conversations.label')} description={t('group_conversations.description')}>
+        {!isSettingHidden('disableThreading') && (
+        <SettingItem label={t('group_conversations.label')} description={t('group_conversations.description')} locked={isSettingLocked('disableThreading')}>
           <ToggleSwitch
             checked={!disableThreading}
             onChange={(checked) => updateSetting('disableThreading', !checked)}
           />
         </SettingItem>
+        )}
 
         {!isSettingHidden('groupListByDate') && (
         <SettingItem
@@ -182,8 +189,7 @@ export function MessageListSettings() {
         </SettingItem>
         )}
 
-        {/* Only the layouts with one-line rows can draw them as a table. */}
-        {!isSettingHidden('listColumns') && !mountainView && mailLayout !== 'split' && (
+        {!isSettingHidden('listColumns') && !mountainView && (
         <SettingItem label={t('list_columns.label')} description={t('list_columns.description')} locked={isSettingLocked('listColumns')}>
           <ToggleSwitch
             checked={listColumns}
@@ -193,15 +199,13 @@ export function MessageListSettings() {
         )}
 
         {/* Gmail's inbox types; "Unread first" puts the newest unread mail in a section above the rest. */}
-        {mountainView && (
-        <SettingItem label={t('inbox_type.label')} description={t('inbox_type.description')}>
+        {mountainView && !isSettingHidden('mvInboxType') && (
+        <SettingItem label={t('inbox_type.label')} description={t('inbox_type.description')} locked={isSettingLocked('mvInboxType')}>
           <Select
             value={mvInboxType}
             onChange={(value) => {
               updateSetting('mvInboxType', value as MvInboxType);
-              const client = useAuthStore.getState().client;
-              const store = useEmailStore.getState();
-              if (client && store.selectedMailbox) void store.fetchEmails(client, store.selectedMailbox, { background: true });
+              refetchCurrentList();
             }}
             options={[
               { value: 'default', label: t('inbox_type.default') },
@@ -211,15 +215,13 @@ export function MessageListSettings() {
         </SettingItem>
         )}
 
-        {mountainView && mvInboxType === 'unread-first' && (
-        <SettingItem label={t('unread_section_size.label')} description={t('unread_section_size.description')}>
+        {mountainView && mvInboxType === 'unread-first' && !isSettingHidden('mvUnreadSectionSize') && (
+        <SettingItem label={t('unread_section_size.label')} description={t('unread_section_size.description')} locked={isSettingLocked('mvUnreadSectionSize')}>
           <Select
             value={String(unreadSectionSize(mvUnreadSectionSize))}
             onChange={(value) => {
               updateSetting('mvUnreadSectionSize', Number(value));
-              const client = useAuthStore.getState().client;
-              const store = useEmailStore.getState();
-              if (client && store.selectedMailbox) void store.fetchEmails(client, store.selectedMailbox, { background: true });
+              refetchCurrentList();
             }}
             options={UNREAD_SECTION_SIZES.map((size) => ({ value: String(size), label: t(`unread_section_size.${size}`) }))}
           />
@@ -228,19 +230,23 @@ export function MessageListSettings() {
 
         <MessageListOrderSettings />
 
-        <SettingItem label={tAppearance('tint_list_rows.label')} description={tAppearance('tint_list_rows.description')}>
+        {!isSettingHidden('tintListRowsByTag') && (
+        <SettingItem label={tAppearance('tint_list_rows.label')} description={tAppearance('tint_list_rows.description')} locked={isSettingLocked('tintListRowsByTag')}>
           <ToggleSwitch
             checked={tintListRowsByTag}
             onChange={(checked) => updateSetting('tintListRowsByTag', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('show_verification_codes.label')} description={t('show_verification_codes.description')}>
+        {!isSettingHidden('showVerificationCodes') && (
+        <SettingItem label={t('show_verification_codes.label')} description={t('show_verification_codes.description')} locked={isSettingLocked('showVerificationCodes')}>
           <ToggleSwitch
             checked={showVerificationCodes}
             onChange={(checked) => updateSetting('showVerificationCodes', checked)}
           />
         </SettingItem>
+        )}
 
         {!isSettingHidden('showAttachmentChips') && (
         <SettingItem
@@ -271,15 +277,17 @@ export function MessageListSettings() {
         <PrivacyLinkRow topic="senders" />
       </SettingsSection>
 
-      {(isFeatureEnabled('hoverActionsConfigEnabled') || touchDevice) && (
+      {!actionRowsHidden && (
       <SettingsSection id="actions" title={tPage('sections.actions')}>
-        {isFeatureEnabled('hoverActionsConfigEnabled') && (
+        {isFeatureEnabled('hoverActionsConfigEnabled') && !isSettingHidden('hoverActions') && (
         <div data-search-label={t('hover_actions.label')} className="py-3 border-b border-border last:border-0 space-y-3">
           <div>
             <label className="text-sm font-medium text-foreground">{t('hover_actions.label')}</label>
             <p className="text-xs text-muted-foreground mt-1">{t('hover_actions.description')}</p>
+            {hoverActionsLocked && <OrgLockedNote className="mt-1" />}
           </div>
-          <div className="flex flex-wrap gap-2">
+          {/* As in a SettingItem: the admin's choice stays readable, inert keeps mouse and keyboard off it. */}
+          <div className={cn('flex flex-wrap gap-2', hoverActionsLocked && 'opacity-60')} inert={hoverActionsLocked || undefined}>
             {ALL_HOVER_ACTIONS.filter((action) => archiveActionEnabled || action.id !== 'archive').map((action) => {
               const isEnabled = hoverActions.includes(action.id);
               return (
@@ -288,7 +296,7 @@ export function MessageListSettings() {
                   type="button"
                   onClick={() => {
                     const newActions = isEnabled
-                      ? hoverActions.filter((a: HoverAction) => a !== action.id)
+                      ? hoverActions.filter((a) => a !== action.id)
                       : [...hoverActions, action.id];
                     updateSetting('hoverActions', newActions);
                   }}
@@ -306,12 +314,13 @@ export function MessageListSettings() {
               );
             })}
           </div>
+          <HoverActionOrder archiveActionEnabled={archiveActionEnabled} locked={hoverActionsLocked} />
         </div>
         )}
 
         {/* Where the buttons sit: a row like the others, its control on the right. */}
-        {isFeatureEnabled('hoverActionsConfigEnabled') && (
-          <SettingItem label={t('hover_actions.mode_label')}>
+        {isFeatureEnabled('hoverActionsConfigEnabled') && !isSettingHidden('hoverActionsMode') && (
+          <SettingItem label={t('hover_actions.mode_label')} locked={isSettingLocked('hoverActionsMode')}>
             <RadioGroup
               value={hoverActionsMode}
               onChange={(mode) => updateSetting('hoverActionsMode', mode as 'inline' | 'floating')}
@@ -320,8 +329,8 @@ export function MessageListSettings() {
           </SettingItem>
         )}
 
-        {isFeatureEnabled('hoverActionsConfigEnabled') && hoverActionsMode === 'floating' && (
-          <SettingItem nested label={t('hover_actions.corner_label')}>
+        {isFeatureEnabled('hoverActionsConfigEnabled') && hoverActionsMode === 'floating' && !isSettingHidden('hoverActionsCorner') && (
+          <SettingItem nested label={t('hover_actions.corner_label')} locked={isSettingLocked('hoverActionsCorner')}>
             <div className="grid grid-cols-2 gap-1.5 w-48">
               {(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((corner) => (
                 <button
@@ -329,7 +338,10 @@ export function MessageListSettings() {
                   type="button"
                   aria-pressed={hoverActionsCorner === corner}
                   onClick={() => updateSetting('hoverActionsCorner', corner)}
-                  className={cn(segment(hoverActionsCorner === corner), 'px-2 text-center')}
+                  className={cn(
+                    'px-2 py-1.5 text-xs text-center rounded-md transition-colors duration-150',
+                    hoverActionsCorner === corner ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted hover:bg-accent text-foreground',
+                  )}
                 >
                   {t(`hover_actions.corner_${corner}`)}
                 </button>
@@ -338,8 +350,8 @@ export function MessageListSettings() {
           </SettingItem>
         )}
 
-        {touchDevice && (
-          <SettingItem label={t('swipe_right_action.label')} description={t('swipe_right_action.description')}>
+        {touchDevice && !isSettingHidden('swipeRightAction') && (
+          <SettingItem label={t('swipe_right_action.label')} description={t('swipe_right_action.description')} locked={isSettingLocked('swipeRightAction')}>
             <Select
               value={swipeShown(swipeRightAction)}
               onChange={(value) => updateSetting('swipeRightAction', value as typeof swipeRightAction)}
@@ -348,8 +360,8 @@ export function MessageListSettings() {
           </SettingItem>
         )}
 
-        {touchDevice && (
-          <SettingItem label={t('swipe_left_action.label')} description={t('swipe_left_action.description')}>
+        {touchDevice && !isSettingHidden('swipeLeftAction') && (
+          <SettingItem label={t('swipe_left_action.label')} description={t('swipe_left_action.description')} locked={isSettingLocked('swipeLeftAction')}>
             <Select
               value={swipeShown(swipeLeftAction)}
               onChange={(value) => updateSetting('swipeLeftAction', value as typeof swipeLeftAction)}
@@ -360,6 +372,7 @@ export function MessageListSettings() {
       </SettingsSection>
       )}
 
+      {!deleteRowsHidden && (
       <SettingsSection id="delete" title={tPage('sections.delete')}>
         {!isSettingHidden('deleteAction') && (
         <SettingItem label={t('delete_action.label')} description={t('delete_action.description')} locked={isSettingLocked('deleteAction')}>
@@ -383,8 +396,8 @@ export function MessageListSettings() {
         </SettingItem>
         )}
 
-        {archiveActionEnabled && (
-        <SettingItem label={t('archive_mode.label')} description={t('archive_mode.description')}>
+        {archiveActionEnabled && !isSettingHidden('archiveMode') && (
+        <SettingItem label={t('archive_mode.label')} description={t('archive_mode.description')} locked={isSettingLocked('archiveMode')}>
           <div className="flex flex-col gap-2">
             <Select
               value={archiveMode}
@@ -418,21 +431,27 @@ export function MessageListSettings() {
         </SettingItem>
         )}
 
-        <SettingItem label={t('confirm_bulk_delete.label')} description={t('confirm_bulk_delete.description')}>
+        {!isSettingHidden('confirmBulkDelete') && (
+        <SettingItem label={t('confirm_bulk_delete.label')} description={t('confirm_bulk_delete.description')} locked={isSettingLocked('confirmBulkDelete')}>
           <ToggleSwitch
             checked={confirmBulkDelete}
             onChange={(checked) => updateSetting('confirmBulkDelete', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('permanently_delete_junk.label')} description={t('permanently_delete_junk.description')} advanced>
+        {!isSettingHidden('permanentlyDeleteJunk') && (
+        <SettingItem label={t('permanently_delete_junk.label')} description={t('permanently_delete_junk.description')} locked={isSettingLocked('permanentlyDeleteJunk')} advanced>
           <ToggleSwitch
             checked={permanentlyDeleteJunk}
             onChange={(checked) => updateSetting('permanentlyDeleteJunk', checked)}
           />
         </SettingItem>
+        )}
       </SettingsSection>
+      )}
 
+      {!loadingRowsHidden && (
       <SettingsSection id="loading" title={tPage('sections.loading')} advanced>
         {!isSettingHidden('emailsPerPage') && (
         <SettingItem label={t('emails_per_page.label')} description={t('emails_per_page.description')} locked={isSettingLocked('emailsPerPage')} advanced>
@@ -462,13 +481,16 @@ export function MessageListSettings() {
         </SettingItem>
         )}
 
-        <SettingItem label={t('clear_search_on_folder_change.label')} description={t('clear_search_on_folder_change.description')} advanced>
+        {!isSettingHidden('clearSearchOnFolderChange') && (
+        <SettingItem label={t('clear_search_on_folder_change.label')} description={t('clear_search_on_folder_change.description')} locked={isSettingLocked('clearSearchOnFolderChange')} advanced>
           <ToggleSwitch
             checked={clearSearchOnFolderChange}
             onChange={(checked) => updateSetting('clearSearchOnFolderChange', checked)}
           />
         </SettingItem>
+        )}
       </SettingsSection>
+      )}
     </div>
   );
 }

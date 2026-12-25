@@ -5,15 +5,7 @@ import en from '@/locales/en/common.json';
 import { RuleEditor } from '../rule-editor';
 import { useSettingsStore } from '@/stores/settings-store';
 
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 const filters = en.settings.filters;
 
@@ -179,10 +171,10 @@ describe('RuleEditor', () => {
 
   it('keeps the rarely changed options under More options, open when the rule uses one', () => {
     const { unmount } = render(<RuleEditor rule={existing()} mailboxes={[]} onSave={() => {}} onClose={() => {}} />);
-    expect(screen.queryByLabelText('Skip this rule')).toBeNull();
+    expect(screen.getByLabelText('Skip this rule')).not.toBeVisible();
     unmount();
     render(<RuleEditor rule={existing({ enabled: false })} mailboxes={[]} onSave={() => {}} onClose={() => {}} />);
-    expect(screen.getByLabelText('Skip this rule')).toBeTruthy();
+    expect(screen.getByLabelText('Skip this rule')).toBeVisible();
   });
 
   it('stops later rules when "Continue to apply other rules" is unticked, and can skip the rule', () => {
@@ -221,6 +213,16 @@ describe('RuleEditor', () => {
     expect(previewMatches.mock.calls[0][0].conditions).toEqual([{ field: 'from', comparator: 'contains', value: 'revolut.com' }]);
     fireEvent.click(summary);
     await waitFor(() => expect(screen.getByText('Your account statement is available')).toBeTruthy());
+  });
+
+  it('says that the rule skips flagged mail it matches, until spam is included (#2076)', async () => {
+    const previewMatches = vi.fn().mockResolvedValue({ items: [], total: 2, complete: true, spamBypassed: true });
+    const move = { ...existing(), actions: [{ type: 'move' as const, value: 'News' }] };
+    render(<RuleEditor rule={move} mailboxes={[]} previewMatches={previewMatches} onSave={() => {}} onClose={() => {}} />);
+    await afterPreviewPause();
+    expect(await screen.findByText(en.settings.filters.include_spam_hint)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(en.settings.filters.include_spam));
+    expect(screen.queryByText(en.settings.filters.include_spam_hint)).toBeNull();
   });
 
   it('announces the count in the live region that announced the search, so a screen reader hears it', async () => {
@@ -404,6 +406,18 @@ describe('RuleEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(expect.anything(), { applyTo: 'all' });
     expect(screen.queryByText(filters.editor.trash_title)).toBeNull();
+  });
+
+  it('offers "address contains" for From after "is the address", and saves it (#2227)', () => {
+    const onSave = vi.fn();
+    render(<RuleEditor rule={existing()} mailboxes={[]} onSave={onSave} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Condition 1'), { target: { value: 'from' } });
+    const comparator = screen.getByLabelText('Comparison') as HTMLSelectElement;
+    expect([...comparator.options].map((o) => o.value).slice(-3)).toEqual(['address_is', 'address_contains', 'domain_is']);
+    fireEvent.change(comparator, { target: { value: 'address_contains' } });
+    fireEvent.change(screen.getByLabelText('Condition value'), { target: { value: 'example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0][0].conditions).toEqual([{ field: 'from', comparator: 'address_contains', value: 'example' }]);
   });
 
   it('offers "Delivered to" with address, domain and contains, and saves it (#726)', () => {

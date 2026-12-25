@@ -161,6 +161,46 @@ describe('an address of the Pro shell that reaches its mail surface, while two l
   });
 });
 
+describe('an address of the Mail tab, naming the folder and the message open beside it', () => {
+  beforeEach(() => {
+    useAccountStore.setState({ accounts: [entry('login-a')] });
+    useProTabStore.setState({ tabs: useProTabStore.getState().tabs.filter((tab) => tab.emailData?.emailId !== ID) });
+  });
+  afterEach(() => useAccountStore.setState({ accounts: originalAccounts }));
+
+  // The Mail tab writes its folder and open message into the address. A
+  // reload of it is the Mail tab's view state, not a message permalink: the
+  // message belongs in the reader beside the list (#2239).
+  it('restores the message in the Mail tab instead of opening it as an email tab', async () => {
+    await openAddress(['message', ID], '?account=login-a&folder=a');
+    expect(tabsOf(ID)).toEqual([]);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+
+  it('shows the folder it names, not the first one the message is filed in', async () => {
+    const work = mailbox('w', undefined, 'cf');
+    useEmailStore.setState({ mailboxes: [...folders, work] } as never);
+    getEmail.mockResolvedValue({ ...own, mailboxIds: { a: true, w: true } });
+    await openAddress(['message', ID], '?account=login-a&folder=w');
+    expect(useEmailStore.getState().selectedMailbox).toBe('w');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+
+  it('shows the unified view it names, for a message of a shared account too', async () => {
+    await openAddress(['message', ID], '?account=login-a&owner=ce&folder=unified-inbox');
+    expect(useEmailStore.getState().selectedMailbox).toBe('__unified_inbox__');
+    expect(useEmailStore.getState().isUnifiedView).toBe(true);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+
+  it("shows the message's own folder when the one it names is gone", async () => {
+    useEmailStore.setState({ selectedMailbox: 'elsewhere' } as never);
+    await openAddress(['message', ID], '?account=login-a&folder=gone');
+    expect(useEmailStore.getState().selectedMailbox).toBe('a');
+    expect(useEmailStore.getState().selectedEmail?.id).toBe(ID);
+  });
+});
+
 describe('an address without a login in the Pro shell, with one login', () => {
   beforeEach(() => {
     useAccountStore.setState({ accounts: [{ id: 'login-a', label: 'a', email: 'a@example.org', username: 'a@example.org', serverUrl: 'https://mail.example', isConnected: true } as never] });

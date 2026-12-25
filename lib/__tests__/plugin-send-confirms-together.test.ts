@@ -4,7 +4,7 @@
 // section per plugin; one answer goes to both.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HookBus, setConfirmGatherer } from '../plugin-hook-bus';
-import { awaitDialog, gatherConfirms, GATHERED_DIALOG_ID, head, resetDialogLimits, resolveHead } from '../plugin-sandbox/host-dialog';
+import { awaitDialog, awaitHostQuestion, gatherConfirms, GATHERED_DIALOG_ID, head, resetDialogLimits, resolveHead } from '../plugin-sandbox/host-dialog';
 
 type Check = (email: { to: string[] }) => Promise<boolean | undefined>;
 
@@ -62,6 +62,21 @@ describe('confirms of several send checks', () => {
     const dialog = await nextDialog();
     expect(dialog?.pluginId).toBe('external-mail-warning');
     expect(dialog?.sections).toBeUndefined();
+    resolveHead(true);
+    await expect(outcome).resolves.toBe('allowed');
+  });
+
+  // Its answer lasts: from then on the plugin may forward to that address.
+  it("leave the host's own question about a plugin in a dialog of its own", async () => {
+    bus.register('fwd', async () => (await awaitHostQuestion({ pluginId: 'fwd', kind: 'confirm', title: 'Let fwd forward mail to x@partner.example?', message: '' })) ? undefined : false);
+    bus.register('send-checks', sendChecks);
+    const outcome = bus.interceptOutcomeTogether({ to: [] });
+
+    const first = await nextDialog();
+    expect([first?.pluginId, first?.title, first?.sections]).toEqual(['fwd', 'Let fwd forward mail to x@partner.example?', undefined]);
+    resolveHead(true);
+    const second = await nextDialog();
+    expect([second?.pluginId, second?.title]).toEqual(['send-checks', 'An IBAN is in the text']);
     resolveHead(true);
     await expect(outcome).resolves.toBe('allowed');
   });

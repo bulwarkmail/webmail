@@ -10,7 +10,7 @@ import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
-import { emailExportFilename, DEFAULT_EMAIL_TEMPLATE } from "@/lib/download-filename";
+import { emailExportFilename, DEFAULT_EMAIL_TEMPLATE, type EmailFilenameOptions } from "@/lib/download-filename";
 import { runBatchEmailAction } from "@/lib/email-action-toast";
 import type { Email } from "@/lib/jmap/types";
 import type { CopyTargetAccount } from "@/components/email/email-context-menu";
@@ -19,6 +19,7 @@ import { canCopyBetween, canPrint, deviceSubjectOf, type DeviceSubject } from "@
 import { usePolicyStore } from "@/stores/policy-store";
 import { openPrintWindow } from "@/lib/desktop/print";
 import { nativeSaveAvailable, saveMessagesNatively } from "@/lib/desktop/save-as";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /** What follows an export, by the "After export" setting. */
 export interface ExportFollowUp {
@@ -28,17 +29,19 @@ export interface ExportFollowUp {
   archiveEnabled?: boolean;
 }
 
-/** The .eml name of a message, by the user's file name settings. */
-function exportName(email: Email): string {
+/** The user's file name settings for messages saved or attached as .eml. */
+export function savedEmailFilenameOptions(): EmailFilenameOptions {
   const s = useSettingsStore.getState();
-  return emailExportFilename(email, {
+  return {
     template: s.emailDownloadTemplate || DEFAULT_EMAIL_TEMPLATE,
     spaceReplacement: s.filenameSpaceReplacement,
     lowercase: s.filenameLowercase,
     stripDiacritics: s.filenameStripDiacritics,
     collapseSeparators: s.filenameCollapseSeparators,
-  });
+  };
 }
+
+const exportName = (email: Email) => emailExportFilename(email, savedEmailFilenameOptions());
 
 /**
  * Saves messages as .eml files: in the desktop app through the OS's Save dialog (one
@@ -48,12 +51,13 @@ function exportName(email: Email): string {
  * messages' accounts forbids exporting.
  */
 export function useSaveEmails(): (emails: Email[], followUp?: ExportFollowUp, source?: EmailBlobContext) => Promise<void> {
+  const emailStore = useEmailStoreApi();
   const tNotifications = useTranslations("notifications");
   const tSave = useTranslations("desktopSaveOpen");
   return useCallback(async (emails, followUp = {}, source) => {
     const client = useAuthStore.getState().client;
     const items = emails
-      .map((email) => ({ email, context: emails.length === 1 && source ? source : resolveEmailBlobContext(email, client) }))
+      .map((email) => ({ email, context: emails.length === 1 && source ? source : resolveEmailBlobContext(emailStore.getState, email, client) }))
       .filter(({ email, context }) => !!email.blobId && !!context.client);
     if (items.length === 0) return;
     // The device policy of each message's account (Organisation > Devices); refused,
@@ -88,7 +92,7 @@ export function useSaveEmails(): (emails: Email[], followUp?: ExportFollowUp, so
     const action = useSettingsStore.getState().postExportAction;
     if (action === "archive" && followUp.archiveEnabled !== false) followUp.onArchive?.();
     else if (action === "trash") followUp.onDelete?.();
-  }, [tNotifications, tSave]);
+  }, [emailStore, tNotifications, tSave]);
 }
 
 /**
@@ -141,6 +145,17 @@ export function requestPrint(key: string, subject?: DeviceSubject): boolean {
   return true;
 }
 
+// ── View source from a key or the list ──────────────────────────────────
+
+interface SourceRequest {
+  /** The message (emailKeyFor) whose source was asked for; the reader that has the keyboard shows it. */
+  key: string | null;
+  /** The message opened for its source alone: until its body shows, it was not read. */
+  unread: string | null;
+}
+
+export const useSourceRequestStore = create<SourceRequest>(() => ({ key: null, unread: null }));
+
 // ── Copy to another account ─────────────────────────────────────────────
 
 /**
@@ -150,6 +165,7 @@ export function requestPrint(key: string, subject?: DeviceSubject): boolean {
  * The targets' folders load once `enabled` turns on (a menu opened).
  */
 export function useCopyToAccount(source: Pick<Email, "sourceClientAccountId"> | null, enabled: boolean) {
+  const emailStore = useEmailStoreApi();
   const tNotifications = useTranslations("notifications");
   const accounts = useAccountStore((state) => state.accounts);
   const accountMailboxes = useEmailStore((state) => state.accountMailboxes);
@@ -196,7 +212,7 @@ export function useCopyToAccount(source: Pick<Email, "sourceClientAccountId"> | 
   const copyToAccount = useCallback(async (emails: Email[], accountId: string, mailboxId: string) => {
     // A folder of the messages' own login: a copy there, not to another account.
     if (accountId === sourceLogin) {
-      await runBatchEmailAction(() => copyToFolder(emails, mailboxId), {
+      await runBatchEmailAction(emailStore.getState, emailStore.setState, () => copyToFolder(emails, mailboxId), {
         success: tNotifications("emails_copied", { count: emails.length }),
         error: tNotifications("copy_failed"),
       });
@@ -204,18 +220,18 @@ export function useCopyToAccount(source: Pick<Email, "sourceClientAccountId"> | 
     }
     // Pass the emails, not their ids: an id alone cannot say which
     // account's namesake to copy.
-    const target = useEmailStore.getState().accountMailboxes[accountId]?.find((mb) => mb.id === mailboxId);
+    const target = emailStore.getState().accountMailboxes[accountId]?.find((mb) => mb.id === mailboxId);
     // Backstop for the filter above (a menu opened before the policy changed).
-    if (emails.some((email) => !canCopyBetween(deviceSubjectOf(email) ?? useAuthStore.getState().activeAccountId, accountId))) {
+    if (emails.some((email) => !canCopyBetween(deviceSubjectOf(email, emailStore.getState) ?? useAuthStore.getState().activeAccountId, accountId))) {
       // DevicePolicyHost says why: exporting mail is turned off.
       window.dispatchEvent(new CustomEvent(DOWNLOAD_BLOCKED_EVENT, { detail: { kind: "export" } }));
       return;
     }
-    await runBatchEmailAction(() => copyEmailsToAccount(emails, accountId, target?.originalId ?? mailboxId), {
+    await runBatchEmailAction(emailStore.getState, emailStore.setState, () => copyEmailsToAccount(emails, accountId, target?.originalId ?? mailboxId), {
       success: tNotifications("emails_copied", { count: emails.length }),
       error: tNotifications("copy_failed"),
     });
-  }, [copyEmailsToAccount, copyToFolder, sourceLogin, tNotifications]);
+  }, [emailStore, copyEmailsToAccount, copyToFolder, sourceLogin, tNotifications]);
 
   return { ownTarget, copyTargets, copyToAccount };
 }

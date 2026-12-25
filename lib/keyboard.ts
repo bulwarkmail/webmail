@@ -13,16 +13,18 @@ export function isEditableEventTarget(event: Event): boolean {
     typeof event.composedPath === "function"
       ? event.composedPath()
       : [event.target];
-  return path.some((node) => {
-    if (!(node instanceof HTMLElement)) return false;
-    const tag = node.tagName.toLowerCase();
-    if (tag === "input" || tag === "textarea" || tag === "select") return true;
-    if (node.isContentEditable) return true;
-    // jsdom (tests) doesn't implement isContentEditable; browsers reflect the
-    // property into the attribute, so this also covers "plaintext-only".
-    const attr = node.getAttribute("contenteditable");
-    return attr === "" || attr === "true" || attr === "plaintext-only";
-  });
+  return path.some((node) => node instanceof HTMLElement && isEditableElement(node));
+}
+
+/** A field, or something else that takes text. */
+export function isEditableElement(node: HTMLElement): boolean {
+  const tag = node.tagName.toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return true;
+  if (node.isContentEditable) return true;
+  // jsdom (tests) doesn't implement isContentEditable; browsers reflect the
+  // property into the attribute, so this also covers "plaintext-only".
+  const attr = node.getAttribute("contenteditable");
+  return attr === "" || attr === "true" || attr === "plaintext-only";
 }
 
 /**
@@ -61,6 +63,15 @@ export function isKeyboardLayerOpen(root: ParentNode = document): boolean {
     if (!el.closest('[hidden], [inert], [aria-hidden="true"]')) return true;
   }
   return false;
+}
+
+/** Whether an element is on the page, neither hidden nor inert, and drawn. */
+export function isShown(el: Element): boolean {
+  if (!el.isConnected || el.closest("[hidden], [inert], [aria-hidden='true']")) return false;
+  // checkVisibility() sees display:none and closed drawers; older engines
+  // (and jsdom) don't have it and count every element.
+  const check = (el as Element & { checkVisibility?: () => boolean }).checkVisibility;
+  return typeof check === "function" ? check.call(el) : true;
 }
 
 /**

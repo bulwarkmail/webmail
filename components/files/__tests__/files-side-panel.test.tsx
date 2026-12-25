@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
-import { useFileStore, type FileResource } from '@/stores/file-store';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { FileResource } from '@/stores/file-store';
+import { clearOffers, slotProps, offerSlots } from '@/components/plugins/__tests__/fake-plugin-offer';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // The plugin side panel (app-side-panel) in Files: its button right after
 // the details button, at the end of the header in both of its shapes, the
@@ -12,7 +12,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 vi.mock('@/components/settings/share-collection-dialog', () => ({ ShareCollectionDialog: () => null }));
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock('@/hooks/use-media-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-media-query')>()),
@@ -33,58 +33,8 @@ const photo = {
 } as FileResource;
 
 function renderBrowser(selected: string[] = []) {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({
-      client, sharedRoots: [], allFolders: [folder], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true,
-    });
-  });
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/"
-      resources={[folder, notes, photo]}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set(selected)}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onSetSelection={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onPreviewFile={vi.fn()}
-      onDownload={noop}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-    />,
-  );
+  const client = showRoot([folder]);
+  render(<FileBrowser {...browserProps(client)} resources={[folder, notes, photo]} selectedResources={new Set(selected)} />);
 }
 
 beforeEach(() => {
@@ -93,10 +43,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
 });
 
-const frame = () => screen.queryByTestId('plugin-frame-app-side-panel');
+const frame = () => screen.queryByTestId('slot-app-side-panel');
 const toggle = () => document.querySelector<HTMLElement>('[data-plugin-panel-toggle]')!;
 const details = () => screen.getByRole('button', { name: 'details' });
 
@@ -115,7 +65,7 @@ describe('Files side panel', () => {
     expect(buttons[buttons.length - 1]).toBe(toggle());
     const panel = document.querySelector<HTMLElement>('[data-app-side-panel]')!;
     expect(panel.parentElement!.lastElementChild).toBe(panel);
-    expect(framePropsOf(frame()!)).toEqual({ view: 'files', context: { folder: { id: null, path: '/' } }, focusRequest: 0 });
+    expect(slotProps(frame()!)).toEqual({ view: 'files', context: { folder: { id: null, path: '/' } }, focusRequest: 0 });
   });
 
   it('names the selected files, and keeps the panel and the button while files are selected', () => {
@@ -127,7 +77,7 @@ describe('Files side panel', () => {
     const header = screen.getByRole('toolbar', { name: 'toolbar' });
     const buttons = Array.from(header.querySelectorAll('button'));
     expect(buttons[buttons.length - 1]).toBe(toggle());
-    const context = framePropsOf(frame()!).context as { files: { name: string }[]; fileCount: number };
+    const context = slotProps(frame()!).context as { files: { name: string }[]; fileCount: number };
     expect(context.files.map((f) => f.name)).toEqual(['notes.txt', 'photo.png']);
     expect(context.fileCount).toBe(2);
   });

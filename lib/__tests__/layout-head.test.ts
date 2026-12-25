@@ -246,3 +246,15 @@ describe('root layout theme fonts', () => {
     expect((await fonts()).css).toBeNull();
   });
 });
+
+describe('root layout language', () => {
+  it.each([
+    ['/ar/files/de', 'ar', 'rtl'],
+    // A folder named like a language is not the page's language.
+    ['/files/ar', 'en', 'ltr'],
+  ])('%s starts in %s', async (path, lang, dir) => {
+    onHost('mail.example.com', { 'x-pathname': path });
+    const { html } = await render('brand-palette');
+    expect(html).toMatchObject({ lang, dir });
+  });
+});

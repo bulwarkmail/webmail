@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { useDiscardChanges } from '@/components/settings/use-discard-changes';
 import { substitutePlaceholders, isBuiltInPlaceholder, getPlaceholderDefaults } from '@/lib/template-utils';
+import { cn } from '@/lib/cn';
+import { CONTAINED_HTML_SCROLL_CLASS } from '@/lib/contained-html';
 import { sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import type { EmailTemplate } from '@/lib/template-types';
 
@@ -99,7 +101,7 @@ export function PlaceholderFillModal({
           {preview && (
             <div className="pt-4 border-t border-border">
               <p className="text-xs font-medium text-muted-foreground mb-2">{t('preview')}</p>
-              <div className="text-sm text-foreground whitespace-pre-wrap p-3 rounded-md bg-muted/50 border border-border max-h-32 overflow-y-auto">
+              <div className={cn(CONTAINED_HTML_SCROLL_CLASS, "text-sm text-foreground whitespace-pre-wrap p-3 rounded-md bg-muted/50 border border-border max-h-32")}>
                 {/* The body may come from an imported file or a synced blob; it is markup in the app document here. */}
                 {template.isHTML ? <div dangerouslySetInnerHTML={{ __html: sanitizeEmailHtmlForPreview(preview) }}></div> : preview}
               </div>

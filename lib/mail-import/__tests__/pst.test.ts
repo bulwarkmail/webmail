@@ -39,6 +39,7 @@ describe('PST import (Outlook.pst fixture)', () => {
     const unread = messages.filter((m) => !m.keywords.$seen).map((m) => m.label).sort();
     expect(unread).toEqual(['message 1', 'message 2']);
     expect(messages.reduce((n, m) => n + m.embeddedSkipped, 0)).toBe(4);
+    expect(messages.reduce((n, m) => n + m.attachmentsSkipped, 0)).toBe(0);
   });
 
   it('builds a received message from its original headers with a fresh MIME body', async () => {
@@ -99,6 +100,11 @@ describe('PST import (Outlook.pst fixture)', () => {
 describe('buildMime', () => {
   const base: PstMailData = { subject: 'Prüfung', to: [{ name: 'Jörg', email: 'j@example.org' }], cc: [], bcc: [{ email: 'b@example.org' }], attachments: [] };
 
+  it('writes the day without a leading zero, so mail imported by an earlier version is known again', () => {
+    const mime = new TextDecoder().decode(buildMime({ ...base, text: 'x', date: new Date('2026-05-01T08:09:10Z') }));
+    expect(mime).toContain('Date: Fri, 1 May 2026 08:09:10 +0000');
+  });
+
   it('encodes non-ASCII subjects, names and file names', async () => {
     const mime = buildMime({ ...base, text: 'Grüße', date: new Date('2020-01-02T03:04:05Z'), attachments: [{ filename: 'Bericht ä.pdf', mimeType: 'application/pdf', data: new Uint8Array([1, 2, 3]) }] });
     const text = new TextDecoder().decode(mime);
@@ -111,6 +117,16 @@ describe('buildMime', () => {
     expect(parsed.text?.trim()).toBe('Grüße');
     expect(parsed.attachments[0].filename).toBe('Bericht ä.pdf');
     expect(parsed.date).toBe('2020-01-02T03:04:05.000Z');
+  });
+
+  it('keeps a file name that looks like a parameter', async () => {
+    const parsed = await parse(buildMime({ ...base, text: 'x', attachments: [{ filename: 'Report; name list.pdf', mimeType: 'application/pdf', data: new Uint8Array([1]) }] }));
+    expect(parsed.attachments[0].filename).toBe('Report; name list.pdf');
+  });
+
+  it('keeps a picture inline whose content id is stored in angle brackets', async () => {
+    const parsed = await parse(buildMime({ ...base, html: '<img src="cid:logo@x">', attachments: [{ filename: 'logo.png', mimeType: 'image/png', contentId: '<logo@x>', data: new Uint8Array([1]) }] }));
+    expect(parsed.attachments[0]).toMatchObject({ contentId: '<logo@x>', disposition: 'inline' });
   });
 
   it('attaches an RTF-only body as message.rtf', async () => {
@@ -178,6 +194,33 @@ describe('PST safety', () => {
     const read = readPstMessage(message([{ attachMethod: 1, fileInputStream: big, filename: 'a.iso' }]), 50_000_000);
     expect(read.tooLarge).toBe(true);
     expect(big.readCompletely).not.toHaveBeenCalled();
+  });
+
+  it('keeps the names of a sender and recipients stored without an SMTP address', async () => {
+    const people = [
+      { displayName: 'Jörg Müller', emailAddress: '/O=EXCH/CN=RECIPIENTS/CN=JMUELLER', recipientType: 1 },
+      { displayName: '山田', emailAddress: '', recipientType: 1 },
+      { displayName: 'Ann', smtpAddress: 'ann@example.org', recipientType: 2 },
+      { displayName: '', emailAddress: '', recipientType: 1 },
+    ];
+    const read = readPstMessage({ ...message([]), senderName: 'Eva Sender', senderAddrtype: 'EX', numberOfRecipients: people.length, getRecipient: (i: number) => people[i] });
+    const parsed = await parse(buildMime(read.mail));
+    expect(parsed.from).toMatchObject({ name: 'Eva Sender', address: 'eva-sender@unknown.invalid' });
+    expect(parsed.to).toMatchObject([{ name: 'Jörg Müller', address: 'jorg-muller@unknown.invalid' }, { name: '山田', address: '5c717530@unknown.invalid' }]);
+    expect(parsed.cc).toMatchObject([{ name: 'Ann', address: 'ann@example.org' }]);
+  });
+
+  it('counts attachments it cannot read and keeps the others', () => {
+    const broken = { length: 3, readCompletely: () => { throw new Error('broken block'); } };
+    const read = readPstMessage({
+      ...message([
+        { attachMethod: 1, fileInputStream: broken, filename: 'a.txt' },
+        { attachMethod: 1, get fileInputStream() { throw new Error('broken node'); }, filename: 'b.txt' },
+        { attachMethod: 1, fileInputStream: stream(2), filename: 'c.txt' },
+      ]),
+    });
+    expect(read.unreadableAttachments).toBe(2);
+    expect(read.mail.attachments.map((a) => a.filename)).toEqual(['c.txt']);
   });
 
   it('counts what is left of a folder after a broken item as unreadable', () => {

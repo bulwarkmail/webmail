@@ -3,6 +3,8 @@
 // sets host state therefore checks what it is handed: a slot never gets a
 // state setter or a store action as it is.
 
+import { parseHttpUrl } from '@/lib/http-url';
+
 /** White space, control and format characters (line breaks, direction marks, zero-width spaces). */
 const NOT_IN_A_LINK = /[\s\p{Cc}\p{Cf}]/u;
 
@@ -15,13 +17,8 @@ const NOT_IN_A_LINK = /[\s\p{Cc}\p{Cf}]/u;
 export function isWebLink(value: unknown, max: number): value is string {
   if (typeof value !== 'string' || value.length === 0 || value.length > max) return false;
   if (NOT_IN_A_LINK.test(value)) return false;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '' && !url.username && !url.password;
+  const url = parseHttpUrl(value);
+  return !!url && !url.username && !url.password;
 }
 
 /**

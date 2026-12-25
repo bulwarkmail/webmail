@@ -16,7 +16,8 @@ export interface UseContextMenuReturn<T> {
   /**
    * Open from a contextmenu or click event. Opened by keyboard (a click
    * from Enter/Space, or Shift+F10 / the Menu key) it anchors to the
-   * element the handler sits on instead of the pointer.
+   * element the handler sits on instead of the pointer. A right-click with
+   * Shift held gets the browser's own menu.
    */
   openContextMenu: (e: React.MouseEvent, data: T) => void;
   /**
@@ -93,6 +94,8 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
   openRef.current = contextMenu.isOpen;
 
   const openContextMenu = useCallback((e: React.MouseEvent, data: T) => {
+    // Shift with the right button asks for the browser's own menu. Shift+F10 doesn't.
+    if (e.type === "contextmenu" && e.shiftKey && !openedByKeyboard(e)) return;
     e.preventDefault();
     e.stopPropagation();
 

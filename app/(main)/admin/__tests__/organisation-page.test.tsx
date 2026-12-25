@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 // The Organisation pages edit one scope at a time: Everyone (the global
 // policy) or a domain or group scope. A value a scope doesn't set comes from
 // Everyone and can be reset to it; saving sends the whole policy.

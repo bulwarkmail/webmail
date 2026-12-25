@@ -208,10 +208,6 @@ describe('CalDAV component sets', () => {
       });
     });
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('queries CalDAV components only once during getAllCalendars across all accounts', async () => {
       const calendars = await client.getAllCalendars();
       expect(calendars.length).toBe(3);
@@ -304,10 +300,6 @@ describe('CalDAV component sets', () => {
 <A:supported-calendar-component-set><A:comp name="VTODO"/></A:supported-calendar-component-set>
 </D:prop></D:propstat></D:response></D:multistatus>`),
       );
-    });
-
-    afterEach(() => {
-      vi.restoreAllMocks();
     });
 
     it("classifies the login's own empty list as task-only, and no other account's list of the same name", async () => {

@@ -29,9 +29,10 @@
 import { DEFAULT_ORGANISATION_POLICY, strictestDevices, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { setDownloadGuard } from '@/lib/download-guard';
 import { desktopOfflinePolicy } from '@/lib/desktop/policy';
-import { subjectForAccount } from '@/lib/org/account-subjects';
+import { policyForAccount, subjectForAccount } from '@/lib/org/account-subjects';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import type { StoreGet } from '@/stores/email/types';
 import { usePolicyStore } from '@/stores/policy-store';
 
 export type DevicePolicy = OrganisationPolicy['devices'];
@@ -54,10 +55,11 @@ export type DeviceSubject = string | null | undefined | { sourceClientAccountId?
  * its stamp in the unified views and Pro tabs, else the account whose
  * folders the sidebar shows (another account's Inbox opened from the
  * multi-account sidebar), else the active account (null). The same rule as
- * resolveEmailBlobContext uses to fetch the message.
+ * resolveEmailBlobContext uses to fetch the message. `view`: the store of the mail view
+ * it is shown in, when that is a folder's own tab.
  */
-export function deviceSubjectOf(email: { sourceClientAccountId?: string | null } | null | undefined): string | null {
-  return email?.sourceClientAccountId ?? useEmailStore.getState().viewingAccountId ?? null;
+export function deviceSubjectOf(email: { sourceClientAccountId?: string | null } | null | undefined, view: StoreGet = useEmailStore.getState): string | null {
+  return email?.sourceClientAccountId ?? view().viewingAccountId ?? null;
 }
 
 function accountIdOf(subject: DeviceSubject): string | null {
@@ -78,11 +80,7 @@ function accountIdOf(subject: DeviceSubject): string | null {
 
 /** The device policy of one signed-in account (the active one for null). */
 export function devicesForAccount(subject: DeviceSubject): DevicePolicy {
-  const accountId = accountIdOf(subject);
-  const store = usePolicyStore.getState();
-  const accountSubject = subjectForAccount(accountId);
-  const policy = accountSubject === store.subject ? store.policy : store.resolveFor(accountSubject);
-  const devices = devicesOf(policy);
+  const devices = devicesOf(policyForAccount(accountIdOf(subject)));
   // The desktop app's OS policy says the same thing as the organisation's switch. Not a
   // value that makes no sense: noOffline wipes, and offlineAllowed asks about that one itself.
   const offline = desktopOfflinePolicy();

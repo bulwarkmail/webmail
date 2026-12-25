@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/locales/en/common.json';
+import { getByPath } from '@/lib/get-by-path';
 
 // R-SET-5: every settings search result lands on a row of its page. This
 // renders every settings page in English, with the Advanced switch on and
@@ -18,6 +19,11 @@ vi.unmock('next-intl');
 vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: () => null }));
 // The messagePopouts variant: an installed app, where a message can open in a window of its own.
 const popouts = vi.hoisted(() => ({ on: false }));
+const lite = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/lite', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/lite')>()),
+  get IS_LITE() { return lite.on; },
+}));
 vi.mock('@/hooks/use-popouts-available', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/use-popouts-available')>();
   return {
@@ -53,7 +59,7 @@ const { useFilesSyncStore } = await import('@/stores/files-sync-store');
 const { TourProvider } = await import('@/components/tour/tour-provider');
 const { SETTINGS_TAB_IDS } = await import('@/lib/settings-tabs');
 const { AdvancedSettingsProvider } = await import('../settings-section');
-const { tabSearchEntries, getByPath, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
+const { tabSearchEntries, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
 const { setStoreBackend } = await import('@/lib/store/client/api');
 const pages = {
   account: (await import('../account-settings')).AccountSettings,
@@ -81,7 +87,7 @@ const pages = {
   offline: (await import('@/components/offline/offline-settings')).OfflineSettings,
   privacy: (await import('../privacy-settings')).PrivacySettings,
   about: (await import('../about-data-settings')).AboutSettings,
-  desktop: (await import('../desktop-app-settings')).DesktopAppSettings,
+  desktop: (await import('../desktop-os-settings')).DesktopOsSettings,
   troubleshooting: (await import('../about-data-settings')).TroubleshootingSettings,
 };
 
@@ -91,6 +97,7 @@ const OVERRIDES: Record<string, () => unknown> = {
   // The calendar page keeps it in its store for the next variant; null broke that page there.
   getParticipantIdentities: () => [],
   hasAccountCapability: () => false, supportsCalendars: () => true, supportsPrincipals: () => true, supportsFiles: () => true, hasDelayedSend: () => true,
+  supportsSubmissionExtension: () => true,
   // Sharing and Recover deleted items read these on open.
   getShareTargets: async () => ({ targets: [], failed: [] }), listPrincipals: async () => ({ principals: [], status: 'ok' }),
   getPrincipals: async () => [], listArchivedEmails: async () => ({ items: [], nextPosition: null }),
@@ -193,6 +200,7 @@ describe('settings search index', () => {
       },
       mountainView: () => { useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never); },
       messagePopouts: () => { popouts.on = true; },
+      lite: () => { lite.on = true; },
       multiAccount: () => {
         useAccountStore.setState({ accounts: [
           { id: 'a', label: 'A', email: 'a@example.com', username: 'a@example.com', serverUrl: 'https://x', isDefault: true },
@@ -205,6 +213,7 @@ describe('settings search index', () => {
     // off only for its own entries.
     const onlyPages: Record<string, Set<string>> = {
       touch: pagesWith('touch'), messagePopouts: pagesWith('messagePopouts'), multiAccount: pagesWith('multiAccount'),
+      lite: pagesWith('lite'),
     };
     const mountainViewOff = pagesWith('mountainView');
     const settingsInitial = useSettingsStore.getState();
@@ -215,6 +224,7 @@ describe('settings search index', () => {
     window.matchMedia = realMatchMedia;
     window.bulwarkDesktop = undefined;
     popouts.on = false;
+    lite.on = false;
     useFilesSyncStore.getState().reset();
     apply();
     out[variant] = {};
@@ -269,7 +279,7 @@ describe('settings search index', () => {
         // Rows that name the app show the stock name, as the index does.
         const text = withAppName(getByPath(en, entry.label), 'Bulwark') as string;
         // The desktop app's rows are all drawn in the Windows variant; a Mac row there is the Dock's.
-        const variantName = entry.when?.startsWith('desktop') ? 'desktop' : entry.when === 'browser' || entry.when === 'notMountainView' || entry.when === 'calendar' ? 'base' : (entry.when ?? 'base');
+        const variantName = entry.when?.startsWith('desktop') ? 'desktop' : entry.when === 'browser' || entry.when === 'notMountainView' || entry.when === 'calendar' || entry.when === 'requireTls' ? 'base' : (entry.when ?? 'base');
         if (entry.when === 'desktopMac') continue;
         const variant = out[variantName];
         const parts = TAB_PAGES[tab].map((page) => variant[page]);

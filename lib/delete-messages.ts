@@ -6,7 +6,6 @@ import { runBatchEmailAction, undoMoveAction, type UndoLabels } from "@/lib/emai
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
-import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys, folderToLeaveOnDelete } from "@/stores/email/deletes";
 import { recordUndo } from "@/lib/undo-history";
@@ -14,6 +13,7 @@ import { toast } from "@/stores/toast-store";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { ruleKeys } from "@/stores/email/row-where";
+import type { StoreGet, StoreSet } from "@/stores/email/types";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -23,17 +23,17 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
  * (`leave`, folderToLeaveOnDelete; `leftFolder` names that folder), or
  * moved to the Trash.
  */
-export function deletePlan(messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: Mailbox } {
+export function deletePlan(get: StoreGet, messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: Mailbox } {
   const forever: Email[] = [];
   const trash: Email[] = [];
   const leave: Email[] = [];
   let leftFolder: Mailbox | undefined;
   for (const message of messages) {
-    if (deleteDestroys(message, client)) {
+    if (deleteDestroys(get, message, client)) {
       forever.push(message);
       continue;
     }
-    const folder = folderToLeaveOnDelete(message, client);
+    const folder = folderToLeaveOnDelete(get, message, client);
     if (folder) {
       leave.push(message);
       leftFolder ??= folder;
@@ -154,7 +154,7 @@ async function confirmDelete(o: {
  * leave the list, the rest stay, and the toast says how many stayed and why.
  * False when the user said no.
  */
-export async function deleteMessages(o: {
+export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
   client: IJMAPClient;
   keys?: Set<string>;
   oneConversation?: boolean;
@@ -169,18 +169,20 @@ export async function deleteMessages(o: {
   reopen?: () => void;
   /** The user's Sent copies among them that the list's folder doesn't show (a search row); said in the question and the toast. */
   sentCopies?: number;
+  /** Destroy them wherever they are (Shift+Delete), instead of moving them to the Trash. */
+  forGood?: boolean;
 }): Promise<boolean> {
   const { client, oneConversation = false, confirm, t, tRemove, undo, disableThreading } = o;
-  const state = useEmailStore.getState();
+  const state = get();
   // The ticks as the conversation rule lets Delete take them (ruleKeys).
-  const named = o.keys ?? ruleKeys(client, 'delete');
+  const named = o.keys ?? ruleKeys(get, client, 'delete');
   const keys = named ?? state.selectedEmailKeys;
   if (keys.size === 0) {
     toast.info(t('notifications.row_only_drafts', { count: state.selectedEmailKeys.size }));
     return false;
   }
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
-  const plan = deletePlan(messages, client);
+  const plan: ReturnType<typeof deletePlan> = o.forGood ? { forever: messages, trash: [], leave: [] } : deletePlan(get, messages, client);
   const { forever, trash, leave } = plan;
   if (!isFullCatalogReady()) await waitForFullCatalog();
   // The folder as the sidebar names it ("Papierkorb", not the server's "Deleted Items").
@@ -203,11 +205,11 @@ export async function deleteMessages(o: {
     tRemove,
   }))) return false;
   // Undo puts back what moved to the Trash and what left the Trash or Junk.
-  const restore = trash.length + leave.length > 0 ? restoreBatchesFor([...trash, ...leave], client) : null;
+  const restore = trash.length + leave.length > 0 ? restoreBatchesFor(get, [...trash, ...leave], client) : null;
   const removed = leave.length > 0 ? t('notifications.left_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
-  const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
+  const undoAction = undoMoveAction(get, client, restore, undo, undefined, o.reopen);
   o.beforeDelete?.();
-  const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
+  const listedBefore = new Set(get().emails.map(emailKeyFor));
   const recoverable = [...trash, ...leave];
   const recoverableKeys = recoverable.map(emailKeyFor).filter((key) => listedBefore.has(key));
   let notDeleted: { count: number; reason: string } | null = null;
@@ -223,11 +225,11 @@ export async function deleteMessages(o: {
           : forever.length === 0 && trash.length === 0 && removed
             ? removed
             : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading);
-  await runBatchEmailAction(async () => {
+  await runBatchEmailAction(get, set, async () => {
     // Decided again by where each message is now; destroyed only when the
     // question said so (`forever`).
-    const done = await useEmailStore.getState().batchDelete(client, named, new Set(forever.map(emailKeyFor)));
-    const { emails: listed, error } = useEmailStore.getState();
+    const done = await get().batchDelete(client, named, new Set(forever.map(emailKeyFor)), ...(o.forGood ? [true] : []));
+    const { emails: listed, error } = get();
     if (done || !error || recoverableKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));
     const left = recoverableKeys.filter((key) => listedNow.has(key)).length;
@@ -235,9 +237,9 @@ export async function deleteMessages(o: {
     notDeleted = { count: left, reason: error };
     const goneRecoverable = recoverable.filter((m) => !listedNow.has(emailKeyFor(m)));
     succeededUndo = goneRecoverable.length > 0
-      ? undoMoveAction(client, restoreBatchesFor(goneRecoverable, client), undo, undefined, o.reopen)
+      ? undoMoveAction(get, client, restoreBatchesFor(get, goneRecoverable, client), undo, undefined, o.reopen)
       : undefined;
-    useEmailStore.setState({ error: null });
+    set({ error: null });
     return false;
   }, {
     success: successTitle,

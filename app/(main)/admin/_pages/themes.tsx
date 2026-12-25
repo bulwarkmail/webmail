@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Upload, Loader2, SwatchBook, Lock, Store, Power } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
 import { useInstalledExtensions } from './use-installed-extensions';
@@ -16,6 +16,7 @@ import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { AdminList, AdminListRow } from '@/components/admin/list';
 import { AdminSaveBar } from '@/components/admin/save-bar';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
@@ -23,7 +24,12 @@ import { inputClass } from '@/components/admin/config-items';
 import { cn } from '@/lib/cn';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
+import { grantsQuestion } from './marketplace';
+import { anyGrants, readGrants } from '@/lib/admin/extension-grants';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { useTranslations } from 'next-intl';
 
 // Derive from the single source of truth so newly added built-in themes show
 // up here automatically (was previously a hardcoded subset — see #496).
@@ -40,6 +46,12 @@ function withThemeDefaults(data: SettingsPolicy): SettingsPolicy {
 
 export function ThemesPage() {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.themes');
+  const tExtension = useTranslations('admin.extension');
+  const tAdminCommon = useTranslations('admin.common');
+  const tOrg = useTranslations('admin.org');
+  const tCommon = useTranslations('common');
+  const tColorMode = useTranslations('settings.appearance.theme');
   const {
     entries: themes,
     loading,
@@ -52,18 +64,16 @@ export function ThemesPage() {
     switchOne,
     switchAll,
     discardSwitches,
-  } = useInstalledExtensions('themes', { loadError: 'Could not load the themes', changeError: 'Could not change the theme' });
+  } = useInstalledExtensions('themes', { loadError: t('load_failed'), changeError: tExtension('change_failed', { kind: 'theme' }) });
   const iconFor = useExtensionIcons();
-  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft(withThemeDefaults);
+  const { policy, setPolicy, savedPolicy, loadPolicy, loadFailed: policyLoadFailed, savePolicy } = usePolicyDraft(withThemeDefaults);
   const [uploading, setUploading] = useState(false);
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
 
-  // A policy that can't be loaded leaves the defaults.
-  const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
-
-  useEffect(() => { fetchThemes(); fetchPolicy(); }, [fetchThemes, fetchPolicy]);
+  useEffect(() => { fetchThemes(); void loadPolicy(); }, [fetchThemes, loadPolicy]);
 
   const policyDirty =
     JSON.stringify(policy.themePolicy) !== JSON.stringify(savedPolicy.themePolicy) ||
@@ -75,7 +85,6 @@ export function ThemesPage() {
   // have no way to upload a theme, so it has no switch here.
   function setFeature(key: 'themesEnabled', value: boolean) {
     setPolicy(prev => ({ ...prev, features: { ...prev.features, [key]: value } }));
-    setMessage(null);
   }
 
   function toggleBuiltinTheme(themeId: string) {
@@ -85,7 +94,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledBuiltinThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -93,7 +101,6 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function toggleAdminTheme(themeId: string) {
@@ -103,7 +110,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -111,66 +117,76 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function setDefaultTheme(themeId: string | null) {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         defaultThemeId: themeId,
       },
     }));
-    setMessage(null);
   }
 
   function setColorModePolicy(patch: Partial<Pick<ThemePolicy, 'defaultColorMode' | 'lockColorMode'>>) {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         ...patch,
       },
     }));
-    setMessage(null);
   }
 
   async function save() {
     setSavingPolicy(true);
-    setMessage(null);
     const errors = await saveSwitches();
     if (policyDirty) {
-      const error = await savePolicy('Could not save the theme policy');
+      const error = await savePolicy(t('policy_save_failed'));
       if (error) errors.push(error);
     }
     setSavingPolicy(false);
     setMessage(errors.length > 0
-      ? { type: 'error', text: `Couldn't save everything. ${errors.join('; ')}` }
-      : { type: 'success', text: 'Themes saved. Users get the change when they next open or reload Bulwark.' });
+      ? { type: 'error', text: tExtension('save_partial', { errors: errors.join('; ') }) }
+      : { type: 'success', text: t('saved') });
   }
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    setMessage(null);
-    const formData = new FormData();
-    formData.append('file', file);
+    const send = (review: boolean) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (review) formData.append('review', '1');
+      return apiFetch('/api/admin/themes', { method: 'POST', body: formData });
+    };
     try {
-      const res = await apiFetch('/api/admin/themes', { method: 'POST', body: formData });
+      // A skin restyles every part of the app for everyone, so it is asked about before anything is saved.
+      const asked = await send(true);
+      const question = await asked.json();
+      if (!asked.ok) {
+        setMessage({ type: 'error', text: question.error || tExtension('upload_failed') });
+        return;
+      }
+      const review = question.review as { name: string; version: string; installedVersion?: string; added: unknown } | undefined;
+      const added = review ? readGrants(review.added) : null;
+      if (review && added && anyGrants(added)) {
+        const grants = grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension);
+        if (!(await confirm({ ...grants }))) return;
+      }
+      const res = await send(false);
       const data = await res.json();
       if (res.ok) {
-        const warnings = data.warnings?.length ? ` (${data.warnings.length} warning${data.warnings.length === 1 ? '' : 's'})` : '';
-        setMessage({ type: 'success', text: `"${data.theme.name}" installed${warnings}` });
+        const warnings: number = data.warnings?.length ?? 0;
+        setMessage({ type: 'success', text: t('uploaded', { name: data.theme.name, warnings }) });
         await fetchThemes();
       } else {
-        setMessage({ type: 'error', text: data.error || 'Upload failed' });
+        setMessage({ type: 'error', text: data.error || tExtension('upload_failed') });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Upload failed' });
+      setMessage({ type: 'error', text: tExtension('upload_failed') });
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -191,11 +207,11 @@ export function ThemesPage() {
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
               <Store className="h-4 w-4" />
-              Marketplace
+              {nav.page('marketplace')}
             </AdminButtonLink>
             <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Upload theme
+              {t('upload')}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -214,20 +230,20 @@ export function ThemesPage() {
         <SettingsSection
           id="installed"
           title={nav.section('themes', 'installed')}
-          description={loading || themes.length === 0 ? undefined : `${enabledCount} of ${themes.length} enabled. The switch turns a theme on or off for everyone.`}
+          description={loading || themes.length === 0 ? undefined : t('installed_description', { on: enabledCount, count: themes.length })}
         >
           {loading ? (
             <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-              <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
+              <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
             </div>
           ) : themes.length === 0 ? (
             loadFailed ? (
-              <EmptyState icon={SwatchBook} title="Could not load the themes" />
+              <EmptyState icon={SwatchBook} title={t('load_failed')} />
             ) : (
               // One line, not a big empty box: the built-in themes below are
               // there, and the header already has Marketplace and Upload theme.
               <p className="text-sm text-muted-foreground" data-testid="themes-none-installed">
-                None from the marketplace yet. Users pick from the built-in themes below.
+                {t('none_installed')}
               </p>
             )
           ) : (
@@ -235,10 +251,10 @@ export function ThemesPage() {
               {themes.length > 1 && (
                 <div className="flex items-center justify-end gap-1">
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === themes.length} onClick={() => switchAll(true)}>
-                    <Power className="h-3.5 w-3.5" /> Enable all
+                    <Power className="h-3.5 w-3.5" /> {tExtension('enable_all')}
                   </Button>
                   <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => switchAll(false)}>
-                    <Power className="h-3.5 w-3.5" /> Disable all
+                    <Power className="h-3.5 w-3.5" /> {tExtension('disable_all')}
                   </Button>
                 </div>
               )}
@@ -253,16 +269,16 @@ export function ThemesPage() {
                     titleExtra={(
                       <>
                         <span className="text-xs text-muted-foreground">v{theme.version}</span>
-                        {!theme.enabled && <Badge>Off</Badge>}
-                        {theme.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>Forced on</Badge>}
+                        {!theme.enabled && <Badge>{tAdminCommon('off')}</Badge>}
+                        {theme.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>{t('badge_forced_on')}</Badge>}
                       </>
                     )}
                     description={theme.description}
                     meta={(
                       <>
-                        by {theme.author || 'unknown'}
+                        {theme.author ? tExtension('by_author', { author: theme.author }) : tExtension('by_unknown')}
                         {theme.variants && theme.variants.length > 0 && <> &middot; {theme.variants.join(', ')}</>}
-                        {theme.source?.kind === 'marketplace' && <> &middot; Marketplace</>}
+                        {theme.source?.kind === 'marketplace' && <> &middot; {tExtension('from_marketplace')}</>}
                       </>
                     )}
                     control={(
@@ -270,7 +286,7 @@ export function ThemesPage() {
                         checked={isOn(theme)}
                         disabled={savingPolicy}
                         onChange={(checked) => switchOne(theme.id, checked)}
-                        ariaLabel={`${theme.name} enabled`}
+                        ariaLabel={tExtension('switch_label', { name: theme.name })}
                       />
                     )}
                   />
@@ -280,54 +296,56 @@ export function ThemesPage() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="policy" title={nav.section('themes', 'policy')} description="Control theme availability and defaults for users.">
-          <SettingItem label="Themes" description="Allow users to select and apply themes">
+        <SettingsSection id="policy" title={nav.section('themes', 'policy')} description={t('policy_description')}>
+          {policyLoadFailed ? <PolicyLoadFailed onRetry={() => void loadPolicy()} /> : (<>
+          <SettingItem label={t('switch_themes')} description={t('switch_themes_description')}>
             <ToggleSwitch checked={themesEnabled} onChange={(v) => setFeature('themesEnabled', v)} />
           </SettingItem>
-          <SettingItem label="Default theme" description="Theme applied when users have not chosen one">
+          <SettingItem label={t('default_theme')} description={t('default_theme_description')}>
             <select
               value={policy.themePolicy?.defaultThemeId || ''}
               onChange={(e) => setDefaultTheme(e.target.value || null)}
-              aria-label="Default theme"
+              aria-label={t('default_theme')}
               className={cn(inputClass, 'w-full pe-8 cursor-pointer sm:w-auto')}
             >
-              <option value="">System default</option>
-              <optgroup label="Built-in">
+              <option value="">{t('default_theme_system')}</option>
+              <optgroup label={t('builtin')}>
                 {BUILTIN_THEME_OPTIONS
-                  .filter(t => !disabledBuiltin.includes(t.id))
-                  .map(t => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
+                  .filter(option => !disabledBuiltin.includes(option.id))
+                  .map(option => (
+                    <option key={option.id} value={option.id}>{option.name}</option>
                   ))}
               </optgroup>
               {themes.length > 0 && (
-                <optgroup label="Installed">
+                <optgroup label={t('installed')}>
                   {themes
-                    .filter(t => !disabledInstalled.includes(t.id))
-                    .map(t => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
+                    .filter(option => !disabledInstalled.includes(option.id))
+                    .map(option => (
+                      <option key={option.id} value={option.id}>{option.name}</option>
                     ))}
                 </optgroup>
               )}
             </select>
           </SettingItem>
-          <SettingItem label="Default colour mode" description="Light, dark or system for users who have not picked one">
+          <SettingItem label={t('color_mode')} description={t('color_mode_description')}>
             <select
               value={policy.themePolicy?.defaultColorMode || 'system'}
               onChange={(e) => setColorModePolicy({ defaultColorMode: e.target.value === 'system' ? null : e.target.value as ColorMode })}
-              aria-label="Default colour mode"
+              aria-label={t('color_mode')}
               className={cn(inputClass, 'w-full pe-8 cursor-pointer sm:w-auto')}
             >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
+              <option value="system">{tColorMode('system')}</option>
+              <option value="light">{tColorMode('light')}</option>
+              <option value="dark">{tColorMode('dark')}</option>
             </select>
           </SettingItem>
-          <SettingItem label="Lock colour mode" description="Everyone gets the default colour mode and cannot switch it in settings, on the login page or in the command palette">
+          <SettingItem label={t('lock_color_mode')} description={t('lock_color_mode_description')}>
             <ToggleSwitch checked={lockColorMode} onChange={(v) => setColorModePolicy({ lockColorMode: v })} />
           </SettingItem>
+          </>)}
         </SettingsSection>
 
-        <SettingsSection id="offered" title={nav.section('themes', 'offered')} description="Themes users can pick. Turn one off to hide it from the picker.">
+        {!policyLoadFailed && <SettingsSection id="offered" title={nav.section('themes', 'offered')} description={t('offered_description')}>
           {BUILTIN_THEME_OPTIONS.map(theme => (
             <SettingItem key={theme.id} label={theme.name}>
               <ToggleSwitch checked={!disabledBuiltin.includes(theme.id)} onChange={() => toggleBuiltinTheme(theme.id)} />
@@ -335,7 +353,7 @@ export function ThemesPage() {
           ))}
           {themes.length > 0 && (
             <>
-              <p className="mt-2 text-xs font-semibold text-muted-foreground">Installed</p>
+              <p className="mt-2 text-xs font-semibold text-muted-foreground">{t('installed')}</p>
               {themes.map(theme => (
                 <SettingItem key={theme.id} label={theme.name}>
                   <ToggleSwitch checked={!disabledInstalled.includes(theme.id)} onChange={() => toggleAdminTheme(theme.id)} />
@@ -343,7 +361,7 @@ export function ThemesPage() {
               ))}
             </>
           )}
-        </SettingsSection>
+        </SettingsSection>}
       </div>
 
       <AdminSaveBar
@@ -351,9 +369,10 @@ export function ThemesPage() {
         saving={savingPolicy}
         onSave={() => void save()}
         onDiscard={() => { setPolicy(savedPolicy); discardSwitches(); }}
-        saveLabel="Save"
-        note="Users get the change when they next open or reload Bulwark"
+        saveLabel={tCommon('save')}
+        note={tExtension('save_note')}
       />
+      <ConfirmDialog {...confirmProps} />
     </div>
   );
 }

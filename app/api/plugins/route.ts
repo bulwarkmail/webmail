@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
+import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-details';
 import { getThemeRegistry } from '@/lib/admin/plugin-registry';
 import { pluginListing } from '@/lib/admin/listed-plugins';
 import { configManager } from '@/lib/admin/config-manager';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
 import { internalServerError } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * GET /api/plugins - Public endpoint for clients to discover server-managed plugins & themes
@@ -16,7 +17,7 @@ import { internalServerError } from '@/lib/api/responses';
  * but a session is: the list names the plugins and the hosts they may reach,
  * and the client only syncs after signing in.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   if (!(await canSeeInstanceDetails(request))) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
     const policy = configManager.getPolicy();
     const policyForceEnabledIds = new Set(policy.forceEnabledPlugins || []);
 
-    const [{ listed, stopped }, themeRegistry] = await Promise.all([pluginListing(), getThemeRegistry()]);
+    const [{ listed, stopped }, themeRegistry] = await Promise.all([pluginListing(() => signedInIdentity(request)), getThemeRegistry()]);
 
     const plugins: Record<string, unknown>[] = listed.map(p => ({
       id: p.id,
@@ -63,6 +64,8 @@ export async function GET(request: NextRequest) {
       httpOrigins: p.httpOrigins,
       // Surface so clients can enforce api.http.post path allowlists.
       apiPostPaths: p.apiPostPaths,
+      // Which outside pages the plugin's own frames may embed.
+      frameOrigins: p.frameOrigins,
       // Which credentials the plugin may use through the proxy; no secrets.
       credentials: p.credentials,
       // Per-user settings schema, captured from the manifest at upload/load
@@ -97,6 +100,7 @@ export async function GET(request: NextRequest) {
         variants: t.variants,
         forceEnabled: t.forceEnabled || false,
         hasSkin: t.hasSkin || false,
+        ...(t.layout ? { layout: t.layout } : {}),
         contentHash: t.contentHash,
       }));
 
@@ -105,8 +109,8 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin list error', error);
   }
-}
+});

@@ -2,6 +2,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { endInstant } from '@/lib/calendar-zoned-time';
+import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { participantLimitOf } from '@/lib/calendar-participants';
@@ -13,7 +14,7 @@ import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
-import { mapServerEventToStoreEvent } from '@/stores/calendar/routing';
+import { mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,
@@ -31,6 +32,7 @@ import {
   destroyBrowserOccurrence,
 } from '@/stores/calendar/occurrences';
 import { refetchAfterOccurrenceMutation } from '@/stores/calendar/slices/event-range';
+import { pointerToken } from '@/lib/jmap/patch-pointer';
 
 function getStoreEventDebugSnapshot(event: Partial<CalendarEvent> | null | undefined): Record<string, unknown> | null {
   if (!event) {
@@ -81,50 +83,18 @@ function prepareNewEvent(event: Partial<CalendarEvent>, calendars: Calendar[]) {
   return { cleanEvent, localAccountId, targetAccountId };
 }
 
-function logCreatedEvent(created: CalendarEvent, mappedCreated: CalendarEvent, state: CalendarStore) {
-  const selectedCalendarIds = state.selectedCalendarIds;
-  const createdCalendarIds = Object.keys(mappedCreated.calendarIds || {});
-  const isVisible = createdCalendarIds.some((calendarId) => selectedCalendarIds.includes(calendarId));
-  const currentDateRange = state.dateRange;
-  const inCurrentDateRange = currentDateRange
-    ? mappedCreated.start >= currentDateRange.start && mappedCreated.start <= currentDateRange.end
-    : null;
-
-  debug.log('calendar', 'Calendar createEvent response', {
-    created: getStoreEventDebugSnapshot(created),
-    mappedCreated: getStoreEventDebugSnapshot(mappedCreated),
-    isVisible,
-    currentDateRange,
-    inCurrentDateRange,
-  });
-
-  if (!isVisible) {
-    debug.warn('calendar', 'Created event is hidden by current calendar filters', {
-      selectedCalendarIds,
-      createdCalendarIds,
-    });
-  }
-
-  if (inCurrentDateRange === false) {
-    debug.warn('calendar', 'Created event is outside the currently loaded date range', {
-      currentDateRange,
-      createdStart: mappedCreated.start,
-    });
-  }
-
-  if (mappedCreated.showWithoutTime && mappedCreated.timeZone !== null) {
-    debug.warn('calendar', 'Created all-day event came back with a non-null timeZone', {
-      timeZone: mappedCreated.timeZone,
-      event: getStoreEventDebugSnapshot(mappedCreated),
-    });
-  }
-}
-
 function projectEventUpdate(e: CalendarEvent, localUpdates: Partial<CalendarEvent>): CalendarEvent {
   const merged = { ...e, ...localUpdates };
   // When start changes, shift utcStart/utcEnd by the same delta so the
   // event renders at the new position immediately (optimistic update).
-  if (localUpdates.start && e.start && e.utcStart) {
+  // In another zone the clock times say nothing about the distance: the
+  // new start is read in its own zone.
+  const zoneChanged = localUpdates.timeZone !== undefined && localUpdates.timeZone !== e.timeZone;
+  const rezonedStart = zoneChanged && e.utcStart ? eventStartInstant({ ...merged, utcStart: undefined }) : null;
+  if (rezonedStart) {
+    merged.utcStart = rezonedStart.toISOString();
+    merged.utcEnd = endInstant(rezonedStart, merged.duration, merged.timeZone).toISOString();
+  } else if (localUpdates.start && e.start && e.utcStart) {
     const oldStart = new Date(e.start).getTime();
     const newStart = new Date(localUpdates.start).getTime();
     const delta = newStart - oldStart;
@@ -154,7 +124,7 @@ function prepareEventUpdate(storeEvent: CalendarEvent | undefined, updates: Part
     const remapped: Record<string, boolean> = {};
     for (const [calId, v] of Object.entries(cleanUpdates.calendarIds)) {
       const cal = calendars.find(c => c.id === calId);
-      const rawId = cal?.originalId || calId;
+      const rawId = cal?.originalId || splitStoreId(calId).rawId;
       remapped[rawId] = v;
       storeCalendarIds.set(rawId, calId);
     }
@@ -252,7 +222,10 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         const loginCalendars = localAccountId ? get().calendars.filter((c) => c.localAccountId === localAccountId) : get().calendars;
         const mappedCreated = mapServerEventToStoreEvent(created, loginCalendars, targetAccountId);
 
-        logCreatedEvent(created, mappedCreated, get());
+        debug.log('calendar', 'Calendar createEvent response', {
+          created: getStoreEventDebugSnapshot(created),
+          mappedCreated: getStoreEventDebugSnapshot(mappedCreated),
+        });
 
         set((state) => ({ events: [...state.events, mappedCreated] }));
         // A series shows as its occurrences, which only the range load
@@ -367,7 +340,7 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
           );
         } else {
           // Escape per RFC 6901 (JSON Pointer): ~ → ~0, / → ~1
-          const escapedId = participantId.replace(/~/g, '~0').replace(/\//g, '~1');
+          const escapedId = pointerToken(participantId);
           const patchKey = `participants/${escapedId}/participationStatus`;
           const patch: Record<string, unknown> = { [patchKey]: status };
           if (sentBy !== undefined) patch[`participants/${escapedId}/sentBy`] = sentBy;

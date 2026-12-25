@@ -10,6 +10,7 @@ import { checkCredentials } from './plugin-secrets/credentials';
 import JSZip from 'jszip';
 import {
   ALL_PERMISSIONS,
+  MEDIA_PERMISSIONS,
   ALLOWED_PLUGIN_FILES,
   DEPRECATED_PERMISSIONS,
   MAX_PLUGIN_SIZE,
@@ -22,6 +23,10 @@ import {
   MAX_THEME_SKIN_BYTES,
 } from './plugin-types';
 import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
+import { stableJson } from './stable-json';
+import { compareVersions } from './version-compare';
+import { inflateEntry, ZipEntryTooLargeError } from './zip-entry';
+import { readThemeLayout } from './theme-layout';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -80,58 +85,17 @@ function findRoot(zip: JSZip): string {
   return '';
 }
 
-/**
- * Inflate one entry, stopping as soon as it passes `maxBytes`. The size in
- * the ZIP header is whatever the author wrote, so it can't be trusted to
- * stop a ZIP bomb; counting the inflated bytes can.
- */
+/** One entry of the package, unpacked; null when it isn't there, an error past `maxBytes`. */
 export async function readEntry(pkg: OpenedPackage, name: string, maxBytes = MAX_ENTRY_BYTES): Promise<Uint8Array | null> {
   const entry = pkg.zip.file(pkg.root + name);
   if (!entry || entry.dir) return null;
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    let done = false;
-    // internalStream is part of JSZip's API but missing from its typings.
-    const stream = (entry as unknown as { internalStream(type: 'uint8array'): JSZipStream }).internalStream('uint8array');
-    stream
-      .on('data', (chunk: Uint8Array) => {
-        if (done) return;
-        total += chunk.byteLength;
-        if (total > maxBytes) {
-          done = true;
-          stream.pause();
-          reject(new ExtensionPackageError(`${name} is larger than ${Math.round(maxBytes / 1024)} KB once unpacked`));
-          return;
-        }
-        chunks.push(chunk);
-      })
-      .on('error', (err: Error) => {
-        if (done) return;
-        done = true;
-        reject(new ExtensionPackageError(`Could not read ${name}: ${err.message}`));
-      })
-      .on('end', () => {
-        if (done) return;
-        done = true;
-        const out = new Uint8Array(total);
-        let offset = 0;
-        for (const c of chunks) {
-          out.set(c, offset);
-          offset += c.byteLength;
-        }
-        resolve(out);
-      })
-      .resume();
-  });
-}
-
-interface JSZipStream {
-  on(event: 'data', cb: (chunk: Uint8Array) => void): JSZipStream;
-  on(event: 'error', cb: (err: Error) => void): JSZipStream;
-  on(event: 'end', cb: () => void): JSZipStream;
-  pause(): JSZipStream;
-  resume(): JSZipStream;
+  try {
+    return await inflateEntry(entry, maxBytes);
+  } catch (err) {
+    throw new ExtensionPackageError(err instanceof ZipEntryTooLargeError
+      ? `${name} is larger than ${Math.round(maxBytes / 1024)} KB once unpacked`
+      : `Could not read ${name}: ${(err as Error).message}`);
+  }
 }
 
 export async function readText(pkg: OpenedPackage, name: string, maxBytes = MAX_ENTRY_BYTES): Promise<string | null> {
@@ -210,16 +174,7 @@ const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 /** What an extension version looks like, for callers that take one from a request. */
 export const EXTENSION_VERSION_RE = /^(?=.{1,64}$)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
-/** Compare dotted versions numerically; pre-release tags are ignored. */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = b.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d < 0 ? -1 : 1;
-  }
-  return 0;
-}
+export { compareVersions };
 
 function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, SettingFieldSchema> | undefined {
   if (raw === undefined) return undefined;
@@ -437,6 +392,7 @@ export function checkPluginManifest(m: Record<string, unknown>, opts: { appVersi
   // A string here used to slip past every check and then match by substring
   // ("crypto:full email:send" granted both).
   let permissions: string[] = [];
+  let required: string[] = [];
   if (m.permissions !== undefined) {
     if (!Array.isArray(m.permissions) || m.permissions.some((p) => typeof p !== 'string')) {
       errors.push('"permissions" must be a list of strings');
@@ -449,6 +405,7 @@ export function checkPluginManifest(m: Record<string, unknown>, opts: { appVersi
       }
       const unknown = permissions.filter((p) => !KNOWN_PERMISSIONS.has(p));
       if (unknown.length > 0) errors.push(`Unknown permissions: ${unknown.join(', ')} (this Bulwark version does not offer them)`);
+      required = permissions;
     }
   }
   // Permissions a plugin uses when the webmail offers them: the ones this
@@ -471,6 +428,15 @@ export function checkPluginManifest(m: Record<string, unknown>, opts: { appVersi
   if (tier !== 'privileged' && permissions.includes('keystore')) {
     warnings.push('Left out the "keystore" permission: it needs the privileged tier');
     permissions = permissions.filter((p) => p !== 'keystore');
+  }
+  // The microphone, camera and screen need that tier too. A plugin that can't
+  // do its job without them is refused; an optional one is left out.
+  if (tier !== 'privileged') {
+    for (const perm of MEDIA_PERMISSIONS.filter((p) => permissions.includes(p))) {
+      if (required.includes(perm)) errors.push(`The "${perm}" permission needs the privileged tier`);
+      else warnings.push(`Left out the "${perm}" permission: it needs the privileged tier`);
+      permissions = permissions.filter((p) => p !== perm);
+    }
   }
   if (tier === 'privileged' && !permissions.includes('crypto:full')) {
     errors.push('A privileged plugin must request the "crypto:full" permission');
@@ -523,16 +489,8 @@ export function suspiciousCode(code: string): string[] {
   return SUSPICIOUS_JS_PATTERNS.filter(({ pattern }) => pattern.test(code)).map(({ label }) => label);
 }
 
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
+/** What signatures and approvals are made over: a change of this text breaks them all. */
+export const canonicalJson = stableJson;
 
 /**
  * SHA-256 over the validated manifest and the code. An admin approval is
@@ -680,8 +638,12 @@ export async function readThemePackage(
     return fail([err instanceof ExtensionPackageError ? err.message : 'Invalid ZIP file']);
   }
 
-  const { result: manifest, errors: manifestErrors } = checkThemeManifest(manifestData);
-  if (!manifest) return fail(manifestErrors, warnings, null, pkg);
+  const { result: checked, errors: manifestErrors } = checkThemeManifest(manifestData);
+  if (!checked) return fail(manifestErrors, warnings, null, pkg);
+  // What this version doesn't know is left out, so one package fits older and newer ones.
+  const { layout, warnings: layoutWarnings } = readThemeLayout(manifestData.layout);
+  const manifest: ThemeManifest = { ...checked, layout };
+  warnings.push(...layoutWarnings);
 
   // theme.css is required for v1 themes, optional for v2 ones, whose CSS the
   // compiler can produce from the manifest alone.

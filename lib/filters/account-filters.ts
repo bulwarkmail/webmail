@@ -64,6 +64,24 @@ export class FiltersSaveVetoedError extends Error {
 }
 
 /**
+ * The filters to save were never read from the server, or not to the end:
+ * writing them would replace the script there with what is missing here.
+ * Nothing was written.
+ */
+export class FiltersNotLoadedError extends Error {
+  /** A read is running; the save can be tried again once it is done. */
+  readonly stillReading: boolean;
+  constructor(options: { stillReading?: boolean; cause?: unknown } = {}) {
+    super(options.stillReading
+      ? 'The filters are still being read from the server, so nothing was changed. Try again in a moment.'
+      : 'The filters could not be read from the server, so nothing was changed. Try again later.',
+    { cause: options.cause });
+    this.name = 'FiltersNotLoadedError';
+    this.stillReading = options.stillReading ?? false;
+  }
+}
+
+/**
  * A filter rule as plugins see it. Only what the rule matches and does: the
  * raw Sieve block of a rule written elsewhere is left out, since it can hold
  * anything a hand-edited script holds.
@@ -103,8 +121,10 @@ export function supportsInclude(capabilities: SieveCapabilities | null): boolean
 /**
  * The vacation script the filters script includes when it is written: the
  * active one it takes over from; else the one it includes now, so a save of
- * the rules leaves the auto-reply as it is; else the server's own (see
- * findServerVacationScript).
+ * the rules leaves the auto-reply as it is, unless the server has its own
+ * under another name (Stalwart's move to 1.x renames "vacation" to
+ * "managed", and an include of the old name finds nothing); else the
+ * server's own (see findServerVacationScript).
  */
 export function vacationScriptToInclude(
   scripts: readonly SieveScript[],
@@ -112,8 +132,12 @@ export function vacationScriptToInclude(
 ): string {
   const active = scripts.find(s => s.isActive && isServerVacationScript(s.name));
   if (active) return active.name;
-  if (parsed?.includeVacation) return parsed.vacationScriptName ?? VACATION_SCRIPT_NAME;
-  return findServerVacationScript(scripts)?.name ?? VACATION_SCRIPT_NAME;
+  const server = findServerVacationScript(scripts);
+  if (parsed?.includeVacation) {
+    const named = parsed.vacationScriptName ?? VACATION_SCRIPT_NAME;
+    if (!server || scripts.some(s => s.name === named)) return named;
+  }
+  return server?.name ?? VACATION_SCRIPT_NAME;
 }
 
 /**
@@ -126,9 +150,7 @@ export async function autoReplyIsOff(
   options?: { background?: boolean },
 ): Promise<boolean> {
   try {
-    const response = options?.background
-      ? await client.getVacationResponse(accountId, { background: true })
-      : await client.getVacationResponse(accountId);
+    const response = await client.getVacationResponse(accountId, options);
     return !response.isEnabled;
   } catch {
     return false;
@@ -180,9 +202,9 @@ export async function applyScriptTransforms(content: string, accountId: string |
   if (failed.length > 0) {
     const present = new Set(pluginSectionIds(out));
     const old = extractPluginSections(content).sections.filter((s) => failed.includes(s.id) && !present.has(s.id));
-    for (const section of old) out = `${out.replace(/s*$/, '')}
+    for (const section of old) out = `${out.trimEnd()}
 
-${section.text.replace(/s*$/, '')}
+${section.text.trimEnd()}
 `;
   }
   return out;
@@ -274,13 +296,28 @@ export async function writeFiltersScript(
   return { scriptId: id, content: transformed };
 }
 
+/**
+ * Write the account's filters again as the server has them now, so that
+ * running plugins put their current sections in. A hand-edited script keeps
+ * its text. Throws FiltersNotLoadedError, with nothing written, when the
+ * filters cannot be read.
+ */
+export async function regenerateAccountFilters(client: IJMAPClient, accountId: string): Promise<void> {
+  const filters = await readAccountFilters(client, accountId).catch((cause: unknown) => {
+    throw new FiltersNotLoadedError({ cause });
+  });
+  const { rules, isOpaque } = filters.parsed;
+  await assertFiltersSaveAllowed(rules);
+  const content = isOpaque ? filters.content : renderFiltersScript(rules, filters);
+  await writeFiltersScript(client, accountId, content, filters.script?.id ?? null);
+}
+
 /** What a write replaced, so it can be put back exactly. */
 export interface FiltersChange {
   accountId: string;
   scriptId: string;
   /** The content that was uploaded. */
   written: string;
-  rules: FilterRule[];
   previous: {
     /** null when the write created the script. */
     scriptId: string | null;
@@ -313,7 +350,6 @@ export async function updateAccountFilters(
     accountId,
     scriptId: written.scriptId,
     written: written.content,
-    rules,
     previous: {
       scriptId: filters.script?.id ?? null,
       content: filters.content,

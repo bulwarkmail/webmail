@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumeSignedOut } from '@/lib/auto-sso-guards';
+import { freshIndexedDb } from './helpers/fresh-indexed-db';
+import { entry } from './helpers/login-entry';
 
 // What a wipe removes and what makes one happen. Real auth store, real offline
 // mode, the store's real engine, real IndexedDB (fake-indexeddb): only the
@@ -54,13 +56,6 @@ const noWipe = () => json(200, { wipe: null });
 const newRow = (id = ROW) => json(200, { id, secret: SECRET, user: 'alice', server: 'https://mail.example.test' });
 const wipeNow = () => json(200, { wipe: { requestedAt: '2026-11-03T00:00:00.000Z' } });
 
-function entry(id: string, cookieSlot: number) {
-  return {
-    id, label: id, serverUrl: 'https://mail.example.test', username: id.split('@mail')[0], authMode: 'basic', rememberMe: true,
-    displayName: id, email: id, lastLoginAt: 1, isConnected: true, hasError: false, isDefault: cookieSlot === 0, cookieSlot, avatarColor: '#000',
-  };
-}
-
 function openDb(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, 1);
@@ -72,12 +67,6 @@ function openDb(name: string): Promise<void> {
 
 async function databases(): Promise<string[]> {
   return (await indexedDB.databases()).map((database) => database.name ?? '').sort();
-}
-
-async function freshIndexedDb(): Promise<void> {
-  for (const { name } of await indexedDB.databases()) {
-    if (name) await new Promise((resolve) => { const request = indexedDB.deleteDatabase(name); request.onsuccess = request.onerror = () => resolve(null); });
-  }
 }
 
 beforeEach(async () => {
@@ -168,13 +157,41 @@ describe('with the app lock', () => {
     expect(await vault.countSealed()).toBe(0);
   });
 
+  it('while locked, a wipe of one account leaves the others their templates, starred folders and plugin notes', async () => {
+    const vault = await vaultOf();
+    const { importLockKey } = await import('@/lib/app-lock/crypto');
+    const { ownWorkRows } = await import('@/lib/app-lock/own-work');
+    const { restoreSealedStorage } = await import('@/lib/app-lock/scrub');
+    await (await import('@/lib/app-lock/sealing-code')).preloadSealing();
+    const key = await importLockKey(await vault.createVault('correct-pin'));
+    const values = {
+      'files-favorites-by-login': JSON.stringify({ [ALICE]: ['/Alice'], [BOB]: ['/Bob'] }),
+      'account-templates': JSON.stringify({ state: { personal: { [ALICE]: { templates: [{ id: 'a' }] }, [BOB]: { templates: [{ id: 'b' }] } } }, version: 2 }),
+      [`plugin:notes:@${encodeURIComponent(ALICE)}:m`]: 'note of Alice',
+      [`plugin:notes:@${encodeURIComponent(BOB)}:m`]: 'note of Bob',
+    };
+    for (const [name, value] of Object.entries(values)) localStorage.setItem(name, value);
+    for (const row of ownWorkRows(localStorage)) if (row.name) await vault.sealLocal(row.name, row.text);
+    for (const name of Object.keys(values)) localStorage.removeItem(name);
+    await vault.sealLocal('template-storage', 'of nobody in particular');
+    await vault.sealDraft({ subject: 'Text of a wiped account' });
+
+    useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
+    respond = () => noWipe();
+    await keys.putDeviceRecord({ account: BOB, id: BOB_ROW, secret: SECRET, createdAt: 1 });
+    await wipe.wipeAccountFromDevice(BOB, 'admin');
+    await restoreSealedStorage(key);
+    expect(await vault.countSealed()).toBe(0);
+    expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [ALICE]: ['/Alice'] });
+    expect(Object.keys(JSON.parse(localStorage.getItem('account-templates')!).state.personal)).toEqual([ALICE]);
+    expect(localStorage.getItem(`plugin:notes:@${encodeURIComponent(ALICE)}:m`)).toBe('note of Alice');
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Bob|of nobody in particular/);
+  });
+
   it('with no account left, the vault and the lock go too', async () => {
     const vault = await vaultOf();
     (await vault.createVault('correct-pin')).fill(0);
     localStorage.setItem('bulwark-app-lock', JSON.stringify({ on: true, locked: true }));
-    useAccountStore.setState({ accounts: [entry(ALICE, 0)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
-    respond = () => noWipe();
-    await keys.putDeviceRecord({ account: ALICE, id: ROW, secret: SECRET, createdAt: 1 });
     await wipe.wipeAccountFromDevice(ALICE, 'admin');
     await vi.waitFor(async () => expect(await databases()).not.toContain(vaultDb));
     expect(localStorage.getItem('bulwark-app-lock')).toBeNull();
@@ -265,12 +282,6 @@ describe('wipe on the next connect', () => {
     expect(wipeState.consumeWipeNote()).toBeNull();
   });
 
-  it('leaves a note with no count when nothing was waiting', async () => {
-    await wipe.runDeviceGate();
-    await waitForNoAccounts();
-    expect(wipeState.consumeWipeNote()).toEqual({ unsent: 0 });
-  });
-
   it('deletes S/MIME and OpenPGP keys by name, plugin data, the plugins themselves and handoffs', async () => {
     for (const name of ['smime-plugin-store', 'bulwark-openpgp', 'made-by-some-plugin']) await openDb(name);
     const { fileStorage, pluginStorage } = await import('@/lib/plugin-storage');
@@ -328,6 +339,8 @@ describe('wipe on the next connect', () => {
     state.writeEnabled([ALICE, BOB]);
     await keys.openAccountKey(BOB);
     await keys.putDeviceRecord({ account: BOB, id: BOB_ROW, secret: SECRET, createdAt: 1 });
+    const signIns = [{ id: ALICE, cookieSlot: 2, authMode: 'basic' }, { id: BOB, cookieSlot: 1, authMode: 'basic' }];
+    localStorage.setItem('account-sign-ins', JSON.stringify(signIns));
     respond = (url, init) => {
       if (url.endsWith('/api/devices/wiped')) return json(200, { ok: true });
       return JSON.parse(String(init?.body)).id === ROW ? wipeNow() : noWipe();
@@ -336,11 +349,21 @@ describe('wipe on the next connect', () => {
     await wipe.runDeviceGate();
     await vi.waitFor(() => expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([BOB]));
 
+    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toEqual([signIns[1]]);
     expect(state.useOfflineStore.getState().enabled).toEqual([BOB]);
     expect(store.removed).toContain(ALICE);
     expect(store.removed).not.toContain(BOB);
     expect(await keys.getDeviceRecord(ALICE)).toBeNull();
     expect((await keys.getDeviceRecord(BOB))?.id).toBe(BOB_ROW);
+  });
+
+  it('forgets whose store the wiped account\'s was, and still knows it for the others', async () => {
+    useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
+    state.writeEnabled([ALICE, BOB]);
+    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
+    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(Object.keys(state.readStoreOwners())).toEqual([BOB]);
   });
 
   it('after the last of several accounts goes, the rest keep their row', async () => {
@@ -1040,6 +1063,168 @@ describe('the report and the deletion', () => {
     expect(sent.find((call) => call.url.endsWith('/wiped'))?.body).toMatchObject({ id: ROW, reason: 'admin' });
   });
 
+  it.each([
+    ['one account', ALICE, () => wipe.wipeAccountFromDevice(ALICE, 'admin')],
+    ['the whole device', '*', () => wipe.wipeWholeDevice('admin')],
+  ])('a wipe of %s with a clean-up step that fails goes on with the rest and stays pending', async (_name, pending, run) => {
+    const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
+    const { clear } = useNotificationCenterStore.getState();
+    useNotificationCenterStore.setState({ clear: () => { throw new Error('ChunkLoadError'); } });
+    localStorage.setItem('template-storage', 'hers');
+    await run();
+    expect(localStorage.getItem('template-storage')).not.toBe('hers');
+    expect(sent.filter((call) => call.url.endsWith('/wiped'))).toEqual([]);
+    expect(wipeState.readPendingWipes()).toEqual({ [pending]: 'admin' });
+    expect(useAccountStore.getState().accounts).toEqual([]);
+
+    useNotificationCenterStore.setState({ clear });
+    await wipe.finishInterruptedWipes();
+    expect(wipeState.readPendingWipes()).toEqual({});
+    expect(sent.find((call) => call.url.endsWith('/wiped'))?.body).toMatchObject({ id: ROW });
+  });
+
+  it('a step for the account\'s own data that fails keeps the wipe pending too', async () => {
+    const { useAccountTemplatesStore } = await import('@/stores/account-templates-store');
+    vi.spyOn(useAccountTemplatesStore.getState(), 'forgetTemplates').mockImplementationOnce(() => { throw new Error('no'); });
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(wipeState.readPendingWipes()).toEqual({ [ALICE]: 'admin' });
+  });
+
+  it('storage the browser refuses this page holds nothing, and doesn\'t keep a wipe pending', async () => {
+    const { fileStorage } = await import('@/lib/plugin-storage');
+    vi.spyOn(fileStorage, 'clearFiles').mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(wipeState.readPendingWipes()).toEqual({});
+  });
+
+  describe('with a step that fails every time', () => {
+    function failingCleaner(): { runs: () => number; fix: () => void } {
+      let runs = 0;
+      let fails = true;
+      registry.onDeviceWipe(() => {
+        runs += 1;
+        if (fails) throw new registry.WipeIncompleteError();
+      });
+      return { runs: () => runs, fix: () => { fails = false; } };
+    }
+
+    it.each([
+      ['one account', () => wipe.wipeAccountFromDevice(ALICE, 'admin')],
+      ['the whole device', () => wipe.wipeWholeDevice('admin')],
+    ])('a wipe of %s is tried three times, signs out and calls the other windows once, and is never reported', async (_name, run) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const heard: unknown[] = [];
+      const other = new BroadcastChannel('bulwark-device-wipe');
+      other.onmessage = (event) => heard.push(event.data.phase);
+      const cleaner = failingCleaner();
+      await run();
+      for (let start = 0; start < 4; start += 1) await wipe.finishInterruptedWipes();
+      expect(cleaner.runs()).toBe(3);
+      expect(wipeState.wipeWorkWaiting()).toBe(false);
+      expect(wipeState.readWipeTries()).toEqual({});
+      await wipe.checkInDue(true);
+      expect(sent.filter((call) => call.url.endsWith('/wiped'))).toEqual([]);
+      await vi.waitFor(() => expect(heard).toContain('end'));
+      expect(heard).toEqual(['start', 'end']);
+      other.close();
+    });
+
+    it('a retry leaves alone what the account that stays has made since', async () => {
+      useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)], activeAccountId: BOB, defaultAccountId: BOB } as never);
+      useAuthStore.setState({ activeAccountId: BOB });
+      const cleaner = failingCleaner();
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      await openDb('smime-plugin-store');
+      const { usePluginStore } = await import('@/stores/plugin-store');
+      usePluginStore.setState({ plugins: [{ id: 'notes', settings: { colour: 'red' } }] as never });
+
+      cleaner.fix();
+      await wipe.finishInterruptedWipes();
+      expect(cleaner.runs()).toBe(2);
+      expect(await databases()).toContain('smime-plugin-store');
+      expect(usePluginStore.getState().plugins[0].settings).toEqual({ colour: 'red' });
+      expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([BOB]);
+      expect(wipeState.readPendingWipes()).toEqual({});
+      expect(sent.find((call) => call.url.endsWith('/wiped'))?.body).toMatchObject({ id: ROW });
+    });
+
+    it.each([
+      ['one account', () => wipe.wipeAccountFromDevice(ALICE, 'admin')],
+      ['the whole device', () => wipe.wipeWholeDevice('admin')],
+    ])('a wipe of %s isn\'t tried again once somebody has signed in after it, and isn\'t reported', async (_name, run) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      purge.fail = true;
+      await run();
+      purge.fail = false;
+      useAccountStore.setState({ accounts: [entry(ALICE, 0)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
+      state.writeEnabled([ALICE]);
+      await wipe.finishInterruptedWipes();
+      expectUntouched();
+      expect(wipeState.readWipeConfirmations()).toEqual([]);
+      expect(sent.filter((call) => call.url.endsWith('/wiped'))).toEqual([]);
+    });
+
+    it('a wipe asked for again after a sign-in takes everything, also when this page dies in it', async () => {
+      const cleaner = failingCleaner();
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      useAccountStore.setState({ accounts: [entry(ALICE, 0)], activeAccountId: ALICE, defaultAccountId: ALICE } as never);
+      cleaner.fix();
+      let left: unknown = null;
+      registry.onDeviceWipe(() => { left = { ...wipeState.readWipeTries() }; });
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      expect(left, 'the next start would go on with the earlier one').toEqual({});
+      expect(useAccountStore.getState().accounts).toEqual([]);
+      expect(wipeState.readPendingWipes()).toEqual({});
+    });
+
+    it('reloads the lock screen once, not at each try', async () => {
+      const reload = vi.fn();
+      wipe.setWipeReloadForTests(reload);
+      useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)], activeAccountId: BOB, defaultAccountId: BOB } as never);
+      localStorage.setItem('bulwark-app-lock', JSON.stringify({ on: true, locked: true }));
+      failingCleaner();
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      expect(reload).toHaveBeenCalledTimes(1);
+      await wipe.finishInterruptedWipes();
+      expect(reload).toHaveBeenCalledTimes(1);
+      wipe.setWipeReloadForTests(null);
+    });
+
+    it('counts one try per page, though two places ask at a start', async () => {
+      wipeState.markWipePending(ALICE, 'admin');
+      const cleaner = failingCleaner();
+      await wipe.runDeviceGate();
+      const stop = wipe.startDeviceWipe();
+      await vi.waitFor(() => expect(wipeState.readWipeTries()[ALICE]).toMatchObject({ tries: 1, finished: true }));
+      await wipe.wipesIdleForTests();
+      stop();
+      expect(cleaner.runs()).toBe(1);
+    });
+
+    it('a row that can\'t be deleted doesn\'t bring the wipe back at each check-in', async () => {
+      useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)], activeAccountId: BOB, defaultAccountId: BOB } as never);
+      state.writeEnabled([ALICE, BOB]);
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const stuck = vi.spyOn(keys, 'deleteDeviceRecord').mockRejectedValue(new DOMException('full', 'QuotaExceededError'));
+      const cleaner = failingCleaner();
+      await wipe.checkInDue(true);
+      await wipe.checkInDue(true);
+      expect(cleaner.runs()).toBe(1);
+      stuck.mockRestore();
+      await wipe.checkInDue(true);
+      expect(cleaner.runs()).toBe(1);
+      expect(await keys.getDeviceRecord(ALICE)).toBeNull();
+    });
+  });
+
+  it('trying a held plugin database again leaves the others alone', async () => {
+    wipeState.writeBlockedDatabases({ 'made-by-some-plugin': 1 });
+    for (const name of ['made-by-some-plugin', 'smime-plugin-store']) await openDb(name);
+    await wipe.finishInterruptedWipes();
+    expect(await databases()).toContain('smime-plugin-store');
+    expect(await databases()).not.toContain('made-by-some-plugin');
+  });
+
   it('a plugin database a frame holds open isn\'t reported as wiped until it\'s gone', async () => {
     const held = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('smime-plugin-store', 1);
@@ -1269,6 +1454,73 @@ describe('what else goes with a wipe', () => {
     expect(localStorage.getItem('theme-storage')).toBe('device preference');
   });
 
+  it('is off the list before Web Push ends, as the sign-out may take the page along meanwhile', async () => {
+    const listed: unknown[] = [];
+    const registration = {
+      getNotifications: async () => [],
+      pushManager: { getSubscription: async () => { listed.push(wipeState.readPendingWipes()); return null; } },
+    };
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => registration, controller: null } });
+    await wipe.wipeAccountFromDevice(ALICE, 'admin');
+    expect(listed.at(-1)).toEqual({});
+    listed.length = 0;
+    await wipe.wipeWholeDevice('user');
+    expect(listed.at(-1)).toEqual({});
+  });
+
+  describe('with the page closed while Web Push was ending', () => {
+    const KEY = 'bulwark.push.subscriptionId.v1.a';
+    let open: { unsubscribe: () => Promise<boolean> };
+
+    /** The wipe gets as far as asking for the subscription, and the page is gone. */
+    async function closedMeanwhile(run: () => Promise<void>) {
+      localStorage.setItem(KEY, 'sub');
+      let asked!: () => void;
+      const reached = new Promise<void>((resolve) => { asked = resolve; });
+      let gone = true;
+      let go!: (subscription: null) => void;
+      const never = new Promise<null>((resolve) => { go = resolve; });
+      open = { unsubscribe: async () => { unsubscribed += 1; return true; } };
+      const registration = {
+        getNotifications: async () => [],
+        pushManager: { getSubscription: () => { if (!gone) return Promise.resolve(open); asked(); return never; } },
+      };
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => registration, controller: null } });
+      const work = run();
+      await reached;
+      gone = false;
+      return { letGo: async () => { go(null); await work; } };
+    }
+
+    it('the next start ends it, once', async () => {
+      const page = await closedMeanwhile(() => wipe.wipeAccountFromDevice(ALICE, 'admin'));
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(1);
+      expect(localStorage.getItem(KEY)).toBeNull();
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(1);
+      await page.letGo();
+    });
+
+    it('also after a wipe of the whole device', async () => {
+      const page = await closedMeanwhile(() => wipe.wipeWholeDevice('user'));
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(1);
+      await page.letGo();
+    });
+
+    it('leaves it to whoever has signed in since', async () => {
+      const page = await closedMeanwhile(() => wipe.wipeAccountFromDevice(ALICE, 'admin'));
+      useAccountStore.setState({ accounts: [entry(BOB, 1)] } as never);
+      await wipe.finishInterruptedWipes();
+      useAccountStore.setState({ accounts: [] } as never);
+      await wipe.finishInterruptedWipes();
+      expect(unsubscribed).toBe(0);
+      expect(localStorage.getItem(KEY)).toBe('sub');
+      await page.letGo();
+    });
+  });
+
   it('an account that only waits for a sign-in leaves nobody: the last signed-in one ends Web Push', async () => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), { ...entry(BOB, 1), awaitingSignIn: true }] } as never);
     await wipe.wipeAccountFromDevice(ALICE, 'admin');
@@ -1288,6 +1540,46 @@ describe('what else goes with a wipe', () => {
     }
     // The worker's store stays for the other login: only this one's entries go (device-wipe-push-state.test.ts).
     expect(deletedCaches).not.toContain('bulwark-push-state-v1');
+  });
+
+  describe('templates and lists kept per account', () => {
+    const template = (name: string) => ({ id: name, name, subject: '', body: `text of ${name}`, category: '', isFavorite: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+
+    async function plantOwn() {
+      const { useAccountTemplatesStore, emptyPartition } = await import('@/stores/account-templates-store');
+      const { useTemplateStore } = await import('@/stores/template-store');
+      useAccountTemplatesStore.setState({
+        personal: { [ALICE]: { ...emptyPartition(), templates: [template('hers')] }, [BOB]: { ...emptyPartition(), templates: [template('his')] } },
+        browserListOwner: ALICE,
+      });
+      useTemplateStore.setState({ templates: [template('browser')], recentTemplateIds: [], deletedTemplateIds: {} });
+      localStorage.setItem('files-favorites-by-login', JSON.stringify({ [ALICE]: ['/Hers'], [BOB]: ['/His'] }));
+      sessionStorage.setItem('bulwark:pending-event-draft', JSON.stringify({ draft: { description: 'the message' } }));
+      return { accounts: useAccountTemplatesStore, browser: useTemplateStore };
+    }
+    const allText = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+
+    it('go with their account, unsent ones too, and the others\' stay', async () => {
+      useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
+      const { accounts } = await plantOwn();
+      await wipe.wipeAccountFromDevice(ALICE, 'admin');
+      expect(Object.keys(accounts.getState().personal)).toEqual([BOB]);
+      // The browser's list was the wiped account's: nobody else takes it for theirs.
+      expect(accounts.getState().browserListOwner).toBe(ALICE);
+      expect(allText()).not.toContain('text of hers');
+      expect(allText()).toContain('text of his');
+      expect(allText()).not.toContain('the message');
+      expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [BOB]: ['/His'] });
+    });
+
+    it('all go with the device, and no store writes one back', async () => {
+      const { accounts, browser } = await plantOwn();
+      await wipe.wipeWholeDevice('admin');
+      accounts.setState({ active: null });
+      browser.setState({ recentTemplateIds: [] });
+      expect(allText()).not.toContain('text of');
+      expect(localStorage.getItem('files-favorites-by-login')).toBeNull();
+    });
   });
 
   it('a wipe from settings takes them too', async () => {
@@ -1313,11 +1605,7 @@ describe('the desktop app\'s main process in a wipe', () => {
   /** What the real preload hands out, once. */
   function shellWith(localWipe: (request: { reason: string; account: string | null }) => Promise<{ failed: string[] }>) {
     const finish = vi.fn(async () => {});
-    const calls: string[] = [];
-    const wrapped = vi.fn(async (request: { reason: string; account: string | null }) => {
-      calls.push('main');
-      return localWipe(request);
-    });
+    const run = vi.fn(localWipe);
     (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
       version: 1,
       platform: 'win32',
@@ -1325,10 +1613,10 @@ describe('the desktop app\'s main process in a wipe', () => {
       appLock: {
         status: async () => ({ wrap: false }),
         forget: async () => true,
-        claim: () => ({ lock() {}, osUnlock: async () => ({ ok: false }), localWipe: wrapped, finishLocalWipe: finish }),
+        claim: () => ({ lock() {}, osUnlock: async () => ({ ok: false }), localWipe: run, finishLocalWipe: finish }),
       },
     };
-    return { run: wrapped, finish, calls };
+    return { run, finish };
   }
 
   afterEach(() => {

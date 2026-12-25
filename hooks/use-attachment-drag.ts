@@ -79,13 +79,16 @@ export function useAttachmentDrag(
   const ownedRef = useRef<boolean>(false);
   const inFlightRef = useRef<Promise<string | null> | null>(null);
   const blobRef = useRef<Blob | null>(null);
+  const goneRef = useRef(false);
   const nativeDrag = canDragNativeFiles() && !!source.getBlob;
   // A token works in every browser; `DownloadURL` only where the OS reads it.
   const downloadUrlSupported = nativeDrag || isDragOutSupported();
   const canStartDrag = enabled && (downloadUrlSupported || !!source.blobId);
 
   useEffect(() => {
+    goneRef.current = false;
     return () => {
+      goneRef.current = true;
       if (urlRef.current && ownedRef.current) {
         URL.revokeObjectURL(urlRef.current);
       }
@@ -115,6 +118,10 @@ export function useAttachmentDrag(
     inFlightRef.current = source
       .getBlobUrl()
       .then((url) => {
+        if (url && goneRef.current) {
+          URL.revokeObjectURL(url);
+          return null;
+        }
         if (url && !urlRef.current) {
           urlRef.current = url;
           // Mark as owned so we revoke on unmount. Callers that hand back a

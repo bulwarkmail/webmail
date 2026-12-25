@@ -242,7 +242,7 @@ describe('CalendarManagementSettings for a managed shared account', () => {
 
   afterEach(async () => {
     const { useManagedAccountStore } = await import('@/stores/managed-account-store');
-    useManagedAccountStore.getState().clear();
+    useManagedAccountStore.getState().setManagedAccount(null);
     vi.restoreAllMocks();
   });
 

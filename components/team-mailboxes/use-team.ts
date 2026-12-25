@@ -6,15 +6,17 @@
  * so the UI shows nothing new there.
  */
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { confirmGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { anyTeamMailboxOn } from '@/lib/team-mailboxes/host-flag';
 import { teamFor, type TeamRef } from '@/lib/team-mailboxes/team';
 import { registerSelf } from '@/lib/team-mailboxes/names';
 import { noteKeyFor, type NoteEntry } from '@/lib/team-mailboxes/note-format';
@@ -27,6 +29,8 @@ import {
   type PendingNote,
   type TeamState,
 } from '@/stores/team-mailbox-store';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
+import type { StoreGet } from '@/stores/email/types';
 
 type Stamped = Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null | undefined;
 
@@ -39,9 +43,9 @@ export interface TeamContext {
  * The login and account a message is read through. Never throws: a badge or
  * a button must not take a list row or the reader down.
  */
-function safeContext(email: NonNullable<Stamped>, authClient: IJMAPClient | null): { client: IJMAPClient | null; accountId?: string; clientAccountId?: string } | null {
+function safeContext(get: StoreGet, email: NonNullable<Stamped>, authClient: IJMAPClient | null): { client: IJMAPClient | null; accountId?: string; clientAccountId?: string } | null {
   try {
-    return resolveEmailBlobContext(email, authClient);
+    return resolveEmailBlobContext(get, email, authClient);
   } catch {
     return null;
   }
@@ -49,6 +53,7 @@ function safeContext(email: NonNullable<Stamped>, authClient: IJMAPClient | null
 
 /** The team mailbox a message belongs to (login + account), or null. Starts loading its notes. */
 export function useTeamOf(email: Stamped): TeamContext | null {
+  const emailStore = useEmailStoreApi();
   const authClient = useAuthStore((s) => s.client);
   const rawPolicy = usePolicyStore((s) => s.rawPolicy);
   const groupsRevision = useConfirmedGroups((s) => s.revision);
@@ -59,7 +64,7 @@ export function useTeamOf(email: Stamped): TeamContext | null {
   const owner = email?.sourceAccountId ?? '';
   const resolved = useMemo(() => {
     void selectedMailbox; void viewingAccountId;
-    return email ? safeContext(email, authClient) : null;
+    return email ? safeContext(emailStore.getState, email, authClient) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the stamps, not the object
   }, [source, owner, !!email, authClient, selectedMailbox, viewingAccountId]);
   const context = useMemo(() => {
@@ -114,6 +119,36 @@ export function useUnifiedHasTeam(enabled: boolean): boolean {
   }, [enabled, unifiedScope, rawPolicy, groupsRevision]);
 }
 
+/**
+ * Whether a signed-in login has a team mailbox with the feature on. Any of
+ * them counts, not only the active one: its settings order the hover
+ * buttons of every row on screen, also of another login's folders browsed
+ * from here and of the cross-account Unified Inbox. The settings place the
+ * team buttons only where they can show (#2136).
+ */
+export function useAnyLoginHasTeam(): boolean {
+  // Follow what the answer reads: the logins, the policy, the server's group answers.
+  const client = useAuthStore((s) => s.client);
+  useAuthStore((s) => s.activeAccountId);
+  const logins = useAuthStore((s) => s.connectedAccountsRevision);
+  // A login whose session ran out leaves the list without that revision.
+  useAccountStore((s) => s.accounts);
+  const rawPolicy = usePolicyStore((s) => s.rawPolicy);
+  useConfirmedGroups((s) => s.revision);
+  useEffect(() => {
+    for (const each of [client, ...useAuthStore.getState().getAllConnectedClients().values()]) {
+      if (each && !useConfirmedGroups.getState().groups.get(each)) void confirmGroups(each);
+    }
+  }, [client, logins]);
+  if (anyTeamMailboxOn()) return true;
+  for (const [loginId, each] of useAuthStore.getState().getAllConnectedClients()) {
+    for (const accountId of useConfirmedGroups.getState().groups.get(each) ?? []) {
+      if (teamFor(each, loginId, accountId, rawPolicy)) return true;
+    }
+  }
+  return false;
+}
+
 export function useTeamState(key: string | null | undefined): TeamState | undefined {
   return useTeamMailboxStore((s) => (key ? s.teams[key] : undefined));
 }
@@ -140,34 +175,21 @@ export function useConversationNotes(team: TeamState | undefined, keys: readonly
 /**
  * The note field to open, asked for from outside the conversation (the row
  * menu's Note, a notification): the conversation opens it when it shows that
- * message.
+ * message of that team (`teamKey`): message ids repeat between accounts.
  */
 interface NoteFieldRequest {
+  teamKey: string | null;
   emailId: string | null;
   /** A note to scroll to (a mention notification). */
   noteId: string | null;
   at: number;
 }
-export const useNoteFieldRequest = create<NoteFieldRequest>()(() => ({ emailId: null, noteId: null, at: 0 }));
+export const useNoteFieldRequest = create<NoteFieldRequest>()(() => ({ teamKey: null, emailId: null, noteId: null, at: 0 }));
 
-export function requestNoteField(emailId: string): void {
-  useNoteFieldRequest.setState({ emailId, noteId: null, at: Date.now() });
+export function requestNoteField(teamKey: string, emailId: string): void {
+  useNoteFieldRequest.setState({ teamKey, emailId, noteId: null, at: Date.now() });
 }
 
-export function requestNoteFocus(emailId: string, noteId: string): void {
-  useNoteFieldRequest.setState({ emailId, noteId, at: Date.now() });
-}
-
-function subscribeOnline(callback: () => void): () => void {
-  window.addEventListener('online', callback);
-  window.addEventListener('offline', callback);
-  return () => {
-    window.removeEventListener('online', callback);
-    window.removeEventListener('offline', callback);
-  };
-}
-
-/** Whether the browser says it is online. */
-export function useOnline(): boolean {
-  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+export function requestNoteFocus(teamKey: string, emailId: string, noteId: string): void {
+  useNoteFieldRequest.setState({ teamKey, emailId, noteId, at: Date.now() });
 }

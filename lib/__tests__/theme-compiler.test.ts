@@ -157,6 +157,21 @@ describe('compileAdvancedTheme', () => {
     expect(warnings).toHaveLength(0);
   });
 
+  it('respects a *-foreground from the common tokens when light or dark sets the base', () => {
+    const { css } = compileAdvancedTheme(
+      baseManifest({
+        variants: ['light', 'dark'],
+        derive: true,
+        tokens: {
+          common: { 'primary-foreground': '#ff00ff' },
+          light: { primary: '#000000' },
+          dark: { primary: '#ffffff' },
+        },
+      }),
+    );
+    expect([...css.matchAll(/--color-primary-foreground: ([^;]+)/g)].map((m) => m[1])).toEqual(['#ff00ff', '#ff00ff']);
+  });
+
   it('warns when extends parent cannot be resolved', () => {
     const { warnings } = compileAdvancedTheme(
       baseManifest({

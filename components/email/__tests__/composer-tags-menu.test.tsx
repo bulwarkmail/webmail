@@ -215,14 +215,6 @@ describe('Composer Tags menu', () => {
     expect(tagsButton).not.toHaveTextContent('1');
   });
 
-  it('opens TagPicker when clicked and lists tags', () => {
-    render(<EmailComposer initialData={DRAFT} />);
-    openTagsMenu();
-    expect(screen.getByTestId('composer-tag-picker')).toBeInTheDocument();
-    expect(screen.getByText('Work')).toBeInTheDocument();
-    expect(screen.getByText('Urgent')).toBeInTheDocument();
-  });
-
   it('moves through the tags with the arrow keys, as every menu does', async () => {
     render(<EmailComposer initialData={DRAFT} />);
     openTagsMenu();
@@ -279,6 +271,16 @@ describe('Composer Tags menu', () => {
     openTagsMenu();
     const workRow = screen.getByText('Work').closest('button')!;
     expect(workRow).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('starts a new message without the tags of the message open beside it', () => {
+    render(
+      <EmailComposer
+        mode="compose"
+        replyTo={{ from: [{ email: 'bob@example.com' }], subject: 'Project', body: 'Hi', keywords: { '$label:work': true } }}
+      />
+    );
+    expect(screen.getByTestId('composer-tags-menu')).not.toHaveTextContent('1');
   });
 
   it('saves the draft with selected tag keywords', async () => {

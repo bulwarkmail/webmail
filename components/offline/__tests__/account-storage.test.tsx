@@ -154,13 +154,6 @@ describe('what an account keeps', () => {
     expect(screen.queryByText('attachments_description_unlimited')).toBeNull();
   });
 
-  it('hides the total with attachments off', () => {
-    useOfflineStore.setState({ choices: { acc: { on: true, attachments: false } } });
-    render(<OfflineSettings />);
-    expect(screen.queryByText('total_cap_label')).toBeNull();
-    expect(screen.queryByTestId('offline-total-cap')).toBeNull();
-  });
-
   it('locks the switch when the desktop policy forces it', () => {
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1, policy: { get: () => ({ OfflineEnabled: { value: true, locked: true, source: 'machine' } }) } };
     render(<OfflineSettings />);

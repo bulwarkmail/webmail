@@ -9,7 +9,7 @@
  */
 
 import type { BusyPeriod } from '@/lib/jmap/types';
-import { fromWallClock, getWallClock } from '@/lib/timezone';
+import { addDays, dayOf, instantAt, weekdayOf, type GridDay } from '@/lib/scheduling-assistant';
 import { resolveDisplayHours } from '@/lib/calendar-display-range';
 
 export const SEARCH_WORKING_DAYS = 10;
@@ -40,12 +40,6 @@ export interface Slot {
   end: Date;
 }
 
-interface Day {
-  year: number;
-  month: number;
-  day: number;
-}
-
 export function workingDaySet(value: unknown): Set<number> {
   const days = Array.isArray(value) ? value.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6) : [];
   return new Set(days.length > 0 ? days : DEFAULT_WORKING_DAYS);
@@ -60,31 +54,14 @@ export function searchHours(startHour: unknown, endHour: unknown): { startMinute
   return { startMinutes: hours.startMinutes, endMinutes: hours.endMinutes };
 }
 
-function nextDay(d: Day): Day {
-  const date = new Date(Date.UTC(d.year, d.month - 1, d.day + 1));
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
-}
-
-function weekday(d: Day): number {
-  return new Date(Date.UTC(d.year, d.month - 1, d.day)).getUTCDay();
-}
-
-function at(d: Day, minutes: number, timeZone: string): Date {
-  // 24:00 is midnight of the next day.
-  const day = minutes >= 1440 ? nextDay(d) : d;
-  const m = minutes % 1440;
-  return fromWallClock({ ...day, hour: Math.floor(m / 60), minute: m % 60, second: 0 }, timeZone);
-}
-
 /** The working days the search covers, from today on, in `timeZone`. */
-function searchDays(now: Date, timeZone: string, workingDays: Set<number>, count: number): Day[] {
-  const wall = getWallClock(now, timeZone);
-  let d: Day = { year: wall.year, month: wall.month, day: wall.day };
-  const days: Day[] = [];
+function searchDays(now: Date, timeZone: string, workingDays: Set<number>, count: number): GridDay[] {
+  let d = dayOf(now, timeZone);
+  const days: GridDay[] = [];
   // At most a year of days, in case the set is somehow empty.
   for (let i = 0; i < 366 && days.length < count; i++) {
-    if (workingDays.has(weekday(d))) days.push(d);
-    d = nextDay(d);
+    if (workingDays.has(weekdayOf(d))) days.push(d);
+    d = addDays(d, 1);
   }
   return days;
 }
@@ -97,7 +74,7 @@ export function searchWindow(options: Pick<SlotSearchOptions, 'now' | 'timeZone'
   const days = searchDays(options.now, options.timeZone, workingDaySet(options.workingDays), options.workingDayCount ?? SEARCH_WORKING_DAYS);
   const last = days[days.length - 1];
   const { endMinutes } = searchHours(options.dayStartHour, options.dayEndHour);
-  return { start: options.now, end: last ? at(last, endMinutes, options.timeZone) : options.now };
+  return { start: options.now, end: last ? instantAt(last, endMinutes, options.timeZone) : options.now };
 }
 
 function overlaps(busy: Array<{ start: number; end: number }>, start: number, end: number): boolean {
@@ -124,9 +101,9 @@ export function findFreeSlots(options: SlotSearchOptions): Slot[] {
   const nowMs = options.now.getTime();
   const slots: Slot[] = [];
   for (const day of days) {
-    const dayEnd = at(day, endMinutes, options.timeZone).getTime();
+    const dayEnd = instantAt(day, endMinutes, options.timeZone).getTime();
     for (let minutes = startMinutes; minutes < endMinutes; minutes += GRID_MINUTES) {
-      const start = at(day, minutes, options.timeZone).getTime();
+      const start = instantAt(day, minutes, options.timeZone).getTime();
       const end = start + options.durationMs;
       if (end > dayEnd) break;
       if (start < nowMs) continue;

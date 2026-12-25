@@ -15,6 +15,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
+import type { ContactCreatePrefill } from "@/components/contacts/contact-form";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { isAppShortcutBlocked } from "@/lib/keyboard";
 import { directoryKey } from "@/components/contacts/directory-browser";
@@ -25,6 +26,7 @@ import { useIsMobile, useIsFullDesktop } from "@/hooks/use-media-query";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { usePrintStore } from "@/stores/print-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
@@ -70,7 +72,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled('contactsEnabled'));
   const { client, isAuthenticated, logout } = useAuthStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const { quota, isPushConnected } = useEmailStore();
+  const { quota } = useEmailStore();
   const {
     contacts,
     addressBooks,
@@ -124,7 +126,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   const [creatingAddressBook, setCreatingAddressBook] = useState(false);
   const [sharingAddressBookId, setSharingAddressBookId] = useState<string | null>(null);
   const [defaultBookIdForCreate, setDefaultBookIdForCreate] = useState<string | undefined>(undefined);
-  const [createPrefill, setCreatePrefill] = useState<{ email?: string; name?: string } | undefined>(undefined);
+  const [createPrefill, setCreatePrefill] = useState<ContactCreatePrefill | undefined>(undefined);
   const [returnToEmail, setReturnToEmail] = useState(false);
   const [renamingKeyword, setRenamingKeyword] = useState<string | null>(null);
   // "Move to…": the contacts waiting for an address book to be picked.
@@ -135,8 +137,9 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   const [directorySelection, setDirectorySelection] = useState<Set<string>>(() => new Set());
   // Escape clears the directory's ticks, as it does the contacts' (the pane says so).
   const hasDirectorySelection = directorySelection.size > 0;
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
-    if (!hasDirectorySelection) return;
+    if (!hasDirectorySelection || !ownsKeyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || isAppShortcutBlocked(e)) return;
       e.preventDefault();
@@ -144,7 +147,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hasDirectorySelection]);
+  }, [hasDirectorySelection, ownsKeyboard]);
   const [openDirectoryKey, setOpenDirectoryKey] = useState<string | null>(null);
   const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
   const [department, setDepartment] = useState("");
@@ -182,7 +185,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   // A new view (a form, a group, a contact) replaces whatever the drawer was for.
   useEffect(() => { setNarrowSidebarOpen(false); }, [view]);
   // R5: an editor with unsaved changes asks before anything replaces it.
-  return { linkSegments, shownName, t, tImport, skeleton, printOff, tSidebar, tUxContact, tCommon, tShell, tMerge, tPc, tMenu, tRouting, exportBusy, contactsEnabled, client, isAuthenticated, logout, showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal, quota, isPushConnected, contacts, addressBooks, selectedContactId, searchQuery, supportsSync, contactsLoaded, selectedContactIds, setSelectedContact, setSearchQuery, fetchContacts, createContact, updateContact, fetchContactFromServer, deleteContact, addLocalContact, updateLocalContact, deleteLocalContact, getGroupMembers, getGroupAddressMembers, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, deleteGroup, toggleContactSelection, selectRangeContacts, selectAllContacts, clearSelection, bulkDeleteContacts, bulkAddToGroup, moveContactToAddressBook, createAddressBook, renameAddressBook, removeAddressBook, shareAddressBook, setDefaultAddressBook, renameKeyword, importContacts, mergeContacts, undoMergeContacts, view, setView, activeCategory, setActiveCategory, showImportDialog, setShowImportDialog, mergeCards, setMergeCards, mergePickFor, setMergePickFor, renamingAddressBook, setRenamingAddressBook, creatingAddressBook, setCreatingAddressBook, sharingAddressBookId, setSharingAddressBookId, defaultBookIdForCreate, setDefaultBookIdForCreate, createPrefill, setCreatePrefill, returnToEmail, setReturnToEmail, renamingKeyword, setRenamingKeyword, movingContactIds, setMovingContactIds, selectedGroupId, setSelectedGroupId, newGroupMemberIds, setNewGroupMemberIds, directorySelection, setDirectorySelection, hasDirectorySelection, openDirectoryKey, setOpenDirectoryKey, directoryPrincipals, department, setDepartment, selectedPrincipal, profiles, directoryStatus, showContactsDirectory, showDirectory, hasFetched, confirmDialogProps, confirmDialog, isMobile, isFullDesktop, locale, printing, printTarget, isEmbedded, mvShell, router, searchParams, intentAppliedRef, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, closeNarrowSidebar };
+  return { linkSegments, shownName, t, tImport, skeleton, printOff, tSidebar, tUxContact, tCommon, tShell, tMerge, tPc, tMenu, tRouting, exportBusy, contactsEnabled, client, isAuthenticated, logout, showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal, quota, contacts, addressBooks, selectedContactId, searchQuery, supportsSync, contactsLoaded, selectedContactIds, setSelectedContact, setSearchQuery, fetchContacts, createContact, updateContact, fetchContactFromServer, deleteContact, addLocalContact, updateLocalContact, deleteLocalContact, getGroupMembers, getGroupAddressMembers, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, deleteGroup, toggleContactSelection, selectRangeContacts, selectAllContacts, clearSelection, bulkDeleteContacts, bulkAddToGroup, moveContactToAddressBook, createAddressBook, renameAddressBook, removeAddressBook, shareAddressBook, setDefaultAddressBook, renameKeyword, importContacts, mergeContacts, undoMergeContacts, view, setView, activeCategory, setActiveCategory, showImportDialog, setShowImportDialog, mergeCards, setMergeCards, mergePickFor, setMergePickFor, renamingAddressBook, setRenamingAddressBook, creatingAddressBook, setCreatingAddressBook, sharingAddressBookId, setSharingAddressBookId, defaultBookIdForCreate, setDefaultBookIdForCreate, createPrefill, setCreatePrefill, returnToEmail, setReturnToEmail, renamingKeyword, setRenamingKeyword, movingContactIds, setMovingContactIds, selectedGroupId, setSelectedGroupId, newGroupMemberIds, setNewGroupMemberIds, directorySelection, setDirectorySelection, hasDirectorySelection, openDirectoryKey, setOpenDirectoryKey, directoryPrincipals, department, setDepartment, selectedPrincipal, profiles, directoryStatus, showContactsDirectory, showDirectory, hasFetched, confirmDialogProps, confirmDialog, isMobile, isFullDesktop, locale, printing, printTarget, isEmbedded, mvShell, router, searchParams, intentAppliedRef, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, closeNarrowSidebar };
 }
 
 export type ContactsShell = ReturnType<typeof useContactsShell>;

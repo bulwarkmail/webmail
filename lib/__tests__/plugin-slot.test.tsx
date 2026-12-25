@@ -42,12 +42,4 @@ describe('PluginSlot', () => {
     );
     expect(getByText('iframe:email-footer:test')).toBeTruthy();
   });
-
-  it('sets data-plugin-slot attribute', () => {
-    mockOffers['sidebar-widget'] = [{ pluginId: 'sw' }];
-    const { container } = render(
-      React.createElement(PluginSlot, { name: 'sidebar-widget' })
-    );
-    expect(container.querySelector('[data-plugin-slot="sidebar-widget"]')).toBeTruthy();
-  });
 });

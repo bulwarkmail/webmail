@@ -12,7 +12,7 @@ import type { CalendarEvent } from "@/lib/jmap/types";
 // Calendar and Outlook do, not to the slot under the pointer; a nudge moves
 // nothing. The grid here starts at midnight, 60 px an hour.
 
-const errorMessages = { resize: "resize", move: "move", created: "created", error: "error" };
+const errorMessages = { resize: "resize", move: "move" };
 const originalUpdate = useCalendarStore.getState().updateEvent;
 const originalTimeZone = useSettingsStore.getState().timeZone;
 const originalTZ = process.env.TZ;
@@ -35,7 +35,7 @@ function column(dayKey: string) {
 }
 
 function render(hourHeight = 60) {
-  return renderHook(() => useTimeGridInteractions({ hourHeight, calendars: [], onCreateRange: vi.fn(), errorMessages })).result;
+  return renderHook(() => useTimeGridInteractions({ hourHeight, onCreateRange: vi.fn(), errorMessages })).result;
 }
 
 function dropOn(el: HTMLElement, clientY: number) {

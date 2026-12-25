@@ -4,21 +4,13 @@ import { taskListsOf } from '@/components/calendar/task-list-view';
 import { taskTargets } from '@/lib/calendar-targets';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
+import { makeCalendar } from './helpers/calendars';
 
 // #1595: the server doesn't say which components a calendar takes, so an
 // empty calendar made for tasks was neither a task list nor offered for a
 // task. The kind picked when it is made here is remembered instead.
 
-const RIGHTS = { mayReadItems: true, mayWriteAll: true, mayWriteOwn: true, mayDelete: true, mayShare: true };
-
-function cal(overrides: Partial<Calendar>): Calendar {
-  return {
-    id: 'c', name: 'Cal', color: null, sortOrder: 0, isSubscribed: true, isVisible: true,
-    isDefault: false, includeInAvailability: 'all', timeZone: null, shareWith: null,
-    myRights: RIGHTS, isShared: false,
-    ...overrides,
-  } as unknown as Calendar;
-}
+const cal = (over: Partial<Calendar>) => makeCalendar({ isShared: false, ...over });
 
 function clientFor(username: string, listed: () => Calendar[], created?: Calendar) {
   return {

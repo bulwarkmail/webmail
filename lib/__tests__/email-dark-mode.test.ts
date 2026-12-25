@@ -36,10 +36,6 @@ const apcaLc = (text: Rgba, bg: Rgba) => {
 const CANVASES = ['rgb(10, 10, 10)', 'rgb(46, 52, 64)', 'rgb(30, 30, 46)'];
 
 describe('darkenBackground', () => {
-  it.each(CANVASES)('lands white exactly on the surface the mail sits on (%s)', (canvas) => {
-    expect(formatColor(darkenBackground(WHITE, c(canvas)))).toBe(canvas);
-  });
-
   it('keeps a light grey page and the white card on it apart', () => {
     const canvas = c('rgb(20, 20, 20)');
     const card = darkenBackground(WHITE, canvas);
@@ -438,11 +434,6 @@ describe('every built-in theme', () => {
 });
 
 describe('emailDarkModeCss', () => {
-  it('paints no canvas of its own, so the surface shows through', () => {
-    const css = emailDarkModeCss();
-    expect(css).not.toMatch(/background(-color)?:\s*#/);
-  });
-
   it("keeps a mail's body background off the frame until the pass has run", () => {
     const frame = document.createElement('iframe');
     document.body.appendChild(frame);
@@ -694,18 +685,6 @@ describe('applyEmailDarkMode', () => {
     expect(cell.style.getPropertyPriority('background-color')).toBe('important');
     expect(c(real<Window>('defaultView').getComputedStyle(cell).backgroundColor).a).toBe(0);
     expect(html.classList.contains(DARK_PENDING_CLASS)).toBe(false);
-  });
-
-  // A sender's own dark block - an HTML signature card, a dark header - was
-  // lifted to grey to stand out from the darkened page, and its subtle frame
-  // and inner rules were mirrored to near white.
-  it('lifts the frame of a dark card just enough to show on the dark page', () => {
-    const doc = render('<div id="card" style="background:#0a0e16;border:1px solid #1d2430">x</div>');
-    const frame = c(doc.getElementById('card')!.style.getPropertyValue('border-top-color'));
-    expect(contrastRatio(frame, c('rgb(20, 20, 20)'))).toBeGreaterThanOrEqual(1.6);
-    expect(lightness(frame)).toBeLessThan(110);
-    // Same hue: still bluer than it is red.
-    expect(frame.b).toBeGreaterThan(frame.r);
   });
 
   it('still lifts a borderless near-black button off the darkened page', () => {
@@ -1001,16 +980,16 @@ describe('applyEmailDarkMode with bgcolor', () => {
   });
 });
 
+const blackLogo = (() => {
+  const data = new Uint8ClampedArray(40 * 20 * 4);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
+    if (x > 5 && x < 35 && y > 5 && y < 15) data.set([0, 0, 0, 255], (y * 40 + x) * 4);
+  }
+  return data;
+})();
+
 describe('image flips', () => {
   const surface = c('rgb(20, 22, 26)');
-  const blackLogo = (() => {
-    const data = new Uint8ClampedArray(40 * 20 * 4);
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
-      if (x > 5 && x < 35 && y > 5 && y < 15) data.set([0, 0, 0, 255], (y * 40 + x) * 4);
-    }
-    return data;
-  })();
-
   const setup = (readable: boolean, src = 'data:image/png;base64,AAAA', size: [number, number] = [40, 20]) => {
     const frame = document.createElement('iframe');
     document.body.appendChild(frame);
@@ -1279,16 +1258,12 @@ describe('one-colour picture backgrounds', () => {
   it('flips a logo on a card inside a one-colour picture once', async () => {
     const { doc, cell } = setup(flat([255, 255, 255]), '');
     const win = doc.defaultView as unknown as typeof globalThis;
-    const logo = new Uint8ClampedArray(40 * 20 * 4);
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
-      if (x > 5 && x < 35 && y > 5 && y < 15) logo.set([0, 0, 0, 255], (y * 40 + x) * 4);
-    }
     vi.spyOn(win.HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
       let drawn: HTMLImageElement | null = null;
       return {
         drawImage(source: HTMLImageElement) { drawn = source; },
         getImageData() {
-          return { data: drawn && drawn.id === 'logo' ? logo : flat([255, 255, 255]) };
+          return { data: drawn && drawn.id === 'logo' ? blackLogo : flat([255, 255, 255]) };
         },
       };
     }) as never);

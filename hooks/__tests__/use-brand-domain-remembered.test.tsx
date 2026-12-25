@@ -1,29 +1,18 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Identity } from '@/lib/jmap/types';
-import { parseAuthenticationResults } from '@/lib/email-headers';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { useReceiptAnswers } from '@/lib/receipt-answers';
 import { useAuthStore } from '@/stores/auth-store';
 import { useBrandDomain } from '../use-brand-domain';
+import { logo, opened, PASS, row } from './helpers/brand-mail';
 
 // A list row carries a message's results but not what shows they were written on receipt, so it
 // shows no sender logo by itself. Once the message has been shown in full and passed that check,
 // its row shows the logo too, also after a reload. A message that failed the check, one never
 // opened, and one from an imported file never get a logo this way; own-domain rows are as before.
 
-const PASS = 'mx.example.org; dkim=pass header.d=airline.example; spf=pass smtp.mailfrom=bounce@airline.example; dmarc=pass header.from=airline.example';
-
-const row = (blobId: string, extra: Partial<Email> = {}) => ({
-  from: [{ email: 'bookings@airline.example' }], blobId, size: 1200,
-  authenticationResults: parseAuthenticationResults([PASS]),
-  ...extra,
-}) as unknown as Email;
-/** The same message as the reader gets it: the full fetch has decided the receipt flag. */
-const opened = (blobId: string, onReceipt: boolean, extra: Partial<Email> = {}) => row(blobId, { authenticationResultsOnReceipt: onReceipt, ...extra });
-
 const IDENTITIES = [{ id: 'i1', name: 'Alice', email: 'alice@example.org' } as unknown as Identity];
-const logo = (email: Email) => renderHook(() => useBrandDomain(email)).result.current;
 
 beforeEach(() => {
   window.localStorage.clear();

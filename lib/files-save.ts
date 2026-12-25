@@ -62,9 +62,10 @@ export async function saveBlobsToFiles(blobs: SaveableBlob[], { client, parentId
     const blobId = copy
       ? (await client.copyBlobs(blobAccountId!, [blob.blobId], filesAccountId!))[blob.blobId]
       : blob.blobId;
-    const node = await client.createFileNode(name, blobId, type, blob.size, parentId);
+    const created = await client.createFileNode(name, blobId, type, blob.size, parentId);
     // The server's answer to a create may leave the size out.
-    saved.push(node.size ? node : { ...node, size: blob.size });
+    const node = created.size ? created : { ...created, size: blob.size };
+    saved.push(node);
     void fileHooks.onAfterFileUpload.emit(fileToView(node, path));
   }
   return { saved, stopped };

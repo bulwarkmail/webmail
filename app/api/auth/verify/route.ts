@@ -39,8 +39,6 @@ function respond(result: VerifyResult) {
 }
 
 export async function POST(request: NextRequest) {
-  // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
-  // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
@@ -71,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     // A server that is only an extra account needs a sign-in elsewhere in
     // this browser; its first credential check carries the login grant (#1687).
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, hasPassword ? username : '', { withGrant: hasPassword });
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, hasPassword ? username : '', { withGrant: hasPassword });
     if (!extraAccount.ok) return extraAccount.response;
 
     // Wrong passwords tried from here count against this server's address

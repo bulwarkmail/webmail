@@ -13,7 +13,7 @@ export const API_GROUPS: readonly string[] = [
   'account', 'account-archive', 'admin', 'auth', 'bimi', 'booking-pages', 'caldav', 'config',
   'connector', 'dev-jmap', 'devices', 'errors', 'favicon', 'fetch-ical', 'health', 'meeting-polls', 'metrics', 'notification-badge',
   'offline', 'og-image', 'plugin-approval-status', 'plugin-proxy', 'plugin-secrets', 'plugin-signing-pubkey',
-  'plugins', 'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system',
+  'plugins', 'policy', 'push', 'pwa-icon', 'pwa-screenshot', 'ready', 'remote-content', 'settings', 'setup', 'system',
   'translate', 'version', 'webdav', 'wkd-lookup', 'wopi',
 ];
 

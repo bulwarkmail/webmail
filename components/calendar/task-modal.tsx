@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
+import { DateField } from "@/components/ui/date-field";
 import { X, Trash2, Pencil, Repeat, Bell, Flag, Subtask, Mail, ExternalLink, CalendarDue } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { parseISO } from "date-fns";
@@ -28,6 +29,7 @@ import { taskLinkEntries } from "@/lib/task-links";
 import { goInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { findParentTask, subtaskRelatedTo } from "@/lib/task-subtasks";
 import { taskToView } from "@/lib/plugin-projection";
+import { generateUUID } from "@/lib/uuid";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { useTaskStore } from "@/stores/task-store";
 import { defaultTaskList } from "@/components/calendar/task-list-view";
@@ -81,15 +83,37 @@ function levelToPriority(l: PriorityLevel): number {
   }
 }
 
+/** The control's option for an alert, or null for one it can't show: a fixed time, or another offset. */
+function alertToOption(alert: CalendarEventAlert): AlertOption | null {
+  if (alert.trigger["@type"] !== "OffsetTrigger") return null;
+  // Only the simple, non-positive offsets the control can represent.
+  const parsed = offsetToAlertUnit(alert.trigger.offset);
+  if (!parsed) return null;
+  if (parsed.unit === "at_time") return "at_time";
+  const minutes = parsed.value * { minutes: 1, hours: 60, days: 1440, weeks: 10080 }[parsed.unit];
+  return [5, 15, 30, 60, 1440].includes(minutes) ? String(minutes) as AlertOption : null;
+}
+
+/** The alert the control shows and edits: the task's first one it can show. */
+function shownAlert(task: CalendarTask | null | undefined): { key: string; option: AlertOption } | null {
+  for (const [key, alert] of Object.entries(task?.alerts ?? {})) {
+    const option = alertToOption(alert);
+    if (option) return { key, option };
+  }
+  return null;
+}
+
 function taskAlertPatch(task: CalendarTask | null | undefined, alertOption: AlertOption) {
   const data: Partial<CalendarTask> = {};
-  // Merge into the existing map: the control edits the first alert
-  // (the one it displayed) and leaves any others untouched. (#504)
+  // Merge into the existing map: the control edits the alert it displayed,
+  // or adds one when it displayed none, and leaves any others untouched. (#504)
   const merged: Record<string, CalendarEventAlert> = { ...(task?.alerts ?? {}) };
-  const editedKey = Object.keys(merged)[0] ?? "default-alert";
+  let editedKey = shownAlert(task)?.key;
   if (alertOption === "none") {
+    if (!editedKey) return data;
     delete merged[editedKey];
   } else {
+    editedKey ??= "default-alert" in merged ? generateUUID() : "default-alert";
     const offset = alertOption === "at_time" ? "PT0S" : `-PT${alertOption}M`;
     merged[editedKey] = {
       "@type": "Alert",
@@ -172,10 +196,7 @@ function useTaskFields({
   const [showTime, setShowTime] = useState(initialDue.showTime);
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
-  const [calendarId, setCalendarId] = useState(() => {
-    if (task) return taskCalendarId ?? defaultCalendarId;
-    return defaultCalendarId;
-  });
+  const [calendarId, setCalendarId] = useState(taskCalendarId ?? defaultCalendarId);
   // A task already in a read-only calendar keeps it listed.
   const calendarOptions = calendars.filter((c) => c.id === calendarId || c.id === taskCalendarId || writableCalendars.includes(c));
 
@@ -184,18 +205,8 @@ function useTaskFields({
     recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave, handleRecurrenceEditorCancel,
   } = recurrenceField;
-  const [alertOption, setAlertOption] = useState<AlertOption>(() => {
-    if (!task?.alerts) return "none";
-    const first = Object.values(task.alerts)[0];
-    if (!first || first.trigger["@type"] !== "OffsetTrigger") return "none";
-    // Only the simple, non-positive offsets the control can represent.
-    const parsed = offsetToAlertUnit(first.trigger.offset);
-    if (!parsed) return "none";
-    if (parsed.unit === "at_time") return "at_time";
-    const minutes = parsed.value * { minutes: 1, hours: 60, days: 1440, weeks: 10080 }[parsed.unit];
-    return [5, 15, 30, 60, 1440].includes(minutes) ? String(minutes) as AlertOption : "none";
-  });
-  // The control only shows the first alert (and only simple offset triggers),
+  const [alertOption, setAlertOption] = useState<AlertOption>(() => shownAlert(task)?.option ?? "none");
+  // The control only shows one alert (and only simple offset triggers),
   // so writing `alerts` back on every save silently dropped the others. Track
   // whether the user actually changed it and only patch alerts then. (#504)
   const [alertTouched, setAlertTouched] = useState(false);
@@ -264,10 +275,12 @@ function taskChanges(form: TaskForm) {
     description: description.trim() || "",
     due,
     showWithoutTime,
-    priority: levelToPriority(priority),
     progress,
     calendarIds: { [calendarId]: true },
   };
+  // The field has three levels for the nine a task can have: one that still
+  // shows the task's own level keeps the exact value another app gave it.
+  if (!task || priority !== priorityToLevel(task.priority ?? 0)) data.priority = levelToPriority(priority);
   // A task being edited keeps the relatedTo it has, also other apps' links.
   if (newParent) data.relatedTo = subtaskRelatedTo(newParent);
 
@@ -309,12 +322,21 @@ function useTaskActions(form: TaskForm) {
     onSave, onClose, title, setSaving, requestClose,
   } = form;
 
+  // The shortcut can come again, or repeat, while a save is still running.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!title.trim()) return;
+    if (savingRef.current || !title.trim()) return;
+    const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
+    if (due && !due.checkValidity()) {
+      due.focus();
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
     try {
       if ((await onSave(taskChanges(form))) !== false) onClose();
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -418,12 +440,14 @@ function TaskDates({ form }: { form: TaskForm }) {
           {t("tasks.due_date")}
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <DateField
             id={`${id}-due`}
-            type="date"
+            labelId={`${id}-due-label`}
+            pickerLabel={t("tasks.due_date")}
             value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+            onChange={setDueDate}
+            className="w-[10.5rem]"
+            inputClassName="py-1.5"
           />
           {dueDate && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
@@ -609,7 +633,7 @@ export function TaskModal(props: TaskModalProps) {
       onKeyDown={handleKeyDown}
     >
       {/* Header */}
-      <div ref={setHeader} data-window-top-row="" className="flex items-center gap-2 px-4 py-3 border-b border-border">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-center gap-2 px-4 py-3 border-b border-border">
         {closeFirst && close}
         <h2 id={`${id}-heading`} className="min-w-0 flex-1 text-sm font-semibold">
           {isEdit ? t("tasks.edit") : t("tasks.create")}

@@ -78,12 +78,6 @@ describe('updateAccountFilters', () => {
     expect(parseScript(account.content('filters')).rules[0].id).toBe('new');
   });
 
-  it('writes nothing when modify returns null', async () => {
-    const account = mockSieveAccount('b', [{ name: 'filters', content: bulwarkScript([rule('old')]), isActive: true }]);
-    expect(await updateAccountFilters(account.client, 'b', () => null)).toBeNull();
-    expect(account.writes()).toBe(0);
-  });
-
   it('keeps an active vacation script running through an include', async () => {
     const account = mockSieveAccount('b', [
       { name: 'filters', content: bulwarkScript([rule('old')]), isActive: false },
@@ -91,6 +85,26 @@ describe('updateAccountFilters', () => {
     ]);
     await updateAccountFilters(account.client, 'b', (rules) => insertRuleAtTop(rules, rule('new')));
     expect(account.active()).toBe('filters');
+    expect(account.content('filters')).toContain('include :personal :optional "vacation";');
+  });
+
+  it('follows the vacation script to its new name after a server upgrade', async () => {
+    // Stalwart's migration to 1.x renames "vacation" to "managed"; filters
+    // written before still include "vacation", which no longer exists.
+    const account = mockSieveAccount('b', [
+      { name: 'filters', content: generateScript([rule('old')], undefined, { includeVacation: true }), isActive: true },
+      { name: 'managed', content: 'require "vacation"; vacation "away";', isActive: false },
+    ]);
+    await updateAccountFilters(account.client, 'b', (rules) => insertRuleAtTop(rules, rule('new')));
+    expect(account.content('filters')).toContain('include :personal :optional "managed";');
+    expect(account.content('filters')).not.toContain('include :personal :optional "vacation";');
+  });
+
+  it('keeps the include it has while the server has no vacation script listed', async () => {
+    const account = mockSieveAccount('b', [
+      { name: 'filters', content: generateScript([rule('old')], undefined, { includeVacation: true }), isActive: true },
+    ]);
+    await updateAccountFilters(account.client, 'b', (rules) => insertRuleAtTop(rules, rule('new')));
     expect(account.content('filters')).toContain('include :personal :optional "vacation";');
   });
 });

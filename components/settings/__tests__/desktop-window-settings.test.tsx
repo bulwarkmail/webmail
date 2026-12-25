@@ -4,10 +4,6 @@ import type { BulwarkDesktopBridge } from '@/lib/desktop/types';
 import { DEFAULT_POLICY_SNAPSHOT, type PolicySnapshot } from '@/lib/desktop/policy-schema';
 import { readDesktopPrefs, resetDesktopPrefsCache } from '@/lib/desktop/preferences';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
 const { DesktopWindowSettings } = await import('../desktop-window-settings');
 
 function desktop(policy: Partial<PolicySnapshot> = {}) {

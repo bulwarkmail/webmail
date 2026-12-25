@@ -20,40 +20,7 @@ import { DesktopKeystoreSettings } from './desktop-keystore-settings';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import { productName } from '@/lib/product-name';
 import { useConfig } from '@/hooks/use-config';
-
-/** Opens another settings page (and section) the way deep links do. */
-export function goToSettings(tab: string, section?: string) {
-  window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: section ? { tab, section } : tab }));
-}
-
-/**
- * A row that only points to the page holding a setting now, so people who
- * look for it in the old place still find it (one setting, one place).
- */
-export function SettingsLinkRow({ label, description, button, onClick }: { label: string; description: string; button: string; onClick: () => void }) {
-  return (
-    <SettingItem label={label} description={description}>
-      <Button variant="outline" size="sm" onClick={onClick}>
-        {button}
-        <ChevronRight className="w-4 h-4 ms-1 rtl:rotate-180" />
-      </Button>
-    </SettingItem>
-  );
-}
-
-/** The link to Privacy on the pages these settings came from. */
-export function PrivacyLinkRow({ topic }: { topic: 'images' | 'receipts' | 'senders' }) {
-  const t = useTranslations('uxs_structure.privacy_links');
-  const tReorg = useTranslations('settings_reorg');
-  return (
-    <SettingsLinkRow
-      label={t(`${topic}_label`)}
-      description={tReorg('privacy_link_description')}
-      button={tReorg('tabs.privacy')}
-      onClick={() => goToSettings('privacy', topic)}
-    />
-  );
-}
+import { SettingsLinkRow, goToSettings } from './settings-link-row';
 
 /** Remote images and trusted senders (the former Content & Senders tab, then a section of Reading). */
 function RemoteContentSection() {
@@ -124,7 +91,7 @@ function RemoteContentSection() {
           className="flex items-center gap-2 px-3 py-1.5 bg-muted hover:bg-accent rounded-md transition-colors"
         >
           <span className="text-sm text-foreground">{trustedCount()}</span>
-          <ChevronRight className="w-4 h-4 text-muted-foreground rtl:rotate-180" />
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
         </button>
       </SettingItem>
 
@@ -158,23 +125,31 @@ function ReadReceiptsSection() {
   const t = useTranslations('settings.email_behavior');
   const tPage = useTranslations('settings.composing_page');
   const { requestReadReceiptDefault, requestDsnDefault, readReceiptResponse, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  // With each of its rows hidden by the admin, the section has nothing to show.
+  if (isSettingHidden('requestReadReceiptDefault') && isSettingHidden('requestDsnDefault') && isSettingHidden('readReceiptResponse')) return null;
   return (
     <SettingsSection id="receipts" title={tPage('sections.receipts')}>
-      <SettingItem label={t('request_read_receipt.label')} description={t('request_read_receipt.description')}>
+      {!isSettingHidden('requestReadReceiptDefault') && (
+      <SettingItem label={t('request_read_receipt.label')} description={t('request_read_receipt.description')} locked={isSettingLocked('requestReadReceiptDefault')}>
         <ToggleSwitch
           checked={requestReadReceiptDefault}
           onChange={(checked) => updateSetting('requestReadReceiptDefault', checked)}
         />
       </SettingItem>
+      )}
 
-      <SettingItem label={t('request_dsn.label')} description={t('request_dsn.description')}>
+      {!isSettingHidden('requestDsnDefault') && (
+      <SettingItem label={t('request_dsn.label')} description={t('request_dsn.description')} locked={isSettingLocked('requestDsnDefault')}>
         <ToggleSwitch
           checked={requestDsnDefault}
           onChange={(checked) => updateSetting('requestDsnDefault', checked)}
         />
       </SettingItem>
+      )}
 
-      <SettingItem label={t('read_receipt_response.label')} description={t('read_receipt_response.description')}>
+      {!isSettingHidden('readReceiptResponse') && (
+      <SettingItem label={t('read_receipt_response.label')} description={t('read_receipt_response.description')} locked={isSettingLocked('readReceiptResponse')}>
         <Select
           value={readReceiptResponse}
           onChange={(value) => updateSetting('readReceiptResponse', value as 'ask' | 'always' | 'never')}
@@ -185,6 +160,7 @@ function ReadReceiptsSection() {
           ]}
         />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }
@@ -201,11 +177,12 @@ function SenderPicturesSection() {
   const faviconsAllowed = !useNoThirdPartyTraffic();
   const refreshFavicons = useFaviconRefreshStore((s) => s.refresh);
   const { senderFavicons, showAvatarsInJunk, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
   return (
     <SettingsSection id="senders" title={tPage('sections.senders')}>
-      {!IS_LITE && faviconsAllowed && (
+      {!IS_LITE && faviconsAllowed && !isSettingHidden('senderFavicons') && (
         // Named like its section, "Sender pictures", not "favicons" (settings-p2-18).
-        <SettingItem label={tP2('sender_favicons.label')} description={tP2('sender_favicons.description')}>
+        <SettingItem label={tP2('sender_favicons.label')} description={tP2('sender_favicons.description')} locked={isSettingLocked('senderFavicons')}>
           <ToggleSwitch checked={senderFavicons} onChange={(checked) => updateSetting('senderFavicons', checked)} />
         </SettingItem>
       )}
@@ -224,9 +201,11 @@ function SenderPicturesSection() {
         </SettingItem>
       )}
 
-      <SettingItem label={tAdvanced('show_avatars_in_junk.label')} description={tAdvanced('show_avatars_in_junk.description')} advanced>
+      {!isSettingHidden('showAvatarsInJunk') && (
+      <SettingItem label={tAdvanced('show_avatars_in_junk.label')} description={tAdvanced('show_avatars_in_junk.description')} locked={isSettingLocked('showAvatarsInJunk')} advanced>
         <ToggleSwitch checked={showAvatarsInJunk} onChange={(checked) => updateSetting('showAvatarsInJunk', checked)} />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }

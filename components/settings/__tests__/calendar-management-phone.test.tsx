@@ -70,7 +70,7 @@ describe('Settings > Calendar on a phone', () => {
   it('lets the New, Import and Subscribe buttons wrap when a row is too narrow', () => {
     render(<CalendarManagementSettings />);
     const row = screen.getByTestId('calendar-create-buttons');
-    expect(row.className).toMatch(/(^|\s)sm:flex-wrap(\s|$)/);
+    expect(row.className).toMatch(/(^|\s)@lg:flex-wrap(\s|$)/);
     expect(row.querySelectorAll('button')).toHaveLength(3);
   });
 });

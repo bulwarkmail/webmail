@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import { JmapAuthVerificationError, upstreamFailureHint } from '@/lib/auth/verify-jmap-auth';
 import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { isLoopbackHost } from '@/lib/setup/probe-error';
 
 export interface VerificationFailureBody {
   error: string;
@@ -42,13 +43,6 @@ export function verificationFailureBody(
 
   if (!trusted || !error.code) return { error: error.message };
   return hint ? { error: error.message, code: error.code, hint } : { error: error.message, code: error.code };
-}
-
-function isLoopbackHost(hostname: string): boolean {
-  return hostname === 'localhost'
-    || hostname.endsWith('.localhost')
-    || hostname === '[::1]'
-    || /^127\.\d+\.\d+\.\d+$/.test(hostname);
 }
 
 /**

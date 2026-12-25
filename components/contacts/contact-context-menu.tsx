@@ -17,20 +17,15 @@ import {
   Merge,
   Printer,
   FolderInput,
-  CheckSquare, Copy, UsersPlus,
+  CheckSquare, Copy, CopyPlus, UsersPlus,
 } from "@/components/icons";
 import type { ContactCard } from "@/lib/jmap/types";
 import { copyWithToast } from "@/lib/clipboard";
-import { getContactPrimaryEmail } from "@/stores/contact-store";
+import { getContactPrimaryEmail, getContactPrimaryPhone } from "@/stores/contact-store";
 import { exportContact, useContactExportBusy } from "./contact-export";
 import { printContact } from "./contact-print";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
 import { toast } from "@/stores/toast-store";
-
-function getContactPrimaryPhone(contact: ContactCard): string {
-  if (!contact.phones) return "";
-  return Object.values(contact.phones)[0]?.number || "";
-}
 
 interface Position {
   x: number;
@@ -59,6 +54,8 @@ interface ContactContextMenuProps {
   onCompose?: () => void;
   /** "Merge with…": pick another card to merge this one with. */
   onMergeWith?: () => void;
+  /** "Copy to new contact": the create form, filled in from this card. */
+  onCopyToNew?: () => void;
   /** Move to another address book; undefined where there is none to move to. */
   onMoveTo?: () => void;
   onBatchMoveTo?: () => void;
@@ -88,6 +85,7 @@ export function ContactContextMenu({
   onAddToGroup,
   onCompose,
   onMergeWith,
+  onCopyToNew,
   onMoveTo,
   onBatchMoveTo,
   inDetail = false,
@@ -148,7 +146,6 @@ export function ContactContextMenu({
           icon={UsersPlus}
           label={tMenu("contacts_bulk_add_to_group")}
           onClick={handle(() => onBatchAddToGroup?.())}
-          disabled={!onBatchAddToGroup}
         />
         {onBatchMoveTo && (
           <ContextMenuItem icon={FolderInput} label={t("address_books.move_to")} onClick={handle(onBatchMoveTo)} />
@@ -160,7 +157,7 @@ export function ContactContextMenu({
           icon={Download}
           label={t("context_menu.export_vcard")}
           onClick={handle(() => onBatchExport?.())}
-          disabled={!onBatchExport || exporting}
+          disabled={exporting}
         />
         <ContextMenuSeparator />
         <ContextMenuItem
@@ -168,7 +165,6 @@ export function ContactContextMenu({
           label={t("context_menu.delete")}
           shortcut="Del"
           onClick={handle(() => onBatchDelete?.())}
-          disabled={!onBatchDelete}
           destructive
         />
       </ContextMenu>
@@ -209,6 +205,13 @@ export function ContactContextMenu({
           icon={Merge}
           label={tMerge("merge_with")}
           onClick={handle(onMergeWith)}
+        />
+      )}
+      {onCopyToNew && (
+        <ContextMenuItem
+          icon={CopyPlus}
+          label={t("context_menu.copy_to_new")}
+          onClick={handle(onCopyToNew)}
         />
       )}
       {onMoveTo && !readOnly && (

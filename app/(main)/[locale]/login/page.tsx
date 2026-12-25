@@ -20,7 +20,7 @@ import { useLoginPage } from "./_page/use-login-page";
 import { createLoginActions } from "./_page/login-actions";
 import { LoginCornerControls, LoginFooter, loginHasFooter } from "./_page/login-chrome";
 import { DesktopHandoffBanner } from "./_page/login-options";
-import { DemoButton, DemoLoginPage } from "./_page/demo-login";
+import { DemoLoginPage } from "./_page/demo-login";
 import { LoginNotices } from "./_page/login-notices";
 import { PendingAccounts } from "./_page/pending-accounts";
 import { LoginSsoCard } from "./_page/login-sso-card";
@@ -220,8 +220,6 @@ function LoginPageContent() {
               </Button>
             </div>
           )}
-
-          <DemoButton page={page} actions={actions} />
         </div>
     </LoginFrame>
   );

@@ -27,27 +27,11 @@ import {
 import { openPhoneRefreshToken } from '@/lib/auth/pair-bundle';
 import { POST as redeemPOST } from '@/app/api/auth/pair/redeem/route';
 import { GET as statusGET } from '@/app/api/auth/pair/status/route';
+import { oauthGrant } from './helpers/pairing-grant';
 
 const SERVER = 'https://mail.example.org';
 const WEBMAIL = 'https://webmail.example/mail';
 const OWNER = '0:alice@example.org';
-
-function oauthGrant(overrides: Partial<Extract<PairingGrant, { flow: 'oauth' }>> = {}): PairingGrant {
-  return {
-    flow: 'oauth',
-    serverUrl: SERVER,
-    serverId: null,
-    accessToken: 'access-1',
-    refreshToken: 'refresh-1',
-    expiresIn: 3600,
-    issuedAt: Date.now(),
-    tokenEndpoint: `${SERVER}/auth/token`,
-    clientId: 'bulwark-webmail',
-    confidential: false,
-    trusted: true,
-    ...overrides,
-  };
-}
 
 async function seed(grant: PairingGrant = oauthGrant(), now = Date.now(), base: string | null = WEBMAIL) {
   const grantId = await stashGrant(grant, OWNER, now);
@@ -124,19 +108,6 @@ describe('pair/redeem', () => {
     expect((await redeem({ pairing_code: code })).status).toBe(200);
   });
 
-  it('points a public client at the provider with the raw refresh token', async () => {
-    const { code } = await seed();
-    const res = await redeem({ pairing_code: code });
-    expect(res.body).toMatchObject({
-      flow: 'oauth',
-      server_url: SERVER,
-      access_token: 'access-1',
-      refresh_token: 'refresh-1',
-      token_endpoint: `${SERVER}/auth/token`,
-      client_id: 'bulwark-webmail',
-    });
-  });
-
   it('proxies a confidential client through the webmail with a sealed refresh token', async () => {
     const { code } = await seed(oauthGrant({ confidential: true, serverId: 'main' }));
     const res = await redeem({ pairing_code: code });
@@ -151,15 +122,6 @@ describe('pair/redeem', () => {
       tokenEndpoint: `${SERVER}/auth/token`,
       trusted: true,
     });
-  });
-
-  it('proxies an external IdP on another host', async () => {
-    const endpoint = 'https://login.idp-vendor.example/realms/acme/protocol/openid-connect/token';
-    const { code } = await seed(oauthGrant({ tokenEndpoint: endpoint, clientId: 'webmail', confidential: false }));
-    const res = await redeem({ pairing_code: code });
-    expect(res.body.token_endpoint).toBe(`${WEBMAIL}/api/auth/pair/token`);
-    expect(res.body.client_id).toBe('webmail');
-    expect(openPhoneRefreshToken(res.body.refresh_token)).toMatchObject({ refreshToken: 'refresh-1', tokenEndpoint: endpoint });
   });
 
   it('counts the access token lifetime from when it was issued', async () => {

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
 import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
@@ -29,6 +30,7 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -56,6 +58,7 @@ async function attemptLogin(
   rememberMe: boolean,
   typedServer: boolean,
   extraHeaders: Record<string, string>,
+  basePath: string | undefined,
 ): Promise<NextResponse> {
   const base = upstreamUrl.replace(/\/+$/, '');
 
@@ -145,10 +148,10 @@ async function attemptLogin(
   const upstream = typed && tokens.refresh_token
     ? { serverUrl: base, clientId: await stalwartDefaultClientId(base, clientId, upstreamTrusted) }
     : null;
-  return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream);
+  return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream, basePath);
 }
 
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -224,7 +227,7 @@ export async function POST(request: NextRequest) {
 
     // Only as an extra account: needs a sign-in to another server here, and
     // the password check carries the login grant (#1687).
-    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, { withGrant: true });
+    const extraAccount = await checkExtraAccountSignIn(request, upstreamUrl, username, { withGrant: true });
     if (!extraAccount.ok) return extraAccount.response;
 
     // The redirect URI must be identical in the login and token-exchange steps,
@@ -250,13 +253,14 @@ export async function POST(request: NextRequest) {
       rememberMe !== false,
       typedServer,
       extraAccount.headers,
+      request.nextUrl.basePath,
     );
   } catch (error) {
     // The sign-in limit can't be counted without the shared store: refused.
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
     return internalServerError('TOTP login error', error);
   }
-}
+});
 
 async function storeAndRespond(
   tokens: { access_token: string; expires_in?: number; refresh_token?: string },
@@ -264,8 +268,10 @@ async function storeAndRespond(
   serverId: string | null,
   rememberMe: boolean,
   upstream: { serverUrl: string; clientId: string } | null,
+  basePath: string | undefined,
 ): Promise<NextResponse> {
   const cookieStore = await cookies();
+  clearEarlierSignIn(cookieStore, slot, basePath);
   // A sign-in: the maximum session length counts from here (lib/auth/session-age.ts).
   const signedInAt = Date.now();
   if (tokens.refresh_token) {
@@ -278,6 +284,7 @@ async function storeAndRespond(
       signedInAt,
       refreshToken: tokens.refresh_token,
       serverId,
+      passwordLogin: true,
       ...(upstream ? { customServer: upstream.serverUrl } : {}),
     }, options);
   }

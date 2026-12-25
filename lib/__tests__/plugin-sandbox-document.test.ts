@@ -26,7 +26,7 @@ function request(nonce = 'n0nce'): Request {
 
 beforeEach(() => {
   files.clear();
-  files.set(MANIFEST, JSON.stringify({ script: 'runtime-ABC.js', style: 'kit-123.css', preload: ['chunk-ICONS.js'], slotPreload: ['chunk-DOM.js'] }));
+  files.set(MANIFEST, JSON.stringify({ script: 'runtime-ABC.js', style: 'kit-123.css', preload: ['chunk-ICONS.js'], slotScript: 'slot-ABC.js', slotPreload: ['chunk-DOM.js'] }));
   vi.stubEnv('NODE_ENV', 'development'); // re-read the manifest for every test
 });
 

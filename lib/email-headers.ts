@@ -1,7 +1,8 @@
 import { AuthenticationResults } from './jmap/types';
 import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
-import { trustedAuthservIds } from './trusted-authserv';
+import { stalwartSpamHeaders, trustedAuthservIds } from './trusted-authserv';
+import { firstHeaderValue } from '@/lib/header-value';
 
 type SpfResult = 'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror';
 type SpfEntry = NonNullable<NonNullable<AuthenticationResults['spf']>['all']>[number];
@@ -82,6 +83,19 @@ export function hasAlignedAuthenticationPass(auth: AuthenticationResults | undef
   const domain = domainOf(fromEmail);
   if (!domain) return false;
   return auth.dmarc?.result === 'pass' || hasAlignedSpfPass(auth, domain) || hasAlignedDkimPass(auth, domain);
+}
+
+/**
+ * SPF for the envelope sender (MAIL FROM) and whether that address is of the
+ * From domain. True when the server names no domain; false when it only
+ * checked the HELO name, which is no address.
+ */
+export function envelopeAlignment(auth: AuthenticationResults, fromEmail: string | undefined): { result?: string; aligned: boolean } {
+  const entries = auth.spf?.all ?? (auth.spf ? [{ identity: undefined, ...auth.spf }] : []);
+  const envelope = entries.find((entry) => entry.identity !== 'helo');
+  if (!envelope) return { aligned: entries.length === 0 };
+  const domain = fromEmail ? domainOf(fromEmail) : undefined;
+  return { result: envelope.result, aligned: !envelope.domain || (!!domain && alignedWith(domain, envelope.domain)) };
 }
 
 function domainOf(address: string): string | undefined {
@@ -364,28 +378,72 @@ function receivingServerReceipt(received: string, trusted: ReadonlySet<string>):
 }
 
 /**
+ * Whether the header at `index` belongs to the block Stalwart's SMTP DATA
+ * handler writes below its own Received line. The order there is fixed:
+ * Received, Authentication-Results, Received-SPF, X-Spam-Result, X-Spam-AI
+ * (only when the AI classifier ran), X-Spam-Score, then Return-Path and the
+ * message as the sender wrote it. The sender's own headers start in the same
+ * stretch, above the next hop's Received line, so the stretch alone proves
+ * nothing. What does:
+ *
+ * - The block follows Received with nothing else in between, and a sender's
+ *   header only comes after all of it. An X-Spam-AI below X-Spam-Score is the
+ *   sender's, also when the classifier didn't run.
+ * - X-Spam-Status stands above Received, where a sender can't write. Stalwart
+ *   adds it on delivery only while its spam filter is on; without the filter
+ *   a complete block may be the sender's.
+ *
+ * Left open: a server that has the filter on but skips it for some senders,
+ * and adds no Return-Path, passes on a block those senders wrote. And a
+ * signed-in user of the same server can write the whole top of a message, as
+ * with authenticationResultsOnReceipt.
+ */
+function inStalwartSpamBlock(headers: readonly { name: string; value: string }[], receivedIndex: number, index: number): boolean {
+  const receipt = headers[receivedIndex].value;
+  if (SUBMISSION_PROTOCOL_RE.test(receipt) || stalwartReceivedHost(receipt) === undefined) return false;
+  const nameAt = (at: number) => headers[at]?.name?.toLowerCase();
+  const above = headers.slice(0, receivedIndex).map((header) => header?.name?.toLowerCase());
+  if (!above.includes('x-spam-status') || above.includes('x-spam-result')) return false;
+  let at = receivedIndex + 1;
+  if (nameAt(at) === 'authentication-results') {
+    if (!receivedByAuthservHost(receipt, headers[at].value)) return false;
+    at++;
+  }
+  if (nameAt(at) === 'received-spf') at++;
+  const first = at;
+  if (nameAt(at) !== 'x-spam-result') return false;
+  at++;
+  if (nameAt(at) === 'x-spam-ai') at++;
+  return nameAt(at) === 'x-spam-score' && index >= first && index <= at;
+}
+
+/**
  * The value of the topmost `headerName` header when the receiving server wrote
  * it on delivery, or undefined (#2144). Unlike Authentication-Results, spam
  * headers carry no server hostname, so only their position separates them from
  * headers the sender added: the topmost occurrence must sit above the
  * message's topmost Received line, and that Received line must be the
  * receiving server's own receipt from outside (Stalwart or a server in
- * TRUSTED_AUTHSERV_IDS, not an authenticated submission). Takes the headers in
- * message order.
+ * TRUSTED_AUTHSERV_IDS, not an authenticated submission), or in the block
+ * Stalwart writes right below that line, when the admin lets that block count
+ * (inStalwartSpamBlock, #2260). Takes the headers in message order.
  */
 export function spamHeaderOnReceipt(
   headers: readonly { name: string; value: string }[],
   headerName: string,
   trusted: readonly string[] = trustedAuthservIds(),
+  blockCounts: boolean = stalwartSpamHeaders(),
 ): string | undefined {
   const target = headerName.toLowerCase();
   const index = headers.findIndex((header) => header?.name?.toLowerCase() === target);
   if (index < 0) return undefined;
   const receivedIndex = headers.findIndex((header) => header?.name?.toLowerCase() === 'received');
-  if (receivedIndex < 0 || index > receivedIndex) return undefined;
   const receipt = headers[receivedIndex]?.value;
-  if (!receipt || !receivingServerReceipt(receipt, new Set(trusted))) return undefined;
-  return headers[index]?.value || undefined;
+  if (!receipt) return undefined;
+  const written = index < receivedIndex
+    ? receivingServerReceipt(receipt, new Set(trusted))
+    : blockCounts && inStalwartSpamBlock(headers, receivedIndex, index);
+  return written ? headers[index].value || undefined : undefined;
 }
 
 /**
@@ -598,6 +656,11 @@ const DMARC_SEVERITY: Record<string, number> = {
   pass: 0,
 };
 
+function identityDomain(identity: string | undefined): string | undefined {
+  const at = identity?.lastIndexOf('@') ?? -1;
+  return identity && at >= 0 && at < identity.length - 1 ? identity.slice(at + 1) : undefined;
+}
+
 /**
  * Parse Authentication-Results headers into SPF, DKIM, DMARC results.
  *
@@ -606,11 +669,6 @@ const DMARC_SEVERITY: Record<string, number> = {
  * DKIM, DMARC and iprev come from the topmost header only, and the others
  * can only escalate SPF to a failure, never supply a pass.
  */
-function identityDomain(identity: string | undefined): string | undefined {
-  const at = identity?.lastIndexOf('@') ?? -1;
-  return identity && at >= 0 && at < identity.length - 1 ? identity.slice(at + 1) : undefined;
-}
-
 export function parseAuthenticationResults(headers: string | readonly string[]): AuthenticationResults {
   const results: AuthenticationResults = {};
   const list = typeof headers === 'string' ? [headers] : headers;
@@ -657,7 +715,8 @@ export function parseAuthenticationResults(headers: string | readonly string[]):
     results.spf = {
       result: primary.result,
       domain: primary.domain,
-      ...(spfResults.length > 1 ? { all: spfResults } : {}),
+      // A lone HELO check is kept with its identity: it is no result for the envelope.
+      ...(spfResults.length > 1 || primary.identity === 'helo' ? { all: spfResults } : {}),
     };
   }
 
@@ -740,40 +799,30 @@ export function parseSpamScore(header: string): { score: number; status: string 
 export function getSecurityStatus(result?: string): {
   color: string;
   icon: 'check' | 'x' | 'alert' | 'minus';
-  bgColor: string;
-  borderColor: string;
 } {
   switch (result) {
     case 'pass':
       return {
         color: 'text-green-700 dark:text-green-400',
-        icon: 'check',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-green-600 dark:border-green-500'
+        icon: 'check'
       };
     case 'fail':
     case 'permerror':
       return {
         color: 'text-red-700 dark:text-red-400',
-        icon: 'x',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-red-600 dark:border-red-500'
+        icon: 'x'
       };
     case 'softfail':
     case 'neutral':
     case 'temperror':
       return {
         color: 'text-warning',
-        icon: 'alert',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-warning'
+        icon: 'alert'
       };
     default:
       return {
         color: 'text-gray-700 dark:text-gray-400',
-        icon: 'minus',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-gray-400 dark:border-gray-600'
+        icon: 'minus'
       };
   }
 }
@@ -847,18 +896,10 @@ interface ListHeaders {
 export function extractListHeaders(headers: Record<string, string | string[]>): ListHeaders {
   const result: ListHeaders = {};
 
-  if (headers['List-Id']) {
-    result.listId = Array.isArray(headers['List-Id'])
-      ? headers['List-Id'][0]
-      : headers['List-Id'];
-  }
+  const firstHeader = (name: string) => firstHeaderValue(headers, name);
 
-  const firstHeader = (name: string) => {
-    const key = Object.keys(headers).find(k => k.toLowerCase() === name);
-    if (!key) return;
-    const value = headers[key];
-    return Array.isArray(value) ? value[0] : value;
-  };
+  const listId = firstHeader('list-id');
+  if (listId) result.listId = listId;
 
   const unsub = firstHeader('list-unsubscribe');
   if (unsub) {
@@ -878,17 +919,11 @@ export function extractListHeaders(headers: Record<string, string | string[]>): 
     }
   }
 
-  if (headers['List-Help']) {
-    result.listHelp = Array.isArray(headers['List-Help'])
-      ? headers['List-Help'][0]
-      : headers['List-Help'];
-  }
+  const listHelp = firstHeader('list-help');
+  if (listHelp) result.listHelp = listHelp;
 
-  if (headers['List-Post']) {
-    result.listPost = Array.isArray(headers['List-Post'])
-      ? headers['List-Post'][0]
-      : headers['List-Post'];
-  }
+  const listPost = firstHeader('list-post');
+  if (listPost) result.listPost = listPost;
 
   return result;
 }

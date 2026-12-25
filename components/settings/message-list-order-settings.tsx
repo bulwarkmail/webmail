@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from '@/components/icons';
-import { moveItem, useListReorder } from '@/hooks/use-list-reorder';
+import { useListReorder } from '@/hooks/use-list-reorder';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -24,6 +24,7 @@ import {
   type SortDirection,
   type SortLevel,
 } from '@/lib/message-list-order';
+import { moveItem } from '@/lib/move-item';
 
 /** Semantic direction labels per criterion: [desc, asc] translation keys. */
 const DIRECTION_LABELS: Record<SortCriterion, [string, string]> = {
@@ -41,7 +42,7 @@ const DIRECTION_LABELS: Record<SortCriterion, [string, string]> = {
  * Re-fetches the current folder so a changed order shows up without leaving
  * settings and coming back (the Pro interface keeps the mail tab mounted).
  */
-function refetchCurrentList() {
+export function refetchCurrentList() {
   const client = useAuthStore.getState().client;
   const store = useEmailStore.getState();
   if (client && store.selectedMailbox) {
@@ -73,6 +74,8 @@ export function MessageListOrderSettings() {
   const reorder = useListReorder(messageListOrder.length, (from, to) => apply(moveItem(messageListOrder, from, to)));
   if (isSettingHidden('messageListOrder')) return null;
   const locked = isSettingLocked('messageListOrder');
+  // The scope can be fixed on its own, and goes with the order when that is.
+  const scopeLocked = locked || isSettingLocked('messageListOrderScope');
 
   const apply = (next: SortLevel[]) => {
     updateSetting('messageListOrder', sanitizeSortLevels(next));
@@ -139,7 +142,7 @@ export function MessageListOrderSettings() {
   return (
     <>
       <SettingItem label={t('label')} description={t('description')} locked={locked}>
-        <div className="flex flex-col items-start sm:items-end gap-2">
+        <div className="flex flex-col items-start @lg:items-end gap-2">
           <Select value={preset} onChange={onPresetChange} options={presetOptions} disabled={locked} />
           {preset === 'tagged_first' && !advanced && tagOptions.length > 0 && (
             <Select
@@ -262,17 +265,19 @@ export function MessageListOrderSettings() {
         </p>
       )}
 
-      <SettingItem label={t('scope.label')} description={t('scope.description')} locked={locked}>
+      {!isSettingHidden('messageListOrderScope') && (
+      <SettingItem label={t('scope.label')} description={t('scope.description')} locked={scopeLocked}>
         <ToggleSwitch
           checked={messageListOrderScope === 'all'}
           onChange={(checked) => {
             updateSetting('messageListOrderScope', checked ? 'all' : 'inbox');
             refetchCurrentList();
           }}
-          disabled={locked}
+          disabled={scopeLocked}
           testId="message-list-order-scope"
         />
       </SettingItem>
+      )}
     </>
   );
 }

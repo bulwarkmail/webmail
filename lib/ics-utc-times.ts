@@ -1,4 +1,6 @@
 import type { CalendarEvent } from '@/lib/jmap/types';
+import { formatIsoInTimeZone } from '@/lib/calendar-utils';
+import { findValueColon, splitRespectingQuotes } from '@/lib/vcard/syntax';
 
 /**
  * Reconciles UTC-form VEVENT timestamps (`DTSTART:...Z` / `DTEND:...Z`) from
@@ -17,6 +19,8 @@ const UTC_DATE_TIME_RE = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/i;
 
 interface UtcEventTiming {
   start: string;
+  /** The start as an instant (ms since the epoch). */
+  startMs: number;
   duration?: string;
 }
 
@@ -59,17 +63,7 @@ interface ParsedProp {
 
 /** Split an unfolded RFC 5545 content line into name, raw params, and value. */
 function parseContentLine(line: string): ParsedProp | null {
-  let inQuotes = false;
-  let colonIndex = -1;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      inQuotes = !inQuotes;
-    } else if (ch === ':' && !inQuotes) {
-      colonIndex = i;
-      break;
-    }
-  }
+  const colonIndex = findValueColon(line);
   if (colonIndex <= 0) return null;
   const head = line.slice(0, colonIndex);
   const value = line.slice(colonIndex + 1);
@@ -83,20 +77,7 @@ function hasParam(params: string, name: string, expectedValue?: string): boolean
   if (!params) return false;
   const upperName = name.toUpperCase();
   const upperExpected = expectedValue?.toUpperCase();
-  // Walk semicolon-separated parameters while respecting quoted values.
-  const parts: string[] = [];
-  let start = 0;
-  let inQuotes = false;
-  for (let i = 0; i <= params.length; i++) {
-    const ch = params[i];
-    if (ch === '"') {
-      inQuotes = !inQuotes;
-    } else if ((ch === ';' || i === params.length) && !inQuotes) {
-      parts.push(params.slice(start, i));
-      start = i + 1;
-    }
-  }
-  for (const part of parts) {
+  for (const part of splitRespectingQuotes(params, ';')) {
     const eq = part.indexOf('=');
     if (eq <= 0) continue;
     if (part.slice(0, eq).trim().toUpperCase() !== upperName) continue;
@@ -169,6 +150,7 @@ export function extractUtcEventTimings(icsText: string): {
           if (dtStart) {
             const timing: UtcEventTiming = {
               start: dtStart.local,
+              startMs: dtStart.ms,
               ...(dtEnd && dtEnd.ms >= dtStart.ms
                 ? { duration: formatDurationSeconds(Math.round((dtEnd.ms - dtStart.ms) / 1000)) }
                 : {}),
@@ -219,12 +201,18 @@ export function extractUtcEventTimings(icsText: string): {
 
 /**
  * Ensures any parsed event whose source VEVENT used UTC `DTSTART:...Z` keeps
- * its UTC wall clock and `Etc/UTC` zone (not shifted into or labelled with
- * another zone, and not coerced to floating/all-day).
+ * its instant (not shifted into or labelled with another zone, and not
+ * coerced to floating/all-day). Without `userZone` it keeps the UTC wall
+ * clock and `Etc/UTC`. With `userZone` (a file the user imports), a single
+ * event is moved to that zone at the same instant, so the editor shows the
+ * time as announced. A recurring one, or one with extra dates, stays in
+ * UTC: its clock time does not move at a DST change, and its override
+ * keys stay valid.
  */
 export function reconcileIcsUtcTimes<T extends Partial<CalendarEvent>>(
   events: T[],
   icsText: string,
+  userZone?: string,
 ): T[] {
   if (events.length === 0 || !icsText) return events;
   const { byUid, singleFallback } = extractUtcEventTimings(icsText);
@@ -236,8 +224,14 @@ export function reconcileIcsUtcTimes<T extends Partial<CalendarEvent>>(
       ?? (!event.uid && events.length === 1 ? singleFallback : null);
     if (!timing) return event;
 
-    const needsStart = event.start !== timing.start;
-    const needsZone = event.timeZone !== 'Etc/UTC';
+    // Only a single event moves: the override keys of a series or of extra
+    // dates (RDATE) are clock times in the event's zone.
+    const single = !event.recurrenceRules?.length && !Object.keys(event.recurrenceOverrides ?? {}).length;
+    const toUserZone = !!userZone && single;
+    const start = toUserZone ? formatIsoInTimeZone(new Date(timing.startMs), userZone) : timing.start;
+    const zone = toUserZone ? userZone : 'Etc/UTC';
+    const needsStart = event.start !== start;
+    const needsZone = event.timeZone !== zone;
     const needsTimed = event.showWithoutTime === true;
     const needsDuration = timing.duration !== undefined && !event.duration;
     if (!needsStart && !needsZone && !needsTimed && !needsDuration) {
@@ -246,8 +240,8 @@ export function reconcileIcsUtcTimes<T extends Partial<CalendarEvent>>(
 
     return {
       ...event,
-      start: timing.start,
-      timeZone: 'Etc/UTC',
+      start,
+      timeZone: zone,
       ...(needsTimed ? { showWithoutTime: false } : {}),
       ...(needsDuration ? { duration: timing.duration } : {}),
     };

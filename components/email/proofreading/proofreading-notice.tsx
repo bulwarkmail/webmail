@@ -23,6 +23,7 @@ export function useAdminProofreadingNotice(): string | undefined {
 
 export function ProofreadingNotice({ status }: { status: ProofreaderStatus }) {
   const t = useTranslations("proofreading");
+  const locale = useLocale();
   const textId = useId();
   const seen = useSettingsStore((s) => s.proofreadingNoticeSeen);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
@@ -30,7 +31,7 @@ export function ProofreadingNotice({ status }: { status: ProofreaderStatus }) {
   if (!status.on) return null;
   const unseen = status.activePlugins.filter((p) => !seen[p.pluginId]);
   if (!unseen.length) return null;
-  const names = new Intl.ListFormat(undefined, { type: "conjunction" }).format(status.activePlugins.map((p) => p.label));
+  const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(status.activePlugins.map((p) => p.label));
   return (
     <div role="note" data-testid="proofreading-notice" className="mx-4 my-2 flex items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
       <SpellCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

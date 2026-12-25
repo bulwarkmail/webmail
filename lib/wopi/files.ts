@@ -1,5 +1,7 @@
-import { postJmap, fetchJmapSession, rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
+import { fetchJmapSession, type JmapInvocation } from '@/lib/stalwart/jmap-api';
+import { postJmapToServer } from '@/lib/stalwart/server-jmap';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
+import { uploadDeadline } from '@/lib/stalwart/transfer-deadline';
 import { UPSTREAM_JSON_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { jmapError, type JmapErrorInfo } from '@/lib/jmap/core/errors';
 import { fromDraftFileNode } from '@/lib/jmap/filenode-kind';
@@ -35,20 +37,7 @@ export const WOPI_FILE_NODE_PROPERTIES = [
 
 async function callJmap(ctx: WopiJmapContext, methodCalls: unknown[]): Promise<JmapInvocation[]> {
   const body = JSON.stringify({ using: USING, methodCalls });
-  const options = { trusted: ctx.trusted };
-  const directUrl = `${ctx.serverUrl}/jmap/`;
-  let response = await postJmap(directUrl, ctx.authHeader, body, options);
-
-  if (response.status === 404) {
-    // Same recovery as the JMAP passthrough (#627): resolve the session's
-    // advertised apiUrl rebased onto the reachable host and retry once.
-    const session = await fetchJmapSession(ctx.serverUrl, ctx.authHeader, options);
-    const apiUrl = rebaseApiUrl(session, ctx.serverUrl);
-    if (apiUrl && apiUrl !== directUrl) {
-      response = await postJmap(apiUrl, ctx.authHeader, body, options);
-    }
-  }
-
+  const response = await postJmapToServer(ctx.serverUrl, ctx.authHeader, body, { trusted: ctx.trusted });
   if (!response.ok) {
     throw new Error(`JMAP request failed (${response.status})`);
   }
@@ -68,6 +57,14 @@ export async function getWopiFileNode(
   if (name !== 'FileNode/get') return null;
   const list = (payload?.list as FileNode[] | undefined) ?? [];
   return list[0] ? fromDraftFileNode(list[0]) : null;
+}
+
+/**
+ * Whether this login may save the document now. A server that lists no rights
+ * (the file is the login's own) decides at the save.
+ */
+export function mayEditContent(node: Pick<FileNode, 'myRights'>): boolean {
+  return !node.myRights || !!node.myRights.mayModifyContent;
 }
 
 // The session's download/upload templates advertise the server's public
@@ -139,7 +136,7 @@ export async function downloadFileBlob(
     method: 'GET',
     headers: { Authorization: ctx.authHeader },
     signal,
-  }, ctx.trusted);
+  }, ctx.trusted, { transfer: true });
 }
 
 /**
@@ -180,6 +177,7 @@ export async function uploadFileBlob(
       'Content-Type': contentType || 'application/octet-stream',
     },
     body,
+    signal: uploadDeadline(body.byteLength),
   }, ctx.trusted);
   if (!response.ok) {
     throw new Error(`Blob upload failed (${response.status})`);

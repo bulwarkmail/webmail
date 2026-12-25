@@ -1,4 +1,5 @@
 import { formatDomainList, rowToServerEntry, type JmapServerRow } from '@/lib/admin/jmap-server-rows';
+import { bytesToBase64 } from '@/lib/base64url';
 
 /** The setup wizard's settings, and the checks it runs on them before saving. */
 
@@ -9,6 +10,8 @@ export interface StatusResponse {
   authenticated: boolean;
   readOnly: boolean;
   partialConfig: Record<string, unknown> | null;
+  /** A mail proxy for IMAP servers runs next to Bulwark (LEGACY_PROXY_URL). */
+  mailProxy?: boolean;
 }
 
 export interface WizardConfig {
@@ -18,6 +21,8 @@ export interface WizardConfig {
   stalwartFeaturesEnabled: boolean;
   jmapServers: JmapServerRow[];
   jmapServerAutoPickByDomain: boolean;
+  /** The mail server speaks IMAP, so the mail proxy is Bulwark's server; saved by its own route. */
+  usesMailProxy: boolean;
   // Auth
   oauthEnabled: boolean;
   oauthOnly: boolean;
@@ -49,6 +54,7 @@ export const EMPTY_CONFIG: WizardConfig = {
   stalwartFeaturesEnabled: true,
   jmapServers: [],
   jmapServerAutoPickByDomain: false,
+  usesMailProxy: false,
   oauthEnabled: false,
   oauthOnly: false,
   oauthClientId: '',
@@ -76,17 +82,13 @@ export const MIN_SESSION_SECRET_LENGTH = 32;
 
 export function generateSessionSecret(): string {
   // 32 random bytes, base64-encoded - same shape as `openssl rand -base64 32`.
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
+  return bytesToBase64(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 
-/** The branding fields that have a value. Empty ones would shadow the bundled defaults. */
+/** The branding fields, the empty ones too: the step route drops their saved value, so the bundled default applies. */
 export function brandingValues(config: WizardConfig): Record<string, string> {
-  const fields = {
+  const fields: Record<string, string> = {
     faviconUrl: config.faviconUrl,
     appLogoLightUrl: config.appLogoLightUrl,
     appLogoDarkUrl: config.appLogoDarkUrl,
@@ -97,15 +99,25 @@ export function brandingValues(config: WizardConfig): Record<string, string> {
     loginPrivacyPolicyUrl: config.loginPrivacyPolicyUrl,
     loginWebsiteUrl: config.loginWebsiteUrl,
   };
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(fields)) {
-    if (value.trim() !== '') values[key] = value.trim();
-  }
-  return values;
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]));
 }
 
 
-export function mergePartial(prev: WizardConfig, partial: Record<string, unknown>): WizardConfig {
+/** Whether the saved settings send Bulwark's own requests to the mail proxy (PUT /api/setup/mail-proxy). */
+export function usesMailProxy(partial: Record<string, unknown>): boolean {
+  return typeof partial.jmapInternalServerUrl === 'string' && partial.jmapInternalServerUrl !== '';
+}
+
+/**
+ * The wizard's settings with what is saved already. With a mail proxy set up
+ * and no server chosen, the first step starts with an IMAP server.
+ */
+export function savedConfig(prev: WizardConfig, status: StatusResponse): WizardConfig {
+  const partial = status.partialConfig ?? {};
+  return { ...mergePartial(prev, partial), usesMailProxy: usesMailProxy(partial) || (status.mailProxy === true && !partial.jmapServerUrl) };
+}
+
+function mergePartial(prev: WizardConfig, partial: Record<string, unknown>): WizardConfig {
   const next: WizardConfig = { ...prev };
   for (const key of Object.keys(prev) as (keyof WizardConfig)[]) {
     const incoming = partial[key];

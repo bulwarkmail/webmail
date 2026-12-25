@@ -37,9 +37,7 @@ function ResizableImageView({ node, updateAttributes, selected, extension, getPo
   const shownSrc = parked
     ? TRANSPARENT_BLOCKED_PIXEL
     : remote && proxyBase ? (proxiedResourceUrl(src, proxyBase) ?? TRANSPARENT_BLOCKED_PIXEL) : node.attrs.src;
-  const startState = useRef<{ x: number; y: number; width: number; height: number; handle: string }>({
-    x: 0, y: 0, width: 0, height: 0, handle: "",
-  });
+  const startState = useRef({ x: 0, width: 0, handle: "" });
 
   const onMouseDown = useCallback((e: React.MouseEvent, handle: string) => {
     e.preventDefault();
@@ -48,9 +46,7 @@ function ResizableImageView({ node, updateAttributes, selected, extension, getPo
     if (!img) return;
     startState.current = {
       x: e.clientX,
-      y: e.clientY,
       width: img.offsetWidth,
-      height: img.offsetHeight,
       handle,
     };
     setResizing(true);

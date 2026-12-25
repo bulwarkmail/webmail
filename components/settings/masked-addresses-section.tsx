@@ -13,23 +13,9 @@ import { Input } from '@/components/ui/input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { SettingsSection } from './settings-section';
+import { ownDomains } from '@/lib/sieve/vacation-audience';
 
 const PAGE_SIZE = 10;
-
-/**
- * Domains of the account's own addresses, as its identities list them.
- * Stalwart only accepts a masked address domain the account has an address
- * on, so these are the useful choices (#1703).
- */
-export function maskedAddressDomains(emails: readonly string[]): string[] {
-  const domains = new Set<string>();
-  for (const email of emails) {
-    const at = email.lastIndexOf('@');
-    const domain = at > 0 ? email.slice(at + 1).trim().toLowerCase() : '';
-    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) domains.add(domain);
-  }
-  return [...domains].sort();
-}
 
 type View = { context: MaskedEmailManager | null; status: 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error'; addresses: MaskedAddress[] };
 
@@ -50,10 +36,10 @@ function MaskedAddressRow({ address, expanded, busy, canUpdate, canDelete, onExp
   };
   return (
     <li>
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] md:gap-3">
-        <span className="min-w-0 flex-1 break-all text-sm font-medium md:truncate" title={address.email}>{address.email}</span>
-        <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:contents">
-          <span className="min-w-0 max-w-full truncate md:text-sm" title={address.description || undefined}>{address.description || t('no_description')}</span>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] @2xl:gap-3">
+        <span className="min-w-0 flex-1 break-all text-sm font-medium @2xl:truncate" title={address.email}>{address.email}</span>
+        <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground @2xl:contents">
+          <span className="min-w-0 max-w-full truncate @2xl:text-sm" title={address.description || undefined}>{address.description || t('no_description')}</span>
           {/* Website metadata stays text, never an executable or loaded URL. */}
           <span className="min-w-0 max-w-full truncate" title={address.forDomain || undefined}>{address.forDomain || t('no_website')}</span>
           <span className={address.enabled ? 'text-foreground' : 'text-muted-foreground'}>{t(address.enabled ? 'enabled' : 'disabled')}</span>
@@ -116,7 +102,9 @@ export function MaskedAddressesSection() {
   const [website, setWebsite] = useState('');
   const [emailDomain, setEmailDomain] = useState('');
   const identities = useIdentityStore(s => s.identities);
-  const domains = useMemo(() => maskedAddressDomains(identities.map(identity => identity.email)), [identities]);
+  // Stalwart only accepts a masked address domain the account has an address
+  // on, so these are the useful choices (#1703).
+  const domains = useMemo(() => ownDomains(identities.map(identity => identity.email)).sort(), [identities]);
   const labelId = useId();
   const { confirm, dialogProps } = useConfirmDialog();
   const closeConfirmation = dialogProps.onClose;
@@ -182,10 +170,11 @@ export function MaskedAddressesSection() {
           else setCanDelete(false);
         }
         if (maskedEmailUnavailable(error)) setView({ context, addresses: [], status: 'unavailable' });
-        if (kind === 'destroy') {
-          setDeleteNeedsRefresh(type !== 'forbidden');
-          setNotice(type === 'forbidden' ? 'delete_forbidden' : type === 'deleteUnconfirmed' ? 'delete_unconfirmed' : 'delete_failed');
-        } else setNotice(type === 'forbidden' ? `${kind}_forbidden` : type === 'domainNotAllowed' ? 'domain_not_allowed' :
+        if (kind === 'destroy') setDeleteNeedsRefresh(type !== 'forbidden');
+        // A refusal is said where the operation is offered (canCreate, canUpdate, canDelete).
+        if (type === 'forbidden') setNotice(null);
+        else if (kind === 'destroy') setNotice(type === 'deleteUnconfirmed' ? 'delete_unconfirmed' : 'delete_failed');
+        else setNotice(type === 'domainNotAllowed' ? 'domain_not_allowed' :
           type === 'overQuota' ? 'over_quota' : type === 'rateLimit' ? 'rate_limit' : 'save_failed');
       }
       end(); return false;
@@ -215,14 +204,13 @@ export function MaskedAddressesSection() {
   return <>
     <SettingsSection id="masked-addresses" title={t('title')} description={t('intro')}>
       <div className="space-y-4">
-        {current.status === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('loading')}</p>}
-        {current.status !== 'ready' && current.status !== 'loading' &&
+        {current.status !== 'ready' &&
           <p role="status" className="text-sm text-muted-foreground">{t(current.status === 'error' ? 'load_failed' : current.status)}</p>}
         {current.status === 'ready' && <>
           <p className="text-xs text-muted-foreground">{t('count', { count: current.addresses.length })}</p>
           {!current.addresses.length && <p className="text-sm text-muted-foreground">{t('empty')}</p>}
           {!!current.addresses.length && <div className="min-w-0">
-            <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] gap-3 px-3 pb-1 text-xs text-muted-foreground md:grid">
+            <div aria-hidden="true" className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] gap-3 px-3 pb-1 text-xs text-muted-foreground @2xl:grid">
               <span>{t('address')}</span><span>{t('description_column')}</span><span>{t('website_column')}</span><span>{t('state')}</span><span>{t('actions')}</span>
             </div>
             <ul className="divide-y divide-border rounded-md border border-border">
@@ -268,7 +256,7 @@ export function MaskedAddressesSection() {
           </form>
         </>}
         {notice && <p role="status" className="text-sm text-muted-foreground">{t(notice)}</p>}
-        {current.status !== 'loading' && current.status !== 'unavailable' &&
+        {current.status !== 'unavailable' &&
           <Button size="sm" variant="outline" disabled={busy} onClick={() => { void refresh(); }}>{t('refresh')}</Button>}
       </div>
     </SettingsSection>

@@ -64,6 +64,7 @@ vi.mock("@/lib/app-lock/controller", () => ({
     return () => lock.listeners.delete(listener);
   },
   takeDraftsSavedNotice: () => false,
+  takeDocumentUnconfirmedNotice: () => false,
   takeClassicalSealNotice: () => {
     const due = lock.classicalNotice;
     lock.classicalNotice = false;
@@ -326,5 +327,19 @@ describe("client-side navigation into the gate (soft nav from /admin)", () => {
     expect(lockScreen()).toBeNull();
     expect(container.querySelector('[data-testid="app"]')).not.toBeNull();
     expect(effects).toBe(1);
+  });
+
+  it("offers a reload, with the app still hidden, when the lock's code can't be loaded", async () => {
+    vi.doMock("@/lib/app-lock/controller", () => { throw new Error("Failed to fetch dynamically imported module"); });
+    try {
+      const container = await mountFreshGate();
+      await vi.waitFor(() => act(async () => {
+        expect(document.querySelector('[data-testid="app-lock-load-failed"] button')?.textContent).toBe("reload");
+      }));
+      expect(container.querySelector('[data-testid="app"]')).toBeNull();
+      expect(effects).toBe(0);
+    } finally {
+      vi.doUnmock("@/lib/app-lock/controller");
+    }
   });
 });

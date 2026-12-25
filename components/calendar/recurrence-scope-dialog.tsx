@@ -91,7 +91,7 @@ export function RecurrenceScopeDialog({
             </span>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-foreground">{title}</div>
-              {note && <div className="text-[0.6875rem] text-muted-foreground mt-0.5">{note}</div>}
+              {note && <div className="text-2xs text-muted-foreground mt-0.5">{note}</div>}
             </div>
           </div>
           <button

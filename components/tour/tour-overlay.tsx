@@ -159,12 +159,6 @@ export function TourOverlay() {
     // Keep old targetRect and tooltipPos so the cutout/tooltip animate to the new position
     // instead of disappearing and reappearing
 
-    // Clear any pending timer from a previous step
-    if (pendingTimerRef.current) {
-      clearTimeout(pendingTimerRef.current);
-      pendingTimerRef.current = null;
-    }
-
     // Run beforeAction if defined (e.g. click an email to open the viewer)
     if (step.beforeAction) {
       step.beforeAction();
@@ -184,10 +178,6 @@ export function TourOverlay() {
           if (cancelled) return;
           updatePositionRef.current();
           setVisible(true);
-          // Second position update after tooltip renders with final dimensions
-          requestAnimationFrame(() => {
-            if (!cancelled) updatePositionRef.current();
-          });
         }, 200);
         return true;
       }
@@ -337,37 +327,6 @@ export function TourOverlay() {
         />
       </svg>
 
-      {/* Click-through cutout zone for interactive steps */}
-      {isInteractive && cutout && (
-        <div
-          data-tour-layer=""
-          className="fixed z-[9998]"
-          style={{
-            top: cutout.y,
-            left: cutout.x,
-            width: cutout.w,
-            height: cutout.h,
-            pointerEvents: "none",
-            transition: transitionStyle,
-          }}
-        />
-      )}
-
-      {/* Non-interactive overlay click blocker around cutout */}
-      {!isInteractive && cutout && (
-        <div
-          data-tour-layer=""
-          className="fixed z-[9998]"
-          style={{
-            top: cutout.y,
-            left: cutout.x,
-            width: cutout.w,
-            height: cutout.h,
-            pointerEvents: "none",
-          }}
-        />
-      )}
-
       {/* Tooltip */}
       <div
         ref={(node) => {
@@ -397,9 +356,11 @@ export function TourOverlay() {
       >
         <div className="bg-background border border-border rounded-xl shadow-2xl p-4">
           {/* Step counter */}
-          <p className="text-xs text-muted-foreground mb-1" aria-live="polite">
-            {t("tour.step_counter", { current: currentStep + 1, total: totalSteps })}
-          </p>
+          {totalSteps > 1 && (
+            <p className="text-xs text-muted-foreground mb-1" aria-live="polite">
+              {t("tour.step_counter", { current: currentStep + 1, total: totalSteps })}
+            </p>
+          )}
 
           {/* Title */}
           <h3 className="font-semibold text-sm text-foreground">{t(step.titleKey)}</h3>
@@ -409,13 +370,17 @@ export function TourOverlay() {
 
           {/* Navigation buttons */}
           <div className="flex items-center justify-between mt-3">
-            <Button variant="ghost" size="xs" onClick={stopTour} className="text-xs text-muted-foreground -ms-2">
-              {t("tour.skip")}
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" size="xs" onClick={goPrev} disabled={isFirst} className="text-xs">
-                {t("tour.back")}
+            {totalSteps > 1 && (
+              <Button variant="ghost" size="xs" onClick={stopTour} className="text-xs text-muted-foreground -ms-2">
+                {t("tour.skip")}
               </Button>
+            )}
+            <div className="ms-auto flex gap-2">
+              {totalSteps > 1 && (
+                <Button variant="outline" size="xs" onClick={goPrev} disabled={isFirst} className="text-xs">
+                  {t("tour.back")}
+                </Button>
+              )}
               <Button size="xs" onClick={goNext} className="text-xs">
                 {isLast ? t("tour.finish") : t("tour.next")}
               </Button>
@@ -423,7 +388,7 @@ export function TourOverlay() {
           </div>
 
           {/* Progress dots */}
-          <div className="flex justify-center gap-1 mt-2">
+          <div className={cn("flex justify-center gap-1 mt-2", totalSteps === 1 && "hidden")}>
             {steps.map((_, i) => (
               <span
                 key={i}

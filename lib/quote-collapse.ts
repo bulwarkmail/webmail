@@ -23,6 +23,9 @@
  */
 
 import { dotsSvg } from '@/components/icons/markup';
+import { escapeHtml } from './html-escape';
+import { boundNesting } from './html-nesting';
+import { parseHtmlSafely } from './email-text';
 
 // Order matters only for readability - document order decides which marker
 // wins when several are present (querySelector on the comma-joined list).
@@ -65,7 +68,7 @@ export function groupNativeReplyQuote(html: string): string {
 
   // A template keeps the untrusted email inert until it goes through the reader's sanitizer.
   const template = document.createElement('template');
-  template.innerHTML = html;
+  template.innerHTML = boundNesting(html);
   const doc = template.content.ownerDocument;
   const range = doc.createRange();
   for (const quote of template.content.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
@@ -119,6 +122,16 @@ export interface QuoteCollapseOptions {
   always?: boolean;
 }
 
+/**
+ * An image counts as content (image-only replies exist), but not a hidden one
+ * or the 1x1 placeholders left by blocked external images.
+ */
+function isVisibleImage(node: Node): boolean {
+  if ((node as Element).tagName !== 'IMG') return false;
+  const img = node as HTMLImageElement;
+  return !img.hasAttribute('data-blocked-src') && img.style.display !== 'none';
+}
+
 /** True when any text node outside `marker` on the given side of it has visible content. */
 function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 'after'): boolean {
   const positionBit = side === 'before'
@@ -135,11 +148,8 @@ function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 
       // The reader appends its own stylesheet to body; CSS is not mail text.
       if (node.parentElement?.tagName === 'STYLE') continue;
       if ((node.nodeValue || '').trim() !== '') return true;
-    } else if ((node as Element).tagName === 'IMG') {
-      // An image counts as content (image-only replies exist), but not the
-      // 1x1 placeholders left by blocked external images.
-      const img = node as HTMLImageElement;
-      if (!img.hasAttribute('data-blocked-src') && (img.style.display !== 'none')) return true;
+    } else if (isVisibleImage(node)) {
+      return true;
     }
   }
   return false;
@@ -161,7 +171,7 @@ function onlyQuotesAfter(body: HTMLElement, marker: Element): boolean {
     if (node.nodeType === Node.TEXT_NODE && node.parentElement?.tagName === 'STYLE') continue;
     const visible = node.nodeType === Node.TEXT_NODE
       ? (node.nodeValue || '').trim() !== ''
-      : (node as Element).tagName === 'IMG' && !(node as Element).hasAttribute('data-blocked-src');
+      : isVisibleImage(node);
     if (!visible) continue;
     const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node as Element;
     if (!el?.closest(containers)) return false;
@@ -329,9 +339,6 @@ export function setupQuoteCollapse(
   return true;
 }
 
-const escapeAttr = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-
 /**
  * Collapse the trailing ">"-quoted block of a plain-text email.
  *
@@ -398,7 +405,7 @@ export function collapsePlainTextQuotes(
   // Same pill look as the HTML-path toggle button; list-style:none hides the
   // native disclosure triangle.
   const summary =
-    `<summary title="${escapeAttr(labels.show)}" style="display:inline-block;` +
+    `<summary title="${escapeHtml(labels.show)}" style="display:inline-block;` +
     'list-style:none;margin:4px 0;padding:3px 12px;border-radius:999px;' +
     'background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;' +
     `letter-spacing:2px;cursor:pointer;">•••</summary>`;
@@ -470,7 +477,7 @@ function trimTrailingBlank(body: HTMLElement): void {
 export function stripQuotedHtml(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html;
   // DOMParser documents are inert: nothing in the mail runs or loads.
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const doc = parseHtmlSafely(`<body>${html}</body>`);
   const quote = findQuote(doc.body);
   if (!quote) return html;
   const heading = quoteHeading(doc.body, quote.marker);
@@ -480,12 +487,6 @@ export function stripQuotedHtml(html: string): string {
   return doc.body.textContent?.trim() || doc.body.querySelector('img') ? doc.body.innerHTML : html;
 }
 
-/**
- * A text message without its quoted original: a forwarded message from its
- * separator line on, or the trailing run of ">" lines with the attribution
- * line before it. A "-- " signature after the quote stays. Kept whole when
- * the quote is all there is.
- */
 const HEADER_LINE = /^\s*\p{L}[\p{L}\p{M} .-]{0,30}:\s*\S/u;
 
 /**
@@ -503,6 +504,12 @@ function startsHeaderBlock(lines: string[], from: number): boolean {
   return count >= 3 || (count >= 2 && address);
 }
 
+/**
+ * A text message without its quoted original: a forwarded message from its
+ * separator line on, or the trailing run of ">" lines with the attribution
+ * line before it. A "-- " signature after the quote stays. Kept whole when
+ * the quote is all there is.
+ */
 export function stripPlainTextQuotes(text: string): string {
   if (!text) return text;
   const lines = text.split(/\r?\n/);

@@ -63,11 +63,10 @@ export interface SlotSpec {
  * What becomes of a slot on a smaller screen:
  * - `mounted`: where it is on a desktop, as it is there;
  * - `moved`: in another place (`where` says which);
- * - `folded`: behind an entry in a menu or a button, opened from there;
- * - `not-shown`: not on this device (`where` says why).
+ * - `folded`: behind an entry in a menu or a button, opened from there.
  */
 export interface SlotDeviceForm {
-  form: 'mounted' | 'moved' | 'folded' | 'not-shown';
+  form: 'mounted' | 'moved' | 'folded';
   where: string;
 }
 
@@ -103,7 +102,7 @@ const SLOTS = {
   // ─── Message list ──────────────────────────────────────────
   'message-list-header': S('mail-list', 'frame', ['ui:message-list'], { mailboxId: null, mailboxRole: null }, 'above the message list'),
   'message-list-empty': S('mail-list', 'frame', ['ui:message-list'], { mailboxId: null, mailboxRole: null, searching: null }, 'in an empty message list, below the "no messages" text'),
-  'message-row-actions': S('mail-list', 'action', ['ui:message-list'], { emailId: 'email:read', accountId: 'email:read' }, 'hover buttons on a message row (the first two; none in a row narrower than 20rem), and all of them in its right-click menu (the row menu on phones); the click\'s `accountId` names the message\'s account when it is not the user\'s own (a team or shared mailbox)', true),
+  'message-row-actions': S('mail-list', 'action', ['ui:message-list'], { emailId: 'email:read', accountId: 'email:read' }, 'hover buttons on a message row (the first two, in the order the user set in the settings; none in a row narrower than 20rem), and all of them in its right-click menu (the row menu on phones); the click\'s `accountId` names the message\'s account when it is not the user\'s own (a team or shared mailbox)', true),
   'message-bulk-actions': S('mail-list', 'action', ['ui:message-list'], { emailIds: 'email:read' }, 'buttons in the toolbar shown while messages are selected, in the room its own buttons leave; those that don\'t fit are at the end of its ⋮ menu', true),
   'context-menu-email': S('mail-list', 'frame', ['ui:context-menu'], {}, 'the right-click menu of a message (deprecated: message-row-actions)'),
   'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar (deprecated: reader-actions); at most 15rem wide, and hidden where the toolbar has no room for it (on phones the top bar of a single message; a phone conversation has none)', true),
@@ -284,11 +283,6 @@ export const SLOT_CATALOG = Object.fromEntries(
     return [name, { ...spec, ...SLOT_DEVICES[name as CatalogSlotName], ...(replacedBy ? { replacedBy } : {}) }];
   }),
 ) as { readonly [K in CatalogSlotName]: (typeof SLOTS)[K] & DeviceForms & { replacedBy?: CatalogSlotName } };
-
-/** The slot to use instead of a deprecated one, or null. */
-export function slotReplacement(name: string): string | null {
-  return slotSpec(name)?.replacedBy ?? null;
-}
 
 export function slotSpec(name: string): SlotSpec | null {
   return Object.prototype.hasOwnProperty.call(SLOT_CATALOG, name)

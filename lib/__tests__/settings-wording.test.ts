@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import en from '@/locales/en/common.json';
-import { getByPath } from '../settings-search';
+import { getByPath } from '@/lib/get-by-path';
 
 // SET-23 / R10: sentence case for labels in Settings.
 
 const text = (key: string) => getByPath(en, key) as string;
 
 // Words that keep their capital inside a sentence-case label.
-const PROPER = /^(ASCII-armored|JMAP|Sieve|HTML|PGP|S\/MIME|TOTP|API|IPs|ASCII|BCC|Pro|Junk|Trash|Bulwark|Webmail|Siege|Spam|ID|URL|OAuth\/OIDC\)|\(OAuth\/OIDC\)|Mountain|View|Cc|To|ALL|ANY|Z|→|&)$/;
+const PROPER = /^(ASCII-armored|JMAP|Sieve|HTML|PGP|S\/MIME|TOTP|API|IPs|ASCII|BCC|Pro|Junk|Trash|Bulwark|Stalwart(?:'s)?|Webmail|ID|URL|OAuth\/OIDC\)|\(OAuth\/OIDC\)|Mountain|View|Cc|To|ALL|ANY|Z|→|&)$/;
 
 // Every word after the first, and each part of a hyphenated word after its
 // first part: "Sub-Addressing" counts "Addressing".
@@ -28,7 +28,6 @@ describe('settings wording', () => {
       if (typeof node === 'string') {
         const last = path.split('.').pop() ?? '';
         if (!/(^|_)(label|title)$/.test(last) || node.includes('{')) return;
-        if (path.startsWith('settings.files.')) return; // moved by the Files work
         if (titleCaseWords(node).length > 0) offenders.push(`${path}: ${node}`);
         return;
       }

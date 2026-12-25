@@ -54,8 +54,3 @@ export function usePolicyRefresh(): void {
     };
   }, []);
 }
-
-/** For tests. */
-export function resetPolicyRefresh(): void {
-  lastRefresh = 0;
-}

@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LogsPage } from '../_pages/logs';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 const { request, save, feedback } = vi.hoisted(() => ({ request: vi.fn(), save: vi.fn(), feedback: vi.fn() }));
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch: request, getPathPrefix: () => '', withBasePath: (p: string) => p }));
 vi.mock('@/lib/download-guard', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/download-guard')>(), saveBlobAs: save }));

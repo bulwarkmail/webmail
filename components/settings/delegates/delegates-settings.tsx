@@ -214,21 +214,21 @@ export function DelegatesSettings() {
               const display = principal ? principalDisplay(principal) : { name: t("unknown_person"), detail: summary.principalId };
               const busy = removingId === summary.principalId;
               return (
-                <li key={summary.principalId} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center" data-testid="delegate-row">
+                <li key={summary.principalId} className="flex flex-col gap-2 px-3 py-3 @lg:flex-row @lg:items-center" data-testid="delegate-row">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={principal?.name} email={principal?.email ?? undefined} size="sm" className="shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 truncate text-sm font-medium">
                         <span className="truncate">{display.name}</span>
                         {principal?.type === "group" && (
-                          <span className="rounded bg-muted px-1 py-0.5 text-[0.6875rem] font-normal text-muted-foreground">{t("group")}</span>
+                          <span className="rounded bg-muted px-1 py-0.5 text-2xs font-normal text-muted-foreground">{t("group")}</span>
                         )}
                       </div>
                       {display.detail && <div className="truncate text-xs text-muted-foreground">{display.detail}</div>}
                       <div className="text-xs text-muted-foreground">{describeSummary(summary, t)}</div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap shrink-0 gap-2 ps-11 sm:ps-0">
+                  <div className="flex flex-wrap shrink-0 gap-2 ps-11 @lg:ps-0">
                     <Button variant="outline" size="sm" onClick={() => setDialog({ mode: "change", summary })} disabled={busy || incomplete}>
                       {t("change")}
                     </Button>

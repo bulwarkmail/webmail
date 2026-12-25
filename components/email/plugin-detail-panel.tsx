@@ -12,6 +12,7 @@ import { useFrameEscape } from "@/components/plugins/use-frame-escape";
 import { PluginIframeSlot } from "@/components/plugins/plugin-iframe-slot";
 import { PluginPhoneView } from "@/components/plugins/plugin-phone-view";
 import { PluginPanelOpenEntries } from "@/components/plugins/plugin-panel-entries";
+import { createListeners } from "@/lib/listeners";
 
 /** The panel's width, as its handle keeps it. */
 const DETAIL_SIDEBAR_WIDTH_FORMAT = widthFormat(200, 500);
@@ -215,25 +216,20 @@ export function PluginDetailPanel({ panel, extraProps, label }: {
 // ─── Phones: the entries in the reader's More panel ───────────────
 
 let readerPanelProps: Record<string, unknown> | null = null;
-const readerPanelListeners = new Set<() => void>();
+const readerPanelListeners = createListeners();
 
 function usePublishReaderPanelProps(props: Record<string, unknown> | null) {
   useEffect(() => {
     if (!props) return;
     readerPanelProps = props;
-    for (const listener of readerPanelListeners) listener();
+    readerPanelListeners.notify();
     return () => {
       if (readerPanelProps !== props) return;
       readerPanelProps = null;
-      for (const listener of readerPanelListeners) listener();
+      readerPanelListeners.notify();
     };
   }, [props]);
 }
-
-const subscribeReaderPanelProps = (listener: () => void) => {
-  readerPanelListeners.add(listener);
-  return () => { readerPanelListeners.delete(listener); };
-};
 
 /**
  * What the reader's panel frame gets while a phone shows a message whose
@@ -242,7 +238,7 @@ const subscribeReaderPanelProps = (listener: () => void) => {
  * without plugin panels draws no extra component.
  */
 export function useReaderPanelPhoneProps(): Record<string, unknown> | null {
-  return useSyncExternalStore(subscribeReaderPanelProps, () => readerPanelProps, () => null);
+  return useSyncExternalStore(readerPanelListeners.subscribe, () => readerPanelProps, () => null);
 }
 
 /**

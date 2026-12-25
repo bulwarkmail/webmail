@@ -1,0 +1,50 @@
+# Written by bulwark setup.
+[Unit]
+Description=Bulwark updater agent
+Documentation=https://bulwarkmail.org/docs
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/bulwark agent
+Restart=always
+RestartSec=5
+# Docker's CLI keeps its config here instead of /root.
+Environment=DOCKER_CONFIG=/var/lib/bulwark/docker
+UMask=0022
+RuntimeDirectory=bulwark
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+
+# The agent talks to Docker, reloads Caddy, rewrites its own binary and the
+# files below, and reboots the machine through systemd. Everything else of
+# the system stays read-only for it.
+ProtectSystem=strict
+ReadWritePaths=/etc/bulwark /var/lib/bulwark /var/log/bulwark /etc/caddy /etc/apt/apt.conf.d /usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

@@ -5,6 +5,7 @@ import { toast } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useEmailStore } from '@/stores/email-store';
+import './helpers/noop-resize-observer';
 
 // What the reader sends for the open message (the unsubscribe mail, a read
 // receipt) and the parts it fetches go through the login the message is in:
@@ -26,13 +27,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 
@@ -160,6 +154,26 @@ describe('the unsubscribe mail of the open message', () => {
     expect(call[0]).toEqual(['leave@lists.example.org']);
     expect(call[5]).toBe('b');
     expect(call[6]).toBe('a@example.org');
+  });
+
+  const LIST_MAIL = { to: [{ email: 'devel@lists.example.org' }], headers: { ...UNSUBSCRIBE, 'Delivered-To': 'fedora@example.org' } };
+
+  it('goes out from the alias the list mail was delivered to (desktop#28)', async () => {
+    useAuthStore.setState({ identities: [
+      { id: 'b', email: 'a@example.org', name: 'A', mayDelete: false },
+      { id: 'alias', email: 'fedora@example.org', name: 'A', mayDelete: true },
+    ] as never });
+    render(<EmailViewer email={makeEmail(LIST_MAIL)} mailboxes={mailboxes} selectedMailbox="a" currentMailboxRole="inbox" />);
+    await unsubscribe();
+    expect(active.sendEmail.mock.calls[0].slice(5, 7)).toEqual(['alias', 'fedora@example.org']);
+  });
+
+  it('goes out from the alias of another login, looked up there', async () => {
+    useEmailStore.setState({ viewingAccountId: 'login-b' } as never);
+    other.getIdentities.mockResolvedValue([{ id: 'c', email: 'b@example.org', name: 'B' }, { id: 'd', email: 'fedora@example.org', name: 'B' }]);
+    render(<EmailViewer email={makeEmail(LIST_MAIL)} mailboxes={mailboxes} selectedMailbox="a" currentMailboxRole="inbox" />);
+    await unsubscribe();
+    expect(other.sendEmail.mock.calls[0].slice(5, 7)).toEqual(['d', 'fedora@example.org']);
   });
 });
 

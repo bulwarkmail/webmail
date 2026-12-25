@@ -151,9 +151,8 @@ async function openRow(row: Locator): Promise<void> {
 
 const noteCards = (page: Page): Locator => page.locator('[data-team-note]:visible');
 const noteCard = (page: Page, text: string): Locator => noteCards(page).filter({ hasText: text }).first();
-const noteField = (page: Page): Locator => page.locator('[data-team-note-field] textarea:visible').first();
 /** The note line above the reply box: always there, one click puts the caret in it. */
-const noteButton = (page: Page): Locator => noteField(page);
+const noteField = (page: Page): Locator => page.locator('[data-team-note-field] textarea:visible').first();
 /** Any way to write a note: the note line, the toolbar's Note, the phone bar's. */
 const anyNoteButton = (page: Page): Locator => page.locator('[data-team-note-field], [data-team-note-toolbar], [data-team-note-bar]');
 
@@ -243,17 +242,17 @@ test.afterAll(async () => {
 test('bob adds a note in the note line: Enter sends, Shift+Enter makes a new line, Escape leaves and keeps the draft', async ({ browser }) => {
   const bob = await userPage(browser, TM.bob);
   await openTeamMessage(bob, NOTED);
-  await expect(noteButton(bob)).toBeVisible({ timeout: 30000 });
+  await expect(noteField(bob)).toBeVisible({ timeout: 30000 });
 
   // Escape leaves the field, nothing is written, the text waits for later.
-  await noteButton(bob).click();
+  await noteField(bob).click();
   await expect(noteField(bob)).toBeFocused();
   await noteField(bob).fill('not this one');
   await noteField(bob).press('Escape');
   await expect(noteField(bob)).not.toBeFocused();
   await expect(noteField(bob)).toHaveValue('not this one');
 
-  await noteButton(bob).click();
+  await noteField(bob).click();
   await expect(noteField(bob)).toHaveValue('not this one');
   await noteField(bob).fill('');
   await noteField(bob).pressSequentially('Bob checked');
@@ -288,7 +287,7 @@ test('alice sees the note, mentions bob, bob sees it live and is told, carol is 
   await expect(row.locator('[data-team-row-unseen]')).toHaveCount(0);
 
   // Bob writes another: alice's row counts it and marks it new, live.
-  await noteButton(bob).click();
+  await noteField(bob).click();
   await noteField(bob).fill(BOB_NOTE2);
   await noteField(bob).press('Enter');
   await expect(noteCard(bob, BOB_NOTE2)).toBeVisible({ timeout: 30000 });
@@ -303,7 +302,7 @@ test('alice sees the note, mentions bob, bob sees it live and is told, carol is 
   // Nobody deletes another member's note.
   await expect(noteCard(alice, BOB_NOTE).getByRole('button', { name: 'Delete note' })).toHaveCount(0);
 
-  await noteButton(alice).click();
+  await noteField(alice).click();
   await noteField(alice).pressSequentially('@Bo');
   const people = alice.getByRole('listbox', { name: 'People in this team' });
   await expect(people).toBeVisible({ timeout: 20000 });

@@ -3,15 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // A domain's palette (DOMAIN_BRANDING `palette`): saving or reverting
 // another field of that domain must still send the palette back, or the
@@ -21,6 +13,11 @@ const palette = { light: { primary: '#0b3d91' }, dark: { primary: '#7cc4ff' } };
 
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async () => new Response(JSON.stringify({
+    jmapServers: { source: 'env', value: [
+      { id: 'org1', label: 'Org 1', url: 'https://jmap.org1.example' },
+      { id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example' },
+      { id: 'bridge', label: 'Bridge', url: 'https://bridge.example', extraAccountOnly: true },
+    ] },
     domainBranding: {
       source: 'admin',
       value: [{ host: 'mail.example.com', loginCompanyName: 'Acme', palette }],
@@ -69,6 +66,19 @@ describe('branding page keeps a domain palette', () => {
       { host: 'mail.example.com', palette },
     ]));
   });
+});
+
+it('binds a domain to one of the servers people can sign in to (#2273)', async () => {
+  render(<BrandingPage />);
+  expect(screen.queryByRole('combobox', { name: 'Sign-in server' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'mail.example.com' }));
+  const menu = screen.getByRole('combobox', { name: 'Sign-in server' });
+  expect([...menu.querySelectorAll('option')].map((o) => o.value)).toEqual(['', 'org1', 'org2']);
+  fireEvent.change(menu, { target: { value: 'org2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(lastPatch().domainBranding).toEqual([
+    { host: 'mail.example.com', loginCompanyName: 'Acme', palette, loginServerId: 'org2' },
+  ]));
 });
 
 describe('branding page edits a domain palette (#1901)', () => {

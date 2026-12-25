@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isCustomView } from "@/lib/jmap/types";
+import { generateUUID } from "@/lib/uuid";
+import type { ProPaneId } from "@/stores/pro-tab-store";
 
 export interface NavSnapshot {
   mailboxId: string | null;
@@ -20,15 +23,23 @@ export interface NavSnapshot {
    * several rows can share an id.
    */
   emailKey?: string | null;
+  /** The Pro tab in front of the focused pane. The shell writes these entries, not the page in the tab. */
+  tab?: { id: string; pane: ProPaneId } | null;
 }
 
 interface StoredNavState extends NavSnapshot {
   navId: number;
+  privateViewKey?: string;
 }
 
 interface UseBrowserNavigationOptions extends NavSnapshot {
   onRestore: (state: NavSnapshot) => void | Promise<void>;
   enabled?: boolean;
+  /**
+   * Whether this page has the browser's history at all. Off for a page in a Pro tab: the
+   * shell around it has it, and Back must not move a page nobody sees.
+   */
+  owner?: boolean;
   /**
    * Permalink for a snapshot (#733). When supplied, the URL is rewritten
    * along with the history entry so the address bar is always a shareable
@@ -54,8 +65,31 @@ function snapshotsEqual(
     a.sidebarOpen === b.sidebarOpen &&
     // The same ids in another login are another view.
     (a.login ?? null) === (b.login ?? null) &&
-    (a.emailKey ?? null) === (b.emailKey ?? null)
+    (a.emailKey ?? null) === (b.emailKey ?? null) &&
+    (a.tab?.id ?? null) === (b.tab?.id ?? null) &&
+    (a.tab?.pane ?? null) === (b.tab?.pane ?? null)
   );
+}
+
+// Keep custom labels out of the browser's persisted history.state too.
+function storeSnapshot(snapshot: NavSnapshot, views: Map<string, string>): StoredNavState {
+  const stored: StoredNavState = { ...snapshot, navId: ++navIdCounter };
+  if (snapshot.mailboxId && isCustomView(snapshot.mailboxId)) {
+    // Reuse one key per view even when navigating many messages.
+    const key = views.get(snapshot.mailboxId) ?? generateUUID();
+    views.set(snapshot.mailboxId, key);
+    stored.privateViewKey = key;
+    stored.mailboxId = null;
+  }
+  return stored;
+}
+
+function restoreSnapshot(stored: StoredNavState | undefined, views: Map<string, string>) {
+  if (!stored?.privateViewKey) return stored;
+  for (const [mailboxId, key] of views) {
+    if (key === stored.privateViewKey) return { ...stored, mailboxId };
+  }
+  return undefined;
 }
 
 function readStoredState(): StoredNavState | undefined {
@@ -63,6 +97,12 @@ function readStoredState(): StoredNavState | undefined {
   const raw = window.history.state as Record<string, unknown> | null;
   if (!raw) return undefined;
   return raw[STATE_KEY] as StoredNavState | undefined;
+}
+
+/** The Pro tab the current history entry was written for, if the Pro shell wrote it. */
+export function historyEntryTab(): { id: string; pane: ProPaneId } | null {
+  const tab = readStoredState()?.tab;
+  return tab && typeof tab.id === "string" ? tab : null;
 }
 
 /**
@@ -88,8 +128,10 @@ export function useBrowserNavigation({
   sidebarOpen,
   login,
   emailKey,
+  tab,
   onRestore,
   enabled = true,
+  owner = true,
   buildUrl,
 }: UseBrowserNavigationOptions) {
   // Counter so overlapping restores don't accidentally clear the flag
@@ -99,6 +141,7 @@ export function useBrowserNavigation({
   const restoreRef = useRef(onRestore);
   const buildUrlRef = useRef(buildUrl);
   const initializedRef = useRef(false);
+  const privateViews = useRef(new Map<string, string>());
 
   // Always keep the latest restore callback in a ref so the popstate
   // listener never sees a stale closure.
@@ -109,11 +152,11 @@ export function useBrowserNavigation({
 
   // Install the popstate listener once.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !owner) return;
 
     const handlePop = (event: PopStateEvent) => {
       const raw = event.state as Record<string, unknown> | null;
-      const state = raw ? (raw[STATE_KEY] as StoredNavState | undefined) : undefined;
+      const state = restoreSnapshot(raw?.[STATE_KEY] as StoredNavState | undefined, privateViews.current);
       if (!state) return;
 
       // Hold the "applying pop" flag for the entire restore - including any
@@ -153,13 +196,16 @@ export function useBrowserNavigation({
 
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
-  }, []);
+  }, [owner]);
 
   // Push a new history entry whenever the navigation snapshot changes.
+  const tabId = tab?.id;
+  const tabPane = tab?.pane;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !owner) return;
     if (typeof window === "undefined") return;
     if (isApplyingPopRef.current) return;
+    const shownTab = tabId && tabPane ? { tab: { id: tabId, pane: tabPane } } : {};
 
     const snapshot: NavSnapshot = {
       mailboxId,
@@ -170,12 +216,13 @@ export function useBrowserNavigation({
       // Only when the page names them: a page that does not keeps its entries as they were.
       ...(login !== undefined ? { login } : {}),
       ...(emailKey !== undefined ? { emailKey } : {}),
+      ...shownTab,
     };
 
-    const existing = readStoredState();
+    const existing = restoreSnapshot(readStoredState(), privateViews.current);
     if (snapshotsEqual(existing, snapshot)) return;
 
-    const stored: StoredNavState = { ...snapshot, navId: ++navIdCounter };
+    const stored = storeSnapshot(snapshot, privateViews.current);
     const baseState = (window.history.state ?? {}) as Record<string, unknown>;
     const newState = { ...baseState, [STATE_KEY]: stored };
     // `history.pushState(state, "", undefined)` keeps the current URL, which is
@@ -198,11 +245,9 @@ export function useBrowserNavigation({
           sidebarOpen,
           ...(login !== undefined ? { login } : {}),
           ...(emailKey !== undefined ? { emailKey: null } : {}),
+          ...shownTab,
         };
-        const listStored: StoredNavState = {
-          ...listSnapshot,
-          navId: ++navIdCounter,
-        };
+        const listStored = storeSnapshot(listSnapshot, privateViews.current);
         const baseState = (window.history.state ?? {}) as Record<
           string,
           unknown
@@ -222,5 +267,5 @@ export function useBrowserNavigation({
     } else {
       window.history.pushState(newState, "", newUrl);
     }
-  }, [enabled, mailboxId, emailId, threadId, composerOpen, sidebarOpen, login, emailKey]);
+  }, [enabled, owner, mailboxId, emailId, threadId, composerOpen, sidebarOpen, login, emailKey, tabId, tabPane]);
 }

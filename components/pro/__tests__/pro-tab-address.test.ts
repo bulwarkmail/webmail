@@ -77,13 +77,18 @@ describe('a folder dragged from the sidebar onto the Pro shell', () => {
 });
 
 describe('the address of the Mail tab', () => {
-  it('names the login and the team account of a message open from the team Inbox', () => {
-    expect(mailTabPath('ce:a', row(), folders)).toBe(`/mail/message/${ID}?account=login-a&owner=ce`);
+  it('names the login, the team account and the folder of a message open from the team Inbox', () => {
+    expect(mailTabPath('ce:a', row(), folders)).toBe(`/mail/message/${ID}?account=login-a&owner=ce&folder=inbox`);
   });
 
-  it('names the login of a message of another login in a list that mixes accounts', () => {
+  it('names the login and folder of a message of another login in a list that mixes accounts', () => {
     expect(mailTabPath('__unified_inbox__', row({ sourceClientAccountId: 'login-b', sourceAccountId: 'bf' }), folders))
-      .toBe(`/mail/message/${ID}?account=login-b`);
+      .toBe(`/mail/message/${ID}?account=login-b&folder=unified-inbox`);
+  });
+
+  // The folder is what tells this address from a message permalink's (#2239).
+  it('names no folder for a folder alone, which is the folder address already', () => {
+    expect(mailTabPath('a', null, folders)).toBe('/mail/folder/inbox');
   });
 });
 

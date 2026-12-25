@@ -87,7 +87,7 @@ beforeEach(() => {
     },
   }));
   useAuthStore.setState({ isAuthenticated: true });
-  useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {} });
+  useSidebarAppFramesStore.setState({ frames: [], shown: [], badges: {} });
 });
 
 describe.each([

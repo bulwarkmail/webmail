@@ -17,8 +17,9 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+const config = vi.hoisted(() => ({}) as Record<string, unknown>);
 vi.mock('@/lib/admin/config-manager', () => ({
-  configManager: { ensureLoaded: vi.fn().mockResolvedValue(undefined), get: (_key: string, fallback: unknown) => fallback },
+  configManager: { ensureLoaded: vi.fn().mockResolvedValue(undefined), get: (key: string, fallback: unknown) => config[key] ?? fallback },
 }));
 
 const discoverSignIn = vi.fn();
@@ -36,6 +37,7 @@ const VALID_METADATA: OAuthMetadata = {
 
 function mockRequest(serverId?: string): unknown {
   return {
+    headers: { get: (name: string) => (name === 'host' ? 'mail.org2.example' : null) },
     nextUrl: {
       searchParams: { get: (k: string) => (k === 'server_id' ? serverId ?? null : null) },
     },
@@ -68,6 +70,16 @@ describe('oauth metadata route', () => {
     expect(headers['Cache-Control']).toContain('max-age=600');
     // Discovery as for a sign-in, with its issuer rule.
     expect(discoverSignIn).toHaveBeenCalledWith('server-1');
+  });
+
+  it('answers for the server the host is bound to when none is named (#2273)', async () => {
+    config.jmapServers = [{ id: 'org2', label: 'Org 2', url: 'https://jmap.org2.example' }];
+    config.domainBranding = [{ host: 'mail.org2.example', loginServerId: 'org2' }];
+    discoverSignIn.mockResolvedValue({ metadata: VALID_METADATA });
+    await callRoute();
+    delete config.jmapServers;
+    delete config.domainBranding;
+    expect(discoverSignIn).toHaveBeenCalledWith('org2');
   });
 
   it('says when the provider names another issuer than a sign-in may take', async () => {

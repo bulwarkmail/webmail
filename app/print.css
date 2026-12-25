@@ -262,7 +262,7 @@
   border-top: 0.25mm solid var(--pr-rule);
 }
 
-.pr-month-week:first-of-type {
+.pr-weekdays + .pr-month-week {
   border-top: 0;
 }
 
@@ -364,8 +364,7 @@
   line-height: 1.2;
 }
 
-.pr-tg-gutter-head,
-.pr-tg-gutter {
+.pr-tg-gutter-head {
   border-bottom: 0.25mm solid var(--pr-rule);
 }
 

@@ -3,8 +3,6 @@ import { isIP } from 'node:net';
 import { isPrivateAddress } from '@/lib/security/ip-ranges';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 
-export { isPrivateAddress, parseV6Groups } from '@/lib/security/ip-ranges';
-
 // Block telemetry endpoints from pointing at internal/loopback addresses.
 // Required because the admin UI lets an authenticated admin set an arbitrary
 // URL; without this an attacker with a session (or a hostile admin in a

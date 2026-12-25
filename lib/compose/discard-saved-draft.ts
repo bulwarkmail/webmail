@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/stores/auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { noteDraftsDeleted } from './deleted-drafts';
 
 /**
  * Deletes a draft the composer saved, when its Discard's Undo is over.
@@ -26,6 +27,7 @@ export async function discardSavedDraft(
   }
   try {
     await draftClient.deleteEmail(draftId, draft?.accountId);
+    noteDraftsDeleted({ ids: [draftId], accountId: draft?.accountId, localAccountId: draft?.localAccountId });
   } catch (error) {
     console.error('Failed to discard draft:', error);
   }

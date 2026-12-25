@@ -52,11 +52,18 @@ function server(limit: number) {
       held.shift()?.();
       await settle();
     },
-    hasHeld() {
-      return held.length > 0;
-    },
     async answerAll() {
       for (let i = 0; i < 100 && held.length; i++) await this.answerOne();
+    },
+    /** Answers whatever comes until `work` is done. */
+    async answerUntil(work: Promise<unknown>) {
+      let done = false;
+      void work.finally(() => { done = true; });
+      while (!done) {
+        if (held.length) await this.answerOne();
+        else await new Promise((r) => setTimeout(r, 10));
+      }
+      await work;
     },
   };
 }
@@ -90,14 +97,7 @@ describe('the start-up burst', () => {
     await wire.answerOne();
     expect(wire.sent[2]).toBe('Email/get');
     await wire.answerAll();
-    const settled = Promise.all([mailboxes, click, ...burst]);
-    let allDone = false;
-    void settled.finally(() => { allDone = true; });
-    while (!allDone) {
-      if (wire.hasHeld()) await wire.answerOne();
-      else await new Promise((r) => setTimeout(r, 10));
-    }
-    await settled;
+    await wire.answerUntil(Promise.all([mailboxes, click, ...burst]));
     client.disconnect();
   });
 
@@ -132,14 +132,7 @@ describe('the start-up burst', () => {
     expect(wire.sent[2]).toBe('Email/get');
 
     const principals = cachedPrincipals(client, { background: true });
-    const settled = Promise.all([dir, principals, scripts, scriptBody, click, secondClick]);
-    let allDone = false;
-    void settled.finally(() => { allDone = true; });
-    while (!allDone) {
-      if (wire.hasHeld()) await wire.answerOne();
-      else await new Promise((r) => setTimeout(r, 10));
-    }
-    await settled;
+    await wire.answerUntil(Promise.all([dir, principals, scripts, scriptBody, click, secondClick]));
     client.disconnect();
   });
 
@@ -156,14 +149,7 @@ describe('the start-up burst', () => {
     expect(wire.sent).toHaveLength(2);
     expect(wire.sent).toEqual(expect.arrayContaining(['Principal/query', 'SieveScript/get']));
 
-    const settled = Promise.all([dir, scripts]);
-    let allDone = false;
-    void settled.finally(() => { allDone = true; });
-    while (!allDone) {
-      if (wire.hasHeld()) await wire.answerOne();
-      else await new Promise((r) => setTimeout(r, 10));
-    }
-    await settled;
+    await wire.answerUntil(Promise.all([dir, scripts]));
     client.disconnect();
   });
 });

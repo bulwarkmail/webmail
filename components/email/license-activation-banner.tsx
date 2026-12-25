@@ -279,7 +279,7 @@ export function LicenseActivationBanner({
 
   const adminHref = `${getPathPrefix()}${adminPath('license')}`;
   const adminLink = (label: string) => (
-    <a href={adminHref} className={NOTICE_ACTION_CLASS}>
+    <a href={adminHref} data-button="outline" data-button-size="sm" className={NOTICE_ACTION_CLASS}>
       {label}
     </a>
   );
@@ -296,6 +296,7 @@ export function LicenseActivationBanner({
     <div
       data-reader-notices=""
       data-plugin-list-avoid=""
+      data-notice-bar=""
       className={cn('border-b border-border bg-muted/30 isolate', wrapperClassName)}
     >
       <div className={cn('px-4 sm:px-6 py-1.5', className)}>

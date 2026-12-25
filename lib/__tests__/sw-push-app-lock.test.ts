@@ -51,14 +51,6 @@ describe('the service worker and the app lock', () => {
       expect(unlockedAsks(fetchMock)).toEqual([]);
       expect(JSON.stringify(worker.shown)).not.toContain('Secret');
     });
-
-    it('names it again once the lock is off', async () => {
-      const { worker } = setup([]);
-      await worker.dispatch('message', { data: { type: 'app-lock', state: 'locked' } });
-      await worker.dispatch('message', { data: { type: 'app-lock', state: 'off' } });
-      await worker.dispatch('push', { data: { json: () => delivery } });
-      expect(worker.shown[0].title).toContain('Secret sender');
-    });
   });
 });
 

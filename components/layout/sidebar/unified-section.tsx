@@ -4,7 +4,7 @@ import type React from "react";
 import { useTranslations } from "next-intl";
 import { Folder, Mail, Stack2, Star } from "@/components/icons";
 import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
-import { UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
+import { customViewId, UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import { unifiedRoleMailboxIds, type UnifiedAccountClient, type UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 import { commonFolderCountMode, type FolderCountMode } from "@/lib/folder-counts";
@@ -17,16 +17,17 @@ const getUnifiedIcon = (role: UnifiedMailboxRole) => standardRoleIcon(role) ?? F
 const ALL_ACCOUNTS_ORDER: UnifiedMailboxRole[] = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
 
 /**
- * The unified mailbox at the top of the folder list: each role across the
- * accounts it spans, then the cross-account views (all unread, all starred,
- * all mail) the user turned on. While logins are still coming back the header
- * counts them. The default layout's "All accounts" shows the same rows `plain`,
- * in place of the account's folders: in folder order, with the plain folder names.
+ * The unified mailbox at the top of the folder list: the views across the
+ * accounts the user turned on (all unread, all starred, custom views, all
+ * mail), then each role across the accounts it spans. While logins are still
+ * coming back the header counts them. The default layout's "All accounts"
+ * shows the same rows `plain`, in place of the account's folders: in folder
+ * order, with the plain folder names.
  */
 export function SidebarUnifiedSection({
   testId, plain = false, label, expanded, onToggle, isCollapsed, first, progress, counts, selectedMailbox, selectedKeyword, colorful,
   folderCountModes, unifiedScope, onMailboxSelect, onUnifiedContextMenu, showCrossUnread, showCrossStarred,
-  showCrossAll, crossUnreadCount,
+  customNames = [], showCrossAll, crossUnreadCount,
 }: {
   /** The wrapper's data-testid. */
   testId?: string;
@@ -50,6 +51,7 @@ export function SidebarUnifiedSection({
   onUnifiedContextMenu: (e: React.MouseEvent, count: UnifiedMailboxCounts) => void;
   showCrossUnread: boolean;
   showCrossStarred: boolean;
+  customNames?: string[];
   showCrossAll: boolean;
   crossUnreadCount: number | undefined;
 }) {
@@ -78,6 +80,29 @@ export function SidebarUnifiedSection({
       />
       {((expanded && !isCollapsed) || isCollapsed) && (
         <>
+          {[
+            { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
+            { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
+            ...customNames.map(name => ({ show: true, id: customViewId(name), Icon: Folder, label: name, unread: undefined })),
+            { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Stack2, label: t('unified_all_mail'), unread: crossUnreadCount },
+          ].map(({ show, id, Icon, label: rowLabel, unread }) => {
+            if (!show) return null;
+            const isSelected = !selectedKeyword && selectedMailbox === id;
+            return (
+              <SidebarRow
+                key={id}
+                icon={<Icon className={getIconClass(isSelected, false, colorful)} />}
+                label={rowLabel}
+                testName={id}
+                testMailboxId={id}
+                depth={0}
+                isSelected={isSelected}
+                unread={unread}
+                onClick={() => onMailboxSelect?.(id)}
+                isCollapsed={isCollapsed}
+              />
+            );
+          })}
           {rows.map((count) => {
             const unifiedId = UNIFIED_MAILBOX_IDS[count.role];
             const Icon = getUnifiedIcon(count.role);
@@ -97,28 +122,6 @@ export function SidebarUnifiedSection({
                 countMode={commonFolderCountMode(folderCountModes, unifiedRoleMailboxIds(unifiedScope, count.role))}
                 onClick={() => onMailboxSelect?.(unifiedId)}
                 onContextMenu={(e) => onUnifiedContextMenu(e, count)}
-                isCollapsed={isCollapsed}
-              />
-            );
-          })}
-          {[
-            { show: showCrossUnread, id: CROSS_VIEW_IDS.unread, Icon: Mail, label: t('unified_all_unread'), unread: crossUnreadCount },
-            { show: showCrossStarred, id: CROSS_VIEW_IDS.starred, Icon: Star, label: t('unified_all_starred'), unread: undefined as number | undefined },
-            { show: showCrossAll, id: CROSS_VIEW_IDS.all, Icon: Stack2, label: t('unified_all_mail'), unread: crossUnreadCount },
-          ].map(({ show, id, Icon, label: rowLabel, unread }) => {
-            if (!show) return null;
-            const isSelected = !selectedKeyword && selectedMailbox === id;
-            return (
-              <SidebarRow
-                key={id}
-                icon={<Icon className={getIconClass(isSelected, false, colorful)} />}
-                label={rowLabel}
-                testName={id}
-                testMailboxId={id}
-                depth={0}
-                isSelected={isSelected}
-                unread={unread}
-                onClick={() => onMailboxSelect?.(id)}
                 isCollapsed={isCollapsed}
               />
             );

@@ -14,6 +14,7 @@
 
 import type { AdminSidebarApp, SidebarAppFeature } from '@/lib/admin/types';
 import { appUrlToFrameOrigin } from '@/lib/security/app-frame-origins';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /** Cap on how many apps an operator can pin, matching the CSP origin budget. */
 export const MAX_DEFAULT_SIDEBAR_APPS = 20;
@@ -58,16 +59,7 @@ export interface ResolvedSidebarApp extends AdminSidebarApp {
 function sanitizeUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const url = raw.trim();
-  if (!url || url.length > MAX_APP_URL_LENGTH) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-  if (!parsed.host) return null;
-  return url;
+  return url.length <= MAX_APP_URL_LENGTH && parseHttpUrl(url) ? url : null;
 }
 
 function sanitizeAllow(raw: unknown): SidebarAppFeature[] {

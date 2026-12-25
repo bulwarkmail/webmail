@@ -56,6 +56,25 @@ describe('writes', () => {
     expect(server.nodes.get(a.id)?.parentId).toBe(batchId);
   });
 
+  it('trashes more files than one request may change, and leaves no empty trash folder when that is refused', async () => {
+    const server = new FakeServer();
+    const remote = server.remote();
+    const ids = Array.from({ length: 1100 }, (_, i) => server.file(`f${i}.txt`, null, `${i}`).id);
+    const { trashId, batchId } = await remote.trash(ids, null, null, 1_790_000_000_000);
+    expect(ids.every((id) => server.nodes.get(id)?.parentId === batchId)).toBe(true);
+    expect(server.sets.map((set) => Object.keys((set.update ?? {}) as object).length)).toEqual([0, 0, 500, 500, 100]);
+
+    const next = server.file('next.txt', null, 'next');
+    // The folder is created and read back, then the move is refused.
+    let requests = 0;
+    server.beforeRequest = () => {
+      requests += 1;
+      if (requests === 3) throw new Error('requestTooLarge');
+    };
+    await expect(remote.trash([next.id], null, trashId, 1_790_000_000_001)).rejects.toThrow('requestTooLarge');
+    expect([...server.nodes.values()].filter((node) => node.parentId === trashId).map((node) => node.id)).toEqual([batchId]);
+  });
+
   it('keeps the tree in order as changes come', () => {
     const tree = new RemoteTree();
     tree.reset([

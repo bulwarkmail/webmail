@@ -4,6 +4,8 @@
 // The preview makes its blob: URL from it and revokes the URL when it closes;
 // the Blob goes when the request is dropped here.
 
+import { createListeners } from '../listeners';
+
 export interface PluginFileView {
   id: number;
   pluginId: string;
@@ -16,16 +18,9 @@ export interface PluginFileView {
 let current: PluginFileView | null = null;
 let nextId = 1;
 let hosts = 0;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
-function changed(): void {
-  for (const listener of listeners) listener();
-}
-
-export function subscribeFileView(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeFileView = listeners.subscribe;
 
 export function currentFileView(): PluginFileView | null {
   return current;
@@ -38,7 +33,7 @@ export function registerFileViewerHost(): () => void {
     hosts -= 1;
     if (hosts === 0 && current) {
       current = null;
-      changed();
+      listeners.notify();
     }
   };
 }
@@ -47,7 +42,7 @@ export function registerFileViewerHost(): () => void {
 export function showPluginFile(view: Omit<PluginFileView, 'id'>): boolean {
   if (hosts === 0) return false;
   current = { ...view, id: nextId++ };
-  changed();
+  listeners.notify();
   return true;
 }
 
@@ -55,14 +50,14 @@ export function showPluginFile(view: Omit<PluginFileView, 'id'>): boolean {
 export function closePluginFile(id: number): void {
   if (current?.id !== id) return;
   current = null;
-  changed();
+  listeners.notify();
 }
 
 /** A plugin stopped: what it showed goes with it. */
 export function closePluginFilesOf(pluginId: string): void {
   if (current?.pluginId !== pluginId) return;
   current = null;
-  changed();
+  listeners.notify();
 }
 
 /** Tests. */

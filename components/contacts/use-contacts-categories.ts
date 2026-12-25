@@ -5,9 +5,9 @@ import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
 import { useDeleteCategory } from "@/hooks/use-delete-category";
-import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore } from "@/stores/contact-store";
 import { planMerge } from "@/lib/contacts/merge";
+import { isWritable } from "@/lib/contact-related";
 import type { ContactsShell } from "./use-contacts-shell";
 import type { ContactsLinks } from "./use-contacts-links";
 
@@ -50,8 +50,7 @@ export function useContactsCategories(shell: ContactsShell, links: ContactsLinks
   const writableBooks = useMemo(() => addressBooks.filter((b) => b.myRights?.mayWrite !== false), [addressBooks]);
   const canMoveContacts = !!client && supportsSync && writableBooks.length > 1;
   // A contact in an address book shared read-only can't be changed: its menus leave out Edit, Move and Delete.
-  const isContactReadOnly = useCallback((contact: ContactCard) => Object.entries(contact.addressBookIds ?? {})
-    .some(([id, inBook]) => inBook && addressBooks.find((b) => b.id === id)?.myRights?.mayWrite === false), [addressBooks]);
+  const isContactReadOnly = useCallback((contact: ContactCard) => !isWritable(contact, addressBooks), [addressBooks]);
   const handleMoveContacts = useCallback((ids: string[]) => {
     if (ids.length > 0) setMovingContactIds(ids);
   }, [setMovingContactIds]);
@@ -117,12 +116,8 @@ export function useContactsCategories(shell: ContactsShell, links: ContactsLinks
   const refreshAddressBooks = useCallback(async () => {
     if (!client) return;
     if (multiAccountEnabled && accountClients.length > 0) {
-      const activeId = useAuthStore.getState().activeAccountId;
-      if (activeId) {
-        const { fetchAllAccountsAddressBooks } = useContactStore.getState();
-        await fetchAllAccountsAddressBooks(accountClients);
-        return;
-      }
+      await useContactStore.getState().fetchAllAccountsAddressBooks(accountClients);
+      return;
     }
     await useContactStore.getState().fetchAddressBooks(client);
   }, [client, multiAccountEnabled, accountClients]);

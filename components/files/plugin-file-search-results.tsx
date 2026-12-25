@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  APP_SEARCH_PAUSE_MS,
   PluginAppSearchResults,
   usePluginAppSearchResults,
 } from "@/components/plugins/plugin-app-search-results";
@@ -12,9 +11,6 @@ import {
   type FileSearchFolder,
   type ProvidedFileSearchResult,
 } from "@/lib/plugin-file-search-results";
-
-/** ms the search bar must rest before plugins are asked (APP_SEARCH_PAUSE_MS). */
-export const FILE_SEARCH_PAUSE_MS = APP_SEARCH_PAUSE_MS;
 
 /**
  * Plugins' results (onProvideFileSearchResults) for what is typed in the

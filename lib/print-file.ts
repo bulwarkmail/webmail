@@ -82,13 +82,17 @@ export function fileDocument(title: string, file: PrintableFile, watermark?: str
 </style>${mark ? mark.style : ''}</head><body dir="auto">${mark ? mark.html : ''}${bodyOf(file, title)}</body></html>`;
 }
 
-/**
- * Print `file` alone. Resolves to true once the print dialog or the desktop
- * app's preview was asked for (the user may still cancel it there).
- */
-export async function printFile(title: string, file: PrintableFile, watermark?: string | null): Promise<boolean> {
-  const doc = fileDocument(title, file, watermark);
+/** Print `file` alone; see printHtmlDocument. */
+export function printFile(title: string, file: PrintableFile, watermark?: string | null): Promise<boolean> {
+  return printHtmlDocument(title, fileDocument(title, file, watermark));
+}
 
+/**
+ * Print `doc`, a whole HTML page with its own strict CSP, alone. Resolves to
+ * true once the print dialog or the desktop app's preview was asked for (the
+ * user may still cancel it there), false when it could not be.
+ */
+export async function printHtmlDocument(title: string, doc: string): Promise<boolean> {
   if (desktopPrintPreviewAvailable()) {
     const win = openPrintWindow();
     if (!win) return false;

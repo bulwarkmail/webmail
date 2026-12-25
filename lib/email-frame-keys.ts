@@ -10,10 +10,13 @@
  *
  * Left to the frame: anything typed into a form in the mail, keys with Ctrl,
  * Alt or ⌘ (copy, select all), and the keys that scroll the body or move
- * through its links (arrows, Space, Tab, Enter, Page Up and Down).
+ * through its links (arrows, Space, Tab, Enter, Page Up and Down). Thunderbird's
+ * keys with Ctrl or ⌘, its function keys and Space go to the app as well.
  */
 
 import { focusTemporarily } from "@/lib/keyboard";
+import { findMailKey } from "@/lib/keyboard-shortcuts/key-table";
+import { useSettingsStore } from "@/stores/settings-store";
 
 /** Keys that aren't one character but are mail shortcuts. */
 const NAMED_KEYS = new Set(["Delete", "Backspace", "Escape"]);
@@ -35,9 +38,20 @@ function typedInFrame(event: KeyboardEvent, doc: Document): boolean {
   return (el as HTMLElement).isContentEditable === true;
 }
 
+const LINK = "a[href], button, summary, [role=\"button\"], [role=\"link\"]";
+
+function isThunderbirdKey(event: KeyboardEvent): boolean {
+  if (/^Arrow|^Enter$/.test(event.key)) return false;
+  if (event.key === " " && (event.target as Element | null)?.closest?.(LINK)) return false;
+  // Refresh, find, the panes and the tabs by number have listeners of their own.
+  return /^F[5689]$/.test(event.key) || ((event.ctrlKey || event.metaKey) && !event.altKey && /^[fg1-9]$/i.test(event.key))
+    || findMailKey(event, "thunderbird") !== null;
+}
+
 /** Whether this key press in the frame belongs to the app. */
 export function isFrameKeyForApp(event: KeyboardEvent, doc: Document): boolean {
   if (event.defaultPrevented || event.isComposing) return false;
+  if (useSettingsStore.getState().keySet === "thunderbird" && isThunderbirdKey(event)) return !typedInFrame(event, doc);
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
   if (event.key === " " || (event.key.length !== 1 && !NAMED_KEYS.has(event.key))) return false;
   return !typedInFrame(event, doc);
@@ -47,8 +61,10 @@ export function isFrameKeyForApp(event: KeyboardEvent, doc: Document): boolean {
  * The open message's row in the message list, or the list itself when no row
  * is open. Null where there is no list (a message window).
  */
-function listFocusTarget(doc: Document): HTMLElement | null {
-  const list = doc.getElementById("message-list");
+function listFocusTarget(frame: HTMLIFrameElement): HTMLElement | null {
+  // With tabs each folder has a list of its own, and a message's tab has none.
+  const tab = frame.closest("[data-pro-tab-body]");
+  const list = tab ? tab.querySelector<HTMLElement>('[data-tour="email-list"]') : frame.ownerDocument.getElementById("message-list");
   if (!list) return null;
   return (
     list.querySelector<HTMLElement>('[role="row"][aria-current="true"]') ??
@@ -65,7 +81,7 @@ export function forwardFrameKeys(doc: Document, frame: HTMLIFrameElement): () =>
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isFrameKeyForApp(event, doc)) return;
     if (event.key === "Escape") {
-      const target = listFocusTarget(frame.ownerDocument);
+      const target = listFocusTarget(frame);
       if (target) {
         event.preventDefault();
         focusTemporarily(target, { preventScroll: true });
@@ -76,6 +92,10 @@ export function forwardFrameKeys(doc: Document, frame: HTMLIFrameElement): () =>
       key: event.key,
       code: event.code,
       shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      modifierAltGraph: event.getModifierState("AltGraph"),
       repeat: event.repeat,
       bubbles: true,
       cancelable: true,

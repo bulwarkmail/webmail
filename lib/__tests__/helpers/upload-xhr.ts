@@ -1,5 +1,8 @@
 import { vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
+// The client loads this chunk with a real import() at its first draft save.
+// Fake timers don't wait for that, so it has to be loaded before the test.
+import '@/lib/jmap/submission';
 
 // No native networking: tests explicitly deliver progress and terminal events.
 export class UploadXHR {

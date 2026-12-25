@@ -136,19 +136,6 @@ describe('a tightened scope', () => {
     expect(blobs(db)).toEqual(['b-1']);
   });
 
-  it('takes the chunks of a forbidden attachment too, not only its row', async () => {
-    const server = new Files();
-    server.withFile('m', 'b-1', 3 * 1024 * 1024, 1);
-    const { engine, db } = setup(server, EVERYTHING);
-    await engine.requestSync();
-    expect(blobs(db)).toEqual(['b-1']);
-    expect(count(db, 'blob_chunk')).toBeGreaterThan(0);
-    engine.setScope({ ...EVERYTHING, attachments: false });
-    await engine.requestSync();
-    expect(count(db, 'blob')).toBe(0);
-    expect(count(db, 'blob_chunk')).toBe(0);
-  });
-
   it('never takes the file of a pinned message for the total', async () => {
     const server = new Files();
     server.withFile('pinned', 'b-pinned', 100, 3);

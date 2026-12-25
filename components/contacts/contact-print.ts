@@ -1,4 +1,5 @@
 import type { ContactCard } from "@/lib/jmap/types";
+import { formatAddressLines } from "@/lib/address-format";
 import { formatContactDate } from "@/lib/contact-dates";
 import { getContactPhotoRef, type DirectoryEntry } from "@/stores/contact-store";
 import { loadContactMediaBlob } from "@/lib/contact-media";
@@ -60,19 +61,6 @@ export interface ContactSheetSection {
   text?: boolean;
 }
 
-/** An address as the lines the contact page shows. */
-export function contactAddressLines(a: NonNullable<ContactCard["addresses"]>[string]): string[] {
-  const full = a.full || a.fullAddress;
-  if (full) return [full];
-  if (a.components && a.components.length > 0) {
-    const joined = a.components.filter((c) => c.kind !== "separator").map((c) => c.value).filter(Boolean).join(", ");
-    return joined ? [joined] : [];
-  }
-  return [a.street, [a.postcode, a.locality].filter(Boolean).join(" "), a.region, a.country]
-    .map((s) => (typeof s === "string" ? s.trim() : ""))
-    .filter(Boolean);
-}
-
 /**
  * The sections of a contact's print sheet, in the order of the contact page.
  * `t` is the "contacts" translator. Values are plain text; React escapes them.
@@ -97,7 +85,7 @@ export function contactSheetSections(contact: ContactCard, t: (key: string) => s
   })));
   add(t("detail.addresses"), values(contact.addresses).map((a) => ({
     label: a.label || t("detail.address_default_label"),
-    value: contactAddressLines(a).join("\n"),
+    value: formatAddressLines(a, locale).join("\n"),
   })));
   // Websites and online services print their address: on paper it can't be clicked.
   add(t("detail.online_services"), values(contact.onlineServices).map((s) => ({

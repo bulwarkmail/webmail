@@ -3,6 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ResourcesSection } from '../sections/resources-section';
 import { useOrgPolicyDraft } from '../use-org-policy-draft';
 
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
+
 const apiFetch = vi.hoisted(() => vi.fn(async () => Response.json({})));
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch, withBasePath: (path: string) => path, getPathPrefix: () => '' }));
 

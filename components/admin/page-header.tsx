@@ -16,7 +16,6 @@ interface AdminPageHeaderProps {
   back?: { href: string; label: string };
   /** Something between the back link and the title, such as an icon. */
   leading?: ReactNode;
-  className?: string;
 }
 
 /**
@@ -25,12 +24,12 @@ interface AdminPageHeaderProps {
  * description and the actions stay. Below it, what on this page needs the
  * admin (the sidebar marks the entry), so /admin can open here and say why.
  */
-export function AdminPageHeader({ title, description, actions, back, leading, className }: AdminPageHeaderProps) {
+export function AdminPageHeader({ title, description, actions, back, leading }: AdminPageHeaderProps) {
   const location = useAdminLocation();
   const attention = useAdminShell()?.attention ?? [];
   const notices = back || location.detail ? [] : attention.filter((a) => a.page === location.page);
   return (
-    <div className={cn('mb-6 space-y-3', className)}>
+    <div className="mb-6 space-y-3">
       {back && (
         <AdminLink
           href={back.href}

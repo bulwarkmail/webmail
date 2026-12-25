@@ -335,6 +335,22 @@ describe('names the disk cannot hold', () => {
 });
 
 describe('reading and uploading', () => {
+  it('shows a file as syncing while it is uploaded', async () => {
+    const { server, disk, engine, sync } = await setup({ seed: (s) => { s.file('a.txt', s.find('Sync')!.id, 'one'); } });
+    const id = server.find('Sync/a.txt')!.id;
+    expect(engine.items('a1')[id]).toBe('synced');
+    const upload = server.upload.bind(server);
+    const during: (string | undefined)[] = [];
+    server.upload = async (...args) => {
+      during.push(engine.items('a1')[id]);
+      return upload(...args);
+    };
+    disk.write('r1', 'a.txt', 'one, changed');
+    await sync();
+    expect(during).toEqual(['syncing']);
+    expect(engine.items('a1')[id]).toBe('synced');
+  });
+
   it('carries on when a file is renamed while it uploads', async () => {
     const s = await setup();
     s.disk.write('r1', 'big.txt', 'content');
@@ -599,8 +615,6 @@ describe('the drive', () => {
     const third = s.disk.requestFetch('r1', 'gone.txt');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(s.disk.fetchFailed.get(third.fetchId)).toBe('missing');
-    s.server.offline = true;
-    s.disk.supplied.clear();
   });
 
   it('knows what "Always keep on this device" covers: its own pin, or a folder\'s above unless it has its own (files-p3-8)', async () => {
@@ -623,6 +637,58 @@ describe('the drive', () => {
     await s.sync();
     expect(s.disk.driveCalls.filter((call) => call.call === 'update')).toEqual([{ call: 'update', args: ['r1', 'a.txt', true] }]);
     expect(s.disk.node('r1', 'a.txt')).toMatchObject({ size: 11, placeholder: { hydrated: false, inSync: true } });
+  });
+
+  it('marks an online-only file in sync again after an attribute change, and leaves it online-only', async () => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    s.disk.loseSyncMark('r1', 'a.txt');
+    await s.sync();
+    expect(s.disk.node('r1', 'a.txt').placeholder).toMatchObject({ hydrated: false, inSync: true });
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it.each([['online-only', false], ['opened', true]])('updates an %s file that lost its in-sync mark when it changed in Files', async (_state, opened) => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    const node = s.disk.node('r1', 'a.txt');
+    if (opened) {
+      node.data = new TextEncoder().encode('v1');
+      node.placeholder!.hydrated = true;
+    }
+    s.disk.loseSyncMark('r1', 'a.txt');
+    s.server.edit(s.server.find('a.txt')!.id, 'version two');
+    await s.sync();
+    expect(s.disk.node('r1', 'a.txt')).toMatchObject({ size: 11, placeholder: { hydrated: false, inSync: true } });
+    expect(s.disk.listing('r1')).toEqual(['a.txt']);
+  });
+
+  it.each(['before', 'after'])('keeps an edit made right %s the lost in-sync mark is set again', async (when) => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    s.disk.loseSyncMark('r1', 'a.txt');
+    const controls = s.disk.drive!;
+    const mark = controls.markInSync;
+    let edited = false;
+    const edit = () => {
+      if (edited) return;
+      edited = true;
+      s.disk.editInPlace('r1', 'a.txt', 'here');
+    };
+    controls.markInSync = async (...args) => {
+      if (when === 'before') edit();
+      const result = await mark(...args);
+      edit();
+      return result;
+    };
+    const id = s.server.find('a.txt')!.id;
+    s.server.edit(id, 'there');
+    await s.sync();
+    await s.sync();
+    expect(edited).toBe(true);
+    const copy = s.disk.listing('r1').find((path) => path.includes('(conflict, Laptop,'))!;
+    expect(s.server.content(id)).toBe('there');
+    expect(s.server.content(s.server.find(copy)!.id)).toBe('here');
   });
 
   it('uploads a file made in Explorer and marks it in sync', async () => {

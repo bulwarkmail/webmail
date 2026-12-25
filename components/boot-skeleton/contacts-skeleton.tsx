@@ -2,21 +2,8 @@ import { ArrowLeft, Book, Users, ChevronDown, Filter, Menu, Plus, Printer, X } f
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, SELECT_BOX, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 import { PhoneActionsSkeleton, SearchFieldSkeleton, ToolIcon } from "./toolbar-skeleton";
-
-export interface ContactsSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
-
-/**
- * Mountain View's content card on a desktop: the data-mv-card row of the
- * contacts, files and plugin pages, inset 16px from the canvas.
- */
-export const MV_CARD_ROW = "desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background";
 
 const SIDEBAR_ROW_PY = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 const CONTACT_ROW_STYLE = {
@@ -39,11 +26,9 @@ const CONTACT_ROW_STYLE = {
 export function ContactRowsSkeleton({
   density,
   letters = true,
-  count = 18,
 }: {
   density?: Density;
   letters?: boolean;
-  count?: number;
 }) {
   const avatarHide = density === undefined ? "boot-no-avatar:hidden" : densityShowsAvatar(density) ? undefined : "hidden";
   const compactHide = density === undefined ? "boot-density-xc:hidden" : density === "extra-compact" ? "hidden" : undefined;
@@ -52,11 +37,11 @@ export function ContactRowsSkeleton({
       {letters ? (
         // A block, not a flex box: the shape sits on a line of the heading's
         // own font size, so the heading is as tall as a real letter.
-        <div className="px-4 py-0.5 text-[0.6875rem] font-medium">
+        <div className="px-4 py-0.5 text-2xs font-medium">
           <span className="sk-shape inline-block align-middle w-2 h-2 rounded-sm" />
         </div>
       ) : null}
-      {repeat(count, (i) => (
+      {repeat(18, (i) => (
         <div className="w-full flex items-center border-b border-border" style={CONTACT_ROW_STYLE}>
           {/* The row's checkbox keeps its place, unseen until hover; a phone has none. */}
           <span className="block w-4 h-4 shrink-0 max-md:pointer-coarse:hidden" />
@@ -79,7 +64,7 @@ export function ContactRowsSkeleton({
 function ContactsSidebarSkeleton() {
   return (
     <div className="flex flex-col h-full bg-secondary">
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         <Bar className="h-3.5" w="4.5rem" />
         <span className="grid place-items-center w-8 h-8 shrink-0">
           <Plus className="w-4 h-4" />
@@ -118,7 +103,7 @@ function ContactsSidebarSkeleton() {
 function ContactListToolbarSkeleton({ embedded }: { embedded: boolean }) {
   return (
     <div className="border-b border-border bg-background">
-      <div className="px-3 h-14 flex items-center">
+      <div data-app-bar="" className="px-3 h-14 flex items-center">
         <div className="flex items-center gap-1 w-full">
           <ToolIcon icon={Menu} className={embedded ? "hidden" : "lg:hidden"} />
           <span className="flex w-6 shrink-0 justify-center">
@@ -202,7 +187,7 @@ function NewContactFormSkeleton() {
  */
 export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0 min-h-0", embedded && "h-full")} data-embedded={embedded ? "" : undefined}>
+    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0 min-h-0", embedded && "h-full")}>
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
         <div
           className={cn(
@@ -217,8 +202,8 @@ export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean 
             className={cn(
               "relative border-e border-border bg-background flex flex-col flex-shrink-0",
               embedded
-                ? "w-[var(--boot-contacts-list-w,384px)]"
-                : "max-desk:w-full max-desk:boot-open:hidden desk:w-[var(--boot-contacts-list-w,384px)]",
+                ? "w-[var(--boot-contacts-list-w,384px)] max-w-[calc(100%-18rem)]"
+                : "max-desk:w-full max-desk:boot-open:hidden desk:w-[var(--boot-contacts-list-w,384px)] desk:max-w-[calc(100%-18rem)]",
             )}
           >
             <ContactListToolbarSkeleton embedded={embedded} />
@@ -256,7 +241,7 @@ export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean 
 }
 
 /** Skeleton of the contacts page. */
-export function ContactsSkeleton({ label, labels }: ContactsSkeletonProps) {
+export function ContactsSkeleton({ label, labels }: PageSkeletonProps) {
   return (
     <AppShellSkeleton
       surface="contacts"

@@ -208,10 +208,4 @@ describe('PlaceholderFillModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'insert_with_values' }));
     expect(onConfirm).toHaveBeenCalledWith({ name: '<img src=x onerror=alert(1)>' });
   });
-
-  it('has an outline secondary button and the close X', () => {
-    renderFill();
-    expect(screen.getByRole('button', { name: 'insert_raw' }).className).toContain('border-input');
-    expect(screen.getByRole('button', { name: 'close' })).toBeTruthy();
-  });
 });

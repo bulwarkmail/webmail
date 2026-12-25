@@ -1,0 +1,199 @@
+name: "CI: VM image smoke test"
+
+# Boots the amd64 machine image in QEMU/KVM and checks it with
+# deploy/test/image-smoke.sh (the same script runs locally): the first boot
+# from a NoCloud seed, no password and SSH off, new host keys and
+# machine-id, the disk growing, the agent updating from the previous
+# release while requests keep working, and two broken releases rolling
+# back. deploy/test/image-console.py answers the first boot on the serial
+# console instead, with a static address.
+#
+# After a release (agent-release.yml calls this with the tag) it tests the
+# published image; nightly and on demand without a tag it builds the
+# image from the branch first. On demand with a dry run's run id it tests
+# that run's image-<arch> artifact (agent-release.yml or images.yml) after
+# checking its attestation; arm64 runs on the arm64 runner, emulated when
+# that has no KVM.
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Release tag whose published image to test
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release tag to test (empty builds the image from this branch)
+        required: false
+        type: string
+      run-id:
+        description: Instead, the id of a dry run whose image to test
+        required: false
+        type: string
+      arch:
+        description: "With run-id: the image's architecture"
+        type: choice
+        options: [amd64, arm64]
+        default: amd64
+      webmail:
+        description: "With run-id: the webmail release the image carries (empty: VERSION)"
+        required: false
+        type: string
+  schedule:
+    - cron: "41 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.release || inputs.run-id && format('{0}-{1}', inputs.run-id, inputs.arch) || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      name: ${{ steps.get.outputs.name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: KVM
+        if: inputs.release == '' && inputs.run-id == ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download the dry run's image
+        if: inputs.run-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ inputs.arch }}
+          path: out
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Set up Go
+        if: inputs.release == '' && inputs.run-id == ''
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: deploy/agent/go.mod
+          cache: false
+
+      - name: Install QEMU and Packer
+        if: inputs.release == '' && inputs.run-id == ''
+        env:
+          PACKER_VERSION: 1.16.3
+          PACKER_SHA256: 9d625866a239583652e6ea210234abfd6416a27459cd482e5a03a845b9726d6c
+        run: |
+          sudo apt-get -qq update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils qemu-system-x86 genisoimage
+          curl -fsSL -o packer.zip "https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_amd64.zip"
+          echo "$PACKER_SHA256  packer.zip" | sha256sum -c -
+          unzip -q packer.zip packer -d "$RUNNER_TEMP/packer"
+          echo "$RUNNER_TEMP/packer" >> "$GITHUB_PATH"
+
+      - name: Get the image
+        id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          RUN_ID: ${{ inputs.run-id }}
+          ARCH: ${{ inputs.arch || 'amd64' }}
+          WORK: ${{ runner.temp }}/image-work
+        run: |
+          mkdir -p out
+          if [ -n "$RUN_ID" ]; then
+            name=$(cd out && ls bulwark-webmail-*-"$ARCH".qcow2)
+            gh attestation verify "out/$name" --bundle "out/$name.sigstore.json" --repo "$GITHUB_REPOSITORY" >/dev/null
+            echo "::notice::$name from run $RUN_ID, attestation verified"
+            find out -type f ! -name "$name" -delete
+          elif [ -n "$RELEASE" ]; then
+            gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --dir out --pattern 'bulwark-webmail-*-amd64.qcow2' --pattern SHA256SUMS
+            (cd out && sha256sum --check --ignore-missing SHA256SUMS)
+          else
+            start=$(date +%s)
+            CONVERT=0 deploy/image/build.sh amd64 out
+            echo "::notice::image built in $(( $(date +%s) - start )) s"
+          fi
+          name=$(cd out && ls bulwark-webmail-*-"$ARCH".qcow2)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          ls -l out
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-image
+          path: out/${{ steps.get.outputs.name }}
+          retention-days: 1
+          compression-level: 0
+
+  test:
+    name: ${{ matrix.test }}
+    needs: image
+    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.arch == 'arm64' && 180 || 30 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [smoke, console]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-image
+          path: out
+
+      - name: KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then echo "::warning::No KVM on this runner: the guest runs emulated (TCG)"; exit 0; fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install QEMU
+        env:
+          ARCH: ${{ inputs.arch || 'amd64' }}
+        run: |
+          if [ "$ARCH" = amd64 ]; then set -- qemu-system-x86; else set -- qemu-system-arm qemu-efi-aarch64 ipxe-qemu; fi
+          sudo apt-get -qq update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils cloud-image-utils python3-pexpect "$@"
+
+      - name: Run
+        env:
+          TEST: ${{ matrix.test }}
+          IMAGE: out/${{ needs.image.outputs.name }}
+          RUN_ID: ${{ inputs.run-id }}
+          WEBMAIL: ${{ inputs.webmail }}
+          GH_TOKEN: ${{ github.token }}
+          WORK: ${{ runner.temp }}/smoke
+        run: |
+          start=$(date +%s)
+          # A dry run's image carries the webmail of VERSION unless told.
+          if [ -z "$RUN_ID" ]; then unset WEBMAIL; elif [ -z "$WEBMAIL" ]; then WEBMAIL=$(tr -d '[:space:]' < VERSION); fi
+          if [ "$TEST" = smoke ]; then
+            deploy/test/image-smoke.sh "$IMAGE"
+          else
+            python3 deploy/test/image-console.py "$IMAGE"
+          fi
+          echo "::notice::$TEST passed in $(( $(date +%s) - start )) s"
+
+      - name: Console log
+        if: failure()
+        env:
+          WORK: ${{ runner.temp }}/smoke
+        run: tail -200 "$WORK/console.log" 2>/dev/null || true

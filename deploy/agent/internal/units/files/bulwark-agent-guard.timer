@@ -1,0 +1,9 @@
+# Written by bulwark setup. The agent starts this timer right before it
+# restarts as a new binary.
+[Unit]
+Description=Check the Bulwark agent two minutes after a self-update
+
+[Timer]
+OnActiveSec=2min
+AccuracySec=5s
+RemainAfterElapse=no

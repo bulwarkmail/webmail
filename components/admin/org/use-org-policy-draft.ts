@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { create } from 'zustand';
-import type { FeatureGates, SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
+import type { SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import {
   DEFAULT_ORGANISATION_POLICY,
@@ -14,6 +15,8 @@ import type { PolicyScope } from '@/lib/admin/policy-scopes';
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { useAdminFeedback } from '@/components/admin/feedback';
+import { invalidDateField } from '@/components/ui/date-field';
+import { putPolicy } from '../put-policy';
 
 /** The scope id the Organisation pages edit; '' is Everyone (the global policy). */
 export const EVERYONE = '';
@@ -55,6 +58,10 @@ export function useOrgPolicyDraft(dirtyId: string) {
   const policyETag = useRef<string | null>(null);
   // Outcomes show in a toast, like every admin page's.
   const setMessage = useAdminFeedback();
+  const t = useTranslations('admin.org');
+  // `load` keeps its identity across renders (the effect below runs it once),
+  // so it takes the text, not the translator.
+  const loadFailed = t('load_failed');
   const scopeId = useOrgScopeStore((s) => s.scopeId);
   const setScopeId = useOrgScopeStore((s) => s.setScopeId);
 
@@ -72,10 +79,10 @@ export function useOrgPolicyDraft(dirtyId: string) {
       if (!res.ok) throw new Error();
       adopt((await res.json()) as SettingsPolicy, res.headers.get('ETag'));
     } catch {
-      setMessage({ type: 'error', text: 'Could not load the policy' });
+      setMessage({ type: 'error', text: loadFailed });
       setPolicy((p) => p ?? { ...DEFAULT_POLICY, organisation: clone(DEFAULT_ORGANISATION_POLICY), scopes: [] });
     }
-  }, [adopt, setMessage]);
+  }, [adopt, setMessage, loadFailed]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -96,8 +103,7 @@ export function useOrgPolicyDraft(dirtyId: string) {
       change(draft);
       return draft;
     });
-    setMessage(null);
-  }, [setMessage]);
+  }, []);
 
   const updateScope = useCallback((id: string, change: (scope: PolicyScope) => void) => {
     update((draft) => {
@@ -168,48 +174,29 @@ export function useOrgPolicyDraft(dirtyId: string) {
     });
   }
 
-  function feature(key: keyof FeatureGates): OrgValue<boolean> {
-    const everyone = policy?.features[key] ?? DEFAULT_POLICY.features[key];
-    if (!scope) return { value: everyone, own: true, everyone };
-    const override = scope.policy.features?.[key];
-    return override === undefined ? { value: everyone, own: false, everyone } : { value: override, own: true, everyone };
-  }
-
-  function setFeature(key: keyof FeatureGates, value: boolean | undefined) {
-    if (!scope) {
-      update((draft) => { draft.features[key] = value ?? DEFAULT_POLICY.features[key]; });
+  async function save() {
+    if (!policy || !saved) return;
+    // The draft still has the last date that could be read, not what the field shows.
+    const unreadDate = invalidDateField(document);
+    if (unreadDate) {
+      unreadDate.focus();
+      setMessage({ type: 'error', text: unreadDate.validationMessage });
       return;
     }
-    updateScope(scope.id, (s) => {
-      const features = (s.policy.features ??= {});
-      if (value === undefined) delete features[key];
-      else features[key] = value;
-    });
-  }
-
-  async function save() {
-    if (!policy) return;
     setSaving(true);
-    setMessage(null);
     try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-      if (res.ok) {
-        // The server sanitises; show what it kept. From the answer, not a new
-        // read, which another instance might serve before it has the change.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) adopt(stored, res.headers.get('ETag'));
+      const result = await putPolicy(policy, policyETag);
+      if (result.ok) {
+        // Show what the server kept. From the answer, not a new read, which
+        // another instance might serve before it has the change.
+        if (result.stored) adopt(result.stored, policyETag.current);
         else await load();
-        setMessage({ type: 'success', text: 'Saved. Users get the change the next time Bulwark loads.' });
+        setMessage({ type: 'success', text: t('saved') });
       } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Could not save the policy' });
+        setMessage({ type: 'error', text: result.error || t('save_failed') });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Could not save the policy' });
+      setMessage({ type: 'error', text: t('save_failed') });
     } finally {
       setSaving(false);
     }
@@ -217,12 +204,13 @@ export function useOrgPolicyDraft(dirtyId: string) {
 
   function discard() {
     if (saved) setPolicy(clone(saved));
-    setMessage(null);
   }
 
   return {
     policy,
     loading: policy === null,
+    /** Nothing was loaded yet: `policy` is only the defaults, which are never saved. */
+    loadFailed: policy !== null && saved === null,
     scopes,
     scope,
     scopeId: scope ? scope.id : EVERYONE,
@@ -234,8 +222,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
     clearOrgValue,
     restriction,
     setRestriction,
-    feature,
-    setFeature,
     dirty,
     saving,
     save,

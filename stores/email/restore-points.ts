@@ -4,8 +4,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { emailState } from "@/stores/email/store-handle";
-import type { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint } from "@/stores/email/types";
+import type { CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, StoreGet } from "@/stores/email/types";
 
 /** The restore point a receipt's message had before it left its account. */
 export function receiptPoint(receipt: CrossAccountMoveReceipt, batches: EmailRestoreBatch[]): EmailRestorePoint | undefined {
@@ -34,18 +33,20 @@ export function emailRestorePoint(email: Email, accountId?: string): EmailRestor
  * the action, routed the way the action is (resolveEmailActionContext).
  * `source`: the client and JMAP account (undefined: the client's own) of
  * messages read outside the list (EmailActionSource), whatever is listed.
+ * `spam`: the action marks the mail as spam or not spam, and Undo takes that back too.
  */
-export function restoreBatchesFor(emails: Email[], client: IJMAPClient, source?: { client: IJMAPClient; accountId?: string }): EmailRestoreBatch[] {
+export function restoreBatchesFor(get: StoreGet, emails: Email[], client: IJMAPClient, source?: { client: IJMAPClient; accountId?: string }, { spam = false }: { spam?: boolean } = {}): EmailRestoreBatch[] {
   const batches: EmailRestoreBatch[] = [];
   for (const email of emails) {
     if (!email.mailboxIds) continue;
     let context: Pick<ReturnType<typeof resolveEmailActionContext>, 'client' | 'accountId'>;
     try {
-      context = source ? { client: source.client, accountId: source.accountId } : resolveEmailActionContext(email, client);
+      context = source ? { client: source.client, accountId: source.accountId } : resolveEmailActionContext(get, email, client);
     } catch {
       continue;
     }
     const point = emailRestorePoint(email, context.accountId);
+    if (spam) point.spam = { $junk: !!email.keywords?.$junk, $notjunk: !!email.keywords?.$notjunk };
     if (Object.keys(point.mailboxIds).length === 0) continue;
     let batch = batches.find(b => b.client === context.client && b.accountId === context.accountId);
     if (!batch) {
@@ -59,6 +60,6 @@ export function restoreBatchesFor(emails: Email[], client: IJMAPClient, source?:
 }
 
 /** restoreBatchesFor the selected messages, taken before a batch action. */
-export function restoreBatchesForSelection(client: IJMAPClient): EmailRestoreBatch[] {
-  return restoreBatchesFor(resolveSelectedEmails(emailState()), client);
+export function restoreBatchesForSelection(get: StoreGet, client: IJMAPClient): EmailRestoreBatch[] {
+  return restoreBatchesFor(get, resolveSelectedEmails(get()), client);
 }

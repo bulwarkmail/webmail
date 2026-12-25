@@ -1,8 +1,9 @@
 'use client';
 
-import { apiFetch } from '@/lib/browser-navigation';
+import { useTranslations } from 'next-intl';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, ConfigToggleItem } from '@/components/admin/config-items';
+import { revertConfig, saveConfig, type ConfigSaveResult } from '@/components/admin/save-config';
 
 /** What GET /api/admin/marketplace says about how its directory signs (lib/admin/directory-keys.ts). */
 export interface DirectorySigning {
@@ -19,22 +20,25 @@ export interface DirectorySigning {
 }
 
 const KEY = 'extensionDirectoryRequirePostQuantum';
-const ADD_ROOT_KEY = 'Add its post-quantum root key to EXTENSION_DIRECTORY_ROOT_KEYS as mldsa65-ed25519:<key>';
+const ROOT_KEYS = { variable: 'EXTENSION_DIRECTORY_ROOT_KEYS', format: 'mldsa65-ed25519:<key>' };
+
+/** The `t` of admin.signing. */
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 function sentence(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
 /** The warning for a self-hosted directory that isn't checked with a post-quantum signature. */
-function weakDirectoryText(signing: DirectorySigning): string {
+function weakDirectoryText(signing: DirectorySigning, t: Translate): string {
   if (signing.scheme === 'none') {
     return signing.requirePostQuantum
-      ? `Nothing from this directory installs: post-quantum signatures are required, and it has no root key. ${ADD_ROOT_KEY}, or turn this off.`
-      : `Nothing from this directory is checked: it has no root key, so extensions install unsigned. ${ADD_ROOT_KEY}.`;
+      ? `${t('directory_none_required')} ${t('directory_add_key_or_off', ROOT_KEYS)}`
+      : `${t('directory_none')} ${t('directory_add_key', ROOT_KEYS)}`;
   }
   return signing.requirePostQuantum
-    ? `This directory signs with Ed25519 only, so nothing from it installs while post-quantum signatures are required. ${ADD_ROOT_KEY}, or turn this off.`
-    : 'This directory signs with Ed25519 only, which a quantum computer could forge. Once its operator publishes a post-quantum root key, add it to EXTENSION_DIRECTORY_ROOT_KEYS as mldsa65-ed25519:<key>.';
+    ? `${t('directory_classic_required')} ${t('directory_add_key_or_off', ROOT_KEYS)}`
+    : t('directory_classic', ROOT_KEYS);
 }
 
 /**
@@ -45,6 +49,7 @@ function weakDirectoryText(signing: DirectorySigning): string {
  * root built into this release.
  */
 export function DirectorySigningNotice({ signing, onChanged }: { signing: DirectorySigning | null; onChanged: () => void }) {
+  const t = useTranslations('admin.signing');
   const setMessage = useAdminFeedback();
   if (!signing) return null;
   const weak = !signing.official && signing.scheme !== 'hybrid';
@@ -52,36 +57,26 @@ export function DirectorySigningNotice({ signing, onChanged }: { signing: Direct
   const brokenKeys = signing.refusal && !(weak && signing.requirePostQuantum) ? signing.refusal : null;
   if (!weak && !brokenKeys && !signing.settingError) return null;
 
-  async function save(init: RequestInit) {
-    try {
-      const res = await apiFetch('/api/admin/config', { ...init, headers: { 'Content-Type': 'application/json' } });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Failed to save' });
-        return;
-      }
-      onChanged();
-    } catch {
-      setMessage({ type: 'error', text: 'Failed to save' });
-    }
+  async function finish(change: Promise<ConfigSaveResult>) {
+    const result = await change;
+    if (result.ok) onChanged();
+    else setMessage({ type: 'error', text: result.error || t('directory_save_failed') });
   }
 
   return (
     <div className="space-y-2" data-testid="directory-signing-notice">
-      {brokenKeys && <ConfigNote tone="warning">{`Nothing from this directory installs: ${brokenKeys}.`}</ConfigNote>}
+      {brokenKeys && <ConfigNote tone="warning">{t('directory_refused', { reason: brokenKeys })}</ConfigNote>}
       {signing.settingError && <ConfigNote tone="warning">{sentence(signing.settingError)}</ConfigNote>}
-      {weak && !brokenKeys && <ConfigNote tone="warning">{weakDirectoryText(signing)}</ConfigNote>}
+      {weak && !brokenKeys && <ConfigNote tone="warning">{weakDirectoryText(signing, t)}</ConfigNote>}
       {weak && (
         <ConfigToggleItem
-          label="Require post-quantum signatures"
-          description={signing.setting === 'auto'
-            ? 'Refuses extensions from a directory that signs with Ed25519 only or not at all. Turns on by itself on 1 January 2030.'
-            : 'Refuses extensions from a directory that signs with Ed25519 only or not at all.'}
+          label={t('directory_require_pq')}
+          description={signing.setting === 'auto' ? t('directory_require_pq_auto') : t('directory_require_pq_description')}
           configKey={KEY}
           value={signing.requirePostQuantum}
           source={signing.settingSource}
-          onChange={(key, checked) => void save({ method: 'PATCH', body: JSON.stringify({ [key]: checked ? 'on' : 'off' }) })}
-          onRevert={(key) => void save({ method: 'DELETE', body: JSON.stringify({ key }) })}
+          onChange={(key, checked) => void finish(saveConfig({ [key]: checked ? 'on' : 'off' }))}
+          onRevert={(key) => void finish(revertConfig(key))}
         />
       )}
     </div>

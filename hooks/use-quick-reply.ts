@@ -14,10 +14,12 @@ import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { sameAddress, shownSenderName } from "@/lib/sender-name";
 import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/message-identity";
 import { registerQuickReplyBox } from "@/lib/quick-reply-boxes";
 import { keepUnsentQuickReply, saveUnsentQuickReply, type UnsentQuickReplyLabels, type UnsentReason } from "@/lib/outgoing/unsent-quick-reply";
 import type { EmailBlobContext } from "@/stores/email/types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface QuickReplyInput {
   email: Email | null | undefined;
@@ -48,6 +50,7 @@ interface QuickReplyInput {
  * while typing.
  */
 export function useQuickReply({ email, source, identities, activeAccountId, sharedMailboxEmail, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft }: QuickReplyInput) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
@@ -68,9 +71,12 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     [sharedMailboxEmail],
   );
   // "Reply to Ben Carter…": who the quick reply goes to, by name.
-  const quickReplyNames = email
-    ? quickReplyRecipients(email, identities, selfSentEmails).map((r) => r.name || r.email).join(', ')
-    : '';
+  const quickReplyTo = email ? quickReplyRecipients(email, identities, selfSentEmails).map((r) => ({ ...r, name: shownSenderName(r.name, r.email) || undefined })) : [];
+  const quickReplyNames = quickReplyTo.map((r) => r.name || r.email).join(', ');
+  // Not the sender of the message, or not only: a Reply-To can name anyone,
+  // under any name, so the box shows the addresses.
+  const quickReplySender = email?.from?.[0]?.email;
+  const quickReplyGoesElsewhere = quickReplyTo.some((r) => !quickReplySender || !sameAddress(r.email, quickReplySender));
   const quickReplyPlaceholder = quickReplyNames
     ? tWords('quick_reply_to', { names: quickReplyNames })
     : t('quick_reply_placeholder');
@@ -85,7 +91,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     : '';
   const openedRef = useRef<{ as: string; identity: MessageIdentity | null } | null>(null);
   if (!openedRef.current || openedRef.current.as !== openedAs) {
-    openedRef.current = { as: openedAs, identity: email ? messageIdentity(email, source) : null };
+    openedRef.current = { as: openedAs, identity: email ? messageIdentity(emailStore.getState, email, source) : null };
   }
   const identity = openedRef.current.identity;
   const quickReplyKey = email ? messageKeyOf(identity, email) : '';
@@ -275,6 +281,8 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     key: quickReplyKey,
     composerId: quickReplyComposerId,
     from: quickReplyFrom,
+    /** Whom the reply goes to, when that isn't the message's sender alone. */
+    to: quickReplyGoesElsewhere ? quickReplyTo : [],
     metadata: quickMetadata,
     inputRef: quickReplyRef,
     boxRef: quickReplyBoxRef,

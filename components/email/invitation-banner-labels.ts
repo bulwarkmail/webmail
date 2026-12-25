@@ -145,11 +145,11 @@ export function getParticipationLabel(
 export function getParticipationTone(status: string | null): string {
   switch (status) {
     case 'accepted':
-      return 'bg-success/15 text-success';
+      return 'bg-success/15 text-foreground';
     case 'tentative':
-      return 'bg-warning/15 text-warning';
+      return 'bg-warning/15 text-foreground';
     case 'declined':
-      return 'bg-destructive/15 text-destructive';
+      return 'bg-destructive/15 text-foreground';
     default:
       return 'bg-muted text-muted-foreground';
   }

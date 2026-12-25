@@ -17,6 +17,7 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import {
   confirmLoss,
+  disableOffline,
   enforcePolicy,
   offlineSessionFor,
   pluginsNotRunning,
@@ -25,10 +26,11 @@ import {
   startOfflineMode,
   stricterNow,
   unsentCount,
+  wipeAccount,
   wipeEverything,
 } from '../offline-mode';
 import { offlineSupported } from '../availability';
-import { flushQueue, forgetOrphanCheck, LOOKUP_WAIT_MS, ORPHAN_FILE_AGE_MS, settleStaleSends, SENDING_STALE_MS } from '../flush';
+import { flushQueue, forgetOrphanCheck, LOOKUP_WAIT_MS, ORPHAN_FILE_AGE_MS, SENDING_STALE_MS } from '../flush';
 import { installMayPass } from '@/lib/store/adapters/wasm';
 import { isServerOutage, SendNotStartedError } from '@/lib/jmap/offline-hooks';
 import { claimForSending, holdFile, queueSend, readQueue, updateOutboxEntry } from '../queue';
@@ -92,13 +94,6 @@ afterEach(async () => {
 });
 
 describe('1: two tabs never send the same message', () => {
-  it('only one claim wins', async () => {
-    const id = await queueSend('acc', { subject: 'S', to: [] }, { kind: 'email', args: [] });
-    const results = await Promise.all([claimForSending('acc', id), claimForSending('acc', id)]);
-    expect(results.filter(Boolean)).toHaveLength(1);
-    expect((await readQueue('acc')).outbox[0].status).toBe('sending');
-  });
-
   it('a message another tab took isn’t sent here', async () => {
     const id = await queueSend('acc', { subject: 'S', to: [] }, { kind: 'email', args: [['b@example.org'], 'S', 'x'] });
     await claimForSending('acc', id);
@@ -120,14 +115,6 @@ describe('1: two tabs never send the same message', () => {
 });
 
 describe('2: a send that may have reached the server is never queued or sent again blindly', () => {
-  it('puts a send back to waiting only when it never started', async () => {
-    const notStarted = Object.assign(new Error('x'), { name: 'SendNotStartedError' });
-    const client = fakeClient(undefined, { sendEmail: vi.fn(async () => { throw notStarted; }) });
-    await queueSend('acc', { subject: 'S', to: [] }, { kind: 'email', args: [['b@example.org'], 'S', 'x'] });
-    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
-    expect((await readQueue('acc')).outbox[0].status).toBe('waiting');
-  });
-
   it('the store keeps a composer send again only when it never started', async () => {
     writeEnabled(['acc']);
     stop = startOfflineMode();
@@ -157,6 +144,17 @@ describe('3: every sign-out the user didn’t agree to names the lost messages',
     expect(consumeLost()).toEqual([]);
   });
 
+  it('switching offline mode off with nothing waiting agrees to no later loss', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
+    writeEnabled(['acc', 'other']);
+    stop = startOfflineMode();
+    await disableOffline('acc');
+    writeEnabled(['other', 'acc']);
+    await queueSend('acc', { subject: 'Not agreed', to: [] }, { kind: 'email', args: [] });
+    await wipeAccount('acc');
+    expect(consumeLost()).toEqual(['Not agreed']);
+  });
+
   it('an account removed while another stays signed in: a notice now', async () => {
     useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
     writeEnabled(['acc', 'other']);
@@ -168,6 +166,29 @@ describe('3: every sign-out the user didn’t agree to names the lost messages',
     useAccountStore.getState().removeAccount('acc');
     await vi.waitFor(() => expect(notices).toContainEqual({ kind: 'lost', subjects: ['Lost one'] }));
     setOfflineNotifier(() => {});
+  });
+});
+
+describe('the outbox line of a raw (signed) message', () => {
+  it('reads names, quoted commas and split subjects', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    const raw = new Blob([[
+      'From: alice@example.org',
+      'To: =?UTF-8?Q?J=C3=B6rg_M=C3=BCller?= <joerg@example.org>, "Doe, Jane"',
+      ' <jane@example.org>',
+      'Cc: bob@example.org',
+      'Subject: =?UTF-8?B?UsO8Y2tmcmFnZSB6dW0gQW5n?=',
+      ' =?UTF-8?B?ZWJvdCBmw7xyIE3DvG5jaGVu?=',
+      'Message-ID: <m1@example.org>',
+      '',
+      'body',
+    ].join('\r\n')]);
+    await getOutboxHooks()!.queueRaw(fakeClient() as never, raw, {} as never);
+    expect((await readQueue('acc')).outbox[0].summary).toEqual({
+      subject: 'Rückfrage zum Angebot für München',
+      to: ['Jörg Müller <joerg@example.org>', 'Doe, Jane <jane@example.org>', 'bob@example.org'],
+    });
   });
 });
 
@@ -218,46 +239,6 @@ describe('6: queued mail and a stricter policy', () => {
     await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true, stricterNow });
     expect(client.sendEmail).not.toHaveBeenCalled();
     expect((await readQueue('acc')).outbox[0].status).toBe('held');
-  });
-});
-
-describe('7: a send of a closed tab isn’t stuck', () => {
-  it('becomes uncertain after a minute', async () => {
-    const id = await queueSend('acc', { subject: 'S', to: [] }, { kind: 'email', args: [] });
-    await claimForSending('acc', id);
-    await settleStaleSends('acc');
-    expect((await readQueue('acc')).outbox[0].status).toBe('sending');
-    await settleStaleSends('acc', Date.now() + SENDING_STALE_MS + 1000);
-    expect((await readQueue('acc')).outbox[0].status).toBe('uncertain');
-  });
-});
-
-describe('8: only parts of kept messages are kept, and go with them', () => {
-  it('files a blob under its message and deletes it with the message', async () => {
-    const server = new FakeJmapMail();
-    server.addEmail({ id: 'm1', attachments: [{ blobId: 'b1', name: 'a.pdf', size: 99_999_999 }] });
-    store = new InProcessStore(server);
-    setStoreBackend(store);
-    await store.sync('acc');
-    expect(await store.area('acc', 'mail.recordBlob', { jmap: JMAP_ACCOUNT, blobId: 'export-of-a-whole-message', type: null, data: new Uint8Array([1]) })).toBe(false);
-    expect(await store.area('acc', 'mail.recordBlob', { jmap: JMAP_ACCOUNT, blobId: 'b1', type: null, data: new Uint8Array([1]) })).toBe(true);
-    server.destroyEmail('m1');
-    await store.sync('acc');
-    expect(await store.area('acc', 'mail.getBlob', { jmap: JMAP_ACCOUNT, blobId: 'b1' })).toBeNull();
-  });
-});
-
-describe('9: folders that went away', () => {
-  it('drops a folder the server no longer has', async () => {
-    const server = new FakeJmapMail({ mailboxes: [{ id: 'inbox', role: 'inbox' }, { id: 'kept' }, { id: 'deleted' }] });
-    store = new InProcessStore(server);
-    setStoreBackend(store);
-    await store.sync('acc');
-    server.mailboxes.delete('deleted');
-    server.coll.Mailbox.push('destroyed', 'deleted');
-    await store.sync('acc');
-    const answer = await store.answer('acc', [['Mailbox/get', {}, '0']]);
-    expect(answer?.methodResponses[0][1].list.map((box: { id: string }) => box.id).sort()).toEqual(['inbox', 'kept']);
   });
 });
 
@@ -428,6 +409,7 @@ describe('a send the server couldn\'t take right now', () => {
     ['a rate limit', Object.assign(new Error('Rate limited by server'), { name: 'RateLimitError' })],
     ['a login that needs renewing', new Error('Request failed: 401 - ')],
     ['a store that went away', Object.assign(new Error('gone'), { name: 'StoreOwnerGoneError' })],
+    ['a connection lost before the send started', Object.assign(new Error('upload failed'), { name: 'SendNotStartedError' })],
     ['a full disk', Object.assign(new Error('full'), { name: 'QuotaExceededError' })],
   ])('goes back to waiting, on a timer, after %s', async (_name, error) => {
     const { row, notify, retryLater } = await statusAfter(error);

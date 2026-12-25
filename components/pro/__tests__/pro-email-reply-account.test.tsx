@@ -22,7 +22,7 @@ vi.mock('@/components/error', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
   EmailViewerErrorFallback: () => null,
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {} } }));
 vi.mock('@/hooks/use-pro-multi-account-identities', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/hooks/use-pro-multi-account-identities')>(),
@@ -31,11 +31,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async (importOriginal) => ({
 
 const { openComposeTab } = vi.hoisted(() => ({ openComposeTab: vi.fn() }));
 
-function selectorStore<T extends object>(state: T) {
-  const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
-  hook.getState = () => state;
-  return hook;
-}
+const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-store'));
 
 const auth = vi.hoisted(() => ({
   state: { client: null as unknown, activeAccountId: 'login-a', getClientForAccount: () => undefined },
@@ -83,7 +79,7 @@ vi.mock('@/stores/pro-tab-store', () => ({
   useProTabStore: selectorStore({ openComposeTab, closeTab: () => {}, updateTabTitle: () => {} }),
 }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const ACTIONS = ['onReply', 'onReplyAll', 'onForward', 'onForwardAsAttachment'] as const;
 
@@ -131,6 +127,15 @@ describe('compose actions of a Pro message view', () => {
     await open({ override: false });
 
     expect(composeFrom(action).accountId).toBe('login-a');
+  });
+
+  it('Reply with attachments of a shared folder says where the files are', async () => {
+    await open({ clientAccountId: 'login-b', accountId: 'jmap-team' });
+    (viewerProps.current!.onReplyWithAttachments as (all: boolean) => void)(true);
+    expect(openComposeTab.mock.calls[0][0]).toMatchObject({
+      mode: 'replyAll',
+      replyTo: { attachOriginals: true, sourceClientAccountId: 'login-b', sourceAccountId: 'jmap-team' },
+    });
   });
 
   it('keeps naming the login the message was read in after the active account changes', async () => {

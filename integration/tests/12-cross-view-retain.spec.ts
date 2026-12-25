@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { sendToSelf } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
@@ -13,6 +13,7 @@ import {
   emailItem,
   emailContextAction,
   expectFolderCountsSynced,
+  subj,
 } from './helpers/app';
 
 /**
@@ -27,10 +28,6 @@ const alice = ACCOUNTS.alice;
 const UNREAD = '__cross_unread__';
 const STARRED = '__cross_starred__';
 
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
-const send = (s: string) => sendMail({ from: alice.email, authPass: alice.password, to: alice.email, subject: s, body: 'x' });
-
 test.describe('Cross unread/starred views keep the acted-on row', () => {
   let jmap: JmapClient;
 
@@ -42,8 +39,8 @@ test.describe('Cross unread/starred views keep the acted-on row', () => {
   test('reading a mail in the Unread view keeps it visible (status + counter only)', async ({ page }) => {
     const a = subj('cr-unread-a');
     const b = subj('cr-unread-b');
-    await send(a);
-    await send(b);
+    await sendToSelf(alice, a);
+    await sendToSelf(alice, b);
     await jmap.waitForEmail(a);
     await jmap.waitForEmail(b);
 
@@ -75,8 +72,8 @@ test.describe('Cross unread/starred views keep the acted-on row', () => {
   test('un-starring a mail in the Starred view keeps it visible', async ({ page }) => {
     const a = subj('cr-star-a');
     const b = subj('cr-star-b');
-    await send(a);
-    await send(b);
+    await sendToSelf(alice, a);
+    await sendToSelf(alice, b);
     const ea = await jmap.waitForEmail(a);
     const eb = await jmap.waitForEmail(b);
     await jmap.setFlagged(ea.id, true);

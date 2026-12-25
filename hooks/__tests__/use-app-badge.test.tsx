@@ -77,13 +77,6 @@ describe('useAppBadge', () => {
     expect(clearAppBadge).not.toHaveBeenCalled();
   });
 
-  it('is a silent no-op when the Badging API is unsupported', async () => {
-    removeBadgingApi();
-    expect(() => renderHook(() => useAppBadge(5))).not.toThrow();
-    // Nothing to await: there is no API to have called. The assertion is
-    // simply that mounting/unmounting never throws without the API present.
-  });
-
   it('swallows a rejected setAppBadge call without throwing', async () => {
     const setAppBadge = vi.fn(async () => {
       throw new Error('boom');

@@ -12,8 +12,6 @@ export interface LimiterOptions {
   dedupWindowMs: number;
   /** Persist across page loads (sessionStorage); absent on the server. */
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
-  storageKey?: string;
-  now?: () => number;
 }
 
 interface State {
@@ -22,22 +20,21 @@ interface State {
 }
 
 const MAX_REMEMBERED = 500;
+const STORAGE_KEY = 'bulwark.error-reporting';
 
 export class ReportLimiter {
-  private readonly options: Required<Omit<LimiterOptions, 'storage'>> & { storage: LimiterOptions['storage'] };
   private recent: number[] = [];
   private state: State = { total: 0, sent: {} };
 
-  constructor(options: LimiterOptions) {
-    this.options = { storageKey: 'bulwark.error-reporting', now: () => Date.now(), storage: null, ...options };
+  constructor(private readonly options: LimiterOptions) {
     this.load();
   }
 
   private load(): void {
-    const { storage, storageKey } = this.options;
+    const { storage } = this.options;
     if (!storage) return;
     try {
-      const raw = storage.getItem(storageKey);
+      const raw = storage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as Partial<State>;
       if (typeof parsed.total === 'number' && parsed.sent && typeof parsed.sent === 'object') {
@@ -49,10 +46,10 @@ export class ReportLimiter {
   }
 
   private save(): void {
-    const { storage, storageKey } = this.options;
+    const { storage } = this.options;
     if (!storage) return;
     try {
-      storage.setItem(storageKey, JSON.stringify(this.state));
+      storage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
       // Quota or privacy mode: the in-memory state still applies.
     }
@@ -60,7 +57,7 @@ export class ReportLimiter {
 
   /** Whether a report with this fingerprint may go out now; counts it when it may. */
   allow(fingerprint: string): boolean {
-    const now = this.options.now();
+    const now = Date.now();
     const last = this.state.sent[fingerprint];
     if (last !== undefined && now - last < this.options.dedupWindowMs) return false;
     if (this.state.total >= this.options.perSession) return false;

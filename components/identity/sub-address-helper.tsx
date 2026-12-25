@@ -40,6 +40,7 @@ export function SubAddressHelper({
   hideTrigger = false,
 }: SubAddressHelperProps) {
   const t = useTranslations('identities.sub_address');
+  const tCommon = useTranslations('common');
   const [ownOpen, setOwnOpen] = useState(false);
   const isOpen = open ?? ownOpen;
   const setIsOpen = (next: boolean) => {
@@ -124,14 +125,8 @@ export function SubAddressHelper({
     setError(null);
   };
 
-  const handleUseAddress = () => {
-    if (!tag) return;
-    handleSelectTag(tag);
-  };
-
   return (
     <div className="relative">
-      {/* Trigger Button */}
       {!hideTrigger && (
         <Button
           type="button"
@@ -171,6 +166,8 @@ export function SubAddressHelper({
               {t('popover_title')}
             </h3>
             <button
+              type="button"
+              aria-label={tCommon('close')}
               onClick={() => setIsOpen(false)}
               className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -190,7 +187,7 @@ export function SubAddressHelper({
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && tag && !error) {
                   e.preventDefault();
-                  handleUseAddress();
+                  handleSelectTag(tag);
                 }
               }}
             />
@@ -256,7 +253,7 @@ export function SubAddressHelper({
 
           {/* Use Address Button */}
           <Button
-            onClick={handleUseAddress}
+            onClick={() => handleSelectTag(tag)}
             disabled={!tag || !!error}
             className="w-full"
             size="sm"

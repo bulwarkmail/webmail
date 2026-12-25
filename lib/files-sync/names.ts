@@ -12,6 +12,8 @@
  * Paths are relative to a root, `/` between parts, as main takes them.
  */
 
+import { nameStem } from '../file-name-rules';
+
 export interface DiskNaming {
   /** The disk takes only what Windows takes (Windows itself; any disk the drive is on). */
   windowsNames: boolean;
@@ -39,11 +41,6 @@ const FULLWIDTH: Record<string, string> = {
 
 const RESERVED = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])$/i;
 
-function stemOf(name: string): string {
-  const dot = name.indexOf('.');
-  return dot > 0 ? name.slice(0, dot) : name;
-}
-
 /** The name as the disk can hold it. The same name back when it already can. */
 export function diskName(name: string, naming: DiskNaming): string {
   let out = name;
@@ -56,7 +53,7 @@ export function diskName(name: string, naming: DiskNaming): string {
       return ch;
     }).join('');
     if (/[. ]$/.test(out)) out = `${out}_`;
-    const stem = stemOf(out);
+    const stem = nameStem(out);
     if (RESERVED.test(stem.trimEnd())) out = `${stem}_${out.slice(stem.length)}`;
   } else {
     out = out.replace(/\//g, FULLWIDTH['/']).replace(/\0/g, '␀');
@@ -83,6 +80,13 @@ export function numberedName(name: string, n: number): string {
   const dot = name.lastIndexOf('.');
   if (dot > 0) return `${name.slice(0, dot)} (${n})${name.slice(dot)}`;
   return `${name} (${n})`;
+}
+
+/** `name`, or the first of "name (1)", "name (2)" and so on that isn't taken. */
+export function uniqueName(name: string, isTaken: (name: string) => boolean): string {
+  let candidate = name;
+  for (let n = 1; isTaken(candidate); n += 1) candidate = numberedName(name, n);
+  return candidate;
 }
 
 /**

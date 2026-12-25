@@ -37,6 +37,15 @@ describe('POST /api/setup/test-jmap failure reasons', () => {
     expect(data).toMatchObject({ status: 'unreachable', reason: 'refused_local', host: `127.0.0.1:${port}` });
   });
 
+  it('names the internal address when that one was tested', async () => {
+    const port = await closedPort();
+    const { configManager } = await import('@/lib/admin/config-manager');
+    vi.spyOn(configManager, 'get').mockImplementation((key: string, fallback: unknown) => (key === 'jmapInternalServerUrl' ? `http://127.0.0.1:${port}` : fallback) as never);
+    const data = await (await probe('https://mail.example.com')).json();
+    vi.restoreAllMocks();
+    expect(data).toMatchObject({ status: 'unreachable', internal: `127.0.0.1:${port}` });
+  });
+
   it('names a port of another protocol', async () => {
     const data = await (await probe('https://127.0.0.1:993')).json();
     expect(data).toMatchObject({ status: 'unreachable', reason: 'port' });

@@ -172,9 +172,6 @@ export async function stopTryingRefused(scope: string): Promise<void> {
   await forgetLocalImportOf(scope);
 }
 
-/** A sign-out takes the job along: the checkpoints and what's remembered are gone too. */
-export const forgetLocalImportFor = forgetLocalImportOf;
-
 /** Contacts of the confirmed address books, the ones not there yet. How many went in. */
 export async function importLocalContacts(vcards: string[]): Promise<number> {
   const client = useAuthStore.getState().client;

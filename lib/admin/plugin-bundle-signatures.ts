@@ -14,9 +14,10 @@
 // server sign the new code. A frame signature (protocol.ts) is made on
 // request, but only for code whose install signature holds.
 
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
-import { deleteDocIfThere, pluginDocs } from './extension-store';
-import { isStoreUnavailable } from './admin-store';
+import { deleteDocIfThere, pluginDocs, readDocText } from './extension-store';
+import { isStoreUnavailableError } from '@/lib/shared-store';
 import { getCachedBundle } from './bundle-cache';
 import { EXTENSION_ID_RE } from './extension-id';
 import { ALG_ED25519, ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
@@ -124,7 +125,7 @@ export async function signForInstall(plugin: SignedPlugin, code: string): Promis
     return { ed25519: await signBytes(code), hybrid: await signStatementHybrid(statementFor(plugin, code), 'install') };
   } catch (err) {
     const detail = errorMessage(err);
-    if (isStoreUnavailable(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
+    if (isStoreUnavailableError(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
     throw new PluginSigningError(`The plugin was not installed, because it could not be signed: ${detail}`, { cause: err });
   }
 }
@@ -138,16 +139,6 @@ export async function storeSignatures(id: string, signatures: InstallSignatures)
 
 export async function removeSignatures(id: string): Promise<void> {
   for (const doc of [ed25519SignatureId(id), hybridSignatureId(id)]) await deleteDocIfThere(pluginDocs(), doc);
-}
-
-async function readDoc(doc: string): Promise<string | null> {
-  try {
-    const stored = await pluginDocs().get(doc);
-    return stored ? stored.data.toString('utf-8') : null;
-  } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
-    return null;
-  }
 }
 
 /** An Ed25519 signature file's text; a blank or broken file counts as none. */
@@ -171,13 +162,13 @@ export function parseHybridSignature(text: string | null): BundleSignature | nul
 /** The stored Ed25519 signature; a blank or broken file counts as none. */
 export async function readEd25519Signature(id: string): Promise<string | null> {
   if (!EXTENSION_ID_RE.test(id)) return null;
-  return parseEd25519Signature(await readDoc(ed25519SignatureId(id)));
+  return parseEd25519Signature(await readDocText(pluginDocs(), ed25519SignatureId(id)));
 }
 
 /** The stored hybrid signature with its statement, whatever it names; null when missing or broken. */
 export async function readHybridSignature(id: string): Promise<BundleSignature | null> {
   if (!EXTENSION_ID_RE.test(id)) return null;
-  return parseHybridSignature(await readDoc(hybridSignatureId(id)));
+  return parseHybridSignature(await readDocText(pluginDocs(), hybridSignatureId(id)));
 }
 
 /**
@@ -197,7 +188,7 @@ async function ed25519Verifies(code: string, signature: string): Promise<boolean
   try {
     return await (await signing()).verifyBytes(code, signature);
   } catch (err) {
-    if (isStoreUnavailable(err)) throw err;
+    if (isStoreUnavailableError(err)) throw err;
     return false;
   }
 }
@@ -283,10 +274,7 @@ export async function frameSignatures(plugin: SignedPlugin, code: string, opts: 
 
 /** Hybrid signatures already verified, by their text: the proxy asks every few seconds. */
 const VERIFIED_KEY = Symbol.for('bulwark.admin.verifiedStatements');
-function verifiedStatements(): Set<string> {
-  const g = globalThis as typeof globalThis & { [VERIFIED_KEY]?: Set<string> };
-  return (g[VERIFIED_KEY] ??= new Set());
-}
+const verifiedStatements = () => processState<Set<string>>(VERIFIED_KEY, () => new Set());
 
 /**
  * Whether an installed plugin's frame origins (the host's frame-src) are the
@@ -294,14 +282,31 @@ function verifiedStatements(): Set<string> {
  * Reads the signature file, not the bundle. True on a server without the
  * hybrid key: the Ed25519 signature covers the code only.
  */
-export async function frameOriginsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+export function frameOriginsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+  return statementCovers(plugin, (statement) => sameList(statement.frameOrigins, plugin.frameOrigins));
+}
+
+/** The same for the tier and permissions, which decide on the camera and microphone in the page's header. */
+export function permissionsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+  return statementCovers(plugin, (statement) => statement.tier === (plugin.tier ?? null) && sameList(statement.permissions, plugin.permissions));
+}
+
+/** Whether a signed list and the registry's name the same entries. */
+function sameList(signed: readonly string[], listed: unknown): boolean {
+  return JSON.stringify([...signed].sort()) === JSON.stringify([...new Set(stringList(listed))].sort());
+}
+
+async function statementCovers(
+  plugin: SignedPlugin & { bundleHash?: string },
+  covers: (statement: NonNullable<ReturnType<typeof parseStatement>>) => boolean,
+): Promise<boolean> {
   if (entryDamage(plugin)) return false;
   const { hasHybridKey, verifyStatementHybrid } = await signing();
   if (!(await hasHybridKey())) return true;
   const stored = await readHybridSignature(plugin.id);
   const statement = parseStatement(stored?.statement);
   if (!stored || !statement || statement.id !== plugin.id || statement.version !== plugin.version || statement.bundleHash !== plugin.bundleHash) return false;
-  if (JSON.stringify(statement.frameOrigins) !== JSON.stringify([...new Set(stringList(plugin.frameOrigins))].sort())) return false;
+  if (!covers(statement)) return false;
   const verified = verifiedStatements();
   const key = `${stored.statement}
 ${stored.signature}`;

@@ -28,7 +28,7 @@ async function openColorDialog(onColor = vi.fn()) {
   // The menu listens for outside clicks and blur from the next tick on.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   fireEvent.mouseEnter(screen.getByTestId('color').parentElement!);
-  const input = screen.getByTitle('Custom color').querySelector('input[type="color"]') as HTMLInputElement;
+  const input = screen.getByTitle('custom_color').querySelector('input[type="color"]') as HTMLInputElement;
   input.focus();
   return { input, onColor };
 }

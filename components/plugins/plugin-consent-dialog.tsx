@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import { head, resolveHead, subscribe } from '@/lib/plugin-sandbox/consent';
 import { ModalShell } from '@/components/ui/modal-shell';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
+import { MEDIA_PERMISSIONS } from '@/lib/plugin-types';
 import { Button } from '@/components/ui/button';
 import { PluginPermissionList } from './plugin-permission-list';
 
@@ -18,7 +19,8 @@ export function PluginConsentDialog(): React.JSX.Element | null {
   const id = useId();
 
   if (!current) return null;
-  const risky = current.permissions.some((p) => HIGH_RISK_PERMISSIONS.has(p));
+  // The note is about mail; the microphone, camera and screen say for themselves what they are.
+  const risky = current.permissions.some((p) => HIGH_RISK_PERMISSIONS.has(p) && !(MEDIA_PERMISSIONS as readonly string[]).includes(p));
   // An update asks only for what is new in it.
   const title = current.updatedTo
     ? t('update_title', { name: current.pluginName, version: current.updatedTo })

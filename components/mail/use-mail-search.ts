@@ -17,6 +17,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { captureViewToken } from "@/stores/email/list-requests";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 type PromptFn = (options: { title: string; message?: string; placeholder?: string; defaultValue?: string; confirmText?: string }) => Promise<string | null>;
 
@@ -51,6 +52,7 @@ export function useMailSearch({
   searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
   buildPopulatedUnifiedAccounts, confirmDialog, promptDialog,
 }: MailSearchOptions) {
+  const emailStore = useEmailStoreApi();
   const tSaved = useTranslations("saved_searches");
   const {
     setSearchQuery, setSearchFilters, clearSearchFilters, advancedSearch, searchEmails, selectEmail, fetchEmails,
@@ -74,7 +76,7 @@ export function useMailSearch({
   // started while reading would fill a list nobody can see. Close the
   // message first and show the results, as its back button would. (#1468)
   const showSearchResults = () => {
-    if (!mvShell || cursorOnly || !useEmailStore.getState().selectedEmail) return;
+    if (!mvShell || cursorOnly || !emailStore.getState().selectedEmail) return;
     selectEmail(null);
   };
 
@@ -113,11 +115,11 @@ export function useMailSearch({
     // In unified view the active "mailbox" is a virtual role or cross view, so
     // refresh via the unified fan-out instead of fetchEmails.
     if (isUnifiedView) {
-      const isSameView = captureViewToken();
+      const isSameView = captureViewToken(emailStore.getState);
       const populated = await buildPopulatedUnifiedAccounts();
       if (!isSameView()) return;
-      const role = useEmailStore.getState().unifiedRole;
-      const cross = useEmailStore.getState().crossView;
+      const role = emailStore.getState().unifiedRole;
+      const cross = emailStore.getState().crossView;
       if (role) {
         await fetchUnifiedEmailsAction(populated, role);
       } else if (cross) {
@@ -138,7 +140,7 @@ export function useMailSearch({
   // the button gone before its click landed). With a filter set the text is
   // handed over, as the filter search reads it.
   const handleSearchQueryChange = (query: string) => {
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) return;
     setSearchQuery(query);
   };
@@ -200,7 +202,7 @@ export function useMailSearch({
 
   const saveSearch = async (existing?: SavedSearch) => {
     if (!canSaveSearch || !activeAccountId) return;
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     const { pluginFilter, ...filters } = state.searchFilters;
     if (pluginFilter || state.viewingAccountId || state.isUnifiedView || state.selectedKeyword
       || (!state.searchQuery.trim() && isFilterEmpty(filters))) return;
@@ -210,7 +212,7 @@ export function useMailSearch({
       placeholder: tSaved("name"),
       confirmText: tSaved("save"),
     });
-    const latest = useEmailStore.getState();
+    const latest = emailStore.getState();
     if (!name || latest.viewToken !== state.viewToken || latest.searchFilters.pluginFilter
       || useAuthStore.getState().activeAccountId !== activeAccountId) return;
     const id = existing?.id ?? generateUUID();
@@ -230,7 +232,7 @@ export function useMailSearch({
     setSearchMailboxId(search.mailboxId);
     setSearchQuery(search.query);
     setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
-    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: useEmailStore.getState().viewToken });
+    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
     showListOnPhone();
     if (isFilterEmpty(search.filters)) {
       if (advancedSearchDebounceRef.current) clearTimeout(advancedSearchDebounceRef.current);

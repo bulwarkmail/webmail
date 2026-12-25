@@ -21,7 +21,7 @@ vi.mock('next-intl/middleware', async () => {
 import { proxy } from '@/proxy';
 import { GET as ready } from '@/app/api/ready/route';
 import { configManager } from '@/lib/admin/config-manager';
-import { setBootState, setStoreForTests } from '../index';
+import { setBootState, setLocalBootState, setStoreForTests } from '../index';
 import { fakeSharedStore } from './fake-shared';
 
 afterEach(() => {
@@ -43,6 +43,23 @@ describe('/api/ready', () => {
     expect(await res.json()).toMatchObject({ ready: true, store: 'local' });
   });
 
+  it('waits for the admin boot with local files, and stays out after a failed one', async () => {
+    setLocalBootState('starting');
+    let res = await ready();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ready: false, store: 'local', state: 'starting' });
+    // Requests are still served meanwhile, as before.
+    expect((await proxy(request('/en/mail')))?.status).not.toBe(503);
+
+    setLocalBootState('done');
+    expect((await ready()).status).toBe(200);
+
+    setLocalBootState('failed');
+    res = await ready();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ state: 'boot-failed' });
+  });
+
   it('is not ready while a shared-store replica is starting', async () => {
     setStoreForTests(fakeSharedStore());
     const res = await ready();
@@ -54,7 +71,10 @@ describe('/api/ready', () => {
     const store = fakeSharedStore();
     setStoreForTests(store);
     setBootState('ready');
-    expect((await ready()).status).toBe(200);
+    const up = await ready();
+    expect(up.status).toBe(200);
+    // Nothing about the machine: anyone may ask.
+    expect(await up.json()).toEqual({ ready: true, store: 'redis' });
     store.down = true;
     // Past the 1 s ping cache.
     const now = Date.now();
@@ -62,7 +82,7 @@ describe('/api/ready', () => {
     vi.setSystemTime(now + 1100);
     const down = await ready();
     expect(down.status).toBe(503);
-    expect(await down.json()).toMatchObject({ state: 'store-down' });
+    expect(await down.json()).toEqual({ ready: false, store: 'redis', state: 'store-down' });
   });
 });
 

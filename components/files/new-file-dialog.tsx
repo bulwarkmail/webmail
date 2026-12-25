@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { nameSelectionRange } from "@/components/ui/prompt-dialog";
 import { getFileIconByName } from "@/components/files/file-icons";
-import { fileExtension } from "@/hooks/use-wopi-status";
+import { fileExtension } from "@/lib/file-name-rules";
 import { cn } from "@/lib/cn";
 
 const DEFAULT_BASE_NAME = "new-file";
@@ -146,7 +146,7 @@ export function NewFileDialog({ isOpen, onClose, onSubmit, formats, validate }: 
             >
               {getFileIconByName(`file.${ext}`, "md")}
               <span className="text-xs font-medium leading-tight">{label(ext)}</span>
-              <span className="text-[0.6875rem] text-muted-foreground">.{ext}</span>
+              <span className="text-2xs text-muted-foreground">.{ext}</span>
             </button>
           ))}
         </div>

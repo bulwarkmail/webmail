@@ -34,14 +34,7 @@ const bytes = () => new TextEncoder().encode(RAW);
 function makeClient(accountId: string) {
   return {
     getAccountId: vi.fn(() => accountId),
-    getMailboxes: vi.fn(async () => [
-      { id: `${accountId}-sent`, role: 'sent' },
-      { id: `${accountId}-drafts`, role: 'drafts' },
-    ]),
-    hasDelayedSend: vi.fn(() => false),
-    sendRawEmail: vi.fn(async (..._args: unknown[]) => ({ scheduled: false, emailId: `${accountId}-email`, isSmime: true })),
     submitRawEmail: vi.fn(async (..._args: unknown[]) => ({ scheduled: false, isSmime: true })),
-    pruneEmailSubmissions: vi.fn(async () => undefined),
   };
 }
 

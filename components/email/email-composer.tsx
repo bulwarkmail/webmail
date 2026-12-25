@@ -13,6 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
+import { useIsTabInFront, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,6 @@ import {
   Paperclip,
   Save,
   Check,
-  AlertCircle,
   CalendarClock,
   Users,
   SlidersHorizontal,
@@ -39,10 +39,11 @@ import {
   Lock,
   CloudOff,
   UserPlus,
-  Tag, WindowMinimize, Folder, Signature,
+  Tag, WindowMinimize, AppWindow, Folder, Signature,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
+import { useActivity } from "@/lib/activity";
 import { getEmailTagIds } from "@/lib/thread-utils";
 import { tagScopeOf } from "@/hooks/use-account-tags";
 import { ComposerPluginFormatButtons, useFormatToolbarActions } from "@/components/email/composer-toolbar-menu";
@@ -87,7 +88,7 @@ import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
-import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
+import { copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
 import { ComposerTitle } from "./composer-title";
 import { ComposerIdentityOptions } from "./composer-identity-options";
@@ -132,7 +133,7 @@ import { FilePickerDialog } from "@/components/files/file-picker-dialog";
 import { DirectoryPickerDialog } from "@/components/contacts/directory-picker-dialog";
 import type { DirectoryEntry } from "@/stores/contact-store";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { offlineActive, offlineAllowed } from "@/lib/offline/availability";
+import { keptCopyUsable, offlineAllowed } from "@/lib/offline/availability";
 import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { appPath, buildSettingsPath } from "@/lib/deep-links";
 import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
@@ -144,7 +145,7 @@ import { useTemplateSources } from "@/hooks/use-template-sources";
 import { personalTemplatesFor } from "@/lib/templates/personal-templates";
 import { notifyIdentitySelected } from "@/stores/identity-store";
 import { usePluginSignature } from "@/hooks/use-plugin-signature";
-import { useOrgSignature, useOrgSignatureIdentity } from "@/hooks/use-org-signature";
+import { useOrgSignature } from "@/hooks/use-org-signature";
 import { remoteContentBlockedByOrg, remoteContentHeldBack } from "@/hooks/use-third-party-mode";
 import { OrgDisclaimerPreview } from "@/components/email/org-disclaimer-preview";
 // Registers the organisation signature check and the disclaimer on the send path.
@@ -187,8 +188,6 @@ import {
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
-  enrichChipsWithColorsAndIcons,
-  plainTextToComposerBody,
 } from "@/lib/email-composer-utils";
 import type { ComposePrefill } from "@/lib/plugin-compose-gate";
 import { composerContextMode, composerMounted, composerUnmounted } from "@/lib/plugin-composer-hooks";
@@ -196,7 +195,7 @@ import { composeTextStyle, composeTextStyleCss } from "@/components/email/font-s
 import { buildMentionCandidates, type MentionCandidate } from "@/lib/recipient-mentions";
 import { describeRecipientChanges, type RecipientChange, type RecipientFields } from "@/lib/recipient-announcements";
 import { announce as announceStatus } from "@/lib/announce";
-import { normalizeCid } from "@/lib/attachment-visibility";
+import { collectReferencedCids, normalizeCid } from "@/lib/attachment-visibility";
 import { RichTextEditor } from "@/components/email/rich-text-editor";
 import { useProofreading } from "@/components/email/proofreading/use-proofreading";
 import { IssuePopup } from "@/components/email/proofreading/issue-popup";
@@ -216,8 +215,12 @@ import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
 import { toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
+import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
+import { blobToDataUri } from "@/lib/data-uri";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -277,6 +280,11 @@ export interface ComposerDraftData {
    * login it went through.
    */
   draftLocalAccountId?: string;
+  /**
+   * The login the composer was opened in. A message that is brought back (another
+   * window, a tab or page drawn again) stays there, whichever login is active by then.
+   */
+  composerLogin?: string;
   /**
    * Server-side attachments of a re-opened draft (blobId references, no local
    * File). Without these the composer starts with zero attachments and the
@@ -397,7 +405,11 @@ export interface EmailComposerProps {
    * takes the draft, or null when no window opened. The composer then saves,
    * hands the draft over under the same draft id, and closes here.
    */
-  popOut?: () => ComposerPopOut | null;
+  popOut?: (login: string | null) => ComposerPopOut | null;
+  /** Moves the message to a tab of its own (a reply docked in Pro's Mail tab), as `popOut` does to a window. */
+  openInTab?: () => ComposerPopOut | null;
+  /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
+  popOutRef?: React.MutableRefObject<(() => void) | null>;
   /** The move goes back to the main window: the button says that, and shows at any width. */
   popOutToMainLabel?: string;
   /**
@@ -440,6 +452,14 @@ export interface EmailComposerProps {
      */
     onDraftDiscarded?: (draftId: string | null, where: { accountId?: string; localAccountId?: string }, state: ComposerDraftData) => void;
   };
+  /**
+   * The draft this composer was opened on or saved as, each time it changes. A host that
+   * takes it brings the composer back itself after a reload or a restart (a Pro tab), so
+   * the desktop app doesn't open a window on the same draft as well.
+   */
+  onOpenDraft?: (draft: OpenDraft) => void;
+  /** The login the message is saved and sent through, first and whenever another From changes it. */
+  onLogin?: (login: string | null) => void;
   /** The subject as typed, for a host that shows it (a Pro compose tab's title). */
   onSubjectChange?: (subject: string) => void;
   className?: string;
@@ -501,6 +521,8 @@ export interface EmailComposerProps {
     // sourceAccountId: login holding this part, when it differs per part
     // (a batch forward across accounts); otherwise the original's login.
     attachments?: Array<{ blobId: string; name?: string; type: string; size: number; cid?: string; disposition?: string; sourceAccountId?: string }>;
+    /** Reply with attachments: the reply starts with the original's files, as a forward does. */
+    attachOriginals?: boolean;
     // Threading: parent's Message-ID and References, used to set RFC 5322
     // In-Reply-To and References on outgoing replies. See #234.
     messageId?: string;
@@ -518,6 +540,8 @@ export interface EmailComposerProps {
     headers?: Record<string, string | string[]>;
     /** The original carries the phishing mark: its forwarded parts stay out of the desktop app's Edit. */
     phishingMarked?: boolean;
+    /** A check speaks against the original's From address (lib/sender-doubt.ts): trust in it doesn't count. */
+    senderCheckFailed?: boolean;
     /** The original's From, when `from` is left out (a forward as attachment): whether its label counts. */
     originalFrom?: { email?: string; name?: string }[];
     /** Keywords on the source email: replies/forwards inherit its tags. */
@@ -571,9 +595,13 @@ export function EmailComposer({
   requestCloseRef,
   onDiscardDraft,
   onSaveState,
+  onOpenDraft,
+  onLogin,
   onRestoreDiscarded,
   onDiscardStarted,
   popOut,
+  openInTab,
+  popOutRef,
   popOutToMainLabel,
   docked = false,
   onSwitchToForward,
@@ -591,11 +619,13 @@ export function EmailComposer({
   composeFromAccountEmail,
   replyTo
 }: EmailComposerProps) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_composer');
   const tMenu = useTranslations('menuAudit');
   const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
   const tWindows = useTranslations('pwaWindows');
+  const tTabs = useTranslations('pro_tabs');
   const tQuote = useTranslations('quote_header');
   const tViewer = useTranslations('email_viewer');
   const uploadRateLimitText = useUploadRateLimitText();
@@ -603,6 +633,7 @@ export function EmailComposer({
   const tOfflineDrafts = useTranslations('offlineDrafts');
   const tOffline = useTranslations('offline');
   const tRecent = useTranslations('desktopAttachRecent');
+  const tDeviceStorage = useTranslations('offlineStorage');
   const tOfflineNotes = useTranslations('offlineConflicts');
   const tSendGuards = useTranslations('send_guards');
   const tWords = useTranslations('compose_words');
@@ -675,23 +706,39 @@ export function EmailComposer({
   const signatureSeparatorEnabled = useSettingsStore((state) => state.signatureSeparatorEnabled);
   const requestReadReceiptDefault = useSettingsStore((state) => state.requestReadReceiptDefault);
   const requestDsnDefault = useSettingsStore((state) => state.requestDsnDefault);
+  const requireTlsDefault = useSettingsStore((state) => state.requireTlsDefault);
   // A draft belongs to the account the composer was opened in. Switching
   // accounts with the composer open must not move it: its saves would land in
   // the other account, and replacing the previous save would delete that
   // account's message with the same id. So the identities (and, below, the
   // client) stop following the active account once it changes.
   const activeAccountIdNow = useAuthStore((s) => s.activeAccountId);
-  const composerAccountIdRef = useRef(activeAccountIdNow);
+  // A message that is brought back keeps its login, unless that one was signed out.
+  const [openedIn] = useState(() => {
+    const login = initialData?.composerLogin;
+    return login && useAccountStore.getState().getAccountById(login) ? login : null;
+  });
+  const composerAccountIdRef = useRef(openedIn ?? activeAccountIdNow);
   if (composerAccountIdRef.current === null) composerAccountIdRef.current = activeAccountIdNow;
   const onComposerAccount = activeAccountIdNow === composerAccountIdRef.current;
-  const liveIdentities = useIdentityStore((s) => s.identities);
-  const composerIdentitiesRef = useRef(liveIdentities);
-  if (onComposerAccount) composerIdentitiesRef.current = liveIdentities;
-  const activeIdentities = composerIdentitiesRef.current;
   // More than one connected account: surface identities from every one,
   // grouped for the From dropdown's <optgroup>s. With a single account this
   // collapses to the active account's identities only.
   const multiAccountIdentities = useProMultiAccountIdentities();
+  const liveIdentities = useIdentityStore((s) => s.identities);
+  const composerIdentitiesRef = useRef(onComposerAccount ? liveIdentities : []);
+  if (onComposerAccount) {
+    composerIdentitiesRef.current = liveIdentities;
+  } else if (composerIdentitiesRef.current.length === 0) {
+    // Brought back while another login is active: its own identities, once they are read.
+    const own = multiAccountIdentities.groups.find((group) => group.localAccountId === composerAccountIdRef.current)?.identities;
+    if (own) composerIdentitiesRef.current = own.map((identity) => ({ ...identity, id: stripCrossAccountIdentityPrefix(identity.id).rawId }));
+  }
+  const activeIdentities = composerIdentitiesRef.current;
+  // The mailbox on screen says where a message was started only while its login is the active one.
+  const startedFromRef = useRef(onComposerAccount ? composeFromAccountEmail : undefined);
+  if (onComposerAccount) startedFromRef.current = composeFromAccountEmail;
+  const startedFromEmail = startedFromRef.current;
   const identities = multiAccountIdentities.enabled
     ? multiAccountIdentities.allIdentities
     : activeIdentities;
@@ -745,7 +792,7 @@ export function EmailComposer({
     ? identities.find((i) => i.id === initialData.selectedIdentityId) || primaryIdentity
     : primaryIdentity;
   // The organisation signature applies here as below (hooks/use-org-signature.ts).
-  const initialOrgSignature = useOrgSignatureIdentity(
+  const { identity: initialOrgSignature } = useOrgSignature(
     hasSignature(initialCurrentIdentityForSig)
       ? initialCurrentIdentityForSig
       : primaryIdentity,
@@ -860,7 +907,7 @@ export function EmailComposer({
       const from = replyTo?.from?.[0];
       const { externalContentPolicy, isSenderTrusted } = useSettingsStore.getState();
       return !remoteContentHeldBack() && !remoteContentHeldBack(replyTo?.accountId)
-        && (externalContentPolicy === 'allow' || (!!from?.email && isSenderTrusted(from.email)));
+        && (externalContentPolicy === 'allow' || (!!from?.email && !replyTo?.senderCheckFailed && isSenderTrusted(from.email)));
     };
     return buildInitialBody({
       mode,
@@ -983,7 +1030,8 @@ export function EmailComposer({
   // SMTP submission options, offered only when the server advertises the
   // extension (RFC 8621 §1.3 submissionExtensions).
   const [requestDsn, setRequestDsn] = useState(initialData?.requestDsn ?? requestDsnDefault);
-  const [requireTls, setRequireTls] = useState(initialData?.requireTls ?? false);
+  // Unset until the user switches it for this message: the setting decides.
+  const [requireTlsChoice, setRequireTls] = useState(initialData?.requireTls);
   // "File in folder": only a folder the host still offers counts.
   const [fileInPick, setFileInMailboxId] = useState<string | null>(initialData?.fileInMailboxId ?? null);
   const fileInFolder = fileInPick ? fileTargets?.find((m) => m.id === fileInPick) : undefined;
@@ -1012,11 +1060,15 @@ export function EmailComposer({
     return { login, owner: loginClient?.getAccountId?.() };
   };
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(() => {
-    if (initialData?.attachments?.length) return attachmentsFromDraft(initialData.attachments);
-    if (mode === 'forward' && replyTo?.attachments?.length) {
+    // An empty list is one the user emptied: a remount doesn't bring the original's files back.
+    if (initialData?.attachments) return attachmentsFromDraft(initialData.attachments);
+    if ((mode === 'forward' || replyTo?.attachOriginals) && replyTo?.attachments?.length) {
       const { login, owner } = quotedPartsSource();
+      const embeddedCids = collectInlineImageCids(body);
+      // A reply's quote leaves its pictures out in plain text; they are no files to send back.
+      if (mode !== 'forward') collectReferencedCids(replyTo.htmlBody).forEach((cid) => embeddedCids.add(cid));
       return attachmentsFromForward(replyTo.attachments, {
-        embeddedCids: collectInlineImageCids(body),
+        embeddedCids,
         login,
         owner,
         phishingMarked: !!replyTo.phishingMarked,
@@ -1028,7 +1080,7 @@ export function EmailComposer({
   // expires (see refreshStaleInlineUploads).
   const inlineImagesRef = useRef<InlineImage[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [validationErrors, setValidationErrors] = useState<{ to?: boolean; body?: boolean }>({});
+  const [validationErrors, setValidationErrors] = useState<{ to?: boolean }>({});
   const [shakeField, setShakeField] = useState<string | null>(null);
   const attachmentsRef = useRef<ComposerAttachment[]>(attachments);
   const [selectedIdentityId, setSelectedIdentityId] = useState<string | null>(initialData?.selectedIdentityId ?? null);
@@ -1101,7 +1153,7 @@ export function EmailComposer({
   const sendArrowButtonRef = useRef<HTMLElement | null>(null);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
     if (initialData?.tags !== undefined) return initialData.tags;
-    if (replyTo) {
+    if (replyTo && mode !== 'compose') {
       if (replyTo.tags) return replyTo.tags;
       if (replyTo.keywords) return getEmailTagIds(replyTo.keywords);
     }
@@ -1136,8 +1188,12 @@ export function EmailComposer({
   };
 
   const { client: activeClient } = useAuthStore();
-  const composerOwnClientRef = useRef(activeClient);
-  if (onComposerAccount && activeClient) composerOwnClientRef.current = activeClient;
+  const composerOwnClientRef = useRef(onComposerAccount ? activeClient : null);
+  if (onComposerAccount) {
+    if (activeClient) composerOwnClientRef.current = activeClient;
+  } else if (!composerOwnClientRef.current && composerAccountIdRef.current) {
+    composerOwnClientRef.current = useAuthStore.getState().getClientForAccount(composerAccountIdRef.current) ?? null;
+  }
   const client = composerOwnClientRef.current;
   // The identity the chosen From stands for (resolveComposerFrom). One of
   // another login that left the list (that login was signed out) stays the
@@ -1166,6 +1222,10 @@ export function EmailComposer({
   // to one that doesn't (#1883).
   const dsnOffered = !!composerClient?.supportsSubmissionExtension?.('DSN');
   const sendDsn = requestDsn && dsnOffered;
+  // The same for "Require secure delivery by default" (#2265). What the user
+  // picked for this message stays, whatever account it leaves from.
+  const tlsOffered = !!composerClient?.supportsSubmissionExtension?.('REQUIRETLS');
+  const requireTls = requireTlsChoice ?? (!!requireTlsDefault && tlsOffered);
   // The From address belongs to a login that is not connected.
   const fromLoginGone = !!identityLogin && !composerClient;
   // The signed-in account the message goes out from, whose domain and group
@@ -1224,12 +1284,12 @@ export function EmailComposer({
   const tagScope = useMemo(
     () =>
       replyTo?.sourceAccountId
-        ? tagScopeOf({
+        ? tagScopeOf(emailStore.getState, {
             sourceAccountId: replyTo.sourceAccountId,
             sourceClientAccountId: replyTo.sourceClientAccountId,
           })
         : null,
-    [replyTo?.sourceAccountId, replyTo?.sourceClientAccountId],
+    [emailStore, replyTo?.sourceAccountId, replyTo?.sourceClientAccountId],
   );
 
   // The login a save or send for an identity of `localAccountId` goes
@@ -1253,6 +1313,11 @@ export function EmailComposer({
   };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
+  const onLoginRef = useRef(onLogin);
+  onLoginRef.current = onLogin;
+  useEffect(() => {
+    onLoginRef.current?.(composerAccountId ?? null);
+  }, [composerAccountId]);
 
   // Forwarded parts and quoted inline images still on the account that holds
   // the original are copied to the sending one before Email/set
@@ -1492,7 +1557,7 @@ export function EmailComposer({
       mode,
       composeIdentities: identities.filter(offeredForNewMail),
       sourceIdentities: sourceAccountIdentities,
-      composeFromAccountEmail,
+      composeFromAccountEmail: startedFromEmail,
       composerLoginEmail: loginEmailOf(activeAccountId),
       sourceLoginEmail: sourceAccountId && sourceAccountId !== activeAccountId ? loginEmailOf(sourceAccountId) : undefined,
       fromOtherAccount: Boolean(sourceAccountId) && sourceAccountId !== activeAccountId,
@@ -1524,7 +1589,7 @@ export function EmailComposer({
     autoSelectReplyIdentity,
     replyIdentityMatch,
     customFromEnabled,
-    composeFromAccountEmail,
+    startedFromEmail,
     sharedMailboxEmail,
     fromOverrideEnabled,
     identities,
@@ -1641,7 +1706,7 @@ export function EmailComposer({
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
 
-        const newChips = await enrichChipsWithColorsAndIcons(recipients);
+        const newChips = await emailHooks.onRecipientChipsChange.transform(recipients);
         const fullyEnriched = newChips.map((chip) => ({
           ...chip,
           extra: { ...chip.extra, enriched: true },
@@ -1960,6 +2025,7 @@ export function EmailComposer({
     draftId: draftIdRef.current,
     draftAccountId: draftAccountIdRef.current,
     draftLocalAccountId: draftLocalAccountIdRef.current,
+    composerLogin: composerAccountIdRef.current ?? undefined,
     mode,
     replyTo,
     priority: priorityRef.current,
@@ -1972,7 +2038,7 @@ export function EmailComposer({
     ...(uneditedRef.current ? { unedited: true } : {}),
     requestReadReceipt,
     requestDsn,
-    requireTls,
+    requireTls: requireTlsChoice,
     ...(fileInMailboxId ? { fileInMailboxId } : {}),
     // A re-opened reply draft has no original to work the thread out from:
     // its In-Reply-To and References travel with it.
@@ -1986,7 +2052,7 @@ export function EmailComposer({
   }, [onSubjectChange, subject]);
 
   const draftSession = useDraftSession(draftVersion, {
-    effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   });
   const { ownWindowRef } = draftSession;
@@ -2239,17 +2305,7 @@ export function EmailComposer({
       return null;
     }
     try {
-      const readAsDataUrl = new Promise<string | null>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve((e.target?.result as string) ?? null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
-      });
-      const [{ blobId }, dataUrl] = await Promise.all([
-        uploadClient.uploadBlob(file),
-        readAsDataUrl,
-      ]);
-      if (!dataUrl) throw new Error('Failed to read image as data URL');
+      const [{ blobId }, dataUrl] = await Promise.all([uploadClient.uploadBlob(file), blobToDataUri(file)]);
       const cid = `${generateUUID()}@webmail`;
       inlineImagesRef.current.push({
         cid,
@@ -2372,7 +2428,9 @@ export function EmailComposer({
     notifyTemplateApplied(template);
   }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, markSenderEdited, identities]);
 
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleTemplateKey = (e: KeyboardEvent) => {
       // composedPath-based check so editing inside the QuotedHtml shadow
       // island doesn't trigger the picker (#654).
@@ -2386,7 +2444,7 @@ export function EmailComposer({
     };
     window.addEventListener('keydown', handleTemplateKey);
     return () => window.removeEventListener('keydown', handleTemplateKey);
-  }, [templatesEnabled, openTemplatePicker]);
+  }, [ownsKeyboard, templatesEnabled, openTemplatePicker]);
 
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
@@ -2550,8 +2608,10 @@ export function EmailComposer({
         if (controller?.signal.aborted) continue;
         debug.error(`Failed to upload ${file.name}:`, error);
         // The error toast reads itself out (components/ui/toast.tsx).
-        // Too many uploads says so, with when to try again.
-        const reason = uploadRateLimitText(error);
+        // Too many uploads says so, with when to try again; so does a disk
+        // too full for the copy kept for plugins.
+        const reason = uploadRateLimitText(error)
+          ?? ((error as { name?: unknown } | null)?.name === 'QuotaExceededError' ? tDeviceStorage('storage_full_title') : null);
         if (reason) toast.error(t('upload_failed', { filename: file.name }), reason);
         else toast.error(t('upload_failed', { filename: file.name }));
 
@@ -2564,7 +2624,7 @@ export function EmailComposer({
         );
       }
     }
-  }, [client, t, tNotifications, uploadRateLimitText]);
+  }, [client, t, tNotifications, tDeviceStorage, uploadRateLimitText]);
 
   useEffect(() => {
     if (!client || !initialFiles || initialFiles.length === 0 || attachedInitialFiles.has(initialFiles)) return;
@@ -2758,6 +2818,7 @@ export function EmailComposer({
         editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, cancelable: true }));
       },
     },
+    () => composerRootEl,
   ), [addFiles, composerRootEl]);
   // The id plugins know this composer by (registered below, with the handle).
   const [pluginComposerId, setPluginComposerId] = useState<string | null>(null);
@@ -3104,9 +3165,7 @@ export function EmailComposer({
 
   const getSendTooltip = (): string | undefined => {
     if (isWaitingForUploads) return t('validation.attachments_uploading');
-    if (canSend) return undefined;
-    if (toAddresses.length === 0) return t('validation.recipient_required');
-    return undefined;
+    return canSend ? undefined : t('validation.recipient_required');
   };
 
   /**
@@ -3143,6 +3202,8 @@ export function EmailComposer({
   // a synchronous re-entry guard - state updates are async and wouldn't block a
   // second click in the same tick - and isSending drives button disabling.
   const [isSending, setIsSending] = useState(false);
+  useActivity("sending", isSending);
+  useActivity("saving", saveStatus === "saving");
   // A pre-send check is waiting for the user (send-pipeline).
   const preSendCheckingRef = useRef(false);
 
@@ -3180,8 +3241,9 @@ export function EmailComposer({
 
   // Toasts and the install/push cards sit in the bottom corner, right over
   // the composer's Send button. Toasts lift clear while a composer is open
-  // (see toast.tsx), the cards hide.
-  useComposingSurface();
+  // (see toast.tsx), the cards hide. A composer behind another Pro tab is not on
+  // screen, and doesn't hold Alt+1 to 9 back either (#2021).
+  useComposingSurface(useIsTabInFront());
 
   // "Back to editing" from the placeholder warning selects the first
   // placeholder, so the user can type over it.
@@ -3248,8 +3310,6 @@ export function EmailComposer({
 
     const checkMissingAttachment = attachmentReminderEnabled
       && !attachmentsRef.current.some(att => att.blobId && !att.uploading && !att.error);
-    // Both warnings look at the words the user wrote, without the signature
-    // or quoted messages, which can contain keywords unrelated to this send.
     const bodyText = placeholderWarningEnabled || checkMissingAttachment ? authoredText() : '';
 
     // Unfilled placeholders: template fields left as {{name}}, fill-ins like
@@ -3404,7 +3464,7 @@ export function EmailComposer({
     // Before any blobId is read: forwarded parts may still sit on the account
     // that holds the original message.
     try {
-      const inlineCids = plainTextMode ? undefined : bodyInlineCids(body);
+      const inlineCids = plainTextMode ? undefined : collectInlineImageCids(body);
       const targetAccountId = attachmentsRef.current.some(att => att.sourceJmapAccountId)
         || inlineImagesRef.current.some(entry => inlineCids?.has(entry.cid) && entry.sourceJmapAccountId)
         ? (await composerClient?.resolveSendAccountId?.(sender.fromEmail)) ?? composerClient?.getAccountId?.()
@@ -3705,7 +3765,7 @@ export function EmailComposer({
     const bccAddresses = expandRecipients([...withInput(bcc, bccInput), ...(currentIdentity?.bcc ?? [])]);
 
     if (!canSend) {
-      const errors: { to?: boolean; body?: boolean } = {};
+      const errors: { to?: boolean } = {};
       if (toAddresses.length === 0) errors.to = true;
       setValidationErrors(errors);
 
@@ -3839,9 +3899,9 @@ export function EmailComposer({
   // gives it the draft under the same id, and closes the composer here.
   const [isPoppingOut, setIsPoppingOut] = useState(false);
   const poppingOutRef = useRef(false);
-  const handlePopOut = async () => {
-    if (!popOut || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
-    const target = popOut();
+  const handlePopOut = async (open = popOut) => {
+    if (!open || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
+    const target = open(composerAccountId ?? null);
     if (!target) {
       toast.error(tWindows('popup_blocked'));
       return;
@@ -3885,6 +3945,12 @@ export function EmailComposer({
     }
   };
 
+  useEffect(() => {
+    if (!popOutRef) return;
+    popOutRef.current = popOut ? () => void handlePopOut() : null;
+    return () => { popOutRef.current = null; };
+  });
+
   // Close at the top end (R4). On a phone it moves to the start, as the phone's
   // mail apps have it, with Send at the end. Beside the window's own close it
   // goes to the start too.
@@ -3900,8 +3966,21 @@ export function EmailComposer({
     </IconButton>
   );
 
-  const popOutButton = (className: string, iconClassName: string) => popOut && (
-    <button
+  const popOutButton = (className: string, iconClassName: string) => (<>
+    {openInTab && (
+      <button
+        type="button"
+        onClick={(event) => { event.stopPropagation(); void handlePopOut(openInTab); }}
+        disabled={isPoppingOut || isSending}
+        className={className}
+        aria-label={tTabs('open_in_tab')}
+        title={tTabs('open_in_tab')}
+        data-testid="composer-open-in-tab"
+      >
+        <AppWindow className={iconClassName} />
+      </button>
+    )}
+    {popOut && (<button
       type="button"
       onClick={(event) => { event.stopPropagation(); void handlePopOut(); }}
       disabled={isPoppingOut || isSending}
@@ -3912,10 +3991,10 @@ export function EmailComposer({
     >
       {/* Into the main window: an arrow going in, not the inward arrows of leaving full screen. */}
       {popOutToMainLabel ? <WindowMinimize className={iconClassName} /> : <ExternalLink className={iconClassName} />}
-    </button>
-  );
+    </button>)}
+  </>);
 
-  // What ends the header row: the window buttons, Close last. With the right
+  // The window buttons, before Discard and Send in the header row. With the right
   // panel open they end its head instead, at the far end of the composer.
   const windowTools = (
     <>
@@ -4083,7 +4162,7 @@ export function EmailComposer({
   const browserOnline = useBrowserOnline();
   const [offlineSendNotice, setOfflineSendNotice] = useState<'saved' | 'unsaved' | null>(null);
   const sendOrSayOffline = () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false && !offlineActive(composingAccountId ?? null)) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && !keptCopyUsable(composingAccountId ?? null)) {
       const saved = !!draftIdRef.current && changeVersionRef.current === savedVersionRef.current && !saveFailedRef.current;
       setOfflineSendNotice(saved ? 'saved' : 'unsaved');
       announceStatus(tComposeWindows(saved ? 'offline_send_saved' : 'offline_send_unsaved'));
@@ -4103,7 +4182,7 @@ export function EmailComposer({
     void saveDraftRef.current({ auto: true });
   }, [browserOnline, isSendingRef, saveCloseAttemptRef, saveDraftRef, saveFailedRef]);
   // Only asked while offline: it reads the organisation's policy and the store's support.
-  const offlineHint = browserOnline ? '' : tComposeWindows(offlineActive(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
+  const offlineHint = browserOnline ? '' : tComposeWindows(keptCopyUsable(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
 
   // "Edit sender…": From becomes a name and an address to type, starting
   // from the identity's.
@@ -4228,7 +4307,7 @@ export function EmailComposer({
   // The desktop app's Message menu while this composer is open: the same handlers as
   // its buttons and keys (lib/desktop/commands.ts). Nothing in a browser.
   useDesktopCommands({
-    'compose.send': () => { if (!isSavingAndClosing) void handleSend(); },
+    'compose.send': () => { if (!isSavingAndClosing) sendOrSayOffline(); },
     'compose.saveDraft': () => { void saveDraft({ announce: true }); },
     'compose.attach': () => fileInputRef.current?.click(),
   }, {
@@ -4407,8 +4486,8 @@ export function EmailComposer({
                   plain={{ checked: plainTextMode, toggle: togglePlainTextMode }}
                   receipt={{ checked: requestReadReceipt, toggle: () => setRequestReadReceipt(v => !v) }}
                   dsn={dsnOffered ? { checked: requestDsn, toggle: () => setRequestDsn(v => !v) } : undefined}
-                  tls={composerClient?.supportsSubmissionExtension?.('REQUIRETLS') && (showAdvancedSettings || requireTls)
-                    ? { checked: requireTls, toggle: () => setRequireTls(v => !v) } : undefined}
+                  tls={tlsOffered && (showAdvancedSettings || requireTlsDefault || requireTls)
+                    ? { checked: requireTls, toggle: () => setRequireTls(!requireTls) } : undefined}
                 />
                 {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
                     one, say where to get it rather than offer nothing. */}
@@ -4617,8 +4696,8 @@ export function EmailComposer({
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
         {rightPanelToggle}
         {offlineLabel}
-        {discardControl}
         {!rightPanelOpen && windowTools}
+        {discardControl}
         {sendControl}
         {!rightPanelOpen && !closeBesideControls && composerCloseButton}
         </div>
@@ -5047,18 +5126,10 @@ export function EmailComposer({
             id={`${fieldIdBase}-body`}
             ref={bodyRef}
             value={body}
-            onChange={(e) => {
-              setBody(e.target.value);
-              if (validationErrors.body) setValidationErrors(prev => ({ ...prev, body: false }));
-            }}
+            onChange={(e) => setBody(e.target.value)}
             placeholder={t('body_placeholder')}
-            className={cn(
-              "w-full min-h-[300px] px-4 py-3 text-sm text-foreground bg-transparent resize-y focus:outline-none font-mono",
-              validationErrors.body && "ring-2 ring-red-500 dark:ring-red-400 rounded"
-            )}
+            className="w-full min-h-[300px] px-4 py-3 text-sm text-foreground bg-transparent resize-y focus:outline-none font-mono"
             style={{ height: 'calc(100vh - 350px)' }}
-            aria-invalid={validationErrors.body || undefined}
-            aria-describedby={validationErrors.body ? `${fieldIdBase}-body-error` : undefined}
             onContextMenu={onBodyContextMenu}
             onMouseDown={selectionMenu.onMouseDown}
             spellCheck={proofreading.browserSpellcheck}
@@ -5079,14 +5150,10 @@ export function EmailComposer({
                 if (!signatureSwapRef.current && !pluginWriteRunning() && sendAttemptRef.current) {
                   sendAttemptRef.current.userEdits += 1;
                 }
-                if (validationErrors.body) setValidationErrors(prev => ({ ...prev, body: false }));
               }}
               onImageUpload={handleImageUpload}
               placeholder={t('body_placeholder')}
-              hasError={validationErrors.body}
               ariaLabel={t('body_label')}
-              ariaInvalid={validationErrors.body}
-              ariaDescribedBy={`${fieldIdBase}-body-error`}
               defaultTextStyle={composeStyle}
               toolbarPlacement={mvWindow ? (mvShowFormatting ? 'bottom' : 'hidden') : showFormatting ? 'top' : 'hidden'}
               selectionToolbar={!mvWindow}
@@ -5102,12 +5169,6 @@ export function EmailComposer({
               extraActions={formatToolbarActions}
             />
           </div>
-        )}
-        {validationErrors.body && (
-          <p id={`${fieldIdBase}-body-error`} className="flex items-center gap-1 px-4 py-1 text-xs text-red-600 dark:text-red-400">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden />
-            {t('validation.body_required')}
-          </p>
         )}
 
         {/* Hide the visual signature preview when the signature has already been
@@ -5148,6 +5209,7 @@ export function EmailComposer({
           onClose={() => { setShowTemplatePicker(false); setTemplateAnchor(null); }}
           onSelect={handleTemplateSelect}
           accountId={composingAccountId}
+          senderName={sender.fromName}
           anchorRect={templateAnchor}
           anchorRef={templateButtonRef}
         />

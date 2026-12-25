@@ -16,6 +16,7 @@
 
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { slotSpec } from '@/lib/plugin-slot-catalog';
+import { afterPaintAndIdle } from './start-gate';
 
 /** Frames starting at once. */
 export const FRAMES_AT_ONCE = 3;
@@ -39,23 +40,13 @@ const waiting: Job[] = [];
 let running = 0;
 let scheduled = false;
 
-function afterPaintAndIdle(fn: () => void): void {
-  const idle = () => {
-    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(fn, { timeout: IDLE_TIMEOUT_MS });
-    else setTimeout(fn, 0);
-  };
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(idle, 0));
-  else setTimeout(idle, 0);
-}
-
 function schedule(): void {
   if (scheduled) return;
   scheduled = true;
   afterPaintAndIdle(() => {
     scheduled = false;
     pump();
-  });
+  }, IDLE_TIMEOUT_MS);
 }
 
 function byPlace(a: Job, b: Job): number {
@@ -152,14 +143,7 @@ export const REUSE_IDLE_TIMEOUT_MS = 150;
  */
 export function afterPaint(fn: () => void): () => void {
   let cancelled = false;
-  const run = () => { if (!cancelled) fn(); };
-  const idle = () => {
-    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(run, { timeout: REUSE_IDLE_TIMEOUT_MS });
-    else setTimeout(run, 0);
-  };
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(idle, 0));
-  else setTimeout(idle, 0);
+  afterPaintAndIdle(() => { if (!cancelled) fn(); }, REUSE_IDLE_TIMEOUT_MS);
   return () => { cancelled = true; };
 }
 
@@ -183,9 +167,4 @@ const AROUND_CONTENT = new Set(['reader', 'composer', 'calendar', 'contacts', 'f
 /** Whether a slot's frame starts after the page around it has painted (else at once: a sidebar section, a top banner, a list header). */
 export function waitsForPaint(slot: string): boolean {
   return AROUND_CONTENT.has(slotSpec(slot)?.area ?? '');
-}
-
-/** For tests: how many starts wait. */
-export function waitingFrameStarts(): number {
-  return waiting.length;
 }

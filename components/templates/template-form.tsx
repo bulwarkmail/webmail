@@ -15,7 +15,8 @@ import { isValidEmail } from '@/lib/validation';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { plainTextToComposerBody } from '@/lib/email-composer-utils';
+import { splitRecipients } from '@/lib/email-composer-utils';
+import { isHtmlSource, plainTextToComposerBody } from '@/lib/text-to-paragraph-html';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import type { Editor } from '@tiptap/react';
 
@@ -117,12 +118,9 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
       return;
     }
 
-    const parseRecipients = (val: string) =>
-      val.split(',').map((s) => s.trim()).filter(Boolean);
-
-    const to = parseRecipients(toRecipients);
-    const cc = parseRecipients(ccRecipients);
-    const bcc = parseRecipients(bccRecipients);
+    const to = splitRecipients(toRecipients);
+    const cc = splitRecipients(ccRecipients);
+    const bcc = splitRecipients(bccRecipients);
 
     let sender: TemplateSender | undefined;
     if (shared && senderMode !== 'member') {
@@ -164,15 +162,26 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
   };
 
   // Switching the body between plain text and HTML converts what is there,
-  // so neither editor ever shows the other format's source (#1506).
+  // so neither editor ever shows the other format's source (#1506). HTML
+  // written or pasted as source is taken as it is (#2318).
   const toggleHTML = () => {
     if (isHTML) {
       editorRef.current = null;
       setBody((prev) => htmlToPlainText(prev, { paragraphSpacing: true }));
     } else {
-      setBody((prev) => plainTextToComposerBody(prev));
+      setBody((prev) => (isHtmlSource(prev) ? prev : plainTextToComposerBody(prev)));
     }
     setIsHTML(!isHTML);
+  };
+
+  // Source pasted into the rich editor is inserted as what it describes, too.
+  const pasteHtmlSource = (e: React.ClipboardEvent) => {
+    const editor = editorRef.current;
+    const text = e.clipboardData.getData('text/plain');
+    if (!editor || editor.isDestroyed || !isHtmlSource(text)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    editor.chain().focus().insertContent(text).run();
   };
 
   const placeholderButton = (field: 'subject' | 'body') => (
@@ -249,7 +258,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
           {placeholderButton('body')}
         </div>
         {isHTML ? (
-          <div className="mt-1 rounded-md border border-border overflow-hidden" data-testid="template-body-editor">
+          <div className="mt-1 rounded-md border border-border overflow-hidden" data-testid="template-body-editor" onPasteCapture={pasteHtmlSource}>
             <RichTextEditor
               content={body}
               onChange={setBody}

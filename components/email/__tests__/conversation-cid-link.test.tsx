@@ -43,6 +43,22 @@ beforeEach(() => {
   useAuthStore.setState({ client } as never);
 });
 
+/**
+ * The frame the body is in once the part is fetched: the document with its address has one of its
+ * own, in place of the first. jsdom does not load srcdoc, so the body is put in by hand and wired.
+ */
+async function bodyWithPart(container: HTMLElement, html: string) {
+  const iframe = await waitFor(() => {
+    const frame = container.querySelector<HTMLIFrameElement>('iframe:not([inert])')!;
+    expect(frame.getAttribute('srcdoc')).toContain('blob:test/part');
+    return frame;
+  });
+  const doc = iframe.contentDocument!;
+  doc.body.innerHTML = html;
+  fireEvent.load(iframe);
+  return doc;
+}
+
 describe('a link to a cid: part in a conversation message', () => {
   it('goes through the attachment gate instead of the browser', async () => {
     const email = {
@@ -54,13 +70,7 @@ describe('a link to a cid: part in a conversation message', () => {
       bodyValues: { '1': { value: '<p>hi</p><a id="part" href="cid:page@x">open</a>' } },
     };
     const { container } = render(<ConversationEmailBody email={email as never} allowExternal={false} onAllowExternal={() => {}} />);
-    const iframe = container.querySelector('iframe')!;
-    // jsdom does not load srcdoc: put the body in by hand, as it reads once
-    // the part is fetched, and wire it before jsdom's own load event does.
-    const doc = iframe.contentDocument!;
-    doc.body.innerHTML = '<p>hi</p><a id="part" data-bulwark-href="blob:test/part">open</a>';
-    fireEvent.load(iframe);
-    await waitFor(() => expect(iframe.getAttribute('srcdoc')).toContain('blob:test/part'));
+    const doc = await bodyWithPart(container, '<p>hi</p><a id="part" data-bulwark-href="blob:test/part">open</a>');
 
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     doc.getElementById('part')!.dispatchEvent(click);
@@ -75,7 +85,7 @@ describe('a link to a cid: part in a conversation message', () => {
 // part past the gate and past "No downloads" (review O1). The address now
 // never reaches the link; only the gate's listener resolves it.
 describe('the address of a link to a message part', () => {
-  function wiredPartLink() {
+  async function wiredPartLink() {
     const email = {
       id: 'e2', threadId: 't1', mailboxIds: { a: true }, keywords: { $seen: true },
       from: [{ name: 'Sender', email: 'sender@t.example' }], to: [{ email: 'me@example.org' }],
@@ -85,22 +95,17 @@ describe('the address of a link to a message part', () => {
       bodyValues: { '1': { value: '<a id="part" href="cid:page@x">open</a>' } },
     };
     const { container } = render(<ConversationEmailBody email={email as never} allowExternal={false} onAllowExternal={() => {}} />);
-    const iframe = container.querySelector('iframe')!;
-    const doc = iframe.contentDocument!;
-    doc.body.innerHTML = '<a id="part" data-bulwark-href="blob:test/part">open</a><a id="app" data-bulwark-href="/api/session">app</a>';
-    fireEvent.load(iframe);
-    return { iframe, doc };
+    const doc = await bodyWithPart(container, '<a id="part" data-bulwark-href="blob:test/part">open</a><a id="app" data-bulwark-href="/api/session">app</a>');
+    return { doc };
   }
 
   it('is never put on the link, so the browser has nothing to open by itself', async () => {
-    const { iframe, doc } = wiredPartLink();
-    await waitFor(() => expect(iframe.getAttribute('srcdoc')).toContain('blob:test/part'));
+    const { doc } = await wiredPartLink();
     for (const id of ['part', 'app']) expect(doc.getElementById(id)!.hasAttribute('href')).toBe(false);
   }, 30_000);
 
   it('goes through the gate on a middle click', async () => {
-    const { iframe, doc } = wiredPartLink();
-    await waitFor(() => expect(iframe.getAttribute('srcdoc')).toContain('blob:test/part'));
+    const { doc } = await wiredPartLink();
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 1 });
     const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
     doc.getElementById('part')!.dispatchEvent(down);
@@ -110,8 +115,7 @@ describe('the address of a link to a message part', () => {
   }, 30_000);
 
   it('goes through the gate on Enter', async () => {
-    const { iframe, doc } = wiredPartLink();
-    await waitFor(() => expect(iframe.getAttribute('srcdoc')).toContain('blob:test/part'));
+    const { doc } = await wiredPartLink();
     const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     doc.getElementById('part')!.dispatchEvent(key);
     expect(key.defaultPrevented).toBe(true);
@@ -119,7 +123,7 @@ describe('the address of a link to a message part', () => {
   }, 30_000);
 
   it('does nothing for a path inside the app on a middle click', async () => {
-    const { doc } = wiredPartLink();
+    const { doc } = await wiredPartLink();
     const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
     doc.getElementById('app')!.dispatchEvent(aux);
     expect(aux.defaultPrevented).toBe(true);

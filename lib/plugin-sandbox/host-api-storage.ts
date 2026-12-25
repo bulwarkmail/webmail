@@ -6,6 +6,7 @@ import { claimLegacyPluginStorage, pluginStoragePrefix } from './storage-scope';
 import { isSyncedStorageKey, stampSyncedStorage, stampSyncedStorageRemoved } from './synced-prefs';
 import { readObject } from './host-api-input';
 import { notifyPluginStorageChange } from './storage-events';
+import { matchingKeys } from '@/lib/browser-storage';
 
 /** The signed-in account's namespace; see storage-scope.ts. */
 function storagePrefix(pluginId: string): string {
@@ -75,12 +76,7 @@ function storageRemove(pluginId: string, key: string): void {
 function storageKeys(pluginId: string): string[] {
   if (typeof window === 'undefined') return [];
   const prefix = storagePrefix(pluginId);
-  const out: string[] = [];
-  for (let i = 0; i < window.localStorage.length; i++) {
-    const k = window.localStorage.key(i);
-    if (k?.startsWith(prefix)) out.push(k.slice(prefix.length));
-  }
-  return out;
+  return matchingKeys((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
 }
 
 /** Storage needs no permission: each plugin only ever reaches its own keys. */

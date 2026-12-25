@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Info } from '@/components/icons';
 import { SettingItem, SettingsSection } from '@/components/settings/settings-section';
 import { isPhishingReportAddress, type PhishingReportFormat } from '@/lib/admin/organisation-policy';
@@ -13,18 +14,14 @@ import { noteClass } from '@/components/admin/config-items';
 
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/phishing-reports';
 
-const FORMATS: Array<{ value: PhishingReportFormat; label: string; description: string }> = [
-  {
-    value: 'forward',
-    label: 'Forward as an attachment',
-    description: 'The message goes out whole as an .eml attachment, with the subject "Phishing: <subject>". Security mailboxes, ticket systems and Microsoft Defender read this.',
-  },
-  {
-    value: 'arf',
-    label: 'Abuse report (ARF)',
-    description: 'A machine-readable report (RFC 5965, Feedback-Type: fraud) with the message attached. For abuse desks and tools that parse feedback reports.',
-  },
-];
+/** The report formats with the catalog keys (admin.org.phishing) of their name and description. */
+const FORMATS = [
+  { value: 'forward', label: 'format_forward', description: 'format_forward_description' },
+  { value: 'arf', label: 'format_arf', description: 'format_arf_description' },
+] as const satisfies ReadonlyArray<{ value: PhishingReportFormat; label: string; description: string }>;
+
+/** What the descriptions name as it is written in a report. */
+const FORMAT_TOKENS = { eml: '.eml', subject: 'Phishing: <subject>', rfc: 'RFC 5965, Feedback-Type: fraud' };
 
 const inputClass =
   'h-9 w-full rounded-md border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground ' +
@@ -38,6 +35,12 @@ const inputClass =
  */
 export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
   const nav = useAdminNavText();
+  const t = useTranslations('admin.org.phishing');
+  const tOrg = useTranslations('admin.org');
+  const formatName = (value: PhishingReportFormat) => {
+    const known = FORMATS.find((f) => f.value === value);
+    return known ? t(known.label) : value;
+  };
   const address = draft.orgValue('phishingReport', 'address');
   const format = draft.orgValue('phishingReport', 'format');
   const id = useId();
@@ -60,11 +63,11 @@ export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="phishing"
       title={nav.section('org-security', 'phishing')}
-      description="Adds “Report phishing” to the message menus. Bulwark sends the message to the address below, one report per message, without a copy in Sent, and moves it to Junk. Users confirm each report."
+      description={t('description')}
     >
       <SettingItem
-        label="Send reports to"
-        description="An address of your security team or ticket system. Empty turns reporting off."
+        label={t('address')}
+        description={t('address_description')}
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <input
@@ -83,25 +86,25 @@ export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
           />
           {invalid && (
             <p id={`${id}-error`} className="text-xs text-red-600 dark:text-red-400" role="alert">
-              This isn&apos;t an email address. The saved address stays until you enter a valid one.
+              {t('address_invalid')}
             </p>
           )}
           {postmaster && (
             <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="org-phishing-postmaster">
-              Don&apos;t use postmaster@: Stalwart analyses mail to it as reports.
+              {t('postmaster', { address: 'postmaster@' })}
             </p>
           )}
           <InheritNote
             draft={draft}
             own={address.own}
-            everyone={address.everyone || 'off'}
+            everyone={address.everyone || tOrg('value_off')}
             onReset={() => draft.clearOrgValue('phishingReport', 'address')}
           />
         </div>
       </SettingItem>
 
-      <SettingItem label="Report format" description="What the report looks like when it arrives.">
-        <div className="flex w-full flex-col gap-2 sm:w-80" role="radiogroup" aria-label="Report format">
+      <SettingItem label={t('format')} description={t('format_description')}>
+        <div className="flex w-full flex-col gap-2 sm:w-80" role="radiogroup" aria-label={t('format')}>
           {FORMATS.map((option) => (
             <label
               key={option.value}
@@ -120,15 +123,15 @@ export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
                 data-testid={`org-phishing-format-${option.value}`}
               />
               <span className="min-w-0">
-                <span className="block font-medium text-foreground">{option.label}</span>
-                <span className="block text-xs text-muted-foreground">{option.description}</span>
+                <span className="block font-medium text-foreground">{t(option.label)}</span>
+                <span className="block text-xs text-muted-foreground">{t(option.description, FORMAT_TOKENS)}</span>
               </span>
             </label>
           ))}
           <InheritNote
             draft={draft}
             own={format.own}
-            everyone={FORMATS.find((f) => f.value === format.everyone)?.label ?? format.everyone}
+            everyone={formatName(format.everyone)}
             onReset={() => draft.clearOrgValue('phishingReport', 'format')}
           />
         </div>
@@ -137,10 +140,9 @@ export function PhishingReportSection({ draft }: { draft: OrgPolicyDraft }) {
       <div className={`mt-3 flex items-start gap-2 ${noteClass}`}>
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <p>
-          Reports go out without the organisation signature, disclaimer, label or plugin checks. A reported message
-          shows a banner and its links are turned off.{' '}
+          {t('note')}{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
-            How reporting works
+            {t('docs_link')}
           </a>
         </p>
       </div>

@@ -83,7 +83,7 @@ describe('address book row menu', () => {
     render(<AddressBookManagementSettings />);
     const group = screen.getAllByRole('button', { name: 'rename' })[0].parentElement as HTMLElement;
     expect(group.className).toMatch(/(^| )hidden( |$)/);
-    expect(group.className).toContain('sm:flex');
+    expect(group.className).toContain('@lg:flex');
   });
 });
 

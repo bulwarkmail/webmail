@@ -392,6 +392,14 @@ export abstract class SessionConnection {
   }
 
   /** `fetch` with the session's credentials, deadlines, refusal holds and token renewal. */
+  /** On a 429: holds further requests for as long as the server asks (a transfer's own limit holds none) and throws. */
+  private throwIfRateLimited(response: Response, transfer?: boolean): void {
+    if (response.status !== 429) return;
+    const retryAfterMs = SessionConnection.parseRetryAfter(response);
+    if (!transfer) this.setRateLimited(retryAfterMs);
+    throw new RateLimitError(retryAfterMs, response.headers.get('Retry-After'));
+  }
+
   protected async authenticatedFetch(
     url: string,
     init?: Parameters<typeof fetch>[1],
@@ -435,11 +443,7 @@ export abstract class SessionConnection {
     }
 
     // Handle 429 rate limiting - stop immediately, do not retry
-    if (response.status === 429) {
-      const retryAfterMs = SessionConnection.parseRetryAfter(response);
-      if (!opts?.transfer) this.setRateLimited(retryAfterMs);
-      throw new RateLimitError(retryAfterMs, response.headers.get('Retry-After'));
-    }
+    this.throwIfRateLimited(response, opts?.transfer);
 
     // Only the session and the API URL: an upload or a download may be refused
     // for one account or blob the login can't reach.
@@ -486,6 +490,8 @@ export abstract class SessionConnection {
           this.reconnecting = false;
         }
       }
+      // The repeated request may be the one the server had enough of.
+      this.throwIfRateLimited(response, opts?.transfer);
     }
 
     // A redirected answer may have lost the Authorization header on the way
@@ -608,16 +614,8 @@ export abstract class SessionConnection {
    * banning the address), nothing goes out until the wait is over.
    */
   protected async resendSessionRequest(url: string): Promise<Response> {
-    const response = await fetch(url, this.withCredentials({
-      method: 'GET',
-      cache: 'no-store',
-      headers: { 'Authorization': this.authHeader },
-    }));
-    if (response.status === 429) {
-      const retryAfterMs = SessionConnection.parseRetryAfter(response);
-      this.setRateLimited(retryAfterMs);
-      throw new RateLimitError(retryAfterMs, response.headers.get('Retry-After'));
-    }
+    const response = await this.timedFetch(url, { method: 'GET', cache: 'no-store' }, { 'Authorization': this.authHeader }, SessionConnection.REQUEST_TIMEOUT_MS);
+    this.throwIfRateLimited(response);
     return response;
   }
 

@@ -5,7 +5,7 @@ import { delegatedPermissions, enabled, readAccess } from '@/lib/admin/delegatio
 import { describeWindow } from '@/lib/admin/access-window';
 import { rolePermissions, roleName } from '@/lib/admin/permissions';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const failure = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
@@ -39,6 +39,8 @@ export async function GET(request: Request) {
       schedule: a.window ? describeWindow(a.window) : null,
       permissions: delegatedPermissions.filter(p => rolePermissions(policy, a.role).includes(p)),
       expires: a.expires ?? null, expired: a.expires !== undefined && a.expires <= now,
+      // For the page, which names built-in roles and schedules in the admin's language.
+      ...(!format && { roleId: a.role, window: a.window ?? null }),
     }));
     const report = { generated: now, total: assignments.length, rows };
     const body = format === 'csv'
@@ -53,6 +55,6 @@ export async function GET(request: Request) {
       ...(format && { 'Content-Disposition': 'attachment; filename="delegated-access.' + format + '"' }),
     } });
   } catch (error) {
-    return storeUnavailableResponse(error) ?? failure('Could not generate the delegated access report', 500);
+    return storedDataUnavailableResponse(error) ?? failure('Could not generate the delegated access report', 500);
   }
 }

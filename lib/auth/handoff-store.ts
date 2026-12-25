@@ -1,10 +1,12 @@
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
+import { processState } from '@/lib/process-state';
 import type { RedeemBundle } from '@/lib/auth/pair-bundle';
-import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
+import { setBounded } from '@/lib/bounded-map';
+import { sameText } from '@/lib/security/same-text';
 
 // One-time codes for the browser sign-in hand-off to the mobile app
 // (lib/auth/mobile-handoff.ts, bulwarkmail.org/docs/development/mobile-handoff). The app opens the
@@ -49,7 +51,9 @@ const CLEANUP_MS = 60 * 1000;
 const CODE_VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
 const CODE_RE = /^[0-9a-f]{64}$/;
 
-export const isHandoffCodeChallenge = isMobileCodeChallenge;
+export function boundedString(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= max;
+}
 
 export function isHandoffCodeVerifier(value: unknown): value is string {
   return typeof value === 'string' && CODE_VERIFIER_RE.test(value);
@@ -109,11 +113,7 @@ export type HandoffRedeemResult =
 
 const STORE_KEY = '__bulwarkMobileHandoffStore';
 
-function store(): Map<string, HandoffRecord> {
-  const g = globalThis as typeof globalThis & { [STORE_KEY]?: Map<string, HandoffRecord> };
-  if (!g[STORE_KEY]) g[STORE_KEY] = new Map();
-  return g[STORE_KEY];
-}
+const store = () => processState<Map<string, HandoffRecord>>(STORE_KEY, () => new Map());
 
 // Wipe sign-ins past their expiry and forget tombstones past theirs. Called on
 // every operation, and by a timer at each record's expiry: a sign-in nobody asks
@@ -162,11 +162,7 @@ function confirmed(record: HandoffRecord, now: number): HandoffRecord {
 function redeemOutcome(record: HandoffRecord, bundle: ParkedHandoff | null, verifier: string, now: number): HandoffRedeemResult {
   if (!bundle) return { ok: false, reason: record.expiresAt <= now ? 'expired' : 'invalid' };
   if (!record.confirmed) return { ok: false, reason: 'invalid' };
-  const expected = Buffer.from(record.challenge, 'ascii');
-  const actual = Buffer.from(s256(verifier), 'ascii');
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-    return { ok: false, reason: 'verifier_mismatch' };
-  }
+  if (!sameText(record.challenge, s256(verifier))) return { ok: false, reason: 'verifier_mismatch' };
   if ((bundle.flow === 'oauth' || bundle.flow === 'desktop-tokens') && typeof bundle.expires_in === 'number') {
     const elapsed = Math.floor((now - record.issuedAt) / 1000);
     return { ok: true, bundle: { ...bundle, expires_in: Math.max(0, bundle.expires_in - elapsed) }, state: record.state };
@@ -217,14 +213,7 @@ export async function stashHandoff(
     return code;
   }
   sweep(now);
-  const codes = store();
-  // Map keeps insertion order, so the first key is the oldest.
-  while (codes.size >= MAX_RECORDS) {
-    const oldest = codes.keys().next().value;
-    if (oldest === undefined) break;
-    codes.delete(oldest);
-  }
-  codes.set(code, record);
+  setBounded(store(), code, record, MAX_RECORDS);
   wipeWhenDue(record.expiresAt, now);
   return code;
 }

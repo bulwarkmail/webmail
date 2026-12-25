@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
+import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-details';
 import { configManager } from '@/lib/admin/config-manager';
 import { listedPlugins } from '@/lib/admin/listed-plugins';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { ordinarySettings } from '@/lib/plugin-secrets/sealed';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { internalServerError } from '@/lib/api/responses';
 import { getPluginRegistry } from '@/lib/admin/plugin-registry';
 import { listDevPlugins } from '@/lib/admin/plugin-dev';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { noStore } from '@/lib/api/no-store';
+import { stableJson } from '@/lib/stable-json';
 
 /** How many ids a browser may ask about at once. */
 const MAX_KNOWN = 100;
@@ -38,13 +40,13 @@ const MAX_KNOWN = 100;
  * a minute, and every 15 minutes), only while a plugin listens for config
  * changes or the plugin list may be stale (lib/plugin-sandbox/config-events.ts).
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   if (!(await canSeeInstanceDetails(request))) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
   try {
     await configManager.ensureLoaded();
-    const [listed, registry, dev] = await Promise.all([listedPlugins(), getPluginRegistry(), listDevPlugins()]);
+    const [listed, registry, dev] = await Promise.all([listedPlugins(() => signedInIdentity(request)), getPluginRegistry(), listDevPlugins()]);
     const installed = new Set([...registry.plugins.map((p) => p.id), ...dev.map((e) => e.plugin.id)]);
     const known = (request.nextUrl.searchParams.get('known') ?? '').split(',').filter((id) => EXTENSION_ID_RE.test(id)).slice(0, MAX_KNOWN);
     const gone = [...new Set(known)].filter((id) => !installed.has(id));
@@ -57,17 +59,8 @@ export async function GET(request: NextRequest) {
     }));
     return NextResponse.json({ plugins: Object.fromEntries(entries), gone, stopped }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin revisions error', error);
   }
-}
-
-/** JSON with sorted keys, so the same settings always hash the same. */
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${stableJson((value as Record<string, unknown>)[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
+});

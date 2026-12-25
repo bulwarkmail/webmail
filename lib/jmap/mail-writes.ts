@@ -8,8 +8,9 @@ import { IncompleteDeleteError } from "./delete-error";
 import { ArchiveEmailsError } from "./archive-error";
 import type { Mailbox } from "./types";
 import { batched } from "./core/request-limits";
-import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
+import { KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
+import { starPatch } from "@/lib/flag-colors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { type JmapResponse } from "./core/protocol";
@@ -58,9 +59,7 @@ export class MessageWriteSteps {
     const response = await mail.sendEmailSet(this.c.transport, {
       accountId: accountId || this.c.accountId,
       update: {
-        [emailId]: {
-          [keywordPointer(KEYWORD_FLAGGED)]: starred ? true : null,
-        },
+        [emailId]: starPatch(starred),
       },
     });
     mail.assertEmailSetSucceeded(response, starred ? "star the email" : "unstar the email");
@@ -283,7 +282,7 @@ export class MessageWriteSteps {
       existingMailboxes.find(m =>
         m.accountId === targetAccountId &&
         m.name === name &&
-        (m.parentId === parentId || m.parentId === (parentId.startsWith('#') ? undefined : parentId)),
+        m.parentId === parentId,
       );
 
     for (const dest of destFor.values()) {
@@ -423,12 +422,13 @@ export class MessageWriteSteps {
       assertSetSucceeded(response, 'Failed to remove from folder');
     }
   }
-  async restoreEmails(emails: Array<{ id: string; mailboxIds: Record<string, boolean>; seen?: boolean }>, accountId?: string): Promise<void> {
+  async restoreEmails(emails: Array<{ id: string; mailboxIds: Record<string, boolean>; seen?: boolean; spam?: Record<string, boolean> }>, accountId?: string): Promise<void> {
     if (emails.length === 0) return;
     for (const batch of batched(emails, this.c.api.getMaxObjectsInSet())) {
       const update = Object.fromEntries(batch.map(email => [email.id, {
         mailboxIds: email.mailboxIds,
         ...(email.seen === undefined ? {} : { [keywordPointer(KEYWORD_SEEN)]: email.seen ? true : null }),
+        ...Object.fromEntries(Object.entries(email.spam ?? {}).map(([keyword, on]) => [keywordPointer(keyword), on ? true : null])),
       }]));
       const response = await mail.sendEmailSet(this.c.transport, { accountId: accountId || this.c.accountId, update });
       assertSetSucceeded(response, 'Failed to restore emails');

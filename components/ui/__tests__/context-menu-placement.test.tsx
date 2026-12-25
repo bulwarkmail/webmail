@@ -1,3 +1,4 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextMenu, ContextMenuItem, ContextMenuSubMenu, type ContextMenuPosition } from '../context-menu';
@@ -17,7 +18,6 @@ const MENU = { width: 220, height: 300 };
 beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(window, 'innerHeight', { value: 720, configurable: true });
-  Object.defineProperty(window, 'outerWidth', { value: 1280, configurable: true });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return this.getAttribute('role') === 'menu' ? rect(0, 0, MENU.width, MENU.height) : rect(0, 0, 0, 0);
   });
@@ -35,8 +35,8 @@ function openAt(position: ContextMenuPosition) {
       <ContextMenuItem label="Reply" onClick={() => {}} />
     </ContextMenu>,
   );
-  const menu = screen.getByRole('menu');
-  return { left: parseFloat(menu.style.left), top: parseFloat(menu.style.top) };
+  const { left, top } = menuBox(screen.getByRole('menu'), MENU);
+  return { left, top };
 }
 
 describe('a menu from a right-click', () => {
@@ -114,6 +114,27 @@ describe('a menu from a button', () => {
     } finally {
       MENU.height = 300;
     }
+  });
+});
+
+describe('a menu whose entries come later', () => {
+  const openGrowing = (position: ContextMenuPosition) => {
+    openAt(position);
+    return screen.getByRole('menu');
+  };
+
+  it('above its button: held at the bottom, so it grows upwards, and scrolls past the room there', () => {
+    const menu = openGrowing({ x: 0, y: 0, anchor: { left: 900, top: 600, right: 932, bottom: 632, align: 'end' } });
+    expect(menu.style.bottom).toBe(`${720 - 596}px`);
+    expect(menu.style.right).toBe(`${1280 - 932}px`);
+    expect((menu.firstElementChild as HTMLElement).style.maxHeight).toBe(`${596 - 10 - 2}px`);
+  });
+
+  it('below its button: held at the top, and scrolls past the room there', () => {
+    const menu = openGrowing({ x: 0, y: 0, anchor: { left: 100, top: 40, right: 132, bottom: 72 } });
+    expect(menu.style.top).toBe('76px');
+    expect(menu.style.left).toBe('100px');
+    expect((menu.firstElementChild as HTMLElement).style.maxHeight).toBe(`${720 - 10 - 76 - 2}px`);
   });
 });
 

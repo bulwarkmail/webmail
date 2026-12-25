@@ -16,11 +16,12 @@ import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-p
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { useFrameEscape } from './use-frame-escape';
 import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { readText, writeText } from '@/lib/browser-storage';
 
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
 // its button in the rail at the right edge. Mountain View puts the buttons
-// in its own side panel's rail (mv-side-panel.tsx); the default layout
+// in its own side panel's rail (mv-side-panel.tsx), as does Pro; the default layout
 // shows PluginSidePanel. At most one panel is open; which one is
 // remembered in this browser. A plugin that set `rail: false` has no
 // button: its panel opens only on its request; a rail without buttons is
@@ -53,7 +54,7 @@ export function useSidePanelWidth() {
       min={APP_SIDE_PANEL_MIN_WIDTH}
       max={APP_SIDE_PANEL_MAX_WIDTH}
       onResizeStart={() => { atStart.current = width; }}
-      onResize={(delta) => save(atStart.current + (document.documentElement.dir === 'rtl' ? delta : -delta))}
+      onResize={(delta) => save(atStart.current - delta)}
       onResizeEnd={() => { atStart.current = width; }}
       onDoubleClick={() => save(SIDE_PANEL_DEFAULT_WIDTH)}
     />
@@ -68,19 +69,6 @@ export interface SidePanelEntry {
   fill: boolean;
   /** Whether the rail shows its button (api.ui.setSidePanel's `rail`). */
   inRail: boolean;
-}
-
-function readStored(): string | null {
-  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-}
-
-function writeStored(pluginId: string | null): void {
-  try {
-    if (pluginId) localStorage.setItem(STORAGE_KEY, pluginId);
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage may be blocked; the panel is just shut next time.
-  }
 }
 
 /** The plugins offering a side panel, each with the title and icon it set (api.ui.setSidePanel). */
@@ -108,13 +96,13 @@ export function usePluginSidePanelEntries(): SidePanelEntry[] {
  */
 export function usePluginSidePanel(onOpen?: () => void) {
   const entries = usePluginSidePanelEntries();
-  const [chosen, setChosen] = useState<string | null>(readStored);
+  const [chosen, setChosen] = useState<string | null>(() => readText(STORAGE_KEY));
   const [focusRequest, setFocusRequest] = useState(0);
   // A plugin that went away (disabled, removed) leaves its panel shut.
   const open = chosen && entries.some((e) => e.pluginId === chosen) ? chosen : null;
   const choose = useCallback((pluginId: string | null) => {
     setChosen(pluginId);
-    writeStored(pluginId);
+    writeText(STORAGE_KEY, pluginId || null);
   }, []);
   const state = useRef({ entries, open, onOpen });
   state.current = { entries, open, onOpen };
@@ -158,6 +146,8 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
     <button
       type="button"
       onClick={onClose}
+      data-button="ghost"
+      data-button-size="icon-sm"
       className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
       title={tCommon('close')}
       aria-label={tCommon('close')}
@@ -167,9 +157,9 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
   );
   return (
     <>
-      <div ref={setHead} data-window-pane-head="" className={cn("flex shrink-0 items-center gap-1 pt-3 pb-1", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
+      <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex shrink-0 items-center gap-1 pt-3 pb-1", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
         {closeFirst && close}
-        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{entry.title}</div>
+        <div data-side-panel-title="" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{entry.title}</div>
         {!closeFirst && close}
       </div>
       <div
@@ -201,6 +191,7 @@ export function PluginSidePanel() {
       {active && (
         <aside
           data-plugin-side-panel={active.pluginId}
+          data-side-panel="plugin"
           data-window-end-column=""
           className="flex shrink-0 flex-col overflow-hidden border-s border-border bg-background"
           style={{ width }}
@@ -211,6 +202,7 @@ export function PluginSidePanel() {
       )}
       {inRail.length > 0 && <nav
         data-plugin-side-rail=""
+        data-side-rail=""
         data-window-end-column=""
         className="flex w-12 shrink-0 flex-col items-center gap-1 border-s border-border bg-background pt-2"
         aria-label={t('mv_side_panel')}

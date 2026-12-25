@@ -71,11 +71,7 @@ export function syncThemeColorMeta(): void {
     tellDesktopShell();
   };
 
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(run);
-  } else {
-    setTimeout(run, 0);
-  }
+  requestAnimationFrame(run);
 }
 
 /** The desktop app's title bar buttons and new windows' first frame follow the page. */

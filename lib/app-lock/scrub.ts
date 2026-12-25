@@ -7,25 +7,62 @@
 import { sealingNow, waitForSealing } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
 import { APP_LOCK_HOLDER, isAppLockedNow, readAppLockFile } from './state';
+import { isOwnWork, joinOwnWork, ownWorkIn, ownWorkRows } from './own-work';
 import { openSealedLocal, sealDraft, sealLocal } from './vault';
+import { readSealedStorageAgain } from './sealed-stores';
+import { FILES_ACTIVITY_KEY } from '@/lib/files-sync/activity-store';
+import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
+import { removeKeys } from '@/lib/browser-storage';
 
 /**
- * Subjects and senders: a list snapshot for a fast start, and the Pro tabs' names. And which
+ * Subjects and senders: a list snapshot for a fast start. And which
  * opened messages passed the sender check (lib/receipt-answers.ts), by login, account and blob id.
+ * The folder last open in Files, by name.
  */
-const LOCAL_KEYS = ['email-snapshot', 'pro-tabs', 'bulwark-receipt-checked'];
-/** People's names, and what notices said. Nothing fetches these back, so they wait sealed for the unlock. */
-const SEALED_LOCAL_KEYS = ['contact-storage', 'notification-center'];
-const SESSION_KEYS = ['bulwark-offline-lost'];
+const LOCAL_KEYS = ['email-snapshot', 'bulwark-receipt-checked', 'files-path-stack', 'files-last-parent-id'];
+/** What plugins showed last time, asked for again when it's gone: senders' addresses with their pictures, and sidebar rows. */
+const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
+/**
+ * People's names, what notices said, what was searched for (in the Pro tabs too), and the names of files a sync moved.
+ * They wait sealed for the unlock, and go when they can't be sealed.
+ */
+const SEALED_LOCAL_KEYS = ['pro-tabs', 'contact-storage', 'notification-center', 'search-history-storage', FILES_ACTIVITY_KEY];
+/** The event draft is a message's text on its way to the calendar (lib/event-from-mail.ts). */
+const SESSION_KEYS = ['pro-tabs', 'bulwark-offline-lost', 'bulwark:pending-event-draft'];
 const SESSION_PREFIXES = ['bulwark-popout-compose:'];
 const RESCUED_KEY = 'bulwark-rescued-drafts';
 
-function removeSessionKeys(): void {
-  for (const key of SESSION_KEYS) sessionStorage.removeItem(key);
-  for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
-    const key = sessionStorage.key(index);
-    if (key && SESSION_PREFIXES.some((prefix) => key.startsWith(prefix))) sessionStorage.removeItem(key);
+const namedOrWithPrefix = (keys: string[], prefixes: string[]) => (key: string) => keys.includes(key) || prefixes.some((prefix) => key.startsWith(prefix));
+
+/**
+ * Seals the user's own work (lib/app-lock/own-work.ts). Unlike the rest, what can't be sealed stays
+ * where it is for the next lock to try: it may be in no other place.
+ */
+async function sealOwnWork(pqc: Parameters<typeof sealLocal>[2]): Promise<void> {
+  const rows = ownWorkRows(localStorage);
+  const left = new Set<string>();
+  for (const { name, text, keys } of rows) {
+    if (name && !(await sealLocal(name, text, pqc).catch(() => false))) for (const key of keys) left.add(key);
   }
+  for (const key of rows.flatMap((row) => row.keys)) if (!left.has(key)) localStorage.removeItem(key);
+}
+
+/** The sealed rows as storage has them, oldest first, the user's own work joined with what storage has of it. */
+function storageEntries(rows: Array<[string, string]>): Map<string, string> {
+  const entries = new Map<string, string>();
+  const own = new Set<string>();
+  for (const [name, text] of rows) {
+    for (const [key, value] of ownWorkIn(name, text) ?? [[name, text]]) {
+      const older = entries.get(key);
+      if (isOwnWork(key)) own.add(key);
+      entries.set(key, older !== undefined && isOwnWork(key) ? joinOwnWork(key, older, value) : value);
+    }
+  }
+  for (const key of own) {
+    const present = localStorage.getItem(key);
+    if (present !== null) entries.set(key, joinOwnWork(key, entries.get(key)!, present));
+  }
+  return entries;
 }
 
 /**
@@ -36,18 +73,8 @@ function removeSessionKeys(): void {
  */
 export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs?: number } = {}): Promise<void> {
   // What needs no sealing goes at once, wait or no wait.
-  try {
-    removeSessionKeys();
-  } catch {
-    // Storage blocked: nothing was kept there either.
-  }
-  for (const key of LOCAL_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // As above.
-    }
-  }
+  removeKeys(namedOrWithPrefix(SESSION_KEYS, SESSION_PREFIXES), 'session');
+  removeKeys(namedOrWithPrefix(LOCAL_KEYS, LOCAL_PREFIXES));
   const pqc = waitForCodeMs > 0 ? await waitForSealing(waitForCodeMs) : sealingNow();
   if (!isAppLockedNow()) return;
   try {
@@ -72,9 +99,11 @@ export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs
       if (sealed === false) continue;
       localStorage.removeItem(key);
     } catch {
-      // As above.
+      // Storage blocked: nothing was kept there either.
     }
   }
+  if (waitForCodeMs > 0 && (await unlockedElsewhere())) return;
+  await sealOwnWork(pqc).catch(() => {});
 }
 
 /**
@@ -95,15 +124,18 @@ async function unlockedElsewhere(): Promise<boolean> {
  * Puts back what a lock sealed. Only the tab with the lock key can, and only while `stillOpen()`:
  * an unlock the app locked again during, or a later key's, writes nothing and the rows stay.
  * `late`: the app is open already (X-Wing rows whose code came after the unlock), so a key it has
- * written since is newer than any row and stays as it is.
+ * written since is newer than any row and stays as it is. The user's own work is joined with it.
  */
 export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => boolean = () => true, { late = false }: { late?: boolean } = {}): Promise<'done' | 'busy' | 'failed'> {
   try {
     // Put back before the rows come off the list, oldest first, so the newest copy of a key wins.
-    await openSealedLocal(lockKey, (entries) => {
+    await openSealedLocal(lockKey, (rows) => {
       if (!stillOpen()) throw new Error('Locked again');
-      const present = late ? new Set(entries.map(([key]) => key).filter((key) => localStorage.getItem(key) !== null)) : new Set<string>();
-      for (const [key, value] of entries) if (!present.has(key)) localStorage.setItem(key, value);
+      const entries = storageEntries(rows);
+      for (const [key, value] of entries) {
+        if (late && !isOwnWork(key) && localStorage.getItem(key) !== null) continue;
+        localStorage.setItem(key, value);
+      }
     });
     return 'done';
   } catch (error) {
@@ -114,11 +146,14 @@ export async function restoreSealedStorage(lockKey: CryptoKey, stillOpen: () => 
 
 /** The stores read storage once, at import: before anyone unlocked. They read it again now. */
 export async function reloadSealedStores(): Promise<void> {
+  await readSealedStorageAgain();
   try {
     const { reloadNotificationCenter } = await import('@/stores/notification-center-store');
     reloadNotificationCenter();
     const { useContactStore } = await import('@/stores/contact-store');
     await useContactStore.persist?.rehydrate();
+    const { useProTabStore } = await import('@/stores/pro-tab-store');
+    await useProTabStore.persist?.rehydrate();
   } catch {
     // What's on disk is there at the next load.
   }

@@ -2,15 +2,8 @@ import { ArrowLeft, ChevronRight, LogOut, MoreVertical, Search, Settings } from 
 import { SETTINGS_NAV_GROUPS, SETTINGS_TAB_ICONS } from "@/components/settings/settings-tab-icons";
 import type { SettingsSearchTab } from "@/lib/settings-search";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
-
-export interface SettingsSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
+import { Bar, Block, Circle, Line, repeat, textWidth } from "./kit";
+import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 
 /**
  * Rows the nav may leave out, hidden when the last session's nav didn't have
@@ -38,15 +31,6 @@ const OPTIONAL: Partial<Record<SettingsSearchTab, string>> = {
   troubleshooting: "hidden boot-settings-troubleshooting:flex",
 };
 
-/** A line of text as tall as its line box, so rows keep the real height. */
-function Line({ className, bar, w }: { className?: string; bar: string; w: string }) {
-  return (
-    <span className={cn("flex items-center h-[1lh]", className)}>
-      <Bar className={bar} w={w} />
-    </span>
-  );
-}
-
 /** The search field (ToolbarSearch): an h-8 input with the magnifier at its start. */
 function SearchField() {
   return (
@@ -73,6 +57,7 @@ function SettingsNav({ embedded }: { embedded: boolean }) {
   return (
     <div
       aria-hidden="true"
+      data-side-pane=""
       className="border-e border-border bg-secondary flex flex-col shrink-0 max-lg:max-w-52"
       style={{ width: "var(--boot-settings-nav-w, 256px)" }}
     >
@@ -273,7 +258,6 @@ export function SettingsSkeletonBody({ embedded = false }: { embedded?: boolean 
   return (
     <div
       className={cn("flex-1 min-w-0 min-h-0 flex", embedded ? "h-full" : "flex-col desk:flex-row")}
-      data-embedded={embedded ? "" : undefined}
     >
       <div className={cn("flex-1 min-w-0 min-h-0", embedded ? "flex" : "hidden desk:flex")}>
         <SettingsNav embedded={embedded} />
@@ -299,7 +283,7 @@ export function SettingsSkeletonBody({ embedded = false }: { embedded?: boolean 
 }
 
 /** Skeleton of the settings page. */
-export function SettingsSkeleton({ label, labels }: SettingsSkeletonProps) {
+export function SettingsSkeleton({ label, labels }: PageSkeletonProps) {
   return (
     <AppShellSkeleton
       surface="settings"
@@ -307,7 +291,7 @@ export function SettingsSkeleton({ label, labels }: SettingsSkeletonProps) {
       labels={labels}
       active="settings"
       // Mountain View: the page sits on a card inset from the canvas.
-      rowClassName="desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background"
+      rowClassName={MV_CARD_ROW}
     >
       <SettingsSkeletonBody />
     </AppShellSkeleton>

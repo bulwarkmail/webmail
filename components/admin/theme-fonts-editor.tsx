@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Plus, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { inputClass } from '@/components/admin/config-items';
@@ -24,16 +25,18 @@ interface ThemeFontsEditorProps {
  * back to the default font.
  */
 export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
+  const t = useTranslations('admin.fonts');
+  const tAdminCommon = useTranslations('admin.common');
   const update = (index: number, patch: Partial<ThemeFontRow>) =>
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   return (
     <div className="space-y-3">
       {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">No fonts yet. Themes use the built-in fonts.</p>
+        <p className="text-sm text-muted-foreground">{t('empty')}</p>
       )}
       {rows.map((row, index) => {
-        const label = row.family.trim() || `Font ${index + 1}`;
+        const label = row.family.trim() || t('fallback_name', { number: index + 1 });
         const blank = !Object.values(row).some((v) => v.trim());
         const checked = blank ? null : checkThemeFontFace(row);
         return (
@@ -45,8 +48,8 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                   type="text"
                   value={row.family}
                   onChange={(e) => update(index, { family: e.target.value })}
-                  placeholder="Family, e.g. Source Sans 3"
-                  aria-label={`${label}: family`}
+                  placeholder={t('family_placeholder', { example: 'Source Sans 3' })}
+                  aria-label={t('family_label', { font: label })}
                   autoComplete="off"
                   spellCheck={false}
                   className={cn(inputClass, 'w-full min-w-0 sm:col-span-2')}
@@ -56,7 +59,7 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                   value={row.src}
                   onChange={(e) => update(index, { src: e.target.value })}
                   placeholder="/fonts/brand.woff2"
-                  aria-label={`${label}: file`}
+                  aria-label={t('file_label', { font: label })}
                   autoComplete="off"
                   spellCheck={false}
                   className={cn(inputClass, 'w-full min-w-0 font-mono sm:col-span-4')}
@@ -65,8 +68,8 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                   type="text"
                   value={row.weight}
                   onChange={(e) => update(index, { weight: e.target.value })}
-                  placeholder="Weight: 400"
-                  aria-label={`${label}: weight`}
+                  placeholder={t('weight_placeholder')}
+                  aria-label={t('weight_label', { font: label })}
                   autoComplete="off"
                   spellCheck={false}
                   className={cn(inputClass, 'w-full min-w-0 sm:col-span-2')}
@@ -74,10 +77,10 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                 <select
                   value={row.style}
                   onChange={(e) => update(index, { style: e.target.value })}
-                  aria-label={`${label}: style`}
+                  aria-label={t('style_label', { font: label })}
                   className={cn(inputClass, 'w-full min-w-0 sm:col-span-2')}
                 >
-                  <option value="">Style: normal</option>
+                  <option value="">{t('style_normal', { value: 'normal' })}</option>
                   <option value="italic">italic</option>
                   <option value="oblique">oblique</option>
                 </select>
@@ -85,8 +88,8 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                   type="text"
                   value={row.unicodeRange}
                   onChange={(e) => update(index, { unicodeRange: e.target.value })}
-                  placeholder="Unicode range (optional)"
-                  aria-label={`${label}: Unicode range`}
+                  placeholder={t('unicode_range_placeholder')}
+                  aria-label={t('unicode_range_label', { font: label })}
                   autoComplete="off"
                   spellCheck={false}
                   className={cn(inputClass, 'w-full min-w-0 font-mono sm:col-span-2')}
@@ -97,8 +100,8 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
                 variant="ghost"
                 size="icon"
                 onClick={() => onChange(rows.filter((_, i) => i !== index))}
-                aria-label={`Remove ${label}`}
-                title="Remove"
+                aria-label={t('remove_label', { font: label })}
+                title={tAdminCommon('remove')}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -118,7 +121,7 @@ export function ThemeFontsEditor({ rows, onChange }: ThemeFontsEditorProps) {
       })}
       <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...rows, { ...EMPTY_THEME_FONT_ROW }])}>
         <Plus className="h-4 w-4" />
-        Add font
+        {t('add')}
       </Button>
     </div>
   );
@@ -131,6 +134,7 @@ type SampleState = 'loading' | 'loaded' | 'failed';
  * that isn't saved yet never changes what the family looks like elsewhere.
  */
 function FontSample({ face, index }: { face: ThemeFontFace; index: number }) {
+  const t = useTranslations('admin.fonts');
   const [state, setState] = useState<SampleState>('loading');
   const name = `bulwark-font-sample-${index}`;
   const weight = face.weight ?? 'normal';
@@ -172,7 +176,7 @@ function FontSample({ face, index }: { face: ThemeFontFace; index: number }) {
   if (state === 'failed') {
     return (
       <p className="text-sm text-destructive" role="alert">
-        {face.src} could not be loaded. Check that the file is on this site at that path.
+        {t('load_failed', { src: face.src })}
       </p>
     );
   }

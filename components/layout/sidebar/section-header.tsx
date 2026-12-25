@@ -9,13 +9,9 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { MailboxNode } from "@/lib/mailbox-tree";
-import {
-} from "@/lib/keyword-nesting";
 import { IconButton } from "@/components/ui/icon-button";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
-import {
-} from "@/lib/notification-mutes";
 
 /** Whether the folder `id` is this node or below it. */
 export const subtreeHas = (node: MailboxNode, id: string): boolean =>
@@ -31,7 +27,7 @@ export const subtreeUnread = (node: MailboxNode): number =>
  * Button.
  */
 export const SECTION_HEADER_BUTTON_CLASS =
-  "-my-0.5 h-6 w-6 rounded-md text-muted-foreground/70 hover:bg-muted hover:text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity";
+  "-my-0.5 h-6 w-6 rounded-md text-muted-foreground/70 hover:bg-pane-hover hover:text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity";
 
 /** A folder the server gave a role (inbox, sent, trash...), as opposed to one the user made. */
 export const isSystemFolder = (node: MailboxNode) => !!node.role;
@@ -118,7 +114,7 @@ export function SidebarSectionHeader({
       : "relative mx-2 mt-2 px-2 pt-2.5 pb-1 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border/60";
   const textClass = sub
     ? "text-xs font-medium text-muted-foreground truncate"
-    : "text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground truncate";
+    : "text-2xs font-semibold uppercase tracking-wider text-muted-foreground truncate";
 
   // The toggle is one button; Add and Settings are buttons beside it, not
   // inside it (a button in a button is one control to the keyboard), drawn
@@ -131,7 +127,7 @@ export function SidebarSectionHeader({
       onContextMenu={onContextMenu}
       data-rail-key={railKey}
       className={cn(
-        "group flex items-center select-none rounded-md hover:bg-muted/40 transition-colors",
+        "group flex items-center select-none rounded-md hover:bg-pane-hover transition-colors",
         spacingClass,
         className
       )}

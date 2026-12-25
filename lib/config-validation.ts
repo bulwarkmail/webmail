@@ -1,12 +1,10 @@
 import type { ConfigData } from '@/hooks/use-config';
 import type { PublicJmapServerEntry } from '@/lib/admin/jmap-servers';
+import { parseHttpUrl } from '@/lib/http-url';
+import { isRecord } from '@/lib/is-record';
 
 type Validator<T> = (value: unknown) => value is T;
 type Validators<T> = { [Key in keyof T]-?: Validator<T[Key]> };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 const isString: Validator<string> = (value): value is string => typeof value === 'string';
 const isBoolean: Validator<boolean> = (value): value is boolean => typeof value === 'boolean';
@@ -81,6 +79,7 @@ const configValidators = {
   noThirdPartyTraffic: isBoolean,
   // Absent from servers before it existed.
   trustedAuthservIds: (value): value is string[] | undefined => value === undefined || (Array.isArray(value) && value.every(isString)),
+  stalwartSpamHeaders: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',
   // Lite only (lib/lite-config.ts); the server's response leaves it out.
   oauthRevokeOnSignOut: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',
   // Server build only; absent from Lite's config and from older servers.
@@ -102,12 +101,7 @@ const configValidators = {
 export function httpUrlOrEmpty(value: unknown): string {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
-  try {
-    const { protocol } = new URL(trimmed);
-    return protocol === 'http:' || protocol === 'https:' ? trimmed : '';
-  } catch {
-    return '';
-  }
+  return parseHttpUrl(trimmed) ? trimmed : '';
 }
 
 const EMAIL_RE = /^[^\s@<>()"',;:\\/?#]+@[^\s@<>()"',;:\\/?#]+\.[^\s@<>()"',;:\\/?#]+$/;

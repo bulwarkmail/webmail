@@ -2,16 +2,21 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import { execSync } from 'node:child_process';
 import {
   ENT,
-  ENT_PASSWORD,
   adminContext,
+  compose,
   deliver,
+  enableOffline,
   getPolicy,
   jmapAs,
+  messages,
+  openMessage,
   putPolicy,
   rawMessage,
   requireEntEnv,
   shot,
+  upload,
   userPage,
+  type Msg,
 } from './helpers/ent';
 import { accountSwitcher, openFolder } from './helpers/app';
 import { JMAP_URL } from './helpers/config';
@@ -60,17 +65,6 @@ const LABELS = [
   { id: 'confidential', name: 'Confidential', color: '#d97706', marking: 'CONFIDENTIAL', description: '', sensitivity: 'Company-Confidential', subjectPrefix: '[Confidential]', extraHeaderValue: '' },
 ];
 
-interface Msg { id: string; subject: string; blobId: string; keywords: Record<string, boolean>; mailboxIds: Record<string, boolean> }
-
-async function messages(account: string, needle: string): Promise<Msg[]> {
-  const client = await jmapAs(account);
-  const r = await client.request([
-    ['Email/query', { accountId: client.accountId, filter: { text: needle }, limit: 50 }, '0'],
-    ['Email/get', { accountId: client.accountId, '#ids': { resultOf: '0', name: 'Email/query', path: '/ids' }, properties: ['id', 'subject', 'blobId', 'keywords', 'mailboxIds'] }, '1'],
-  ]);
-  return r.methodResponses[1][1].list as Msg[];
-}
-
 async function waitForMessage(account: string, match: (m: Msg) => boolean, timeoutMs = 90_000): Promise<Msg> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -97,30 +91,9 @@ async function setPolicy(browser: Browser, patch: { organisation?: Record<string
   await admin.close();
 }
 
-/** Settings > Backup & reset > Offline, switched on, and the first sync done. */
-async function enableOffline(page: Page, phone = false): Promise<void> {
-  await page.goto('/settings/offline');
-  const toggle = page.getByTestId('offline-switch');
-  if (phone && !(await toggle.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true, () => false))) {
-    // On a phone the settings list may come first.
-    await page.getByTestId('settings-tab-offline').click();
-  }
-  await expect(toggle).toBeVisible({ timeout: 30_000 });
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('offline-status')).toContainText('updated', { timeout: 180_000 });
-}
-
 async function toMail(page: Page): Promise<void> {
   await page.goto('/mail');
   await expect(page.locator('[data-testid="email-list-item"]').first()).toBeVisible({ timeout: 60_000 });
-}
-
-async function openMessage(page: Page, subject: string): Promise<void> {
-  const row = page.locator('[data-testid="email-list-item"], [data-thread-keys]', { hasText: subject }).first();
-  await expect(row).toBeVisible({ timeout: 60_000 });
-  await row.click();
-  await expect(page.getByRole('heading', { name: subject }).first()).toBeVisible({ timeout: 20_000 });
 }
 
 // The reader's body (a simple message isn't framed).
@@ -136,19 +109,6 @@ async function waitUntilOffline(page: Page): Promise<void> {
   await page.keyboard.press('Shift+G');
   // The browser is online: the banner says the server is gone, not the network.
   await expect(page.getByTestId('offline-banner')).toContainText("The mail server can't be reached", { timeout: 60_000 });
-}
-
-async function compose(page: Page, to: string, subject: string, text: string): Promise<void> {
-  await page.keyboard.press('c');
-  const composer = page.locator('[data-testid="email-composer"]');
-  await composer.waitFor({ state: 'visible', timeout: 15_000 });
-  const input = page.locator('[data-testid="composer-to"] input').first();
-  await input.click();
-  await input.fill(to);
-  await input.press('Enter');
-  await page.locator('[data-testid="composer-subject"]').first().fill(subject);
-  await composer.locator('[contenteditable="true"]').first().click();
-  await page.keyboard.type(text);
 }
 
 async function send(page: Page): Promise<void> {
@@ -190,16 +150,16 @@ async function rawStoreFiles(page: Page, needles: string[]): Promise<{ bytes: nu
   }, needles);
 }
 
-/** The file of the account's store, from the key database. */
-async function storeFileName(page: Page): Promise<string> {
-  return page.evaluate(() => new Promise<string>((resolve, reject) => {
+/** The files of the accounts' stores, from the key database. */
+async function storeFileNames(page: Page): Promise<string[]> {
+  return page.evaluate(() => new Promise<string[]>((resolve, reject) => {
     const open = indexedDB.open('bulwark-store');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const all = open.result.transaction('accounts').objectStore('accounts').getAll();
       all.onsuccess = () => {
         open.result.close();
-        resolve((all.result as Array<{ file: string }>)[0].file);
+        resolve((all.result as Array<{ file: string }>).map((record) => record.file));
       };
     };
   }));
@@ -295,7 +255,7 @@ test('the files on the device hold no readable mail, and a store whose key went 
   await expect(body(page)).toContainText(secret, { timeout: 20_000 });
   // Long enough for the store to have the message and its text on disk.
   await page.waitForTimeout(5_000);
-  const file = await storeFileName(page);
+  const [file] = await storeFileNames(page);
 
   const raw = await rawStoreFiles(page, [subject, secret, 'SQLite format 3', file]);
   expect(raw.bytes).toBeGreaterThan(100_000);
@@ -315,7 +275,7 @@ test('the files on the device hold no readable mail, and a store whose key went 
   await toMail(page);
   await expect(page.locator('[data-testid="email-list-item"]', { hasText: subject }).first()).toBeVisible({ timeout: 60_000 });
   await expect.poll(async () => (await offlineDatabase(page)).accounts, { timeout: 30_000 }).toBeGreaterThan(0);
-  const newFile = await storeFileName(page);
+  const [newFile] = await storeFileNames(page);
   expect(newFile).not.toBe(file);
   const after = await rawStoreFiles(page, [file, newFile]);
   expect(after.found).toEqual([newFile]);
@@ -330,7 +290,7 @@ test('a mail written offline waits in the outbox, the required label still stops
   await toMail(page);
   await page.context().setOffline(true);
 
-  await compose(page, ENT.bob, subject, `Written offline ${RUN}`);
+  await compose(page, [ENT.bob], subject, `Written offline ${RUN}`);
   await send(page);
   // The label check runs offline as it does online.
   await expect(page.getByText('Pick a classification label before sending.').first()).toBeVisible({ timeout: 15_000 });
@@ -370,7 +330,7 @@ test('the warning about recipients outside the organisation asks before a mail g
   await enableOffline(page);
   await toMail(page);
   await page.context().setOffline(true);
-  await compose(page, ENT.bob, subject, `To the partner too ${RUN}`);
+  await compose(page, [ENT.bob], subject, `To the partner too ${RUN}`);
   const input = page.locator('[data-testid="composer-to"] input').first();
   await input.click();
   await input.fill('someone@partner.invalid');
@@ -488,7 +448,7 @@ async function loseResponse(browser: Browser, subject: string, arrives: (body: {
   const context = page.context();
   await blockMailServer(context);
   await waitUntilOffline(page);
-  await compose(page, ENT.bob, subject, 'Only one copy');
+  await compose(page, [ENT.bob], subject, 'Only one copy');
   await send(page);
   await expect(page.getByTestId('offline-banner-outbox')).toHaveText('1 message in the outbox', { timeout: 30_000 });
 
@@ -563,7 +523,7 @@ test('a draft written offline with a file survives a reload, is on the server on
   const context = page.context();
   await context.setOffline(true);
 
-  await compose(page, ENT.bob, subject, `First words ${RUN}`);
+  await compose(page, [ENT.bob], subject, `First words ${RUN}`);
   const composer = page.locator('[data-testid="email-composer"]');
   await composer.locator('input[type="file"]').first().setInputFiles({ name: 'offline-note.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
   await expect(composer).toContainText('offline-note.txt', { timeout: 15_000 });
@@ -632,7 +592,7 @@ test('an open composer keeps its file through a flush: the next save and the sen
   const context = page.context();
 
   // Saved online, so the composer holds a part of that message.
-  await compose(page, ENT.bob, subject, `Online words ${RUN}`);
+  await compose(page, [ENT.bob], subject, `Online words ${RUN}`);
   const composer = page.locator('[data-testid="email-composer"]');
   await composer.locator('input[type="file"]').first().setInputFiles({ name: 'stays.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
   await expect(composer).toContainText('stays.txt', { timeout: 15_000 });
@@ -683,7 +643,7 @@ test('a draft whose answer got lost is on the server once, with the latest text'
   const origin = `${new URL(JMAP_URL).origin}/**`;
   await blockMailServer(context);
   await waitUntilOffline(page);
-  await compose(page, ENT.bob, subject, `Only one copy ${RUN}`);
+  await compose(page, [ENT.bob], subject, `Only one copy ${RUN}`);
   const composer = page.locator('[data-testid="email-composer"]');
   await expect(composer.getByText('Saved on this device').first()).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('composer-close').first().click();
@@ -713,24 +673,13 @@ test('a draft whose answer got lost is on the server once, with the latest text'
 
 const ONE_PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEAQH/7yMK/gAAAABJRU5ErkJggg==', 'base64');
 
-async function uploadAs(account: string, data: Buffer, type: string): Promise<string> {
-  const client = await jmapAs(account);
-  const res = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
-    method: 'POST',
-    headers: { 'Content-Type': type, Authorization: 'Basic ' + Buffer.from(`${account}:${ENT_PASSWORD}`).toString('base64') },
-    body: new Uint8Array(data),
-  });
-  if (!res.ok) throw new Error(`upload: ${res.status}`);
-  return (await res.json() as { blobId: string }).blobId;
-}
-
 test('a kept message shows its inline image and gives its attachment offline', async ({ browser }) => {
   const subject = `Offline files ${RUN}`;
   const fileText = `Kept attachment ${RUN}`;
   const client = await jmapAs(ENT.alice);
   const inbox = await client.mailboxByRole('inbox');
-  const image = await uploadAs(ENT.alice, ONE_PIXEL, 'image/png');
-  const file = await uploadAs(ENT.alice, Buffer.from(fileText), 'application/octet-stream');
+  const image = await upload(ENT.alice, ONE_PIXEL, 'image/png');
+  const file = await upload(ENT.alice, Buffer.from(fileText), 'application/octet-stream');
   const made = await client.request([['Email/set', {
     accountId: client.accountId,
     create: {
@@ -788,16 +737,14 @@ test('signing out asks first when unsent mail would be lost, then wipes the devi
   await toMail(page);
   await blockMailServer(page.context());
   await waitUntilOffline(page);
-  await compose(page, ENT.bob, subject, 'Never sent');
+  await compose(page, [ENT.bob], subject, 'Never sent');
   await send(page);
   await expect(page.getByTestId('offline-banner-outbox')).toHaveText('1 message in the outbox', { timeout: 30_000 });
   expect((await offlineDatabase(page)).accounts).toBeGreaterThan(0);
 
   // Sign out from the account menu: asked first, and Cancel keeps everything.
   await accountSwitcher(page).click();
-  await page.getByRole('menuitem', { name: /^Sign out/ }).first().click().catch(async () => {
-    await page.getByRole('button', { name: /^Sign out/ }).first().click();
-  });
+  await page.getByRole('menuitem', { name: /^Sign out/ }).first().click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText("1 message hasn't been sent. Signing out deletes them.");
   await shot(page, 'f-signout-confirm');
@@ -806,9 +753,7 @@ test('signing out asks first when unsent mail would be lost, then wipes the devi
   expect(await offlineDatabaseExists(page)).toBe(true);
 
   await accountSwitcher(page).click();
-  await page.getByRole('menuitem', { name: /^Sign out/ }).first().click().catch(async () => {
-    await page.getByRole('button', { name: /^Sign out/ }).first().click();
-  });
+  await page.getByRole('menuitem', { name: /^Sign out/ }).first().click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(page.locator('#username')).toBeVisible({ timeout: 60_000 });
   // The user agreed to lose it: the sign-in page doesn't bring it up again.
@@ -828,7 +773,7 @@ async function unsentWithServerGone(browser: Browser, subject: string): Promise<
   await toMail(page);
   await blockMailServer(page.context());
   await waitUntilOffline(page);
-  await compose(page, ENT.bob, subject, 'Waiting at idle');
+  await compose(page, [ENT.bob], subject, 'Waiting at idle');
   await send(page);
   await expect(page.getByTestId('offline-banner-outbox')).toHaveText('1 message in the outbox', { timeout: 30_000 });
   return page;
@@ -948,7 +893,7 @@ test('at 390 px: the offline settings, the outbox and the reload prompt fit', as
   await blockMailServer(page.context());
   await waitUntilOffline(page);
   await shot(page, 'f-offline-banner-phone');
-  await compose(page, ENT.bob, subject, 'From the phone');
+  await compose(page, [ENT.bob], subject, 'From the phone');
   await send(page);
   await expect(page.getByTestId('offline-banner-outbox')).toHaveText('1 message in the outbox', { timeout: 30_000 });
   await page.getByTestId('offline-banner-outbox').click();
@@ -1091,12 +1036,7 @@ test('the storage page: usage, choices, clearing an account', async ({ browser }
   await expect(select).toHaveValue('365', { timeout: 60_000 });
   await expect(page.getByTestId('offline-status')).toContainText('updated', { timeout: 180_000 });
 
-  const before = await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open('bulwark-store'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-    const all = await new Promise<Array<{ file: string }>>((resolve) => { const r = db.transaction('accounts').objectStore('accounts').getAll(); r.onsuccess = () => resolve(r.result); });
-    db.close();
-    return all.map((record) => record.file);
-  });
+  const before = await storeFileNames(page);
   expect(before).toHaveLength(1);
 
   await page.getByTestId('offline-clear').click();
@@ -1104,12 +1044,7 @@ test('the storage page: usage, choices, clearing an account', async ({ browser }
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   // A new key and file, and the mail comes back by itself, with the window kept.
   await expect(async () => {
-    const after = await page.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open('bulwark-store'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-      const all = await new Promise<Array<{ file: string }>>((resolve) => { const r = db.transaction('accounts').objectStore('accounts').getAll(); r.onsuccess = () => resolve(r.result); });
-      db.close();
-      return all.map((record) => record.file);
-    });
+    const after = await storeFileNames(page);
     expect(after).toHaveLength(1);
     expect(after).not.toEqual(before);
   }).toPass({ timeout: 60_000 });
@@ -1206,14 +1141,7 @@ async function importWithAttachment(account: string, subject: string, term: stri
     `Content-Type: multipart/mixed; boundary="${boundary}"`, '', `--${boundary}`, 'Content-Type: text/plain', '', `See the file ${RUN}`, `--${boundary}`,
     'Content-Type: text/plain; name="kept.txt"', 'Content-Disposition: attachment; filename="kept.txt"', 'Content-Transfer-Encoding: 8bit', '', content, `--${boundary}--`, '',
   ].join('\r\n');
-  const auth = 'Basic ' + Buffer.from(`${account}:${process.env.IT_ENT_PASSWORD}`).toString('base64');
-  const upload = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'message/rfc822' }, body: raw });
-  if (!upload.ok) throw new Error(`upload: ${upload.status}`);
-  const { blobId } = await upload.json() as { blobId: string };
-  const boxes = await client.request([['Mailbox/query', { accountId: client.accountId, filter: { role: 'inbox' } }, '0']]);
-  const inbox = boxes.methodResponses[0][1].ids[0] as string;
-  const done = await client.request([['Email/import', { accountId: client.accountId, emails: { a: { blobId, mailboxIds: { [inbox]: true }, keywords: {}, receivedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z') } } }, '0']]);
-  if (!done.methodResponses[0][1].created?.a) throw new Error(`import: ${JSON.stringify(done.methodResponses[0][1])}`);
+  await client.importRaw(raw);
 }
 
 /** How many bytes of attachments the settings page says are kept, roughly: it's what the store counts. */
@@ -1327,10 +1255,7 @@ test('nothing of a kept message is readable on the device', async ({ browser }) 
 test('Keep offline in the Files app keeps the file, and the settings list it', async ({ browser }) => {
   const name = `kept-${RUN}.txt`;
   const client = await jmapAs(ENT.alice);
-  const auth = 'Basic ' + Buffer.from(`${ENT.alice}:${process.env.IT_ENT_PASSWORD}`).toString('base64');
-  const upload = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'text/plain' }, body: `Kept file ${RUN}` });
-  expect(upload.ok).toBe(true);
-  const { blobId } = await upload.json() as { blobId: string };
+  const blobId = await upload(ENT.alice, Buffer.from(`Kept file ${RUN}`), 'text/plain');
   const made = await client.request([['FileNode/set', { accountId: client.accountId, create: { f: { name, blobId, parentId: null, type: 'text/plain' } } }, '0']], ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:filenode']);
   const created = made.methodResponses[0][1].created?.f as { id: string } | undefined;
   expect(created, JSON.stringify(made.methodResponses[0][1])).toBeTruthy();

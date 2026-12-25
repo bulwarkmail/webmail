@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
+import { rejectNavigation } from '@/lib/security/form-posts';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { CREDENTIAL_ID_RE, type CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { credentialAllowedInMode } from '@/lib/outgoing-hosts';
 import { getPlugin } from '@/lib/admin/plugin-registry';
@@ -10,6 +11,8 @@ import { ProxyError, adminEnteredOrigin, proxyRequest, type CaptureSpec } from '
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 
 const FIELD_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
@@ -42,7 +45,7 @@ export async function POST(request: NextRequest) {
   // The proxy doesn't run for this route, so it applies the boot gate itself.
   const notReady = bootGateResponse();
   if (notReady) return notReady;
-  const crossOrigin = rejectCrossOriginRequest(request);
+  const crossOrigin = rejectCrossOriginRequest(request) ?? rejectNavigation(request);
   if (crossOrigin) return crossOrigin;
 
   await configManager.ensureLoaded();
@@ -51,8 +54,16 @@ export async function POST(request: NextRequest) {
   }
   const thirdPartyOff = await isNoThirdPartyTrafficOn();
 
-  const creds = await getStalwartCredentials(request);
+  // The proxy spends secrets the admin stored, and answers without the mail
+  // server: only a login that server takes now may use it.
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return NextResponse.json({ error: 'Not authenticated', code: 'unauthenticated' }, { status: 401 });
+  if (!creds.confirmed) {
+    return NextResponse.json(
+      { error: 'The mail server could not confirm the sign-in', code: 'unavailable' },
+      { status: 503, headers: { 'cache-control': 'no-store', 'x-bulwark-proxy-error': 'unavailable' } },
+    );
+  }
 
   const params = request.nextUrl.searchParams;
   const pluginId = params.get('plugin') ?? '';
@@ -102,6 +113,7 @@ export async function POST(request: NextRequest) {
       if (retryAfter) headers['retry-after'] = String(retryAfter);
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status, headers });
     }
+    logger.error('Plugin proxy error', { error: loggableError(error) });
     return NextResponse.json({ error: 'Internal server error', code: 'internal' }, { status: 500 });
   }
 }

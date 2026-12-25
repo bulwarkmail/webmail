@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { EmailComposer, type ComposerDraftData } from "@/components/email/email-composer";
 import { ErrorBoundary, ComposerErrorFallback } from "@/components/error";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useSavedDraft } from "@/hooks/use-saved-draft";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { useAccountStore } from "@/stores/account-store";
 import { mailLinkAccountId } from "@/lib/protocol-handlers/session";
@@ -36,11 +37,8 @@ import { hasDesktopWindows } from "@/lib/popout/support";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { Button } from "@/components/ui/button";
 import { composeOptionsFor, runBeforeCompose } from "@/lib/plugin-compose-gate";
-import { composerDataFromDraft, isRestorableDraft } from "@/lib/draft-composer-data";
 import { noteOpenDraft } from "@/lib/desktop/window-restore";
-import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
 import { emailHooks } from "@/lib/plugin-hooks";
-import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useIdentityStore } from "@/stores/identity-store";
 import type { Email } from "@/lib/jmap/types";
 import { Send } from "@/components/icons";
@@ -204,20 +202,10 @@ function newMessageLogin(): string | undefined {
   return mailLinkAccountId(accounts.filter((account) => account.isConnected), defaultAccountId, useAuthStore.getState().activeAccountId) ?? undefined;
 }
 
-/** How long a restored draft waits for the identity that wrote it to load. */
-const IDENTITY_WAIT_MS = 4000;
-
 /**
- * The composer that was open when the desktop app quit, back on its draft. A draft
- * that has gone since (sent or deleted elsewhere) means there's nothing to show.
- * A server that doesn't answer says nothing about it: the window stays, offers to try
- * again, and the draft stays on the list for the next start.
- *
- * Only through the login the address names, and never without one: ids repeat across
- * accounts, so another login could hold someone else's message under this id.
- *
- * The From stays what it was. With several accounts the other accounts' identities
- * load later, and the composer would otherwise start on the default and save that.
+ * The composer that was open when the desktop app quit, back on its draft
+ * (hooks/use-saved-draft.ts). While the server doesn't answer the window stays, offers to
+ * try again, and the draft stays on the list for the next start.
  */
 function RestoredDraft({ draftId, accountId, ownerAccountId, onReady }: {
   draftId: string;
@@ -225,17 +213,12 @@ function RestoredDraft({ draftId, accountId, ownerAccountId, onReady }: {
   ownerAccountId?: string;
   onReady: (payload: ComposePopoutPayload) => void;
 }) {
-  const t = useTranslations();
   const tRestore = useTranslations("desktopUi.restore");
   const tWindows = useTranslations("pwaWindows");
-  const client = useAuthStore((s) => (accountId ? s.getClientForAccount(accountId) : undefined));
-  const ownIdentities = useIdentityStore((s) => s.identities);
-  const multi = useProMultiAccountIdentities();
-  const identities = multi.enabled ? multi.allIdentities : ownIdentities;
-  const [draft, setDraft] = useState<Email | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [waitOver, setWaitOver] = useState(false);
+  const { failed, retry } = useSavedDraft(
+    { draftId, localAccountId: accountId, ownerAccountId },
+    { onReady: (initialData) => onReady({ mode: "compose", initialData }), onGone: closePopoutWindow },
+  );
 
   // Until the composer takes over, this window still stands for the draft.
   useEffect(() => {
@@ -244,70 +227,10 @@ function RestoredDraft({ draftId, accountId, ownerAccountId, onReady }: {
     return () => noteOpenDraft(key, null);
   }, [draftId, accountId, ownerAccountId]);
 
-  useEffect(() => {
-    if (!accountId) {
-      closePopoutWindow();
-      return;
-    }
-    if (!client) return;
-    let cancelled = false;
-    setFailed(false);
-    void Promise.all([client.getEmail(draftId, ownerAccountId), client.getMailboxes(ownerAccountId)]).then(async ([found, mailboxes]) => {
-      if (cancelled) return;
-      if (!found || !isRestorableDraft(found, mailboxes)) {
-        closePopoutWindow();
-        return;
-      }
-      const transformed = await emailHooks.onBeforeEditDraft.transform(found);
-      if (!cancelled) setDraft(transformed);
-    }).catch((error) => {
-      debug.error("Failed to reopen a draft:", error);
-      if (!cancelled) setFailed(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, accountId, draftId, ownerAccountId, attempt]);
-
-  // Back online: try by itself.
-  useEffect(() => {
-    if (!failed) return;
-    const retry = () => setAttempt((n) => n + 1);
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [failed]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setWaitOver(true), IDENTITY_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!draft) return;
-    const from = draft.from?.[0];
-    const matched = findDraftIdentityIdForLogin(identities, from, accountId);
-    // The identity may still be on its way: wait for it, then keep the address as it was.
-    if (!matched && from && !waitOver) return;
-    const data = composerDataFromDraft(draft, {
-      accountId: ownerAccountId,
-      localAccountId: accountId,
-      identities,
-      noSubject: t("email_composer.no_subject"),
-    });
-    onReady({
-      mode: "compose",
-      initialData: !matched && from?.email
-        ? { ...data, fromOverrideEnabled: true, fromOverrideEmail: from.email, fromOverrideName: from.name ?? "" }
-        : data,
-    });
-    // onReady swaps this component out; `t` changes nothing here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, identities, waitOver]);
-
   if (failed) {
     return (
       <PopoutNotice title={tRestore("unavailable_title")} body={tRestore("unavailable_body")}>
-        <Button onClick={() => setAttempt((n) => n + 1)}>{tRestore("try_again")}</Button>
+        <Button onClick={retry}>{tRestore("try_again")}</Button>
         <Button variant="ghost" onClick={closePopoutWindow}>{tRestore("close")}</Button>
       </PopoutNotice>
     );

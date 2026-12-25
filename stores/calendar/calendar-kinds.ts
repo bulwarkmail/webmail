@@ -9,6 +9,19 @@ export function subscriptionOwner(client: Pick<IJMAPClient, 'getServerUrl' | 'ge
   return subscriptionOwnerFor(client.getServerUrl(), client.getUsername());
 }
 
+/**
+ * Whether `calendar` holds the feed of `sub`. A subscription names its calendar
+ * by the server's id, a calendar shown beside other logins' carries the login
+ * in front of its own. Ids repeat across accounts, so the account counts too.
+ */
+export function isCalendarOfSubscription(
+  sub: { calendarId: string; accountId?: string },
+  calendar: { id: string; originalId?: string; localAccountId?: string; accountId?: string },
+): boolean {
+  return sub.calendarId === (calendar.originalId ?? stripLocalAccountPrefix(calendar.id, calendar.localAccountId))
+    && (!sub.accountId || !calendar.accountId || sub.accountId === calendar.accountId);
+}
+
 /** A calendar's key in taskCalendarKinds: ids repeat across logins. */
 export function taskKindKey(owner: string, rawCalendarId: string): string {
   return `${owner}\n${rawCalendarId}`;

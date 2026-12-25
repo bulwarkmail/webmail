@@ -14,10 +14,11 @@ import { noThirdPartyTraffic, subscribeThirdPartyMode } from '@/lib/third-party-
 import type { HostFeaturesView, InstalledPlugin } from '../plugin-types';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
+import { frameFeatureFlags } from './frame-features';
 import { pluginHasPermission } from './permissions';
 import { useConfirmedGroups } from './account-kind';
 import { anyTeamMailboxOn } from '@/lib/team-mailboxes/host-flag';
-import { EXTERNAL_MAIL_WARNING_PLUGIN_ID, hookHandedOver, hostFeaturesFor, slotHandedOver } from './handover';
+import { EXTERNAL_MAIL_WARNING_PLUGIN_ID, hookHandedOver, hostFeaturesFor } from './handover';
 
 export { EXTERNAL_MAIL_WARNING_PLUGIN_ID, hostFeaturesFor };
 
@@ -27,6 +28,8 @@ export function snapshotHostFeatures(plugin?: InstalledPlugin): HostFeaturesView
     // The AI assistant's host APIs this webmail offers (lib/plugin-sandbox/assistant).
     ...assistantFeatures(plugin),
     ...keystoreFeature(plugin),
+    // The microphone, camera, screen and full screen in the plugin's frames.
+    ...frameFeatureFlags(plugin),
     ...(plugin && pluginHasPermission(plugin, 'email:render-takeover') ? { blockExternalContent: true } : {}),
     // Bulwark's own notes and assignment in team mailboxes (organisation.teamMailboxes).
     teamMailboxes: anyTeamMailboxOn(),
@@ -38,11 +41,6 @@ export function snapshotHostFeatures(plugin?: InstalledPlugin): HostFeaturesView
 /** True when core does this plugin hook's job right now, so the host skips it (see handover.ts). */
 export function isHookHandedOver(pluginId: string, hookName: string, features: HostFeaturesView = snapshotHostFeatures()): boolean {
   return hookHandedOver(pluginId, hookName, features);
-}
-
-/** True when core does this plugin slot's job right now, so the host doesn't show it (see handover.ts). */
-export function isSlotHandedOver(pluginId: string, slot: string, features: HostFeaturesView = snapshotHostFeatures()): boolean {
-  return slotHandedOver(pluginId, slot, features);
 }
 
 // ─── Change watch ────────────────────────────────────────────

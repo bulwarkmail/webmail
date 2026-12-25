@@ -29,6 +29,7 @@ const { EmailContextMenu } = await import('../email-context-menu');
 const { usePrintRequestStore, requestPrint } = await import('@/hooks/use-message-file-actions');
 const { emailKeyFor } = await import('@/lib/thread-utils');
 const { useMessageActionList } = await import('../message-actions');
+const { useIdentityStore } = await import('@/stores/identity-store');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
 const { useSaveAsTemplateStore } = await import('@/stores/save-as-template-store');
@@ -219,7 +220,7 @@ describe('Print from the row', () => {
     const fakeWindow = {
       closed: false,
       opener: {} as unknown,
-      document: { write: vi.fn(), close: vi.fn() },
+      document: { write: vi.fn(), close: vi.fn(), querySelectorAll: () => [] },
       focus: vi.fn(),
       print: vi.fn(),
       close: vi.fn(),
@@ -248,7 +249,7 @@ describe('Print from the row', () => {
   });
 });
 
-// #1781: Edit as new, for sent mail only.
+// #1781, #2327: Edit as new, for any non-draft message.
 describe('Edit as new', () => {
   const labels = (role: string | undefined, onEditAsNew?: () => void, keywords: Record<string, boolean> = { $seen: true }) => {
     const { result } = renderHook(() => useMessageActionList({
@@ -271,11 +272,12 @@ describe('Edit as new', () => {
     expect(onEditAsNew).toHaveBeenCalledTimes(1);
   });
 
-  it('is not offered outside Sent, for a draft, or without a handler', () => {
-    expect(labels('sent', vi.fn())).toContain('edit_as_new');
-    expect(labels('inbox', vi.fn())).not.toContain('edit_as_new');
-    expect(labels(undefined, vi.fn())).not.toContain('edit_as_new');
+  it('is offered across folders, but not for a draft or without a handler', () => {
+    for (const role of ['sent', 'inbox', 'archive', 'trash', undefined]) {
+      expect(labels(role, vi.fn())).toContain('edit_as_new');
+    }
     expect(labels('sent', vi.fn(), { $draft: true })).not.toContain('edit_as_new');
+    expect(labels('inbox', vi.fn(), { $draft: true })).not.toContain('edit_as_new');
     expect(labels('sent')).not.toContain('edit_as_new');
   });
 
@@ -307,6 +309,34 @@ describe('Edit as new', () => {
     const menu = screen.getByRole('menu', { name: 'more_actions' });
     fireEvent.click(within(menu).getByTestId('ctx-edit-as-new'));
     expect(onEditAsNew).toHaveBeenCalledTimes(1);
+  });
+
+  it('is in the row menu and reader ⋮ outside Sent (#2327)', () => {
+    const onEditAsNew = vi.fn();
+    const onClose = vi.fn();
+    const { unmount } = render(
+      <EmailContextMenu
+        email={email}
+        position={{ x: 10, y: 10 }}
+        isOpen
+        onClose={onClose}
+        menuRef={{ current: null }}
+        mailboxes={mailboxes}
+        selectedMailbox="inbox"
+        currentMailboxRole="inbox"
+        onEditAsNew={onEditAsNew}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('ctx-edit-as-new'));
+    expect(onEditAsNew).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+    unmount();
+
+    renderViewer({ currentMailboxRole: 'inbox', onEditAsNew });
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    const menu = screen.getByRole('menu', { name: 'more_actions' });
+    fireEvent.click(within(menu).getByTestId('ctx-edit-as-new'));
+    expect(onEditAsNew).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -475,5 +505,49 @@ describe('Save as template', () => {
   it('is not offered where the admin hid personal templates', () => {
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: { personalTemplates: { hidden: true } } } });
     expect(entryOf(email)).toBeUndefined();
+  });
+});
+
+// #2264: a reply that takes the message's files along.
+describe('Reply with attachments', () => {
+  const file = { blobId: 'f1', name: 'offer.pdf', type: 'application/pdf', size: 10, disposition: 'attachment' };
+  const logo = { blobId: 'l1', name: 'logo.png', type: 'image/png', size: 10, disposition: 'inline', cid: 'logo' };
+  const keys = (over: object, onReplyWithAttachments: ((all: boolean) => void) | undefined = vi.fn()) => {
+    const { result } = renderHook(() => useMessageActionList({ email: { ...email, ...over } as Email, onReplyWithAttachments }));
+    return result.current.flatMap((entry) => (entry.kind === 'item' && entry.key.endsWith('with_attachments') ? [entry] : []));
+  };
+
+  it('offers both on a message with a file and more people on it, and says which one ran', () => {
+    const run = vi.fn();
+    const entries = keys({ attachments: [logo, file], cc: [{ email: 'carol@example.com' }] }, run);
+    expect(entries.map((entry) => entry.key)).toEqual(['reply_with_attachments', 'reply_all_with_attachments']);
+    entries.forEach((entry) => entry.run());
+    expect(run.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('leaves out Reply all where it would reach nobody else', () => {
+    useIdentityStore.setState({ identities: [{ id: 'i1', email: 'bob@example.com', name: 'Bob' }] } as never);
+    expect(keys({ attachments: [file] }).map((entry) => entry.key)).toEqual(['reply_with_attachments']);
+    // The sender listed again in To is no second person.
+    const own = { id: 'i2', email: 'me@example.com', name: 'Me' };
+    useIdentityStore.setState({ identities: [own] } as never);
+    const both = { attachments: [file], from: [{ email: 'bob@example.com' }], to: [{ email: 'me@example.com' }, { email: 'bob@example.com' }] };
+    expect(keys(both).map((entry) => entry.key)).toEqual(['reply_with_attachments']);
+    useIdentityStore.setState({ identities: [] } as never);
+  });
+
+  it('needs a file: pictures of the text, a draft or no attachment offer nothing', () => {
+    expect(keys({})).toEqual([]);
+    expect(keys({ attachments: [logo], hasAttachment: true })).toEqual([]);
+    expect(keys({
+      attachments: [{ ...logo, type: 'application/octet-stream', disposition: null }],
+      htmlBody: [{ partId: '1', type: 'text/html' }], bodyValues: { '1': { value: '<img src="cid:logo">' } },
+    })).toEqual([]);
+    expect(keys({ attachments: [file], keywords: { $draft: true } })).toEqual([]);
+  });
+
+  it("goes by the server's flag on a list row whose parts aren't loaded", () => {
+    expect(keys({ attachments: undefined, hasAttachment: true })).not.toEqual([]);
+    expect(keys({ attachments: undefined, hasAttachment: false })).toEqual([]);
   });
 });

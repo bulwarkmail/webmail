@@ -47,6 +47,16 @@ describe('FolderSettings action columns', () => {
     } as never);
   });
 
+  it('closes the icon menu on a second click on the folder icon', () => {
+    render(<FolderSettings />);
+    const icon = screen.getAllByTitle('change_icon')[0];
+    const click = () => { fireEvent.mouseDown(icon); fireEvent.mouseUp(icon); fireEvent.click(icon); };
+    click();
+    expect(screen.getByTitle('Archive')).toBeInTheDocument();
+    click();
+    expect(screen.queryByTitle('Archive')).toBeNull();
+  });
+
   it('gives every row the same number of slots after the counter', () => {
     render(<FolderSettings />);
     const selects = screen.getAllByRole('combobox', { name: /count_mode/ });
@@ -127,13 +137,6 @@ describe('FolderSettings names role folders as the sidebar does', () => {
       expect(screen.getAllByText(`role_${role}`)).toHaveLength(1);
     }
     expect(screen.queryByText('role_scheduled')).toBeNull();
-  });
-
-  it('offers the sidebar names in the move-to and role pickers', () => {
-    render(<FolderSettings />);
-    const options = Array.from(document.querySelectorAll('option')).map(o => o.textContent);
-    expect(options).not.toContain('Sent Items');
-    expect(options).not.toContain('Junk Mail');
   });
 });
 
@@ -228,10 +231,7 @@ describe('FolderSettings row actions menu', () => {
 // #1398: Settings > Folders hides unsubscribed folders on request, and shows
 // or hides each folder by its subscription on the server.
 
-const folder = (id: string, extra: Partial<Mailbox> = {}): Mailbox => ({
-  id, name: id, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-  myRights: rights, isSubscribed: true, isShared: false, ...extra,
-} as Mailbox);
+const folder = (id: string, extra: Partial<Mailbox> = {}) => makeMailbox({ id, name: id, ...extra });
 
 const updateMailbox = vi.fn(async () => {});
 

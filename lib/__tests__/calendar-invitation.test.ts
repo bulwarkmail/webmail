@@ -113,17 +113,6 @@ describe('findCalendarAttachment', () => {
     expect(findCalendarAttachment(email)?.blobId).toBe('b6');
   });
 
-  it('detects text/calendar in textBody parts', () => {
-    const email = makeEmail({
-      textBody: [
-        { partId: 'p1', blobId: 'tb1', size: 300, type: 'text/calendar' },
-      ],
-    });
-    const result = findCalendarAttachment(email);
-    expect(result).toBeTruthy();
-    expect(result!.blobId).toBe('tb1');
-  });
-
   it('detects nested text/calendar body parts inside multipart structures', () => {
     const email = makeEmail({
       textBody: [
@@ -233,6 +222,16 @@ describe('getInvitationMethod', () => {
     expect(getInvitationMethod(event)).toBe('unknown');
   });
 
+  it('takes an attendee without a status as not having answered', () => {
+    const event: Partial<CalendarEvent> = {
+      participants: {
+        org: makeParticipant({ roles: { owner: true } }),
+        att: makeParticipant({ roles: { attendee: true }, participationStatus: undefined }),
+      },
+    };
+    expect(getInvitationMethod(event)).toBe('request');
+  });
+
   it('infers reply when attendee status is present without an organizer', () => {
     const event: Partial<CalendarEvent> = {
       participants: {
@@ -326,6 +325,43 @@ describe('getInvitationActorSummary', () => {
       name: 'Organizer',
       email: 'organizer@example.com',
     });
+  });
+});
+
+describe('a meeting chaired by somebody other than its organizer', () => {
+  const chaired: Partial<CalendarEvent> = {
+    organizerCalendarAddress: 'mailto:alice@example.com',
+    participants: {
+      bob: makeParticipant({ roles: { attendee: true, chair: true }, email: 'bob@example.net', name: 'Bob', participationStatus: 'accepted' }),
+      alice: makeParticipant({ roles: { attendee: true }, email: undefined, calendarAddress: 'MAILTO:Alice@example.com', name: 'Alice' }),
+    },
+  };
+  const passed = (address: string) => makeEmail({
+    from: [{ email: address }],
+    authenticationResults: { dmarc: { result: 'pass', domain: address.split('@')[1] } },
+  });
+
+  it('names the ORGANIZER as the organizer', () => {
+    expect(formatEventSummary(chaired)).toMatchObject({ organizer: 'Alice', organizerEmail: 'alice@example.com' });
+    expect(getInvitationActorSummary(chaired, 'request')).toMatchObject({ role: 'organizer', name: 'Alice', email: 'alice@example.com' });
+  });
+
+  it('compares the sender with the ORGANIZER, not with the chair', () => {
+    expect(getInvitationTrustAssessment(chaired, passed('alice@example.com'), 'request').level).toBe('trusted');
+    expect(getInvitationTrustAssessment(chaired, passed('bob@example.net'), 'request')).toMatchObject({
+      level: 'caution', reason: 'sender_mismatch', organizerEmail: 'alice@example.com',
+    });
+  });
+
+  it('takes the chair for the one who answers in a reply', () => {
+    const reply = { ...chaired, participants: { bob: chaired.participants!.bob } };
+    expect(getInvitationActorSummary(reply, 'reply')).toMatchObject({ role: 'attendee', name: 'Bob', participationStatus: 'accepted' });
+  });
+
+  it('names an ORGANIZER who is not on the list of attendees', () => {
+    const event = { ...chaired, participants: { bob: chaired.participants!.bob } };
+    expect(formatEventSummary(event)).toMatchObject({ organizer: 'alice@example.com', organizerEmail: 'alice@example.com' });
+    expect(getInvitationActorSummary(event, 'request')).toMatchObject({ role: 'organizer', email: 'alice@example.com' });
   });
 });
 

@@ -5,12 +5,9 @@ import { parseJmapServers, redactJmapServers } from '@/lib/admin/jmap-servers';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { getOauthResource, getOauthScopes } from '@/lib/oauth/tokens';
 import { httpOrMailtoOrEmpty, httpUrlOrEmpty, httpUrlOrPathOrEmpty } from '@/lib/config-validation';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-  type BrandingOverrideKey,
-} from '@/lib/admin/domain-branding';
+import type { BrandingOverrideKey } from '@/lib/admin/domain-branding';
+import { brandedSetting, hostBranding } from '@/lib/admin/host-branding';
+import { loginServerOfHost } from '@/lib/admin/login-server';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { parsePluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
 import { browserErrorSettings } from '@/lib/error-reporting/settings';
@@ -29,29 +26,23 @@ import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
  * 3. Runtime env vars (APP_NAME, JMAP_SERVER_URL)
  * 4. Build-time env vars (NEXT_PUBLIC_APP_NAME, NEXT_PUBLIC_JMAP_SERVER_URL)
  * 5. Default values
+ *
+ * On a host bound to a server (DOMAIN_BRANDING `loginServerId`) the server and
+ * provider fields are that server's.
  */
 export async function GET(request: NextRequest) {
   logger.debug('Config requested');
   await configManager.ensureLoaded();
 
-  const host = pickRequestHost(request);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
-
-  // Per-domain override wins over the global value, but only when the
-  // entry explicitly sets that key. Otherwise we fall through to the
-  // global admin/env/default chain.
-  const branded = <T,>(key: BrandingOverrideKey, fallback: T): T => {
-    const override = domainOverrides[key];
-    if (typeof override === 'string' && override.length > 0) return override as T;
-    return configManager.get<T>(key, fallback);
-  };
+  const domainOverrides = hostBranding(request);
+  const branded = <T,>(key: BrandingOverrideKey, fallback: T): T => brandedSetting(domainOverrides, key, fallback);
 
   const appName =
     branded<string>('appName', '') || process.env.NEXT_PUBLIC_APP_NAME || 'Webmail';
-  const jmapServerUrl = configManager.get<string>('jmapServerUrl') || process.env.NEXT_PUBLIC_JMAP_SERVER_URL || '';
+  // A host bound to one server (#2273) gets that server as its only one, the
+  // global server and provider included: the others belong to someone else.
+  const boundServer = loginServerOfHost(request);
+  const jmapServerUrl = boundServer?.url || configManager.get<string>('jmapServerUrl') || process.env.NEXT_PUBLIC_JMAP_SERVER_URL || '';
   const oauthEnabled = configManager.get<boolean>('oauthEnabled', false);
   const oauthOnly = oauthEnabled && configManager.get<boolean>('oauthOnly', false);
   const oauthPasswordFallbackEnabled =
@@ -69,10 +60,10 @@ export async function GET(request: NextRequest) {
       oauthEnabled,
       oauthOnly,
       oauthPasswordFallbackEnabled,
-      oauthClientId: configManager.get<string>('oauthClientId', ''),
-      oauthIssuerUrl: configManager.get<string>('oauthIssuerUrl', ''),
+      oauthClientId: boundServer?.oauth?.clientId || configManager.get<string>('oauthClientId', ''),
+      oauthIssuerUrl: boundServer ? boundServer.oauth?.issuerUrl ?? '' : configManager.get<string>('oauthIssuerUrl', ''),
       oauthScopes: getOauthScopes(),
-      oauthResource: getOauthResource(),
+      oauthResource: boundServer ? '' : getOauthResource(),
       rememberMeEnabled: hasSessionSecret(),
       bookingPagesEnabled: configManager.get<boolean>('bookingPagesEnabled', false),
       meetingPollsEnabled: configManager.get<boolean>('meetingPollsEnabled', false),
@@ -105,7 +96,7 @@ export async function GET(request: NextRequest) {
       allowCustomJmapEndpoint: configManager.get<boolean>('allowCustomJmapEndpoint', false),
       // The domain lists name every organisation served here; the login page
       // only needs them to pick the server by the typed address.
-      jmapServers: redactJmapServers(parseJmapServers(configManager.get<unknown>('jmapServers', [])))
+      jmapServers: redactJmapServers(boundServer ? [boundServer] : parseJmapServers(configManager.get<unknown>('jmapServers', [])))
         .map((server) => (autoPickByDomain ? server : { ...server, domains: [] })),
       jmapServerAutoPickByDomain: autoPickByDomain,
       autoSsoEnabled: configManager.get<boolean>('autoSsoEnabled', false),
@@ -122,6 +113,7 @@ export async function GET(request: NextRequest) {
       accountManagementLabel: configManager.get<string>('accountManagementLabel', ''),
       // Whose Authentication-Results the sender check acts on (lib/trusted-authserv.ts).
       trustedAuthservIds: parseTrustedAuthservIds(configManager.get<string>('trustedAuthservIds', '')),
+      stalwartSpamHeaders: configManager.get<boolean>('stalwartSpamHeaders', false),
       // Where the browser loads privileged plugin frames from (lib/plugin-sandbox/frame-origin.ts).
       pluginFrameSubdomain: parsePluginFrameLabel(configManager.get<string>('pluginFrameSubdomain', '')),
       // Browser-side switches of lib/outgoing-hosts.ts read this (#903).

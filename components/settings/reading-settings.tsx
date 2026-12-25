@@ -4,9 +4,14 @@ import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { DownloadsSettings } from './downloads-settings';
-import { PrivacyLinkRow } from './privacy-settings';
-import { Check, ChevronRight } from '@/components/icons';
+import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './settings-link-row';
+import { Check } from '@/components/icons';
 import { cn } from '@/lib/cn';
+import { IS_LITE } from '@/lib/lite';
+import { stalwartSpamHeaders as spamHeadersShown } from '@/lib/trusted-authserv';
+import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { useEmailStore } from '@/stores/email-store';
+import { OrgLockedNote } from './org-locked-note';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListAfterAction } from '@/hooks/use-return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
@@ -27,6 +32,10 @@ export function ReadingSettings() {
   // As it applies in this layout: left alone, it follows the layout.
   const returnToList = useReturnToListAfterAction();
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
+  const attachmentActionsLocked = isSettingLocked('attachmentActions');
+  // With each of its rows hidden by the admin, the section has nothing to show.
+  const attachmentRowsHidden = isSettingHidden('mailAttachmentAction') && isSettingHidden('attachmentImagePreviewsEnabled') &&
+    isSettingHidden('hideInlineImageAttachments') && isSettingHidden('attachmentActions');
   // Save to Files only with the Files app, Copy as file only in the desktop app.
   const desktopApp = useIsDesktopApp();
   const offeredAttachmentActions = ALL_ATTACHMENT_ACTIONS.filter((action) =>
@@ -48,6 +57,7 @@ export function ReadingSettings() {
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
     showConversationInReader,
+    stalwartSpamHeaders,
     updateSetting,
   } = useSettingsStore();
 
@@ -69,13 +79,15 @@ export function ReadingSettings() {
         </SettingItem>
         )}
 
-        <SettingItem label={t('mark_read_on_reply.label')} description={t('mark_read_on_reply.description')}>
+        {!isSettingHidden('markReadOnReply') && (
+        <SettingItem label={t('mark_read_on_reply.label')} description={t('mark_read_on_reply.description')} locked={isSettingLocked('markReadOnReply')}>
           <ToggleSwitch
             checked={markReadOnReply}
             onChange={(checked) => updateSetting('markReadOnReply', checked)}
             testId="settings-mark-read-on-reply"
           />
         </SettingItem>
+        )}
 
         {offerDoubleClick && (
         <SettingItem label={t('message_double_click.label')} description={t('message_double_click.description')} locked={isSettingLocked('messageDoubleClick')}>
@@ -90,17 +102,20 @@ export function ReadingSettings() {
         </SettingItem>
         )}
 
+        {!isSettingHidden('returnToListAfterAction') && (
         <SettingItem
           label={t('return_to_list_after_action.label')}
           description={returnToList.followsLayout
             ? `${t('return_to_list_after_action.description')} ${tPane('return_to_list_follows_layout')}`
             : t('return_to_list_after_action.description')}
+          locked={isSettingLocked('returnToListAfterAction')}
         >
           <ToggleSwitch
             checked={returnToList.checked}
             onChange={(checked) => updateSetting('returnToListAfterAction', checked)}
           />
         </SettingItem>
+        )}
 
         {!isSettingHidden('showConversationInReader') && (
         <SettingItem label={t('show_conversation.label')} description={t('show_conversation.description')} locked={isSettingLocked('showConversationInReader')}>
@@ -129,16 +144,12 @@ export function ReadingSettings() {
         )}
 
         {/* The plain text font is part of the font settings on Accessibility. */}
-        <SettingItem label={tPage('plain_text_font_link.label')} description={tPage('plain_text_font_link.description')}>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'accessibility', section: 'text' } }))}
-            className="flex items-center gap-2 px-3 py-1.5 bg-muted hover:bg-accent rounded-md transition-colors"
-          >
-            <span className="text-sm text-foreground">{tPage('plain_text_font_link.button')}</span>
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          </button>
-        </SettingItem>
+        <SettingsLinkRow
+          label={tPage('plain_text_font_link.label')}
+          description={tPage('plain_text_font_link.description')}
+          button={tPage('plain_text_font_link.button')}
+          onClick={() => goToSettings('accessibility', 'text')}
+        />
 
         <SettingItem label={t('always_light_mode.label')} description={t('always_light_mode.description')}>
           <ToggleSwitch
@@ -157,11 +168,29 @@ export function ReadingSettings() {
         </SettingItem>
         )}
 
+        {/* The full edition leaves this to the admin (STALWART_SPAM_HEADERS). */}
+        {IS_LITE && (
+        <SettingItem label={t('stalwart_spam_score.label')} description={t('stalwart_spam_score.description')}>
+          <ToggleSwitch
+            checked={stalwartSpamHeaders ?? spamHeadersShown()}
+            onChange={(checked) => {
+              updateSetting('stalwartSpamHeaders', checked);
+              // Loaded messages were read under the old choice: fetch them anew.
+              forgetEmailPrefetches();
+              useEmailStore.setState({ selectedEmail: null });
+            }}
+            testId="settings-stalwart-spam-score"
+          />
+        </SettingItem>
+        )}
+
         <PrivacyLinkRow topic="images" />
       </SettingsSection>
 
+      {!attachmentRowsHidden && (
       <SettingsSection id="attachments" title={tPage('sections.attachments')}>
-        <SettingItem label={t('attachment_click_action.label')} description={t('attachment_click_action.description')}>
+        {!isSettingHidden('mailAttachmentAction') && (
+        <SettingItem label={t('attachment_click_action.label')} description={t('attachment_click_action.description')} locked={isSettingLocked('mailAttachmentAction')}>
           <Select
             value={mailAttachmentAction}
             onChange={(value) => updateSetting('mailAttachmentAction', value as 'preview' | 'download')}
@@ -171,27 +200,35 @@ export function ReadingSettings() {
             ]}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('attachment_image_previews.label')} description={t('attachment_image_previews.description')}>
+        {!isSettingHidden('attachmentImagePreviewsEnabled') && (
+        <SettingItem label={t('attachment_image_previews.label')} description={t('attachment_image_previews.description')} locked={isSettingLocked('attachmentImagePreviewsEnabled')}>
           <ToggleSwitch
             checked={attachmentImagePreviewsEnabled}
             onChange={(checked) => updateSetting('attachmentImagePreviewsEnabled', checked)}
           />
         </SettingItem>
+        )}
 
-        <SettingItem label={t('hide_inline_image_attachments.label')} description={t('hide_inline_image_attachments.description')}>
+        {!isSettingHidden('hideInlineImageAttachments') && (
+        <SettingItem label={t('hide_inline_image_attachments.label')} description={t('hide_inline_image_attachments.description')} locked={isSettingLocked('hideInlineImageAttachments')}>
           <ToggleSwitch
             checked={hideInlineImageAttachments}
             onChange={(checked) => updateSetting('hideInlineImageAttachments', checked)}
           />
         </SettingItem>
+        )}
 
+        {!isSettingHidden('attachmentActions') && (
         <div data-search-label={t('attachment_actions.label')} className="py-3 border-b border-border last:border-0 space-y-3">
           <div>
             <label className="text-sm font-medium text-foreground">{t('attachment_actions.label')}</label>
             <p className="text-xs text-muted-foreground mt-1">{t('attachment_actions.description')}</p>
+            {attachmentActionsLocked && <OrgLockedNote className="mt-1" />}
           </div>
-          <div className="flex flex-wrap gap-2">
+          {/* As in a SettingItem: the admin's choice stays readable, inert keeps mouse and keyboard off it. */}
+          <div className={cn('flex flex-wrap gap-2', attachmentActionsLocked && 'opacity-60')} inert={attachmentActionsLocked || undefined}>
             {offeredAttachmentActions.map((action) => {
               const isEnabled = attachmentActions.includes(action.id);
               return (
@@ -214,7 +251,9 @@ export function ReadingSettings() {
             })}
           </div>
         </div>
+        )}
       </SettingsSection>
+      )}
 
       <DownloadsSettings />
     </div>

@@ -68,7 +68,17 @@ export function isExternalAttachmentResult(value: unknown): value is ExternalAtt
     && (candidate.fileId === undefined || typeof candidate.fileId === 'string');
 }
 
-// ─── All Hook Buses (one per hook across all 20 domains) ─────
+/**
+ * A send check's `{ subject }` where the message offers it; cleaned, and
+ * kept to plugins with compose:write, in plugin-sandbox/hook-payload.ts.
+ */
+function subjectAnswer(result: unknown, email: { canReplaceSubject?: boolean } | undefined): { subject: string } | undefined {
+  if (email?.canReplaceSubject !== true || typeof result !== 'object' || result === null) return undefined;
+  const { subject } = result as { subject?: unknown };
+  return typeof subject === 'string' ? { subject } : undefined;
+}
+
+// ─── All Hook Buses ──────────────────────────────────────────
 
 // §7.1 Email Hooks
 export const emailHooks = {
@@ -82,23 +92,17 @@ export const emailHooks = {
   onEmailDetailRows: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('detail-rows') }),
   onEmailContentRender: new HookBus(),
   onThreadExpand: new HookBus(),
-  // Intercept hook - fires before the composer opens.
-  // Handlers receive ComposeOptions and may mutate fields in place.
-  // Return false to cancel opening the composer.
   onBeforeCompose: new HookBus(),
   onComposerOpen: new HookBus(),
   onComposerClose: new HookBus(),
   // Fails closed with the long send budget: a guard that asks the user and
-  // gets no answer must not let the mail go out behind its dialog.
-  onBeforeEmailSend: new HookBus(COMPOSE_SEND_TIMEOUT_MS, { failClosed: true }),
+  // gets no answer must not let the mail go out behind its dialog. Where the
+  // message offers it (canReplaceSubject), a handler's `{ subject }` replaces
+  // its subject for this send (#2107).
+  onBeforeEmailSend: new HookBus(COMPOSE_SEND_TIMEOUT_MS, { failClosed: true, answer: subjectAnswer }),
   onAfterEmailSend: new HookBus(),
-  // Transform hook - fires before the draft is auto-saved to the server.
-  // Receive fields passed to client.createDraft and may mutate fields in place.
-  // Return false to cancel the auto-save or a the fields.
   onBeforeDraftAutoSave: new HookBus(undefined, { silentVeto: true }),
   onDraftAutoSave: new HookBus(),
-  // Transform hook - fires before a draft is created from an email in draft mailbox.
-  // Receive a Email object and may mutate fields in place.
   onBeforeEditDraft: new HookBus(),
   onBeforeEmailDelete: new HookBus(),
   onAfterEmailDelete: new HookBus(),
@@ -161,15 +165,8 @@ export const emailHooks = {
   // attachment. Handler receives AttachmentInfo (size/type/name only - the
   // raw file is not exposed). Return false to refuse the upload.
   onBeforeAttachmentUpload: new HookBus(),
-  // Intercept hook fired before a file is uploaded to JMAP server. 
-  // It is fired after onBeforeAttachmentUpload.
-  // Handler receive the {file: File, blobId: 'undefined'} object. 
-  // If it uploaded, it must return the object with true blobId. 
-  // Here, the raw file sended is exposed and can be modified or replaced.
-  // A handler may also return an ExternalAttachmentResult to drop the
-  // attachment entirely and append replacement html/text to the body, which
-  // lets a plugin offload the file elsewhere and leave a link behind. That
-  // offload is a real upload, hence the extended per-handler budget.
+  // Fired after onBeforeAttachmentUpload, with the real file, which a
+  // handler may modify or replace.
   onBeforeBlobUpload: new HookBus(BLOB_UPLOAD_TIMEOUT_MS),
   // Observer fired after an attachment has been uploaded and its blobId is
   // available. Handler receives AttachmentInfo with `blobId` populated.
@@ -477,9 +474,6 @@ export const themeHooks = {
 export const toastHooks = {
   onToastShow: new HookBus(),
   onToastDismiss: new HookBus(),
-  // Observer fired when the user clicks an OS-level browser notification
-  // dispatched by the host. Handler receives { tag: string, data?: unknown }
-  // matching the original notification options.
   onNotificationClick: new HookBus(),
 };
 
@@ -547,11 +541,11 @@ export const sidebarAppHooks = {
 // The answers are kept per address (plugin-sandbox/avatar-resolve.ts), which
 // asks again when handlers come or go.
 export const avatarHooks = {
-  onAvatarResolve: new HookBus(undefined, { onChange: avatarResolversChanged }),
+  onAvatarResolve: new HookBus(undefined, { nullPasses: true, errorsExpected: true, onChange: avatarResolversChanged }),
   // Transform hook (#633): handlers receive (current: { name, email } | null,
   // { email: EmailSummary }) and return the sender to show for the message
   // instead of its From, or undefined/null to pass through. Display only.
-  onSenderResolve: new HookBus(undefined, { onChange: senderHandlersChanged }),
+  onSenderResolve: new HookBus(undefined, { nullPasses: true, onChange: senderHandlersChanged }),
 };
 
 function avatarResolversChanged(): void {
@@ -569,11 +563,6 @@ export const routerHooks = {
 
 // §7.22 Render Hooks
 export const renderHooks = {
-  // Transform hook - runs for each visible email list row.
-  // Initial value: EmailListBadge[]  (always starts as [])
-  // Second argument: { emailId: string; email: EmailReadView }
-  // Handlers return a new (or extended) badges array.
-  // Rendered by the email list row component next to the subject line.
   // Rows drawn before a plugin started ask again once its handler is there.
   onEmailListItemRender: new HookBus(undefined, { onChange: rowBadgeHandlersChanged }),
   // Transform hook - runs when an email is opened, BEFORE the viewer computes

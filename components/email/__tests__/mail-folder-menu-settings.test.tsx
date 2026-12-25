@@ -46,6 +46,14 @@ describe('Sort', () => {
       expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'sent', { background: true });
     });
 
+    it('keeps the order of the Inbox when Newest is picked in another folder', () => {
+      const order = [{ criterion: 'from', direction: 'asc' }];
+      useSettingsStore.setState({ messageListOrder: order } as never);
+      openSort('sent');
+      fireEvent.click(screen.getByTestId('mail-sort-newest'));
+      expect(useSettingsStore.getState().messageListOrder).toEqual(order);
+    });
+
     it('leaves out read state and stars when the server cannot order by them', () => {
       useAuthStore.setState({ client: { getEmailQuerySortOptions: () => ['receivedAt', 'from'] } } as never);
       openSort('inbox');
@@ -86,13 +94,13 @@ describe('Group by date', () => {
       policy: { ...state.policy, restrictions: { ...state.policy.restrictions, groupListByDate: rule } },
     }));
 
-  describe('Group by date in the list ⋮', () => {
+  describe('Grouping in the list ⋮', () => {
     it('sits right after Sort and shows the setting', () => {
       openMenu();
       const item = screen.getByTestId('mail-group-by-date');
       expect(item.getAttribute('role')).toBe('menuitemcheckbox');
       expect(item.getAttribute('aria-checked')).toBe('false');
-      expect(item.textContent).toContain('group_by_date');
+      expect(item.textContent).toContain('group_by_sort');
       const entries = [...screen.getByRole('menu').querySelectorAll('[role^="menuitem"]')];
       expect(entries.indexOf(item)).toBe(entries.indexOf(screen.getByTestId('mail-sort')) + 1);
     });
@@ -123,5 +131,61 @@ describe('Group by date', () => {
       openMenu();
       expect(screen.getByTestId('mail-group-by-date')).toBeDisabled();
     });
+  });
+});
+
+describe('Sort while the admin fixes "Apply to all folders"', () => {
+  // #2231: picked outside the Inbox while the order applies to the Inbox only,
+  // Sort turns "Apply to all folders" on. With that setting locked or hidden by
+  // the admin it can't, so Sort is disabled there.
+
+  const initial = { policy: usePolicyStore.getState() };
+  const fetchEmails = vi.fn().mockResolvedValue(undefined);
+
+  beforeEach(() => {
+    useSettingsStore.setState({ messageListOrder: [], messageListOrderScope: 'inbox' } as never);
+    useAuthStore.setState({ client: { getEmailQuerySortOptions: () => null } } as never);
+    useEmailStore.setState({ selectedMailbox: 'sent', fetchEmails } as never);
+  });
+
+  afterEach(() => {
+    usePolicyStore.setState(initial.policy, true);
+  });
+
+  const restrictScope = (rule: { hidden?: boolean; locked?: boolean }) =>
+    usePolicyStore.setState((state) => ({
+      policy: { ...state.policy, restrictions: { ...state.policy.restrictions, messageListOrderScope: rule } },
+    }));
+
+  function openMenu(folderRole: string) {
+    render(<MailFolderMenu folderRole={folderRole} onMarkAllFoldersRead={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('mail-folder-menu'));
+  }
+
+  it.each([{ locked: true }, { hidden: true }])('is disabled outside the Inbox with the scope %o', (rule) => {
+    restrictScope(rule);
+    openMenu('sent');
+    const sort = screen.getByTestId('mail-sort');
+    expect(sort.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(sort);
+    expect(screen.queryByTestId('mail-sort-oldest')).toBeNull();
+    expect(useSettingsStore.getState().messageListOrderScope).toBe('inbox');
+  });
+
+  it('still sorts the Inbox and leaves the scope alone', () => {
+    restrictScope({ locked: true });
+    openMenu('inbox');
+    fireEvent.click(screen.getByTestId('mail-sort'));
+    fireEvent.click(screen.getByTestId('mail-sort-oldest'));
+    const { messageListOrder, messageListOrderScope } = useSettingsStore.getState();
+    expect(messageListOrder).toEqual([{ criterion: 'receivedAt', direction: 'asc' }]);
+    expect(messageListOrderScope).toBe('inbox');
+  });
+
+  it('sorts any folder while the admin applies the order to all folders', () => {
+    useSettingsStore.setState({ messageListOrderScope: 'all' } as never);
+    restrictScope({ locked: true });
+    openMenu('sent');
+    expect(screen.getByTestId('mail-sort').getAttribute('aria-disabled')).toBeNull();
   });
 });

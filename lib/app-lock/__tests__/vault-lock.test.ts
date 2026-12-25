@@ -2,14 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setVaultLockDeadlineForTests, VaultBusyError, withVaultLock, withVaultLockIfFree } from '../vault-lock';
 import { installFakeLocks } from './fake-locks';
 
-function deferred() {
-  let resolve: () => void = () => {};
-  const promise = new Promise<void>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
 let locks: ReturnType<typeof installFakeLocks> | null = null;
 
 afterEach(() => {
@@ -22,7 +14,7 @@ describe('the vault lock', () => {
   it('runs changes one at a time across tabs, under one name', async () => {
     locks = installFakeLocks();
     const events: string[] = [];
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const first = withVaultLock(async () => {
       events.push('first starts');
       await gate.promise;
@@ -43,7 +35,7 @@ describe('the vault lock', () => {
   it('a lock-time seal goes on at once while another change holds it, and takes it when it is free', async () => {
     locks = installFakeLocks();
     const events: string[] = [];
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const holder = withVaultLock(async () => {
       events.push('PIN change holds the lock');
       await gate.promise;
@@ -86,7 +78,7 @@ describe('the vault lock', () => {
   it('without Web Locks, this tab\'s own changes still take turns, and one that fails doesn\'t stop the next', async () => {
     expect((navigator as unknown as { locks?: unknown }).locks).toBeUndefined();
     const events: string[] = [];
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const first = withVaultLock(async () => {
       events.push('first starts');
       await gate.promise;
@@ -107,7 +99,7 @@ describe('the vault lock', () => {
 
   it('without Web Locks, a turn behind a change that never ends gives up after the deadline, and the queue goes on after it', async () => {
     setVaultLockDeadlineForTests(50);
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const stuck = withVaultLock(async () => {
       await gate.promise;
       return 'stuck done';

@@ -52,6 +52,35 @@ describe('a handed-in body that has the signature without markers', () => {
   });
 });
 
+// #2228: a plugin's compose.reply({ text }) went in as one paragraph with
+// <br><br> between paragraphs, which the editor then split into doubled
+// spacing as soon as the user typed above it.
+describe('a reply started from plain text', () => {
+  const signature = { identity: null, separator: false, inNewMail: false, aboveQuote: false };
+  const body = (draftText: string, plainTextMode = false) => buildInitialBody({
+    mode: 'reply', plainTextMode, draftText, replyTo: undefined, quoteHeader: null,
+    quoteRemoteAllowed: () => false, signature,
+  });
+
+  it('makes a blank line a new paragraph and a single one a line break', () => {
+    expect(body('Hello Peter,\n\nFirst point.\nStill the first.\n\nSecond point.')).toBe(
+      '<p>Hello Peter,</p><p>First point.<br>Still the first.</p><p>Second point.</p>',
+    );
+  });
+
+  it('normalizes Windows and lone carriage-return line endings first', () => {
+    expect(body('one\r\n\r\ntwo\rthree')).toBe('<p>one</p><p>two<br>three</p>');
+  });
+
+  it('escapes the text instead of trusting it as HTML', () => {
+    expect(body('<b>bold</b> & "quoted"')).toBe('<p>&lt;b&gt;bold&lt;/b&gt; &amp; &quot;quoted&quot;</p>');
+  });
+
+  it('leaves the text as it is in plain-text mode', () => {
+    expect(body('one\n\ntwo', true)).toBe('one\n\ntwo');
+  });
+});
+
 describe('the HTML quote in a fresh composer', () => {
   it.each(['reply', 'replyAll', 'forward'] as const)('keeps app-host resources out of a %s in both remote-content modes', (mode) => {
     const htmlBody = [
@@ -83,3 +112,12 @@ describe('the HTML quote in a fresh composer', () => {
   });
 });
 
+describe('a signature that is only a picture, in plain text', () => {
+  it('leaves no signature line with nothing under it', () => {
+    const signature = { identity: { htmlSignature: '<img src="https://example.org/logo.png">' }, separator: true, inNewMail: true, aboveQuote: true };
+    const base = { plainTextMode: true, draftText: 'Hi', quoteRemoteAllowed: () => false, signature };
+    expect(buildInitialBody({ ...base, mode: 'compose', quoteHeader: null })).toBe('Hi');
+    const quoteHeader = { text: 'On Mon, Bob wrote:', html: '' };
+    expect(buildInitialBody({ ...base, mode: 'reply', replyTo: { body: 'original' }, quoteHeader })).toBe('Hi\n\nOn Mon, Bob wrote:\n> original');
+  });
+});

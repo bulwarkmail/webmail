@@ -35,9 +35,7 @@ vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () =
 vi.mock('@/lib/plugin-storage', async original => ({ ...await original<typeof import('@/lib/plugin-storage')>(), fileStorage: {
   saveFile: vi.fn().mockResolvedValue(undefined), getFile: vi.fn().mockResolvedValue(null), deleteFile: vi.fn().mockResolvedValue(undefined),
 } }));
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>message viewer</div> }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
@@ -71,6 +69,16 @@ vi.mock('@/hooks/use-popouts-available', () => ({
   useOpenEmailInWindow: () => null,
 }));
 vi.mock('@/lib/popout/open', () => ({ openComposerWindow: () => popout }));
+// "Always write messages in a new window" (the desktop app), off unless a test turns it on.
+const inWindow = vi.hoisted(() => ({ on: false, opened: 0 }));
+vi.mock('@/lib/popout/compose-in-window', () => ({
+  composeInWindowHere: () => inWindow.on,
+  openComposerInWindow: () => {
+    if (!inWindow.on) return false;
+    inWindow.opened += 1;
+    return true;
+  },
+}));
 
 const { MailApp } = await import('../mail-app');
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
@@ -140,6 +148,7 @@ beforeEach(() => {
   vi.stubGlobal('XMLHttpRequest', class { constructor() { throw new Error('Unexpected XHR'); } });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   submit.mockClear(); popout.handOver.mockClear(); popout.cancel.mockClear();
+  inWindow.on = false; inWindow.opened = 0;
   resetComposerSessions(); clearRescuedDrafts(); takeReturnedComposer(); takeHandedOffComposeDraft();
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
@@ -306,6 +315,19 @@ describe.each([false, true])('composer recovery ownership (Strict Mode: %s)', st
     await act(async () => { await vi.advanceTimersByTimeAsync(discarded.duration! + 1); });
     expect(client.deleteEmail).not.toHaveBeenCalled();
   });
+  it.each(['default', 'mountain-view'])('a new message written in its own window leaves no Continue draft bar here (%s)', async layout => {
+    useSettingsStore.setState({ interfaceLayout: layout as 'default' });
+    // A composer opened and discarded here first, so the next one mounts at once.
+    await openFresh(strict);
+    fireEvent.click(screen.getByRole('button', { name: 'discard' }));
+    await waitFor(() => expect(screen.queryByTestId('composer-subject')).toBeNull());
+    inWindow.on = true;
+    fireEvent.click(screen.getByText('stub compose'));
+    await waitFor(() => expect(inWindow.opened).toBe(1));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    expect(screen.queryByTestId('composer-subject')).toBeNull();
+    expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+  });
   it('intentional rescued-draft adoption and Continue preserve the snapshot', async () => {
     render(strict ? <React.StrictMode><MailApp /></React.StrictMode> : <MailApp />);
     act(() => keepRescuedDraft(recoveryData()));
@@ -346,6 +368,21 @@ it('preserves a Pro tab handoff and the edited snapshot handed back to Pro', asy
   expect(data?.initialData).toMatchObject({ subject: 'Pro edited', body: 'Pro edited body' });
   expect(data?.sourceEmailId).toBe('source-A');
   expect(data?.sourceEmailSource).toEqual({ clientAccountId: 'login-a', accountId: 'shared' });
+});
+// Its draft was saved before the window narrowed, and nothing was written since: the composer
+// has nothing new to report, and the message was gone from the screen when the window widened.
+it('takes a message nobody wrote on back to Pro as well, once', async () => {
+  const id = useProTabStore.getState().openComposeTab({ sessionId: 1, mode: 'compose', title: 'From Pro',
+    initialData: { ...recoveryData('From Pro'), draftId: 'saved-draft', unsaved: false }, sourceEmailId: 'source-A', sourceEmailSource: { clientAccountId: 'login-a', accountId: 'shared' } });
+  handOffComposeTab(id);
+  resize(500);
+  const view = render(<MailApp />);
+  await waitFor(() => expect(subject()).toHaveValue('From Pro'));
+  act(() => useSettingsStore.setState({ proInterface: true }));
+  resize(1200, view.unmount);
+  await waitFor(() => expect(useProTabStore.getState().tabs.filter(tab => tab.kind === 'compose')).toHaveLength(1));
+  const data = useProTabStore.getState().tabs.find(tab => tab.kind === 'compose')?.composeData;
+  expect(data).toMatchObject({ title: 'From Pro', sourceEmailId: 'source-A', initialData: { subject: 'From Pro', draftId: 'saved-draft' } });
 });
 it('moves the authoritative snapshot to a pop-out without resurrecting inline recovery', async () => {
   await replaceWithB(false, true);

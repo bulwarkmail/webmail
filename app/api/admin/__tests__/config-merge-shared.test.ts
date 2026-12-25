@@ -97,3 +97,40 @@ describe('list saves with a shared store', () => {
     expect(config.jmapServers[0]).toMatchObject({ label: 'Corp mail', oauth: { clientId: 'webmail', clientSecret: 'secret-saved-elsewhere' } });
   });
 });
+
+// The palette of a DOMAIN_BRANDING entry has no field of its own in the admin
+// console. Every admin save that rewrites the list must keep it.
+const palette = { light: { primary: '#0b3d91' }, dark: { primary: '#7cc4ff' } };
+
+function patch(body: unknown) {
+  return patchConfig(new NextRequest('https://mail.example/api/admin/config', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+}
+
+describe('admin saves keep a domain palette', () => {
+  it('stores the palette sent with the list, without invalid values', async () => {
+    const res = await patch({
+      domainBranding: [{ host: 'a.example', palette: { ...palette, light: { primary: '#0b3d91', accent: 'url(x)' } } }],
+    });
+    expect(res.status).toBe(200);
+    expect((await stored()).domainBranding).toEqual([{ host: 'a.example', palette }]);
+  });
+
+  it('keeps it when a file is uploaded for the domain and when the file is removed', async () => {
+    expect((await patch({ domainBranding: [{ host: 'a.example', palette }] })).status).toBe(200);
+
+    expect((await upload('a.example')).status).toBe(200);
+    expect((await stored()).domainBranding[0]).toMatchObject({ host: 'a.example', palette });
+    expect((await stored()).domainBranding[0].faviconUrl).toBeTruthy();
+
+    const res = await deleteBranding(new NextRequest('https://mail.example/api/admin/branding', {
+      method: 'DELETE',
+      body: JSON.stringify({ slot: 'faviconUrl', host: 'a.example' }),
+    }));
+    expect(res.status).toBe(200);
+    expect((await stored()).domainBranding).toEqual([{ host: 'a.example', palette }]);
+  });
+});

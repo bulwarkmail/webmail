@@ -17,16 +17,12 @@ vi.mock('@/components/error', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
   EmailViewerErrorFallback: () => null,
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
+
 vi.mock('@/stores/toast-store', () => ({ toast: { error: () => {}, success: () => {} } }));
 vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
 vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 
-function selectorStore<T extends object>(state: T) {
-  const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
-  hook.getState = () => state;
-  return hook;
-}
+const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-store'));
 
 const auth = vi.hoisted(() => ({ state: { client: null as unknown, activeAccountId: 'alice', getClientForAccount: () => undefined } }));
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: selectorStore(auth.state) }));
@@ -49,7 +45,7 @@ vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ id
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const message = (id: string) => ({
   id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },
@@ -77,5 +73,20 @@ describe('the star in a folder tab reader', () => {
     const shown = viewerProps.current!.email as { id: string; keywords: Record<string, boolean> };
     expect(shown.id).toBe('m2');
     expect(shown.keywords.$flagged).toBeFalsy();
+  });
+
+  it('takes the color bits off with the star (#2083)', async () => {
+    const client = {
+      getEmail: vi.fn(async (id: string) => ({ ...message(id), keywords: { $seen: true, $flagged: true, $mailflagbit2: true } })),
+      getUsername: () => 'me@example.org',
+      getAccountId: () => 'a',
+    };
+    render(<ProEmailView emailId="m3" client={client as never} clientAccountId="alice" onClose={() => {}} />);
+    await waitFor(() => expect((viewerProps.current?.email as { id?: string } | undefined)?.id).toBe('m3'));
+
+    let unstarred: Promise<void> = Promise.resolve();
+    act(() => { unstarred = (viewerProps.current!.onToggleStar as () => Promise<void>)(); });
+    await act(async () => { star.release(); await unstarred; });
+    expect((viewerProps.current!.email as { keywords: Record<string, boolean> }).keywords).toEqual({ $seen: true });
   });
 });

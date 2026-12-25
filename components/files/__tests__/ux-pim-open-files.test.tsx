@@ -4,10 +4,10 @@ import { FileGridView, FileListView, type FileItemHandlers } from '../file-views
 import { FileBrowser } from '../file-browser';
 import { FilePreviewModal } from '../file-preview-modal';
 import { BACKDROP_GRACE_MS } from '../preview-shell';
-import { useFileStore, type FileResource } from '@/stores/file-store';
+import type { FileResource } from '@/stores/file-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_FILES_SETTINGS } from '@/lib/files-settings';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // pim-3: a double-click opens a file and the preview stays open; the name is
 // plain text in both views (a click selects). pim-16: a file with no preview
@@ -114,10 +114,7 @@ describe('the preview stays open after the click that opened it (pim-3)', () => 
 });
 
 function renderBrowser(props: Partial<React.ComponentProps<typeof FileBrowser>> = {}) {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({ client, sharedRoots: [], allFolders: [docs], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-  });
+  const client = showRoot([docs]);
   const h = {
     onPreviewFile: vi.fn(),
     onPreviewImage: vi.fn(),
@@ -125,50 +122,7 @@ function renderBrowser(props: Partial<React.ComponentProps<typeof FileBrowser>> 
     onShowFileInfo: vi.fn(),
     onSetSelection: vi.fn(),
   };
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/"
-      resources={[docs, notes, budget]}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-      {...h}
-      {...props}
-    />,
-  );
+  render(<FileBrowser {...browserProps(client)} resources={[docs, notes, budget]} {...h} {...props} />);
   return h;
 }
 

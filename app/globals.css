@@ -96,6 +96,8 @@
   /* Unread indicator */
   --color-unread: var(--brand-primary, #3b82f6);
 
+  --color-pane-hover: color-mix(in srgb, var(--color-foreground) 8%, transparent);
+
   /* Chart colors */
   --color-chart-1: #3b82f6;
   --color-chart-2: #22c55e;
@@ -384,6 +386,27 @@ optgroup {
   }
 }
 
+/* The page-loading bar (components/layout/navigation-progress.tsx): a segment
+   that runs along the top edge, toward the end edge in RTL too. With reduced
+   motion the animation ends at once and the segment rests at its own size,
+   the whole width. */
+@keyframes navigation-progress {
+  from {
+    inset-inline-start: -30%;
+    inline-size: 30%;
+  }
+  to {
+    inset-inline-start: 100%;
+    inline-size: 30%;
+  }
+}
+
+.navigation-progress-segment {
+  inset-inline-start: 0;
+  inline-size: 100%;
+  animation: navigation-progress 1.2s ease-in-out infinite;
+}
+
 .toast-enter {
   animation: toast-enter var(--toast-move) var(--toast-ease) forwards;
 }
@@ -522,6 +545,19 @@ html[data-window-controls] [data-pane-strip] {
 }
 
 /*
+ * With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and
+ * the strip and the side panel below it are as without the controls.
+ */
+html[data-window-controls] [data-top-bar] {
+  height: max(var(--titlebar-row-height), 2.75rem);
+}
+
+html[data-window-controls] [data-top-bar] ~ * [data-pane-strip] {
+  height: 2.25rem;
+  align-items: stretch;
+}
+
+/*
  * As far as the traffic lights reach into the row, which lib/window-controls-overlay.ts
  * sets on each: a row right of the rail needs only the part past the rail.
  */
@@ -540,7 +576,8 @@ html[data-menu-bar] {
   --titlebar-inset: var(--menu-bar-height);
 }
 
-html[data-menu-bar][data-window-controls] [data-window-end-column] {
+html[data-menu-bar][data-window-controls] [data-window-end-column],
+html[data-window-controls] [data-top-bar] ~ * [data-window-end-column] {
   padding-top: 0;
 }
 
@@ -672,6 +709,17 @@ html[data-window-controls-left] [data-window-rail] {
   padding-top: 0;
 }
 
+/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), beside the bar above the tabs too. */
+html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]) [data-window-rail] {
+  padding-top: var(--titlebar-row-height);
+}
+
+/* Pro's tab strip under that strip, or the bar above it: its empty part drags the window as well. */
+html[data-window-controls-left] :is([data-pane-strip], [data-top-bar]) {
+  app-region: drag;
+  -webkit-app-region: drag;
+}
+
 html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
   padding-top: 0;
 }
@@ -683,43 +731,6 @@ html[data-window-controls-left][data-window-controls]:not([data-interface-layout
 html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-window-beside-controls] {
   top: calc(var(--app-top-inset) + 1.25rem);
   right: 1.25rem;
-}
-
-/* Safe area insets for notched devices (iPhone X+, etc.) */
-.safe-area-inset-top {
-  padding-top: env(safe-area-inset-top);
-}
-
-.safe-area-inset-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
-.safe-area-inset-left {
-  padding-left: env(safe-area-inset-left);
-}
-
-.safe-area-inset-right {
-  padding-right: env(safe-area-inset-right);
-}
-
-/* Minimum touch targets (44x44px recommended by Apple HIG) */
-.touch-target {
-  min-height: 44px;
-  min-width: 44px;
-}
-
-/* Prevent text selection on mobile for UI elements */
-.no-select {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-/* Smooth transitions for view switching */
-.view-transition {
-  transition:
-    transform 0.3s ease-in-out,
-    opacity 0.3s ease-in-out;
 }
 
 /* Hide scrollbar on mobile while keeping functionality */
@@ -741,19 +752,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
 .scroll-hidden {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-/* Mobile backdrop blur support */
-@supports (backdrop-filter: blur(8px)) {
-  .mobile-backdrop {
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-}
-
-/* Prevent overscroll bounce on iOS */
-.no-overscroll {
-  overscroll-behavior: none;
 }
 
 /* iOS Safari zooms the viewport whenever a focused field computes below 16px,
@@ -801,48 +799,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   animation: shake 0.4s ease-in-out;
 }
 
-/* Fade in animation (for popovers) */
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.2s ease-out;
-}
-
-/* Slide in from right animation (for mobile views) */
-@keyframes slide-in-from-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.animate-slide-in-from-right {
-  animation: slide-in-from-right 0.3s ease-out;
-}
-
-/* Slide in from left animation (for sidebar) */
-@keyframes slide-in-from-left {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.animate-slide-in-from-left {
-  animation: slide-in-from-left 0.3s ease-out;
-}
-
 /* Reduced motion: respect the OS preference unless the user turned Reduce
    motion off in Settings > Accessibility. */
 @media (prefers-reduced-motion: reduce) {
@@ -872,14 +828,6 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   transition-property: all, visibility, top, right, bottom, left !important;
   transition-duration: 0.01ms, 0s, 0s, 0s, 0s, 0s !important;
   scroll-behavior: auto !important;
-}
-
-/* Disable backdrop-filter on mobile for performance */
-@media (max-width: 767px) {
-  .mobile-backdrop {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
 }
 
 /* RTL: mirror directional icons (chevrons/arrows) so prev/next, back/forward,
@@ -1259,10 +1207,19 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
   padding-right: calc(var(--row-actions-w) + 0.5rem);
   padding-left: 0.75rem;
 }
+html[dir="rtl"] [data-row-line=""][data-hover-actions-shown] {
+  padding-left: var(--row-actions-w, 0px);
+  max-height: var(--row-line-h);
+}
 
 /* A menu opened under the pointer: the item there isn't hovered until the pointer moves. */
 [data-pointer-unarmed] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover {
   background-color: transparent;
+}
+/* On the way to an open submenu (hooks/use-menu-aim.ts) the entries crossed don't light up, whatever the theme. */
+[data-menu-aiming] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover:not([aria-expanded="true"]) {
+  background-color: transparent !important;
+  color: inherit !important;
 }
 /* Print root wrapper is hidden outside print media, and device-policy print
    blocking hides the app on Ctrl+P before any PrintRoot mounts. */
@@ -1285,4 +1242,11 @@ html[dir="rtl"] [data-menu-row][data-hover-actions-shown] [data-row-header] ~ * 
     color: #111;
     font: 14pt/1.4 var(--font-sans, system-ui, sans-serif);
   }
+}
+
+/* A frame swallows a drag: while a tab, a message or a folder is dragged over the window
+   (components/pro/pro-tab-drag.ts), what lies around the frame gets it instead. Apps and
+   documents are laid over their pane, so there the whole layer steps aside. */
+html[data-tab-drag] :is(iframe, [data-sidebar-app-frames], [data-sidebar-app-frames] *, [data-document-frame]) {
+  pointer-events: none;
 }

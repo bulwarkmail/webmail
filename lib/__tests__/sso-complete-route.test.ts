@@ -89,6 +89,8 @@ describe('/api/auth/sso/complete', () => {
     expect(res.status).toBe(200);
     expect(exchangeCodeForTokens).toHaveBeenCalledOnce();
     expect(jar.get('jmap_rt')).toBe('rt');
+    // The browser connects there, not to the global server (#2273).
+    expect(res.body.server_url).toBe('https://mail.example.org');
   });
 
   it('writes a sixth account to its own slot, not over the first account', async () => {

@@ -17,11 +17,7 @@ import { shortcutContextFor } from './app-context';
 import { noteUserAction } from './user-actions';
 
 interface Binding {
-  pluginId: string;
-  shortcutId: string;
   keys: string;          // "Ctrl+Shift+L"
-  label: string;
-  category?: string;
   invoke: () => Promise<void>;
 }
 
@@ -85,16 +81,11 @@ function comboId(combo: NormalisedCombo): string {
 }
 
 function eventMatches(ev: KeyboardEvent, combo: NormalisedCombo): boolean {
-  if (combo.ctrl !== (ev.ctrlKey || ev.metaKey ? ev.ctrlKey : false)) {
-    // Treat Ctrl and Cmd as equivalent: a binding declaring Ctrl matches a
-    // Cmd press on macOS.
-    if (combo.ctrl) {
-      if (!(ev.ctrlKey || ev.metaKey)) return false;
-    } else if (ev.ctrlKey) return false;
-  }
+  // Ctrl and Cmd are one key here, as in comboId: a binding declaring either
+  // matches both.
+  if ((combo.ctrl || combo.meta) !== (ev.ctrlKey || ev.metaKey)) return false;
   if (combo.shift !== ev.shiftKey) return false;
   if (combo.alt !== ev.altKey) return false;
-  if (!combo.ctrl && combo.meta !== ev.metaKey) return false;
   if (ev.key.toLowerCase() === combo.key) return true;
   // A letter is the one the key types (Colemak, AZERTY). Where that is no
   // ASCII character (Alt+A is "å" on macOS, a Cyrillic layout) the key's US
@@ -155,11 +146,7 @@ export function registerShortcuts(
     }
     taken.add(comboId(combo));
     bindings.set(key, {
-      pluginId: instance.pluginId,
-      shortcutId: sc.id,
       keys: sc.keys,
-      label: sc.label,
-      category: sc.category,
       invoke: async () => {
         noteUserAction(instance.pluginId);
         try {

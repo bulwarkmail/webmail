@@ -30,6 +30,8 @@ export function useMentionPicker({ people, more = [], selfId, text, setText }: {
   const [active, setActive] = useState(0);
   const [closedAt, setClosedAt] = useState<number | null>(null);
   const [picked, setPicked] = useState<PickedMention[]>([]);
+  // The closed @ is gone: a new one typed at its place opens the list again.
+  if (closedAt !== null && text[closedAt] !== '@') setClosedAt(null);
   const at = mentionQueryAt(text, caret);
   const candidates = useMemo(() => {
     if (!at) return [];

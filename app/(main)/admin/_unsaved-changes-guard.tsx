@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAdminUnsavedStore, selectHasUnsaved } from '@/stores/admin-unsaved-store';
 
@@ -39,6 +40,9 @@ function guardedMark(): unknown {
  * gesture, and closing or reloading the tab gets the browser's own prompt.
  */
 export function UnsavedChangesGuard() {
+  // The same dialog as for unsaved user settings.
+  const tSettings = useTranslations('settings');
+  const tAdminCommon = useTranslations('admin.common');
   const hasUnsaved = useAdminUnsavedStore(selectHasUnsaved);
   const pendingLeave = useAdminUnsavedStore((s) => s.pendingLeave);
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
@@ -124,10 +128,10 @@ export function UnsavedChangesGuard() {
       isOpen={isOpen}
       onClose={cancelLeave}
       onConfirm={confirmLeave}
-      title="Discard changes?"
-      message="Your changes haven't been saved."
-      cancelText="Keep editing"
-      confirmText="Discard"
+      title={tSettings('discard_changes')}
+      message={tSettings('unsaved_changes')}
+      cancelText={tSettings('keep_editing')}
+      confirmText={tAdminCommon('discard')}
       variant="destructive"
     />
   );

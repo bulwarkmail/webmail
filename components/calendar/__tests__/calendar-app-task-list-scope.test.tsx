@@ -10,13 +10,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useAccountStore } from '@/stores/account-store';
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -29,13 +23,9 @@ vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => n
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { RIGHTS } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
-
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
 
 const calendars = [{
   id: 'tasks-cal', name: 'Tasks', color: '#123456', isDefault: true, isTasksOnly: true, sortOrder: 0,
@@ -144,7 +134,7 @@ describe('CalendarApp task list recurring scope handling', () => {
     const titleBtn = (await screen.findByText('Long run')).closest('button')!;
     fireEvent.click(titleBtn);
 
-    const dueInput = await screen.findByDisplayValue('2026-11-15');
+    const dueInput = await screen.findByDisplayValue('11/15/2026');
     expect(dueInput).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'tasks.delete' }));
@@ -181,7 +171,7 @@ describe('CalendarApp task list recurring scope handling', () => {
       expect(requestOpenTask(plugin, 'r2n')).toBe(true);
     });
 
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
   });
 
   it('asks for the recurrence scope on context-menu Due date and updates only the open occurrence on "This task only"', async () => {
@@ -215,7 +205,7 @@ describe('CalendarApp task list recurring scope handling', () => {
     render(<CalendarApp surface="tasks" />);
     const titleBtn = (await screen.findByText('Long run')).closest('button')!;
     fireEvent.click(titleBtn);
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
 
     const row = screen.getByText('Long run').closest('[data-task-id="r2n"]')!;
     const checkbox = row.querySelector('button')!;
@@ -234,7 +224,7 @@ describe('CalendarApp task list recurring scope handling', () => {
       });
     });
 
-    expect(await screen.findByDisplayValue('2026-11-22')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/22/2026')).toBeTruthy();
     expect(document.activeElement).toBe(checkbox);
   });
 
@@ -253,7 +243,7 @@ describe('CalendarApp task list recurring scope handling', () => {
 
     render(<CalendarApp surface="tasks" />);
     fireEvent.click((await screen.findByText('Buy milk')).closest('button')!);
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
 
     act(() => {
       useTaskStore.setState({
@@ -286,20 +276,20 @@ describe('CalendarApp task list recurring scope handling', () => {
     });
 
     expect(screen.getByDisplayValue('Long run (draft)')).toBeTruthy();
-    expect(screen.getByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(screen.getByDisplayValue('11/15/2026')).toBeTruthy();
   });
 
   it('closes the open detail panel when the task is deleted from the store', async () => {
     render(<CalendarApp surface="tasks" />);
     fireEvent.click((await screen.findByText('Long run')).closest('button')!);
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
 
     act(() => {
       useTaskStore.setState({ tasks: [] });
     });
 
     await waitFor(() => {
-      expect(screen.queryByDisplayValue('2026-11-15')).toBeNull();
+      expect(screen.queryByDisplayValue('11/15/2026')).toBeNull();
     });
   });
 });

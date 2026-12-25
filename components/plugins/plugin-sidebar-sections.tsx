@@ -8,8 +8,8 @@ import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-s
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 import { onForgetPluginAccount } from '@/lib/plugin-sandbox/storage-scope';
-import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
-import { runPluginAction } from '@/lib/plugin-sandbox/actions';
+import { sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
+import { badgeText, runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
 import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
 import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
@@ -25,34 +25,19 @@ import { cn } from '@/lib/cn';
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
+import { remembered } from '@/lib/remembered';
 
 const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
 // The empty line starts where the rows' labels do: the row's 2px start
 // border, its padding, the chevron's slot, the 16px icon and the 8px gap.
 const EMPTY_INDENT = 2 + FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT + 16 + 8;
 
-function readCollapsed(pluginId: string): boolean {
-  try {
-    return localStorage.getItem(STORAGE_PREFIX + pluginId) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(pluginId: string, collapsed: boolean): void {
-  try {
-    if (collapsed) localStorage.setItem(STORAGE_PREFIX + pluginId, '1');
-    else localStorage.removeItem(STORAGE_PREFIX + pluginId);
-  } catch {
-    // Storage may be blocked; the section just opens expanded next time.
-  }
-}
-
 function useCollapsed(pluginId: string): [boolean, () => void] {
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(pluginId));
+  const [collapsed, setCollapsed] = useState(() => hasStoredFlag(STORAGE_PREFIX + pluginId));
   const toggle = () => {
     setCollapsed((prev) => {
-      writeCollapsed(pluginId, !prev);
+      storeFlag(STORAGE_PREFIX + pluginId, !prev);
       return !prev;
     });
   };
@@ -82,7 +67,7 @@ function PluginSidebarSection({ pluginId, extraProps }: { pluginId: string; extr
           onClick={toggle}
           aria-expanded={!collapsed}
           aria-controls={bodyId}
-          className="group flex flex-1 min-w-0 items-center select-none rounded-sm hover:bg-muted/40 transition-colors"
+          className="group flex flex-1 min-w-0 items-center select-none rounded-sm hover:bg-pane-hover transition-colors"
         >
           {collapsed ? (
             <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
@@ -118,7 +103,6 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
   const { pluginId } = section;
   const [collapsed, toggle] = useCollapsed(pluginId);
   const name = usePluginSectionName(pluginId, section.title);
-  const colorful = false;
   return (
     <div data-plugin-sidebar-section={pluginId} data-plugin-sidebar-rows="">
       <SidebarSectionHeader
@@ -157,7 +141,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   icon={dot
                     ? <CalendarDot calendarId={row.calendarId} color={row.color} />
                     : row.icon
-                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
+                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, false)} />
                     : null}
                   label={row.label}
                   title={row.title}
@@ -168,7 +152,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   trailing={(row.detail || row.badge) ? (
                     <span className="ms-2 flex-shrink-0 flex items-baseline gap-1.5 min-w-0 max-w-[45%]">
                       {row.detail && <bdi className="truncate text-xs text-muted-foreground">{row.detail}</bdi>}
-                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{rowBadgeText(row.badge)}</span>}
+                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{badgeText(row.badge)}</span>}
                     </span>
                   ) : undefined}
                 />
@@ -221,17 +205,17 @@ function CalendarDot({ calendarId, color }: { calendarId?: string; color?: numbe
     const calendar = s.calendars.find((c) => c.id === calendarId || c.originalId === calendarId);
     return calendar ? sanitizeColor(calendar.color) : undefined;
   });
-  const loaded = useCalendarStore((s) => s.calendars.length > 0);
-  const client = useAuthStore((s) => s.client);
+  // The calendars are read at sign-in. When that failed, nothing else on the mail view asks again.
+  const failed = useCalendarStore((s) => s.calendars.length === 0 && !s.isLoading && s.error !== null);
+  const account = useAuthStore((s) => s.activeAccountId);
   useEffect(() => {
-    // The mail view doesn't read the calendars itself: once, for the dots.
-    if (calendarId !== undefined && !loaded && client) requestCalendars(client);
-  }, [calendarId, loaded, client]);
+    if (calendarId !== undefined && failed) retryCalendars();
+  }, [calendarId, failed]);
   useEffect(() => {
-    if (calendarId !== undefined && fromCalendar) rememberDotColor(calendarId, sanitizeColor(fromCalendar));
-  }, [calendarId, fromCalendar]);
+    if (calendarId !== undefined && fromCalendar) dotColors.set(account ?? '', calendarId, fromCalendar);
+  }, [account, calendarId, fromCalendar]);
   const hex = calendarId !== undefined
-    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(calendarId) ?? paletteColor(color))
+    ? fromCalendar ?? dotColors.get(account ?? '', calendarId) ?? paletteColor(color)
     : paletteColor(color);
   return (
     <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">
@@ -244,50 +228,28 @@ function paletteColor(index: number | undefined): string | undefined {
   return index === undefined ? undefined : CALENDAR_COLORS[index % CALENDAR_COLORS.length];
 }
 
-let calendarsAsked = false;
-function requestCalendars(client: NonNullable<ReturnType<typeof useAuthStore.getState>['client']>): void {
-  if (calendarsAsked) return;
-  calendarsAsked = true;
-  void useCalendarStore.getState().fetchCalendars(client, { background: true }).catch(() => { calendarsAsked = false; });
+const CALENDARS_RETRY_MS = 60_000;
+let calendarsRetry: ReturnType<typeof setTimeout> | null = null;
+/** Reads the calendars again in a while, once for all dots, unless something else has by then. */
+function retryCalendars(): void {
+  calendarsRetry ??= setTimeout(() => {
+    calendarsRetry = null;
+    const { client } = useAuthStore.getState();
+    const { calendars, isLoading, fetchCalendars } = useCalendarStore.getState();
+    if (client && calendars.length === 0 && !isLoading) void fetchCalendars(client, { background: true });
+  }, CALENDARS_RETRY_MS);
 }
 
-const DOT_COLORS_KEY = 'plugin-sidebar-calendar-colors';
-const MAX_DOT_COLORS = 50;
-let dotColors: Record<string, string> | null = null;
+const dotColors = remembered<string>({
+  key: 'plugin-sidebar-calendar-colors',
+  max: 50,
+  parse: (raw) => (typeof raw === 'string' ? sanitizeColor(raw, '') || undefined : undefined),
+});
 
 // The colours name the account's calendars: they go with a sign-out (and
 // with every full one through lib/sign-out-cleanup.ts, where this module
 // may not be loaded).
-onForgetPluginAccount(() => {
-  dotColors = null;
-  try { localStorage.removeItem(DOT_COLORS_KEY); } catch { /* nothing kept */ }
-});
-
-function dotColorsNow(): Record<string, string> {
-  if (dotColors) return dotColors;
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DOT_COLORS_KEY) ?? '{}') as unknown;
-    dotColors = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
-  } catch {
-    dotColors = {};
-  }
-  return dotColors;
-}
-
-function rememberedDotColor(calendarId: string): string | undefined {
-  const value = dotColorsNow()[calendarId];
-  return typeof value === 'string' ? sanitizeColor(value, '') || undefined : undefined;
-}
-
-function rememberDotColor(calendarId: string, hex: string): void {
-  const colors = dotColorsNow();
-  if (colors[calendarId] === hex) return;
-  delete colors[calendarId];
-  colors[calendarId] = hex;
-  const keys = Object.keys(colors);
-  for (const key of keys.slice(0, Math.max(0, keys.length - MAX_DOT_COLORS))) delete colors[key];
-  try { localStorage.setItem(DOT_COLORS_KEY, JSON.stringify(colors)); } catch { /* the next load reads the calendars */ }
-}
+onForgetPluginAccount(() => dotColors.clear());
 
 /**
  * The `sidebar-section` slot and the `sidebar-rows` data surface: one

@@ -53,4 +53,12 @@ describe('useAccountPrincipalEmails', () => {
     expect(fetchPrincipal).not.toHaveBeenCalled();
     expect(seen).toEqual(['me@example.com']);
   });
+
+  it('asks for the next account after a switch, which empties the list', () => {
+    const { rerender } = render(<Harness client={client} />);
+    act(() => { useAccountSecurityStore.setState({ emails: ['me@example.com'] }); });
+    rerender(<Harness client={{} as IJMAPClient} />);
+    act(() => { useAccountSecurityStore.setState({ emails: [] }); });
+    expect(fetchPrincipal).toHaveBeenCalledTimes(2);
+  });
 });

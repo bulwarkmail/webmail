@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
 import type { AppointmentRequest, BookingPage } from "@/lib/calendar/booking-pages";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { CalendarEvent } from "@/lib/jmap/types";
+import { formatDateTimeInZone } from "@/lib/date-format";
 import { getEffectiveTimeZone, listTimeZones } from "@/lib/timezone";
 import { resolveAttendees } from "./participant-availability";
 import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function BookingPages({slot, client, onClose, schedule}: Props) {
+  const locale = useLocale();
   const [data,setData] = useState<{owner:string; pages:BookingPage[]}>();
   const [creating,setCreating] = useState(false);
   const [count,setCount] = useState(1);
@@ -104,9 +107,9 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
               <input className={field} type="number" name={name} defaultValue={value} required min={min} max={max}/>
             </label>)}
           </div>
-          {Array.from({length:count},(_,i) => <label key={i} className="block">{t("start",{number:i+1})}
-            <input className={field} type="datetime-local" name="start" required />
-          </label>)}
+          {Array.from({length:count},(_,i) => <div key={i} className="block">{t("start",{number:i+1})}
+            <DateTimeField aria-label={t("start",{number:i+1})} name="start" required />
+          </div>)}
           <div className="flex flex-wrap gap-2">
             {count < 50 && <Button type="button" variant="outline" onClick={() => setCount(count+1)}>{t("add_time")}</Button>}
             {count > 1 && <Button type="button" variant="outline" onClick={() => setCount(count-1)}>{t("remove_time")}</Button>}
@@ -135,7 +138,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
             confirm === page.key ? run("delete",{page:page.key}) : setConfirm(page.key)}>{confirm === page.key ? t("confirm_delete") : t("delete")}</Button>}
           {page.requests.map(row => <section key={row.id} className="space-y-2 border-t pt-2">
             <h3 className="break-words">{t(row.status === "approved" ? "request_approved" : "request_pending",{email:row.email})}</h3>
-            <p>{new Date(row.start).toLocaleString(undefined,{timeZone:page.zone})}</p>
+            <p>{formatDateTimeInZone(row.start,page.zone,locale)}</p>
             <div className="flex gap-2 flex-wrap">
               {row.start <= Date.now() ? <span>{t("past")}</span> : row.status === "pending" ? <Button onClick={() => approve(page,row)}>{confirm === row.id ? t("confirm_approval") : t("approve")}</Button> :
                 <Button onClick={() => {

@@ -4,9 +4,6 @@
 // line, early security notices) and for how many users.
 // Documented at https://bulwarkmail.org/docs/licensing
 
-/** What a licence can include. A licence may name others; those are kept and shown as they are. */
-export type KnownEntitlement = 'advisories' | 'lts' | 'support' | 'listing';
-
 export interface License {
   /** Format version of the payload. */
   v: 1;

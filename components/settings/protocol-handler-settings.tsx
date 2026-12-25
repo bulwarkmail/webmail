@@ -8,6 +8,7 @@ import { getPathPrefix } from "@/lib/browser-navigation";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { productName } from "@/lib/product-name";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import type { ProtocolOpenMode } from "@/stores/settings-state";
 import { toast } from "@/stores/toast-store";
 import { SettingsSection, SettingItem, Select } from "./settings-section";
@@ -41,6 +42,8 @@ export function ProtocolHandlerSettings({ supportsCalendar }: ProtocolHandlerSet
   const appName = productName(useConfig().appName);
   const protocolOpenMode = useSettingsStore((state) => state.protocolOpenMode);
   const updateSetting = useSettingsStore((state) => state.updateSetting);
+  const openModeLocked = usePolicyStore((state) => state.isSettingLocked("protocolOpenMode"));
+  const openModeHidden = usePolicyStore((state) => state.isSettingHidden("protocolOpenMode"));
   const [supported, setSupported] = useState(false);
   // The desktop app is a mail app of its own: its "Default mail app" row (Desktop app
   // section) is the one that counts, and a browser's handler means nothing there.
@@ -101,7 +104,8 @@ export function ProtocolHandlerSettings({ supportsCalendar }: ProtocolHandlerSet
         </SettingItem>
       )}
 
-      <SettingItem advanced label={t("protocol_open_mode_label")} description={t("protocol_open_mode_description", { appName })}>
+      {!openModeHidden && (
+      <SettingItem advanced label={t("protocol_open_mode_label")} description={t("protocol_open_mode_description", { appName })} locked={openModeLocked}>
         <Select
           value={protocolOpenMode}
           onChange={handleOpenModeChange}
@@ -111,6 +115,7 @@ export function ProtocolHandlerSettings({ supportsCalendar }: ProtocolHandlerSet
           ]}
         />
       </SettingItem>
+      )}
 
       <p className="text-xs text-muted-foreground">{t("browser_note", { appName })}</p>
     </SettingsSection>

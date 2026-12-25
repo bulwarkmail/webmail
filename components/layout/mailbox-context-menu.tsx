@@ -29,11 +29,16 @@ import {
   ArrowDown,
   Star,
   StarOff, TrashX, CursorText, Share, Icons,
+  AppWindow,
+  Columns2,
+  PanelTop,
 } from "@/components/icons";
-import { FolderRulesSubMenu } from "@/components/email/rules-menu";
+import type { FolderRef } from "@/components/layout/sidebar/folder-tabs";
+import { FolderRulesSubMenu, UnifiedRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useConnectionState } from "@/hooks/use-connection-state";
+import { cutText } from "@/lib/cut-text";
 
 interface Position {
   x: number;
@@ -51,9 +56,11 @@ export type MailboxContextTarget =
   /** The app's own virtual Scheduled view of the user's own account (#2027):
    *  it can be a favourite, and moves there when `favorite` is set. */
   | { kind: "scheduled"; favorite?: boolean }
+  /** Tabs only: a folder of another login. What can be done here is open it (folder-tabs.ts). */
+  | { kind: "account-folder"; folder: FolderRef }
   // A unified/cross-account row ("All Trash", "All Inbox", ...) - a virtual
   // aggregate, not a single mailbox, so only actions that make sense across
-  // every account's copy (empty, refresh) apply; rename/delete/share/etc. don't.
+  // every account's copy (empty, rules, refresh) apply; rename/delete/share/etc. don't.
   | { kind: "unified-mailbox"; role: UnifiedMailboxRole; label: string; totalEmails: number };
 
 const PATH_SEPARATOR = " › ";
@@ -72,13 +79,7 @@ export function unreadInTree(mailbox: Mailbox, mailboxes: Mailbox[]): number | u
   return visit(mailbox) ? total : undefined;
 }
 const MAX_PATH_LENGTH = 40;
-const MAX_SEGMENT_LENGTH = 16;
-
-function truncateSegment(name: string): string {
-  return name.length > MAX_SEGMENT_LENGTH
-    ? `${name.slice(0, MAX_SEGMENT_LENGTH - 1)}…`
-    : name;
-}
+const truncateSegment = (name: string) => cutText(name, 16);
 
 function renderPathSegments(segments: string[]): React.ReactNode {
   return (
@@ -129,6 +130,8 @@ interface MailboxContextMenuProps {
   onClose: () => void;
   menuRef: React.RefObject<HTMLDivElement | null>;
   mailboxes: Mailbox[];
+  /** Tabs only: opens the folder in a tab, in this pane or in the one beside it. */
+  onOpenInTab?: (folder: FolderRef, side: boolean) => void;
   onMarkFolderRead?: (mailboxId: string) => void;
   onMarkFolderTreeRead?: (mailboxId: string) => void;
   onMarkAllFoldersRead?: () => void;
@@ -143,6 +146,8 @@ interface MailboxContextMenuProps {
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
   onRefresh?: () => void;
+  /** Set while the user has the bar above the folders hidden: brings it back. */
+  onShowFolderHeader?: () => void;
   /** Hide a shared account's mail folders from the sidebar (#1228). */
   onHideSharedAccount?: (accountId: string) => void;
   /** Choose a custom icon or image for a shared account, saved in contacts. */
@@ -176,6 +181,7 @@ export function MailboxContextMenu({
   onClose,
   menuRef,
   mailboxes,
+  onOpenInTab,
   onMarkFolderRead,
   onMarkFolderTreeRead,
   onMarkAllFoldersRead,
@@ -188,6 +194,7 @@ export function MailboxContextMenu({
   onShareFolder,
   onImportEmail,
   onRefresh,
+  onShowFolderHeader,
   onHideSharedAccount,
   onChangeSharedAccountIcon,
   onHideFolder,
@@ -206,6 +213,8 @@ export function MailboxContextMenu({
   // where the account keeps its mail on this device.
   const { offline, canChangeMail } = useConnectionState();
   const tMenu = useTranslations("menuAudit");
+  const tTabs = useTranslations("pro_tabs");
+  const tParts = useTranslations("mail_parts");
   const offlineHeader = offline ? <ContextMenuHeader>{tMenu("offline_header")}</ContextMenuHeader> : null;
 
   const handleAction = (action: () => void) => {
@@ -361,7 +370,26 @@ export function MailboxContextMenu({
           onClick={() => handleAction(onRefresh!)}
           disabled={!onRefresh || offline}
         />
+        {onShowFolderHeader && (
+          <ContextMenuItem icon={PanelTop} label={tParts("show_folder_header")} onClick={() => handleAction(onShowFolderHeader)} testId="folder-header-show" />
+        )}
         {accountItems(target.accountId)}
+      </ContextMenu>
+    );
+  }
+
+  const tabItems = (folder: FolderRef) => onOpenInTab && (
+    <>
+      <ContextMenuItem icon={AppWindow} label={tTabs("open_in_tab")} onClick={() => handleAction(() => onOpenInTab(folder, false))} testId="mailbox-open-tab" />
+      <ContextMenuItem icon={Columns2} label={tTabs("open_to_side")} onClick={() => handleAction(() => onOpenInTab(folder, true))} testId="mailbox-open-side" />
+    </>
+  );
+
+  if (target.kind === "account-folder") {
+    return (
+      <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose}>
+        <ContextMenuHeader>{target.folder.name}</ContextMenuHeader>
+        {tabItems(target.folder)}
       </ContextMenu>
     );
   }
@@ -396,6 +424,9 @@ export function MailboxContextMenu({
             disabled={!onEmptyUnifiedMailbox || target.totalEmails === 0}
             destructive
           />
+        )}
+        {(target.role === "inbox" || target.role === "archive") && (
+          <UnifiedRulesSubMenu role={target.role} onClose={onClose} disabled={offline} />
         )}
         <ContextMenuItem
           icon={RefreshCw}
@@ -446,6 +477,12 @@ export function MailboxContextMenu({
       </ContextMenuHeader>
       {offlineHeader}
 
+      {onOpenInTab && (
+        <>
+          {tabItems({ mailboxId: mailbox.id, name: fullPath, accountId: null })}
+          <ContextMenuSeparator />
+        </>
+      )}
       <ContextMenuItem
         icon={CheckCheck}
         label={t("mark_folder_read")}

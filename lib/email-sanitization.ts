@@ -1,10 +1,11 @@
 import DOMPurify, { type Config } from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
+import { restrictCssPicturesOnNode, restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
 import { DEVICE_ACCOUNT_ATTR } from './device-frame';
 import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
+import { boundNesting } from './html-nesting';
 import { browserUrlInput } from './browser-url';
 
 /**
@@ -82,17 +83,20 @@ function restrictScriptInStyle(node: Element): void {
 
 /**
  * Sanitize with `afterAttributes` run on every element once DOMPurify has
- * cleaned its attributes, after the style check every sanitizer shares.
+ * cleaned its attributes, between the two style checks every sanitizer
+ * shares: script first, and last the pictures its CSS holds.
  * DOMPurify's hooks are global, so they are removed again before anything
- * else can sanitize.
+ * else can sanitize. DOMPurify parses first, so CSS nested too deep for the
+ * browser is taken out before (lib/html-nesting.ts).
  */
 function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node: Element) => void): string {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     restrictScriptInStyle(node);
     afterAttributes?.(node);
+    restrictCssPicturesOnNode(node);
   });
   try {
-    return DOMPurify.sanitize(html, config);
+    return DOMPurify.sanitize(boundNesting(html), config);
   } finally {
     DOMPurify.removeAllHooks();
   }
@@ -135,7 +139,14 @@ const COMPOSER_ISLAND_SANITIZE_CONFIG = {
  */
 export function sanitizeComposerIslandHtml(html: string): string {
   if (!html) return '';
-  return sanitizeWithDataUriGuard(html, COMPOSER_ISLAND_SANITIZE_CONFIG);
+  return sanitizeWithHook(html, COMPOSER_ISLAND_SANITIZE_CONFIG, (node) => {
+    // The app's own notes on what it shows (a parked picture's address among
+    // them) are never part of a stored text: one that names them wrote them.
+    for (const { name } of Array.from(node.attributes)) {
+      if (name.startsWith('data-bulwark-')) node.removeAttribute(name);
+    }
+    restrictDataUriResourcesOnNode(node);
+  });
 }
 
 /**

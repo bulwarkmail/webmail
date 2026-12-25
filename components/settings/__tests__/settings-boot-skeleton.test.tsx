@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bareClient } from './helpers/bare-client';
 
 // Until the session is up, Settings draws its page skeleton (the one the
 // server drew before any script ran) instead of nothing, and the nav waits
@@ -48,10 +49,6 @@ const fullClient = new Proxy({}, {
   },
 });
 /** A client with none of the optional capabilities. */
-const bareClient = new Proxy({}, {
-  get: (_t, prop) => (prop === 'then' ? undefined : prop === 'getAccountId' ? () => 'acc' : () => null),
-});
-
 const skeleton = () => document.querySelector('[data-boot-skeleton="settings"]');
 
 beforeEach(() => {
@@ -114,7 +111,7 @@ describe('Settings while the session restores', () => {
   });
 
   it('leaves the next load the pages this account has', () => {
-    useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: bareClient as never });
+    useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: bareClient });
     render(<SettingsApp linkSegments={[]} />);
     const hints = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) ?? 'null');
     expect(hints?.settings).toContain('appearance');

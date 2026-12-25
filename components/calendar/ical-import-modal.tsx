@@ -16,11 +16,14 @@ import { toast } from "@/stores/toast-store";
 import { apiFetch } from "@/lib/browser-navigation";
 import { explainServerAuthError } from "@/lib/server-auth-status";
 import { reconcileIcsUtcTimes } from "@/lib/ics-utc-times";
+import { resolveTimeZone } from "@/lib/timezone-core";
 import { IS_LITE } from "@/lib/lite";
 import { isOfflineNow } from "@/lib/offline/state";
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { useAccountStore } from "@/stores/account-store";
+import { useUserCalendarAddresses } from "@/hooks/use-user-calendar-addresses";
+import { useEventUserEmails } from "@/hooks/use-event-user-emails";
 
 interface ICalImportModalProps {
   calendars: Calendar[];
@@ -52,7 +55,10 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
   const locale = useLocale();
   const tForm = useTranslations("calendar.form");
   const importEvents = useCalendarStore((s) => s.importEvents);
+  const userEmailsFor = useEventUserEmails(useUserCalendarAddresses(client));
   const timeFormat = useSettingsStore((s) => s.timeFormat);
+  // A single event given in UTC is imported in the zone the user sees.
+  const userZone = resolveTimeZone(useSettingsStore((s) => s.timeZone));
 
   const [step, setStep] = useState<ImportStep>("select");
   const [parsedEvents, setParsedEvents] = useState<Partial<CalendarEvent>[]>([]);
@@ -63,7 +69,6 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
   const [error, setError] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>(initialUrl ? "url" : "file");
   const [urlInput, setUrlInput] = useState(initialUrl || "");
-  const [isFetchingUrl, setIsFetchingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // The dialog opens on the drop zone, or on the address field for a link.
   const dropZoneRef = useRef<HTMLButtonElement>(null);
@@ -113,7 +118,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       const text = typeof file.text === "function" ? await file.text().catch(() => "") : "";
       const uploaded = await client.uploadBlob(blob);
       const accountId = client.getCalendarsAccountId();
-      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
+      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text, userZone);
 
       if (events.length === 0) {
         setError(t("no_events"));
@@ -134,7 +139,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     } finally {
       setIsParsing(false);
     }
-  }, [client, validateFile, t, tLaunch]);
+  }, [client, validateFile, t, tLaunch, userZone]);
 
   const initialFileRead = useRef(false);
   useEffect(() => {
@@ -185,7 +190,6 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     }
 
     setError(null);
-    setIsFetchingUrl(true);
     setIsParsing(true);
 
     try {
@@ -204,11 +208,10 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       const file = new File([text], "calendar.ics", { type: "text/calendar" });
       const uploaded = await client.uploadBlob(file);
       const accountId = client.getCalendarsAccountId();
-      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
+      const events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text, userZone);
 
       if (events.length === 0) {
         setError(t("no_events"));
-        setIsFetchingUrl(false);
         setIsParsing(false);
         return;
       }
@@ -219,10 +222,9 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     } catch (err) {
       setError(err instanceof Error ? err.message : t("url_fetch_failed"));
     } finally {
-      setIsFetchingUrl(false);
       setIsParsing(false);
     }
-  }, [urlInput, client, t]);
+  }, [urlInput, client, t, userZone]);
 
   const toggleEvent = useCallback((index: number) => {
     setSelectedIndices((prev) => {
@@ -246,14 +248,28 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     if (eventsToImport.length === 0) return;
 
     setStep("importing");
+    const target = calendars.find((c) => c.id === calendarId);
+    let anyRefused = false;
     try {
-      const count = await importEvents(client, eventsToImport, calendarId);
+      // With the user's addresses, a published event the user was not
+      // invited to (a ticket) becomes the user's own; an invitation keeps
+      // its organizer for the RSVP.
+      const count = await importEvents(client, eventsToImport, calendarId, {
+        userEmails: userEmailsFor(target),
+        onRefused: (refused, reason) => {
+          anyRefused = true;
+          toast.error(t("refused", { count: refused, reason }));
+        },
+      });
       if (count === null) {
         // A plugin stopped the import and said why.
         setStep("preview");
         return;
       }
-      const target = calendars.find((c) => c.id === calendarId);
+      if (count === 0 && anyRefused) {
+        setStep("preview");
+        return;
+      }
       if (target) rememberEventCalendar?.(target);
       toast.success(t("success", { count }));
       onClose();
@@ -261,7 +277,7 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
       toast.error(t("error"));
       setStep("preview");
     }
-  }, [parsedEvents, selectedIndices, importEvents, client, calendarId, calendars, rememberEventCalendar, t, onClose]);
+  }, [parsedEvents, selectedIndices, importEvents, client, calendarId, calendars, rememberEventCalendar, t, onClose, userEmailsFor]);
 
   const formatEventDate = (event: Partial<CalendarEvent>): string => {
     if (!event.start) return "";
@@ -389,13 +405,9 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
                     />
                     <Button
                       onClick={handleUrlFetch}
-                      disabled={!urlInput.trim() || isFetchingUrl}
+                      disabled={!urlInput.trim()}
                     >
-                      {isFetchingUrl ? (
-                        <Spinner size="sm" className="text-current" />
-                      ) : (
-                        t("fetch")
-                      )}
+                      {t("fetch")}
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">{t("url_hint")}</p>

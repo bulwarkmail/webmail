@@ -6,22 +6,15 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const ASSISTANT = plugin('assistant', ['calendar:respond', 'calendar:write']);
+const ASSISTANT = makePlugin('assistant', ['calendar:respond', 'calendar:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const alice = { email: 'alice@example.org', name: 'Alice', roles: { owner: true } };
@@ -36,7 +29,6 @@ let client: IJMAPClient;
 const store = { rsvpEvent: vi.fn(async () => true), importEvents: vi.fn(async () => 1), deleteEvent: vi.fn(async () => true), createEvent: vi.fn(async () => ({ id: 'again' })) };
 
 beforeEach(() => {
-  clearUndoTokens();
   for (const fn of Object.values(store)) fn.mockClear();
   parsed = {
     uid: 'u1', title: 'Team offsite', start: '2026-11-20T09:00:00',
@@ -77,7 +69,9 @@ describe('api.calendar.respond', () => {
     // The user's own invitation, sent from their own address.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
     parsed.participants = { p1: { ...alice, email: 'bob@example.org' } } as never;
+    parsed.organizerCalendarAddress = 'mailto:bob@example.org';
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/organises/);
+    parsed.organizerCalendarAddress = 'mailto:alice@example.org';
     // From forged as the user's own address, for someone else's event, not verified.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);
     parsed.participants = { p1: alice, p2: bob } as never;
@@ -107,7 +101,7 @@ describe('api.calendar.respond', () => {
     useAuthStore.setState({ getClientForAccount: () => client } as never);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/other accounts/);
     await expect(call(ASSISTANT, 'calendar.respond', 'inv', 'delegated')).rejects.toThrow(/status must be/);
-    await expect(call(plugin('cal', ['calendar:write']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/lacks permission "calendar:respond"/);
+    await expect(call(makePlugin('cal', ['calendar:write']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/lacks permission "calendar:respond"/);
     expect(store.rsvpEvent).not.toHaveBeenCalled();
   });
 });
@@ -117,7 +111,7 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
     vi.mocked(client.getCalendarEvent).mockResolvedValue({ id: 'e1', uid: 'u9', title: 'Dentist', start: '2026-11-03T10:00:00', calendarIds: { cal1: true }, utcStart: 'x' } as never);
     const { undoToken } = await call(ASSISTANT, 'calendar.deleteEvent', 'e1') as { undoToken: string };
     expect(store.deleteEvent).toHaveBeenCalledWith(client, 'e1', false);
-    await expect(call(plugin('other', ['calendar:write']), 'calendar.undoDelete', undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['calendar:write']), 'calendar.undoDelete', undoToken)).rejects.toThrow(/can't be undone/);
     expect(await call(ASSISTANT, 'calendar.undoDelete', undoToken)).toEqual({ id: 'again' });
     expect(store.createEvent).toHaveBeenCalledWith(client, { uid: 'u9', title: 'Dentist', start: '2026-11-03T10:00:00', calendarIds: { cal1: true } }, false);
   });
@@ -135,11 +129,7 @@ describe('api.calendar.deleteEvent and undoDelete', () => {
 // read. A plugin's location goes out with its name, and an existing
 // location keeps its other members.
 
-const WRITER: InstalledPlugin = {
-  id: 'writer', name: 'writer', version: '1.0.0', author: 'test', description: '',
-  type: 'hook', permissions: ['calendar:write'], grantedPermissions: ['calendar:write'], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+const WRITER = makePlugin('writer', ['calendar:write']);
 
 describe('api.calendar.updateEvent location', () => {
   const updateEvent = vi.fn(async () => true);

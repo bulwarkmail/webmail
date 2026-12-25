@@ -109,4 +109,21 @@ describe('FilePickerDialog', () => {
     fireEvent.click(await screen.findByText('retry'));
     expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
   });
+
+  it('leaves out the trash and the folders above a shared one', async () => {
+    renderPicker(async () => [
+      ...TREE,
+      node('trash', '.Trash', null, { blobId: null }),
+      node('batch', '1730112000000~', 'trash', { blobId: null }),
+      node('gone', 'gone.pdf', 'batch'),
+      node('e:top', 'Private', null, { blobId: null, isShared: true, accountId: 'e', discoverableOnly: true }),
+      node('e:project', 'Project', 'e:top', { blobId: null, isShared: true, accountId: 'e' }),
+    ]);
+    fireEvent.click(await screen.findByText('shared_with_me'));
+    expect(screen.getByText('Project')).toBeInTheDocument();
+    expect(screen.queryByText('Private')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'search_placeholder' }), { target: { value: '.pdf' } });
+    expect(await screen.findByText('report.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('gone.pdf')).toBeNull();
+  });
 });

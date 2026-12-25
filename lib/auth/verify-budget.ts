@@ -62,7 +62,7 @@ export interface FailureBudget {
 }
 
 /** A client address as a counter key: as it is when it's short and printable, else hashed. */
-function clientKey(client: string): string {
+export function clientKey(client: string): string {
   return /^[\x21-\x7e]{1,128}$/.test(client) ? client : `h:${createHash('sha256').update(client).digest('base64url')}`;
 }
 
@@ -144,11 +144,6 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
 
 const verifyBudget = createFailureBudget({ name: 'verify', clientMax: CLIENT_MAX_FAILURES, globalMax: GLOBAL_MAX_FAILURES });
 
-/**
- * Reserve one probe for `client`. Resolves to null when the client or the
- * whole server is over budget; otherwise to a function that refunds the
- * probe, to be called when the credentials turned out to be right.
- */
 export function reserveVerifyProbe(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
   return verifyBudget.reserve(client, now);
 }

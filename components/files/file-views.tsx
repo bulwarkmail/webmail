@@ -13,7 +13,7 @@ import {
 import { FilesSyncBadge } from "@/components/files-sync/files-sync-item";
 import type { SortDir, SortKey } from "@/components/files/files-header";
 import { SelectBox } from "@/components/ui/select-box";
-import { FILE_LIST_COLUMNS } from "./file-list-layout";
+import { FILE_DATE_CELL, FILE_LIST_COLUMNS, FILE_SIZE_CELL } from "./file-list-layout";
 
 export interface FileItemHandlers {
   /** Selection click (plain, Ctrl/Cmd, Shift) on the item body. */
@@ -119,8 +119,6 @@ function SortHeader({ label, column, sortKey, sortDir, onSort, className }: {
   );
 }
 
-const LIST_COLUMNS = FILE_LIST_COLUMNS;
-
 export function FileListView({
   resources, selected, focusedName, tabStopName, dropTarget, cutNames, starredPaths, pathOf, touch, iconOptions, getImageUrl, handlers,
   sortKey, sortDir, onSort, allSelected, someSelected, onToggleAll, itemNote, dateLabel,
@@ -140,7 +138,7 @@ export function FileListView({
     <div role="grid" aria-label={t("file_list")} aria-multiselectable className="text-sm">
       <div
         role="row"
-        className={cn(LIST_COLUMNS, "sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 h-9 text-xs font-medium text-muted-foreground")}
+        className={cn(FILE_LIST_COLUMNS, "sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 h-9 text-xs font-medium text-muted-foreground")}
       >
         <div role="columnheader" className="flex items-center">
           <SelectBox
@@ -153,8 +151,8 @@ export function FileListView({
           {someSelected && !allSelected && <span className="sr-only">{t("selected_count", { count: selected.size })}</span>}
         </div>
         <SortHeader label={t("name")} column="name" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-        <SortHeader label={dateLabel ?? t("modified")} column="modified" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="hidden md:block" />
-        <SortHeader label={t("size")} column="size" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="hidden sm:block text-end" />
+        <SortHeader label={dateLabel ?? t("modified")} column="modified" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className={FILE_DATE_CELL} />
+        <SortHeader label={t("size")} column="size" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className={cn(FILE_SIZE_CELL, "text-end")} />
         <div role="columnheader" className="w-[6.25rem]"><span className="sr-only">{t("context_menu")}</span></div>
       </div>
       {resources.map((resource) => (
@@ -211,7 +209,7 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
       onContextMenu={(e) => handlers.onContextMenu(e, resource)}
       {...touchProps}
       className={cn(
-        LIST_COLUMNS,
+        FILE_LIST_COLUMNS,
         "group px-4 border-b border-border/60 cursor-default select-none transition-colors outline-none",
         touch ? "min-h-[52px] py-1.5" : "h-10",
         isSelected ? "bg-selection" : isDropTarget ? "bg-primary/10 ring-1 ring-inset ring-primary/50" : "hover:bg-muted/60",
@@ -260,10 +258,10 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
           )}
         </div>
       </div>
-      <div role="gridcell" className="hidden md:block text-muted-foreground tabular-nums truncate" title={formatFullDate(resource.lastModified)}>
+      <div role="gridcell" className={cn(FILE_DATE_CELL, "text-muted-foreground tabular-nums truncate")} title={formatFullDate(resource.lastModified)}>
         {!touch && formatShortDate(resource.lastModified)}
       </div>
-      <div role="gridcell" className="hidden sm:block text-muted-foreground tabular-nums text-end">
+      <div role="gridcell" className={cn(FILE_SIZE_CELL, "text-muted-foreground tabular-nums text-end")}>
         {!touch && (resource.isDirectory || resource.isSymlink ? "—" : <FileSize bytes={resource.contentLength} />)}
       </div>
       {/* Room for download, share and ⋮ at full size, so no button shrinks and

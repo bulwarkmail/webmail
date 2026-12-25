@@ -1,3 +1,4 @@
+import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 /**
  * Encrypted list of a user's accounts, kept on the server so another browser
@@ -66,8 +67,6 @@ export function parseArchivedAccounts(value: unknown): ArchivedAccount[] {
   });
 }
 
-const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const decode = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 // The owner is sealed in: an envelope copied to another owner's slot will not open there.
 const additionalData = (owner: ArchiveOwner) => new TextEncoder().encode(`bulwark-account-archive:1:${archiveIdentity(owner)}`);
 
@@ -85,18 +84,18 @@ export async function encryptArchive(owner: ArchiveOwner, accounts: ArchivedAcco
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt);
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: additionalData(owner) }, key, plaintext);
-  return parseArchiveEnvelope({ version: 1, iterations: ARCHIVE_ITERATIONS, salt: encode(salt), iv: encode(iv),
-    ciphertext: encode(new Uint8Array(ciphertext)) });
+  return parseArchiveEnvelope({ version: 1, iterations: ARCHIVE_ITERATIONS, salt: bytesToBase64(salt), iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(new Uint8Array(ciphertext)) });
 }
 
 export async function decryptArchive(owner: ArchiveOwner, envelope: ArchiveEnvelope, password: string): Promise<ArchivedAccount[]> {
   const clean = parseArchiveEnvelope(envelope);
   if (password.length > 1024) throw new Error('unlock_failed');
-  const key = await deriveKey(password, decode(clean.salt));
+  const key = await deriveKey(password, base64ToBytes(clean.salt));
   let plaintext: ArrayBuffer;
   try {
-    plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decode(clean.iv), additionalData: additionalData(owner) },
-      key, decode(clean.ciphertext));
+    plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(clean.iv), additionalData: additionalData(owner) },
+      key, base64ToBytes(clean.ciphertext));
   } catch { throw new Error('unlock_failed'); }
   return parseArchivedAccounts((JSON.parse(new TextDecoder().decode(plaintext)) as { accounts?: unknown }).accounts);
 }

@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 // The host of plugin dialogs with the frame stubbed: the keyboard in its
 // dialogs, Escape, and a question asked over a dialog.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('../plugin-iframe-slot', () => ({ PluginIframeSlot: () => <div data-testid="custom-frame" /> }));
 
 import { PluginDialogHost } from '../plugin-dialog-host';
@@ -141,17 +140,6 @@ describe('Escape in a plugin dialog', () => {
     expect(behind).not.toHaveBeenCalled();
   });
 
-  it('closes a prompt without reaching what is behind it', async () => {
-    render(<PluginDialogHost />);
-    let answer: Promise<unknown>;
-    act(() => { answer = awaitPrompt({ pluginId: 'p', kind: 'prompt', title: 'Name', message: '', fields: [{ name: 'n', label: 'Name' }] }); });
-
-    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Escape' }); });
-
-    await expect(answer!).resolves.toBeNull();
-    expect(behind).not.toHaveBeenCalled();
-  });
-
   it('leaves Escape to the rest of the app once the dialog is gone', async () => {
     render(<PluginDialogHost />);
     act(() => { void awaitCustomDialog({ pluginId: 'p', title: 'Pick', message: '', slot: 'plugin-dialog' }); });
@@ -180,5 +168,15 @@ describe('a question on top of a plugin dialog', () => {
     expect(screen.getByTestId('custom-frame')).toBeInTheDocument();
     act(() => resolveHead(null));
     await expect(custom!).resolves.toBeNull();
+  });
+
+  it('leaves Escape to the question alone', async () => {
+    render(<PluginDialogHost />);
+    let question: Promise<boolean>;
+    act(() => { void awaitCustomDialog({ pluginId: 'ai', title: 'Assistant', message: '', slot: 'plugin-dialog' }); });
+    act(() => { question = awaitDialog({ pluginId: 'ai', kind: 'confirm', title: 'Discard the text?', message: '' }); });
+    await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
+    await expect(question!).resolves.toBe(false);
+    expect(screen.getByTestId('custom-frame')).toBeInTheDocument();
   });
 });

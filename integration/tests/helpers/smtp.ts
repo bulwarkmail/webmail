@@ -8,16 +8,12 @@
  */
 import net from 'node:net';
 import { randomUUID } from 'node:crypto';
-import { ACCOUNTS, ACCOUNT_PASSWORD, GROUP, SMTP_HOST, SMTP_MODE, SMTP_PORT } from './config';
+import { ACCOUNTS, ACCOUNT_PASSWORD, GROUP, SMTP_HOST, SMTP_MODE, SMTP_PORT, type TestAccount } from './config';
 import { JmapClient } from './jmap';
 
 interface SendOptions {
-  host?: string;
-  port?: number;
   /** Envelope + auth sender, e.g. "alice@example.org". */
   from: string;
-  /** Auth username; defaults to `from`. */
-  authUser?: string;
   authPass: string;
   /** One or more envelope recipients. */
   to: string | string[];
@@ -125,13 +121,10 @@ async function importMessage(opts: SendOptions, recipients: string[]): Promise<v
  * end-of-DATA). Rejects on any non-2xx/3xx reply or socket error.
  */
 export async function sendMail(opts: SendOptions): Promise<void> {
-  const host = opts.host ?? SMTP_HOST;
-  const port = opts.port ?? SMTP_PORT;
   const recipients = Array.isArray(opts.to) ? opts.to : [opts.to];
-  const authUser = opts.authUser ?? opts.from;
   if (SMTP_MODE === 'jmap-import') return importMessage(opts, recipients);
 
-  const socket = net.createConnection({ host, port });
+  const socket = net.createConnection({ host: SMTP_HOST, port: SMTP_PORT });
   socket.setEncoding('utf8');
   socket.setTimeout(15000);
 
@@ -182,7 +175,7 @@ export async function sendMail(opts: SendOptions): Promise<void> {
     await waitReply('250');
     send('AUTH LOGIN');
     await waitReply('334');
-    send(b64(authUser));
+    send(b64(opts.from));
     await waitReply('334');
     send(b64(opts.authPass));
     await waitReply('235');
@@ -204,4 +197,15 @@ export async function sendMail(opts: SendOptions): Promise<void> {
   } finally {
     socket.destroy();
   }
+}
+
+/** A message from `account` to itself, for a test that only needs one with this subject. */
+export const sendToSelf = (account: TestAccount, subject: string) =>
+  sendMail({ from: account.email, authPass: account.password, to: account.email, subject, body: 'x' });
+
+/** A message in a folder alice shares: delivered to her Inbox and moved, over `owner`, her client. */
+export async function deliverIntoSharedFolder(owner: JmapClient, folderId: string, subject: string): Promise<void> {
+  await sendToSelf(ACCOUNTS.alice, subject);
+  const m = await owner.waitForEmail(subject);
+  await owner.moveEmail(m.id, folderId);
 }

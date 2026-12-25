@@ -378,7 +378,6 @@ body[data-theme-skin="builtin-flat-fields"] .text-primary {
   color: var(--color-ring);
 }
 
-body[data-theme-skin="builtin-flat-fields"] .email-content a,
 body[data-theme-skin="builtin-flat-fields"] .email-content-text a {
   color: var(--color-ring);
   text-decoration: underline;

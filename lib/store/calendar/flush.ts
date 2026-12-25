@@ -45,7 +45,7 @@ interface SetResult {
 // The server had a bad moment, nothing is wrong with this write: try again later.
 const PASSING_ERRORS = new Set(['serverFail', 'serverPartialFail', 'serverUnavailable', 'rateLimit', 'tooManyRequests']);
 
-export function isPassingError(error: unknown): boolean {
+function isPassingError(error: unknown): boolean {
   return error instanceof JmapMethodError && PASSING_ERRORS.has(error.type);
 }
 

@@ -110,8 +110,9 @@ function storedName(n: ShareNotification): string | undefined {
 export function ShareNotificationToaster({ client }: { client: IJMAPClient | null }) {
   const t = useTranslations("share_notifications");
   const pending = useShareNotificationStore((s) => s.pending);
+  const owner = useShareNotificationStore((s) => s.owner);
   const acknowledge = useShareNotificationStore((s) => s.acknowledge);
-  const handled = useRef(new Set<string>());
+  const handled = useRef(new WeakSet<ShareNotification>());
 
   // Initial pull; pushes call fetch() from the email store's state handler.
   useEffect(() => {
@@ -120,10 +121,10 @@ export function ShareNotificationToaster({ client }: { client: IJMAPClient | nul
   }, [client]);
 
   useEffect(() => {
-    if (!client || pending.length === 0) return;
-    const fresh = pending.filter((n) => !handled.current.has(n.id));
+    if (!client || owner !== client || pending.length === 0) return;
+    const fresh = pending.filter((n) => !handled.current.has(n));
     if (fresh.length === 0) return;
-    for (const n of fresh) handled.current.add(n.id);
+    for (const n of fresh) handled.current.add(n);
     const touched = new Set(fresh.map((n) => n.objectType));
     const names = new Map(fresh.map((n) => [n.id, n.name || storedName(n)]));
     const refreshes: Promise<unknown>[] = [];
@@ -135,6 +136,8 @@ export function ShareNotificationToaster({ client }: { client: IJMAPClient | nul
     if (touched.has("FileNode")) refreshes.push(useFileStore.getState().refresh());
     void (async () => {
       await Promise.allSettled(refreshes);
+      // Switched to another login meanwhile: they are shown on the way back.
+      if (useShareNotificationStore.getState().owner !== client) return;
       for (const n of fresh) if (!names.get(n.id)) names.set(n.id, storedName(n));
       for (const item of shareNotificationToasts(fresh, (n) => names.get(n.id))) {
         if (item.type === "summary") {
@@ -161,7 +164,7 @@ export function ShareNotificationToaster({ client }: { client: IJMAPClient | nul
       }
       await acknowledge(client, fresh.map((n) => n.id));
     })();
-  }, [client, pending, acknowledge, t]);
+  }, [client, owner, pending, acknowledge, t]);
 
   return null;
 }

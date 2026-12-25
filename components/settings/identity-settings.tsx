@@ -5,6 +5,7 @@ import { SettingItem, Select } from './settings-section';
 import { AddressesSection } from './addresses-section';
 import { SignatureDetailsSection } from './signature-details-section';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import {
   SUPPORTED_SUB_ADDRESS_DELIMITERS,
   isSupportedSubAddressDelimiter,
@@ -23,6 +24,7 @@ export function EmailAddressesSection() {
   const t = useTranslations('settings.identities');
   const tEmail = useTranslations('settings.email_behavior');
   const { subAddressDelimiter, updateSetting } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
 
   return (
     <>
@@ -37,11 +39,13 @@ export function EmailAddressesSection() {
           {null}
         </SettingItem>
 
+        {!isSettingHidden('subAddressDelimiter') && (
         <SettingItem
           nested
           advanced
           label={tEmail('sub_address_delimiter.label')}
           description={tEmail('sub_address_delimiter.description', { delimiter: subAddressDelimiter })}
+          locked={isSettingLocked('subAddressDelimiter')}
         >
           <div className="flex flex-col items-end gap-2">
             <Select
@@ -81,6 +85,7 @@ export function EmailAddressesSection() {
             )}
           </div>
         </SettingItem>
+        )}
       </AddressesSection>
 
       {/* The details the organisation signature asks for, if it asks. */}

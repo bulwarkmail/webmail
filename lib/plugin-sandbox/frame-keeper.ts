@@ -137,7 +137,7 @@ function trim(): void {
  * caller destroys it then.
  */
 export function parkFrame(key: string, frame: KeepableFrame): boolean {
-  if (!canKeepFrames() || frame.closed || !frame.iframe.isConnected || typeof frame.park !== 'function') return false;
+  if (!canKeepFrames() || frame.closed || !frame.iframe.isConnected) return false;
   const active = getActivePlugin(frame.pluginId);
   if (!active || active.failed) return false;
   // Kept at its width, so the frame doesn't lay out again at 0 px in the lot.

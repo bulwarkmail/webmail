@@ -9,6 +9,7 @@ import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { plainTextToSafeHtml } from "@/lib/email-text";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { rewriteCidReferences } from "@/lib/attachment-visibility";
+import { namesTag } from "@/lib/html-nesting";
 import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { turnOffLinks } from "@/lib/phishing-links";
@@ -105,7 +106,7 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
           // here: a reset effect on a new message ran after this and hid the
           // banner when the body was already loaded (#1639).
           blockedContent: blockedExternalContent,
-          hasStyleTag: /<style[\s>]/i.test(htmlContent),
+          hasStyleTag: namesTag(htmlContent, 'style'),
           // Drives the strict iframe CSP: when we're in blocking mode the
           // iframe forbids external img/media/font fetches entirely, so any
           // vector the DOM walk above missed (e.g. <style>-tag url()) still
@@ -174,7 +175,7 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
         html: cleanHtml,
         isHtml: true,
         blockedContent: blockedExternalContent,
-        hasStyleTag: /<style[\s>]/i.test(html),
+        hasStyleTag: namesTag(html, 'style'),
         externalBlocked: block,
       };
     };

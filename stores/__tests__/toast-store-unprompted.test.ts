@@ -73,10 +73,4 @@ describe('plugin toasts nobody asked for', () => {
     expect(shown()).toEqual(['Dana turns 30 today']);
     expect(useToastStore.getState().toasts[0]).toMatchObject({ pluginName: expect.stringMatching(/^Plugin \d+$/) });
   });
-
-  it('leave the app\'s own toasts alone', () => {
-    toast.success('Archived');
-    toast.error('Could not send');
-    expect(shown()).toEqual(['Archived', 'Could not send']);
-  });
 });

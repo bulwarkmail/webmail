@@ -9,6 +9,8 @@
  * or a test can supply its own.
  */
 
+import { numberedName, uniqueName } from '@/lib/files-sync/names';
+
 export interface WritableFile {
   write(data: Blob | BufferSource): Promise<void>;
   close(): Promise<void>;
@@ -37,35 +39,27 @@ export function canPickFolder(): boolean {
 /**
  * Asks where to save. Call it straight from the click, before any await: the
  * browser only shows the picker for a user action. Rejects with an AbortError
- * when the user closes the picker (see isPickerCancelled).
+ * when the user closes the picker (isDownloadCancelled in ./download-progress tells).
  */
 export function pickFolder(): Promise<FolderHandle> {
   const picker = (window as unknown as { showDirectoryPicker: DirectoryPicker }).showDirectoryPicker;
   return picker.call(window, { mode: 'readwrite', id: 'bulwark-attachments', startIn: 'downloads' });
 }
 
-export function isPickerCancelled(error: unknown): boolean {
-  return (error as { name?: unknown } | null)?.name === 'AbortError';
-}
+/** The name's nth alternative (see numberedName), the name itself being the 0th. */
+const nthName = (base: string, n: number) => (n === 0 ? base : numberedName(base, n));
 
-/** The name's nth alternative: " (n)" before the extension, so duplicates stay recognisable. */
-function numberedName(base: string, n: number): string {
-  if (n === 0) return base;
-  const dot = base.lastIndexOf('.');
-  const stem = dot > 0 ? base.slice(0, dot) : base;
-  const ext = dot > 0 ? base.slice(dot) : '';
-  return `${stem} (${n})${ext}`;
-}
-
-/** Names unique within one batch, for the zip's entries. */
+/**
+ * Names safe and unique within one batch, for the zip's entries: what
+ * unpacks the zip may follow a path in a name, so none has one, and Windows
+ * and macOS take "Report.pdf" and "report.pdf" for the same file.
+ */
 export function createUniqueNamer(fallback = 'attachment'): (raw: string) => string {
   const used = new Set<string>();
   return (raw) => {
-    const base = raw || fallback;
-    let n = 0;
-    while (used.has(numberedName(base, n))) n++;
-    const name = numberedName(base, n);
-    used.add(name);
+    const base = safeFileName(raw, fallback);
+    const name = uniqueName(base, (taken) => used.has(taken.toLowerCase()));
+    used.add(name.toLowerCase());
     return name;
   };
 }
@@ -100,7 +94,9 @@ function truncateName(name: string): string {
  * special. Renamed, so the attachment is still saved.
  */
 function safeFileName(raw: string, fallback: string): string {
-  const leaf = raw.split(/[\\/]/).pop() ?? '';
+  // A whole path ("C:\\Users\\…", "../x") gives its last part. In a name like "Report 1/2.pdf" the slash is a character.
+  const isPath = /^(?:[\\/]|[a-z]:[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)/i.test(raw);
+  const leaf = isPath ? raw.split(/[\\/]/).pop() ?? '' : raw.replace(/[\\/]/g, '_');
   // eslint-disable-next-line no-control-regex
   const cleaned = leaf.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim();
   if (!cleaned || cleaned === '.' || cleaned === '..') return fallback;
@@ -135,8 +131,8 @@ async function existsInFolder(folder: FolderHandle, name: string): Promise<boole
 /** The first of the name's alternatives neither this batch nor the folder has. */
 async function freeFileName(folder: FolderHandle, base: string, claimed: ReadonlySet<string>): Promise<string> {
   let n = 0;
-  while (claimed.has(numberedName(base, n)) || await existsInFolder(folder, numberedName(base, n))) n++;
-  return numberedName(base, n);
+  while (claimed.has(nthName(base, n)) || await existsInFolder(folder, nthName(base, n))) n++;
+  return nthName(base, n);
 }
 
 export interface FolderSaveItem {
@@ -149,7 +145,10 @@ export interface FolderSaveItem {
   dir?: readonly string[];
   /** Its size, for the progress. */
   size?: number;
-  /** The file's content, or null when it has none to save. Fetched only when its turn comes. */
+  /**
+   * The file's content, or null when it has none to save. Fetched only when
+   * its turn comes. A slow one is best stopped by the run's `signal` too.
+   */
   read: () => Promise<Blob | BufferSource | null>;
 }
 
@@ -164,7 +163,7 @@ export interface FolderSaveResult {
 }
 
 export interface FolderSaveOptions {
-  /** Stops before the next file; the run then rejects with an AbortError. */
+  /** Stops before the next file is fetched or written; the run then rejects with an AbortError. */
   signal?: AbortSignal;
   /** 0..1 by size (by count without sizes), and the file being saved. */
   onProgress?: (progress: { progress: number; current?: string }) => void;
@@ -202,8 +201,8 @@ function folderMaker(root: FolderHandle) {
         let name = safeFileName(dir[dir.length - 1], 'folder');
         if (dir.length === 1) {
           let n = 0;
-          while (topNames.has(numberedName(name, n)) || await folderNameTaken(root, numberedName(name, n))) n++;
-          name = numberedName(name, n);
+          while (topNames.has(nthName(name, n)) || await folderNameTaken(root, nthName(name, n))) n++;
+          name = nthName(name, n);
           topNames.add(name);
         }
         return parent.getDirectoryHandle(name, { create: true });
@@ -266,6 +265,7 @@ export async function saveFilesToFolder(
     } catch {
       data = null;
     }
+    abortIfAsked();
     if (data === null) {
       result.skipped += 1;
       advance();

@@ -16,6 +16,8 @@ const PRIVATE_V4: RegExp[] = [
   /^192\.0\.0\./,                                  // IETF reserved
   /^198\.(1[8-9])\./,                              // benchmarking 198.18.0.0/15
   /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,      // 100.64.0.0/10 CGNAT
+  /^192\.88\.99\./,                               // 6to4 relay anycast (deprecated)
+  /^168\.63\.129\.16$/,                          // Azure's host service, reached from every VM there
   /^22[4-9]\./,                                    // 224.0.0.0/4 multicast
   /^23\d\./,
   /^2[4-5]\d\./,                                   // 240.0.0.0/4 reserved + broadcast
@@ -74,13 +76,18 @@ function isPrivateV6(ip: string): boolean {
   if (leadingZero(7) && (g[7] === 0 || g[7] === 1)) return true;         // :: and ::1
   if ((g[0] & 0xff00) === 0xff00) return true;                            // ff00::/8 multicast
   if ((g[0] & 0xffc0) === 0xfe80) return true;                            // fe80::/10 link-local
+  if ((g[0] & 0xffc0) === 0xfec0) return true;                            // fec0::/10 old site-local
   if ((g[0] & 0xfe00) === 0xfc00) return true;                            // fc00::/7 ULA
+  if (g[0] === 0x100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true; // 100::/64 discard
   if (g[0] === 0x2001 && g[1] === 0) return true;                         // 2001::/32 Teredo
   if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true;        // 64:ff9b:1::/48 local NAT64
 
   // Forms that embed an IPv4 address: judge them by the embedded address so
   // an IPv6-only host behind DNS64 can still reach a public server.
   if (leadingZero(5) && g[5] === 0xffff) {                                // ::ffff:0:0/96 IPv4-mapped
+    return isPrivateV4(v4FromGroups(g[6], g[7]));
+  }
+  if (leadingZero(4) && g[4] === 0xffff && g[5] === 0) {                  // ::ffff:0:0:0/96 IPv4-translated
     return isPrivateV4(v4FromGroups(g[6], g[7]));
   }
   if (leadingZero(6)) {                                                   // ::/96 IPv4-compatible (deprecated)
@@ -94,6 +101,21 @@ function isPrivateV6(ip: string): boolean {
     return isPrivateV4(v4FromGroups(g[1], g[2]));
   }
   return false;
+}
+
+/**
+ * What a limit per client address counts by: an IPv4 address (also when it is
+ * written as IPv6), or the /64 of an IPv6 one. A network hands out a /64
+ * whole and every device in it can use any address of it, so single IPv6
+ * addresses say as little about who is asking as ports do. Text that is no
+ * address stays as it is.
+ */
+export function addressLimitKey(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const g = parseV6Groups(ip);
+  if (!g) return ip;
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return v4FromGroups(g[6], g[7]);
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
 }
 
 /**

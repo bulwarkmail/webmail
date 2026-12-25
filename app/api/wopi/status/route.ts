@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions, getWopiClientUrl } from '@/lib/wopi/discovery';
 import { getNewFileFormats } from '@/lib/wopi/new-file';
 import { notAuthenticated } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * GET /api/wopi/status
@@ -12,8 +13,8 @@ import { notAuthenticated } from '@/lib/api/responses';
  * create (#1393). Session-authenticated; the WOPI client URL itself stays
  * server-side.
  */
-export async function GET(request: NextRequest) {
-  const creds = await getStalwartCredentials(request);
+export const GET = noStore(async function GET(request: NextRequest) {
+  const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
 
   const disabled = { enabled: false, editExtensions: [], viewExtensions: [], newExtensions: [] };
@@ -33,4 +34,4 @@ export async function GET(request: NextRequest) {
     viewExtensions: Object.keys(actions.view),
     newExtensions: await getNewFileFormats(actions),
   });
-}
+});

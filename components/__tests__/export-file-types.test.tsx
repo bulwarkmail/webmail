@@ -75,7 +75,7 @@ describe('the app saves its exports with their own type', () => {
   it('the admin policy with the type the server sent', async () => {
     apiFetch.mockResolvedValue(new Response('{"version":1}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
     render(<PolicyFileSection draft={{ setMessage: vi.fn() } as never} />);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Export policy\.json/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'export_file' })); });
     expect(saved[0].type).toBe('application/json');
   });
 });

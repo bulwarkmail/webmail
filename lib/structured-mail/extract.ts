@@ -13,6 +13,8 @@ export interface ExtractedItem {
 }
 
 const MAX_JSONLD_BLOCKS = 50;
+/** Characters read from all JSON-LD blocks of one mail together. */
+const MAX_JSONLD_LENGTH = 1_000_000;
 const MAX_MICRODATA_ITEMS = 500;
 const MAX_MICRODATA_DEPTH = 12;
 const MAX_HTML_LENGTH = 8_000_000;
@@ -106,9 +108,13 @@ export function extractStructuredData(
   const scripts = Array.from(doc.querySelectorAll('script')).filter(
     (script) => (script.getAttribute('type') ?? '').trim().toLowerCase() === 'application/ld+json',
   );
+  let budget = MAX_JSONLD_LENGTH;
   for (const script of scripts.slice(0, MAX_JSONLD_BLOCKS)) {
     if (isQuoted(script, doc)) continue;
-    const value = parseLenientJson(script.textContent ?? '');
+    const text = script.textContent ?? '';
+    budget -= text.length;
+    if (budget < 0) break;
+    const value = parseLenientJson(text);
     if (value !== undefined && value !== null) found.push({ item: value, source: 'json-ld' });
   }
 

@@ -13,15 +13,17 @@ import type {
 } from '../plugin-types';
 import type {
   Calendar, CalendarEvent, CalendarEventAlert, CalendarLink, CalendarParticipant, CalendarRecurrenceRule,
-  CalendarRelation, CalendarTask, ContactCard,
+  CalendarRelation, CalendarTask,
 } from '../jmap/types';
 import type { IJMAPClient } from '../jmap/client-interface';
-import type { ApiMethods } from './api-method';
+import { WRITE_RATES, type ApiMethods } from './api-method';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useAccountStore } from '@/stores/account-store';
 import { useContactStore } from '@/stores/contact-store';
+import { resolveBirthdayLogin } from '@/lib/birthday-address-books';
 import {
   BIRTHDAY_CALENDAR_ID,
   createBirthdayCalendar,
@@ -35,15 +37,18 @@ import { expandRecurringEvents } from '../recurrence-expansion';
 import { buildParticipantMap } from '../calendar-participants';
 import { locationsWithName } from '../calendar-event-normalization';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { formatIsoInTimeZone } from '@/lib/calendar-utils';
 import { parseAlertOffset, withOwnAlertIds } from '../calendar-alerts';
 import { plainDescriptionFields } from '../calendar-description';
 import { patchPath } from '../jmap/patch-object';
 import { isValidEmail } from '../validation';
-import { getEffectiveTimeZone } from '../timezone';
+import { getEffectiveTimeZone, isValidTimeZone } from '../timezone';
 import { generateUUID } from '../uuid';
 import {
-  isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
+  readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';
+import { utcDate } from '@/lib/utc-date';
+import { isRecord } from '@/lib/is-record';
 
 /** Longest range calendar.getEvents covers in one call. */
 export const MAX_PLUGIN_EVENT_RANGE_DAYS = 366;
@@ -102,11 +107,7 @@ function wallMs(when: WhenParts): number {
 
 function readTimeZone(value: unknown, method: string): string {
   const zone = readString(value, method, 'timeZone', 64, { min: 1 });
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-  } catch {
-    throw new Error(`${method}: timeZone "${zone}" is not a known time zone`);
-  }
+  if (!isValidTimeZone(zone)) throw new Error(`${method}: timeZone "${zone}" is not a known time zone`);
   return zone;
 }
 
@@ -239,23 +240,28 @@ async function birthdayCalendarName(): Promise<string> {
   try {
     const locale = getEffectiveLocale();
     const msgs = await messagesFor(locale);
-    if (typeof msgs?.birthday_calendar === 'string') return msgs.birthday_calendar;
+    const name = (msgs.calendar as Record<string, unknown> | undefined)?.birthday_calendar;
+    if (typeof name === 'string') return name;
   } catch {
     // fallback
   }
   return 'Birthdays';
 }
 
-async function ensureContacts(client: IJMAPClient): Promise<ContactCard[]> {
+async function ensureBirthdayContacts(client: IJMAPClient) {
   const store = useContactStore.getState();
-  if (!store.contactsLoaded && store.contacts.length === 0 && client?.supportsContacts?.()) {
-    try {
-      await store.fetchContacts(client);
-    } catch {
-      // Ignore network errors; proceed with current contacts
+  if (client?.supportsContacts?.()) {
+    const tasks: Promise<unknown>[] = [];
+    if (!store.contactsLoaded && store.contacts.length === 0) {
+      tasks.push(store.fetchContacts(client).catch(() => {}));
     }
+    if (store.addressBooks.length === 0) {
+      tasks.push(store.fetchAddressBooks(client).catch(() => {}));
+    }
+    if (tasks.length > 0) await Promise.all(tasks);
   }
-  return useContactStore.getState().contacts;
+  const next = useContactStore.getState();
+  return { contacts: next.contacts, addressBooks: next.addressBooks };
 }
 
 export async function doCalendarListCalendars(plugin?: InstalledPlugin): Promise<CalendarView[]> {
@@ -306,15 +312,20 @@ export async function doCalendarGetEvents(options: unknown, plugin?: InstalledPl
     .filter((e) => !calendarIds || Object.keys(e.calendarIds || {}).some((id) => e.calendarIds[id] && calendarIds.has(id)));
 
   const canReadContacts = plugin ? pluginHasPermission(plugin, 'contacts:read') : false;
-  const { showBirthdayCalendar } = useSettingsStore.getState();
+  const { showBirthdayCalendar, birthdayAddressBooks } = useSettingsStore.getState();
   if (showBirthdayCalendar && canReadContacts && (!calendarIds || calendarIds.has(BIRTHDAY_CALENDAR_ID))) {
-    const contacts = await ensureContacts(client);
+    const { contacts, addressBooks } = await ensureBirthdayContacts(client);
+    const activeLogin = resolveBirthdayLogin(useAccountStore.getState().activeAccountId, client);
     // A birthday lasts its whole day. Keep the ones whose day overlaps the
     // range the way the server does for regular events: the day ends after
     // `from` and starts before `to`, so `to` itself is excluded.
     const rangeStart = parseISO(start);
     const rangeEnd = parseISO(end);
-    const birthdays = generateBirthdayEvents(contacts, subDays(rangeStart, 1).toISOString(), end)
+    const birthdays = generateBirthdayEvents(contacts, subDays(rangeStart, 1).toISOString(), end, {
+      addressBooks,
+      choices: birthdayAddressBooks,
+      activeLogin,
+    })
       .filter((b) => {
         const dayStart = parseISO(b.start);
         return dayStart < rangeEnd && addDays(dayStart, 1) > rangeStart;
@@ -361,13 +372,18 @@ export async function doCalendarGetEvent(id: unknown, plugin?: InstalledPlugin):
   const eventId = readId(id, method);
   if (eventId.startsWith('birthday-')) {
     const canReadContacts = plugin ? pluginHasPermission(plugin, 'contacts:read') : false;
-    const { showBirthdayCalendar } = useSettingsStore.getState();
+    const { showBirthdayCalendar, birthdayAddressBooks } = useSettingsStore.getState();
     if (!showBirthdayCalendar || !canReadContacts) return null;
     const client = sessionClient(method);
-    const contacts = await ensureContacts(client);
+    const { contacts, addressBooks } = await ensureBirthdayContacts(client);
+    const activeLogin = resolveBirthdayLogin(useAccountStore.getState().activeAccountId, client);
     const match = eventId.match(/^birthday-(.+)-(\d{4})$/);
     const year = match ? parseInt(match[2], 10) : new Date().getFullYear();
-    const birthdays = generateBirthdayEvents(contacts, `${year}-01-01T00:00:00`, `${year}-12-31T23:59:59`);
+    const birthdays = generateBirthdayEvents(contacts, `${year}-01-01T00:00:00`, `${year}-12-31T23:59:59`, {
+      addressBooks,
+      choices: birthdayAddressBooks,
+      activeLogin,
+    });
     const found = birthdays.find((b) => b.id === eventId);
     return found ? eventToView(found) : null;
   }
@@ -538,13 +554,22 @@ export async function doCalendarUpdateEvent(id: unknown, patch: unknown): Promis
     const wasAllDay = !!existing.showWithoutTime;
     const isAllDay = data.isAllDay === undefined ? wasAllDay : data.isAllDay;
     const keepLength = data.end === undefined && data.duration === undefined && isAllDay === wasAllDay;
-    Object.assign(updates, buildTiming(method, {
+    const inUtc = !isAllDay && typeof data.start === 'string' && data.start.endsWith('Z');
+    const timing = buildTiming(method, {
       start: data.start ?? (wasAllDay ? existing.start.slice(0, 10) : existing.start.slice(0, 19)),
       end: data.end,
-      duration: keepLength ? existing.duration : data.duration,
-      timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay ? undefined : existing.timeZone ?? undefined),
+      duration: data.duration,
+      timeZone: data.timeZone !== undefined ? data.timeZone : (isAllDay || inUtc ? undefined : existing.timeZone ?? undefined),
       isAllDay,
-    }));
+    });
+    // An unchanged length is taken over as it is, also none at all or more than a plugin may set.
+    if (keepLength) timing.duration = existing.duration || (wasAllDay ? 'P1D' : 'PT0S');
+    // An event moved to a time in UTC stays in its own time zone.
+    if (inUtc && data.timeZone === undefined && existing.timeZone) {
+      const timeZone = readTimeZone(existing.timeZone, method);
+      Object.assign(timing, { start: formatIsoInTimeZone(new Date(`${timing.start}Z`), timeZone), timeZone });
+    }
+    Object.assign(updates, timing);
   }
 
   await useCalendarStore.getState().updateEvent(client, eventId, updates, false);
@@ -606,10 +631,6 @@ function readInstant(value: unknown, method: string, field: string): string {
   return `${when.date}T${when.time}Z`;
 }
 
-function utcNow(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
 /**
  * `{ key: value | null }` → its entries, each value read by `read`. A key
  * set must pass `keyOk`; a key removed (null) may be any key the task could
@@ -625,7 +646,7 @@ function readMapChange<T>(
   read: (value: unknown, field: string) => T,
 ): MapChange<T> {
   if (value === null) return null;
-  if (!isPlainRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
+  if (!isRecord(value)) throw new Error(`${method}: ${field} must be an object keyed by id, or null`);
   const entries = Object.entries(value);
   if (entries.length > max) throw new Error(`${method}: ${field} may name at most ${max} entries`);
   return entries.map(([key, entry]) => {
@@ -640,7 +661,7 @@ function readMapChange<T>(
 }
 
 function readTrigger(value: unknown, method: string, field: string): CalendarEventAlert['trigger'] {
-  if (isPlainRecord(value) && Object.hasOwn(value, 'at')) {
+  if (isRecord(value) && Object.hasOwn(value, 'at')) {
     const t = readObject(value, method, field, ['at']);
     return { '@type': 'AbsoluteTrigger', when: readInstant(t.at, method, `${field}.at`) };
   }
@@ -1028,7 +1049,7 @@ export async function doTasksAcknowledgeAlert(id: unknown, alertId: unknown, whe
   const method = 'tasks.acknowledgeAlert';
   const taskId = readId(id, method);
   const key = readId(alertId, method, 'alertId');
-  const acknowledged = when === undefined ? utcNow() : when === null ? null : readInstant(when, method, 'when');
+  const acknowledged = when === undefined ? utcDate(new Date()) : when === null ? null : readInstant(when, method, 'when');
   const client = sessionClient(method);
   await oneAtATime(taskId, async () => {
     const task = await withServerMaps(client, await requireTask(client, method, taskId));
@@ -1072,12 +1093,12 @@ export const CALENDAR_METHODS: ApiMethods = {
   'calendar.listCalendars': { permission: 'calendar:read', run: (plugin) => doCalendarListCalendars(plugin) },
   'calendar.getEvents': { permission: 'calendar:read', run: (plugin, args) => doCalendarGetEvents(args[0], plugin) },
   'calendar.getEvent': { permission: 'calendar:read', run: (plugin, args) => doCalendarGetEvent(args[0], plugin) },
-  'calendar.createEvent': { permission: 'calendar:write', run: (plugin, args) => doCalendarCreateEvent(args[0], plugin.id) },
-  'calendar.updateEvent': { permission: 'calendar:write', run: (_plugin, args) => doCalendarUpdateEvent(args[0], args[1]) },
+  'calendar.createEvent': { permission: 'calendar:write', rate: WRITE_RATES.calendar, run: (plugin, args) => doCalendarCreateEvent(args[0], plugin.id) },
+  'calendar.updateEvent': { permission: 'calendar:write', rate: WRITE_RATES.calendar, run: (_plugin, args) => doCalendarUpdateEvent(args[0], args[1]) },
   'tasks.list': { permission: 'tasks:read', run: (_plugin, args) => doTasksList(args[0]) },
   'tasks.get': { permission: 'tasks:read', run: (_plugin, args) => doTasksGet(args[0]) },
-  'tasks.create': { permission: 'tasks:write', run: (_plugin, args) => doTasksCreate(args[0]) },
-  'tasks.update': { permission: 'tasks:write', run: (_plugin, args) => doTasksUpdate(args[0], args[1]) },
-  'tasks.setComplete': { permission: 'tasks:write', run: (_plugin, args) => doTasksSetComplete(args[0], args[1]) },
-  'tasks.acknowledgeAlert': { permission: 'tasks:write', run: (_plugin, args) => doTasksAcknowledgeAlert(args[0], args[1], args[2]) },
+  'tasks.create': { permission: 'tasks:write', rate: WRITE_RATES.tasks, run: (_plugin, args) => doTasksCreate(args[0]) },
+  'tasks.update': { permission: 'tasks:write', rate: WRITE_RATES.tasks, run: (_plugin, args) => doTasksUpdate(args[0], args[1]) },
+  'tasks.setComplete': { permission: 'tasks:write', rate: WRITE_RATES.tasks, run: (_plugin, args) => doTasksSetComplete(args[0], args[1]) },
+  'tasks.acknowledgeAlert': { permission: 'tasks:write', rate: WRITE_RATES.tasks, run: (_plugin, args) => doTasksAcknowledgeAlert(args[0], args[1], args[2]) },
 };

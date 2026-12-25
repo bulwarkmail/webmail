@@ -36,17 +36,17 @@ describe('emailExportFilename', () => {
   });
 
   it('falls back to "no subject" for an empty subject', () => {
-    expect(emailExportFilename(makeEmail({ subject: '' }), '{subject}')).toBe('no subject.eml');
+    expect(emailExportFilename(makeEmail({ subject: '' }), { template: '{subject}' })).toBe('no subject.eml');
   });
 
   it('falls back to "email" when the template renders empty', () => {
-    expect(emailExportFilename(makeEmail({}), '{unknown_token}')).toBe('email.eml');
+    expect(emailExportFilename(makeEmail({}), { template: '{unknown_token}' })).toBe('email.eml');
   });
 
   it('lets a single long token reach the 200-char filename cap', () => {
     // Each {token} is now capped at FILENAME_MAX_LEN (200), so the overall
     // filename limit governs instead of an earlier 80-char per-token cap.
-    const out = emailExportFilename(makeEmail({ subject: 'a'.repeat(300) }), '{subject}');
+    const out = emailExportFilename(makeEmail({ subject: 'a'.repeat(300) }), { template: '{subject}' });
     expect(out).toBe('a'.repeat(200) + '.eml');
   });
 });
@@ -59,13 +59,29 @@ describe('attachmentDownloadFilename', () => {
 
   it('{filename} token preserves the original extension', () => {
     expect(
-      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.pdf' }, '{filename}'),
+      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.pdf' }, { template: '{filename}' }),
     ).toBe('My Report.pdf');
+  });
+
+  it('keeps names with combining marks, and composes decomposed accents', () => {
+    for (const name of ['हिन्दी.pdf', 'ภาษาไทย ที่นี่.pdf']) {
+      expect(attachmentDownloadFilename(buildSampleEmail(), { name })).toBe(name);
+      expect(attachmentDownloadFilename(null, { name })).toBe(name);
+    }
+    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'Re\u0301sume\u0301.pdf' })).toBe('R\u00e9sum\u00e9.pdf');
+    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'I \u2764\uFE0F you.pdf' })).toBe('I _ you.pdf');
+  });
+
+  it('shortens a very long name ahead of its extension', () => {
+    const long = { name: `${'a'.repeat(300)}.pdf` };
+    for (const name of [attachmentDownloadFilename(buildSampleEmail(), long), attachmentDownloadFilename(null, long)]) {
+      expect(name).toBe(`${'a'.repeat(196)}.pdf`);
+    }
   });
 
   it('template without {ext}/{filename} appends the attachment extension', () => {
     expect(
-      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, '{name}'),
+      attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, { template: '{name}' }),
     ).toBe('My Report.PDF');
     expect(
       attachmentDownloadFilename(buildSampleEmail(), { name: 'My Report.PDF' }, { template: '{name}', lowercase: true }),
@@ -73,7 +89,7 @@ describe('attachmentDownloadFilename', () => {
   });
 
   it('attachment with no extension yields no trailing dot', () => {
-    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'noext' }, '{name}')).toBe('noext');
+    expect(attachmentDownloadFilename(buildSampleEmail(), { name: 'noext' }, { template: '{name}' })).toBe('noext');
   });
 
   it('sanitises path-traversal characters out of the name', () => {
@@ -87,7 +103,7 @@ describe('attachmentDownloadFilename', () => {
 
 describe('bundleExportFilename', () => {
   it('substitutes {count} and appends .zip', () => {
-    expect(bundleExportFilename(3, '{count}-emails', '2026-05-22T14:05:33Z')).toBe('3-emails.zip');
+    expect(bundleExportFilename(3, { template: '{count}-emails' }, '2026-05-22T14:05:33Z')).toBe('3-emails.zip');
   });
 
   it('uses the default template', () => {
@@ -149,6 +165,7 @@ describe('attachmentVars (extension split)', () => {
 describe('uniqueFilename (drag-out bundle dedupe, #1039)', () => {
   it('falls back to the tag, then a counter', () => {
     const used = new Set(['mail.eml']);
+    expect(uniqueFilename(used, 'Mail', '.eml', 'abc')).toBe('Mail [abc].eml');
     expect(uniqueFilename(used, 'mail', '.eml', 'abc')).toBe('mail [abc].eml');
     used.add('mail [abc].eml');
     expect(uniqueFilename(used, 'mail', '.eml', 'abc')).toBe('mail [abc] (2).eml');

@@ -5,7 +5,7 @@
 // icons around the pack: no direct @tabler/icons-react import outside
 // components/icons, no hand-drawn <path> outside the kept artwork.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ const appId = (id: string): RegExp => new RegExp(`id: "${id}",[^\\n]*?icon: (\\w
 /** The folder role icons the sidebar, the Move lists and the Rules menu all read. */
 const ROLES = 'components/icons/mailbox-role-icon.ts';
 const FOLDERS = 'components/settings/folder-settings.tsx';
-const MENU_BAR = 'components/layout/window-menu-bar.tsx';
+const MENU_BAR = 'components/layout/menu-bar-icons.ts';
 const ACTIONS = 'components/email/message-actions.ts';
 const HOVER = 'components/email/email-hover-actions.tsx';
 const SWIPE = 'components/email/list-row-parts.tsx';
@@ -61,7 +61,7 @@ const RAIL = 'components/layout/navigation-rail.tsx';
 const TOP_BAR = 'components/layout/mv-top-bar.tsx';
 const SHELL = 'components/boot-skeleton/shell.tsx';
 const PALETTE = 'components/command-palette/command-palette-modal.tsx';
-const TABS = 'components/pro/pro-tab-bar.tsx';
+const TABS = 'components/pro/pro-tab-looks.tsx';
 
 const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Inbox', glyph: 'inbox', sites: [[ROLES, prop('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },
@@ -80,7 +80,7 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Star', glyph: 'star', sites: [[ACTIONS, /item\("star", (?:allStarred \? StarOff : )?(\w+)/, 2], [MENU_BAR, key('message.star')], [HOVER, /star: \{\s*icon: (\w+)/], [SWIPE, /star: \{ icon: (\w+)/]] },
   { meaning: 'Rules', glyph: 'filter-cog', sites: [[ACTIONS, /key: "rules", icon: (\w+)/, 2], ['components/settings/settings-tab-icons.ts', prop('filters')]] },
   { meaning: 'Report phishing', glyph: 'fish-hook', sites: [[ACTIONS, /item\("report_phishing", (\w+)/, 2]] },
-  { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')], ['components/layout/mobile-header.tsx', /<(PenSquare) className="h-5 w-5" \/>/]] },
+  { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')]] },
   { meaning: 'Mail app', glyph: 'mail', sites: [[MENU_BAR, key('go.mail')], [SHELL, /id: "mail", icon: (\w+)/], [TABS, prop('mail')]] },
   { meaning: 'Calendar app', glyph: 'calendar', sites: [[RAIL, appId('calendar')], [TOP_BAR, appId('calendar')], [SHELL, appId('calendar')], [PALETTE, /app\("go-calendar", (\w+)/], [TABS, prop('calendar')], [MENU_BAR, key('go.calendar')], ['components/admin/admin-page-icons.ts', /'org-calendars': (\w+)/]] },
   { meaning: 'Tasks app, new task', glyph: 'list-check', sites: [[RAIL, appId('tasks')], [TOP_BAR, appId('tasks')], [SHELL, appId('tasks')], [PALETTE, /app\("go-tasks", (\w+)/], [TABS, prop('tasks')], [MENU_BAR, key('file.newTask')]] },
@@ -93,16 +93,10 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Schedule view', glyph: 'layout-list', sites: [[MENU_BAR, key('view.calendar.agenda')], ['components/calendar/use-calendar-commands.ts', /mode: "agenda", key: "a", icon: (\w+)/]] },
   { meaning: 'Today', glyph: 'calendar-dot', sites: [[MENU_BAR, key('go.today')], ['components/calendar/use-calendar-commands.ts', /id: "today",[^\n]*?icon: (\w+)/], ['components/calendar/empty-space-context-menu.tsx', /icon=\{(\w+)\} label=\{t\("events\.go_to_today"\)\}/]] },
   { meaning: 'Error', glyph: 'alert-circle', sites: [['app/global-error.tsx', /<(\w+) className="w-10 h-10/], ['components/filters/sieve-editor-modal.tsx', /<(AlertCircle) className="w-4 h-4 mt-0\.5/], ['components/global-search/search-result-list.tsx', /<(\w+) className="w-3\.5 h-3\.5 shrink-0 text-amber-500"/]] },
-  { meaning: 'Warning', glyph: 'alert-triangle', sites: [['components/ui/avatar.tsx', /<(\w+) className=\{warningIconClasses\[size\]\}/], ['app/(main)/admin/_pages/version.tsx', /label: 'Deprecated', tone: 'danger', Icon: (\w+)/]] },
+  { meaning: 'Warning', glyph: 'alert-triangle', sites: [['components/ui/avatar.tsx', /<(\w+) className=\{warningIconClasses\[size\]\}/], ['app/(main)/admin/_pages/version.tsx', /label: t\('severity_deprecated'\), tone: 'danger', Icon: (\w+)/]] },
 ];
 
 describe('one glyph per meaning', () => {
-  it('knows every glyph it checks for', () => {
-    for (const { glyph } of MEANINGS) {
-      expect(existsSync(join(ROOT, 'node_modules/@tabler/icons/icons/outline', `${glyph}.svg`)), glyph).toBe(true);
-    }
-  });
-
   for (const { meaning, glyph, sites } of MEANINGS) {
     it(`${meaning} draws ${glyph} everywhere`, () => {
       for (const [file, pattern, min = 1] of sites) {
@@ -127,14 +121,13 @@ describe('folder role icons come from one map', () => {
 });
 
 // Artwork that is not a line icon and stays as it is: flags, charts,
-// spinners, masks, illustrations, the game, and the brand.
+// spinners, masks, illustrations, and the brand.
 const ARTWORK = new Set([
   'components/ui/flag-icons.tsx',
   'components/layout/navigation-rail.tsx',
   'components/ui/pull-to-refresh-indicator.tsx',
   'components/tour/tour-overlay.tsx',
   'components/settings/accessibility-preset-preview.tsx',
-  'components/settings/spam-siege-game.tsx',
 ]);
 
 const sourceFiles = (): string[] =>

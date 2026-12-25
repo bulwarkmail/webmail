@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
+import { bareClient } from './helpers/bare-client';
 
 // settings-page: a page of its own in Settings for each plugin that offers
 // one, nested under Add-ons with the plugin's name.
@@ -56,10 +57,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   try { localStorage.setItem('settings-active-tab', 'appearance'); } catch { /* ignore */ }
   // Every capability check answers "no"; ids are plain strings.
-  const client = new Proxy({}, {
-    get: (_t, prop) => (prop === 'then' ? undefined : (prop === 'getAccountId' ? () => 'acc' : () => null)),
-  });
-  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: client as never });
+  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: bareClient });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) } as never);
 });

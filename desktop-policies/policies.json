@@ -28,6 +28,7 @@
   "KeystoreAllowedOrigins": [
     "https://mail.example.com"
   ],
+  "KeystoreUnwrapGrant": "15m",
   "BrowserSignIn": true,
   "OpenWithEnabled": true,
   "DeveloperToolsAvailability": 2,

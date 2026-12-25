@@ -58,6 +58,31 @@ export function isAdminSsoOffered(mode: StalwartAdminAccessMode): boolean {
   });
 }
 
+/**
+ * Why a change made from a session a mail account opened would shut that
+ * account out while no admin password opens the dashboard, or null when it
+ * doesn't. The session ends with the change (mailLoginStillAdmin), so nobody
+ * could take it back.
+ */
+export function mailWayInProblem(after: {
+  /** `allowCustomJmapEndpoint` after the change. */
+  customEndpoints: unknown;
+  /** The configured mail servers after the change. */
+  serverUrls: string[];
+  /** The mail server of the session's account, when the session says. */
+  sessionServer?: string;
+}): string | null {
+  const noPassword = 'No admin password opens this dashboard, so you would lock yourself out.';
+  if (after.customEndpoints === true) {
+    return `${noPassword} While users may sign in to servers they type, no mail account can open it. Set ADMIN_PASSWORD first.`;
+  }
+  const { sessionServer } = after;
+  if (sessionServer && !after.serverUrls.some((url) => normalizeUrl(url) === sessionServer)) {
+    return `${noPassword} Your mail account is on ${sessionServer}, which would no longer be one of the mail servers. Set ADMIN_PASSWORD first.`;
+  }
+  return null;
+}
+
 /** The settings that decide who gets into the dashboard, as a change would leave them. */
 export interface WayInAfterChange {
   /** `adminPasswordLogin` after the change. */

@@ -6,12 +6,12 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { TnefAttachment } from "@/lib/tnef";
 import { isTnefAttachment } from "@/lib/tnef";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
+import { collectReferencedCids, isEmbeddedInBody, isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invitation";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
-import { imageBlobUrl } from "@/lib/file-preview";
+import { bytesToArrayBuffer, getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
+import { imageBlobUrl, isSvgType } from "@/lib/file-preview";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useSettingsStore } from "@/stores/settings-store";
 
@@ -79,8 +79,10 @@ export function decodedAttachmentParts(tnefAttachments: TnefAttachment[], embedd
   }));
 
   // Append attachments extracted from embedded message/rfc822
+  const likes = embeddedAttachments.map((att) => (
+    { cid: att.contentId, type: att.mimeType, disposition: att.disposition, size: getDecodedAttachmentSize(att) }));
   const embeddedExtracted: EffectiveAttachment[] = embeddedAttachments
-    .filter(att => !att.contentId) // Skip inline CID images
+    .filter((_, index) => !isLikelyEmbedded(likes[index], likes))
     .map((att, index) => ({
       id: `embedded-${index}-${att.filename || att.mimeType}`,
       name: att.filename || null,
@@ -200,8 +202,8 @@ export function useEffectiveAttachments({
   const [imageThumbUrls, setImageThumbUrls] = useQuietState<Record<string, string>>(NO_URLS);
   // Pre-fetch URLs for image attachments so their actual contents can be
   // rendered as thumbnails inside the chip. Skips images larger than 10 MB.
-  // The thumbnail can be opened on its own (context menu, drag to the tab
-  // strip), so imageBlobUrl keeps a sender's SVG out of the webmail origin.
+  // An SVG keeps its file icon: it is a drawing the browser works out, and
+  // only opening it starts that.
   useEffect(() => {
     let cancelled = false;
     const createdUrls: string[] = [];
@@ -212,7 +214,7 @@ export function useEffectiveAttachments({
     }
 
     const imageAttachments = effectiveAttachments.filter(
-      (att) => (att.type || '').startsWith('image/') && att.size <= 10_000_000,
+      (att) => (att.type || '').startsWith('image/') && !isSvgType(att.type) && att.size <= 10_000_000,
     );
 
     if (imageAttachments.length === 0) {
@@ -230,14 +232,9 @@ export function useEffectiveAttachments({
           } else if (att.decryptedAttachment) {
             const bytes = getAttachmentContentBytes(att.decryptedAttachment);
             if (!bytes || bytes.byteLength === 0) return;
-            const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
+            url = await imageBlobUrl(new Blob([bytesToArrayBuffer(bytes)]), att.type);
           } else if (att.tnefData) {
-            const buffer = att.tnefData.buffer.slice(
-              att.tnefData.byteOffset,
-              att.tnefData.byteOffset + att.tnefData.byteLength,
-            ) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
+            url = await imageBlobUrl(new Blob([bytesToArrayBuffer(att.tnefData)]), att.type);
           }
         } catch {
           return;

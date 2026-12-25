@@ -27,6 +27,10 @@ export function ContactsSettings() {
   const showContactsDirectory = useSettingsStore((s) => s.showContactsDirectory);
   const directoryLocked = usePolicyStore((s) => s.isSettingLocked("showContactsDirectory"));
   const directoryHidden = usePolicyStore((s) => s.isSettingHidden("showContactsDirectory"));
+  const groupByLetterLocked = usePolicyStore((s) => s.isSettingLocked("groupContactsByLetter"));
+  const groupByLetterHidden = usePolicyStore((s) => s.isSettingHidden("groupContactsByLetter"));
+  const sortByLastNameLocked = usePolicyStore((s) => s.isSettingLocked("sortContactsByLastName"));
+  const sortByLastNameHidden = usePolicyStore((s) => s.isSettingHidden("sortContactsByLastName"));
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const [showImport, setShowImport] = useState(false);
   const exporting = useContactExportBusy();
@@ -64,25 +68,31 @@ export function ContactsSettings() {
       title={tSettings("title")}
       description={tSettings("description")}
     >
+      {!groupByLetterHidden && (
       <SettingItem
         label={tSettings("group_by_letter_label")}
         description={tSettings("group_by_letter_description")}
+        locked={groupByLetterLocked}
       >
         <ToggleSwitch
           checked={groupContactsByLetter}
           onChange={(checked) => updateSetting("groupContactsByLetter", checked)}
         />
       </SettingItem>
+      )}
 
+      {!sortByLastNameHidden && (
       <SettingItem
         label={tSettings("sort_by_last_name_label")}
         description={tSettings("sort_by_last_name_description")}
+        locked={sortByLastNameLocked}
       >
         <ToggleSwitch
           checked={sortContactsByLastName}
           onChange={(checked) => updateSetting("sortContactsByLastName", checked)}
         />
       </SettingItem>
+      )}
 
       {!!client?.supportsPrincipals() && !directoryHidden && (
         <SettingItem

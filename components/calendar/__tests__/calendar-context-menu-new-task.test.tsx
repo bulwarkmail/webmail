@@ -7,13 +7,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useAccountStore } from '@/stores/account-store';
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -26,13 +20,9 @@ vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => n
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { RIGHTS } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
-
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
 
 const calendars = [{
   id: 'tasks-cal', name: 'Tasks', color: '#123456', isDefault: true, isTasksOnly: true, sortOrder: 0,
@@ -99,12 +89,12 @@ describe('Calendar empty-space context menu "New task"', () => {
     rightClickDay('2026-11-20');
     fireEvent.click(await screen.findByText('events.new_task'));
 
-    expect(await screen.findByDisplayValue('2026-11-20')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/20/2026')).toBeTruthy();
 
     // Right-clicking another day while the clean form is open updates the default due date.
     rightClickDay('2026-11-25');
     fireEvent.click(await screen.findByText('events.new_task'));
-    expect(await screen.findByDisplayValue('2026-11-25')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/25/2026')).toBeTruthy();
 
     // Saving creates the task with the prefilled all-day due date.
     fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Call dentist' } });
@@ -137,7 +127,7 @@ describe('Calendar empty-space context menu "New task"', () => {
 
     rightClickDay('2026-11-20');
     fireEvent.click(await screen.findByText('events.new_task'));
-    expect(await screen.findByDisplayValue('2026-11-20')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/20/2026')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('tasks.include_time'));
     fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Morning standup' } });

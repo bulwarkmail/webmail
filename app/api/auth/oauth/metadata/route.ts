@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { configManager } from '@/lib/admin/config-manager';
+import { loginServerOfHost } from '@/lib/admin/login-server';
 import { discoverSignIn, getRequiredConfig } from '@/lib/oauth/token-exchange';
 import { loggableError } from '@/lib/oauth/answer-summary';
 
@@ -23,7 +24,8 @@ import { loggableError } from '@/lib/oauth/answer-summary';
  */
 export async function GET(request: NextRequest) {
   await configManager.ensureLoaded();
-  const serverId = request.nextUrl.searchParams.get('server_id');
+  // Without an id: the server this host is bound to (#2273), else the global one.
+  const serverId = request.nextUrl.searchParams.get('server_id') || loginServerOfHost(request)?.id || null;
 
   let discoveryUrl: string;
   try {

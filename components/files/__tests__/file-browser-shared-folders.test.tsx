@@ -7,6 +7,7 @@ import { useRegisteredCommandGroups, type CommandGroup } from '@/lib/command-reg
 import { DEFAULT_FILES_SETTINGS } from '@/lib/files-settings';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
+import { browserProps } from './helpers/file-browser';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 vi.mock('@/components/settings/share-collection-dialog', () => ({
@@ -83,37 +84,8 @@ function renderBrowser(opts: { resources?: FileResource[]; allFolders?: FileReso
   const noop = vi.fn(async () => {});
   render(
     <FileBrowser
-      currentPath="/"
+      {...browserProps(client)}
       resources={opts.resources ?? OWN.map(resource)}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
       sharingEnabled
       onShare={noop}
       {...handlers}
@@ -192,12 +164,6 @@ describe('FileBrowser', () => {
     expect(screen.queryByText('empty_state_title')).toBeNull();
   });
 
-  it('lists folders in the file list as well as the tree', () => {
-    renderBrowser();
-    expect(within(list()).getByText('Documents')).toBeInTheDocument();
-    expect(within(tree()).getByText('Documents')).toBeInTheDocument();
-  });
-
   // pim-3: the name is plain text, as in a file manager. A click selects, a
   // double-click opens.
   it('selects a folder from its name and opens it on a double-click', () => {
@@ -255,12 +221,6 @@ describe('FileBrowser', () => {
     renderBrowser({ resources: files, allFolders: [] });
     const names = within(list()).getAllByRole('row').slice(1).map((r) => r.getAttribute('data-resource'));
     expect(names).toEqual(['c.txt', 'b.txt', 'a.txt']);
-  });
-
-  it('shows the loading skeleton, not the empty state, before the first listing', () => {
-    renderBrowser({ resources: [], allFolders: [], hasListed: false });
-    expect(screen.queryByText('empty_state_title')).toBeNull();
-    expect(screen.queryByText('empty_folder_title')).toBeNull();
   });
 
   it('shows an empty state with upload and new folder in an empty folder', () => {

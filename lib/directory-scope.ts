@@ -21,6 +21,8 @@ export interface DirectoryScope {
   ownDomains: string[] | null;
   /** Account names (the part before the @) left out, lowercase. */
   hiddenLocalparts: string[];
+  /** The account's addresses could not be read: `ownDomains` may lack some. */
+  incomplete?: true;
 }
 
 const IDENTITY_DOMAINS_TTL_MS = 5 * 60 * 1000;
@@ -53,7 +55,7 @@ export function principalAddress(principal: { email?: string | null; name?: stri
  * The domains of the account's identities. Stalwart keeps one identity per
  * address of the account and adds or drops them as aliases come and go, so
  * these are the account's domains, aliases included. Asked for once per
- * client and kept for a few minutes. Not read from the auth store: server
+ * client and kept for a few minutes, a failure not at all. Not read from the auth store: server
  * routes import the contact store, and the auth store would pull modules
  * that only run in the browser into them (the production build refuses that).
  */
@@ -63,10 +65,14 @@ function identityDomainsOf(client: IJMAPClient, options?: { background?: boolean
   const domains = Promise.resolve()
     .then(() => {
       if (typeof client.getIdentities !== 'function') return [];
-      return options?.background ? client.getIdentities({ background: true }) : client.getIdentities();
+      return client.getIdentities({ ...(options?.background && { background: true }), failures: 'throw' });
     })
-    .then(domainsOf, (): string[] => []);
-  identityDomains.set(client, { loadedAt: Date.now(), domains });
+    .then(domainsOf);
+  const entry = { loadedAt: Date.now(), domains };
+  identityDomains.set(client, entry);
+  domains.catch(() => {
+    if (identityDomains.get(client) === entry) identityDomains.delete(client);
+  });
   return domains;
 }
 
@@ -95,12 +101,17 @@ export async function directoryScopeFor(
   // Stalwart's master login is account%admin: the account decides.
   const login = domainOf(client.getUsername().split('%')[0]);
   if (login) ownDomains.add(login);
-  for (const domain of await identityDomainsOf(client, options)) ownDomains.add(domain);
+  let incomplete = false;
+  try {
+    for (const domain of await identityDomainsOf(client, options)) ownDomains.add(domain);
+  } catch {
+    incomplete = true;
+  }
   const accountId = typeof client.getAccountId === 'function' ? client.getAccountId() : null;
   const self = principals.find((p) => p.id === accountId);
   const own = self ? domainOf(principalAddress(self)) : '';
   if (own) ownDomains.add(own);
-  return { ownDomains: [...ownDomains], hiddenLocalparts };
+  return { ownDomains: [...ownDomains], hiddenLocalparts, ...(incomplete && { incomplete }) };
 }
 
 /**
@@ -129,7 +140,11 @@ export async function loadScopedPrincipalDirectory(
   try {
     const scope = await directoryScopeFor(client, listing.principals, options);
     if (!scope) return listing;
-    return { ...listing, principals: listing.principals.filter((p) => inDirectoryScope(principalAddress(p), scope)) };
+    return {
+      ...listing,
+      principals: listing.principals.filter((p) => inDirectoryScope(principalAddress(p), scope)),
+      ...(scope.incomplete && { incomplete: true }),
+    };
   } catch {
     return { principals: [], status: 'error' };
   }

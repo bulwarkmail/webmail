@@ -117,6 +117,26 @@ export function isEmbeddedInBody(
   return embedsItself(att, referencedCids);
 }
 
+/**
+ * The same decision where the body isn't at hand (list rows, the parts of an
+ * attached message): an image or generically typed part with a Content-ID
+ * counts as referenced. An explicit `attachment` stays listed whatever its
+ * Content-ID (Gmail gives every attachment one), unless it repeats an image
+ * another part embeds.
+ */
+export function isLikelyEmbedded(att: AttachmentPartLike, parts: readonly AttachmentPartLike[]): boolean {
+  if (att.disposition === 'attachment') {
+    return parts.some((part) => part.disposition !== 'attachment' && isSameImage(att, part));
+  }
+  return !!att.cid && isImageOrGeneric(att.type);
+}
+
+/** An image, or a part whose type says nothing about it. */
+function isImageOrGeneric(type: string | null | undefined): boolean {
+  const lower = (type || '').toLowerCase();
+  return !lower || lower === 'application/octet-stream' || lower.startsWith('image/');
+}
+
 /** Whether the body embeds the part by its own declaration or reference. */
 function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<string>): boolean {
   if (!att.cid) return false;
@@ -124,8 +144,7 @@ function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<strin
   const isImage = type.startsWith('image/');
   if (att.disposition === 'inline' && isImage) return true;
   if (att.disposition === 'attachment') return false;
-  const genericType = !type || type === 'application/octet-stream';
-  if (!isImage && !genericType) return false;
+  if (!isImageOrGeneric(type)) return false;
   return referencedCids.has(normalizeCid(att.cid));
 }
 

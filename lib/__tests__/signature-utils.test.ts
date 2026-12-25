@@ -4,10 +4,10 @@ import {
   appendHtmlSignature,
   appendPlainTextSignature,
   getPlainTextSignature,
-  hasMeaningfulHtmlBody,
   plainTextBodyHasSignature,
   plainTextBodyWithoutSignature,
 } from '../signature-utils';
+import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
 
 describe('signature-utils', () => {
   describe('getPlainTextSignature', () => {

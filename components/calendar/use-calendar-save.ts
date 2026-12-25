@@ -421,6 +421,8 @@ export function useCalendarMutations(
     }
     const before: Partial<CalendarEvent> = { start: event.start, duration: event.duration };
     if (updates.timeZone !== undefined) before.timeZone = event.timeZone;
+    // The move asked the attendees again; back at the old time their answers count as before.
+    if (updates.participants !== undefined) before.participants = event.participants;
     const shown = toast.success(t(kind === "resize" ? "notifications.event_updated" : "notifications.event_moved"), {
       action: {
         label: t("notifications.undo"),

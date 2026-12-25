@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { ToastContainer } from '../toast';
 import { toast, useToastStore } from '@/stores/toast-store';
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
 
 describe('progress toasts', () => {
   beforeEach(() => {

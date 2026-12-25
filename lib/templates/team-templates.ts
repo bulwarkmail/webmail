@@ -20,7 +20,7 @@ import type { EmailTemplate } from '@/lib/template-types';
 import { debug } from '@/lib/debug';
 import { useAccountTemplatesStore, type TeamTemplates } from '@/stores/account-templates-store';
 import { clientFor, hasMetadata, type TemplateClient } from './account-clients';
-import { isTooLargeForMetadata, templateKey, templateValue, templatesFromMetadata } from './metadata-templates';
+import { isTooLargeForMetadata, templateKey, templatesFromMetadata } from './metadata-templates';
 import { parseTemplateSender } from '@/lib/template-utils';
 import type { TemplateSaveResult } from './template-sources';
 
@@ -46,12 +46,37 @@ async function inboxMayWrite(client: TemplateClient, accountId: string): Promise
   if (typeof client.getMailboxes !== 'function') return true;
   try {
     const inbox = (await client.getMailboxes(accountId)).find((mailbox) => mailbox.role === 'inbox');
-    const rights = inbox?.myRights as unknown as Record<string, boolean> | undefined;
     // A server that doesn't name the right refuses the write itself.
-    return rights?.maySetMetadata !== false;
+    return inbox?.myRights?.maySetMetadata !== false;
   } catch {
     return false;
   }
+}
+
+/**
+ * A template as a team shares it. Identities are each member's own, a
+ * favourite is a personal choice, and blind copies don't belong in something
+ * the whole team uses. A sender address is shared like the rest of the
+ * template; each member's composer resolves it against their own identities.
+ * Applied on reading as well as on saving: any member can write the entry
+ * without this app, and nobody would see a blind copy it adds.
+ */
+function sharedTemplate(template: EmailTemplate): EmailTemplate {
+  const { to, cc } = template.defaultRecipients ?? {};
+  return {
+    ...template,
+    identityId: undefined,
+    sender: parseTemplateSender(template.sender),
+    isFavorite: false,
+    defaultRecipients: to?.length || cc?.length ? { to, cc } : undefined,
+  };
+}
+
+/** The team templates among a group Inbox's metadata entries, by id. */
+function teamTemplatesFromMetadata(entries: Record<string, unknown>): Record<string, EmailTemplate> {
+  return Object.fromEntries(
+    Object.entries(templatesFromMetadata(entries)).map(([id, template]) => [id, sharedTemplate(template)]),
+  );
 }
 
 /** Reads the team templates of every group mailbox of the signed-in account `localAccountId`. */
@@ -64,7 +89,7 @@ export async function loadTeamTemplates(localAccountId: string, client: Template
     teams.push({
       accountId: group.id,
       name: group.name,
-      templates: Object.values(templatesFromMetadata(entries)),
+      templates: Object.values(teamTemplatesFromMetadata(entries)),
       mayWrite: await inboxMayWrite(client, group.id),
     });
   }
@@ -112,7 +137,7 @@ async function checkUnchanged(
 ): Promise<Record<string, EmailTemplate> | TemplateSaveResult> {
   const entries = await client.getBulwarkMetadata(groupAccountId);
   if (!entries) return 'failed';
-  const current = templatesFromMetadata(entries);
+  const current = teamTemplatesFromMetadata(entries);
   if ((current[id]?.updatedAt ?? null) !== base) {
     setTeamTemplates(localAccountId, groupAccountId, Object.values(current));
     return 'conflict';
@@ -132,25 +157,12 @@ export async function saveTeamTemplate(
 ): Promise<TemplateSaveResult> {
   const client = clientFor(localAccountId);
   if (!client || !hasMetadata(client, groupAccountId)) return 'failed';
-  // Identities are each member's own, a favourite is a personal choice,
-  // and blind copies don't belong in something the whole team uses. A
-  // sender address is shared like the rest of the template; each member's
-  // composer resolves it against their own identities.
-  const recipients = template.defaultRecipients
-    ? { to: template.defaultRecipients.to, cc: template.defaultRecipients.cc }
-    : undefined;
-  const shared: EmailTemplate = {
-    ...template,
-    identityId: undefined,
-    sender: parseTemplateSender(template.sender),
-    isFavorite: false,
-    defaultRecipients: recipients && (recipients.to?.length || recipients.cc?.length) ? recipients : undefined,
-  };
+  const shared = sharedTemplate(template);
   if (isTooLargeForMetadata(shared)) return 'too-large';
   const current = await checkUnchanged(localAccountId, client, groupAccountId, shared.id, base);
   if (typeof current === 'string') return current;
   try {
-    await client.setBulwarkMetadata(groupAccountId, templateKey(shared.id), templateValue(shared));
+    await client.setBulwarkMetadata(groupAccountId, templateKey(shared.id), shared);
   } catch (error) {
     return refusal(error, shared);
   }

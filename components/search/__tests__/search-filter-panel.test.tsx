@@ -74,7 +74,7 @@ describe('SearchFilterPanel', () => {
   it('opens the custom range with both dates', () => {
     renderPanel({ dateAfter: '2026-01-01', dateBefore: '2026-02-01' });
     expect((screen.getByLabelText('date_within') as HTMLSelectElement).value).toBe('custom');
-    expect((screen.getByLabelText('date_after') as HTMLInputElement).value).toBe('2026-01-01');
+    expect((screen.getByLabelText('date_after') as HTMLInputElement).value).toBe('01/01/2026');
   });
 
   it('shows the custom fields as soon as Custom is picked, before any date is set', () => {

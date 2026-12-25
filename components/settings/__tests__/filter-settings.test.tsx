@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterAction, FilterRule } from '@/lib/jmap/sieve-types';
@@ -18,6 +18,33 @@ import { RuleEditor } from '@/components/filters/rule-editor';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
+const CAPABILITIES: SieveCapabilities = {
+  implementation: 'Stalwart',
+  maxSizeScript: 102400,
+  sieveExtensions: ['fileinto', 'mailbox', 'imap4flags', 'copy'],
+  notificationMethods: [],
+  externalLists: [],
+  maxNumberRedirects: 1,
+};
+
+const initial = {
+  auth: useAuthStore.getState(),
+  email: useEmailStore.getState(),
+  filter: useFilterStore.getState(),
+  settings: useSettingsStore.getState(),
+};
+
+beforeEach(() => {
+  useAuthStore.setState({ client: { updateSieveScript: vi.fn(async () => {}), getSieveAccountId: () => 'primary' } as never });
+  useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
+});
+
+afterEach(() => {
+  useAuthStore.setState(initial.auth, true);
+  useEmailStore.setState(initial.email, true);
+  useFilterStore.setState(initial.filter, true);
+  useSettingsStore.setState(initial.settings, true);
+});
 
 describe('the filters page while things happen in the background', () => {
   // The real settings page and its dialogs, against what happens in the
@@ -25,25 +52,7 @@ describe('the filters page while things happen in the background', () => {
   // a mailbox refresh, and a reload of the filters (another device changed
   // the script).
 
-  const CAPABILITIES: SieveCapabilities = {
-    implementation: 'Stalwart',
-    maxSizeScript: 102400,
-    sieveExtensions: ['fileinto', 'mailbox', 'imap4flags', 'copy'],
-    notificationMethods: [],
-    externalLists: [],
-    maxNumberRedirects: 1,
-  };
-
-  const initial = {
-    auth: useAuthStore.getState(),
-    email: useEmailStore.getState(),
-    filter: useFilterStore.getState(),
-    settings: useSettingsStore.getState(),
-  };
-
   beforeEach(() => {
-    useAuthStore.setState({ client: { updateSieveScript: vi.fn(async () => {}), getSieveAccountId: () => 'primary' } as never });
-    useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
     useFilterStore.setState({
       rules: [],
       isSupported: true,
@@ -52,16 +61,10 @@ describe('the filters page while things happen in the background', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       sieveCapabilities: CAPABILITIES,
       selectAccount: vi.fn(async () => {}),
     });
-  });
-
-  afterEach(() => {
-    useAuthStore.setState(initial.auth, true);
-    useEmailStore.setState(initial.email, true);
-    useFilterStore.setState(initial.filter, true);
-    useSettingsStore.setState(initial.settings, true);
   });
 
   function typeNewRule() {
@@ -135,15 +138,6 @@ describe('the redirect limit on the filters page', () => {
   // The redirect limit on the settings page: the real page and rule dialog,
   // with a server that allows one redirect per message, as Stalwart does.
 
-  const CAPABILITIES: SieveCapabilities = {
-    implementation: 'Stalwart',
-    maxSizeScript: 102400,
-    sieveExtensions: ['fileinto', 'mailbox', 'imap4flags', 'copy'],
-    notificationMethods: [],
-    externalLists: [],
-    maxNumberRedirects: 1,
-  };
-
   const forward: FilterAction = { type: 'forward', value: 'colleague@example.com' };
   const rule = (id: string, name: string, actions: FilterAction[], stopProcessing: boolean): FilterRule => ({
     id,
@@ -158,23 +152,6 @@ describe('the redirect limit on the filters page', () => {
   const vendor = (stops = true) => rule('vendor', 'Vendor reports', [forward, { type: 'discard' }], stops);
   const everyoneElse = rule('rest', 'Everyone else', [{ type: 'forward', value: 'office@example.com' }], false);
 
-  const initial = {
-    auth: useAuthStore.getState(),
-    email: useEmailStore.getState(),
-    filter: useFilterStore.getState(),
-  };
-
-  beforeEach(() => {
-    useAuthStore.setState({ client: { updateSieveScript: vi.fn(async () => {}), getSieveAccountId: () => 'primary' } as never });
-    useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
-  });
-
-  afterEach(() => {
-    useAuthStore.setState(initial.auth, true);
-    useEmailStore.setState(initial.email, true);
-    useFilterStore.setState(initial.filter, true);
-  });
-
   function openSettings(rules: FilterRule[]) {
     useFilterStore.setState({
       rules,
@@ -183,6 +160,7 @@ describe('the redirect limit on the filters page', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       sieveCapabilities: CAPABILITIES,
       selectAccount: vi.fn(async () => {}),
     });
@@ -283,6 +261,24 @@ describe('the redirect limit on the filters page', () => {
       expect(dialog.getByText('forward_limit')).toBeInTheDocument();
     });
   });
+
+  describe('a long list of rules (#2132)', () => {
+    // The raw editor is an advanced tool (settings-13).
+    beforeEach(() => useSettingsStore.setState({ showAdvancedSettings: true }));
+
+    it('has the Sieve editor above the rules, not below them', () => {
+      openSettings([vendor(), everyoneElse]);
+      const list = screen.getByRole('list', { name: 'rule_list' });
+      expect(screen.getByTestId('filter-raw-editor').compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('moves a rule to the bottom in one step and saves the new order', async () => {
+      openSettings([vendor(), rule('news', 'Newsletters', [{ type: 'discard' }], false), everyoneElse]);
+      const [vendorRow] = within(screen.getByRole('list', { name: 'rule_list' })).getAllByRole('listitem');
+      fireEvent.click(within(vendorRow).getByTestId('move-bottom'));
+      await waitFor(() => expect(useFilterStore.getState().rawScript).toMatch(/# Rule: Newsletters[\s\S]*# Rule: Everyone else[\s\S]*# Rule: Vendor reports/));
+    });
+  });
 });
 
 describe('plugin sections in the filters script', () => {
@@ -297,26 +293,14 @@ describe('plugin sections in the filters script', () => {
     requires: [],
   };
 
-  const initial = {
-    auth: useAuthStore.getState(),
-    email: useEmailStore.getState(),
-    filter: useFilterStore.getState(),
-  };
-
   let saved: PluginSection[][] = [];
 
   beforeEach(() => {
     saved = [];
     useAuthStore.setState({ client: { getSieveAccountId: () => 'primary' } as never });
-    useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
   });
 
-  afterEach(() => {
-    useAuthStore.setState(initial.auth, true);
-    useEmailStore.setState(initial.email, true);
-    useFilterStore.setState(initial.filter, true);
-    setKnownPlugins([], false);
-  });
+  afterEach(() => setKnownPlugins([], false));
 
   function openSettings(sections: PluginSection[]) {
     useFilterStore.setState({
@@ -328,6 +312,7 @@ describe('plugin sections in the filters script', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       selectAccount: vi.fn(async () => {}),
       saveFilters: vi.fn(async () => { saved.push(useFilterStore.getState().pluginSections); }),
     });
@@ -382,23 +367,6 @@ describe('server rules in the filters script', () => {
     '',
   ].join('\n');
 
-  const initial = {
-    auth: useAuthStore.getState(),
-    email: useEmailStore.getState(),
-    filter: useFilterStore.getState(),
-  };
-
-  beforeEach(() => {
-    useAuthStore.setState({ client: { updateSieveScript: vi.fn(async () => {}), getSieveAccountId: () => 'primary' } as never });
-    useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
-  });
-
-  afterEach(() => {
-    useAuthStore.setState(initial.auth, true);
-    useEmailStore.setState(initial.email, true);
-    useFilterStore.setState(initial.filter, true);
-  });
-
   function openSettings(serverRules: string) {
     useFilterStore.setState({
       rules: [],
@@ -408,6 +376,7 @@ describe('server rules in the filters script', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       selectAccount: vi.fn(async () => {}),
     });
     render(<FilterSettings />);
@@ -440,50 +409,46 @@ describe('a rule saved without a name', () => {
   // message"). The list reads the same sentence from the rule, so it shows it
   // once, and the editor leaves the name empty so it follows the next change.
 
-  const initial = {
-    auth: useAuthStore.getState(),
-    email: useEmailStore.getState(),
-    filter: useFilterStore.getState(),
-  };
-
   const rule = (id: string, name: string): FilterRule => ({
     id, name, enabled: true, matchType: 'all', stopProcessing: false,
     conditions: [{ field: 'from', comparator: 'contains', value: 'news@acme.example' }],
     actions: [{ type: 'star' }],
   });
 
-  beforeEach(() => {
-    useAuthStore.setState({ client: { updateSieveScript: vi.fn(async () => {}), getSieveAccountId: () => 'primary' } as never });
-    useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
-  });
-
-  afterEach(() => {
-    useAuthStore.setState(initial.auth, true);
-    useEmailStore.setState(initial.email, true);
-    useFilterStore.setState(initial.filter, true);
-  });
-
   describe('a rule nobody named', () => {
     it('shows its sentence once in the list, a named rule shows both', () => {
       useFilterStore.setState({
-        rules: [rule('auto', 'From news@acme.example → Star message'), rule('named', 'Acme news')],
+        rules: [rule('auto', 'condition_fields.from news@acme.example → Star message'), rule('named', 'Acme news')],
         isSupported: true, isLoading: false, isOpaque: false, activeScriptId: 'script-1',
-        selectedAccountId: 'primary', selectAccount: vi.fn(async () => {}),
+        selectedAccountId: 'primary',
+        loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, selectAccount: vi.fn(async () => {}),
       });
       render(<FilterSettings />);
       const [auto, named] = screen.getAllByTestId('filter-rule');
-      expect(within(auto).queryByText('From news@acme.example → Star message')).toBeNull();
+      expect(within(auto).queryByText('condition_fields.from news@acme.example → Star message')).toBeNull();
       expect(within(auto).getByTestId('rule-summary')).toHaveClass('text-foreground');
       expect(within(named).getByText('Acme news')).toBeInTheDocument();
       expect(within(named).getByTestId('rule-summary')).toHaveClass('text-muted-foreground');
     });
 
     it('opens with an empty name, a named rule with its name', () => {
-      const { unmount } = render(<RuleEditor mailboxes={[]} rule={rule('auto', 'From news@acme.example → Star message')} onSave={vi.fn()} onClose={vi.fn()} />);
+      const { unmount } = render(<RuleEditor mailboxes={[]} rule={rule('auto', 'condition_fields.from news@acme.example → Star message')} onSave={vi.fn()} onClose={vi.fn()} />);
       expect(document.getElementById('rule-name')).toHaveValue('');
       unmount();
       render(<RuleEditor mailboxes={[]} rule={rule('named', 'Acme news')} onSave={vi.fn()} onClose={vi.fn()} />);
       expect(document.getElementById('rule-name')).toHaveValue('Acme news');
+    });
+
+    it('keeps a typed name with an arrow, and knows its sentence after the folder was renamed', () => {
+      const { unmount } = render(<RuleEditor mailboxes={[]} rule={rule('typed', 'Work → Archive')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('Work → Archive');
+      unmount();
+      render(<RuleEditor mailboxes={[]} rule={rule('auto', 'condition_fields.from news@acme.example → Old folder')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('');
+      cleanup();
+      // Saved while the app was in German.
+      render(<RuleEditor mailboxes={[]} rule={rule('german', 'Von news@acme.example → Archiv')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('');
     });
   });
 });

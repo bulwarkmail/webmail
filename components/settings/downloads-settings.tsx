@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from "./settings-section";
+import { OrgLockedNote } from "./org-locked-note";
 import { RotateCcw } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
@@ -14,6 +16,7 @@ import {
   EMAIL_TOKENS,
   ATTACHMENT_TOKENS,
   BUNDLE_TOKENS,
+  type FilenameToken,
   bundleExportFilename,
   emailExportFilename,
   attachmentDownloadFilename,
@@ -47,12 +50,14 @@ interface TemplateEditorProps {
   description: string;
   value: string;
   defaultValue: string;
-  tokens: { token: string; description: string }[];
+  tokens: readonly FilenameToken[];
   preview: string;
   onChange: (next: string) => void;
   resetLabel: string;
   previewLabel: string;
   placeholder?: string;
+  /** Set by the admin: shown as in a SettingItem, readable but not editable. */
+  locked?: boolean;
 }
 
 function TemplateEditor({
@@ -66,15 +71,19 @@ function TemplateEditor({
   resetLabel,
   previewLabel,
   placeholder,
+  locked,
 }: TemplateEditorProps) {
+  const t = useTranslations("settings.downloads");
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div data-search-label={label} className="space-y-3 py-3 border-b border-border last:border-0">
       <div>
         <label className="text-sm font-medium text-foreground">{label}</label>
         <p className="text-xs text-muted-foreground mt-1">{description}</p>
+        {locked && <OrgLockedNote className="mt-1" />}
       </div>
-      <div className="flex flex-col gap-2">
+      {/* As in a SettingItem: the admin's template stays readable, inert keeps mouse and keyboard off it. */}
+      <div className={cn("flex flex-col gap-2", locked && "opacity-60")} inert={locked || undefined}>
         <div className="flex items-stretch gap-2">
           <input
             aria-label={label}
@@ -102,22 +111,18 @@ function TemplateEditor({
           </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {tokens.map((t) => (
+          {tokens.map((token) => (
             <button
-              key={t.token}
+              key={token}
               type="button"
-              title={t.description}
+              title={t(`tokens.${token}`)}
               onClick={() => {
                 const input = inputRef.current;
-                if (!input) {
-                  onChange(`${value}{${t.token}}`);
-                  return;
-                }
-                insertTokenAtCursor(input, t.token, value, onChange);
+                if (input) insertTokenAtCursor(input, token, value, onChange);
               }}
               className="px-2 py-0.5 text-xs font-mono rounded bg-muted hover:bg-accent border border-border text-foreground transition-colors duration-150 cursor-pointer"
             >
-              {`{${t.token}}`}
+              {`{${token}}`}
             </button>
           ))}
         </div>
@@ -144,55 +149,40 @@ export function DownloadsSettings() {
     postExportAction,
     updateSetting,
   } = useSettingsStore();
+  const { isSettingLocked, isSettingHidden } = usePolicyStore();
   // With the Archive action off a stored "archive" keeps the message, so it shows as "keep".
   const postExportShown = archiveActionEnabled || postExportAction !== "archive" ? postExportAction : "keep";
 
   const tWording = useTranslations("uxs_wording");
   // A subject in the user's language, with a letter or two the "plain letters" option changes.
   const sampleSubject = tWording("sample_subject");
-  const sampleEmail = useMemo(() => buildSampleEmail(sampleSubject), [sampleSubject]);
-  const sampleAttachment = useMemo(() => ({ name: "Invoice-2026-05.pdf", type: "application/pdf" }), []);
+  const sampleEmail = buildSampleEmail(sampleSubject);
 
-  const transform = useMemo(
-    () => ({
-      spaceReplacement: filenameSpaceReplacement,
-      lowercase: filenameLowercase,
-      stripDiacritics: filenameStripDiacritics,
-      collapseSeparators: filenameCollapseSeparators,
-    }),
-    [filenameSpaceReplacement, filenameLowercase, filenameStripDiacritics, filenameCollapseSeparators],
-  );
+  const transform = {
+    spaceReplacement: filenameSpaceReplacement,
+    lowercase: filenameLowercase,
+    stripDiacritics: filenameStripDiacritics,
+    collapseSeparators: filenameCollapseSeparators,
+  };
+  const emailOptions: EmailFilenameOptions = { ...transform, template: emailDownloadTemplate || DEFAULT_EMAIL_TEMPLATE };
+  const attachmentOptions: EmailFilenameOptions = { ...transform, template: attachmentDownloadTemplate || DEFAULT_ATTACHMENT_TEMPLATE };
+  const bundleOptions: EmailFilenameOptions = { ...transform, template: bundleDownloadTemplate || DEFAULT_BUNDLE_TEMPLATE };
 
-  const emailOptions: EmailFilenameOptions = useMemo(
-    () => ({ ...transform, template: emailDownloadTemplate || DEFAULT_EMAIL_TEMPLATE }),
-    [transform, emailDownloadTemplate],
-  );
-  const attachmentOptions: EmailFilenameOptions = useMemo(
-    () => ({ ...transform, template: attachmentDownloadTemplate || DEFAULT_ATTACHMENT_TEMPLATE }),
-    [transform, attachmentDownloadTemplate],
-  );
-  const bundleOptions: EmailFilenameOptions = useMemo(
-    () => ({ ...transform, template: bundleDownloadTemplate || DEFAULT_BUNDLE_TEMPLATE }),
-    [transform, bundleDownloadTemplate],
-  );
+  const emlPreview = emailExportFilename(sampleEmail, emailOptions);
+  const attachmentPreview = attachmentDownloadFilename(sampleEmail, { name: "Invoice-2026-05.pdf", type: "application/pdf" }, attachmentOptions);
+  // Render with the email's fixed sample date so the preview is stable as the
+  // user types in the template field.
+  const bundlePreview = bundleExportFilename(3, bundleOptions, sampleEmail.receivedAt ?? undefined);
 
-  const emlPreview = useMemo(
-    () => emailExportFilename(sampleEmail, emailOptions),
-    [sampleEmail, emailOptions],
-  );
-  const attachmentPreview = useMemo(
-    () => attachmentDownloadFilename(sampleEmail, sampleAttachment, attachmentOptions),
-    [sampleEmail, sampleAttachment, attachmentOptions],
-  );
-  const bundlePreview = useMemo(
-    // Render with the email's fixed sample date so the preview is stable as the
-    // user types in the template field.
-    () => bundleExportFilename(3, bundleOptions, sampleEmail.receivedAt ?? undefined),
-    [bundleOptions, sampleEmail],
-  );
-
+  // With each of its rows hidden by the admin, the section has nothing to show.
+  const rowsHidden = [
+    "emailDownloadTemplate", "attachmentDownloadTemplate", "bundleDownloadTemplate", "filenameSpaceReplacement",
+    "filenameLowercase", "filenameStripDiacritics", "filenameCollapseSeparators", "postExportAction",
+  ].every((key) => isSettingHidden(key));
+  if (rowsHidden) return null;
   return (
     <SettingsSection id="downloads" advanced title={t("title")} description={t("description")}>
+      {!isSettingHidden("emailDownloadTemplate") && (
       <TemplateEditor
         label={t("email_template.label")}
         description={t("email_template.description")}
@@ -204,7 +194,10 @@ export function DownloadsSettings() {
         resetLabel={t("reset")}
         previewLabel={t("preview")}
         placeholder={DEFAULT_EMAIL_TEMPLATE}
+        locked={isSettingLocked("emailDownloadTemplate")}
       />
+      )}
+      {!isSettingHidden("attachmentDownloadTemplate") && (
       <TemplateEditor
         label={t("attachment_template.label")}
         description={t("attachment_template.description")}
@@ -216,7 +209,10 @@ export function DownloadsSettings() {
         resetLabel={t("reset")}
         previewLabel={t("preview")}
         placeholder={DEFAULT_ATTACHMENT_TEMPLATE}
+        locked={isSettingLocked("attachmentDownloadTemplate")}
       />
+      )}
+      {!isSettingHidden("bundleDownloadTemplate") && (
       <TemplateEditor
         label={t("bundle_template.label")}
         description={t("bundle_template.description")}
@@ -228,8 +224,11 @@ export function DownloadsSettings() {
         resetLabel={t("reset")}
         previewLabel={t("preview")}
         placeholder={DEFAULT_BUNDLE_TEMPLATE}
+        locked={isSettingLocked("bundleDownloadTemplate")}
       />
-      <SettingItem label={t("spaces.label")} description={t("spaces.description")}>
+      )}
+      {!isSettingHidden("filenameSpaceReplacement") && (
+      <SettingItem label={t("spaces.label")} description={t("spaces.description")} locked={isSettingLocked("filenameSpaceReplacement")}>
         <Select
           value={filenameSpaceReplacement}
           onChange={(value) => updateSetting("filenameSpaceReplacement", value as "keep" | "underscore" | "dash")}
@@ -240,25 +239,33 @@ export function DownloadsSettings() {
           ]}
         />
       </SettingItem>
-      <SettingItem label={t("lowercase.label")} description={t("lowercase.description")}>
+      )}
+      {!isSettingHidden("filenameLowercase") && (
+      <SettingItem label={t("lowercase.label")} description={t("lowercase.description")} locked={isSettingLocked("filenameLowercase")}>
         <ToggleSwitch
           checked={filenameLowercase}
           onChange={(checked) => updateSetting("filenameLowercase", checked)}
         />
       </SettingItem>
-      <SettingItem label={t("strip_diacritics.label")} description={t("strip_diacritics.description")}>
+      )}
+      {!isSettingHidden("filenameStripDiacritics") && (
+      <SettingItem label={t("strip_diacritics.label")} description={t("strip_diacritics.description")} locked={isSettingLocked("filenameStripDiacritics")}>
         <ToggleSwitch
           checked={filenameStripDiacritics}
           onChange={(checked) => updateSetting("filenameStripDiacritics", checked)}
         />
       </SettingItem>
-      <SettingItem label={t("collapse_separators.label")} description={t("collapse_separators.description")}>
+      )}
+      {!isSettingHidden("filenameCollapseSeparators") && (
+      <SettingItem label={t("collapse_separators.label")} description={t("collapse_separators.description")} locked={isSettingLocked("filenameCollapseSeparators")}>
         <ToggleSwitch
           checked={filenameCollapseSeparators}
           onChange={(checked) => updateSetting("filenameCollapseSeparators", checked)}
         />
       </SettingItem>
-      <SettingItem label={t("after_export.label")} description={t("after_export.description")}>
+      )}
+      {!isSettingHidden("postExportAction") && (
+      <SettingItem label={t("after_export.label")} description={t("after_export.description")} locked={isSettingLocked("postExportAction")}>
         <Select
           value={postExportShown}
           onChange={(value) => updateSetting("postExportAction", value as "keep" | "archive" | "trash")}
@@ -269,6 +276,7 @@ export function DownloadsSettings() {
           ]}
         />
       </SettingItem>
+      )}
     </SettingsSection>
   );
 }

@@ -146,7 +146,7 @@ export function renderPhoneTabBar({
               {badgeShown(item) && (unreadCountStyle === 'dot' ? (
                 <span aria-hidden="true" data-testid="rail-unread-dot" className="absolute -top-0.5 -end-1 w-2.5 h-2.5 rounded-full bg-red-500" />
               ) : (
-                <span aria-hidden="true" className="absolute -top-1.5 -end-2.5 flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1">
+                <span aria-hidden="true" className="absolute -top-1.5 -end-2.5 flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full bg-red-600 text-white px-1">
                   {item.badge! > 99 ? "99+" : item.badge}
                 </span>
               ))}
@@ -154,7 +154,7 @@ export function renderPhoneTabBar({
                 <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
               )}
             </div>
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t(item.labelKey)}</span>
+            <span className="text-3xs font-medium leading-tight truncate max-w-full">{t(item.labelKey)}</span>
           </Link>
         );
       })}
@@ -188,7 +188,7 @@ export function renderPhoneTabBar({
               {pageBadgeShown(page) && (unreadCountStyle === 'dot' ? (
                 <span aria-hidden="true" data-testid="rail-page-dot" className="absolute -top-0.5 -end-1 w-2.5 h-2.5 rounded-full bg-red-500" />
               ) : (
-                <span aria-hidden="true" data-testid="rail-page-count" className="absolute -top-1.5 -end-2.5 flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1">
+                <span aria-hidden="true" data-testid="rail-page-count" className="absolute -top-1.5 -end-2.5 flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full bg-red-600 text-white px-1">
                   {page.badge! > 99 ? "99+" : page.badge}
                 </span>
               ))}
@@ -196,7 +196,7 @@ export function renderPhoneTabBar({
                 <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
               )}
             </div>
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{page.title}</span>
+            <span className="text-3xs font-medium leading-tight truncate max-w-full">{page.title}</span>
           </Link>
         );
       })}
@@ -233,7 +233,7 @@ export function renderPhoneTabBar({
                 <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
               )}
             </div>
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{app.name}</span>
+            <span className="text-3xs font-medium leading-tight truncate max-w-full">{app.name}</span>
           </button>
         );
       })}
@@ -258,7 +258,7 @@ export function renderPhoneTabBar({
             <MoreVertical className="w-5 h-5" />
             {more.marked && <span aria-hidden="true" data-testid="tab-more-dot" className="absolute -top-0.5 -end-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
           </span>
-          <span aria-hidden="true" className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t("more_apps")}</span>
+          <span aria-hidden="true" className="text-3xs font-medium leading-tight truncate max-w-full">{t("more_apps")}</span>
         </button>
       )}
       {more.entries.length > 0 && <ContextMenu ref={more.menu.menuRef} isOpen={moreOpen} position={more.menu.contextMenu.position} onClose={more.menu.closeContextMenu} label={t("more_apps")}>
@@ -308,7 +308,7 @@ export function renderPhoneTabBar({
               />
             )}
           </span>
-          <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t("admin") || "Admin"}</span>
+          <span className="text-3xs font-medium leading-tight truncate max-w-full">{t("admin") || "Admin"}</span>
           {updateLabel && <span className="sr-only">{`, ${updateLabel}`}</span>}
         </a>
       )}
@@ -336,7 +336,7 @@ export function renderPhoneTabBar({
             <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-primary" />
           )}
         </div>
-        <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t("settings")}</span>
+        <span className="text-3xs font-medium leading-tight truncate max-w-full">{t("settings")}</span>
       </Link>
     </nav>
   );

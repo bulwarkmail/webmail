@@ -1,6 +1,6 @@
 import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import type { EmailStore } from "@/stores/email/types";
+import type { EmailStore, StoreGet } from "@/stores/email/types";
 
 // ---------------------------------------------------------------------------
 // In-flight refresh coalescing
@@ -15,22 +15,30 @@ import type { EmailStore } from "@/stores/email/types";
 // Callers that arrive while a run is in flight share its promise, and at most
 // ONE follow-up run is queued so a caller whose state change postdates the
 // in-flight request still ends up seeing fresh data. Keyed per client so two
-// accounts' refreshes never collapse into each other.
+// accounts' refreshes never collapse into each other, and per store for what
+// only one list shows (`list`).
 // ---------------------------------------------------------------------------
 type InFlightRefresh = { promise: Promise<void>; rerun: boolean };
 
-const inFlightRefreshes = new WeakMap<object, Map<string, InFlightRefresh>>();
+type InFlightByClient = WeakMap<object, Map<string, InFlightRefresh>>;
+const inFlightRefreshes: InFlightByClient = new WeakMap();
+const inFlightByList = new WeakMap<StoreGet, InFlightByClient>();
 
 export function coalesceRefresh(
   client: IJMAPClient,
   key: string,
   run: () => Promise<void>,
-  options?: { joinInFlight?: boolean },
+  options?: { joinInFlight?: boolean; list?: StoreGet },
 ): Promise<void> {
-  let byKey = inFlightRefreshes.get(client);
+  let refreshes = options?.list ? inFlightByList.get(options.list) : inFlightRefreshes;
+  if (!refreshes) {
+    refreshes = new WeakMap();
+    inFlightByList.set(options!.list!, refreshes);
+  }
+  let byKey = refreshes.get(client);
   if (!byKey) {
     byKey = new Map();
-    inFlightRefreshes.set(client, byKey);
+    refreshes.set(client, byKey);
   }
   const existing = byKey.get(key);
   if (existing) {

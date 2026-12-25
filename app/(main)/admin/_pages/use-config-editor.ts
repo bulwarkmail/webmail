@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
 import { withEdit } from '@/lib/admin/edits';
 import { useAdminFeedback } from '@/components/admin/feedback';
+import { revertConfig, saveConfig } from '@/components/admin/save-config';
 
 export interface ConfigEntry {
   // Sensitive keys (sessionSecret, oauthClientSecret) come back with
@@ -26,6 +28,8 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
+  const t = useTranslations('admin.common');
+  const loadFailed = t('load_failed');
 
   // Only the first load shows the skeleton: swapping the page out after a
   // save would throw away the scroll position.
@@ -35,10 +39,10 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
       if (!res.ok) throw new Error();
       setConfig(await res.json());
     } catch {
-      setMessage({ type: 'error', text: 'Could not load the settings' });
+      setMessage({ type: 'error', text: loadFailed });
     }
     setLoading(false);
-  }, [setMessage]);
+  }, [setMessage, loadFailed]);
 
   useEffect(() => {
     void reload();
@@ -48,7 +52,6 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
 
   function handleChange(key: string, value: unknown) {
     setEdits((prev) => withEdit(prev, key, value, config[key]?.value));
-    setMessage(null);
   }
 
   function currentValue(key: string): unknown {
@@ -59,45 +62,21 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
   async function handleSave() {
     if (Object.keys(edits).length === 0) return;
     setSaving(true);
-    setMessage(null);
 
-    // Save always ends, also when the request itself fails (offline, a reset
-    // connection) or the error page isn't JSON (a proxy's).
-    try {
-      const res = await apiFetch('/api/admin/config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(edits),
-      });
-
-      if (res.ok) {
-        setMessage({ type: 'success', text: savedText });
-        setEdits({});
-        await reload();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Failed to save' });
-      }
-    } catch {
-      setMessage({ type: 'error', text: 'Failed to save' });
-    } finally {
-      setSaving(false);
+    const result = await saveConfig(edits);
+    if (result.ok) {
+      setMessage({ type: 'success', text: savedText });
+      setEdits({});
+      await reload();
+    } else {
+      setMessage({ type: 'error', text: result.error || t('save_failed') });
     }
+    setSaving(false);
   }
 
   async function handleRevert(key: string) {
-    let res: Response;
-    try {
-      res = await apiFetch('/api/admin/config', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key }),
-      });
-    } catch {
-      setMessage({ type: 'error', text: 'Failed to save' });
-      return;
-    }
-    if (res.ok) {
+    const result = await revertConfig(key);
+    if (result.ok) {
       setEdits((prev) => {
         const next = { ...prev };
         delete next[key];
@@ -105,6 +84,8 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
       });
       await reload();
       if (revertedText) setMessage({ type: 'success', text: revertedText(key) });
+    } else {
+      setMessage({ type: 'error', text: result.error || t('save_failed') });
     }
   }
 

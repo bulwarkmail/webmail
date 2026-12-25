@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo, useId, type ReactNode } from "rea
 import { Check, ChevronDown, Search } from '@/components/icons';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import { cn } from '@/lib/cn';
+import { isComposingKey } from '@/lib/composing-key';
 
 export interface SearchableOption {
   value: string;
@@ -149,6 +150,7 @@ export function SearchableSelect({
   useOutsidePress(open, [containerRef], () => setOpen(false));
 
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(e)) return;
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();

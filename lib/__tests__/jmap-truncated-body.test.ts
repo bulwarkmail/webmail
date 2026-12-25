@@ -137,6 +137,14 @@ describe('JMAPClient truncated body refetch (#884)', () => {
     expect(email?.bodyValues?.html1.value).toContain('AAAA');
   });
 
+  it('getThreadEmails throws when the conversation cannot be read, rather than give it as empty', async () => {
+    const client = await createConnectedClient();
+    fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(client.getThreadEmails('thread-1')).rejects.toThrow();
+    fetchSpy.mockResolvedValue(mockFetchResponse(200, { methodResponses: [['error', { type: 'serverFail' }, '0'], ['error', { type: 'invalidResultReference' }, '1']] }));
+    await expect(client.getThreadEmails('thread-1')).rejects.toThrow('serverFail');
+  });
+
   it('getThreadEmails batches truncated messages into a single follow-up Email/get', async () => {
     const client = await createConnectedClient();
 

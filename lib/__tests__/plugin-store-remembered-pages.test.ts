@@ -1,27 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-// We test the raw store by directly invoking Zustand
-// Mock the external dependencies the store imports
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    saveThemeCSS: vi.fn().mockResolvedValue(undefined),
-    getThemeCSS: vi.fn().mockResolvedValue(null),
-    deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    getPreview: vi.fn().mockResolvedValue(null),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
-
-vi.mock('@/lib/plugin-validator', () => ({
-  extractPlugin: vi.fn(),
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 
 vi.mock('@/lib/plugin-loader', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),
@@ -120,6 +100,22 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
       [record({ id: 'notes' }), record({ id: 'gone', name: 'Gone' })],
       { notes: [{ id: 'list', title: 'Notes' }], gone: [{ id: 'x', title: 'X' }] },
     );
+    // Its sidebar section, badges and buttons are drawn from the last start too.
+    const { useAccountStore } = await import('@/stores/account-store');
+    const { sidebarSections, showRememberedSidebarSectionsOf } = await import('@/lib/plugin-sandbox/sidebar-sections');
+    const { allKeywordBadges, showRememberedKeywordBadgesOf } = await import('@/lib/plugin-sandbox/keyword-badges');
+    const { actionsFor, restoreRememberedActions } = await import('@/lib/plugin-sandbox/actions');
+    const { writeAccountRecord } = await import('@/lib/plugin-sandbox/account-records');
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    writeAccountRecord('gone', 'sidebar-rows', JSON.stringify({ hash: HASH, section: { rows: [{ id: 'a', label: 'Ada' }] } }));
+    writeAccountRecord('gone', 'keyword-badges', JSON.stringify({ hash: HASH, badges: [{ keyword: '$a', label: 'A' }] }));
+    writeAccountRecord('gone', 'actions', JSON.stringify({ hash: HASH, surfaces: { 'reader-actions': [{ id: 'go', label: 'Go' }] } }));
+    const gone = [record({ id: 'gone' })];
+    showRememberedSidebarSectionsOf(gone);
+    showRememberedKeywordBadgesOf(gone);
+    restoreRememberedActions('gone', 'Gone', HASH);
+    const drawn = () => [sidebarSections().some((s) => s.pluginId === 'gone'), allKeywordBadges().length, actionsFor('reader-actions').length];
+    expect(drawn()).toEqual([true, 1, 1]);
     localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['notes', 'gone']));
     // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
     localStorage.setItem('plugin-gone-seen', JSON.stringify({ gone: Date.now() - 2 * 60_000 }));
@@ -130,6 +126,7 @@ describe('remembered plugin pages', { timeout: 30_000 }, () => {
     await usePluginStore.getState().initializePlugins();
     expect(ids(allPages()).filter((id) => id.startsWith('gone/'))).toEqual([]);
     expect(localStorage.getItem('plugin-pages:gone')).toBeNull();
+    expect(drawn()).toEqual([false, 0, 0]);
   });
 
   it('are taken down once the plugins have started, for one that did not start', async () => {

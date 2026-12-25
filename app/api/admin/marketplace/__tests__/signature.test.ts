@@ -8,6 +8,9 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { canonicalJson } from '@/lib/extension-package';
 import { clearKeyringCache, keyIdOf } from '@/lib/admin/directory-keys';
 
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://extensions.test'; });
+
 function keypair() {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const spki = publicKey.export({ type: 'spki', format: 'der' }) as Buffer;

@@ -10,6 +10,7 @@ import { getEffectiveLocale } from "@/i18n/detect-locale";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { FileResource } from "@/stores/file-store";
 import { getFileIconByName, getFolderIcon, getSymlinkIcon, isImageFile, type FileIconSize } from "@/components/files/file-icons";
+import { useSeenOnScreen } from "@/hooks/use-seen-on-screen";
 
 /** How list and grid items draw their icon, from Settings > Files. */
 export interface IconOptions {
@@ -47,25 +48,8 @@ export function Thumbnail({ resource, getImageUrl, className, wrapperClassName, 
   fallback: React.ReactNode;
 }) {
   const [src, setSrc] = useState<string | null>(null);
-  const [visible, setVisible] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        setVisible(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: "200px" });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const visible = useSeenOnScreen(ref, true);
 
   useEffect(() => {
     if (!visible || !resource.blobId) return;

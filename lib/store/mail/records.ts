@@ -1,5 +1,8 @@
 /** How an Email object becomes rows, and back. */
 
+import { dateMs } from '../../date-ms';
+import { baseSubject } from '../../subject-prefix';
+import { metaGet, metaSet } from '../engine/core-schema';
 import type { StorageAdapter } from '../storage';
 
 /**
@@ -43,26 +46,32 @@ function addressText(value: unknown): string {
   return (value as Address[]).map((a) => [a.name, a.email].filter(Boolean).join(' ')).join(' ');
 }
 
-function time(value: unknown): number | null {
-  if (typeof value !== 'string') return null;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
-}
+const SUBJECT_SORT_KEY = 'mail.subjectSort';
+/** Goes up when baseSubject strips more than it did. */
+const SUBJECT_SORT_VERSION = '2';
 
-/** The subject without Re:, Fwd: and the like, as the client sorts it. */
-export function baseSubject(subject: string): string {
-  return subject.replace(/^(\s*(re|aw|fw|fwd|wg)\s*(\[\d+\])?\s*:\s*)+/i, '').trim().toLowerCase();
+/** Brings the stored sort values in line with baseSubject, once per version of it. */
+export function renewSubjectSort(db: StorageAdapter): void {
+  if (metaGet(db, SUBJECT_SORT_KEY) === SUBJECT_SORT_VERSION) return;
+  db.transaction(() => {
+    const rows = db.all<{ rowid: number; subject_sort: string }>("SELECT rowid, subject_sort FROM email WHERE subject_sort LIKE '%:%'");
+    for (const row of rows) {
+      const renewed = baseSubject(row.subject_sort);
+      if (renewed !== row.subject_sort) db.run('UPDATE email SET subject_sort = ? WHERE rowid = ?', [renewed, row.rowid]);
+    }
+    metaSet(db, SUBJECT_SORT_KEY, SUBJECT_SORT_VERSION);
+  });
 }
 
 /** Inserts or updates one message from its list properties. Keeps a body already stored. */
 export function upsertEmail(db: StorageAdapter, jmap: string, email: EmailObject, gen: number): number {
-  const receivedAt = time(email.receivedAt) ?? 0;
+  const receivedAt = dateMs(email.receivedAt) ?? 0;
   const subject = typeof email.subject === 'string' ? email.subject : '';
   const existing = db.get<{ rowid: number }>('SELECT rowid FROM email WHERE jmap = ? AND id = ?', [jmap, email.id]);
   const values = [
     typeof email.threadId === 'string' ? email.threadId : null,
     receivedAt,
-    time(email.sentAt),
+    dateMs(email.sentAt),
     typeof email.size === 'number' ? email.size : 0,
     email.hasAttachment ? 1 : 0,
     baseSubject(subject),
@@ -87,7 +96,7 @@ export function upsertEmail(db: StorageAdapter, jmap: string, email: EmailObject
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...values, jmap, email.id],
     ).lastInsertRowid;
-    indexEmail(db, rowid, email, '');
+    indexHead(db, rowid, email);
   }
   for (const [box, on] of Object.entries((email.mailboxIds ?? {}) as Record<string, boolean>)) {
     if (on) db.run('INSERT INTO email_mailbox (email_rowid, jmap, mailbox_id, received_at) VALUES (?, ?, ?, ?)', [rowid, jmap, box, receivedAt]);
@@ -237,11 +246,6 @@ function indexBody(db: StorageAdapter, rowid: number, body: string): void {
   db.run('INSERT INTO email_fts_body_tri (rowid, body) VALUES (?, ?)', [rowid, body.slice(0, TRIGRAM_BODY_CHARS)]);
 }
 
-export function indexEmail(db: StorageAdapter, rowid: number, email: Record<string, unknown>, body: string): void {
-  indexHead(db, rowid, email);
-  indexBody(db, rowid, body);
-}
-
 /** A message's files go with it, unless another kept message has the same one. */
 function forgetParts(db: StorageAdapter, rowid: number): void {
   const parts = db.all<{ jmap: string; blob_id: string }>('SELECT jmap, blob_id FROM email_part WHERE email_rowid = ?', [rowid]);
@@ -261,7 +265,8 @@ interface MimePart {
   subParts?: MimePart[];
 }
 
-function leafParts(part: MimePart): MimePart[] {
+/** The parts of a MIME tree that hold no others. */
+export function leafParts<P extends { subParts?: P[] }>(part: P): P[] {
   return part.subParts ? part.subParts.flatMap(leafParts) : [part];
 }
 

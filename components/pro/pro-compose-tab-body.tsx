@@ -20,10 +20,111 @@ import { clientForLogin } from "@/lib/login-client";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
+import { Button } from "@/components/ui/button";
+import { useSavedDraft } from "@/hooks/use-saved-draft";
+import type { OpenDraft } from "@/lib/desktop/window-restore";
+import { canClaim, claimDraft } from "@/lib/tab-claim";
+import { registerComposerPopOut } from "@/components/pro/pro-tab-windows";
 
 interface ProComposeTabBodyProps {
   tabId: string;
-  data: ProComposeTabData;
+  /** What the composer starts from. Absent after a reload: then `draft` is read again. */
+  data?: ProComposeTabData;
+  draft?: OpenDraft;
+  /** A reply under the message of this tab, which stays when the reply goes. */
+  docked?: boolean;
+  /** Set to what closes the composer, with its question about unsaved text, and what comes after. */
+  closeRef?: CloseRef;
+}
+
+export type CloseRef = React.RefObject<((afterClose?: () => void) => void) | null>;
+
+/** Ends the composer's place: its tab, or the dock in a message's tab. */
+function useEndComposer(docked: boolean | undefined): (tabId: string) => void {
+  const closeTab = useProTabStore((s) => s.closeTab);
+  const undockReply = useProTabStore((s) => s.undockReply);
+  return docked ? undockReply : closeTab;
+}
+
+/**
+ * A compose tab. Its text lives in the composer and, saved, in Drafts; the stored tab
+ * only names the draft. So after a reload the tab reads that draft and goes on with it,
+ * unless it was sent or deleted meanwhile or another window has it: then it closes. A
+ * draft the user opens here while another window has it says so instead.
+ */
+export function ProComposeTabBody({ tabId, data, draft, docked, closeRef }: ProComposeTabBodyProps) {
+  const closeTab = useEndComposer(docked);
+  // The draft this tab starts on, decided once. None for a new message, nor for text the
+  // server doesn't have yet: that is here and nowhere else.
+  const [start] = useState<{ on: OpenDraft; cameBack: boolean } | null>(() => {
+    if (!canClaim()) return null;
+    if (!data) return draft ? { on: draft, cameBack: true } : null;
+    const opening = data.initialData;
+    return opening?.draftId && !opening.unsaved
+      ? { on: { draftId: opening.draftId, localAccountId: opening.draftLocalAccountId }, cameBack: false }
+      : null;
+  });
+  const [held, setHeld] = useState<"asking" | "here" | "elsewhere">(start ? "asking" : "here");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!start) return;
+    let gone = false;
+    const { claimed, release } = claimDraft(start.on);
+    void claimed.then((ok) => {
+      if (gone) return;
+      if (ok) setHeld("here");
+      else if (start.cameBack) closeTab(tabId);
+      else setHeld("elsewhere");
+    });
+    return () => {
+      gone = true;
+      release();
+    };
+  }, [tabId, start, attempt, closeTab]);
+
+  if (held === "elsewhere") return <DraftElsewhere onRetry={() => { setHeld("asking"); setAttempt((n) => n + 1); }} />;
+  if (held === "asking") return <ComposeTabSkeleton />;
+  if (data) return <ComposeTab tabId={tabId} data={data} docked={docked} closeRef={closeRef} />;
+  if (!draft) return <ComposeTabSkeleton />;
+  return <RestoredComposeTab tabId={tabId} draft={draft} docked={docked} />;
+}
+
+function ComposeTabSkeleton() {
+  return <div className="h-full w-full bg-background" aria-busy="true" data-testid="pro-compose-restoring" />;
+}
+
+function ComposeTabNotice({ title, body, onRetry }: { title: string; body: string; onRetry: () => void }) {
+  const tRestore = useTranslations("desktopUi.restore");
+  return (
+    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
+      <p className="text-base font-medium text-foreground">{title}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{body}</p>
+      <Button onClick={onRetry}>{tRestore("try_again")}</Button>
+    </div>
+  );
+}
+
+function DraftElsewhere({ onRetry }: { onRetry: () => void }) {
+  const tTabs = useTranslations("pro_tabs");
+  return <ComposeTabNotice title={tTabs("draft_elsewhere_title")} body={tTabs("draft_elsewhere_body")} onRetry={onRetry} />;
+}
+
+function RestoredComposeTab({ tabId, draft, docked }: { tabId: string; draft: OpenDraft; docked?: boolean }) {
+  const tRestore = useTranslations("desktopUi.restore");
+  const tComposer = useTranslations("email_composer");
+  const closeTab = useEndComposer(docked);
+  const restoreComposeTab = useProTabStore((s) => s.restoreComposeTab);
+  const { failed, retry } = useSavedDraft(draft, {
+    onReady: (initialData) => restoreComposeTab(tabId, {
+      sessionId: Date.now(),
+      mode: "compose",
+      initialData,
+      title: initialData.subject.trim() || tComposer("new_message"),
+    }),
+    onGone: () => closeTab(tabId),
+  });
+  if (!failed) return <ComposeTabSkeleton />;
+  return <ComposeTabNotice title={tRestore("unavailable_title")} body={tRestore("unavailable_body")} onRetry={retry} />;
 }
 
 /**
@@ -32,7 +133,7 @@ interface ProComposeTabBodyProps {
  * the result is identical to composing inline in the mail page - the
  * composer is just hosted in its own tab instead of in the right pane.
  */
-export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
+function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: ProComposeTabData; docked?: boolean; closeRef?: CloseRef }) {
   const t = useTranslations();
   const settleReply = useReplySettlement();
   const client = useAuthStore((s) => s.client);
@@ -41,7 +142,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
   const fetchScheduledEmails = useEmailStore((s) => s.fetchScheduledEmails);
   const refreshScheduledMetadata = useEmailStore((s) => s.refreshScheduledMetadata);
   const isScheduledView = useEmailStore((s) => s.isScheduledView);
-  const closeTab = useProTabStore((s) => s.closeTab);
+  const closeTab = useEndComposer(docked);
   const updateTabTitle = useProTabStore((s) => s.updateTabTitle);
   const updateComposeDraft = useProTabStore((s) => s.updateComposeDraft);
 
@@ -52,7 +153,8 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
 
   // Set by the composer to its dirty-aware close handler. Lets the Pro tab
   // bar's "X" route through the same "Save or discard draft?" guard.
-  const requestCloseRef = useRef<((afterClose?: () => void) => void) | null>(null);
+  const ownCloseRef: CloseRef = useRef(null);
+  const requestCloseRef = closeRef ?? ownCloseRef;
 
   const handleScheduledSendCreated = useCallback(async () => {
     if (client) {
@@ -144,7 +246,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       // view shows the newly sent reply without collapsing.
       // The answered message's own conversation, read where that message
       // is: another row of the list with its id is another account's.
-      if (data.sourceEmailId) await refreshRepliedThread(data.sourceEmailId, data.sourceEmailSource, client);
+      if (data.sourceEmailId) await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, data.sourceEmailId, data.sourceEmailSource, client);
       closeTab(tabIdRef.current);
     } catch (error) {
       console.error('Failed to send email:', error);
@@ -163,20 +265,33 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
   // guard, mirroring the non-Pro inline composer.
   useEffect(() => {
     const id = tabIdRef.current;
+    // A docked reply goes first, kept as a draft like any other, and then the message's tab.
+    const after = docked ? () => useProTabStore.getState().closeTab(id) : undefined;
     return registerProTabCloseInterceptor(id, () => {
       if (requestCloseRef.current) {
-        requestCloseRef.current();
+        requestCloseRef.current(after);
       } else {
         closeTab(id);
+        after?.();
       }
     });
-  }, [closeTab]);
+  }, [closeTab, docked, requestCloseRef]);
 
   const handleDiscardDraft = useCallback(async (draftId: string, draft?: { accountId?: string; localAccountId?: string }) => {
     if (!client) return;
     // As the mail page's discard: through the login the draft was saved with.
     await discardSavedDraft(draftId, draft, client, () => toast.error(t('email_composer.discard_signed_out')));
   }, [client, t]);
+
+  const noteComposeDraft = useProTabStore((s) => s.noteComposeDraft);
+  const handleOpenDraft = useCallback((saved: OpenDraft) => {
+    noteComposeDraft(tabIdRef.current, saved);
+  }, [noteComposeDraft]);
+
+  const noteComposeLogin = useProTabStore((s) => s.noteComposeLogin);
+  const handleLogin = useCallback((login: string | null) => {
+    noteComposeLogin(tabIdRef.current, login);
+  }, [noteComposeLogin]);
 
   const handleSaveState = useCallback((state: ComposerDraftData) => {
     updateComposeDraft(tabIdRef.current, state);
@@ -187,10 +302,15 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
   // that in from the selected message for a new message too.
   const newMessageTitle = t('email_composer.new_message');
   const handleSubjectChange = useCallback((subject: string) => {
-    updateTabTitle(tabIdRef.current, subject.trim() || newMessageTitle);
-  }, [updateTabTitle, newMessageTitle]);
+    if (!docked) updateTabTitle(tabIdRef.current, subject.trim() || newMessageTitle);
+  }, [docked, updateTabTitle, newMessageTitle]);
 
   const popoutsOn = usePopoutsAvailable();
+  const popOutRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!popoutsOn || docked) return;
+    return registerComposerPopOut(tabIdRef.current, () => popOutRef.current?.());
+  }, [popoutsOn, docked]);
 
   // Mirrors the standard shell (see the same prop in `components/mail/mail-app.tsx`).
   // Without it `mode === 'compose'` resolves `findComposeIdentityId(identities,
@@ -214,8 +334,8 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
     );
   });
 
-  const popOut = useCallback(() => {
-    const target = openComposerWindow(useAuthStore.getState().activeAccountId);
+  const popOut = useCallback((login: string | null) => {
+    const target = openComposerWindow(login ?? useAuthStore.getState().activeAccountId);
     if (!target) return null;
     return {
       cancel: target.cancel,
@@ -229,6 +349,15 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       }),
     };
   }, [composeFromAccountEmail, data.sourceEmailId, data.sourceEmailSource]);
+
+  // "Open in tab" of a docked reply: it goes on in a tab of its own, with its text.
+  const openInTab = useCallback(() => ({
+    cancel: () => {},
+    handOver: async (state: ComposerDraftData) => {
+      useProTabStore.getState().openComposeTabHere({ ...data, sessionId: data.sessionId + 1, mode: state.mode, replyTo: state.replyTo, initialData: state, prefill: null, title: state.subject?.trim() || newMessageTitle });
+      return true;
+    },
+  }), [data, newMessageTitle]);
 
   return (
     <div className="flex h-full w-full flex-col bg-background">
@@ -250,7 +379,12 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
           requestCloseRef={requestCloseRef}
           onDiscardDraft={handleDiscardDraft}
           onSaveState={handleSaveState}
+          onOpenDraft={handleOpenDraft}
+          onLogin={handleLogin}
           popOut={popoutsOn ? popOut : undefined}
+          popOutRef={popOutRef}
+          openInTab={docked ? openInTab : undefined}
+          docked={docked}
           onSubjectChange={handleSubjectChange}
           className="flex-1"
         />

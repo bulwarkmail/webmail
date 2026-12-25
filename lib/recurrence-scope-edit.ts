@@ -17,9 +17,9 @@ import {
   isServerRecurrenceInstance,
   overrideContextOf,
   resolveOverrideKey,
-  stableJson,
   withNewOverrideDetails,
 } from '@/lib/recurrence-instances';
+import { stableJson } from '@/lib/stable-json';
 import { debug } from '@/lib/debug';
 import {
   type EventEditorState,

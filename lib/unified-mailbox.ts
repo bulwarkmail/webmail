@@ -1,4 +1,5 @@
 import { KEYWORD_FLAGGED, KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
+import { customViewName, isCustomView } from "@/lib/jmap/types";
 import type { Email, Mailbox, UnifiedMailboxRole, CrossView } from '@/lib/jmap/types';
 import { CROSS_EXCLUDED_ROLES } from '@/lib/jmap/types';
 import type { IJMAPClient, SearchEmailsResult, SearchRequestOptions } from '@/lib/jmap/client-interface';
@@ -7,6 +8,7 @@ import { andFilters, textConditions, textFilter } from '@/lib/jmap/search-utils'
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import { errorMessage } from '@/lib/error-message';
+import type { CustomFolder } from '@/lib/custom-unified';
 
 export interface UnifiedAccountClient {
   // Display reference (avatar color / label). For personal entries this is the
@@ -40,13 +42,17 @@ export interface UnifiedAccountClient {
   // configurable and leave this undefined. When undefined, getCrossIncludedMailboxes
   // falls back to the role-exclusion default (inbox + custom folders).
   crossIncludedMailboxIds?: string[];
+  customFolders?: CustomFolder[];
+  // Set when the login's folder list could not be read: `mailboxes` is empty
+  // then, and a fan-out reports the account in its `errors`.
+  loadError?: string;
 }
 
 export interface UnifiedFetchResult {
   emails: Email[];
   total: number;
   hasMore: boolean;
-  errors: Map<string, string>; // accountId -> error message
+  errors: Map<string, string>; // accountKey -> error message
   /** Deferred search snippets per account (see SearchRequestOptions.deferSnippets). */
   snippets?: Promise<DeferredSnippetBatch[]>;
 }
@@ -196,19 +202,27 @@ export function trashAndJunkIds(account: UnifiedAccountClient): string[] {
  * accounts, so its length is no single account's position: passing it made
  * every account skip the rows between its own count and the merged length.
  * A map gives each account the number of its rows already shown (see
- * positionsByAccount); a plain number still means the same for all.
+ * positionsByAccount), by accountKey; a plain number still means the same
+ * for all.
  */
 export type FanOutPosition = number | Readonly<Record<string, number>>;
 
+/** One key per entry: two servers can share a group mailbox under the same account id, so that id goes with the login. */
+function accountKey(login: string | undefined, accountId: string): string {
+  return login && login !== accountId ? `${login}/${accountId}` : accountId;
+}
+
 function positionFor(position: FanOutPosition, account: UnifiedAccountClient): number {
-  return typeof position === 'number' ? position : (position[account.accountId] ?? 0);
+  return typeof position === 'number' ? position : (position[accountKey(account.clientAccountId, account.accountId)] ?? 0);
 }
 
 /** Per-account positions for the next page of a merged list. */
 export function positionsByAccount(emails: readonly Email[]): Record<string, number> {
   const positions: Record<string, number> = {};
   for (const email of emails) {
-    if (email.accountId) positions[email.accountId] = (positions[email.accountId] ?? 0) + 1;
+    if (!email.accountId) continue;
+    const key = accountKey(email.sourceClientAccountId, email.accountId);
+    positions[key] = (positions[key] ?? 0) + 1;
   }
   return positions;
 }
@@ -230,11 +244,15 @@ async function fanOutPages(
   const errors = new Map<string, string>();
 
   const promises = accounts.map(async (account) => {
+    if (account.loadError !== undefined) {
+      errors.set(account.accountId, account.loadError);
+      return null;
+    }
     try {
       const result = await run(account);
       return result ? { account, result } : null;
     } catch (err) {
-      errors.set(account.accountId, errorMessage(err));
+      errors.set(accountKey(account.clientAccountId, account.accountId), errorMessage(err));
       return null;
     }
   });
@@ -250,7 +268,7 @@ async function fanOutPages(
     if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
     const { account, result } = outcome.value;
     if (result.snippets) {
-      snippetBatches.push(result.snippets.then((list) => (list ? { accountId: account.accountId, list } : null)));
+      snippetBatches.push(result.snippets.then((list) => (list ? { accountId: account.accountId, clientAccountId: account.clientAccountId, list } : null)));
     }
     // Decorate shallow copies, not the shared client-returned objects. The
     // source stamps are what routes every later action (read, move, delete,
@@ -453,7 +471,7 @@ export function buildCrossFilter(
   const inAny: Record<string, unknown> = jmapMailboxIds.length === 1
     ? { inMailbox: jmapMailboxIds[0] }
     : { operator: 'OR', conditions: jmapMailboxIds.map((id) => ({ inMailbox: id })) };
-  if (view === 'all') return inAny;
+  if (view === 'all' || isCustomView(view)) return inAny;
   const keyword = view === 'unread' ? { notKeyword: KEYWORD_SEEN } : { hasKeyword: KEYWORD_FLAGGED };
   return { operator: 'AND', conditions: [inAny, keyword] };
 }
@@ -472,6 +490,7 @@ export function getCrossUnreadTotal(accounts: UnifiedAccountClient[]): number {
 }
 
 async function fanOutCrossQuery(
+  view: CrossView,
   accounts: UnifiedAccountClient[],
   run: (
     account: UnifiedAccountClient,
@@ -480,7 +499,17 @@ async function fanOutCrossQuery(
   ) => Promise<{ emails: Email[]; total: number; hasMore: boolean } | null>,
 ): Promise<UnifiedFetchResult> {
   return fanOutPages(accounts, async (account) => {
-    const included = getCrossIncludedMailboxes(account);
+    // Never fall back to All mail if this login has no matching definition.
+    let included: Mailbox[];
+    if (isCustomView(view)) {
+      if (account.isShared) return null;
+      const folder = account.customFolders?.find(f => f.name === customViewName(view));
+      if (!folder) return null;
+      const selected = new Set(folder.mailboxIds);
+      included = account.mailboxes.filter(m => !m.isShared && selected.has(m.id));
+    } else {
+      included = getCrossIncludedMailboxes(account);
+    }
     if (included.length === 0) return null;
     const jmapAccountId = account.isShared ? account.accountId : undefined;
     return run(account, jmapAccountId, included.map((m) => jmapMailboxIdOf(account, m)));
@@ -498,7 +527,7 @@ export async function fetchCrossViewEmails(
   position: FanOutPosition,
   extraFilterFor?: UnifiedExtraFilterFor,
 ): Promise<UnifiedFetchResult> {
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) => {
+  return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) => {
     const extraFilter = extraFilterFor?.(account);
     if (extraFilter === false) return Promise.resolve(null);
     const membership = buildCrossFilter(view, ids);
@@ -530,7 +559,7 @@ export async function searchCrossViewEmails(
   if (view === 'all') {
     return searchAcrossAccounts(accounts, query, limit, position, { excludeTrashAndJunk: true });
   }
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) =>
+  return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) =>
     account.client.advancedSearchEmails(
       { operator: 'AND', conditions: [buildCrossFilter(view, ids), ...textConditions(query)] },
       jmapAccountId,
@@ -558,7 +587,7 @@ export async function advancedSearchCrossViewEmails(
   if (view === 'all' && hasExtra) {
     return advancedSearchAcrossAccounts(accounts, extraFilter, limit, position, { excludeTrashAndJunk: true });
   }
-  return fanOutCrossQuery(accounts, (account, jmapAccountId, ids) => {
+  return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) => {
     const membership = buildCrossFilter(view, ids);
     const filter = hasExtra
       ? { operator: 'AND', conditions: [membership, extraFilter] }
@@ -706,9 +735,7 @@ function searchRequestOptions(options: AcrossAccountsSearchOptions): [] | [Searc
   return options.deferSnippets ? [{ deferSnippets: true }] : [];
 }
 
-function newestFirst(a: Email, b: Email): number {
-  return new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime();
-}
+const newestFirst = compareEmails([]);
 
 /**
  * Runs one folder-less request per account (own entries against the client's

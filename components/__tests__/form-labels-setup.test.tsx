@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { unnamedFields } from '@/lib/__tests__/helpers/form-labels';
 
@@ -28,6 +28,10 @@ describe('setup wizard fields have labels', () => {
     status.authenticated = true;
     status.partialConfig = {};
     render(<SetupWizardPage />);
+    const stalwart = await screen.findByRole('radio', { name: /Stalwart/ });
+    expect(screen.getByRole('group', { name: 'server.kind' })).toContainElement(stalwart);
+    expect(unnamedFields()).toEqual([]);
+    fireEvent.click(stalwart);
     const url = await screen.findByRole('textbox', { name: 'server.url_label' });
     expect(url).toHaveAccessibleDescription('server.url_hint');
     expect(unnamedFields()).toEqual([]);

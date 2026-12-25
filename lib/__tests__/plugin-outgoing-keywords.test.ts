@@ -88,6 +88,12 @@ describe('onTransformOutgoingEmail: what the host takes of a plugin\'s answer', 
     expect((hookResultFor(plugin(['email:send']), 'onTransformOutgoingEmail', [withoutId], MESSAGE) as OutgoingEmail).composerId).toBeUndefined();
   });
 
+  it('keeps the sending identity the message was checked for', () => {
+    const changed = hookResultFor(plugin(['email:send', 'email:write']), 'onTransformOutgoingEmail', [MESSAGE], { ...MESSAGE, identityId: 'someone-else', subject: 'Changed' }) as OutgoingEmail;
+    expect(changed.identityId).toBe(MESSAGE.identityId);
+    expect(changed.subject).toBe('Changed');
+  });
+
   it('passes other hooks and non-object answers through untouched', () => {
     const answer = { keywords: ['x'] };
     expect(hookResultFor(plugin(['email:send']), 'onBeforeEmailSend', [MESSAGE], answer)).toBe(answer);

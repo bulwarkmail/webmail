@@ -1,9 +1,10 @@
-import { createHash, randomInt, timingSafeEqual } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { generateStateServer } from '@/lib/oauth/pkce-server';
 import { getStore } from '@/lib/shared-store';
 import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
 import { WEB_APP_STATE_PREFIX, isWebAppCode, isWebAppState } from '@/lib/auth/web-app-state';
+import { sameText } from '@/lib/security/same-text';
 
 export { isWebAppCode, isWebAppState };
 
@@ -60,12 +61,6 @@ function open(sealed: string | null, now: number): WebAppRecord | null {
   const payload = decryptPayload(sealed, 'web-app-handoff');
   const record = payload && typeof payload.r === 'object' && payload.r !== null ? (payload.r as WebAppRecord) : null;
   return record && record.expiresAt > now ? record : null;
-}
-
-function sameText(expected: string, actual: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(actual, 'utf8');
-  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 const s256 = (verifier: string) => createHash('sha256').update(verifier, 'ascii').digest('base64url');

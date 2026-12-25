@@ -359,3 +359,25 @@ describe('ContactsSidebar: section headings say whether they are open', () => {
     expect(screen.queryByText('Friends')).not.toBeInTheDocument();
   });
 });
+
+describe('ContactsSidebar — the menu of All, the headings and the empty space', () => {
+  it('makes what the + makes, instead of the browser\'s menu', () => {
+    const onCreateContact = vi.fn();
+    render(
+      <ContactsSidebar
+        groups={[group]} individuals={[]} addressBooks={[]} activeCategory="all" onSelectCategory={vi.fn()} onCreateGroup={vi.fn()}
+        onCreateContact={onCreateContact} onCreateAddressBook={vi.fn()} onImport={vi.fn()} directoryCount={2}
+      />,
+    );
+    const labels = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+    const all = ['create_new', 'groups.create', 'new_address_book_menu', 'import_menu', 'address_books.manage'];
+    for (const place of [screen.getByText('tabs.all'), screen.getByText('directory.title'), screen.getByText('tabs.groups')]) {
+      expect(fireEvent.contextMenu(place, { clientX: 5, clientY: 5 })).toBe(false);
+      expect(labels()).toEqual(all);
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    }
+    fireEvent.contextMenu(screen.getByText('tabs.all'), { clientX: 5, clientY: 5 });
+    fireEvent.click(screen.getByText('create_new'));
+    expect(onCreateContact).toHaveBeenCalledTimes(1);
+  });
+});

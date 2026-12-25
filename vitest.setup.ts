@@ -57,10 +57,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
   useParams: () => ({ locale: 'en' }),
   usePathname: () => '/en',
+  useSelectedLayoutSegment: () => null,
 }));
 
 vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/en',
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));

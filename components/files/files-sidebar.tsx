@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
-  Upload, FolderUp, FolderPlus, FilePlus, Trash2, Download, Eye, X, FolderInput, History, Share, CursorText,
+  Upload, FolderUp, FolderPlus, FilePlus, Trash2, TrashX, Download, Eye, X, FolderInput, History, Share, CursorText,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { cn } from "@/lib/cn";
 import { sharedFilePages, type FileResource } from "@/stores/file-store";
 import { getFileIconByName } from "@/components/files/file-icons";
@@ -37,7 +38,8 @@ type MenuTarget =
   | { kind: "root" }
   | { kind: "folder"; folder: FileResource; path: string }
   | { kind: "favorite"; path: string }
-  | { kind: "recent"; id: string };
+  | { kind: "recent"; id: string }
+  | { kind: "trash" };
 
 /** What a "new" or "upload" entry in a folder's menu creates there. */
 export type CreateKind = "folder" | "text" | "files" | "dir";
@@ -77,6 +79,8 @@ export interface FilesSidebarProps {
   /** Items in the trash; the entry shows their number. */
   trashCount?: number;
   onOpenTrash?: () => void;
+  /** Asks first, as the button above the trash does. */
+  onEmptyTrash?: () => void;
   /** Delete items dragged onto the trash entry. */
   onDropToTrash?: (names: string[]) => void;
 }
@@ -106,11 +110,13 @@ export function FilesSidebar({
   onRemoveRecent,
   trashCount = 0,
   onOpenTrash,
+  onEmptyTrash,
   onDropToTrash,
 }: FilesSidebarProps) {
   const t = useTranslations("files");
   const tMenu = useTranslations("menuAudit");
   const itemMenu = useContextMenu<MenuTarget>();
+  const target = useMenuTarget(itemMenu);
   const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -188,9 +194,11 @@ export function FilesSidebar({
     return (
       <div key={folder.id} role="listitem">
         <div
+          data-nav-row=""
+          data-selected={active ? "true" : undefined}
           className={rowClass(active, dropTarget === folder.id)}
           style={{ ...ROW_STYLE, paddingInlineStart: `${12 + depth * 14}px` }}
-          onContextMenu={(e) => itemMenu.openContextMenu(e, { kind: "folder", folder, path })}
+          {...target({ kind: "folder", folder, path })}
           {...dropProps(folder.id, folder.id)}
         >
           {children.length > 0 ? (
@@ -263,22 +271,24 @@ export function FilesSidebar({
   );
 
   return (
-    <div className="flex flex-col h-full bg-secondary">
+    <div data-side-pane="" className="flex flex-col h-full bg-secondary">
       {/* Same h-14 box as the mail sidebar's account switcher, so the apps line up. */}
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         {/* Which account it shows, when there are several: the address, which switches. */}
         <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-semibold truncate">{t("title")}</span>
+          <span data-app-title="" className="text-sm font-semibold truncate">{t("title")}</span>
           <AccountScopeLabel />
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-1" aria-label={t("folders")}>
+      <nav className="flex-1 overflow-y-auto py-1" aria-label={t("folders")} {...target.area({ kind: "root" })}>
         <div>
           <div
+            data-nav-row=""
+            data-selected={currentPath === "/" && currentParentId === null ? "true" : undefined}
             className={rowClass(currentPath === "/" && currentParentId === null, dropTarget === "__root__")}
             style={{ ...ROW_STYLE, paddingInlineStart: "12px" }}
-            onContextMenu={(e) => itemMenu.openContextMenu(e, { kind: "root" })}
+            {...target({ kind: "root" })}
             {...dropProps("__root__", null)}
           >
             {rootFolders.length > 0 ? (
@@ -317,8 +327,10 @@ export function FilesSidebar({
                 key={path}
                 type="button"
                 onClick={() => onNavigate(path)}
-                onContextMenu={(e) => itemMenu.openContextMenu(e, { kind: "favorite", path })}
+                {...target({ kind: "favorite", path })}
                 aria-current={currentPath === path ? "page" : undefined}
+                data-nav-row=""
+                data-selected={currentPath === path ? "true" : undefined}
                 className={rowClass(currentPath === path, false)}
                 style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}
                 title={path}
@@ -338,7 +350,8 @@ export function FilesSidebar({
                 key={entry.id}
                 type="button"
                 onClick={() => onOpenRecent(entry.id)}
-                onContextMenu={(e) => itemMenu.openContextMenu(e, { kind: "recent", id: entry.id })}
+                {...target({ kind: "recent", id: entry.id })}
+                data-nav-row=""
                 className={rowClass(false, false)}
                 style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}
                 title={entry.name}
@@ -363,7 +376,7 @@ export function FilesSidebar({
               const active = page.id === currentParentId;
               return (
                 <div key={page.id} role="listitem">
-                  <div className={rowClass(active, false)} style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}>
+                  <div data-nav-row="" data-selected={active ? "true" : undefined} className={rowClass(active, false)} style={{ ...ROW_STYLE, paddingInlineStart: "26px" }}>
                     <span aria-hidden="true" className="w-6 -ms-[7px] -me-[3px] shrink-0" />
                     <button
                       type="button"
@@ -389,7 +402,10 @@ export function FilesSidebar({
             <button
               type="button"
               onClick={onOpenTrash}
+              {...target({ kind: "trash" })}
               aria-current={isTrashLocation(currentParentId) ? "page" : undefined}
+              data-nav-row=""
+              data-selected={isTrashLocation(currentParentId) ? "true" : undefined}
               className={rowClass(isTrashLocation(currentParentId), dropTarget === "__trash__")}
               style={{ ...ROW_STYLE, paddingInlineStart: "12px" }}
               onDragOver={(e) => {
@@ -428,6 +444,17 @@ export function FilesSidebar({
           <>
             <ContextMenuItem icon={FolderOpen} label={t("open")} onClick={() => run(() => onNavigate("/", null))} />
             {canCreate && createItems("/", null)}
+          </>
+        )}
+        {menuTarget?.kind === "trash" && (
+          <>
+            <ContextMenuItem icon={FolderOpen} label={t("open")} onClick={() => run(() => onOpenTrash?.())} />
+            {onEmptyTrash && (
+              <>
+                <ContextMenuSeparator />
+                <ContextMenuItem icon={TrashX} label={t("empty_trash")} destructive disabled={trashCount === 0} onClick={() => run(onEmptyTrash)} />
+              </>
+            )}
           </>
         )}
         {menuTarget?.kind === "folder" && (() => {

@@ -72,6 +72,17 @@ export function expandRecurringEvents(
   return result;
 }
 
+/** How far from its planned time an occurrence that was moved is looked for. */
+const MOVED_DAYS = 60;
+
+/** The occurrence of `series` planned for `recurrenceId`, wherever it was moved to. Null when there is none. */
+export function occurrenceOf(series: CalendarEvent, recurrenceId: string): CalendarEvent | null {
+  const planned = parseISO(recurrenceId);
+  if (isNaN(planned.getTime())) return null;
+  const day = (offset: number) => format(addDays(planned, offset), "yyyy-MM-dd'T'HH:mm:ss");
+  return expandRecurringEvents([series], day(-MOVED_DAYS), day(MOVED_DAYS)).find((event) => event.recurrenceId === recurrenceId) ?? null;
+}
+
 /**
  * How many occurrences `rule` gives a series that starts at `start` before
  * `before`, both LocalDateTimes on the series' own wall clock, its start
@@ -353,6 +364,10 @@ function addImplicitByX(
 // ---------------------------------------------------------------------------
 // §3.3.3.1 - Generate occurrence dates
 // ---------------------------------------------------------------------------
+
+/** The most periods walked for a rule counted from its start: more than a century of days. */
+const MAX_COUNTED_PERIODS = 40_000;
+
 export function generateDates(
   eventStart: Date,
   rawRule: CalendarRecurrenceRule,
@@ -374,7 +389,7 @@ export function generateDates(
     ? new Date(eventStart)
     : fastForwardToRange(eventStart, rule.frequency, interval, rangeStart);
 
-  const maxIterations = 2000;
+  const maxIterations = rule.count || maxOccurrences === Infinity ? MAX_COUNTED_PERIODS : 2000;
   // `maxOccurrences` caps the *emitted* (in-range) dates. It must not count
   // occurrences before rangeStart, otherwise a series started long ago (e.g.
   // a daily event from two years back) exhausts the budget before reaching
@@ -411,10 +426,14 @@ export function generateDates(
 
     for (const d of filtered) {
       if (until && d > until) break;
-      if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
 
       // Spec rule 4: eliminate dates before event start
       if (d < eventStart) continue;
+
+      // The start is the first occurrence and uses up one of `count`, also
+      // when the rule itself does not give it.
+      if (includeStartDate && totalCount === 0 && d.getTime() !== eventStart.getTime()) totalCount++;
+      if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
 
       totalCount++;
       if (d >= rangeStart && d < rangeEnd) {
@@ -425,21 +444,17 @@ export function generateDates(
 
     if (totalCount >= countLimit || dates.length >= maxOccurrences) break;
 
-    current = advancePeriod(current, rule.frequency, interval, rule.firstDayOfWeek || 'mo');
-    if (current <= eventStart && iterations === 1) {
-      // Safety: ensure we don't go backward
-      current = advancePeriod(eventStart, rule.frequency, interval, rule.firstDayOfWeek || 'mo');
-    }
+    current = advancePeriod(current, rule.frequency, interval);
   }
 
   // Spec rule 1: the initial start date-time is ALWAYS the first occurrence
-  if (includeStartDate && dates.length > 0 && dates[0].getTime() !== eventStart.getTime()) {
-    if (eventStart >= rangeStart && eventStart < rangeEnd) {
-      // Check it's not already in the list
-      if (!dates.some(d => d.getTime() === eventStart.getTime())) {
-        dates.unshift(eventStart);
-      }
-    }
+  if (
+    includeStartDate
+    && eventStart >= rangeStart && eventStart < rangeEnd
+    && !(until && eventStart > until)
+    && dates[0]?.getTime() !== eventStart.getTime()
+  ) {
+    dates.unshift(new Date(eventStart));
   }
 
   return dates;
@@ -478,11 +493,6 @@ function generateCandidatesForPeriod(
         eventStart.getHours(), eventStart.getMinutes(), eventStart.getSeconds(), eventStart.getMilliseconds(),
       )];
       break;
-    case 'hourly':
-    case 'minutely':
-    case 'secondly':
-      candidates = [new Date(periodStart)];
-      break;
     default:
       candidates = [new Date(periodStart)];
   }
@@ -519,7 +529,7 @@ function expandYearly(
   if (rule.byWeekNo?.length) {
     // Expand by ISO week numbers
     for (const wn of rule.byWeekNo) {
-      const weekDates = datesInISOWeek(year, wn, rule.firstDayOfWeek || 'mo');
+      const weekDates = datesInISOWeek(year, wn);
       dates.push(...weekDates.map(d => { d.setHours(h, m, s, 0); return d; }));
     }
   } else if (rule.byYearDay?.length) {
@@ -537,10 +547,11 @@ function expandYearly(
       }
     }
   } else if (rule.byDay?.length) {
-    // byDay with nthOfPeriod in yearly context = nth weekday of year or month
-    for (const mo of months) {
-      const expanded = expandByDayInMonth(year, mo, rule.byDay, h, m, s);
-      dates.push(...expanded);
+    // Numbered weekdays count within the month when byMonth is given, else within the year
+    if (rule.byMonth?.length) {
+      for (const mo of months) dates.push(...expandByDayInMonth(year, mo, rule.byDay, h, m, s));
+    } else {
+      dates.push(...expandByDayInYear(year, rule.byDay, h, m, s));
     }
   } else if (rule.byMonthDay?.length) {
     for (const mo of months) {
@@ -548,12 +559,6 @@ function expandYearly(
         const d = resolveMonthDay(year, mo, md);
         if (d) { d.setHours(h, m, s, 0); dates.push(d); }
       }
-    }
-  } else {
-    // Simple yearly: same date each year
-    for (const mo of months) {
-      const d = new Date(year, mo, eventStart.getDate(), h, m, s, 0);
-      if (d.getMonth() === mo) dates.push(d);
     }
   }
 
@@ -583,10 +588,6 @@ function expandMonthly(
       const d = resolveMonthDay(year, month, md);
       if (d) { d.setHours(h, m, s, 0); dates.push(d); }
     }
-  } else {
-    // Implicit byMonthDay already added, but as fallback:
-    const d = new Date(year, month, eventStart.getDate(), h, m, s, 0);
-    if (d.getMonth() === month) dates.push(d);
   }
 
   return dates;
@@ -702,7 +703,6 @@ function advancePeriod(
   date: Date,
   frequency: CalendarRecurrenceRule['frequency'],
   interval: number,
-  _firstDayOfWeek: string,
 ): Date {
   switch (frequency) {
     case 'daily': return addDays(date, interval);
@@ -812,6 +812,18 @@ function expandByDayInMonth(
 }
 
 // ---------------------------------------------------------------------------
+// Helper: expand byDay over a whole year; matchesByX picks the numbered ones
+// ---------------------------------------------------------------------------
+function expandByDayInYear(
+  year: number,
+  byDay: CalendarNDay[],
+  h: number, m: number, s: number,
+): Date[] {
+  const weekdays = [...new Set(byDay.map(({ day }) => day))].map((day) => ({ day }));
+  return Array.from({ length: 12 }, (_, month) => expandByDayInMonth(year, month, weekdays, h, m, s)).flat();
+}
+
+// ---------------------------------------------------------------------------
 // Helper: find nth weekday of month
 // ---------------------------------------------------------------------------
 function nthWeekdayOfMonth(
@@ -883,9 +895,8 @@ function resolveMonthDay(year: number, month: number, day: number): Date | null 
 // Helper: day of year (1-indexed)
 // ---------------------------------------------------------------------------
 function getDayOfYear(date: Date): number {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - start.getTime();
-  return Math.floor(diff / 86400000);
+  // Calendar days: an exact difference is an hour short in summer time.
+  return differenceInCalendarDays(date, new Date(date.getFullYear(), 0, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -918,7 +929,7 @@ function getISOWeeksInYear(year: number): number {
   return getISOWeekNumber(dec28);
 }
 
-function datesInISOWeek(year: number, weekNo: number, _firstDayOfWeek: string): Date[] {
+function datesInISOWeek(year: number, weekNo: number): Date[] {
   const weeksInYear = getISOWeeksInYear(year);
   const actual = weekNo > 0 ? weekNo : weeksInYear + 1 + weekNo;
   if (actual < 1 || actual > weeksInYear) return [];

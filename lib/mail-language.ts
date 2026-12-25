@@ -1,4 +1,5 @@
 import type { Email } from '@/lib/jmap/types';
+import { firstHeaderValue } from '@/lib/header-value';
 
 /** A BCP 47 tag as mail carries it: "fr", "de-CH", "zh-Hant-TW". */
 const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/i;
@@ -8,14 +9,6 @@ function cleanTag(value: string | null | undefined): string | null {
   // Content-Language may list several ("de, en"); the first one is the body's.
   const first = value.split(',')[0].trim();
   return LANGUAGE_TAG.test(first) ? first : null;
-}
-
-function headerValue(headers: Email['headers'], name: string): string | null {
-  if (!headers || Array.isArray(headers)) return null;
-  const key = Object.keys(headers).find((k) => k.toLowerCase() === name);
-  if (!key) return null;
-  const value = headers[key];
-  return Array.isArray(value) ? value[0] ?? null : value ?? null;
 }
 
 /** The `lang` an HTML body declares on its <html> or <body> element. */
@@ -43,6 +36,6 @@ export function mailLanguage(
   if (!email) return htmlDeclaredLanguage(html);
   const part = email.htmlBody?.[0] ?? email.textBody?.[0];
   return cleanTag(part?.language?.[0])
-    ?? cleanTag(headerValue(email.headers, 'content-language'))
+    ?? cleanTag(firstHeaderValue(email.headers, 'content-language'))
     ?? htmlDeclaredLanguage(html);
 }

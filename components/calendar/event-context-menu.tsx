@@ -8,6 +8,7 @@ import {
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
 import {
+  Eye,
   Pencil,
   CopyPlus,
   Copy,
@@ -37,12 +38,14 @@ interface EventContextMenuProps {
   isOpen: boolean;
   onClose: () => void;
   menuRef: React.RefObject<HTMLDivElement | null>;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onExportICS: () => void;
+  /** Outside the calendar (a side panel): opens the event there. */
+  onOpen?: () => void;
+  onEdit?: () => void;
+  onDuplicate?: () => void;
+  onExportICS?: () => void;
   onCopyTitle: () => void;
   onCopyMeetingLink?: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   /** Prints the event on a sheet of its own. */
   onPrint?: () => void;
   /** False for an event the user can't change (a birthday, a subscription, a read-only share): no Edit or Delete. */
@@ -81,6 +84,7 @@ export function EventContextMenu({
   isOpen,
   onClose,
   menuRef,
+  onOpen,
   onEdit,
   onDuplicate,
   onExportICS,
@@ -100,6 +104,7 @@ export function EventContextMenu({
 }: EventContextMenuProps) {
   const tP2 = useTranslations("ux_p2_pim_cal");
   const t = useTranslations("calendar");
+  const tFiles = useTranslations("files");
   const tDeepLink = useTranslations("deep_link");
   const tP3 = useTranslations("ux_p3_pim_cal");
   const tDelegate = useTranslations("calendar_delegate");
@@ -160,8 +165,9 @@ export function EventContextMenu({
           <ContextMenuSeparator />
         </>
       )}
-      {editable && <ContextMenuItem icon={Pencil} label={t("events.edit")} onClick={handle(onEdit)} />}
-      <ContextMenuItem icon={CopyPlus} label={t("events.duplicate")} onClick={handle(onDuplicate)} />
+      {onOpen && <ContextMenuItem icon={Eye} label={tFiles("open")} onClick={handle(onOpen)} />}
+      {editable && onEdit && <ContextMenuItem icon={Pencil} label={t("events.edit")} onClick={handle(onEdit)} />}
+      {onDuplicate && <ContextMenuItem icon={CopyPlus} label={t("events.duplicate")} onClick={handle(onDuplicate)} />}
       {onForward && (
         <ContextMenuItem icon={Forward} label={tForward("menu")} onClick={handle(onForward)} testId="event-forward" />
       )}
@@ -183,11 +189,13 @@ export function EventContextMenu({
         />
       )}
       <ContextMenuSeparator />
-      <ContextMenuItem
-        icon={Download}
-        label={t("events.export_ics")}
-        onClick={handle(onExportICS)}
-      />
+      {onExportICS && (
+        <ContextMenuItem
+          icon={Download}
+          label={t("events.export_ics")}
+          onClick={handle(onExportICS)}
+        />
+      )}
       <ContextMenuItem
         icon={Copy}
         label={t("events.copy_title")}
@@ -216,7 +224,7 @@ export function EventContextMenu({
       />
       {/* It opens the print dialog: "Print…", as in the File menu (pim-p3-17). */}
       {onPrint && <ContextMenuItem icon={Printer} label={tP3("print")} onClick={handle(onPrint)} />}
-      {editable && (
+      {editable && onDelete && (
         <>
           <ContextMenuSeparator />
           <ContextMenuItem

@@ -117,14 +117,14 @@ describe('rail with the admin panel current', () => {
     const adminCircles = [...adminRail.querySelectorAll('.rounded-full.w-8.h-8')];
     expect(adminCircles).toHaveLength(2);
     expect(adminCircles[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-rail-quota:block']));
-    expect(adminCircles[1].parentElement!.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-has-rail:flex']));
+    expect(adminCircles[1].closest('.items-center')!.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'boot-has-rail:flex']));
 
     const mailRail = dom(renderToString(<RailSkeleton active="mail" />));
     const mailCompose = mailRail.querySelector('.bg-primary.text-primary-foreground')!;
     expect(mailCompose.className.split(/\s+/)).not.toContain('hidden');
     const mailCircles = [...mailRail.querySelectorAll('.rounded-full.w-8.h-8')];
     expect(mailCircles).toHaveLength(2);
-    expect(mailCircles[1].parentElement!.className.split(/\s+/)).not.toContain('hidden');
+    expect(mailCircles[1].closest('.items-center')!.className.split(/\s+/)).not.toContain('hidden');
   });
 
   it('adds Admin to the bottom bar before Settings', () => {

@@ -4,6 +4,8 @@ import React from 'react';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { RuleSuggestion } from '@/lib/filters/quick-rules';
 import type { Mailbox } from '@/lib/jmap/types';
+import { generateScript } from '@/lib/sieve/generator';
+import { parseScript } from '@/lib/sieve/parser';
 import { RuleEditor } from '../rule-editor';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
@@ -78,13 +80,42 @@ describe('stopping later rules', () => {
     expect(saved().actions.map((a) => a.type)).toEqual(['star']);
   });
 
-  it('keeps the message in the inbox for a rule that only stopped', () => {
+  // A plain stop leaves a spam in Junk, where the implicit keep put it;
+  // Keep would write fileinto "INBOX" and take it back out.
+  it('keeps a rule that only stopped as a stop, not as Keep', () => {
     const { saved } = openModal({ rule: rule([{ type: 'stop' }]) });
-    expect(continueBox().checked).toBe(false);
-    expect(document.querySelector('[data-action="keep"]')).not.toBeNull();
+    // Its one action is under More options, open from the start.
+    expect((screen.getByLabelText('continue_rules') as HTMLInputElement).checked).toBe(false);
+    expect(document.querySelector('[data-action="keep"]')).toBeNull();
     fireEvent.click(screen.getByText('save'));
-    expect(saved().stopProcessing).toBe(true);
-    expect(saved().actions).toEqual([{ type: 'keep' }]);
+    expect(saved().actions).toEqual([{ type: 'stop' }]);
+    const script = generateScript([saved()]);
+    expect(script).toMatch(/^if header :contains "From" "news@example\.org" \{\n {4}stop;\n\}$/m);
+    expect(script).not.toContain('fileinto');
+    expect(script).toContain('"version":1');
+  });
+
+  it('writes the same script when a stop-only rule is opened and saved again', () => {
+    const before = generateScript([rule([{ type: 'stop' }], true)]);
+    const [read] = parseScript(before).rules;
+    const { saved } = openModal({ rule: read });
+    fireEvent.click(screen.getByText('save'));
+    expect(generateScript([saved()])).toBe(before);
+  });
+
+  it('asks for an action once a stop-only rule no longer stops', () => {
+    const { onSave } = openModal({ rule: rule([{ type: 'stop' }]) });
+    fireEvent.click(screen.getByLabelText('continue_rules'));
+    fireEvent.click(screen.getByText('save'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText('validation_empty_actions')).toBeTruthy();
+  });
+
+  it('still asks for an action in a rule that stops but never had only a stop', () => {
+    const { onSave } = openModal({ initialRule: rule([{ type: 'star' }], true) });
+    fireEvent.click(within(document.querySelector<HTMLElement>('[data-action="star"]')!).getByRole('button'));
+    fireEvent.click(screen.getByText('save'));
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('does not count the folded action as a change', async () => {

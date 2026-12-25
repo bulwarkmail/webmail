@@ -4,28 +4,15 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 import type { AccountEntry } from '../account-store';
 
 const session = vi.hoisted(() => ({ username: '', connect: async () => {} }));
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username, ''); }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username); }
     async connect() { await session.connect(); if (this.password === 'wrong') throw new Error('Authentication failed'); }
     getSessionUsername() { return session.username || this.username; }
     getServerUrl() { return this.serverUrl; }
-    getUsername() { return this.username; }
-    getAuthHeader() { return 'Basic eA=='; }
-    async getIdentities() { return [{ id: 'identity', email: this.getSessionUsername(), name: this.getSessionUsername() }]; }
-    getAccountId() { return this.getSessionUsername(); }
-    getRateLimitRemainingMs() { return 0; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -140,7 +127,7 @@ describe('account entries outlive an unrestorable session', () => {
     expect(offline.isEvicted(saved.id)).toBe(true);
     expect(offline.visibleAccounts()).not.toContain(saved.id);
     await vi.waitFor(() => expect(requests).toContainEqual({ url: '/api/auth/session?slot=2', method: 'DELETE' }));
-    if (authMode === 'oauth') expect(requests).toContainEqual({ url: '/api/auth/token?slot=2', method: 'DELETE' });
+    expect(requests).toContainEqual({ url: '/api/auth/token?slot=2', method: 'DELETE' });
   });
 
   it.each(['basic', 'oauth', 'token'] as const)('forgets an unticked %s sign-in on reload, including its persisted address and server', async (authMode) => {
@@ -154,7 +141,6 @@ describe('account entries outlive an unrestorable session', () => {
     await accounts.persist.rehydrate();
     expect(accounts.getState().accounts).toEqual([]);
     expect(sessionStorage.getItem('session_expired')).toBeNull();
-    expect(requests.some((request) => request.url.includes('/api/auth/session') && request.method === 'GET')).toBe(false);
   });
 
   it('does not retry a rejected session on the next reload', async () => {

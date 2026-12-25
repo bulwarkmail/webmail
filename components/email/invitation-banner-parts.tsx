@@ -42,18 +42,18 @@ type Rsvp = 'accepted' | 'tentative' | 'declined';
 const RSVP_CHOICES: { status: Rsvp; icon: typeof Check; label: string; chosen: string; offered: string }[] = [
   {
     status: 'accepted', icon: Check, label: 'accept',
-    chosen: "bg-success/15 text-success border-success/30",
-    offered: "text-muted-foreground hover:text-success border-border hover:border-success/30 hover:bg-success/10",
+    chosen: "bg-success/15 text-foreground border-success/30",
+    offered: "text-muted-foreground hover:text-foreground border-border hover:border-success/30 hover:bg-success/10",
   },
   {
     status: 'tentative', icon: HelpCircle, label: 'maybe',
-    chosen: "bg-warning/15 text-warning border-warning/30",
-    offered: "text-muted-foreground hover:text-warning border-border hover:border-warning/30 hover:bg-warning/10",
+    chosen: "bg-warning/15 text-foreground border-warning/30",
+    offered: "text-muted-foreground hover:text-foreground border-border hover:border-warning/30 hover:bg-warning/10",
   },
   {
     status: 'declined', icon: X, label: 'decline',
-    chosen: "bg-destructive/15 text-destructive border-destructive/30",
-    offered: "text-muted-foreground hover:text-destructive border-border hover:border-destructive/30 hover:bg-destructive/10",
+    chosen: "bg-destructive/15 text-foreground border-destructive/30",
+    offered: "text-muted-foreground hover:text-foreground border-border hover:border-destructive/30 hover:bg-destructive/10",
   },
 ];
 
@@ -87,9 +87,12 @@ export function renderInvitationError(t: Translate, parseError: string | null) {
  * warnings about the sender, a proposal's changes and an action's error.
  */
 export function renderInvitationDetails({
-   actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated, currentRsvp,
-   declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent, participationLabel,
-   proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, trustAssessment, trustMessage,
+   actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated, currentRsvp,
+
+   declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent, participationLabel,
+
+   proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, trustAssessment, trustMessage,
+
    userIsOptional, userIsOrganizer,
 }: {
   t: Translate;
@@ -173,39 +176,39 @@ export function renderInvitationDetails({
       <div className="flex flex-wrap items-center gap-1.5">
         {parsedEvent?.status && parsedEvent.status !== 'confirmed' && (
           <span className={cn(
-            "rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
+            "rounded-full px-2 py-0.5 text-2xs font-medium",
             parsedEvent.status === 'cancelled'
-              ? "bg-destructive/15 text-destructive"
-              : "bg-warning/15 text-warning",
+              ? "bg-destructive/15 text-foreground"
+              : "bg-warning/15 text-foreground",
           )}>
             {t(`event_status_${parsedEvent.status}`)}
           </span>
         )}
         {existingEvent && (
-          <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.6875rem] font-medium text-success">
+          <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {t('already_in_calendar')}
           </span>
         )}
         {userIsOrganizer && (
-          <span className="rounded-full bg-info/15 px-2 py-0.5 text-[0.6875rem] font-medium text-info">
+          <span className="rounded-full bg-info/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {t('organizer_role')}
           </span>
         )}
         {participationLabel && myParticipant && (
           <span className={cn(
-            'rounded-full px-2 py-0.5 text-[0.6875rem] font-medium',
+            'rounded-full px-2 py-0.5 text-2xs font-medium',
             getParticipationTone(currentRsvp),
           )}>
             {t('your_response', { status: participationLabel })}
           </span>
         )}
         {userIsOptional && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground" data-testid="invitation-optional">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground" data-testid="invitation-optional">
             {t('optional_role')}
           </span>
         )}
         {actionNotice && (
-          <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.6875rem] font-medium text-success">
+          <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {actionNotice}
           </span>
         )}
@@ -228,19 +231,16 @@ export function renderInvitationDetails({
 
     {/* Trust warning: a line of its own, its icon plain, no box. */}
     {showDetails && trustMessage && trustAssessment && (
-      <div className={cn(
-        'flex items-start gap-2 text-sm',
-        trustAssessment.level === 'warning' ? 'text-destructive' : 'text-warning',
-      )}>
-        <AlertCircle aria-hidden className={NOTICE_ICON_CLASS} />
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <AlertCircle aria-hidden className={cn(NOTICE_ICON_CLASS, trustAssessment.level === 'warning' ? 'text-destructive' : 'text-warning')} />
         <span className="flex-1">{trustMessage}</span>
       </div>
     )}
 
     {/* A cancellation that may not remove the meeting */}
     {showDetails && cancelNotice && (
-      <div className="flex items-start gap-2 text-sm text-warning">
-        <AlertCircle aria-hidden className={NOTICE_ICON_CLASS} />
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <AlertCircle aria-hidden className={cn(NOTICE_ICON_CLASS, 'text-warning')} />
         <span className="flex-1">{cancelNotice}</span>
       </div>
     )}
@@ -262,8 +262,8 @@ export function renderInvitationDetails({
 
     {/* Action error */}
     {showDetails && actionError && (
-      <div className="flex items-start gap-2 text-sm rounded-md px-3 py-2 bg-destructive/10 text-destructive border border-destructive/30">
-        <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+      <div className="flex items-start gap-2 text-sm rounded-md px-3 py-2 bg-destructive/10 text-foreground border border-destructive/30">
+        <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
         <span className="flex-1">{actionError}</span>
       </div>
     )}
@@ -279,10 +279,14 @@ export function renderInvitationDetails({
  * and open it in the calendar.
  */
 export function renderInvitationActions({
-   allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp, existingEvent,
-   handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp, handleViewInCalendar,
-   isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin, parsedEvent, pickerPosition,
-   pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
+   allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp, existingEvent,
+
+   handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp, handleViewInCalendar,
+
+   isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin, parsedEvent, pickerPosition,
+
+   pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
+
    supportsCalendar, t, tForward, tRouting, tSeries, viewActionLabel,
 }: {
   t: Translate;
@@ -334,6 +338,8 @@ export function renderInvitationActions({
               onClick={() => handleRsvp(status)}
               disabled={isProcessing}
               aria-pressed={currentRsvp === status}
+              data-button="outline"
+              data-button-size="sm"
               className={cn(
                 "inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors min-h-[36px] disabled:opacity-50 border",
                 currentRsvp === status ? chosen : offered,

@@ -7,7 +7,6 @@ import {
   mergeSidebarApps,
   sanitizeDefaultSidebarApps,
 } from '@/lib/sidebar-apps';
-import { inlineAppFrameOrigins } from '@/lib/security/app-frame-origins';
 
 const app = (over: Record<string, unknown> = {}) => ({
   id: 'admin-app-1',
@@ -182,16 +181,6 @@ describe('mergeSidebarApps', () => {
       [userApp]
     );
     expect(merged.map((a) => a.name)).toEqual(['B', 'A', 'My app']);
-  });
-});
-
-describe('CSP origins for admin apps', () => {
-  it('covers only the inline ones, which are the ones that get framed', () => {
-    const apps = sanitizeDefaultSidebarApps([
-      app({ id: 'a', url: 'https://framed.example.com/app', openMode: 'inline' }),
-      app({ id: 'b', url: 'https://newtab.example.com', openMode: 'tab' }),
-    ]);
-    expect(inlineAppFrameOrigins(apps)).toEqual(['https://framed.example.com']);
   });
 });
 

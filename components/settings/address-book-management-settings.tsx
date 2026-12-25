@@ -10,6 +10,7 @@ import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { toast } from "@/stores/toast-store";
 import { SettingsSection } from "./settings-section";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from '@/lib/composing-key';
 import { collectionDisplayName } from "@/lib/default-collection-name";
 import { IconButton } from "@/components/ui/icon-button";
 import type { AddressBook, AddressBookRights } from "@/lib/jmap/types";
@@ -20,7 +21,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useDeleteCategory } from "@/hooks/use-delete-category";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { contactKeywordNames } from "@/lib/contacts/keywords";
+import { countContactKeywords } from "@/lib/contacts/keywords";
 
 function AddressBookEditRow({
   initial,
@@ -50,6 +51,7 @@ function AddressBookEditRow({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            if (isComposingKey(e)) return;
             if (e.key === "Enter" && isValid) onSave(name.trim());
             if (e.key === "Escape") onCancel();
           }}
@@ -275,13 +277,13 @@ export function AddressBookManagementSettings() {
         {actions.length > 0 && (
           <IconButton
             label={tContacts("row_actions", { name: bookName(book) })}
-            className="sm:hidden flex-shrink-0 text-muted-foreground"
+            className="@lg:hidden flex-shrink-0 text-muted-foreground"
             onClick={(e) => openContextMenuFrom(e.currentTarget, book, "end")}
           >
             <MoreVertical />
           </IconButton>
         )}
-        <div className="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
+        <div className="hidden @lg:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
           {actions.map((action) => (
             <IconButton
               key={action.id}
@@ -302,14 +304,7 @@ export function AddressBookManagementSettings() {
   };
 
   // Collect keywords with counts
-  const keywordCounts: Record<string, number> = {};
-  for (const c of contacts) {
-    if (c.kind === "group") continue;
-    for (const kw of contactKeywordNames(c.keywords)) {
-      keywordCounts[kw] = (keywordCounts[kw] || 0) + 1;
-    }
-  }
-  const sortedKeywords = Object.entries(keywordCounts).sort(([a], [b]) => a.localeCompare(b));
+  const sortedKeywords = countContactKeywords(contacts.filter((c) => c.kind !== "group"));
 
   const handleRenameKeyword = async (oldKw: string, newKw: string) => {
     setIsLoading(true);

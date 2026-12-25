@@ -14,7 +14,8 @@ vi.mock('@/hooks/use-config', () => ({
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
+// Admin texts come from the catalog (admin.*): render them in English.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 const { AdminLoginForm } = await import('../login/_login-form');
 

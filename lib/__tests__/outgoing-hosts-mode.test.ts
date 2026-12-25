@@ -7,12 +7,11 @@ import { NextRequest } from 'next/server';
 import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
 import {
   isBuiltInHost,
-  mapsLinksAllowed,
   sampleAvatarsAllowed,
   senderFaviconsAllowed,
   wkdAllowed,
 } from '@/lib/outgoing-hosts';
-import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
+import { noThirdPartyTraffic, setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 
 // Turns "no third-party traffic" on the way an admin does (config.json; the
 // browser gets it from /api/config) and checks that every entry of the
@@ -22,7 +21,7 @@ import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.18.0'; });
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u', confirmed: true })),
 }));
 vi.mock('@/lib/security/same-origin', () => ({ rejectCrossOriginRequest: () => null }));
 // The BIMI route would query real DNS; the probe only needs to see whether it gets that far.
@@ -96,9 +95,9 @@ const probes: Record<string, () => Promise<boolean>> = {
     const { dictionaryDownloadAllowed } = await import('@/lib/desktop/dictionary-download');
     return dictionaryDownloadAllowed();
   },
-  maps: async () => mapsLinksAllowed(),
-  'maps-openstreetmap': async () => mapsLinksAllowed(),
-  'maps-cartes': async () => mapsLinksAllowed(),
+  maps: async () => !noThirdPartyTraffic(),
+  'maps-openstreetmap': async () => !noThirdPartyTraffic(),
+  'maps-cartes': async () => !noThirdPartyTraffic(),
   wkd: async () => wkdAllowed(),
   'dev-avatars': async () => sampleAvatarsAllowed(),
 };

@@ -59,3 +59,29 @@ export function setTrustedAuthservIds(value: unknown): void {
 export function trustedAuthservIds(): readonly string[] {
   return trusted;
 }
+
+let spamBlockTrusted = false;
+
+/**
+ * Whether the spam headers Stalwart writes below its own Received line count
+ * (STALWART_SPAM_HEADERS). Off unless the admin turns it on: a user of the
+ * same server can forge them (lib/email-headers.ts inStalwartSpamBlock, #2260).
+ */
+export function setStalwartSpamHeaders(value: unknown): void {
+  spamBlockTrusted = value === true;
+}
+
+let spamBlockChoice: boolean | null = null;
+
+/**
+ * Lite has no admin console, so its user can choose in Settings > Reading.
+ * Only Lite calls this (stores/settings-store.ts). null: no choice made, and
+ * what setStalwartSpamHeaders got from config.json counts.
+ */
+export function setStalwartSpamHeadersChoice(value: unknown): void {
+  spamBlockChoice = typeof value === 'boolean' ? value : null;
+}
+
+export function stalwartSpamHeaders(): boolean {
+  return spamBlockChoice ?? spamBlockTrusted;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { SettingItem, SettingsSection } from '@/components/settings/settings-section';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
@@ -18,10 +19,10 @@ function choiceOf(r: SettingRestriction | undefined): Choice {
   return r.value === false ? 'never' : 'always';
 }
 
-const LABELS: Record<Choice, string> = {
-  users: 'Users choose (on until they turn it off)',
-  always: 'Always block the calendar',
-  never: 'Never block the calendar',
+const LABEL_KEYS: Record<Choice, string> = {
+  users: 'choice_users',
+  always: 'choice_always',
+  never: 'choice_never',
 };
 
 /**
@@ -31,6 +32,7 @@ const LABELS: Record<Choice, string> = {
  * with its value).
  */
 export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft }) {
+  const t = useTranslations('admin.org.out_of_office');
   const nav = useAdminNavText();
   const { value, own, everyone } = draft.restriction(KEY);
   const choice = choiceOf(value);
@@ -40,35 +42,35 @@ export function OutOfOfficeCalendarSection({ draft }: { draft: OrgPolicyDraft })
     <SettingsSection
       id="out-of-office"
       title={nav.section('org-calendars', 'out-of-office')}
-      description="An out-of-office reply with dates adds a busy event for that time to the user's calendar."
+      description={t('description')}
     >
       <SettingItem
-        label="Out-of-office blocks the calendar"
-        description="Always and Never take the choice away from users."
+        label={t('label')}
+        description={t('label_hint')}
       >
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <select
             id="org-ooo-block"
-            aria-label="Out-of-office blocks the calendar"
+            aria-label={t('label')}
             value={choice}
             onChange={(e) => set(e.target.value as Choice)}
             className="h-9 w-full max-w-xs rounded-md border border-input bg-background px-2 text-sm text-foreground sm:w-72"
           >
-            {(Object.keys(LABELS) as Choice[]).map((c) => <option key={c} value={c}>{LABELS[c]}</option>)}
+            {(Object.keys(LABEL_KEYS) as Choice[]).map((c) => <option key={c} value={c}>{t(LABEL_KEYS[c])}</option>)}
           </select>
           <InheritNote
             draft={draft}
             own={own}
-            everyone={LABELS[choiceOf(everyone)]}
+            everyone={t(LABEL_KEYS[choiceOf(everyone)])}
             onReset={() => draft.setRestriction(KEY, undefined)}
           />
         </div>
       </SettingItem>
       <div className={`space-y-1 ${noteClass}`} data-testid="org-ooo-notes">
         <p>
-          Only replies set in Bulwark or another JMAP app count.{' '}
+          {t('note')}{' '}
           <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
-            More about out-of-office
+            {t('docs')}
           </a>
         </p>
       </div>

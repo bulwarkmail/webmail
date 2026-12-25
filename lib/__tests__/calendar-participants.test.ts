@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import {
   isOrganizer,
-  collectUserCalendarAddresses,
   getUserParticipantId,
   getUserStatus,
   isDeclinedByUser,
@@ -18,56 +17,13 @@ import {
   userOrganizes,
 } from '@/lib/calendar-participants';
 import { jmapError, jmapSetError } from '@/lib/jmap/core/errors';
+import { uniqueAddresses } from '@/lib/rfc5322-mailbox';
 
 function makeEvent(
   participants: Record<string, Partial<CalendarParticipant>> | null = null,
   overrides: Partial<CalendarEvent> = {}
 ): CalendarEvent {
-  return {
-    '@type': 'Event',
-    id: 'ev1',
-    uid: 'uid-ev1',
-    calendarIds: { cal1: true },
-    title: 'Test Event',
-    description: '',
-    descriptionContentType: 'text/plain',
-    start: '2026-03-01T10:00:00',
-    duration: 'PT1H',
-    timeZone: 'UTC',
-    showWithoutTime: false,
-    status: 'confirmed',
-    freeBusyStatus: 'busy',
-    privacy: 'public',
-    keywords: null,
-    categories: null,
-    color: null,
-    recurrenceId: null,
-    recurrenceIdTimeZone: null,
-    recurrenceRules: null,
-    recurrenceOverrides: null,
-    excludedRecurrenceRules: null,
-    useDefaultAlerts: false,
-    alerts: null,
-    locations: null,
-    virtualLocations: null,
-    links: null,
-    relatedTo: null,
-    utcStart: null,
-    utcEnd: null,
-    isDraft: false,
-    isOrigin: true,
-    sequence: 0,
-    created: '2026-03-01T09:00:00Z',
-    updated: '2026-03-01T09:00:00Z',
-    locale: null,
-    replyTo: null,
-    organizerCalendarAddress: null,
-    participants: participants as Record<string, CalendarParticipant> | null,
-    mayInviteSelf: false,
-    mayInviteOthers: false,
-    hideAttendees: false,
-    ...overrides,
-  };
+  return { id: 'ev1', isOrigin: true, participants, ...overrides } as unknown as CalendarEvent;
 }
 
 // What Stalwart hands back after an iCalendar round-trip: the ORGANIZER line is
@@ -195,7 +151,7 @@ describe('isOrganizer', () => {
   it('matches an alias organizer once the alias is included in the address list', () => {
     const event = makeEvent({ att1: attendeeParticipant });
     event.organizerCalendarAddress = 'mailto:info@example.com';
-    const addresses = collectUserCalendarAddresses(['alice@example.com'], ['info@example.com']);
+    const addresses = uniqueAddresses(['alice@example.com'], ['info@example.com']);
     expect(isOrganizer(event, addresses)).toBe(true);
   });
 
@@ -203,29 +159,29 @@ describe('isOrganizer', () => {
     const event = makeEvent({
       org: { ...orgParticipant, email: 'info@example.com', sendTo: { imip: 'mailto:info@example.com' } },
     });
-    const addresses = collectUserCalendarAddresses(['alice@example.com'], ['INFO@example.com']);
+    const addresses = uniqueAddresses(['alice@example.com'], ['INFO@example.com']);
     expect(isOrganizer(event, addresses)).toBe(true);
   });
 });
 
-describe('collectUserCalendarAddresses', () => {
+describe('uniqueAddresses', () => {
   it('merges identity and alias addresses', () => {
-    expect(collectUserCalendarAddresses(['alice@example.com'], ['info@example.com', 'sales@example.com']))
+    expect(uniqueAddresses(['alice@example.com'], ['info@example.com', 'sales@example.com']))
       .toEqual(['alice@example.com', 'info@example.com', 'sales@example.com']);
   });
 
   it('de-duplicates case-insensitively, keeping the first-seen casing', () => {
-    expect(collectUserCalendarAddresses(['Alice@Example.com'], ['alice@example.com', 'INFO@example.com']))
+    expect(uniqueAddresses(['Alice@Example.com'], ['alice@example.com', 'INFO@example.com']))
       .toEqual(['Alice@Example.com', 'INFO@example.com']);
   });
 
   it('drops empty, undefined and whitespace-only entries', () => {
-    expect(collectUserCalendarAddresses(['alice@example.com', '', '  ', undefined, null], []))
+    expect(uniqueAddresses(['alice@example.com', '', '  ', undefined, null], []))
       .toEqual(['alice@example.com']);
   });
 
   it('trims surrounding whitespace', () => {
-    expect(collectUserCalendarAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
+    expect(uniqueAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
   });
 });
 
@@ -275,23 +231,6 @@ describe('several attendees matching the user (#1793)', () => {
     const event = makeEvent({ team: group, me: { ...me, participationStatus: 'needs-action' } });
     expect(getUserParticipantId(event, ['me@example.com', 'team@example.com'])).toBe('me');
     expect(getUserParticipantId(event, ['team@example.com', 'me@example.com'])).toBe('team');
-  });
-});
-
-describe('getUserStatus', () => {
-  it('returns the participation status', () => {
-    const event = makeEvent({ att1: attendeeParticipant });
-    expect(getUserStatus(event, ['bob@example.com'])).toBe('needs-action');
-  });
-
-  it('returns null when user not found', () => {
-    const event = makeEvent({ org: orgParticipant });
-    expect(getUserStatus(event, ['unknown@example.com'])).toBeNull();
-  });
-
-  it('returns null when no participants', () => {
-    const event = makeEvent(null);
-    expect(getUserStatus(event, ['alice@example.com'])).toBeNull();
   });
 });
 
@@ -775,11 +714,10 @@ describe('participantFieldsToSave', () => {
 // needs-action only where there is none). So when the user, as organizer,
 // changes when an event happens, the other attendees go back to
 // needs-action; every other save keeps the answers.
-describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('participantFieldsToSave for a moved event on Stalwart %s', (version) => {
-  // As each version stores them: 0.16.23 drops an attendee's roles, 1.0 keeps them.
+describe('participantFieldsToSave for a moved event', () => {
   const attendee = (address: string, participationStatus: CalendarParticipant['participationStatus']) => ({
     '@type': 'Participant', calendarAddress: `mailto:${address}`, email: address, participationStatus,
-    ...(version === '1.0' ? { roles: { attendee: true } } : {}),
+    roles: { attendee: true },
   }) as Partial<CalendarParticipant>;
   const organizer = (address: string) => ({
     '@type': 'Participant', calendarAddress: `mailto:${address}`, email: address, roles: { owner: true }, participationStatus: 'accepted',

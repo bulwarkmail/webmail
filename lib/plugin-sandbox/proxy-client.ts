@@ -7,13 +7,11 @@ import type { InstalledPlugin } from '../plugin-types';
 import { apiFetch, withBasePath } from '../browser-navigation';
 import { getActiveAccountSlotHeaders } from '../auth/active-account-slot';
 import { requestConnect, deleteCredentials, credentialOverview } from './connect-dialog';
+import type { StreamChunkMsg, StreamEndMsg, StreamProgressMsg } from './protocol';
 
 /** Where streamed chunks and upload progress go: the iframe that asked. */
 export interface StreamSink {
-  sendStream(msg:
-    | { type: 'stream-chunk'; streamId: string; chunk: ArrayBuffer }
-    | { type: 'stream-end'; streamId: string; error?: string }
-    | { type: 'stream-progress'; streamId: string; loaded: number; total: number }): void;
+  sendStream(msg: StreamChunkMsg | StreamEndMsg | StreamProgressMsg): void;
 }
 
 /** Largest response returned in one piece; bigger ones need responseType "stream". */

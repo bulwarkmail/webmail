@@ -1,4 +1,4 @@
-import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { apiFetch } from '@/lib/browser-navigation';
 import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
@@ -38,10 +38,6 @@ export function classifyLoginError(error: unknown): string {
 export function signInFailureKey(error: unknown): string {
   if (!(error instanceof Error)) return 'generic';
   return error.message === STALWART_TOO_OLD ? 'server_too_old' : error.message;
-}
-
-export function isRateLimitError(error: unknown): error is RateLimitError {
-  return error instanceof RateLimitError;
 }
 
 /**

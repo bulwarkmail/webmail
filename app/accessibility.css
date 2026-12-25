@@ -411,14 +411,14 @@ html.dark[data-contrast="more"] {
   :root:not([data-transparency="full"]) body[data-theme-skin="builtin-aurora-glass"] :is(.bg-card, .bg-popover, [role="menu"], [role="dialog"], [role="listbox"]) {
     background-color: var(--color-popover) !important;
   }
-  :root:not([data-transparency="full"]) body[data-theme-skin="builtin-aurora-glass"] :is(.w-14.bg-secondary, .bg-secondary.border-r) {
+  :root:not([data-transparency="full"]) body[data-theme-skin="builtin-aurora-glass"] :is(.w-14.bg-secondary, [data-side-pane]) {
     background-color: var(--color-sidebar) !important;
   }
 }
 :root[data-transparency="reduce"] body[data-theme-skin="builtin-aurora-glass"] :is(.bg-card, .bg-popover, [role="menu"], [role="dialog"], [role="listbox"]) {
   background-color: var(--color-popover) !important;
 }
-:root[data-transparency="reduce"] body[data-theme-skin="builtin-aurora-glass"] :is(.w-14.bg-secondary, .bg-secondary.border-r) {
+:root[data-transparency="reduce"] body[data-theme-skin="builtin-aurora-glass"] :is(.w-14.bg-secondary, [data-side-pane]) {
   background-color: var(--color-sidebar) !important;
 }
 

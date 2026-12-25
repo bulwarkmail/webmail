@@ -1,0 +1,198 @@
+name: "Release: VM images"
+
+# The Bulwark Webmail machine images for a release, called by
+# agent-release.yml after it built the bulwark binaries: Debian 13 with the
+# release's binary and webmail baked in (deploy/image/build.sh, Packer in
+# QEMU), sealed.
+#
+#   bulwark-webmail-<version>-amd64.qcow2      Proxmox, KVM, OpenStack
+#   bulwark-webmail-<version>-arm64.qcow2
+#   bulwark-webmail-<version>-amd64.ova        VirtualBox, VMware
+#   bulwark-webmail-<version>-amd64.vhdx.zip   Hyper-V generation 2
+#
+# each with its build provenance bundle <asset>.sigstore.json. The caller
+# adds them to the release's SHA256SUMS and uploads them.
+#
+# Started by hand it is a dry run of the images alone: build.sh builds the
+# bulwark binary from the branch (not attested), the images are named
+# 0.0.0-dryrun.<run number> (or the version input), carry the webmail of
+# VERSION, are attested like a release's and stay in the run as the
+# artifacts image-<arch> for three days, with their SHA256SUMS.
+# agent-release.yml's dry run builds them with its attested binaries
+# instead and keeps the release's SHA256SUMS in its artifact release-files.
+#
+# amd64 builds with KVM. The arm64 runner has no KVM: QEMU emulates the
+# build (TCG), which takes about 25 minutes there.
+#
+# No Actions cache: the images are published.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The release version (1.24.0), in the image names and the binary
+        required: true
+        type: string
+      webmail:
+        description: The webmail release the images carry (empty is version)
+        required: false
+        type: string
+        default: ""
+      retention-days:
+        description: How long the image artifacts are kept
+        required: false
+        type: number
+        default: 1
+      # Not a dispatch input, so a run started by hand builds the binary.
+      binaries:
+        description: Use the calling run's bulwark-linux-<arch> artifacts (false builds the binary from the checkout)
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in the image names and the binary (empty is 0.0.0-dryrun.<run number>)
+        required: false
+        type: string
+      webmail:
+        description: Webmail release the images carry (empty is VERSION)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest, timeout: 40 }
+          - { arch: arm64, runner: ubuntu-24.04-arm, timeout: 150 }
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the binary
+        if: inputs.binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bulwark-linux-${{ matrix.arch }}
+          path: bin
+
+      - name: Set up Go
+        if: ${{ !inputs.binaries }}
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: deploy/agent/go.mod
+          cache: false
+
+      - name: Version
+        id: version
+        env:
+          VERSION_IN: ${{ inputs.version }}
+          WEBMAIL_IN: ${{ inputs.webmail }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          version=${VERSION_IN:-0.0.0-dryrun.$RUN_NUMBER}
+          file=$(tr -d '[:space:]' < VERSION)
+          if [ -n "$WEBMAIL_IN" ]; then webmail=$WEBMAIL_IN; elif [ -n "$VERSION_IN" ]; then webmail=$VERSION_IN; else webmail=$file; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "webmail=$webmail" >> "$GITHUB_OUTPUT"
+          echo "Images $version with webmail $webmail"
+
+      - name: KVM
+        id: kvm
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            echo "accel=kvm" >> "$GITHUB_OUTPUT"
+            echo "KVM available"
+          else
+            echo "accel=tcg" >> "$GITHUB_OUTPUT"
+            echo "::warning::No KVM on this runner: the $(uname -m) image builds emulated (TCG)"
+          fi
+
+      - name: Install QEMU and Packer
+        env:
+          PACKER_VERSION: 1.16.3
+          PACKER_SHA256_AMD64: 9d625866a239583652e6ea210234abfd6416a27459cd482e5a03a845b9726d6c
+          PACKER_SHA256_ARM64: 47f27ba2f2b313fc259e549d6bf9512b8f2a10fda9fdf4abd6aff8f267e7a032
+        run: |
+          sudo apt-get -qq update
+          if [ "$(uname -m)" = x86_64 ]; then set -- qemu-system-x86 ovmf; a=amd64; sum=$PACKER_SHA256_AMD64; else set -- qemu-system-arm qemu-efi-aarch64 ipxe-qemu; a=arm64; sum=$PACKER_SHA256_ARM64; fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-utils genisoimage zip "$@"
+          curl -fsSL -o packer.zip "https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_${a}.zip"
+          echo "$sum  packer.zip" | sha256sum -c -
+          unzip -q packer.zip packer -d "$RUNNER_TEMP/packer"
+          echo "$RUNNER_TEMP/packer" >> "$GITHUB_PATH"
+
+      - name: Build
+        env:
+          ARCH: ${{ matrix.arch }}
+          ACCEL: ${{ steps.kvm.outputs.accel }}
+          BULWARK_VERSION: ${{ steps.version.outputs.version }}
+          BULWARK_WEBMAIL: ${{ steps.version.outputs.webmail }}
+          BINARIES: ${{ inputs.binaries }}
+          WORK: ${{ runner.temp }}/image-work
+        run: |
+          start=$(date +%s)
+          if [ "$BINARIES" = true ]; then export BULWARK_BIN="$PWD/bin/bulwark-linux-$ARCH"; fi
+          deploy/image/build.sh "$ARCH" out
+          echo "::notice::$ARCH image built with $ACCEL in $(( $(date +%s) - start )) s"
+          ls -l out
+
+      # The OVA's VMDK and the VHDX boot in QEMU the way VirtualBox, VMware
+      # and Hyper-V start them (BIOS and UEFI, Secure Boot).
+      - name: Check the formats
+        if: matrix.arch == 'amd64'
+        env:
+          WORK: ${{ runner.temp }}/formats
+        run: deploy/test/image-formats.sh out
+
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/bulwark-webmail-*
+          create-storage-record: false
+
+      - name: Keep the bundle next to each image
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          for f in out/bulwark-webmail-*; do cp "$BUNDLE" "$f.sigstore.json"; done
+          ls -l out
+
+      # A run started by hand keeps the images' lines of a release's
+      # SHA256SUMS next to them; called by agent-release.yml, its publish
+      # job writes the release's SHA256SUMS for all files.
+      - name: Checksums (dry run)
+        if: ${{ !inputs.binaries }}
+        working-directory: out
+        run: |
+          files=(bulwark-webmail-*.qcow2)
+          for f in bulwark-webmail-*.ova bulwark-webmail-*.vhdx.zip; do if [ -e "$f" ]; then files+=("$f"); fi; done
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days || 3 }}
+          compression-level: 0

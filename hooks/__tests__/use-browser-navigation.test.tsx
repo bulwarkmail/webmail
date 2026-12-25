@@ -1,5 +1,6 @@
 import { render, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { customViewId } from '@/lib/jmap/types';
 import { useBrowserNavigation, type NavSnapshot } from '../use-browser-navigation';
 
 /**
@@ -97,4 +98,16 @@ describe('useBrowserNavigation - permalinks', () => {
     expect(restored).toHaveLength(1);
     expect(pushSpy).not.toHaveBeenCalled();
   });
+});
+
+it('restores a custom view with Back without persisting its name in either history entry', () => {
+  const mailboxId = customViewId('Private label');
+  const onRestore = vi.fn();
+  render(<Harness {...EMPTY} mailboxId={mailboxId} emailId="m" onRestore={onRestore} />);
+  const list = replaceSpy.mock.calls.at(-1)?.[0];
+  expect(list).toBeDefined();
+  expect(JSON.stringify(list)).not.toContain('Private label');
+  expect(JSON.stringify(window.history.state)).not.toContain('Private label');
+  act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state: list })); });
+  expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ mailboxId, emailId: null }));
 });

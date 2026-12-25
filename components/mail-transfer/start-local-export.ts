@@ -14,17 +14,12 @@ import { useAccountSubjects } from "@/lib/org/account-subjects";
 const MAIL_CAPABILITY = "urn:ietf:params:jmap:mail";
 
 /**
- * Whether the organisation has said what applies to this account, down to its
- * groups. A start offline may not have heard it, and a group or domain scope may
- * forbid what Everyone may do: not known means no.
+ * Whether the organisation lets this account export. A start offline may not have
+ * heard what applies to it, and a group or domain scope may forbid what Everyone may
+ * do: not known means no.
  */
-export function localExportDecided(account: string): boolean {
-  return scopeDecided(account);
-}
-
-/** Whether the organisation lets this account export. */
 export function localExportAllowed(account: string): boolean {
-  return localExportDecided(account) && downloadAllowedQuietly("export", account);
+  return scopeDecided(account) && downloadAllowedQuietly("export", account);
 }
 
 function clientOf(account: string) {

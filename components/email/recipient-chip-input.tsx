@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import { isValidEmail } from "@/lib/validation";
 import { recipientDisplayName } from "@/lib/recipient-announcements";
 import {
@@ -20,34 +21,8 @@ import {
   splitPastedRecipients,
   type Recipient,
 } from "@/lib/email-composer-utils";
-
-/**
- * Build a floating drag image showing the recipient's address, mirroring the
- * email-list drag preview so dragging a chip feels consistent. The element is
- * positioned off-screen; the browser snapshots it for the drag cursor.
- */
-function createChipDragPreview(label: string): HTMLElement {
-  const preview = document.createElement("div");
-  preview.className = "drag-preview";
-  preview.style.cssText = `
-    position: fixed;
-    top: -9999px;
-    left: 0;
-    padding: 4px 12px;
-    background-color: var(--color-primary, #3b82f6);
-    color: var(--color-primary-foreground, #ffffff);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    font-size: 13px;
-    font-weight: 500;
-    z-index: 9999;
-    white-space: nowrap;
-    pointer-events: none;
-  `;
-  preview.textContent = label;
-  document.body.appendChild(preview);
-  return preview;
-}
+import { setTextDragImage } from "@/lib/drag-image";
+import { moveItem } from "@/lib/move-item";
 
 const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
   id: string;
@@ -87,7 +62,7 @@ const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
               <UsersGroup className="w-3.5 h-3.5 text-primary" aria-hidden />
             </span>
           ) : (
-            <Avatar name={r.name} email={r.email} size="sm" className="shrink-0 w-6 h-6 text-[0.625rem]" />
+            <Avatar name={r.name} email={r.email} size="sm" className="shrink-0 w-6 h-6 text-3xs" />
           )}
           {/* Name above address on a phone: side by side, both were cut to
               a few letters in the narrow field ("Use… <userb@exa…"). */}
@@ -363,6 +338,7 @@ export function RecipientChipInput({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === 'Escape' && activeAutoField === field) {
       onAutoKeyDown(e, field, highlightIndex);
       return;
@@ -374,11 +350,12 @@ export function RecipientChipInput({
       }
       // Enter and Tab take the highlighted suggestion; only a complete
       // address with no matching suggestion is added as typed, so "user" +
-      // Enter no longer becomes a recipient called "user".
+      // Enter no longer becomes a recipient called "user". Taking a suggestion
+      // keeps the focus here so another recipient can be added; the next Tab
+      // moves on.
       if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && highlightIndex >= 0) {
         e.preventDefault();
         onInsertAutocomplete(autocompleteResults[highlightIndex], field);
-        if (e.key === 'Tab' && onTab) setTimeout(() => onTab(), 0);
         return;
       }
     }
@@ -451,13 +428,8 @@ export function RecipientChipInput({
         ? defaultSuggestionIndex(inputText, autocompleteResults)
         : -1;
 
-  const handleChipRemove = (index: number, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleChipRemove = (index: number) => {
     onChipsChange(chips.filter((_, i) => i !== index));
-  };
-
-  const handleContextMenu = (e: React.MouseEvent, index: number, recipient: Recipient) => {
-    openContextMenu(e, { index, recipient });
   };
 
   const handleEditEmail = () => {
@@ -551,18 +523,12 @@ export function RecipientChipInput({
       // Removing the source before `to` shifts the target left by one.
       const insertAt = to > from ? to - 1 : to;
       if (insertAt === from) return; // dropped onto its own position
-      const next = [...chips];
-      const [moved] = next.splice(from, 1);
-      next.splice(insertAt, 0, moved);
-      onChipsChange(next);
+      onChipsChange(moveItem(chips, from, insertAt));
     } else {
       onMoveChip(recipient, fromField, field, to);
     }
   };
 
-  const handleContainerDrop = (e: React.DragEvent) => {
-    performDrop(e, dropIndex ?? chips.length);
-  };
   const colorStyles: Record<'success' | 'destructive' | 'warning', string> = {
     success: "bg-success/15 text-secondary-foreground hover:bg-success/30 !border-success",
     destructive: "bg-destructive/15 text-secondary-foreground hover:bg-destructive/30 !border-destructive",
@@ -588,7 +554,7 @@ export function RecipientChipInput({
         onClick={() => inputRef.current?.focus()}
         onDragOver={handleContainerDragOver}
         onDragLeave={handleContainerDragLeave}
-        onDrop={handleContainerDrop}
+        onDrop={(e) => performDrop(e, dropIndex ?? chips.length)}
       >
         {/* The chips are a list with one Tab stop: arrows move between them,
             Delete removes one, Enter opens its menu. `contents` keeps them
@@ -622,9 +588,7 @@ export function RecipientChipInput({
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('application/x-recipient-chip', JSON.stringify({ recipient: chip, fromField: field, fromIndex: i }));
                 // Show the address while dragging, matching the email-list drag preview.
-                const dragPreview = createChipDragPreview(chip.group ? chipDisplay : chip.email);
-                e.dataTransfer.setDragImage(dragPreview, 0, 0);
-                requestAnimationFrame(() => dragPreview.remove());
+                setTextDragImage(e.dataTransfer, chip.group ? chipDisplay : chip.email, "padding: 4px 12px; font-size: 13px;");
                 setDraggingIndex(i);
               }}
               onDragEnd={() => { setDraggingIndex(null); setDropIndex(null); }}
@@ -641,7 +605,7 @@ export function RecipientChipInput({
                 // Selected: by Backspace in the field, arrows or Tab.
                 !isEditing && "focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
               )}
-              onContextMenu={isEditing ? undefined : (e) => handleContextMenu(e, i, chip)}
+              onContextMenu={isEditing ? undefined : (e) => openContextMenu(e, { index: i, recipient: chip })}
               // A click opens the chip's menu too (address, Edit, Move to,
               // Remove), as Gmail and Outlook do; it did nothing visible.
               onClick={isEditing ? undefined : (e) => {
@@ -685,6 +649,7 @@ export function RecipientChipInput({
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   onKeyDown={(e) => {
+                    if (isComposingKey(e)) return;
                     if (e.key === 'Enter') {
                       handleSaveEdit(editValue);
                     } else if (e.key === 'Escape') {
@@ -726,7 +691,7 @@ export function RecipientChipInput({
                   if (isEditing) {
                     handleSaveEdit(editValue);
                   } else {
-                    handleChipRemove(i, e);
+                    handleChipRemove(i);
                   }
                 }}
                 tabIndex={-1}
@@ -850,7 +815,7 @@ export function RecipientChipInput({
             <ContextMenuSeparator />
             <ContextMenuItem icon={X} label={t('recipient_remove')} onClick={() => {
               if (contextMenu.data) {
-                handleChipRemove(contextMenu.data.index, { stopPropagation: () => {} } as React.MouseEvent);
+                handleChipRemove(contextMenu.data.index);
               }
               closeContextMenu();
               setRovingChip(null);

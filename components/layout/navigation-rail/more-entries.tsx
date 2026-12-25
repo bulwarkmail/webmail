@@ -22,6 +22,7 @@ export interface moreMenuEntriesInput {
   onInlineApp: ((appId: string, url: string, name: string) => void) | undefined;
   onManageApps: (() => void) | undefined;
   onNavigate: ((itemId: RailItemId) => boolean | void) | undefined;
+  onOpenPage: ((page: RegisteredPage) => void) | undefined;
   onRail: (key: string) => boolean;
   pageBadgeShown: (page: RegisteredPage) => boolean;
   pathname: string;
@@ -39,7 +40,7 @@ export interface moreMenuEntriesInput {
  * their counts, and whether More is marked or holds the open page (#1932).
  */
 export function moreMenuEntries({
-  activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate,
+  activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate, onOpenPage,
   onRail, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle, visibleItems,
   visibleSidebarApps,
 }: moreMenuEntriesInput) {
@@ -92,6 +93,10 @@ export function moreMenuEntries({
       counted: pageBadgeShown(page),
       current: !activeAppId && isPluginPageActive(pathname, page),
       open: () => leaveWhenAllowed(() => {
+        if (onOpenPage) {
+          onOpenPage(page);
+          return;
+        }
         if (activeAppId) onCloseInlineApp?.();
         router.push(pluginPageHref(page));
       }),

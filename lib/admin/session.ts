@@ -5,12 +5,16 @@ import { randomBytes } from 'node:crypto';
 import { openEnvelope, sealEnvelope, sessionKey } from '@/lib/auth/envelope';
 import { isSameOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
-import { isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError } from '@/lib/shared-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
 import type { AdminSessionPayload, AdminSignInRoute, AuditActor } from './types';
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
 import { configManager } from './config-manager';
 import { isAdminPasswordLoginOn } from './sign-in-options';
+import { adminSessionName, mailLoginStillAdmin } from './mail-account-admin';
+import { withoutCaching } from '@/lib/api/no-store';
+import { auditLog } from './audit';
+import { claimEndedAuditLine } from './rate-limit';
 import { recordSession } from './session-inventory';
 import { activeDelegation, type Delegation, type DelegatedPermission } from './delegation';
 
@@ -49,9 +53,18 @@ export interface AdminSessionOpener {
   /** The account, as its mail server named it. */
   name?: string;
   via?: AdminSignInRoute;
+  /** The admin group that let it in, if one did. */
+  group?: string;
+  /** Its mail server, normalized. */
+  server?: string;
+  /** The login name in its cookie slot. */
+  login?: string;
 }
 
-const ADMIN_NAME_MAX_LENGTH = 256;
+/** The opener of an open session, for a new token that carries it on. */
+export function adminSessionOpener({ caseIdentity, slot, name, via, group, server, login }: AdminSessionPayload): AdminSessionOpener {
+  return { slot, name, via, group, server, login, ...(caseIdentity && { caseIdentity }) };
+}
 
 /**
  * Create an encrypted admin session token, in session generation
@@ -60,7 +73,7 @@ const ADMIN_NAME_MAX_LENGTH = 256;
  */
 export function createAdminSession(generation = 0, opener: AdminSessionOpener = {}): string {
   const now = Math.floor(Date.now() / 1000);
-  const name = opener.name?.trim().slice(0, ADMIN_NAME_MAX_LENGTH);
+  const name = adminSessionName(opener.name);
   const payload: AdminSessionPayload = {
     role: 'admin',
     iat: now,
@@ -72,6 +85,9 @@ export function createAdminSession(generation = 0, opener: AdminSessionOpener = 
     ...(opener.slot === undefined ? {} : { slot: opener.slot }),
     ...(name ? { name } : {}),
     ...(opener.via ? { via: opener.via } : {}),
+    ...(opener.group ? { group: opener.group } : {}),
+    ...(opener.server ? { server: opener.server } : {}),
+    ...(opener.login !== undefined ? { login: opener.login } : {}),
   };
   return sealToken(payload, opener.delegation ? DELEGATED_AAD : ADMIN_SESSION_AAD);
 }
@@ -100,14 +116,8 @@ export async function currentAdminActor(): Promise<AuditActor | undefined> {
   }
 }
 
-/**
- * Verify and decode an admin session token. Returns null if invalid or expired.
- */
-export function verifyAdminSession(token: string): AdminSessionPayload | null {
-  return decodeSession(token, false);
-}
-
-function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
+/** Verify and decode an admin session token. Returns null if invalid or expired. */
+export function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
   try {
     let payload: AdminSessionPayload;
     try {
@@ -134,14 +144,23 @@ function decodeSession(token: string, includeDelegates: boolean): AdminSessionPa
 }
 
 /**
- * verifyAdminSession, and not signed out since it was issued: by a logout
+ * decodeSession, and not signed out since it was issued: by a logout
  * of this token, or by a new admin password (which moves the generation on).
  * With a shared store both are checked against the store on every call, so
  * a sign-out on one replica counts on all of them at once; an unreachable
  * store throws StoreUnavailableError. A session the admin password opened
- * also ends when that password is turned off (`adminPasswordLogin`).
+ * also ends when that password is turned off (`adminPasswordLogin`), and one
+ * a mail account opened when that account would not be let in any more
+ * (lib/admin/mail-account-admin.ts). `request` names the client's address to
+ * the mail server when it has to be asked.
  */
-export async function verifyCurrentAdminSession(token: string, includeDelegates = false): Promise<AdminSessionPayload | null> {
+export async function verifyCurrentAdminSession(token: string, includeDelegates = false, request?: Request): Promise<AdminSessionPayload | null> {
+  const payload = await verifySignedInAdminSession(token, includeDelegates);
+  return payload && (await mailLoginStillAdmin(payload, request)) ? payload : null;
+}
+
+/** verifyCurrentAdminSession without asking whether the mail account behind it is still an admin. */
+async function verifySignedInAdminSession(token: string, includeDelegates: boolean): Promise<AdminSessionPayload | null> {
   const payload = decodeSession(token, includeDelegates);
   if (!payload) return null;
   if (payload.delegation && !(await activeDelegation(payload.delegation))) return null;
@@ -165,12 +184,33 @@ export async function verifyCurrentAdminSession(token: string, includeDelegates 
 export { isSameOriginRequest };
 
 /**
+ * End a session whose mail account is no admin any more: signed out like by
+ * a logout, so the session list leaves it out too, with one audit line.
+ */
+async function endForLostAccess(payload: AdminSessionPayload, request: Request): Promise<void> {
+  try {
+    await revokeAdminSession(payload.sid, payload.exp);
+    if (await claimEndedAuditLine(payload.sid)) {
+      await auditLog('admin.logout', { reason: 'no_longer_admin' }, getClientIP(request), adminActor(payload) ?? null);
+    }
+  } catch (error) {
+    logger.warn('Could not record the end of an admin session', { error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+}
+
+/**
  * Validate the admin session from cookies. Returns the payload or a 401 response.
  *
  * Also rejects cross-origin state-changing requests with 403 to prevent CSRF
  * against cookie-authenticated admin actions.
  */
 export async function requireAdminAuth(request: Request, permission?: DelegatedPermission | 'identity'): Promise<{ payload: AdminSessionPayload } | { error: NextResponse }> {
+  const result = await checkAdminAuth(request, permission);
+  if ('error' in result) withoutCaching(result.error);
+  return result;
+}
+
+async function checkAdminAuth(request: Request, permission?: DelegatedPermission | 'identity'): Promise<{ payload: AdminSessionPayload } | { error: NextResponse }> {
   if (!isSameOriginRequest(request)) {
     return { error: NextResponse.json({ error: 'Cross-origin request rejected' }, { status: 403 }) };
   }
@@ -184,7 +224,12 @@ export async function requireAdminAuth(request: Request, permission?: DelegatedP
 
   let payload: AdminSessionPayload | null;
   try {
-    payload = await verifyCurrentAdminSession(token, true);
+    payload = await verifySignedInAdminSession(token, true);
+    if (payload && !(await mailLoginStillAdmin(payload, request))) {
+      cookieStore.delete(ADMIN_SESSION_COOKIE);
+      await endForLostAccess(payload, request);
+      return { error: NextResponse.json({ error: 'The mail account you opened the dashboard with is not signed in here as an admin any more. Sign in again.' }, { status: 401 }) };
+    }
     if (payload?.delegation && permission !== 'identity' && (!permission || !payload.delegation.permissions.includes(permission))) {
       return { error: NextResponse.json({ error: 'Permission denied' }, { status: 403 }) };
     }
@@ -193,7 +238,7 @@ export async function requireAdminAuth(request: Request, permission?: DelegatedP
     }
   } catch (error) {
     // Sign-outs can't be checked: no admin request goes through.
-    if (isStoreUnavailable(error)) {
+    if (isStoreUnavailableError(error)) {
       return {
         error: NextResponse.json(
           { error: 'The admin dashboard is temporarily unavailable' },
@@ -302,9 +347,12 @@ export async function setAdminDeviceCookie(request?: Request): Promise<void> {
  * cookie stops working too. Resolves to true when a session that was still
  * signed in was signed out; false when there was none, or only one that had
  * expired or was signed out before (nothing for the audit log).
+ *
+ * A shared store that can't take the sign-out throws and leaves the cookie:
+ * trying again needs it to sign the session out.
  */
 export async function clearAdminSessionCookie(): Promise<boolean> {
-  return endAdminSession(() => true);
+  return endAdminSession(() => true, { keepUntilStored: true });
 }
 
 /**
@@ -312,24 +360,31 @@ export async function clearAdminSessionCookie(): Promise<boolean> {
  * when the webmail signs that login out: the dashboard came with the login,
  * so it ends with it (#1718). A session opened with the admin password, or
  * by a login in another slot, is left alone. Resolves like
- * clearAdminSessionCookie.
+ * clearAdminSessionCookie, but the cookie goes in any case: the login it came
+ * with is gone from this browser, and nobody tries again.
  */
 export async function endAdminSessionOfSlots(slots: readonly number[]): Promise<boolean> {
-  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot));
+  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot), { keepUntilStored: false });
 }
 
-async function endAdminSession(applies: (payload: AdminSessionPayload) => boolean): Promise<boolean> {
+async function endAdminSession(
+  applies: (payload: AdminSessionPayload) => boolean,
+  { keepUntilStored }: { keepUntilStored: boolean },
+): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value ?? '';
   const payload = decodeSession(token, true);
   if (payload && !applies(payload)) return false;
-  cookieStore.delete(ADMIN_SESSION_COOKIE);
+  if (!payload || !keepUntilStored) cookieStore.delete(ADMIN_SESSION_COOKIE);
   if (!payload) return false;
   try {
-    if (!(await verifyCurrentAdminSession(token, true))) return false;
+    if (!(await verifySignedInAdminSession(token, true))) {
+      cookieStore.delete(ADMIN_SESSION_COOKIE);
+      return false;
+    }
   } catch (error) {
     // Can't tell whether it was signed out before: sign it out (again) below.
-    if (!isStoreUnavailable(error)) throw error;
+    if (!isStoreUnavailableError(error)) throw error;
   }
   try {
     await revokeAdminSession(payload.sid, payload.exp);
@@ -340,9 +395,29 @@ async function endAdminSession(applies: (payload: AdminSessionPayload) => boolea
     // Local mode keeps it in memory regardless; only a restart forgets it.
     // With a shared store nothing kept it: once the store is back a copy of
     // the cookie would work again until it expires, so the caller is told.
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
+  cookieStore.delete(ADMIN_SESSION_COOKIE);
   return true;
+}
+
+let badProxyDepthLogged = false;
+
+/**
+ * The whole number TRUSTED_PROXY_DEPTH starts with, or 1 when that is not
+ * above 0. What follows it doesn't count: `docker --env-file` passes a comment
+ * after the value on as part of it.
+ */
+function trustedProxyDepth(): number {
+  const raw = process.env.TRUSTED_PROXY_DEPTH?.trim();
+  if (!raw) return 1;
+  const depth = parseInt(raw, 10);
+  if (depth > 0) return depth;
+  if (!badProxyDepthLogged) {
+    badProxyDepthLogged = true;
+    logger.warn('TRUSTED_PROXY_DEPTH is not a whole number above 0, so 1 is used. Set it to the number of reverse proxies in front of Bulwark.', { value: raw });
+  }
+  return 1;
 }
 
 /**
@@ -361,7 +436,7 @@ export function getClientIP(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded.split(',').map(s => s.trim()).filter(Boolean);
-    const depth = Math.max(1, parseInt(process.env.TRUSTED_PROXY_DEPTH || '1', 10));
+    const depth = trustedProxyDepth();
     // Take the entry at position (length - depth), clamped to 0
     const index = Math.max(0, parts.length - depth);
     return parts[index] || '0.0.0.0';

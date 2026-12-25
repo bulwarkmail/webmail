@@ -6,9 +6,9 @@ import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
 import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildSettingsPath } from "@/lib/deep-links";
-import { LITE_OAUTH_AVAILABLE, getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
+import { getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
 import { clearClientOAuthFlow, parkSignInTarget, readClientOAuthFlow, readClientOAuthState, readMobileHandoff, takePairReauthResume, takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
-import { IS_LITE } from "@/lib/lite";
+import { IS_LITE, IS_LITE_STALWART } from "@/lib/lite";
 import { AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
@@ -157,7 +157,7 @@ function OAuthCallbackInner() {
       const prefix = getPathPrefix(params.locale as string);
       // Lite on Stalwart registers one locale-free URI (lib/auth/lite-oauth.ts);
       // the entry document brought us here from it.
-      const redirectUri = LITE_OAUTH_AVAILABLE
+      const redirectUri = IS_LITE_STALWART
         ? getLiteOAuthRedirectUri()
         : `${window.location.origin}${prefix}/${params.locale}/auth/callback`;
 
