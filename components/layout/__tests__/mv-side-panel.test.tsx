@@ -73,6 +73,23 @@ describe('MvSidePanel', () => {
     useAuthStore.setState({ client: null });
   });
 
+  it("draws the calendar's now line at the time in the zone set in Settings", () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 10, 14, 23, 0) });
+    try {
+      useSettingsStore.setState({ timeZone: 'Asia/Tokyo' });
+      const { container } = render(<MvSidePanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'calendar' }));
+      // 08:00 on the 15th in Tokyo: a third of the way down that day.
+      const line = container.querySelector<HTMLElement>('[data-mv-day-grid] .bg-red-500');
+      const grid = container.querySelector<HTMLElement>('[data-mv-day-grid] > div');
+      expect(parseFloat(line!.style.top) / parseFloat(grid!.style.height)).toBeCloseTo(8 / 24);
+      expect(container.querySelector('[data-side-panel-subtitle]')).toHaveTextContent('15');
+    } finally {
+      vi.useRealTimers();
+      useSettingsStore.setState({ timeZone: 'auto' });
+    }
+  });
+
   it('says that the events of the day could not be loaded, and loads them again', async () => {
     const queryAllCalendarEvents = vi.fn().mockRejectedValue(new Error('offline'));
     useAuthStore.setState({ client: { supportsContacts: () => false, queryAllCalendarEvents } as never });
