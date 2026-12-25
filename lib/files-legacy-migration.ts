@@ -63,6 +63,24 @@ function pathKey(segs: string[]): string {
   return JSON.stringify(segs);
 }
 
+/** The full path of each node: its parents' names and its own, each split where an old build encoded a path. */
+function fullPaths(nodes: FileNode[]): (node: FileNode) => string[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const known = new Map<string, string[]>();
+  const pathOf = (node: FileNode): string[] => {
+    const seen = known.get(node.id);
+    if (seen) return seen;
+    const own = splitSegments(node.name);
+    // Until its parents are read: a loop of parents ends here.
+    known.set(node.id, own);
+    const parent = node.parentId == null ? undefined : byId.get(node.parentId);
+    const path = parent ? [...pathOf(parent), ...own] : own;
+    known.set(node.id, path);
+    return path;
+  };
+  return pathOf;
+}
+
 type NodeMove = { name: string; parentId: string | null };
 
 /**
@@ -77,16 +95,23 @@ class FolderPlan {
   skipped = 0;
   createdDirs = 0;
   creationBroken = false;
-  // Real folders that already exist, indexed by the canonical path they
-  // represent, so we reuse them instead of creating duplicates.
+  // Real folders that already exist, indexed by their full path, so we reuse
+  // them instead of creating duplicates.
   private readonly existingDirByPath = new Map<string, FileNode>();
   private readonly dirIdByPath = new Map<string, string | null>([['', null]]);
 
-  constructor(private readonly client: IJMAPClient, allNodes: FileNode[]) {
+  constructor(
+    private readonly client: IJMAPClient,
+    allNodes: FileNode[],
+    private readonly pathOf: (node: FileNode) => string[],
+  ) {
     for (const n of allNodes) {
       if (!isFolder(n)) continue;
-      const segs = splitSegments(n.name);
-      if (segs.length > 0) this.existingDirByPath.set(pathKey(segs), n);
+      const segs = pathOf(n);
+      if (segs.length === 0) continue;
+      const key = pathKey(segs);
+      // A folder already in place wins over one that only has the path in its name.
+      if (!this.existingDirByPath.has(key) || lastLegacySepIndex(n.name) < 0) this.existingDirByPath.set(key, n);
     }
   }
 
@@ -132,8 +157,8 @@ class FolderPlan {
   }
 
   async placeFile(node: FileNode): Promise<void> {
-    const segs = splitSegments(node.name);
-    if (segs.length === 0) { this.skipped++; return; }
+    if (splitSegments(node.name).length === 0) { this.skipped++; return; }
+    const segs = this.pathOf(node);
     try {
       const parentId = await this.ensureDir(segs.slice(0, -1));
       this.updates[node.id] = { name: segs[segs.length - 1], parentId };
@@ -219,18 +244,19 @@ export async function migrateLegacyFlatNodes(
   const markers = allNodes.filter(isLegacyDirMarker);
   if (legacy.length === 0 && markers.length === 0) return false;
 
-  const plan = new FolderPlan(client, allNodes);
+  const pathOf = fullPaths(allNodes);
+  const plan = new FolderPlan(client, allNodes, pathOf);
   const renamedMarkers = await setAsideMarkers(client, markers);
 
   // Recreate folders that existed only as markers, reparent any real folders
   // that still carry an encoded name, then reparent the content files.
   for (const m of markers) {
-    const segs = splitSegments(m.name);
+    const segs = pathOf(m);
     if (segs.length > 0) await plan.placeDir(segs, m.name);
   }
   for (const node of legacy) {
     if (!isFolder(node) || isLegacyDirMarker(node)) continue;
-    const segs = splitSegments(node.name);
+    const segs = pathOf(node);
     if (segs.length > 0) await plan.placeDir(segs, node.name);
   }
   for (const node of legacy) {

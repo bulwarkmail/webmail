@@ -395,6 +395,22 @@ describe('file-store hierarchy (issue #379)', () => {
     expect(byId.a).toMatchObject({ name: `Documents${SEP}readme.txt`, parentId: null });
   });
 
+  it('leaves a nested folder of the same name where it is and makes the top-level one', async () => {
+    const client = makeMockClient([
+      dir('archive', 'Archive', null),
+      dir('nested', 'Docs', 'archive'),
+      file('a', 'Docs/a.txt', null),
+    ]);
+    useFileStore.getState().initClient(client);
+    expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(true);
+
+    const nodes = client._nodes();
+    expect(nodes.find(n => n.id === 'nested')).toMatchObject({ name: 'Docs', parentId: 'archive' });
+    const docs = nodes.find(n => n.name === 'Docs' && n.parentId === null);
+    expect(docs?.blobId).toBeNull();
+    expect(nodes.find(n => n.id === 'a')).toMatchObject({ name: 'a.txt', parentId: docs!.id });
+  });
+
   it('migration is a no-op when no legacy nodes exist', async () => {
     const client = makeMockClient([dir('a', 'A', null), file('f', 'f.txt', 'a')]);
     useFileStore.getState().initClient(client);
