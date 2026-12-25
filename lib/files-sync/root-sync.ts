@@ -904,7 +904,9 @@ class Round {
         const changed = this.local.move(entry.path, target, moved);
         for (const [id, seen] of [...this.matched]) {
           const next = changed.get(seen.path);
-          if (next) this.matched.set(id, next);
+          if (!next) continue;
+          this.matched.set(id, next);
+          this.claim(next);
         }
         this.claim(moved);
         this.remember({ ...this.adoptPlace(item, node), path: moved.path });

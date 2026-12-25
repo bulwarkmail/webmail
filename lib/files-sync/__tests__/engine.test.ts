@@ -252,6 +252,10 @@ describe('renames and moves', () => {
     s.server.rename(s.server.find('Sync/Renamed')!.id, 'Back');
     await s.sync();
     expect(s.disk.listing('r1')).toEqual(['Back/', 'Back/B/', 'Back/B/two.txt', 'Back/one.txt']);
+    // What is in it isn't new: nothing goes up again.
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+    expect(s.server.uploads).toHaveLength(2);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
     expect(s.disk.trashed).toEqual([]);
   });
 
@@ -777,6 +781,23 @@ describe('reading and uploading', () => {
     expect(s.server.find('Sync/F/a.txt')!.id).toBe(id);
     expect(s.disk.listing('r1')).toEqual(['F/', 'F/a.txt']);
     expect(s.server.uploads).toEqual([]);
+  });
+
+  it('sends a new file under a free name when Files gave its name to another one', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('b.txt', sync.id, 'b'); server.folder('G', sync.id); } });
+    s.disk.write('r1', 'a.txt', 'mine');
+    s.disk.mkdirUser('r1', 'N');
+    s.disk.write('r1', 'N/in.txt', 'in');
+    s.server.rename(s.server.find('Sync/b.txt')!.id, 'a.txt');
+    s.server.rename(s.server.find('Sync/G')!.id, 'N');
+    await s.sync();
+    await s.sync();
+    await s.sync();
+    expect(remoteUnder(s.server)).toEqual(['N (2)/', 'N (2)/in.txt', 'N/', 'a (2).txt', 'a.txt']);
+    expect(['a.txt', 'a (2).txt'].map((path) => s.server.content(s.server.find(`Sync/${path}`)!.id))).toEqual(['b', 'mine']);
+    expect(s.disk.read('r1', 'a.txt')).toBe('mine');
+    expect(s.server.uploads).toHaveLength(2);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
   });
 
   it('says once per file that the drive held one back, until the engine stops', async () => {
