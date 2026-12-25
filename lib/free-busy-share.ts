@@ -95,7 +95,7 @@ export function freeBusyShareGroups(client: Pick<IJMAPClient, 'getSharedAccounts
     .sort();
 }
 
-// Once per page load and account: the admin's share is applied at sign-in,
+// Once per page load, login and account: the admin's share is applied at sign-in,
 // and a user who removes it later gets it back at the next one.
 const applied = new Set<string>();
 
@@ -103,9 +103,9 @@ const applied = new Set<string>();
  * Apply the admin's free/busy group to the signed-in account. Never throws;
  * a failure is tried again on the next sign-in or page load.
  */
-export async function applyAdminFreeBusyShare(client: ShareClient & Pick<IJMAPClient, 'getAccountId'>, group: string): Promise<FreeBusyShareResult | null> {
+export async function applyAdminFreeBusyShare(client: ShareClient & Pick<IJMAPClient, 'getAccountId' | 'getServerUrl' | 'getUsername'>, group: string): Promise<FreeBusyShareResult | null> {
   if (!group) return null;
-  const key = `${client.getAccountId()}|${group.toLowerCase()}`;
+  const key = JSON.stringify([client.getServerUrl(), client.getUsername(), client.getAccountId(), group.toLowerCase()]);
   if (applied.has(key)) return null;
   applied.add(key);
   try {
