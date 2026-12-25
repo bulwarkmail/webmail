@@ -49,9 +49,14 @@ describe('Alt + digit switches the account', () => {
     expect(switchAccount).toHaveBeenLastCalledWith('c');
   });
 
-  it('does nothing for the open account or a place with no account', () => {
+  it('passes on the open account, which stops a switch away from it, and leaves the key', () => {
     render(<AccountShortcutsHost />);
-    pressAlt(1);
+    expect(pressAlt(1)).toBe(true);
+    expect(switchAccount).toHaveBeenCalledWith('a');
+  });
+
+  it('does nothing for a place with no account', () => {
+    render(<AccountShortcutsHost />);
     pressAlt(4);
     pressAlt(9);
     expect(switchAccount).not.toHaveBeenCalled();

@@ -151,7 +151,7 @@ async function openViewer(route: Route = 'secondary-stamped', parts = attachment
       notifications: useToastStore.getState().toasts.length });
   });
   render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-    <EmailViewer email={email} blobSource={resolveEmailBlobContext(email, a)}
+    <EmailViewer email={email} blobSource={resolveEmailBlobContext(useEmailStore.getState, email, a)}
       mailboxes={[primaryMailbox, sharedMailbox]} selectedMailbox={selectedMailbox} />
     <DownloadToasts />
   </NextIntlClientProvider>);

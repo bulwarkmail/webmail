@@ -77,7 +77,7 @@ export function PluginPanelOpenEntries({ slot, props, variant, onRan, onOpen, co
           onClick={(e) => open(pluginId, e.currentTarget)}
           className={cn('w-full px-4 py-3 min-h-[44px] text-sm text-start hover:bg-muted text-foreground flex items-center gap-3')}
         >
-          <PanelRight className="w-5 h-5 rtl:-scale-x-100" />
+          <PanelRight className="w-5 h-5" />
           {nameOf(pluginId)}
         </button>
       ))}

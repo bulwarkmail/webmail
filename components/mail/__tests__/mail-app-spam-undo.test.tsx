@@ -122,7 +122,7 @@ describe('Undo after Report spam', () => {
     expect(reported.action?.label).toBe('undo');
     reported.action!.onClick();
     await waitFor(() => expect(client.restoreEmails).toHaveBeenCalled());
-    expect(client.restoreEmails).toHaveBeenCalledWith([{ id: 'm1', mailboxIds: { inbox: true }, seen: false }], undefined);
+    expect(client.restoreEmails).toHaveBeenCalledWith([{ id: 'm1', mailboxIds: { inbox: true }, seen: false, spam: { $junk: false, $notjunk: false } }], undefined);
     expect(client.undoSpam).not.toHaveBeenCalled();
     await waitFor(() => expect(toastTitled('undo_done')).toBeTruthy());
     expect(toastTitled('notifications.email_moved')).toBeUndefined();
@@ -136,6 +136,6 @@ describe('Undo after Report spam', () => {
     const restored = toastTitled('email_viewer.spam.toast_not_spam_success')!;
     expect(restored.action?.label).toBe('undo');
     restored.action!.onClick();
-    await waitFor(() => expect(client.restoreEmails).toHaveBeenCalledWith([{ id: 'm1', mailboxIds: { junk: true }, seen: false }], undefined));
+    await waitFor(() => expect(client.restoreEmails).toHaveBeenCalledWith([{ id: 'm1', mailboxIds: { junk: true }, seen: false, spam: { $junk: false, $notjunk: false } }], undefined));
   });
 });

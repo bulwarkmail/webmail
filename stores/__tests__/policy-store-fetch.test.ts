@@ -291,6 +291,13 @@ describe('scopes', () => {
   });
 
   describe('adminPolicyReleasePatch', () => {
+    it('takes back what the old animationsEnabled key set', () => {
+      const previous = { defaults: { animationsEnabled: false } } as never;
+      expect(adminPolicyReleasePatch({ reduceMotion: 'on', explicitSettings: [] }, previous, {})).toEqual({ reduceMotion: 'system' });
+      // The same under its new name is no release.
+      expect(adminPolicyReleasePatch({ reduceMotion: 'on', explicitSettings: [] }, previous, { defaults: { reduceMotion: 'on' } } as never)).toEqual({});
+    });
+
     it('leaves values the user chose, and values the next policy still imposes', () => {
       const previous = { defaults: { showPreview: false, density: 'compact' }, restrictions: {} };
       const state = { showPreview: false, density: 'compact', explicitSettings: ['density'] };

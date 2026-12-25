@@ -171,9 +171,6 @@
       "show_shared_mail_accounts": {
         "description": "Die Ordner von Postfächern, die andere mit Ihnen teilen, in der Ordnerliste unter „Geteilt“ zeigen. Schalten Sie das aus, um alle auszublenden, oder blenden Sie unten einzelne Konten aus. Kalender und Kontakte bleiben."
       },
-      "pro_interface": {
-        "description": "Eine Ansicht für große Bildschirme mit vielen Tabs und mehreren Konten gleichzeitig. Sie können jederzeit zur normalen Ansicht zurück."
-      },
       "account_marker": {
         "description": "In den zusammengefassten Ordnern jede E-Mail mit der Farbe ihres Kontos markieren."
       }
@@ -278,7 +275,7 @@
         "description": "Fragen, bevor mehrere ausgewählte E-Mails in den Papierkorb kommen. Beim endgültigen Löschen wird immer gefragt."
       },
       "list_columns": {
-        "description": "Die Liste als Tabelle mit den Spalten Von, Betreff, Datum und Größe zeigen."
+        "description": "Die Liste als Tabelle zeigen. Sie können die Spalten sortieren und breiter oder schmaler machen."
       },
       "show_verification_codes": {
         "description": "Wenn eine E-Mail einen Anmelde- oder Bestätigungscode enthält, gibt es einen Knopf zum Kopieren. In der Liste bleibt der Knopf einen Tag lang."

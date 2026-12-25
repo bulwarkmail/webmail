@@ -141,7 +141,8 @@ export abstract class PushConnection extends SessionConnection {
       if (!state) continue;
       const accountId = typeof r.accountId === 'string' && r.accountId ? r.accountId : this.accountId;
       if (accountId) this.pollingStates[`${accountId}:${stateKey}`] = state;
-      if (this.accountId && (stateKey === 'Calendar' || stateKey === 'CalendarEvent' || stateKey === 'SieveScript')) {
+      // The poll keeps the scripts' state under the mail account, wherever they are (resolvePolledState).
+      if (this.accountId && stateKey === 'SieveScript' && accountId === this.getSieveAccountId()) {
         this.pollingStates[`${this.accountId}:${stateKey}`] = state;
       }
     }

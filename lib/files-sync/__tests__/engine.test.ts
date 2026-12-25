@@ -335,6 +335,22 @@ describe('names the disk cannot hold', () => {
 });
 
 describe('reading and uploading', () => {
+  it('shows a file as syncing while it is uploaded', async () => {
+    const { server, disk, engine, sync } = await setup({ seed: (s) => { s.file('a.txt', s.find('Sync')!.id, 'one'); } });
+    const id = server.find('Sync/a.txt')!.id;
+    expect(engine.items('a1')[id]).toBe('synced');
+    const upload = server.upload.bind(server);
+    const during: (string | undefined)[] = [];
+    server.upload = async (...args) => {
+      during.push(engine.items('a1')[id]);
+      return upload(...args);
+    };
+    disk.write('r1', 'a.txt', 'one, changed');
+    await sync();
+    expect(during).toEqual(['syncing']);
+    expect(engine.items('a1')[id]).toBe('synced');
+  });
+
   it('carries on when a file is renamed while it uploads', async () => {
     const s = await setup();
     s.disk.write('r1', 'big.txt', 'content');

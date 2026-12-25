@@ -13,7 +13,7 @@ import { setAdminRouter, useAdminLocation } from '@/hooks/use-admin-navigation';
 import { UnsavedChangesGuard } from './_unsaved-changes-guard';
 import { ToastContainer } from '@/components/ui/toast';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
-import { signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
+import { endAdminSession, signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { useToastStore } from '@/stores/toast-store';
 import dynamic from 'next/dynamic';
 
@@ -173,7 +173,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   function handleLogout() {
     requestLeave(async () => {
-      await apiFetch('/api/admin/auth', { method: 'DELETE' });
+      await endAdminSession();
       router.replace('/admin/login');
     });
   }

@@ -1,3 +1,8 @@
+import { canWopiOpen, knownWopiStatus } from '@/hooks/use-wopi-status';
+import { documentsOpenIn, openDocument, openPreview } from '@/lib/documents/open-document';
+import type { OpenableDocument } from '@/lib/documents/types';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { deliverDeepLink, setPendingDeepLink } from '@/lib/deep-link-handoff';
 import {
   appPath,
@@ -6,11 +11,11 @@ import {
   buildFilesPath,
   buildMailPath,
   sharedFilesSearch,
+  withFilesLogin,
 } from '@/lib/deep-links';
-import type { GlobalSearchHit } from '@/lib/global-search/types';
+import type { FileHit, GlobalSearchHit } from '@/lib/global-search/types';
 import { severalLogins } from '@/lib/sole-login';
 import { useAuthStore } from '@/stores/auth-store';
-import { useFileStore } from '@/stores/file-store';
 import { useProTabStore, type ProPaneId } from '@/stores/pro-tab-store';
 
 export interface OpenHitOptions {
@@ -20,6 +25,8 @@ export interface OpenHitOptions {
   pane?: ProPaneId;
   /** Standard layout: navigate to an app path (the palette passes `router.push`). */
   navigate?: (path: string) => void;
+  /** What to say when the browser blocked a document's window. */
+  blockedText?: string;
 }
 
 function fileLinkFor(hit: Extract<GlobalSearchHit, { kind: 'files' }>): { segments: string[]; search: string } {
@@ -41,10 +48,27 @@ function fileLinkFor(hit: Extract<GlobalSearchHit, { kind: 'files' }>): { segmen
  * Opens a search hit on its surface, in the right account. Every hit carries
  * login + owner + raw id (#847), so nothing here re-resolves by bare id.
  */
+/** A document, a PDF or an image in a tab or window of its own. False when it opens over the page. */
+function opensFileElsewhere(hit: FileHit, { proShell, pane, blockedText = '' }: OpenHitOptions): boolean {
+  const doc: OpenableDocument = {
+    kind: 'file', id: splitScopedId(hit.node.id)?.id ?? hit.node.id, login: hit.localAccountId, owner: hit.jmapAccountId,
+    name: hit.node.name, type: hit.node.type, size: hit.node.size,
+  };
+  const options = { blockedText, ...(pane ? { tab: { pane } } : {}) };
+  if (!canWopiOpen(knownWopiStatus(), doc.name)) return openPreview(doc, options);
+  if (!proShell && documentsOpenIn() === 'here') return false;
+  openDocument(doc, options);
+  return true;
+}
+
 export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Promise<void> {
   const { proShell, pane, navigate } = options;
   const auth = useAuthStore.getState();
   const isActiveLogin = hit.localAccountId === auth.activeAccountId;
+
+  // A document opens where documents open, in the click. One that opens over the page
+  // opens in Files, which has the folder behind it.
+  if (hit.kind === 'files' && !hit.isFolder && opensFileElsewhere(hit, options)) return;
 
   if (proShell) {
     const tabs = useProTabStore.getState();
@@ -59,7 +83,7 @@ export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Pr
           emailId: hit.id,
           mailboxId: null,
           title: hit.title,
-        }, { pane, reuseReader: true });
+        }, { pane });
         return;
       case 'contacts':
         tabs.openTab('contacts');
@@ -75,19 +99,12 @@ export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Pr
         );
         return;
       case 'files': {
-        // The Files surface browses one login at a time - switch its client
-        // to the owning login before handing over the path.
-        const fileStore = useFileStore.getState();
-        if (fileStore.currentAccountId !== hit.localAccountId) {
-          const client = auth.getClientForAccount(hit.localAccountId);
-          if (client) {
-            fileStore.initClient(client, hit.localAccountId);
-            useFileStore.setState({ supportsFiles: null });
-          }
-        }
+        // The Files tab shows one login at a time: the link names the hit's,
+        // and Files goes to that drive before it follows the path. A tab that
+        // only opens now would drop a login picked for it here.
         tabs.openTab('files');
         const link = fileLinkFor(hit);
-        setPendingDeepLink('files', link.segments, link.search);
+        setPendingDeepLink('files', link.segments, withFilesLogin(link.search, hit.localAccountId));
         return;
       }
     }
@@ -107,8 +124,9 @@ export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Pr
       return;
     }
     case 'contacts':
-      // Outside the Pro shell the store holds the active login's contacts raw.
-      navigate?.(appPath(buildContactsPath({ contactId: hit.id })));
+      // Outside the Pro shell the store holds the active login's contacts
+      // without the login: a shared one still has its owner in front.
+      navigate?.(appPath(buildContactsPath({ contactId: stripLocalAccountPrefix(hit.storeId, hit.localAccountId) })));
       return;
     case 'calendar':
       navigate?.(appPath(buildCalendarPath({ view: 'month', date: null, eventId: hit.id, accountId: hit.jmapAccountId })));

@@ -268,7 +268,7 @@ const APP_SETTINGS_TABS = new Set(['calendar', 'contacts', 'files']);
 /** A search result for a row the page shows only with Advanced on: opening it shows the row anyway. */
 function SearchResultAdvancedBadge({ label }: { label: string }) {
   return (
-    <span data-testid="settings-result-advanced" className="shrink-0 text-[0.625rem] px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-medium">
+    <span data-testid="settings-result-advanced" className="shrink-0 text-3xs px-1.5 py-0.5 rounded bg-accent text-accent-foreground font-medium">
       {label}
     </span>
   );
@@ -1237,6 +1237,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       <>
       <div
         data-pane="sidebar"
+        data-side-pane=""
         className={cn(
           "border-e border-border bg-secondary flex flex-col",
           // A compact desktop keeps more of its width for the page.
@@ -1287,7 +1288,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
                 {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
                 {group.label && (
                   <div className="px-3 pt-2.5 pb-1">
-                    <span className="text-[0.6875rem] font-semibold text-muted-foreground">
+                    <span className="text-2xs font-semibold text-muted-foreground">
                       {group.label}
                     </span>
                   </div>
@@ -1299,6 +1300,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
                     <div key={tab.id}>
                       <button
                         data-testid={`settings-tab-${tab.id}`}
+                        data-nav-row=""
                         aria-current={effectiveActiveTab === tab.id ? 'page' : undefined}
                         onClick={() => handleTabSelect(tab.id)}
                         className={cn(
@@ -1352,7 +1354,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           what was typed when the panel starts or stops docking. */}
       <div className="flex-1 min-w-0 flex flex-col" data-settings-side-panel-column="">
         {(sidePanel.docks || !isEmbedded) && (
-          <div data-window-only={sidePanel.docks ? undefined : ""} className={cn("items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0", sidePanel.docks ? "flex" : "hidden")} data-settings-panel-row="">
+          <div data-window-only={sidePanel.docks ? undefined : ""} className={cn("items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0", sidePanel.docks ? "flex" : "hidden")} data-settings-panel-row="" data-app-bar="">
             {/* The page's h1 below names it for screen readers. */}
             <div className="flex-1 min-w-0 truncate text-sm font-semibold" aria-hidden="true">{activeTabLabel}</div>
             {sidePanel.toggle}

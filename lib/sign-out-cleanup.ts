@@ -33,18 +33,21 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'calendar-kept-view',
   'calendar-notification-storage',
   'calendar-alert-claims',
-  // Open tabs name messages and their subjects.
+  // Open tabs name messages, folders and searches.
   'pro-tabs',
   'search-history-storage',
   'files-favorites',
   'files-recent-files',
   'files-favorites-by-login',
   'files-recent-files-by-login',
+  'files-migrated-by-login',
   // Files on this computer's Recent activity (lib/files-sync/activity-store.ts): file names.
   'bulwark-files-activity',
   // Where messages were before they went to Trash (lib/trash-origin.ts): ids.
   'bulwark.trashOrigin.v1',
   'bulwark.trashOrigin.v2',
+  // The folders opened last (lib/folder-modes.ts): ids.
+  'bulwark.foldersRecent.v1',
   'files-last-parent-id',
   'files-path-stack',
   // Names of the people the user gave access to (Settings > Sharing).
@@ -102,9 +105,10 @@ export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
  * provider's answer, and an event made from a message on its way to the calendar
  * (lib/event-from-mail.ts). `redirect_after_login` stays: the app's own sign-out at an
  * expired session writes it right before, so that signing in again comes back to
- * the same page. Rescued drafts go through their own module (clearRescuedDrafts).
+ * the same page. Rescued drafts go through their own module (clearRescuedDrafts). And
+ * this window's copy of the Pro tabs (lib/pro-tab-storage.ts).
  */
-const SIGNED_OUT_SESSION_KEYS = ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
+const SIGNED_OUT_SESSION_KEYS = ['pro-tabs', 'bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
 
 const SIGNED_OUT_SIGNAL = 'bulwark:signed-out';
 export { SIGNED_OUT_SIGNAL as SIGNED_OUT_KEY };
@@ -178,6 +182,19 @@ export function clearSessionHandoffs(): void {
     } catch {
       /* storage unavailable */
     }
+  }
+}
+
+/**
+ * Everyone signed out in another window: that one's clean-up can't reach what this window
+ * keeps for itself, and this window may have written its tab list again since.
+ */
+export function forgetOpenTabs(): void {
+  clearSessionHandoffs();
+  try {
+    window.localStorage.removeItem('pro-tabs');
+  } catch {
+    /* storage unavailable */
   }
 }
 

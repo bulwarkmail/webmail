@@ -12,14 +12,14 @@ import { CardLink, CardShell, MetaRow, PILL_CLASS, brandText, useCardFormat } fr
 import { CopyValueChip } from "./copy-value-chip";
 
 const STATUS_TONE: Record<OrderStatus, string> = {
-  payment_due: "bg-warning/15 text-warning",
+  payment_due: "bg-warning/15 text-foreground",
   processing: "bg-muted text-muted-foreground",
-  problem: "bg-destructive/15 text-destructive",
-  in_transit: "bg-info/15 text-info",
-  pickup_available: "bg-success/15 text-success",
+  problem: "bg-destructive/15 text-foreground",
+  in_transit: "bg-info/15 text-foreground",
+  pickup_available: "bg-success/15 text-foreground",
   returned: "bg-muted text-muted-foreground",
-  delivered: "bg-success/15 text-success",
-  cancelled: "bg-destructive/15 text-destructive",
+  delivered: "bg-success/15 text-foreground",
+  cancelled: "bg-destructive/15 text-foreground",
 };
 
 /** States in which an expected arrival date is out of date. */

@@ -371,6 +371,17 @@ describe('Combobox', () => {
     expect(onChange).toHaveBeenCalledWith('banana');
   });
 
+  it('highlights the first match of typed text, so Enter picks it', () => {
+    const onChange = vi.fn();
+    const many = [...options, { value: 'date', label: 'Date' }, { value: 'sour', label: 'Sour cherry' }];
+    render(<kit.Combobox options={many} value="date" onChange={onChange} />);
+    const input = screen.getByRole('combobox');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'cher' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith('cherry');
+  });
+
   it('clears selection when clear button is clicked without opening dropdown', () => {
     const onChange = vi.fn();
     render(<kit.Combobox options={options} value="banana" onChange={onChange} />);
@@ -819,6 +830,19 @@ describe('Text: warning tone and inline form', () => {
   });
 });
 
+describe('ListRow keys', () => {
+  it('leaves the keys of the controls in a row to them', () => {
+    const onClick = vi.fn();
+    render(<kit.List><kit.ListRow title="a.pdf" checked={false} onCheck={() => {}} onClick={onClick} actions={<kit.RowAction icon="trash" label="Delete a" />} /></kit.List>);
+    // Not prevented: the browser then clicks the button or ticks the box.
+    expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Delete a' }), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(screen.getByRole('checkbox'), { key: ' ' })).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('listitem'), { key: 'Enter' });
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('ListRow icon', () => {
   it('takes a string as an icon name, a file name under fileName, and a name with a dot as a file name still', () => {
     const fileIcon = (row: HTMLElement) => row.querySelector('span.inline-flex[aria-hidden="true"]');
@@ -960,6 +984,48 @@ describe('DateField and TimeField', () => {
     fireEvent.click(within(grid).getByRole('button', { name: /20\. November 2026/ }));
     expect(onChange).toHaveBeenLastCalledWith('2026-11-20');
     expect(screen.queryByRole('grid')).toBeNull();
+  });
+
+  it('opens the month it is in the time zone of the app', async () => {
+    g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'Australia/Sydney' };
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-31T21:00:00Z') });
+    try {
+      render(<kit.DateField value="" onChange={() => {}} ariaLabel="Due" />);
+      await screen.findByRole('textbox', { name: 'Due' });
+      fireEvent.click(screen.getByRole('button', { name: 'Pick a date' }));
+      expect(screen.getByRole('grid', { name: 'November 2026' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { current: 'date' })).toHaveTextContent('1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the focus on a day with Page Up and Page Down', async () => {
+    g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'UTC' };
+    render(<kit.DateField value="2026-10-31" onChange={() => {}} ariaLabel="Due" max="2027-01-15" />);
+    await screen.findByRole('textbox', { name: 'Due' });
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a date' }));
+    const press = (key: string) => {
+      fireEvent.keyDown(document.activeElement!, { key });
+      return document.activeElement!.getAttribute('data-day');
+    };
+    expect(press('PageDown')).toBe('2026-11-30');
+    expect(press('PageDown')).toBe('2026-12-30');
+    expect(press('PageDown')).toBe('2027-01-15');
+    expect(press('PageDown')).toBe('2027-01-15');
+    expect(press('PageUp')).toBe('2026-12-15');
+    expect(press('ArrowRight')).toBe('2026-12-16');
+  });
+
+  it('gives an empty value once the text of a filled field is cleared', async () => {
+    g.__PLUGIN_REGIONAL__ = { locale: 'en', dateLocale: 'en-US', hour12: true, firstDayOfWeek: 0, timeZone: 'UTC' };
+    const onChange = vi.fn();
+    render(<kit.DateField value="2026-11-05" onChange={onChange} ariaLabel="Due" />);
+    const input = await screen.findByRole('textbox', { name: 'Due' });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onChange.mock.calls).toEqual([['']]);
   });
 
   it('reads times in the user\'s clock', async () => {

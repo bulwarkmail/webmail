@@ -18,6 +18,7 @@ import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 type PromptFn = (options: { title: string; message?: string; placeholder?: string; defaultValue?: string; confirmText?: string }) => Promise<string | null>;
 
@@ -38,6 +39,7 @@ interface FolderActionsOptions {
 export function useFolderActions({
   client, mailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts,
 }: FolderActionsOptions) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations();
   const locale = useLocale();
   const {
@@ -122,7 +124,7 @@ export function useFolderActions({
     if (!confirmed) return;
 
     try {
-      const total = await useEmailStore.getState().markAllMailboxesAsRead(client);
+      const total = await emailStore.getState().markAllMailboxesAsRead(client);
       if (total === null) return; // a plugin stopped it and said why
       await fetchMailboxes(client);
       if (selectedMailbox) await fetchEmails(client, selectedMailbox);
@@ -145,7 +147,7 @@ export function useFolderActions({
     // by its name too (#1785).
     const epoch = currentStoreEpoch();
     const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
-    const storeState = useEmailStore.getState();
+    const storeState = emailStore.getState();
     const inSamePlainFolder = mailboxId === selectedMailbox
       && !storeState.searchQuery.trim()
       && isFilterEmpty(storeState.searchFilters)

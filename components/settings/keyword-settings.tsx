@@ -22,6 +22,7 @@ import { Plus, Pencil, Trash2, GripVertical, Check, X, Loader2, Search } from "@
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from '@/lib/composing-key';
 import { KEYWORD_PREFIX } from "@/lib/thread-utils";
 import { findUnrecognizedKeywords, type UnrecognizedKeyword } from "@/lib/keyword-discovery";
 import {
@@ -189,15 +190,15 @@ function KeywordRow({
       {...dragProps}
       className={cn(
         // A plain row like the folder list above it, not a box.
-        "flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5 px-3 rounded-md group transition-opacity sm:flex-nowrap hover:bg-muted/50",
+        "flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5 px-3 rounded-md group transition-opacity @lg:flex-nowrap hover:bg-muted/50",
         isDragging ? "opacity-40" : "opacity-100",
         isDragOver && "bg-accent"
       )}
     >
-      <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-50 cursor-grab max-sm:hidden" />
+      <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-50 cursor-grab @max-lg:hidden" />
       {/* On a phone the name gets a line of its own, the controls wrap under it. */}
       <div
-        className="flex min-w-0 flex-1 max-sm:basis-full"
+        className="flex min-w-0 flex-1 @max-lg:basis-full"
         title={showAdvanced ? KEYWORD_PREFIX + keyword.id : undefined}
       >
         <TagBadge tagId={keyword.id} variant="badge" className="text-xs" />
@@ -296,6 +297,7 @@ function KeywordEditForm({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(e)) return;
     if (e.key === "Enter") handleSave();
     // Like folders, calendars and address books: Escape cancels.
     if (e.key === "Escape") {
@@ -433,7 +435,7 @@ function UnrecognizedKeywordRow({
           placeholder={t("label_placeholder")}
           maxLength={30}
           aria-label={t("label_field")}
-          onKeyDown={(e) => e.key === "Enter" && canAdd && onAdd()}
+          onKeyDown={(e) => e.key === "Enter" && !isComposingKey(e) && canAdd && onAdd()}
         />
         <button
           type="button"
@@ -512,6 +514,11 @@ function UnrecognizedKeywords() {
         },
       });
       if (controller.signal.aborted) return;
+      // Not one message read: the scan failed, there is no part to show.
+      if (!result.complete && result.scanned === 0) {
+        setError(true);
+        return;
+      }
       setScan({
         found: findUnrecognizedKeywords(result.keywords, emailKeywords, nestedTags),
         complete: result.complete,

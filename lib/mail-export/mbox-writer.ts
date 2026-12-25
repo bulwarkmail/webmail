@@ -5,7 +5,8 @@
  *
  * State goes into `Status:` (R read, O old), `X-Status:` (A answered,
  * F flagged, T draft) and `X-Keywords:` (other keywords), the headers the
- * import reads back. Those headers, and Thunderbird's X-Mozilla-* ones, are
+ * import reads back; a comma in a keyword is written as %2C, since commas
+ * separate keywords and a keyword can't hold a percent sign. Those headers, and Thunderbird's X-Mozilla-* ones, are
  * dropped from the message first so an old value can't contradict the new.
  */
 
@@ -43,7 +44,7 @@ export function stateHeaders(keywords: Record<string, boolean> | undefined, eol:
   const others = Object.keys(k).filter((key) => k[key] && !NOT_IN_X_KEYWORDS.has(key.toLowerCase()));
   let out = `Status: ${k.$seen ? "RO" : "O"}${eol}`;
   if (xStatus) out += `X-Status: ${xStatus}${eol}`;
-  if (others.length > 0) out += `X-Keywords: ${others.join(" ")}${eol}`;
+  if (others.length > 0) out += `X-Keywords: ${others.map((key) => key.replace(/,/g, "%2C")).join(" ")}${eol}`;
   return out;
 }
 

@@ -27,6 +27,8 @@ export interface KitRegional {
   dateLocale: string;
   hour12: boolean;
   firstDayOfWeek: 0 | 1 | 6;
+  /** The zone the app shows times in; unset, the browser's. */
+  timeZone?: string;
 }
 
 export function kitRegional(): KitRegional {
@@ -38,5 +40,6 @@ export function kitRegional(): KitRegional {
     dateLocale: r.dateLocale || locale,
     hour12: r.hour12 === true,
     firstDayOfWeek: r.firstDayOfWeek === 0 || r.firstDayOfWeek === 6 ? r.firstDayOfWeek : 1,
+    timeZone: r.timeZone,
   };
 }

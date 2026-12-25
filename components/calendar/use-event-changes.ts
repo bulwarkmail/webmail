@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import type { CalendarParticipant } from "@/lib/jmap/types";
 import { useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
@@ -130,7 +131,9 @@ export function useEventKeyboard(
   useLayoutEffect(() => {
     saveRef.current = handleSave;
   });
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (askingRef.current) return;
@@ -150,12 +153,12 @@ export function useEventKeyboard(
         // A time field hands on its typed time on this Enter, and React
         // renders it in a microtask queued before this one: save after that,
         // not with the time from before it.
-        if (canEditBody) queueMicrotask(() => void saveRef.current());
+        if (canEditBody && mode === "edit") queueMicrotask(() => void saveRef.current());
       }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [requestClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, askingRef]);
+  }, [ownsKeyboard, requestClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, askingRef]);
 
   return {
     answerView, handleAnswer, handleDuplicate, titleRef, primaryRef, isModal, modalRef,

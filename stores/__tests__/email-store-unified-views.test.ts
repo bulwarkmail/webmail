@@ -372,7 +372,7 @@ describe('bulk archive', () => {
       const failed = { ...email('refused', 'primary'), threadId: archived.threadId, keywords: { $pinned: true, $seen: true } };
       useEmailStore.setState({
         emails: [archived, failed], selectedEmail: failed,
-        selectedEmailKeys: new Set([emailKeyFor(archived), emailKeyFor(failed)]), retainedInViewIds: new Set(['accepted', 'refused']),
+        selectedEmailKeys: new Set([emailKeyFor(archived), emailKeyFor(failed)]), retainedInViewIds: new Set([emailKeyFor(archived), emailKeyFor(failed)]),
         threadEmailsCache: new Map([[threadKeyFor(archived), [archived, failed]]]),
         expandedThreadIds: new Set([threadKeyFor(archived)]),
       });
@@ -414,7 +414,7 @@ describe('bulk archive', () => {
       const errorToast = vi.spyOn(toast, 'error');
       const successToast = vi.spyOn(toast, 'success');
 
-      await runBatchEmailAction(() => useEmailStore.getState().batchArchive(client), {
+      await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, () => useEmailStore.getState().batchArchive(client), {
         success: 'archived', error: 'archive failed',
       });
 
@@ -1087,6 +1087,18 @@ describe('refresh unified', () => {
       expect(client.getEmails).not.toHaveBeenCalled();
     });
 
+    it("keeps a loaded row beyond the refreshed page beside another account's message with its id", async () => {
+      const of = (account: string, id: string) => ({ ...makeEmail(id), sourceClientAccountId: account, sourceAccountId: account });
+      useSettingsStore.setState({ emailsPerPage: 1 });
+      fetchUnifiedMock.mockResolvedValue({ emails: [of('b', 'same')], hasMore: true, total: 2, errors: new Map() });
+      useEmailStore.setState({
+        selectedMailbox: UNIFIED_INBOX, isUnifiedView: true, unifiedRole: 'inbox',
+        emails: [of('b', 'same'), of('a', 'same')], totalEmails: 2,
+      });
+      await useEmailStore.getState().refreshCurrentMailbox(makeVirtualIdClient());
+      expect(useEmailStore.getState().emails.map((e) => e.sourceAccountId)).toEqual(['b', 'a']);
+    });
+
     it('unified-role view refresh fans out via the unified loader, not the virtual id', async () => {
       const a = makeEmail('a');
       const b = makeEmail('b');
@@ -1198,7 +1210,7 @@ describe('retained in view', () => {
       seedView(CROSS_UNREAD, 'unread', [a, b]);
 
       await useEmailStore.getState().markAsRead(client, 'a', true);
-      expect(useEmailStore.getState().retainedInViewIds.has('a')).toBe(true);
+      expect(useEmailStore.getState().retainedInViewIds.has(emailKeyFor(a))).toBe(true);
 
       // Push refresh: the unread filter drops 'a' (now $seen); only 'b' comes back.
       fetchCrossViewMock.mockResolvedValue({ emails: [makeEmail('b', {})], hasMore: false, total: 1, errors: new Map() });
@@ -1227,10 +1239,10 @@ describe('retained in view', () => {
     it('marking the mail unread again drops the retention', async () => {
       const a = makeEmail('a', { $seen: true });
       seedView(CROSS_UNREAD, 'unread', [a]);
-      useEmailStore.setState({ retainedInViewIds: new Set(['a']) });
+      useEmailStore.setState({ retainedInViewIds: new Set([emailKeyFor(a)]) });
 
       await useEmailStore.getState().markAsRead(client, 'a', false);
-      expect(useEmailStore.getState().retainedInViewIds.has('a')).toBe(false);
+      expect(useEmailStore.getState().retainedInViewIds.has(emailKeyFor(a))).toBe(false);
     });
 
     it('clears retention when navigating away to a real mailbox', async () => {
@@ -1257,7 +1269,7 @@ describe('retained in view', () => {
       seedView(CROSS_STARRED, 'starred', [a, b]);
 
       await useEmailStore.getState().toggleStar(client, 'a'); // removes the star
-      expect(useEmailStore.getState().retainedInViewIds.has('a')).toBe(true);
+      expect(useEmailStore.getState().retainedInViewIds.has(emailKeyFor(a))).toBe(true);
 
       fetchCrossViewMock.mockResolvedValue({ emails: [makeEmail('b', { $flagged: true })], hasMore: false, total: 1, errors: new Map() });
       await useEmailStore.getState().refreshCurrentMailbox(client);
@@ -1270,10 +1282,10 @@ describe('retained in view', () => {
     it('re-starring drops the retention', async () => {
       const a = makeEmail('a', {}); // currently unflagged
       seedView(CROSS_STARRED, 'starred', [a]);
-      useEmailStore.setState({ retainedInViewIds: new Set(['a']) });
+      useEmailStore.setState({ retainedInViewIds: new Set([emailKeyFor(a)]) });
 
       await useEmailStore.getState().toggleStar(client, 'a'); // adds the star back
-      expect(useEmailStore.getState().retainedInViewIds.has('a')).toBe(false);
+      expect(useEmailStore.getState().retainedInViewIds.has(emailKeyFor(a))).toBe(false);
     });
   });
 
@@ -1384,7 +1396,7 @@ describe('slow fetched hook', () => {
     it('drops the late rows once the user went to another list', async () => {
       fetchUnifiedMock.mockResolvedValue(page('a', 'hidden'));
       await loadWithinBudget(() => useEmailStore.getState().fetchUnifiedEmails([], 'inbox'));
-      beginEmailListRequest();
+      beginEmailListRequest(useEmailStore.getState);
       vi.useRealTimers();
       release();
       await new Promise((r) => setTimeout(r, 20));

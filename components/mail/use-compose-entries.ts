@@ -36,10 +36,12 @@ import { answerWhenComposerOpens, onReturnedComposer, takeReturnedComposer } fro
 import { emailHooks } from "@/lib/plugin-hooks";
 import type { ReplyContext } from "@/lib/plugin-types";
 import { emailToReadView } from "@/lib/plugin-projection";
+import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill, type ComposerOpenMode } from "@/lib/plugin-compose-gate";
 import { formatMailto } from "@/lib/protocol-handlers/mailto";
 import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { getEffectiveLocale } from '@/i18n/detect-locale';
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 
 type ReplyMode = 'reply' | 'replyAll' | 'forward';
@@ -106,6 +108,12 @@ interface UseComposeEntriesOptions extends Pick<ComposerSession,
   viewingAccountId: string | null;
 }
 
+/** Says that a draft could not be opened; it is still in Drafts. */
+export function toastDraftOpenFailure(t: ReturnType<typeof useTranslations<never>>, error: unknown): void {
+  console.error('Opening the draft failed:', error);
+  toast.error(t('desktopUi.restore.unavailable_title'), { message: t('desktopUi.restore.unavailable_body') });
+}
+
 /**
  * Every way the mail page opens its composer: a new message, reply, reply
  * all and forward (with plugins asked first), a reply draft opened again,
@@ -115,6 +123,7 @@ interface UseComposeEntriesOptions extends Pick<ComposerSession,
  * session's (useComposerSession).
  */
 export function useComposeEntries(page: UseComposeEntriesOptions) {
+  const emailStore = useEmailStoreApi();
   const {
     activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, viewMailboxes, viewingAccountId,
   } = page;
@@ -474,8 +483,18 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     });
   };
 
+  // "Cancel and compose again": an empty message, never the minimised one. Text of
+  // that one the server doesn't have is offered under "Continue draft" again later.
+  const composeAgain = async () => {
+    await closeOpenComposer();
+    await withComposeGate('compose', {}, () => {
+      if (!showComposer && pendingDraft?.unsaved) keepRescuedDraft(pendingDraft);
+      openFreshComposer('compose');
+    });
+  };
+
   // The Trash of the folders on screen: a draft thrown away there keeps $draft (#1950).
-  const viewTrashIds = () => trashIdsInView(useEmailStore.getState());
+  const viewTrashIds = () => trashIdsInView(emailStore.getState());
 
   // Reply on a message with a reply draft opens that draft (compose-p2-6).
   // The open message's draft is known (replyDraft). `readFresh`: after a
@@ -489,7 +508,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // A phone's conversation holds its drafts in full.
     const phoneConversation = isMobile && conversationEmails.some((e) => e.id === open.id);
     if (readFresh || phoneConversation) {
-      const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(open, client);
+      const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(emailStore.getState, open, client);
       if (!threadClient) return false;
       const drafts = phoneConversation && !readFresh
         ? conversationEmails
@@ -501,7 +520,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       } : null;
     }
     if (!found || discardingDraftIdsRef.current.has(found.draft.id)) return false;
-    const shown = useEmailStore.getState().selectedEmail;
+    const shown = emailStore.getState().selectedEmail;
     if (!shown || emailKeyFor(shown) !== emailKeyFor(open)) selectEmail(open);
     await handleEditDraft(found.draft, found.source, { underMessage: true, replyAllTo: mode === 'replyAll' ? open : undefined });
     return true;
@@ -534,7 +553,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   const openReplyComposer = async (mode: ReplyMode, email: Email | null, draftText?: unknown, attachOriginals = false) => {
     const composerWasOpen = showComposer;
     const run = ++replyRunRef.current;
-    const openBefore = useEmailStore.getState().selectedEmail;
+    const openBefore = emailStore.getState().selectedEmail;
     const isOpenMessage = !!email && !!openBefore && emailKeyFor(openBefore) === emailKeyFor(email);
     await closeOpenComposer();
     const session = composerSessionRef.current;
@@ -552,7 +571,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       // goes back to its To, and quotes the cut preview: fetch it in full first.
       let full = email;
       if (!email.bodyValues) {
-        const { client: sourceClient, accountId } = resolveEmailBlobContext(email, client);
+        const { client: sourceClient, accountId } = resolveEmailBlobContext(emailStore.getState, email, client);
         const fetched = await sourceClient?.getEmail(email.id, accountId).catch(() => null);
         if (overtaken()) return;
         // "Continue draft" shows its composer in the same session: it saves first.
@@ -575,7 +594,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     await withComposeGate(mode, { source, ...(text ? { body: text } : {}) }, () => {
       // The composer answers the open message. Another one opened since, or the
       // reader closed this one because its body didn't come: it goes back first.
-      const open = useEmailStore.getState().selectedEmail;
+      const open = emailStore.getState().selectedEmail;
       if (source && (!open || emailKeyFor(open) !== emailKeyFor(source))) selectEmail(source);
       openFreshComposer(mode, { draftText: text, attachOriginals });
     });
@@ -608,7 +627,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // account may hold an unrelated message under the same id.
     const { localAccountId, accountId } = resolveDraftSource(draft, {
       source,
-      aggregate: isAggregateListView(),
+      aggregate: isAggregateListView(emailStore.getState),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -622,8 +641,17 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // The email list only fetches limited properties (no bodyValues/htmlBody/bcc).
     // Fetch the full email so the composer gets all draft content.
     if (!draft.bodyValues) {
-      const fullDraft = await draftClient.getEmail(draft.id, accountId);
-      if (!fullDraft) return;
+      let fullDraft: Email | null;
+      try {
+        fullDraft = await draftClient.getEmail(draft.id, accountId, { throwOnError: true });
+      } catch (error) {
+        toastDraftOpenFailure(t, error);
+        return;
+      }
+      if (!fullDraft) {
+        toast.error(t('deep_link.message_not_found'));
+        return;
+      }
       draft = { ...fullDraft, sourceClientAccountId: draft.sourceClientAccountId, sourceAccountId: draft.sourceAccountId };
     }
 
@@ -673,7 +701,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     if (!client) return;
     await closeOpenComposer();
     const { localAccountId, accountId } = resolveDraftSource(email, {
-      aggregate: isAggregateListView(),
+      aggregate: isAggregateListView(emailStore.getState),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -686,8 +714,11 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // The list has no body, Bcc or attachment parts.
     let sent = email;
     if (!sent.bodyValues) {
-      const full = await sentClient.getEmail(sent.id, accountId);
-      if (!full) return;
+      const full = await sentClient.getEmail(sent.id, accountId, { throwOnError: true });
+      if (!full) {
+        toast.error(t('deep_link.message_not_found'));
+        return;
+      }
       sent = { ...full, sourceClientAccountId: email.sourceClientAccountId, sourceAccountId: email.sourceAccountId };
     }
     const composerIdentities = multiAccountIdentities.enabled
@@ -714,6 +745,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
 
   const reportEditAsNewFailure = (error: unknown) => {
     console.error('Opening the sent message as a new one failed:', error);
+    toast.error(t('mail_p2_desk.reader_failed'));
   };
 
   // Forward the original message as a message/rfc822 attachment instead of
@@ -800,7 +832,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   // can no longer see. Scheduled view offers no selection (its batch toolbar
   // and menu are gated off), so resolving the regular lists is enough.
   const handleBatchForwardAsAttachment = async () => {
-    const selected = resolveSelectedEmails(useEmailStore.getState());
+    const selected = resolveSelectedEmails(emailStore.getState());
     if (selected.length < 2) return; // menu only offers this for >1; guards future wiring
     await closeOpenComposer();
 
@@ -875,6 +907,6 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   };
 
   return {
-    handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
+    composeAgain, handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   };
 }

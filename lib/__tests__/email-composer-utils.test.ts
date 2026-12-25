@@ -385,6 +385,21 @@ describe("parseRecipientList / formatRecipientList", () => {
 });
 
 describe("splitPastedRecipients", () => {
+  it.each([
+    "To: a@x.com, b@y.com",
+    "To: a@x.com\nCc: b@y.com",
+    "Team list: a@x.com, b@y.com",
+  ])("takes every address of a copied header line (%j)", (text) => {
+    expect(splitPastedRecipients(text).valid.map((r) => r.email)).toEqual(["a@x.com", "b@y.com"]);
+  });
+
+  it("keeps the names of a copied header line and leaves nothing behind", () => {
+    expect(splitPastedRecipients('To: "Doe, John" <a@x.com>, Bob <b@y.com>')).toEqual({
+      valid: [{ name: "Doe, John", email: "a@x.com" }, { name: "Bob", email: "b@y.com" }],
+      invalid: [],
+    });
+  });
+
   it("splits on commas, semicolons and whitespace (incl. newline/tab)", () => {
     const { valid, invalid } = splitPastedRecipients(
       "a@x.com, b@y.com; c@z.com\nd@w.com\te@v.com f@u.com",

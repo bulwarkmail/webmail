@@ -106,6 +106,20 @@ describe('QuotedHtml node view', () => {
     expect(sent).not.toContain('data-bulwark-remote');
   });
 
+  it('sends the quote as on screen after an edit is taken back', async () => {
+    const quote = '<p>Hello</p>';
+    editor = mount(buildQuotedHtmlBlock(quote));
+    const inner = shadowInner(editor);
+    const edit = async (text: string) => {
+      inner.querySelector('p')!.textContent = text;
+      inner.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      return serializeEditorContent(editor as unknown as ReactEditor);
+    };
+    expect(await edit('Hellox')).toContain('Hellox');
+    expect(await edit('Hello')).toContain(quote);
+  });
+
   it('shows remote resources for a trusted sender or under the allow policy', () => {
     editor = mount(buildQuotedHtmlBlock(QUOTE, { remoteAllowed: true }));
     expect(shadowInner(editor).innerHTML).toContain('src="https://t.example/pixel.gif"');

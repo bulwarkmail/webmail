@@ -34,8 +34,8 @@ interface AttachmentActionsInput {
   blobAccountId: string | undefined;
   /** "No downloads" (device policy): whatever can be previewed is, and nothing else opens. */
   downloadsOff: boolean;
-  /** The host's download or preview of a JMAP part. */
-  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext) => void;
+  /** The host's download or preview of a JMAP part; resolves to false when it did not download. */
+  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext) => void | Promise<boolean>;
   /** Shows a part held as a Blob in the app (useInAppBlobPreview). */
   showInApp: (blob: InAppBlob) => void;
 }
@@ -103,8 +103,8 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     };
 
     if (attachment.blobId && onDownloadAttachment) {
-      emailHooks.onAttachmentDownload.emit(info);
-      onDownloadAttachment(attachment.blobId, downloadName, attachment.type);
+      const downloaded = await onDownloadAttachment(attachment.blobId, downloadName, attachment.type);
+      if (downloaded !== false) emailHooks.onAttachmentDownload.emit(info);
       return;
     }
 
@@ -173,7 +173,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     };
     emailHooks.onAttachmentDownload.emit(info);
     if (attachment.blobId && onDownloadAttachment) {
-      onDownloadAttachment(attachment.blobId, downloadName, attachment.type, true);
+      void onDownloadAttachment(attachment.blobId, downloadName, attachment.type, true);
       return;
     }
 

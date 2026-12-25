@@ -21,6 +21,8 @@ export interface RailEntriesProps {
   badgeShown: (item: NavItem) => boolean;
   collapsed: boolean;
   composeOnRail: boolean;
+  /** The right-click menu of an entry, by its rail key (useRailMenu). */
+  entryMenu: (key: string) => React.HTMLAttributes<HTMLElement> | undefined;
   getIsActive: (href: string, itemId: string) => boolean;
   handleNavClick: (itemId: RailItemId) => (e: React.MouseEvent<Element, MouseEvent>) => void;
   handleRailCompose: () => void;
@@ -32,6 +34,7 @@ export interface RailEntriesProps {
   moreMenuOpen: boolean;
   onCloseInlineApp: (() => void) | undefined;
   onManageApps: (() => void) | undefined;
+  onOpenPage: ((page: RegisteredPage) => void) | undefined;
   onOpenSearch: (() => void) | undefined;
   onRail: (key: string) => boolean;
   openSidebarApp: (app: ResolvedSidebarApp) => void;
@@ -54,9 +57,9 @@ export interface RailEntriesProps {
  * (#1932).
  */
 export function renderRailEntries({
-  activeAppId, appBadge, badgeShown, collapsed, composeOnRail, getIsActive, handleNavClick, handleRailCompose,
+  activeAppId, appBadge, badgeShown, collapsed, composeOnRail, entryMenu, getIsActive, handleNavClick, handleRailCompose,
   itemName, moreCurrent, moreEntries, moreMarked, moreMenu, moreMenuOpen, onCloseInlineApp, onManageApps,
-  onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks,
+  onOpenPage, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks,
   sidebarAppsEnabled, t, tGlobalSearch, unreadCountStyle, visibleItems, visibleSidebarApps,
 }: RailEntriesProps) {
   return (
@@ -110,6 +113,7 @@ export function renderRailEntries({
             onClick={handleNavClick(item.id as RailItemId)}
             data-tour={`nav-${item.id}`}
             data-rail-entry={`app:${item.id}`}
+            {...entryMenu(`app:${item.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed
@@ -133,8 +137,8 @@ export function renderRailEntries({
                 collapsed ? "top-1 end-1" : "end-2.5"
               )} />
             ) : (
-              <span aria-hidden="true" className={cn(
-                "absolute flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1",
+              <span aria-hidden="true" data-rail-badge="" className={cn(
+                "absolute flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full bg-red-600 text-white px-1",
                 collapsed ? "-top-0.5 -end-0.5" : "end-1.5"
               )}>
                 {item.badge! > 99 ? "99+" : item.badge}
@@ -152,9 +156,18 @@ export function renderRailEntries({
             prefetch={prefetchLinks}
             key={`plugin-page:${page.pluginId}:${page.id}`}
             href={pluginPageHref(page)}
-            onClick={(e) => { if (interceptLeave(e)) return; if (activeAppId) onCloseInlineApp?.(); }}
+            onClick={(e) => {
+              if (interceptLeave(e)) return;
+              if (onOpenPage && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                e.preventDefault();
+                onOpenPage(page);
+                return;
+              }
+              if (activeAppId) onCloseInlineApp?.();
+            }}
             data-plugin-page-link={`${page.pluginId}/${page.id}`}
             data-rail-entry={`page:${page.pluginId}/${page.id}`}
+            {...entryMenu(`page:${page.pluginId}/${page.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed
@@ -178,8 +191,8 @@ export function renderRailEntries({
                 collapsed ? "top-1 end-1" : "end-2.5"
               )} />
             ) : (
-              <span aria-hidden="true" data-testid="rail-page-count" className={cn(
-                "absolute flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1",
+              <span aria-hidden="true" data-testid="rail-page-count" data-rail-badge="" className={cn(
+                "absolute flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full bg-red-600 text-white px-1",
                 collapsed ? "-top-0.5 -end-0.5" : "end-1.5"
               )}>
                 {page.badge! > 99 ? "99+" : page.badge}
@@ -208,6 +221,7 @@ export function renderRailEntries({
             key={app.id}
             onClick={() => openSidebarApp(app)}
             data-rail-entry={`sidebar-app:${app.id}`}
+            {...entryMenu(`sidebar-app:${app.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
               collapsed

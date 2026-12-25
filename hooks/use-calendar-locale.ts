@@ -180,12 +180,8 @@ export function useCalendarLocale() {
   const formatFullDate = (date: Date): string => {
     if (isJalali) {
       const { jy, jm, jd } = toJalali(date);
-      const dayOfWeek = date.getDay();
-      const dayNames = getDayHeaderKeys(weekStartsOn);
-      // Map from Gregorian day index to the correct label from the reordered list
-      const dayIdx = (dayOfWeek - weekStartsOn + 7) % 7;
-      const dayKey = dayNames[dayIdx];
-      return `${dayKey} ${jd} ${JALALI_MONTHS[jm - 1]} ${jy}`;
+      const weekday = date.toLocaleString(intlLocaleOf(locale), { weekday: "long" });
+      return `${weekday} ${jd} ${JALALI_MONTHS[jm - 1]} ${jy}`;
     }
     return date.toLocaleString(locale === "en" ? "en-US" : locale, {
       weekday: "long",

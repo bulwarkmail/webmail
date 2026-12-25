@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Check, Puzzle } from '@/components/icons';
 import { iconForName } from '@/components/icons/named';
+import { useIsPhoneViewport } from '@/components/ui/anchored-popover';
 import { CONTEXT_MENU_ITEM_CLASS, CONTEXT_MENU_PANEL_CLASS, MenuShortcut, menuLevelItems, typeAheadTarget } from '@/components/ui/context-menu';
 import type { FloatingMenuItem, FloatingDropdownRect } from '@/lib/plugin-sandbox/protocol';
 import { cn } from '@/lib/cn';
@@ -37,8 +38,6 @@ export interface FloatingMenuState {
 /** Where a list for the frame may go (plugin-iframe-slot.tsx placeForFrame), or null. */
 export type PlaceForFrame = (anchor: FloatingDropdownRect, rows: number, height: number) => { left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null;
 
-/** Below this window width the menu is a sheet from the bottom (the app's phone layout, globals.css `desk`). */
-export const MENU_SHEET_BELOW = 600;
 const TYPE_AHEAD_MS = 700;
 
 export function PluginFloatingMenu({ menu, pluginName, layer, place, onSelect, onDismiss }: {
@@ -54,7 +53,8 @@ export function PluginFloatingMenu({ menu, pluginName, layer, place, onSelect, o
   const t = useTranslations('plugins.dialog');
   const tSurfaces = useTranslations('plugin_surfaces');
   const ref = useRef<HTMLDivElement>(null);
-  const sheet = typeof window !== 'undefined' && window.innerWidth < MENU_SHEET_BELOW;
+  // In the phone layout (globals.css `desk`) the menu is a sheet from the bottom.
+  const sheet = useIsPhoneViewport();
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
   const typed = useRef({ text: '', at: 0 });
   const dismissRef = useRef(onDismiss);
@@ -145,7 +145,7 @@ export function PluginFloatingMenu({ menu, pluginName, layer, place, onSelect, o
 
   const source = (
     // Whose menu it is, in a row the plugin's text can't change.
-    <div aria-hidden="true" data-plugin-menu-source="" className="flex items-center gap-1 border-b border-border px-3 py-1 mb-1 text-[0.6875rem] text-muted-foreground">
+    <div aria-hidden="true" data-plugin-menu-source="" className="flex items-center gap-1 border-b border-border px-3 py-1 mb-1 text-2xs text-muted-foreground">
       <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{t('from_plugin', { name: pluginName })}</span>
     </div>

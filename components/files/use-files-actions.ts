@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { toast } from "@/stores/toast-store";
 import { useFileStore, deletesToTrash, type FileResource, type UndoAction } from "@/stores/file-store";
 import { isTrashLocation } from "@/lib/files-trash";
+import { failedItem } from "@/lib/file-errors";
 import { departing, namesOfNode } from "@/lib/file-list-motion";
 import { type FolderHandle, pickFolder, isPickerCancelled } from "@/lib/attachments/save-to-folder";
 import { fileExtension } from "@/hooks/use-wopi-status";
@@ -14,7 +15,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** Undo, delete, trash, rename, download, new files, moving, pasting, previews and opening in a desktop app. */
 export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
-  const { accounts, activeAccountId, addRecentFile, clipboard, confirmDialog, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
+  const { accounts, activeAccountId, addRecentFile, clipboard, confirmDialog, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
   const { failureReason } = uploads;
   const handleUndo = useCallback(async (action?: UndoAction) => {
     try {
@@ -220,8 +221,10 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
   // A document format the editor can create starts from a blank template
   // and opens in the editor (#1393); any other name is an empty text file.
   const handleCreateFile = useCallback(async (name: string) => {
+    const ext = fileExtension(name);
+    // Now, in the click: by the time the file is there, a browser opens no window for it.
+    const place = wopiStatus?.newExtensions.includes(ext) && isOfficeEditable(name) ? documents.reserve() : null;
     try {
-      const ext = fileExtension(name);
       let template: Blob | undefined;
       if (wopiStatus?.newExtensions.includes(ext)) {
         const res = await apiFetch(`/api/wopi/template?ext=${encodeURIComponent(ext)}`);
@@ -230,12 +233,14 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       }
       const created = await createFile(name, template);
       toast.success(t("create_file_success"));
-      if (template && created && isOfficeEditable(created)) setEditFile(created);
+      if (created) place?.openNamed(created);
+      else place?.cancel();
     } catch (err) {
+      place?.cancel();
       console.error("Failed to create file:", err);
       toast.error(t("create_file_error"), failureReason(err));
     }
-  }, [createFile, wopiStatus, isOfficeEditable, t, failureReason, setEditFile]);
+  }, [createFile, wopiStatus, isOfficeEditable, t, failureReason, documents]);
 
   const handleDuplicate = useCallback(async (name: string) => {
     try {
@@ -247,15 +252,25 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
     }
   }, [duplicateResource, t, failureReason]);
 
+  // One of several was refused: the message names it, and Undo takes back
+  // those that moved before it.
+  const reportStopped = useCallback((title: string, err: unknown, before: UndoAction | null) => {
+    toast.error(title, {
+      message: [failedItem(err), failureReason(err)].filter(Boolean).join(": ") || undefined,
+      action: useFileStore.getState().lastAction !== before ? undoButton() : undefined,
+    });
+  }, [failureReason, undoButton]);
+
   const handleMoveTo = useCallback(async (names: string[], targetId: string | null) => {
+    const before = useFileStore.getState().lastAction;
     try {
       if (!await departing(names, () => moveToFolderId(names, targetId))) return;
       toast.success(t("move_success", { count: names.length }), { action: undoButton() });
     } catch (err) {
       console.error("Failed to move:", err);
-      toast.error(t("move_error"), failureReason(err));
+      reportStopped(t("move_error"), err, before);
     }
-  }, [moveToFolderId, t, undoButton, failureReason]);
+  }, [moveToFolderId, t, undoButton, reportStopped]);
 
   const handleMoveNode = useCallback(async (id: string, targetId: string | null) => {
     try {
@@ -277,17 +292,17 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
     : undefined;
 
   const handlePaste = useCallback(async () => {
+    const before = useFileStore.getState().lastAction;
     try {
-      const before = useFileStore.getState().lastAction;
       if (!await pasteResources()) return;
       // A cut that was pasted can be taken back; a copy has nothing to undo.
       const moved = useFileStore.getState().lastAction !== before;
       toast.success(t("paste_success"), { action: moved ? undoButton() : undefined });
     } catch (err) {
       console.error("Failed to paste:", err);
-      toast.error(t("paste_error"), failureReason(err));
+      reportStopped(t("paste_error"), err, before);
     }
-  }, [pasteResources, t, undoButton, failureReason]);
+  }, [pasteResources, t, undoButton, reportStopped]);
 
   const handlePreviewImage = useCallback((name: string) => {
     setPreviewImage(name);

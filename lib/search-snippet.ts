@@ -124,6 +124,8 @@ export function snippetFilterFor(filter: Record<string, unknown>): Record<string
  */
 export interface DeferredSnippetBatch {
   accountId?: string;
+  /** The login, as two servers can have an account with the same id. */
+  clientAccountId?: string;
   list: SearchSnippetResult[];
 }
 
@@ -135,12 +137,13 @@ export interface DeferredSnippetBatch {
 export function withSearchSnippets(emails: Email[], batches: DeferredSnippetBatch[]): Email[] {
   const lookups = batches
     .filter((batch) => batch.list.length > 0)
-    .map((batch) => ({ accountId: batch.accountId, byId: new Map(batch.list.map((s) => [s.emailId, s])) }));
+    .map((batch) => ({ accountId: batch.accountId, clientAccountId: batch.clientAccountId, byId: new Map(batch.list.map((s) => [s.emailId, s])) }));
   if (lookups.length === 0) return emails;
   let changed = false;
   const next = emails.map((email) => {
-    for (const { accountId, byId } of lookups) {
+    for (const { accountId, clientAccountId, byId } of lookups) {
       if (accountId !== undefined && email.accountId !== accountId) continue;
+      if (clientAccountId !== undefined && email.sourceClientAccountId !== clientAccountId) continue;
       const snippet = byId.get(email.id);
       if (!snippet) continue;
       const [withSnippet] = attachSearchSnippets([{ ...email }], [snippet]);

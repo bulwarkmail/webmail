@@ -36,7 +36,8 @@ vi.mock('@/lib/popout/moved-undo', () => ({ offerMoveUndo: async () => {} }));
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { ProEmailTabBody, ProEmailView } from '../pro-email-tab-body';
+import { ProEmailTabBody } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const OWN = 'ee'; // the active login's own JMAP account
 const GROUP = 'ed'; // a team mailbox the same login reaches

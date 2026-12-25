@@ -25,11 +25,28 @@ function secondsLeft(until: number): number {
   return Math.max(0, Math.ceil((until - Date.now()) / 1000));
 }
 
+/** While the wait counts down, screen readers hear it when it starts and then at these marks. */
+const ANNOUNCE_AT = [60, 30, 10];
+
+/** The seconds left as last announced; null while nothing is blocked. */
+function useAnnouncedSeconds(blocked: boolean, left: number): number | null {
+  const [announced, setAnnounced] = useState<number | null>(null);
+  useEffect(() => {
+    setAnnounced((last) => {
+      if (!blocked) return null;
+      if (last === null || ANNOUNCE_AT.some((at) => left <= at && last > at)) return left;
+      return last;
+    });
+  }, [blocked, left]);
+  return blocked ? announced ?? left : null;
+}
+
 function useBlockedUntil(): [number, (until: number) => void] {
   const [until, setUntil] = useState(0);
   const [, tick] = useState(0);
   useEffect(() => {
-    void pinBlockedUntil().then(setUntil).catch(() => {});
+    // A wrong PIN entered before this answers may have set a later time.
+    void pinBlockedUntil().then((stored) => setUntil((now) => Math.max(now, stored))).catch(() => {});
   }, []);
   useEffect(() => {
     if (until <= Date.now()) return;
@@ -167,6 +184,9 @@ function UnlockForm() {
 
   const blocked = blockedUntil > 0;
   const left = secondsLeft(blockedUntil);
+  const announced = useAnnouncedSeconds(blocked, left);
+  const wait = (seconds: number) =>
+    seconds >= 60 ? t("blocked_minutes", { count: Math.ceil(seconds / 60) }) : t("blocked_seconds", { count: seconds });
 
   const submit = useCallback(async (event: FormEvent) => {
     event.preventDefault();
@@ -341,10 +361,11 @@ function UnlockForm() {
           placeholder={t("pin_label")}
           disabled={blocked}
         />
-        <div role="status" aria-live="polite" className="min-h-5 text-sm text-destructive" data-testid="app-lock-message">
-          {blocked
-            ? (left >= 60 ? t("blocked_minutes", { count: Math.ceil(left / 60) }) : t("blocked_seconds", { count: left }))
-            : message}
+        <div className="min-h-5 text-sm text-destructive">
+          {blocked && <span data-testid="app-lock-wait">{wait(left)}</span>}
+          <div role="status" aria-live="polite" className={blocked ? "sr-only" : undefined} data-testid="app-lock-message">
+            {blocked ? announced !== null && wait(announced) : message}
+          </div>
         </div>
         <Button type="submit" className="w-full" disabled={!pin || busy || blocked} data-testid="app-lock-unlock">
           {busy ? t("unlocking") : t("unlock")}

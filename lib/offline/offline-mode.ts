@@ -38,6 +38,7 @@ import { emitStoreEvent } from '@/lib/offline/store-events';
 import { STORAGE_ERROR_AREA, type StoreScope, type StoreUsage } from '@/lib/store/area';
 import type { DraftError } from '@/lib/store/drafts/pending';
 import { configureStore, getStore, type StorePageHooks } from '@/lib/store/client/api';
+import { headerValue, type RawHeader } from '@/lib/store/mail/headers';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import type { StoreSession } from '@/lib/store/engine/transport';
 import { onAccountRemoved, useAccountStore } from '@/stores/account-store';
@@ -92,7 +93,7 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-import { hasIndexedDb, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { hasIndexedDb, keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
@@ -362,11 +363,11 @@ export function probeServer(serverUrl: string): Promise<boolean> {
 const hooks: OfflineHooks = {
   skipNetwork(client) {
     if (typeof navigator === 'undefined' || navigator.onLine !== false) return false;
-    return offlineActive(accountForClient(client));
+    return keptCopyUsable(accountForClient(client));
   },
   async answer(client, methodCalls, options) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return null;
+    if (!keptCopyUsable(account) || !account) return null;
     let answered: OfflineResponse | null = null;
     try {
       // A draft whose connection broke may be on the server already.
@@ -386,7 +387,7 @@ const hooks: OfflineHooks = {
   },
   async resolveStandIns(client, ids) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return {};
+    if (!keptCopyUsable(account) || !account) return {};
     const ask = (call: string) => getStore().area<Record<string, string | null>>(account, call, { ids }).catch(() => ({} as Record<string, string | null>));
     const [drafts, events] = await Promise.all([ask('drafts.resolveStandIns'), ask('calendar.resolveStandIns')]);
     return Object.fromEntries(ids.map((id) => [id, events[id] ?? drafts[id] ?? null]));
@@ -401,7 +402,7 @@ const hooks: OfflineHooks = {
   },
   async searchLocal(client, methodCalls) {
     const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return null;
+    if (!keptCopyUsable(account) || !account) return null;
     try {
       return await getStore().answer(account, methodCalls);
     } catch {
@@ -436,7 +437,7 @@ const hooks: OfflineHooks = {
     }
   },
   async serverGone(client, error) {
-    if (!offlineActive(accountForClient(client))) return false;
+    if (!keptCopyUsable(accountForClient(client))) return false;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
     // The proxy answered, so a probe would pass; the server behind it is what's gone.
     if (error instanceof Error && error.name === 'GatewayError') {
@@ -452,7 +453,7 @@ const hooks: OfflineHooks = {
   },
   async blob(client, blobId, jmap) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return null;
+    if (!account || !keptCopyUsable(account)) return null;
     if (isLocalBlobId(blobId)) return heldFile(account, blobId);
     // An attachment, or a file from the Files area.
     const kept = await getStore().area<KeptBlob | null>(account, 'mail.getBlob', { jmap, blobId }).catch(() => null)
@@ -471,7 +472,7 @@ const hooks: OfflineHooks = {
   },
   async holdUpload(client, file, accountId) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return null;
+    if (!account || !keptCopyUsable(account)) return null;
     return holdFile(account, file, file.name, accountId);
   },
 };
@@ -567,7 +568,7 @@ function queuedResult(outboxId: number): SendEmailResult {
 const outbox: OutboxHooks = {
   shouldQueue(client) {
     const account = accountForClient(client);
-    if (!account || !offlineActive(account)) return false;
+    if (!account || !keptCopyUsable(account)) return false;
     // A local copy has no way to the server, whatever the probes last said.
     if (client.isOfflineOnly?.()) return true;
     return isOfflineNow(client.getServerUrl()) || (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -612,27 +613,18 @@ const outbox: OutboxHooks = {
 async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled: boolean; messageId?: string }> {
   const head = await raw.slice(0, 64 * 1024).text();
   const end = head.search(/\r?\n\r?\n/);
-  const block = (end >= 0 ? head.slice(0, end) : head).replace(/\r?\n[ \t]+/g, ' ');
-  const header = (name: string) => block.split(/\r?\n/).find((line) => line.toLowerCase().startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? '';
-  const to = ['to', 'cc'].flatMap((name) => header(name).split(',')).map((s) => s.trim()).filter(Boolean);
-  return {
-    summary: { subject: decodeMimeWords(header('subject')), to },
-    labelled: header('sio-label') !== '',
-    messageId: header('message-id').match(/<([^>\s]+)>/)?.[1],
-  };
-}
-
-function decodeMimeWords(value: string): string {
-  return value.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (whole, charset: string, encoding: string, text: string) => {
-    try {
-      const bytes = encoding.toUpperCase() === 'B'
-        ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-        : Uint8Array.from(text.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))), (c) => c.charCodeAt(0));
-      return new TextDecoder(charset).decode(bytes);
-    } catch {
-      return whole;
-    }
+  const headers: RawHeader[] = (end >= 0 ? head.slice(0, end) : head).split(/\r?\n(?![ \t])/).map((field) => {
+    const colon = field.indexOf(':');
+    return { name: field.slice(0, colon).trim(), value: field.slice(colon + 1) };
   });
+  const text = (name: string) => (headerValue({ name, form: 'asText', all: false }, headers) as string | null) ?? '';
+  const to = ['to', 'cc'].flatMap((name) => (headerValue({ name, form: 'asAddresses', all: false }, headers) as Array<{ name: string | null; email: string }> | null) ?? [])
+    .map((address) => (address.name ? `${address.name} <${address.email}>` : address.email));
+  return {
+    summary: { subject: text('subject'), to },
+    labelled: text('sio-label') !== '',
+    messageId: text('message-id').match(/<([^>\s]+)>/)?.[1],
+  };
 }
 
 /** Reads the queue into the store, for the outbox view and the banner. */
@@ -872,8 +864,10 @@ export async function flushAll(): Promise<void> {
   // The organisation's current word before anything goes: a label now
   // required, a send check now required or offline mode now forbidden must
   // stop what waited under the old rules.
+  const asked = Date.now();
   await usePolicyStore.getState().fetchPolicy();
-  if (usePolicyStore.getState().source !== 'server') {
+  // An answer with the public part alone leaves the rules this browser kept: it goes by those.
+  if (usePolicyStore.getState().source !== 'server' && !usePolicyStore.getState().answeredSince(asked)) {
     scheduleFlushAll(POLICY_RETRY_MS);
     return;
   }
@@ -926,6 +920,8 @@ export async function disableOffline(account: string): Promise<void> {
     // Remembered where the app would turn it on by itself.
     if (offlineDefaultOn()) writeChoice(account, { on: false });
   } finally {
+    // Agreed for this once, also when nothing was waiting.
+    confirmed.delete(account);
     disabling.delete(account);
   }
 }
@@ -944,6 +940,7 @@ export async function clearAccount(account: string): Promise<void> {
   syncTimers.delete(account);
   await nameLost(account, false);
   named.delete(account);
+  confirmed.delete(account);
   try {
     await getStore().remove(account);
   } catch {
@@ -1188,8 +1185,9 @@ export async function wipeEverything(): Promise<void> {
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
 export function enforcePolicy(): void {
-  const { loaded } = usePolicyStore.getState();
-  if (!loaded) return;
+  const { loaded, missing } = usePolicyStore.getState();
+  // With no policy at all nobody has forbidden anything: what's here stays.
+  if (!loaded || missing) return;
   for (const account of useOfflineStore.getState().enabled) {
     if (!policyDecided(account)) continue;
     // What the organisation says, not whether this window can open the store:
@@ -1335,6 +1333,11 @@ function followOtherTabs(event: StorageEvent): void {
 function followPolicy(): void {
   cleanups.push(usePolicyStore.subscribe((state, prev) => {
     if (state.rawPolicy !== prev.rawPolicy || state.loaded !== prev.loaded || state.subject !== prev.subject || state.subjectPending !== prev.subjectPending) enforcePolicy();
+    // Copying stood still without a policy, and the outbox waits for the server's word.
+    if (prev.missing && !state.missing && state.source !== 'fallback') {
+      for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 3_000);
+      scheduleFlushAll(1_000);
+    }
   }));
   cleanups.push(useAccountSubjects.subscribe(() => enforcePolicy()));
   enforcePolicy();
@@ -1549,7 +1552,7 @@ export async function offlineSessionFor(account: string, options: { withFolders?
   const policy = usePolicyStore.getState();
   await withinBootWait(!policy.loaded && !policy.fetching ? policy.fetchPolicy() : whenPolicySettled(BOOT_WAIT_MS));
   // Still nothing to go on: the usual start, which has its own errors.
-  if (!usePolicyStore.getState().loaded || !offlineActive(account)) return null;
+  if (!usePolicyStore.getState().loaded || !keptCopyUsable(account)) return null;
   registerOfflineHooks();
   try {
     // What's in the old database goes on moving behind the start.

@@ -58,6 +58,7 @@ describe('downSendGuards', () => {
         guard({ id: 'b', status: 'error', error: 'approval-denied' }),
         guard({ id: 'c', status: 'error', error: 'Privileged tier requires the "crypto:full" permission' }),
         guard({ id: 'd', status: 'enabled', forceEnabled: false, managed: false }),
+        guard({ id: 'e', status: 'error', error: 'admin-off' }),
       ],
     });
     expect(downSendGuards()).toEqual([]);

@@ -97,6 +97,8 @@ export async function POST(request: NextRequest) {
   }
 
   const updates: Record<string, unknown> = {};
+  // Branding fields left or made empty: stored as '' they would hide the bundled default.
+  const emptied: string[] = [];
   for (const [key, value] of Object.entries(valuesObj)) {
     if (!allowedKeys.includes(key)) {
       return NextResponse.json({ error: `Key not allowed in step ${step}: ${key}` }, { status: 400 });
@@ -129,12 +131,22 @@ export async function POST(request: NextRequest) {
       updates[key] = sanitized;
       continue;
     }
+    if (step === 'branding' && value === '') {
+      emptied.push(key);
+      continue;
+    }
     updates[key] = value;
   }
 
   try {
     await configManager.ensureLoaded();
     await configManager.setAdminConfig(updates);
+    if (emptied.length > 0) {
+      const sources = configManager.getAllWithSources();
+      for (const key of emptied) {
+        if (sources[key]?.source === 'admin') await configManager.removeAdminOverride(key);
+      }
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     const refused = configWriteErrorResponse(error);

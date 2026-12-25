@@ -1,4 +1,5 @@
 import { automaticFolders } from "@/lib/custom-unified";
+import { errorMessage } from "@/lib/error-message";
 import type { Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -9,6 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { loginClient, resolveActionClient, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
+import type { StoreGet } from "@/stores/email/types";
 
 /**
  * Folder lists of the logins in the unified scope, shared between builds.
@@ -27,6 +29,15 @@ const UNIFIED_MAILBOX_TTL_MS = 60_000;
 
 let unifiedMailboxGeneration = 0;
 
+/** The fetched folders, with the ones shown now for the accounts that couldn't answer, each account where it was. */
+export function withUnansweredAccounts(fetched: { mailboxes: Mailbox[]; failedAccountIds?: string[] }, shown: Mailbox[]): Mailbox[] {
+  const failed = new Set(fetched.failedAccountIds);
+  const kept = shown.filter((mb) => mb.accountId !== undefined && failed.has(mb.accountId));
+  if (kept.length === 0) return fetched.mailboxes;
+  const order = [...new Set([...shown, ...fetched.mailboxes].map((mb) => mb.accountId))];
+  return [...fetched.mailboxes, ...kept].sort((a, b) => order.indexOf(a.accountId) - order.indexOf(b.accountId));
+}
+
 const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; generation: number; state?: string; promise: Promise<Mailbox[]> }>>();
 
 /**
@@ -38,7 +49,7 @@ const unifiedMailboxCache = new WeakMap<object, Map<boolean, { at: number; gener
 async function unifiedMailboxesFor(
   client: IJMAPClient,
   includeGroup: boolean,
-): Promise<{ mailboxes: Mailbox[]; fresh: boolean }> {
+): Promise<{ mailboxes: Mailbox[]; fresh: boolean; failedAccountIds?: string[] }> {
   let perClient = unifiedMailboxCache.get(client);
   if (!perClient) {
     perClient = new Map();
@@ -48,21 +59,24 @@ async function unifiedMailboxesFor(
   if (hit && hit.generation === unifiedMailboxGeneration && Date.now() - hit.at < UNIFIED_MAILBOX_TTL_MS) {
     return { mailboxes: await hit.promise, fresh: false };
   }
+  let failedAccountIds: string[] | undefined;
   const entry: { at: number; generation: number; state?: string; promise: Promise<Mailbox[]> } = {
     at: Date.now(),
     generation: unifiedMailboxGeneration,
     state: client.getKnownState?.('Mailbox'),
-    promise: (includeGroup ? client.getAllMailboxes() : client.getMailboxes()).then((list) => {
+    promise: (includeGroup ? client.getAllMailboxes({ onFailedAccounts: (ids) => { failedAccountIds = ids; } }) : client.getMailboxes()).then((list) => {
       entry.state = client.getKnownState?.('Mailbox') ?? entry.state;
       return list;
     }),
   };
   perClient.set(includeGroup, entry);
   const slot = perClient;
-  entry.promise.catch(() => {
-    if (slot.get(includeGroup) === entry) slot.delete(includeGroup);
-  });
-  return { mailboxes: await entry.promise, fresh: true };
+  const drop = () => { if (slot.get(includeGroup) === entry) slot.delete(includeGroup); };
+  entry.promise.catch(drop);
+  const mailboxes = await entry.promise;
+  // A list that lacks an account is not kept: the next one asks again.
+  if (failedAccountIds?.length) drop();
+  return { mailboxes, fresh: true, failedAccountIds };
 }
 
 /**
@@ -77,7 +91,7 @@ export async function loadAccountMailboxes(
 ): Promise<boolean> {
   const withShared = opts.withShared ?? false;
   try {
-    const { mailboxes, fresh } = await unifiedMailboxesFor(client, withShared);
+    const { mailboxes, fresh, failedAccountIds } = await unifiedMailboxesFor(client, withShared);
     // Signed out meanwhile: the list is that session's, not the next one's.
     if (loginClient(accountId) !== client) return true;
     const state = emailState();
@@ -88,7 +102,10 @@ export async function loadAccountMailboxes(
     setEmailState((state) => ({
       accountMailboxes: { ...state.accountMailboxes, [accountId]: own },
       ...(withShared
-        ? { accountSharedMailboxes: { ...state.accountSharedMailboxes, [accountId]: mailboxes.filter((m) => m.isShared) } }
+        ? { accountSharedMailboxes: {
+            ...state.accountSharedMailboxes,
+            [accountId]: withUnansweredAccounts({ mailboxes: mailboxes.filter((m) => m.isShared), failedAccountIds }, state.accountSharedMailboxes[accountId] ?? []),
+          } }
         : {}),
     }));
     return true;
@@ -170,8 +187,8 @@ function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox
  * Builds the `UnifiedAccountClient[]` list used by every unified fan-out
  * action (browse, load-more, search). Each entry has a JMAP client plus a
  * fresh mailbox list so the helpers can resolve the role mailbox per account.
- * Accounts whose mailbox fetch fails are skipped - the unified result will
- * surface that in its per-account error map.
+ * An account whose mailbox fetch fails has no folders and a `loadError`, which
+ * the unified result carries in its per-account error map.
  *
  * When `includeGroup` is true, also emits one synthetic entry per shared
  * owner account reachable through each logged-in client. The shared entries
@@ -217,12 +234,19 @@ export async function buildUnifiedAccountClients(
   const fetched = await Promise.allSettled(authAccounts.map(async (a) => {
     const c = allClients.get(a.id);
     if (!c) return null;
-    return { a, c, ...(await unifiedMailboxesFor(c, includeGroup)) };
+    try {
+      return { a, c, ...(await unifiedMailboxesFor(c, includeGroup)) };
+    } catch (error) {
+      return { a, c, mailboxes: [], fresh: false, loadError: errorMessage(error) };
+    }
   }));
   for (const result of fetched) {
-    // Skip the account on mailbox fetch failure.
     if (result.status !== 'fulfilled' || !result.value) continue;
     const { a, c, mailboxes, fresh } = result.value;
+    if ('loadError' in result.value) {
+      built.push({ accountId: a.id, accountLabel: a.label || a.email, client: c, mailboxes: [], clientAccountId: a.id, jmapAccountId: c.getAccountId(), isShared: false, loadError: result.value.loadError });
+      continue;
+    }
     // A reused list never overwrites a live one, but fills a key nothing has published yet.
     const publish = (key: string, list: Mailbox[]) => {
       if (fresh || !emailState().accountMailboxes[key]) fetchedMailboxes[key] = list;
@@ -306,10 +330,10 @@ export async function buildUnifiedAccountClients(
  * Every entry reaches the server through the same login client; shared
  * entries are flagged so JMAP requests target the owner's accountId.
  */
-export function buildTagViewAccountClients(passedClient: IJMAPClient): UnifiedAccountClient[] {
-  const client = resolveActionClient(passedClient);
-  const mailboxes = resolveActionMailboxes();
-  const state = emailState();
+export function buildTagViewAccountClients(get: StoreGet, passedClient: IJMAPClient): UnifiedAccountClient[] {
+  const client = resolveActionClient(get, passedClient);
+  const mailboxes = resolveActionMailboxes(get);
+  const state = get();
   const auth = useAuthStore.getState();
   // AccountEntry.id of the login this client belongs to (`getClientForAccount`
   // key), stamped as `sourceClientAccountId` so actions resolve the client.
@@ -357,8 +381,8 @@ export function buildTagViewAccountClients(passedClient: IJMAPClient): UnifiedAc
  * The accounts a tag view lists: all of them, or only the group account
  * whose shared tag was picked in the sidebar (selectedKeywordAccountId).
  */
-export function tagViewAccounts(passedClient: IJMAPClient): UnifiedAccountClient[] {
-  const built = buildTagViewAccountClients(passedClient);
-  const scoped = emailState().selectedKeywordAccountId;
+export function tagViewAccounts(get: StoreGet, passedClient: IJMAPClient): UnifiedAccountClient[] {
+  const built = buildTagViewAccountClients(get, passedClient);
+  const scoped = get().selectedKeywordAccountId;
   return scoped ? built.filter((account) => account.jmapAccountId === scoped) : built;
 }

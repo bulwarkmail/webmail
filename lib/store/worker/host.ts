@@ -86,18 +86,23 @@ export class StoreHost {
       return { created: false };
     }
     const db = await this.options.storage.open(params.file, params.keyHex);
-    const created = !db.get("SELECT 1 AS yes FROM sqlite_master WHERE name = 'schema_migration'");
-    // Nothing to sync with yet. No file stays behind, or the next open couldn't tell that this one was new.
-    if (created && !params.session) {
+    let created = false;
+    try {
+      created = !db.get("SELECT 1 AS yes FROM sqlite_master WHERE name = 'schema_migration'");
+      this.startAccount(params, db, created);
+      return { created };
+    } catch (error) {
       db.close();
-      this.options.storage.remove(params.file);
-      throw new Error('No session for this account yet');
+      // No new file stays behind, or the next open couldn't tell that this one was new.
+      if (created) this.options.storage.remove(params.file);
+      throw error;
     }
-    const session = params.session ?? AccountEngine.storedSession(db);
-    if (!session) {
-      db.close();
-      throw new Error('No session for this account yet');
-    }
+  }
+
+  private startAccount(params: OpenAccountParams, db: StorageAdapter, created: boolean): void {
+    // Nothing to sync with yet.
+    const session = params.session ?? (created ? null : AccountEngine.storedSession(db));
+    if (!session) throw new Error('No session for this account yet');
     const account: OpenAccount = { db, file: params.file, auth: params.auth, pendingAuth: [], session, engine: undefined as unknown as AccountEngine };
     const transport = new FetchTransport({
       session: () => account.session,
@@ -123,7 +128,6 @@ export class StoreHost {
     account.engine.setOnline(this.online);
     this.accounts.set(params.account, account);
     void account.engine.requestSync();
-    return { created };
   }
 
   setAuth(account: string, auth: string | null): void {

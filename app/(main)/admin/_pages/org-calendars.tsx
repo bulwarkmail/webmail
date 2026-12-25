@@ -12,8 +12,8 @@ export function OrgCalendarsPage() {
   return (
     <OrgPage pageId="org-calendars" draft={draft}>
       <CompanyCalendarsSection draft={draft} />
-      <ResourcesSection key={draft.scopeId} draft={draft} />
-      <FreeBusySection draft={draft} />
+      <ResourcesSection key={`resources-${draft.scopeId}`} draft={draft} />
+      <FreeBusySection key={`free-busy-${draft.scopeId}`} draft={draft} />
       <OutOfOfficeCalendarSection draft={draft} />
     </OrgPage>
   );

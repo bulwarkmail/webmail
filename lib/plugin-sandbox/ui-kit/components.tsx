@@ -313,19 +313,18 @@ export function Combobox({
     return options.filter((o) => o.label.toLowerCase().includes(q));
   }, [options, isTyping, query]);
 
-  // When opening dropdown, pre-highlight the currently selected item or first item
+  // Opened, the selected item is highlighted, else the first; typed text
+  // highlights the first match that can be picked.
   React.useEffect(() => {
-    if (isOpen) {
-      if (multiple) {
-        setHighlightedIndex(filteredOptions.length > 0 ? 0 : -1);
-      } else {
-        const idx = filteredOptions.findIndex((o) => o.value === singleValue);
-        setHighlightedIndex(idx >= 0 ? idx : filteredOptions.length > 0 ? 0 : -1);
-      }
-    } else {
+    if (!isOpen || filteredOptions.length === 0) {
       setHighlightedIndex(-1);
+      return;
     }
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    const typed = isTyping && query.trim() !== '';
+    const idx = typed ? filteredOptions.findIndex((o) => !o.disabled)
+      : multiple ? 0 : filteredOptions.findIndex((o) => o.value === singleValue);
+    setHighlightedIndex(Math.max(0, idx));
+  }, [isOpen, isTyping, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-scroll highlighted option into view
   React.useEffect(() => {
@@ -1192,7 +1191,12 @@ export function ListRow({ title, subtitle, meta, icon, fileName, folder = false,
       tabIndex={clickable ? 0 : undefined}
       onClick={clickable ? onClick : undefined}
       onDoubleClick={disabled ? undefined : onDoubleClick}
-      onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } } : undefined}
+      onKeyDown={clickable ? (e) => {
+        // Keys of the checkbox and the buttons in the row are theirs.
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        onClick?.();
+      } : undefined}
       style={{
         // One line: 40 px at the default density (12 px), 24 px at the
         // compact ones, 48 px comfortable; with a subtitle 52 px at the default.

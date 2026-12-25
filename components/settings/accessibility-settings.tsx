@@ -21,7 +21,7 @@ import {
   MAIL_TEXT_SCALES,
   READ_ALOUD_RATES,
   TOAST_DURATIONS,
-  toastDurationAtLeast,
+  withinToastMinimum,
   type FontSize,
 } from '@/lib/accessibility-settings';
 import {
@@ -108,8 +108,7 @@ export function AccessibilitySettings() {
   const speechVoices = useSpeechVoices();
 
   const toastMin = getRestriction('toastDuration')?.min;
-  const allowsValue = (key: string, value: unknown) =>
-    key !== 'toastDuration' || typeof toastMin !== 'number' || toastDurationAtLeast(value as number, toastMin);
+  const allowsValue = (key: string, value: unknown) => withinToastMinimum(key, value, toastMin);
 
   const set = (key: string, value: unknown) => updateSetting(key as SettingKey, value as never);
 
@@ -167,7 +166,7 @@ export function AccessibilitySettings() {
   return (
     <div className="space-y-8">
       <SettingsSection id="presets" title={t('presets.title')} description={t('presets.description')}>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label={t('presets.title')}>
+        <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2" role="group" aria-label={t('presets.title')}>
           {ACCESSIBILITY_PRESET_IDS.map((id) => (
             <button
               key={id}

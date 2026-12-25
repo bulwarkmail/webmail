@@ -484,9 +484,19 @@
       "yesterday": "Ontem",
       "last_week": "Semana passada",
       "last_month": "Mês passado",
-      "older": "Mais antigos"
+      "older": "Mais antigos",
+      "tagged": "Com etiqueta",
+      "untagged": "Sem etiqueta",
+      "size_small": "Menos de 100 KB",
+      "size_medium": "100 KB a 1 MB",
+      "size_large": "1 a 10 MB",
+      "size_huge": "Mais de 10 MB",
+      "none": "Nenhum",
+      "unread": "Não lidos",
+      "read": "Lido",
+      "starred": "Com estrela",
+      "not_starred": "Sem estrela"
     },
-    "group_by_date": "Agrupar por data",
     "sections": {
       "unread": "Não lidos",
       "everything_else": "Todo o resto",
@@ -722,7 +732,6 @@
     "source_load_failed": "Não foi possível carregar o código-fonte da mensagem. Tente novamente ou exporte-a como .eml.",
     "source_copy_failed": "Não foi possível copiar o código-fonte",
     "source_truncated": "Mostrando os primeiros {size}. Exporte a mensagem para ver o restante.",
-    "source_copied": "Código-fonte copiado para a área de transferência",
     "attachments": "Anexos",
     "attachments_count": "{count, plural, one {# anexo} other {# anexos}}",
     "attachments_show_more": "Mostrar mais {count}",
@@ -1658,6 +1667,7 @@
     "left_folder": "{count, plural, one {Removida de {folder}. Fica na outra pasta.} other {# removidas de {folder}. Ficam nas outras pastas.}}",
     "plugin_stopped_action": "Um plugin interrompeu esta ação.",
     "error_loading": "Falha ao carregar e-mails",
+    "accounts_not_loaded": "Não foi possível carregar os e-mails de {accounts}.",
     "new_email": "Novo e-mail",
     "new_email_from": "De {sender}",
     "click_to_view": "Clique para visualizar",
@@ -1768,6 +1778,9 @@
     "download_blocked": "Sua organização desativou os downloads.",
     "export_blocked": "Sua organização desativou a exportação de e-mails.",
     "print_blocked": "Sua organização desativou a impressão."
+  },
+  "policy_load": {
+    "missing": "Não foi possível carregar as configurações da sua organização. Até que sejam carregadas, os downloads, a exportação e a impressão ficam desativados."
   },
   "third_party": {
     "push_needs_relay": "As notificações push precisam de um relay push mantido pela sua organização, e nenhum está configurado. Os novos e-mails continuam aparecendo enquanto o app estiver aberto.",
@@ -1893,7 +1906,18 @@
       "default_badge": "Padrão",
       "admin_enforced": "Imposto pelo administrador",
       "show_all": "Mostrar todos os {count} temas",
-      "show_fewer": "Mostrar menos"
+      "show_fewer": "Mostrar menos",
+      "changes": "Também altera {parts}. Suas próprias configurações voltam quando você escolhe outro tema.",
+      "part": {
+        "tabs": "as abas",
+        "layout": "o layout",
+        "list": "a lista de mensagens",
+        "spacing": "o espaçamento",
+        "reading": "a leitura",
+        "writing": "a escrita",
+        "keys": "os atalhos do teclado"
+      },
+      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema."
     },
     "tab_groups": {
       "apps": "Aplicativos",
@@ -1983,7 +2007,9 @@
         "label": "Layout da interface",
         "description": "Onde ficam a pesquisa, a navegação e as barras de ferramentas",
         "default": "Padrão",
-        "mountain_view": "Pesquisa em cima"
+        "mountain_view": "Largura total",
+        "tabs": "Abas",
+        "tabs_narrow": "Precisa de uma janela mais larga"
       },
       "animations": {
         "label": "Ativar animações",
@@ -2054,12 +2080,6 @@
         "label": "Caixas compartilhadas compactas",
         "description": "Mostra cada caixa de correio compartilhada como uma única linha que abre sua caixa de entrada, com suas pastas abaixo. As vazias, como Rascunhos ou Lixeira, são omitidas."
       },
-      "pro_interface": {
-        "label": "Interface Pro (experimental)",
-        "description": "Layout para usuários avançados, apenas no computador, com navegação de mensagens em várias abas e fluxos entre contas. A interface padrão não é afetada; você pode voltar a qualquer momento.",
-        "open_label": "Abrir interface Pro",
-        "back_to_standard": "Voltar ao padrão"
-      },
       "cross_unread": {
         "label": "Não lidos",
         "description": "Mostrar uma entrada Não lidos na Caixa de correio unificada, listando os e-mails não lidos das pastas selecionadas."
@@ -2087,8 +2107,7 @@
         "layout": "Layout",
         "sidebar": "Barra lateral",
         "accounts": "Várias contas",
-        "accounts_description": "Como suas contas e caixas compartilhadas aparecem juntas.",
-        "experimental": "Experimental"
+        "accounts_description": "Como suas contas e caixas compartilhadas aparecem juntas."
       },
       "account_marker": {
         "label": "Distinguir as contas",
@@ -2409,11 +2428,12 @@
         "focus": "Lista focada",
         "focus_description": "A lista, depois a mensagem em largura total",
         "horizontal": "Painel de leitura embaixo",
-        "horizontal_description": "Mensagem abaixo da lista"
+        "horizontal_description": "Mensagem abaixo da lista",
+        "wide": "Painel de leitura embaixo, largura total"
       },
       "list_columns": {
-        "label": "Mostrar a lista em colunas",
-        "description": "Exibir as linhas simples como uma tabela, com as colunas De, Assunto, Data e Tamanho sob um cabeçalho."
+        "label": "Mostrar a lista como tabela",
+        "description": "Uma linha por mensagem, com colunas que você pode ordenar, mover e redimensionar."
       },
       "plain_text_mode": {
         "label": "Apenas texto sem formatação",
@@ -2672,8 +2692,8 @@
         "description": "Adiciona um botão de direção à barra de ferramentas do editor para definir parágrafos da esquerda para a direita ou da direita para a esquerda"
       },
       "group_by_date": {
-        "label": "Agrupar por data",
-        "description": "Mostra as mensagens sob cabeçalhos de data como Hoje, Ontem e Semana passada. Só se aplica quando a lista está ordenada por data."
+        "label": "Cabeçalhos de grupo",
+        "description": "Mostra cabeçalhos que seguem a ordenação, como Hoje e Ontem, ou o nome do remetente."
       },
       "group_conversations": {
         "label": "Agrupar mensagens por conversa",
@@ -3290,6 +3310,25 @@
       "description": "Personalize como os e-mails e anexos baixados são nomeados.",
       "reset": "Restaurar padrão",
       "preview": "Visualização:",
+      "tokens": {
+        "date": "Data e hora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Hora (14.05.33)",
+        "year": "Ano, 4 dígitos",
+        "month": "Mês, 2 dígitos",
+        "day": "Dia, 2 dígitos",
+        "from": "Nome do remetente ou, se não houver, a parte antes do @",
+        "from_email": "Endereço do remetente",
+        "from_name": "Nome do remetente",
+        "to": "Nome do primeiro destinatário ou, se não houver, a parte antes do @",
+        "to_email": "Endereço do primeiro destinatário",
+        "to_name": "Nome do primeiro destinatário",
+        "subject": "Assunto",
+        "filename": "Nome do anexo com extensão",
+        "name": "Nome do anexo sem extensão",
+        "ext": "Extensão do arquivo sem o ponto",
+        "count": "Número de e-mails"
+      },
       "email_template": {
         "label": "Nome do arquivo de e-mail (.eml)",
         "description": "Modelo usado ao exportar um e-mail ou arrastá-lo para o sistema de arquivos. A extensão .eml é adicionada automaticamente."
@@ -4088,7 +4127,9 @@
       "reading_pane": "painel de leitura painel de visualização exibição dividida",
       "week_start": "início da semana primeiro dia segunda-feira domingo",
       "empty_trash": "esvaziar lixeira lixeira itens excluídos",
-      "do_not_disturb": "horário silencioso silenciar silêncio"
+      "do_not_disturb": "horário silencioso silenciar silêncio",
+      "search_bar_top": "Pesquisa em cima",
+      "tabs": "interface Pro Tabs abas lado a lado visualização dividida Thunderbird"
     },
     "desktop_notifications": {
       "title": "Neste computador",
@@ -4113,7 +4154,8 @@
   },
   "layout_preview": {
     "default_description": "Apps e pastas à esquerda, pesquisa acima da lista",
-    "mountain_view_description": "Pesquisa no topo, as mensagens abrem em largura total"
+    "mountain_view_description": "A lista preenche a janela, uma mensagem abre no lugar dela e a pesquisa fica no topo",
+    "tabs_description": "Mensagens, pastas e apps abrem em abas, duas lado a lado se quiser. Somente neste dispositivo."
   },
   "setup": {
     "title": "Configuração do Bulwark Webmail",
@@ -4527,7 +4569,8 @@
       "actions": "Ações de e-mail",
       "global": "Global",
       "threads": "Conversas",
-      "composer": "Redação"
+      "composer": "Redação",
+      "tabs": "Abas"
     },
     "navigation": {
       "next_email": "Próximo e-mail",
@@ -4572,7 +4615,16 @@
       "template_picker": "Abrir seletor de modelos"
     },
     "single_keys_off": "Os atalhos de uma tecla estão desativados. Os atalhos com Ctrl, Alt ou ⌘ continuam funcionando, assim como Delete, Enter, Escape e as setas.",
-    "tip_single_keys_off": "Você pode reativar os atalhos de uma tecla em Configurações > Acessibilidade."
+    "tip_single_keys_off": "Você pode reativar os atalhos de uma tecla em Configurações > Acessibilidade.",
+    "tabs": {
+      "next": "Próxima aba",
+      "previous": "Aba anterior",
+      "close": "Fechar aba",
+      "reopen": "Reabrir aba fechada",
+      "move": "Mover a aba para a direita ou para a esquerda",
+      "move_side": "Mover a aba para o outro lado",
+      "other_side": "Ir para o outro lado"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# mensagem nesta conversa} other {# mensagens nesta conversa}}",
@@ -4820,6 +4872,7 @@
     "delete_category": "Excluir categoria",
     "category_deleted": "Categoria \"{name}\" excluída",
     "category_delete_failed": "Não foi possível excluir a categoria",
+    "category_delete_partial": "Não foi possível remover a categoria \"{name}\" de: {contacts}",
     "undo": "Desfazer",
     "category_added": "Contato adicionado a {name}",
     "category_added_plural": "{count} contatos adicionados a {name}",
@@ -4913,6 +4966,10 @@
       "gender": "Gênero",
       "gender_masculine": "Masculino",
       "gender_feminine": "Feminino",
+      "gender_neuter": "Neutro",
+      "gender_common": "Comum",
+      "gender_animate": "Animado",
+      "gender_inanimate": "Inanimado",
       "gender_other": "Outro",
       "gender_none": "Não aplicável",
       "gender_unknown": "Desconhecido",
@@ -5683,6 +5740,7 @@
       "import_button": "Importar selecionados",
       "importing": "Importando eventos…",
       "success": "{count, plural, one {# evento importado} other {# eventos importados}}",
+      "refused": "{count, plural, one {Não foi possível importar # evento} other {Não foi possível importar # eventos}}: {reason}",
       "error": "Não foi possível importar o calendário",
       "file_too_large": "Arquivo excede o limite de 10 MB",
       "invalid_format": "Formato de arquivo de calendário inválido"
@@ -6419,7 +6477,9 @@
     "quota_desc": "Acompanhe o tamanho da sua caixa de correio aqui. O círculo vai se preenchendo à medida que você usa mais espaço.",
     "settings_section": "Primeiros passos",
     "email_list_desc_phone": "Seus e-mails aparecem aqui. Toque em um para lê-lo ou mantenha-o pressionado para ver mais ações.",
-    "contacts_list_desc_phone": "Aqui estão seus contatos. Toque em um contato para ver todos os detalhes. Você também pode criar contatos, importar vCards ou organizar os contatos em grupos."
+    "contacts_list_desc_phone": "Aqui estão seus contatos. Toque em um contato para ver todos os detalhes. Você também pode criar contatos, importar vCards ou organizar os contatos em grupos.",
+    "tabs_title": "Suas abas",
+    "tabs_desc": "Clique duas vezes em uma mensagem para mantê-la aberta em uma aba. Os apps também abrem em abas. Arraste uma aba até a borda esquerda ou direita da janela para ver duas ao mesmo tempo."
   },
   "unified_mailbox": {
     "search_unavailable": "A pesquisa não está disponível na visualização unificada"
@@ -6472,11 +6532,13 @@
     "skip_too_large": "Maiores do que o servidor aceita: {count}",
     "skip_deleted": "Excluídos no Thunderbird: {count}",
     "skip_embedded": "Mensagens anexadas a outras mensagens: {count}",
+    "skip_attachment": "Anexos que não puderam ser lidos: {count}",
     "skip_contact": "Contatos: {count}",
     "skip_calendar": "Itens de calendário: {count}",
     "skip_other": "Outros itens: {count}",
     "summary_failed": "Não foi possível importar: {count}",
     "failure_invalid": "não é uma mensagem válida",
+    "failure_unreadable_file": "o arquivo está danificado ou compactado de uma forma que o Bulwark não consegue ler",
     "untitled": "(sem assunto)",
     "cancelled_hint": "Para continuar mais tarde, importe os mesmos arquivos para a mesma pasta outra vez.",
     "close": "Fechar",
@@ -7767,7 +7829,6 @@
     "recent_searches": "Pesquisas recentes",
     "recurring": "Recorrente",
     "no_subject": "(sem assunto)",
-    "empty_hint": "Pesquise e-mails, contatos, eventos e arquivos em todas as contas. Experimente from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Lista por data",
     "grouped": "Agrupado",
     "load_more": "Carregar mais",
@@ -7859,11 +7920,8 @@
   "command_palette": {
     "title": "Paleta de comandos",
     "open": "Abrir a paleta de comandos",
-    "placeholder": "Digite um comando",
-    "placeholder_folders": "Escreva um comando ou uma pasta",
     "group_general": "Geral",
     "in_place": "em {name}",
-    "no_results": "Nenhum comando correspondente",
     "go_to": "Ir para {name}",
     "go_to_settings_page": "Ir para configurações de {name}",
     "compose": "Escrever",
@@ -7875,7 +7933,8 @@
     "group_actions": "Ações",
     "group_plugins": "Plugins",
     "group_account": "Conta",
-    "switch_to": "Alternar para {account}"
+    "switch_to": "Alternar para {account}",
+    "placeholder_search": "Pesquise ou escreva um comando"
   },
   "menuAudit": {
     "offline_header": "Você está offline. Algumas ações precisam de conexão.",
@@ -10805,6 +10864,12 @@
       "action_telemetry_set_errors_consent": "Contagens de erros alteradas",
       "action_telemetry_set_endpoint": "Endereço das estatísticas de uso alterado",
       "action_telemetry_send_now": "Envio das estatísticas de uso",
+      "action_updater_settings": "Configurações de atualização alteradas",
+      "action_updater_check": "Busca de atualizações solicitada",
+      "action_updater_update": "Atualização solicitada",
+      "action_updater_rollback": "Reversão solicitada",
+      "action_updater_restart": "Reinício solicitado",
+      "action_updater_reboot": "Reinício do host solicitado",
       "action_device_wipe_request": "Apagamento do dispositivo solicitado",
       "action_device_wipe_confirm": "Apagamento do dispositivo confirmado",
       "action_device_wipe_cancel": "Apagamento do dispositivo cancelado",
@@ -11345,7 +11410,6 @@
       },
       "delegates": {
         "description": "Os usuários podem dar a um colega acesso aos seus e-mails, calendários e catálogos de endereços em um só passo.",
-        "none_ticked": "Sem nenhuma das duas marcada, nada é limitado, então os usuários podem dar as duas. Marque “{option}” para permitir só acesso de leitura.",
         "note": "Ambas só limitam o que o Bulwark oferece: outros aplicativos ainda podem compartilhar."
       },
       "value_on": "ativado",
@@ -11366,6 +11430,7 @@
         "domains": "Mais domínios da organização",
         "domains_help": "Os próprios domínios dos seus usuários sempre contam como internos. Adicione aqui domínios de parceiros ou de empresas irmãs, um por linha ou separados por vírgulas. Um domínio abrange seus subdomínios: {example} também abrange {subdomain}.",
         "domains_rejected": "Deixados de fora, não são domínios: {list}",
+        "domains_over_limit": "Deixados de fora, são permitidos no máximo {max} domínios: {list}",
         "import": "Importar do plugin",
         "plugin_outdated_title": "Atualize ou remova o plugin External Mail Warning",
         "plugin_title": "Você pode remover o plugin External Mail Warning",
@@ -11825,5 +11890,199 @@
     "date_of": "{field}: data",
     "time_of": "{field}: hora",
     "invalid": "Introduza uma data como {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} de {total} mensagens abertas. Arraste menos de cada vez para abrir as restantes.",
+    "open_in_tab": "Abrir em uma nova aba",
+    "open_to_side": "Abrir ao lado",
+    "strip": "Abas abertas",
+    "strip_left": "Abas abertas, lado esquerdo",
+    "strip_right": "Abas abertas, lado direito",
+    "close_tab": "Fechar {title}",
+    "close": "Fechar",
+    "close_others": "Fechar as outras",
+    "recently_closed": "Fechadas recentemente",
+    "move_to_side": "Mover para o outro lado",
+    "move_to_window": "Mover para uma nova janela",
+    "all_tabs": "Todas as abas",
+    "divider": "Dividir o espaço entre os dois lados",
+    "opened": "Aberto em uma aba: {title}",
+    "opened_behind": "Aberto em uma aba em segundo plano: {title}",
+    "closed": "Aba fechada. Agora na frente: {title}",
+    "draft_elsewhere_title": "Este rascunho está aberto noutra janela",
+    "draft_elsewhere_body": "Continue a escrever lá ou feche-o primeiro lá.",
+    "open_in_browser_tab": "Abrir em nova aba do navegador"
+  },
+  "documents": {
+    "setting_title": "Documentos",
+    "open_in": {
+      "label": "Abrir documentos",
+      "here": "Na visualização atual",
+      "tab": "Em uma aba",
+      "browser_tab": "Em uma nova aba do navegador",
+      "window": "Em uma nova janela"
+    },
+    "edit_in_browser_tab": "Editar em nova aba do navegador",
+    "view_in_browser_tab": "Ver em nova aba do navegador",
+    "edit_in_window": "Editar em nova janela",
+    "view_in_window": "Ver em nova janela",
+    "blocked_here": "O navegador bloqueou a nova janela, então o documento foi aberto aqui.",
+    "elsewhere_title": "“{name}” está aberto em outra janela",
+    "elsewhere_body": "Continue lá ou feche-o lá primeiro.",
+    "access_ends": "A edição termina às {time}. Salve e reabra o documento para continuar.",
+    "access_over": "A sessão de edição terminou. Reabra o documento para continuar.",
+    "save_reopen": "Salvar e reabrir",
+    "reopen": "Reabrir",
+    "close_title": "Fechar “{name}”?",
+    "unsaved_failed": "Não foi possível salvar suas últimas alterações.",
+    "unsaved_unknown": "Este editor não informa se suas últimas alterações foram salvas.",
+    "close_anyway": "Fechar mesmo assim",
+    "keep_open": "Manter aberto",
+    "try_again": "Tentar novamente",
+    "not_loaded": "Este documento não pode ser aberto agora",
+    "gone": "Este documento não existe mais",
+    "not_confirmed": "Salvamento não confirmado: {names}",
+    "locked_unconfirmed": "O aplicativo foi bloqueado antes que o salvamento de um documento aberto fosse confirmado. Verifique suas últimas alterações."
+  },
+  "mail_list": {
+    "columns": "Colunas",
+    "choose_columns": "Escolher colunas",
+    "reset_columns": "Redefinir colunas",
+    "move_earlier": "Mover para o início",
+    "move_later": "Mover para o fim",
+    "sorted": {
+      "asc": "{column}, em ordem crescente",
+      "desc": "{column}, em ordem decrescente"
+    },
+    "column": {
+      "select": "Seleção",
+      "thread": "Conversas",
+      "star": "Estrela",
+      "correspondent": "Correspondentes",
+      "unreadCount": "Não lidas na conversa",
+      "total": "Mensagens na conversa",
+      "attachment": "Anexo",
+      "subject": "Assunto",
+      "unread": "Não lidos",
+      "sender": "De",
+      "recipient": "Para",
+      "junk": "Spam",
+      "date": "Data",
+      "received": "Recebido",
+      "status": "Status",
+      "size": "Tamanho",
+      "tags": "Etiquetas",
+      "account": "Conta",
+      "priority": "Prioridade",
+      "folder": "Pasta",
+      "delete": "Excluir"
+    },
+    "selected": "{count, plural, one {# selecionada} many {# selecionadas} other {# selecionadas}}",
+    "replies": "{count, plural, one {# resposta} many {# respostas} other {# respostas}}",
+    "display": "Opções de exibição",
+    "group_by_sort": "Cabeçalhos de grupo",
+    "view": {
+      "cards": "Cartões",
+      "right": "À direita",
+      "wide": "Abaixo, largura total",
+      "conversations": "Agrupar conversas",
+      "table": "Tabela",
+      "pane": "Painel de leitura",
+      "below": "Abaixo da lista",
+      "off": "Desativado"
+    },
+    "quick_filter": {
+      "label": "Filtro rápido",
+      "pin": "Manter o filtro ao abrir outra pasta",
+      "placeholder": "Filtrar estas mensagens",
+      "where": "Pesquisar em:",
+      "tags_match": "Correspondência de etiquetas",
+      "match": {
+        "any": "Qualquer uma destas",
+        "all": "Todas estas",
+        "none": "Nenhuma destas"
+      },
+      "unread": "Não lidos",
+      "starred": "Com estrela",
+      "contact": "Dos meus contatos",
+      "tags": "Etiquetas",
+      "attachment": "Anexo",
+      "count": "{count, plural, one {# mensagem} other {# mensagens}}",
+      "field": {
+        "sender": "Remetente",
+        "recipients": "Destinatários",
+        "subject": "Assunto",
+        "body": "Corpo"
+      },
+      "more": "Filtrar por…"
+    },
+    "status": {
+      "read": "Lido",
+      "unread": "Não lidos",
+      "replied": "Respondido",
+      "forwarded": "Encaminhado"
+    },
+    "mark_read": "Marcar como lida",
+    "mark_unread": "Marcar como não lida",
+    "junk": "Marcar como spam",
+    "not_junk": "Não é spam",
+    "delete": "Excluir",
+    "messages": "{count, plural, one {# mensagem} other {# mensagens}}"
+  },
+  "mail_parts": {
+    "get_messages": "Buscar mensagens",
+    "get_messages_for": "Buscar mensagens de…",
+    "folder_options": "Opções do painel de pastas",
+    "total_messages": "Número total de mensagens",
+    "hide_folder_header": "Ocultar esta barra",
+    "show_folder_header": "Mostrar a barra acima das pastas",
+    "selection_more": "{count, plural, one {mais #} many {mais #} other {mais #}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Os atalhos do Bulwark estão ativos.",
+    "thunderbird_on": "Os atalhos do Thunderbird estão ativos.",
+    "use_bulwark": "Usar os atalhos do Bulwark",
+    "use_thunderbird": "Usar os atalhos do Thunderbird",
+    "previous_unread": "E-mail não lido anterior",
+    "no_unread_above": "Não há e-mails não lidos mais acima na lista",
+    "next_unread_conversation": "Próxima conversa não lida",
+    "scroll": "Rolar e depois ir para e-mail não lido",
+    "panes": "Próximo painel / anterior",
+    "reading_pane": "Mostrar ou ocultar o painel de leitura",
+    "side_panel": "Mostrar ou ocultar o painel lateral",
+    "toggle_read": "Marcar como lida ou não lida",
+    "tag": "Adicionar ou remover a etiqueta 1 a 9",
+    "remove_tags": "Remover todas as etiquetas",
+    "quick_filter": "Filtro rápido",
+    "search_filters": "Pesquisar com filtros",
+    "select_conversation": "Selecionar a conversa",
+    "rename_folder": "Renomear pasta",
+    "expand_all": "Expandir todas as conversas",
+    "collapse_all": "Recolher todas as conversas",
+    "select_tab": "Ir para a aba 1 a 8 ou para a última",
+    "find": "Localizar na mensagem",
+    "find_place": "{at} de {of}",
+    "find_none": "Não encontrado",
+    "find_next": "Próxima ocorrência",
+    "find_previous": "Ocorrência anterior",
+    "conversation_read": "Marcar conversa como lida",
+    "find_close": "Fechar pesquisa"
+  },
+  "shell_bars": {
+    "app_menu": "Menu de apps",
+    "new": "Novo",
+    "go_to": "Ir para",
+    "status_bar": "Barra de status",
+    "online": "Conectado",
+    "reconnecting": "Reconectando…",
+    "hide_rail": "Ocultar a barra de navegação",
+    "show_rail": "Mostrar a barra de navegação",
+    "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Escolha um layout",
+    "change_later": "Pode alterar isto mais tarde em Configurações > Aparência.",
+    "skip": "Ignorar",
+    "continue": "Continuar"
   }
 }

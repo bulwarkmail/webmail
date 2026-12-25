@@ -723,6 +723,19 @@ describe('what enabling and disabling say when they fail', () => {
     await expect(disableWebPush({ client, relayBaseUrl: RELAY })).resolves.toBeUndefined();
   });
 
+  it('turns off without an error when the browser cannot retrieve its subscription', async () => {
+    const { registration } = installPushBrowser();
+    registration.pushManager.getSubscription.mockRejectedValue(new DOMException('Error retrieving push subscription', 'AbortError'));
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
+    localStorage.setItem(SUB_KEY, 'push-mine');
+    const client = makeClient([sub('push-mine', THIS_DEVICE)]);
+    installFetch({});
+
+    await expect(disableWebPush({ client, relayBaseUrl: RELAY })).resolves.toBeUndefined();
+
+    expect(client.destroyed).toEqual(['push-mine']);
+  });
+
   it('keeps the browser subscription for the other account, and says nothing when all went well', async () => {
     const { browserSub } = installPushBrowser();
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);

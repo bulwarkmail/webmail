@@ -498,23 +498,21 @@ export async function calendarRows(
 }
 
 /**
- * Turn on the Pro (multi-account) interface via the settings UI, so the
- * calendar/contacts aggregate across accounts. Done through the real toggle
- * (not a reload/seed) because the app doesn't survive a hard reload in tests
- * and seeding proInterface before login destabilises the add-account popover.
+ * Turn on tabs in Settings, so the calendar/contacts aggregate across accounts.
+ * Done through the real layout choice (not a reload/seed) because the app
+ * doesn't survive a hard reload in tests and seeding proInterface before login
+ * destabilises the add-account popover.
  */
 export async function enableProInterface(page: Page): Promise<void> {
+  // The tour's step about tabs would lie over the page the test opens next.
+  await page.evaluate(() => localStorage.setItem('bulwark.tabsIntro.v1', 'done'));
   await page.locator('a[href$="/settings"]').first().click();
   await page.locator('[data-testid="settings-tab-appearance"]').first().click();
-  // The Pro interface is an advanced setting, hidden until the switch is on.
-  const advanced = page.locator('[data-testid="settings-advanced-switch"]').first();
-  await advanced.waitFor({ state: 'visible', timeout: 30000 });
-  if ((await advanced.getAttribute('aria-checked')) !== 'true') await advanced.click();
-  const toggle = page.locator('[data-testid="setting-pro-interface"]').first();
-  await toggle.waitFor({ state: 'visible', timeout: 30000 });
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') {
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  const tabs = page.locator('[data-option-value="tabs"]').first();
+  await tabs.waitFor({ state: 'visible', timeout: 30000 });
+  if ((await tabs.getAttribute('aria-pressed')) !== 'true') {
+    await tabs.click();
+    await expect(tabs).toHaveAttribute('aria-pressed', 'true');
   }
 }
 

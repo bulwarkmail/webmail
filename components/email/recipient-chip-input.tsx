@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import { isValidEmail } from "@/lib/validation";
 import { recipientDisplayName } from "@/lib/recipient-announcements";
 import {
@@ -87,7 +88,7 @@ const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
               <UsersGroup className="w-3.5 h-3.5 text-primary" aria-hidden />
             </span>
           ) : (
-            <Avatar name={r.name} email={r.email} size="sm" className="shrink-0 w-6 h-6 text-[0.625rem]" />
+            <Avatar name={r.name} email={r.email} size="sm" className="shrink-0 w-6 h-6 text-3xs" />
           )}
           {/* Name above address on a phone: side by side, both were cut to
               a few letters in the narrow field ("Use… <userb@exa…"). */}
@@ -363,6 +364,7 @@ export function RecipientChipInput({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === 'Escape' && activeAutoField === field) {
       onAutoKeyDown(e, field, highlightIndex);
       return;
@@ -686,6 +688,7 @@ export function RecipientChipInput({
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   onKeyDown={(e) => {
+                    if (isComposingKey(e)) return;
                     if (e.key === 'Enter') {
                       handleSaveEdit(editValue);
                     } else if (e.key === 'Escape') {

@@ -29,6 +29,7 @@ const GIT_COMMIT = process.env.NEXT_PUBLIC_GIT_COMMIT || "unknown";
 const UPSTREAM_SOURCE_URL = "https://github.com/bulwarkmail/webmail";
 
 function VersionUpdateTag() {
+  const t = useTranslations('admin.version');
   const status = useUpdateStore((s) => s.status);
   const startPolling = useUpdateStore((s) => s.startPolling);
 
@@ -41,20 +42,21 @@ function VersionUpdateTag() {
 
   const important = status.severity === 'security' || status.severity === 'deprecated';
   const label =
-    status.severity === 'security' ? 'security'
-    : status.severity === 'deprecated' ? 'deprecated'
-    : status.latest ?? 'update';
+    status.severity === 'security' ? t('severity_security')
+    : status.severity === 'deprecated' ? t('severity_deprecated')
+    : status.latest ? `${t('severity_normal')}: ${status.latest}`
+    : t('severity_normal');
 
   return (
     <span
       className={cn(
-        "ms-2 inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.625rem] font-medium align-middle",
+        "ms-2 inline-flex items-center rounded-full px-1.5 py-0.5 text-3xs font-medium align-middle",
         important
           ? "bg-red-500/15 text-red-700 dark:text-red-300"
           : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
       )}
     >
-      {important ? label : `update: ${label}`}
+      {label}
     </span>
   );
 }
@@ -115,7 +117,7 @@ export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
           />
           <div className="min-w-0">
             <p className="text-xs font-medium text-foreground truncate">{branded ? appName : t('about.title')}</p>
-            <p className="text-[0.6875rem] text-muted-foreground truncate">
+            <p className="text-2xs text-muted-foreground truncate">
               {showVersion ? (
                 <>
                   v{APP_VERSION} <span className="text-muted-foreground">({GIT_COMMIT})</span>
@@ -129,7 +131,7 @@ export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
           href={sourceCodeUrl || UPSTREAM_SOURCE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 inline-flex items-center gap-1 text-[0.6875rem] text-muted-foreground hover:text-foreground transition-colors"
+          className="shrink-0 inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground transition-colors"
         >
           {sourceCodeUrl ? t('about.source_code') : 'GitHub'} <ExternalLink className="w-3 h-3" />
         </a>

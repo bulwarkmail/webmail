@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { useEmailStore } from '@/stores/email-store';
 import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
@@ -24,6 +24,7 @@ import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { cn } from '@/lib/cn';
+import { isComposingKey } from '@/lib/composing-key';
 import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import {
@@ -93,14 +94,16 @@ const ICON_CHOICES: { name: string; icon: AppIcon }[] = [
  * The small menu of folder icons a folder row opens. Not the searchable
  * IconPicker of the sidebar apps: folders keep their own short set of names.
  */
-function FolderIconMenu({ currentIcon, onSelect, onClose }: {
+function FolderIconMenu({ buttonRef, currentIcon, onSelect, onClose }: {
+  /** The button that opened the menu: a press on it is not outside. */
+  buttonRef: RefObject<HTMLButtonElement | null>;
   currentIcon: string;
   onSelect: (iconName: string) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  useOutsidePress(true, [ref], onClose);
+  useOutsidePress(true, [ref, buttonRef], onClose);
   useEscapeKey(true, onClose);
 
   return (
@@ -189,6 +192,7 @@ export function FolderSettings() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [iconPickerId, setIconPickerId] = useState<string | null>(null);
+  const iconButtonRef = useRef<HTMLButtonElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
 
@@ -544,6 +548,7 @@ export function FolderSettings() {
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             onKeyDown={(e) => {
+              if (isComposingKey(e)) return;
               if (e.key === 'Enter') handleCreate();
               if (e.key === 'Escape') {
                 setIsCreating(false);
@@ -599,6 +604,7 @@ export function FolderSettings() {
             value={editingName}
             onChange={(e) => setEditingName(e.target.value)}
             onKeyDown={(e) => {
+              if (isComposingKey(e)) return;
               if (e.key === 'Enter') handleRename(mb.id);
               if (e.key === 'Escape') cancelEdit();
             }}
@@ -684,6 +690,7 @@ export function FolderSettings() {
             <div className="relative flex-shrink-0">
               {folderIconsAllowed ? (
                 <button
+                  ref={iconPickerId === mb.id ? iconButtonRef : undefined}
                   onClick={() => setIconPickerId(iconPickerId === mb.id ? null : mb.id)}
                   className={cn(
                     "p-1 rounded-md transition-colors",
@@ -708,6 +715,7 @@ export function FolderSettings() {
               )}
               {folderIconsAllowed && iconPickerId === mb.id && (
                 <FolderIconMenu
+                  buttonRef={iconButtonRef}
                   currentIcon={getIconName(mb)}
                   onSelect={(iconName) => {
                     setFolderIcon(mb.id, iconName);
@@ -734,12 +742,12 @@ export function FolderSettings() {
               name, so they sit behind a ⋮ (right-click opens it too). */}
           <IconButton
             label={t('actions', { name: folderName(mb) })}
-            className="sm:hidden flex-shrink-0 text-muted-foreground"
+            className="@lg:hidden flex-shrink-0 text-muted-foreground"
             onClick={(e) => openContextMenuFrom(e.currentTarget, mb, 'end')}
           >
             <MoreVertical />
           </IconButton>
-          <div className="hidden sm:flex items-center gap-0.5 flex-shrink-0">
+          <div className="hidden @lg:flex items-center gap-0.5 flex-shrink-0">
             <Select
               value={folderCountModes?.[mb.id] ?? ''}
               onChange={(value) => setCountMode(mb.id, value)}

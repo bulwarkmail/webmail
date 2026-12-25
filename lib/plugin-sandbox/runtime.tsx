@@ -524,6 +524,8 @@ interface ProxyFetchInit {
 }
 
 async function proxyFetch(credentialId: string, url: string, init: ProxyFetchInit = {}): Promise<unknown> {
+  // The abort event of a signal already aborted doesn't come again.
+  if (init.signal?.aborted) throw new Error('cancelled');
   const streamId = uid().replace(/[^a-z0-9]/g, '').slice(0, 24);
   const entry: ProxyStream = { onProgress: init.onProgress };
   proxyStreams.set(streamId, entry);

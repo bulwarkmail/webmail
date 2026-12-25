@@ -499,6 +499,11 @@ describe('Reply with attachments', () => {
   it('leaves out Reply all where it would reach nobody else', () => {
     useIdentityStore.setState({ identities: [{ id: 'i1', email: 'bob@example.com', name: 'Bob' }] } as never);
     expect(keys({ attachments: [file] }).map((entry) => entry.key)).toEqual(['reply_with_attachments']);
+    // The sender listed again in To is no second person.
+    const own = { id: 'i2', email: 'me@example.com', name: 'Me' };
+    useIdentityStore.setState({ identities: [own] } as never);
+    const both = { attachments: [file], from: [{ email: 'bob@example.com' }], to: [{ email: 'me@example.com' }, { email: 'bob@example.com' }] };
+    expect(keys(both).map((entry) => entry.key)).toEqual(['reply_with_attachments']);
     useIdentityStore.setState({ identities: [] } as never);
   });
 

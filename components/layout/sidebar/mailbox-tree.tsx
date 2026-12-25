@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, useMemo, Fragment } from "react";
+import { memo, useContext, useState, useMemo, Fragment } from "react";
 import { useTranslations } from "next-intl";
 import {
   ChevronDown,
@@ -22,12 +22,15 @@ import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/e
 import { toast } from "@/stores/toast-store";
 import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { usePaneId } from "@/hooks/use-pane-context";
+import { FolderTabMenuContext, openFolderInTab } from "./folder-tabs";
 import {
   isMailboxMuted,
 } from "@/lib/notification-mutes";
 import { batchToastTitle } from "@/lib/selection-toast";
 import { FolderInitial, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
 import { subtreeUnread } from "@/components/layout/sidebar/section-header";
+import { useEmailStore } from "@/stores/email-store";
 
 /** Whether new mail in this folder of the active login stays silent (#1169). */
 function useMutedMailbox(node: MailboxNode | null): boolean {
@@ -93,6 +96,8 @@ interface MailboxTreeItemProps {
    *  shared account it stands for, next to the folder-to-tab drag. */
   onRowDragStart?: (e: React.DragEvent) => void;
   onRowDragEnd?: () => void;
+  /** The rows hang under a row of their own (their account's): so much deeper. */
+  baseDepth?: number;
 }
 
 const MAILBOX_ROW_BATCH = 250;
@@ -154,7 +159,7 @@ export function MailboxTreeRows({
       <SidebarRow
         icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
         label={t('show_more')}
-        depth={0}
+        depth={props.baseDepth ?? 0}
         isSelected={false}
         isCollapsed={props.isCollapsed}
         onClick={() => setLimit(visibleCount + MAILBOX_ROW_BATCH)}
@@ -177,7 +182,7 @@ export function useFolderMoveToasts() {
         count === 1
           ? tListExtra('moved_to', { mailbox: mailboxName })
           : batchToastTitle(tRoot, 'move', count, useSettingsStore.getState().disableThreading, mailboxName),
-        undoMoveAction(useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
+        undoMoveAction(useEmailStore.getState, useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
       );
     },
     onError: () => {
@@ -202,6 +207,7 @@ function MailboxTreeItemRow({
   initials = false,
   onRowDragStart,
   onRowDragEnd,
+  baseDepth = 0,
 }: MailboxTreeItemProps) {
   const tSidebar = useTranslations('sidebar');
   const moveToasts = useFolderMoveToasts();
@@ -224,6 +230,19 @@ function MailboxTreeItemRow({
   // onto a tab strip / pane and open as its own tab. Native HTML5 DnD - the
   // Pro shell's drop targets live outside any dnd-kit context.
   const tabDrag = isEmbedded && !isVirtualNode && !pickOnly;
+  const paneId = usePaneId();
+  const openTabMenu = useContext(FolderTabMenuContext);
+  const folderRef = { mailboxId: node.id, name: label, accountId: dragAccountId ?? null };
+  // A middle click opens the folder in a tab in front, with Shift behind this one, and
+  // leaves the list on the folder it shows. Its press would start the browser's autoscroll.
+  const middleClickHandlers = tabDrag ? {
+    onMouseDown: (e: React.MouseEvent) => { if (e.button === 1) e.preventDefault(); },
+    onAuxClick: (e: React.MouseEvent) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      openFolderInTab(folderRef, paneId, e.shiftKey ? "background" : "front");
+    },
+  } : undefined;
   const folderDragHandlers: Record<string, unknown> | undefined =
     tabDrag || onRowDragStart
       ? {
@@ -271,7 +290,7 @@ function MailboxTreeItemRow({
         testName={node.name}
         testMailboxId={node.id}
         testShared={node.isShared}
-        depth={node.depth}
+        depth={node.depth + baseDepth}
         isSelected={isSelected}
         isVirtual={isVirtualNode}
         unread={node.unreadEmails}
@@ -285,12 +304,16 @@ function MailboxTreeItemRow({
           folderDragHandlers || (globalDragging && !pickOnly)
             ? {
                 ...(folderDragHandlers ?? {}),
+                ...(middleClickHandlers ?? {}),
                 ...(globalDragging && !pickOnly ? (dropHandlers as Record<string, unknown>) : {}),
               }
             : undefined
         }
         isValidDropTarget={isValidDropTarget && !pickOnly}
-        onContextMenu={onContextMenu && !isVirtualNode ? (e) => onContextMenu(e, node) : undefined}
+        onContextMenu={isVirtualNode ? undefined
+          : onContextMenu ? (e) => onContextMenu(e, node)
+          : tabDrag && dragAccountId && openTabMenu ? (e) => openTabMenu(e, folderRef)
+          : undefined}
         muted={muted}
         subfolderUnread={hasChildren && (isCollapsed || !isExpanded) ? subtreeUnread(node) : 0}
       />

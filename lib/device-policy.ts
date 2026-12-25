@@ -32,6 +32,7 @@ import { desktopOfflinePolicy } from '@/lib/desktop/policy';
 import { subjectForAccount } from '@/lib/org/account-subjects';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import type { StoreGet } from '@/stores/email/types';
 import { usePolicyStore } from '@/stores/policy-store';
 
 export type DevicePolicy = OrganisationPolicy['devices'];
@@ -54,10 +55,11 @@ export type DeviceSubject = string | null | undefined | { sourceClientAccountId?
  * its stamp in the unified views and Pro tabs, else the account whose
  * folders the sidebar shows (another account's Inbox opened from the
  * multi-account sidebar), else the active account (null). The same rule as
- * resolveEmailBlobContext uses to fetch the message.
+ * resolveEmailBlobContext uses to fetch the message. `view`: the store of the mail view
+ * it is shown in, when that is a folder's own tab.
  */
-export function deviceSubjectOf(email: { sourceClientAccountId?: string | null } | null | undefined): string | null {
-  return email?.sourceClientAccountId ?? useEmailStore.getState().viewingAccountId ?? null;
+export function deviceSubjectOf(email: { sourceClientAccountId?: string | null } | null | undefined, view: StoreGet = useEmailStore.getState): string | null {
+  return email?.sourceClientAccountId ?? view().viewingAccountId ?? null;
 }
 
 function accountIdOf(subject: DeviceSubject): string | null {

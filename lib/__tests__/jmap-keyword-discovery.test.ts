@@ -223,6 +223,20 @@ describe('JMAPClient.discoverKeywords', () => {
     expect(result.complete).toBe(false);
   });
 
+  it.each([0, 1])('calls the scan incomplete when the server refuses call %i of a page', async (refused) => {
+    const client = await connectedClient({ maxObjectsInGet: 2 });
+    recordRequests((_calls, index) => {
+      if (index === 0) return page(['m1', 'm2'], [{ '$label:a': true }, {}], 3);
+      const last = page(['m3'], [{}]);
+      last.methodResponses[refused] = ['error', { type: 'serverFail' } as never, String(refused)];
+      return last;
+    });
+
+    const result = await client.discoverKeywords();
+
+    expect(result).toMatchObject({ keywords: { '$label:a': 1 }, scanned: 2, total: 3, complete: false });
+  });
+
   it('handles an account with no mail at all', async () => {
     const client = await connectedClient();
     recordRequests(() => page([], [], 0));

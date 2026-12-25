@@ -22,6 +22,8 @@ interface MobileHeaderProps {
   className?: string;
   /** Id of the sidebar this header's menu button toggles. */
   sidebarId?: string;
+  /** A view without a sidebar: no menu button. */
+  noSidebar?: boolean;
   /**
    * When set, the mailbox title is replaced by a tappable search field and
    * this fires instead. The folder name stays visible in the drawer, so the
@@ -49,6 +51,7 @@ export function MobileHeader({
   onSearch,
   className,
   sidebarId,
+  noSidebar = false,
   onOpenSearch,
   searchPlaceholder,
   onClearSearch,
@@ -91,7 +94,7 @@ export function MobileHeader({
     >
       {/* Left action: Menu or Back button */}
       <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
-        <Button
+        {(showBack || !noSidebar) && <Button
           variant="ghost"
           size="icon"
           onClick={handleLeftAction}
@@ -111,7 +114,7 @@ export function MobileHeader({
           ) : (
             <Menu className="h-5 w-5" />
           )}
-        </Button>
+        </Button>}
 
         {/* Title, unless the bar is in search-first mode */}
         {/* Not a heading: the app's h1 already names the folder ("Inbox – Mail"). */}

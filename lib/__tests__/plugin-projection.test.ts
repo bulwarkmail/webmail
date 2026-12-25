@@ -21,6 +21,15 @@ describe('plugin projections', () => {
     ]);
   });
 
+  it('leaves the unknown parts of a contact date out', () => {
+    const view = contactToView({
+      id: 'c1', addressBookIds: { ab: true },
+      anniversaries: Object.fromEntries([{ year: 2010 }, { year: 2010, month: 6 }, { month: 6 }, {}]
+        .map((date, i) => [`d${i}`, { kind: 'wedding', date: { '@type': 'PartialDate', ...date } }])),
+    } as unknown as ContactCard);
+    expect(view.anniversaries.map((a) => a.date)).toEqual(['2010', '2010-06', '--06', '']);
+  });
+
   it('leaves the body out of an email summary', () => {
     const summary = emailSummary({
       id: 'm1', threadId: 't', mailboxIds: { inbox: true, old: false }, keywords: { $seen: true },

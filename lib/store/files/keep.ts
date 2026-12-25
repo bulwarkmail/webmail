@@ -439,14 +439,24 @@ export function pinFile(ctx: StoreContext, ref: NodeRef): { kept: boolean } {
   return { kept };
 }
 
+/** Whether a file that is kept needs this content, as its own or as the one before its new version arrives. */
+function isNeeded(db: StorageAdapter, jmap: string, blobId: string): boolean {
+  return Boolean(db.get(
+    'SELECT 1 AS x FROM file_node WHERE jmap = ? AND (blob_id = ? OR stale_blob_id = ?) AND (pinned = 1 OR opened_at IS NOT NULL)',
+    [jmap, blobId, blobId],
+  ));
+}
+
 /** Back to being a recently opened file, or let go of it if it never was one. */
 export function unpinFile(ctx: StoreContext, ref: NodeRef): void {
   const row = fileRow(ctx.db, ref);
   ctx.db.transaction(() => {
     ctx.db.run('UPDATE file_node SET pinned = 0, pinned_at = NULL WHERE jmap = ? AND id = ?', [ref.jmap, ref.id]);
     if (!wantedRow(ctx.db, ref.jmap, row.blob_id as string)) {
-      dropBlob(ctx.db, ref.jmap, row.blob_id as string);
-      if (row.stale_blob_id) dropBlob(ctx.db, ref.jmap, row.stale_blob_id);
+      ctx.db.run('UPDATE file_node SET stale_blob_id = NULL WHERE jmap = ? AND id = ?', [ref.jmap, ref.id]);
+      for (const blobId of [row.blob_id, row.stale_blob_id]) {
+        if (blobId && !isNeeded(ctx.db, ref.jmap, blobId)) dropBlob(ctx.db, ref.jmap, blobId);
+      }
     }
   });
 }

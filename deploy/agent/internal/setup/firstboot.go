@@ -38,7 +38,7 @@ var firstbootSteps = []string{stepSystem, stepAnswers, stepUpdates, stepSetup}
 type Prompter interface {
 	io.Writer
 	AskTimeout(ctx context.Context, question, def string, d time.Duration) (string, bool, error)
-	AskSecret(question string) (string, error)
+	AskSecret(ctx context.Context, question string) (string, error)
 	// Private shows text on the console; the journal gets instead.
 	Private(text, instead string)
 }
@@ -55,6 +55,8 @@ type firstboot struct {
 	answers    FirstbootAnswers
 	baked      *layout.Baked
 	sleep      func(context.Context, time.Duration) error
+	// changed is configChanged's; readAnswers makes it when it is nil.
+	changed func() bool
 
 	// The steps, replaceable in tests.
 	run map[string]func(context.Context) error
@@ -78,7 +80,8 @@ func FirstbootMain(env Env, args []string) int {
 	p := layout.Default
 	con := OpenConsoles(ActiveConsoles(), env.Stdout)
 	defer con.Close()
-	con.Interrupt = configChanged(p)
+	changed := configChanged(p)
+	con.Interrupt = changed
 	st, err := p.LoadFirstbootState()
 	if err != nil {
 		fmt.Fprintf(con, "bulwark firstboot: %v; starting over\n", err)
@@ -91,7 +94,7 @@ func FirstbootMain(env Env, args []string) int {
 	// running" spinner over the questions. SIGRTMIN+21 turns its status
 	// output off.
 	exec.Command("kill", "-s", "RTMIN+21", "1").Run()
-	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: sleepCtx}
+	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: sleepCtx, changed: changed}
 	if len(st.Answers) > 0 {
 		json.Unmarshal(st.Answers, &fb.answers)
 	}
@@ -117,7 +120,7 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 }
 
 // configChanged reports, each time it is called, whether firstboot.json
-// appeared or changed since the first call: an admin who logged in over
+// appeared or changed since the call before: an admin who logged in over
 // SSH can answer that way while the console waits.
 func configChanged(p layout.Paths) func() bool {
 	stamp := func() string {
@@ -127,8 +130,12 @@ func configChanged(p layout.Paths) func() bool {
 		}
 		return fmt.Sprint(fi.ModTime().UnixNano(), fi.Size())
 	}
-	first := stamp()
-	return func() bool { return stamp() != first }
+	last := stamp()
+	return func() bool {
+		before := last
+		last = stamp()
+		return last != before
+	}
 }
 
 func (fb *firstboot) printf(format string, a ...any) { fmt.Fprintf(fb.con, format, a...) }
@@ -303,6 +310,19 @@ func enableSSH(ctx context.Context, s sys) error {
 // getAnswers takes firstboot.json and cloud-init's answers and asks the
 // console for the rest.
 func (fb *firstboot) getAnswers(ctx context.Context) error {
+	err := fb.readAnswers(ctx)
+	if errors.Is(err, ErrInterrupted) {
+		fb.printf("\n%s changed; reading it.\n", fb.p.FirstbootFile())
+		return errAgain
+	}
+	return err
+}
+
+func (fb *firstboot) readAnswers(ctx context.Context) error {
+	if fb.changed == nil {
+		fb.changed = configChanged(fb.p)
+	}
+	fb.changed() // only what changes after this read is news
 	var cfg *FirstbootConfig
 	if b, err := layout.ReadRootFile(fb.p.FirstbootFile(), 64<<10); err == nil {
 		c, err := ParseFirstbootConfig(b)
@@ -324,7 +344,7 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 	}
 	if !fb.hasConsole {
 		fb.printf("Waiting for %s (no console to ask on).\n", fb.p.FirstbootFile())
-		for !configChanged(fb.p)() {
+		for !fb.changed() {
 			if err := fb.sleep(ctx, 5*time.Second); err != nil {
 				return err
 			}
@@ -334,10 +354,6 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 	fb.printf("This machine needs a few answers before it serves the webmail.\n")
 	fb.printf("cloud-init can give them instead: https://bulwarkmail.org/docs\n\n")
 	if err := fb.askAnswers(ctx, m); err != nil {
-		if errors.Is(err, ErrInterrupted) {
-			fb.printf("\n%s changed; reading it.\n", fb.p.FirstbootFile())
-			return errAgain
-		}
 		return err
 	}
 	if !ci.Active && fb.answers.Hostname != "" {
@@ -505,7 +521,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 			fb.printf("ok    SSH stays off\n")
 			return nil
 		case "p":
-			pw, err := fb.con.AskSecret("Password for admin (at least 10 characters)")
+			pw, err := fb.con.AskSecret(ctx, "Password for admin (at least 10 characters)")
 			if err != nil {
 				return err
 			}
@@ -513,7 +529,7 @@ func (fb *firstboot) askSSH(ctx context.Context) error {
 				fb.printf("That password is too short.\n")
 				continue
 			}
-			again, err := fb.con.AskSecret("The same password again")
+			again, err := fb.con.AskSecret(ctx, "The same password again")
 			if err != nil {
 				return err
 			}

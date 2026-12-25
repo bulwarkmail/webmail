@@ -23,6 +23,7 @@ import {
   MAX_THEME_SKIN_BYTES,
 } from './plugin-types';
 import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
+import { readThemeLayout } from './theme-layout';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -692,8 +693,12 @@ export async function readThemePackage(
     return fail([err instanceof ExtensionPackageError ? err.message : 'Invalid ZIP file']);
   }
 
-  const { result: manifest, errors: manifestErrors } = checkThemeManifest(manifestData);
-  if (!manifest) return fail(manifestErrors, warnings, null, pkg);
+  const { result: checked, errors: manifestErrors } = checkThemeManifest(manifestData);
+  if (!checked) return fail(manifestErrors, warnings, null, pkg);
+  // What this version doesn't know is left out, so one package fits older and newer ones.
+  const { layout, warnings: layoutWarnings } = readThemeLayout(manifestData.layout);
+  const manifest: ThemeManifest = { ...checked, layout };
+  warnings.push(...layoutWarnings);
 
   // theme.css is required for v1 themes, optional for v2 ones, whose CSS the
   // compiler can produce from the manifest alone.

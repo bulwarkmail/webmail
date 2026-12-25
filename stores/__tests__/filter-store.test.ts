@@ -228,13 +228,13 @@ describe('filter-store', () => {
       expect(savedContent).toContain('require ["fileinto"]');
     });
 
-    it('should set error on failure', async () => {
+    it('throws on failure, without calling the loaded filters unavailable', async () => {
       const mockClient = {
         updateSieveScript: async () => { throw new Error('Server error'); },
       };
       useFilterStore.setState({ activeScriptId: 'existing-id', rules: [makeRule()] });
       await expect(useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient)).rejects.toThrow('Server error');
-      expect(useFilterStore.getState().error).toBe('Server error');
+      expect(useFilterStore.getState().error).toBeNull();
       expect(useFilterStore.getState().isSaving).toBe(false);
     });
 

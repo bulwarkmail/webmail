@@ -19,8 +19,8 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/stores/settings-store', () => ({
   useSettingsStore: (selector: (s: { proInterface: boolean }) => unknown) => selector({ proInterface: true }),
 }));
-const { openTab } = vi.hoisted(() => ({ openTab: vi.fn() }));
-vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: { getState: () => ({ openTab }) } }));
+const { openTab, openPluginPageTab, setActiveTab, takeTabLeft } = vi.hoisted(() => ({ openTab: vi.fn(), openPluginPageTab: vi.fn(), setActiveTab: vi.fn(), takeTabLeft: vi.fn((): string | null => null) }));
+vi.mock('@/stores/pro-tab-store', () => ({ TITLE_UNTIL_LOADED: '…', takeTabLeft, useProTabStore: { getState: () => ({ openTab, openPluginPageTab, setActiveTab }) } }));
 const { setPendingDeepLink } = vi.hoisted(() => ({ setPendingDeepLink: vi.fn() }));
 vi.mock('@/lib/deep-link-handoff', () => ({ setPendingDeepLink }));
 
@@ -43,6 +43,21 @@ describe('ProInterfaceRedirect', () => {
 
     expect(openTab).toHaveBeenCalledWith('files');
     expect(setPendingDeepLink).toHaveBeenCalledWith('files', [], '?shared=owner1%3Ad1');
+    expect(nav.replace).toHaveBeenCalledWith('/pro');
+  });
+
+  it('opens the address of a plugin\'s page in a tab of its own', () => {
+    visit('/apps/crm/clients/acme%20ltd/7', '');
+    expect(openPluginPageTab).toHaveBeenCalledWith({ pluginId: 'crm', pageId: 'clients', path: 'acme ltd/7' }, '…');
+    expect(openTab).not.toHaveBeenCalled();
+    expect(nav.replace).toHaveBeenCalledWith('/pro');
+  });
+
+  it('is back on the tab that was in front before the window was too narrow for tabs', () => {
+    takeTabLeft.mockReturnValueOnce('document');
+    visit('/mail/folder/inbox', '');
+    expect(setActiveTab).toHaveBeenCalledWith('document');
+    expect(openTab).not.toHaveBeenCalled();
     expect(nav.replace).toHaveBeenCalledWith('/pro');
   });
 

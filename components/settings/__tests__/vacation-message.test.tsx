@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
 import { useAuthStore } from '@/stores/auth-store';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { VacationSettings } from '../vacation-settings';
 
@@ -167,6 +168,25 @@ describe('the out-of-office form', () => {
     expect(from.getByLabelText(/^date_of/)).toHaveValue('01/02/2030');
     expect(from.getByLabelText(/^time_of/)).toHaveValue('00:00');
     expect(until.getByLabelText(/^date_of/)).toHaveValue('');
+  });
+});
+
+describe('the start of the out-of-office reply', () => {
+  const zone = useSettingsStore.getState().timeZone;
+  afterEach(() => useSettingsStore.setState({ timeZone: zone }));
+
+  it('takes today in the time zone from Settings without a warning, and warns about yesterday', async () => {
+    // Midnight in Tokyo is still the day before in Europe.
+    vi.setSystemTime(new Date('2026-12-21T10:00:00Z'));
+    useSettingsStore.setState({ timeZone: 'Asia/Tokyo' });
+    await openCard(blank());
+    const date = within(screen.getByRole('group', { name: 'from_label' })).getByLabelText(/^date_of/);
+    fireEvent.change(date, { target: { value: '12/21/2026' } });
+    fireEvent.blur(date);
+    expect(screen.queryByText('warnings.start_in_past')).toBeNull();
+    fireEvent.change(date, { target: { value: '12/20/2026' } });
+    fireEvent.blur(date);
+    expect(screen.getByText('warnings.start_in_past')).toBeInTheDocument();
   });
 });
 

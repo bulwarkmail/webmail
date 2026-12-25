@@ -1,3 +1,4 @@
+import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
@@ -106,9 +107,10 @@ describe('the ⋮ of a row opens its menu beside the button, never over it (pim-
     expect(kebab).toBeTruthy();
     fireEvent.click(kebab, { detail: 1, clientX: 1216, clientY: 552 });
     const menu = screen.getByRole('menu');
-    const top = parseFloat(menu.style.top);
     // Above the button: the menu ends before the button starts.
-    expect(top + 357).toBeLessThanOrEqual(button.top);
+    const box = menuBox(menu, { width: 220, height: 357 });
+    expect(box.bottom).toBeLessThanOrEqual(button.top);
+    expect(box.top).toBeGreaterThanOrEqual(0);
     // The row stays marked while its menu is open.
     expect(document.querySelector('[data-resource="budget.xlsx"]')?.closest('[data-menu-opener]') ?? document.querySelector('[data-menu-opener]')).toBeTruthy();
   });

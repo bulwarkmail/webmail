@@ -551,6 +551,13 @@ describe('computeTaskFireTime time zones', () => {
       .toBe(Date.parse(expected));
   });
 
+  it.each(['Europe/Berlin', null])('counts days before the due time as calendar days across a clock change (zone %s)', (timeZone) => {
+    const task = { due: '2026-03-29T09:00:00', timeZone, start: null, showWithoutTime: false } as CalendarTask;
+
+    expect(computeTaskFireTime(task, { ...trigger, offset: '-P1D' }, 'Europe/Berlin'))
+      .toBe(Date.parse('2026-03-28T09:00:00+01:00'));
+  });
+
   it('resolves start-relative alerts in the task time zone', () => {
     const task = {
       start: '2027-07-15T14:00:00',

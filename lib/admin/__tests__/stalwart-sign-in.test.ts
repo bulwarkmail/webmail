@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
-import { resetStalwartSignInsForTests, signInAsStalwartAdmin } from '../stalwart-sign-in';
+import { endAdminSession, resetStalwartSignInsForTests, signInAsStalwartAdmin } from '../stalwart-sign-in';
 
 const answer = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -70,5 +70,13 @@ describe('signing a mail login in to the admin dashboard', () => {
     await expect(signInAsStalwartAdmin(0)).rejects.toThrow('offline');
     apiFetch.mockImplementation(async () => answer({ ok: true }));
     expect((await signInAsStalwartAdmin(0)).ok).toBe(true);
+  });
+
+  it('opens a new session right after a sign-out', async () => {
+    apiFetch.mockImplementation(async () => answer({ ok: true }));
+    await signInAsStalwartAdmin(0);
+    await endAdminSession();
+    await signInAsStalwartAdmin(0);
+    expect(apiFetch.mock.calls.map(([, init]) => init.method)).toEqual(['POST', 'DELETE', 'POST']);
   });
 });

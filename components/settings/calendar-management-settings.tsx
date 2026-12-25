@@ -4,9 +4,11 @@ import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { CalendarPartlyClearedError } from '@/stores/calendar/event-removal';
 import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from '@/components/calendar/calendar-kind-picker';
 import type { Calendar, CalendarComponentType } from '@/lib/jmap/types';
+import { isComposingKey } from '@/lib/composing-key';
 import { useAuthStore } from '@/stores/auth-store';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 import { toast } from '@/stores/toast-store';
@@ -52,6 +54,7 @@ function CalendarColorPicker({
   onChange: (color: string) => void;
   allowCustom?: boolean;
 }) {
+  const t = useTranslations('settings.keywords');
   const selectedIsPreset = CALENDAR_COLORS.includes(value);
   const customRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -93,7 +96,7 @@ function CalendarColorPicker({
             !selectedIsPreset && value && "ring-2 ring-offset-2 ring-offset-background ring-foreground"
           )}
           style={!selectedIsPreset && value ? { backgroundColor: value } : undefined}
-          title="Custom color"
+          title={t('custom_color')}
         >
           <input
             ref={customRef}
@@ -156,6 +159,7 @@ export function CalendarEditForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            if (isComposingKey(e)) return;
             if (e.key === 'Enter' && isValid) submit();
             if (e.key === 'Escape') onCancel();
           }}
@@ -326,6 +330,7 @@ export function CalendarManagementSettings() {
   const tImport = useTranslations('calendar.import');
   const tSub = useTranslations('calendar.subscription');
   const tConfirm = useTranslations('settings.calendar_management');
+  const tNotifications = useTranslations('notifications');
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const sharedCalendarColors = useSettingsStore((s) => s.sharedCalendarColors);
   const setSharedCalendarColor = useSettingsStore((s) => s.setSharedCalendarColor);
@@ -612,8 +617,8 @@ export function CalendarManagementSettings() {
       const count = await clearCalendarEvents(client, calendarId);
       setClearingId(null);
       toast.success(t('events_cleared', { count }));
-    } catch {
-      toast.error(t('error_clear'));
+    } catch (err) {
+      toast.error(t('error_clear'), err instanceof CalendarPartlyClearedError ? t('events_cleared', { count: err.removed }) : undefined);
     } finally {
       setIsLoading(false);
     }
@@ -649,9 +654,15 @@ export function CalendarManagementSettings() {
       textArea.style.opacity = '0';
       document.body.appendChild(textArea);
       textArea.select();
-      document.execCommand('copy');
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        // Reported below.
+      }
       document.body.removeChild(textArea);
-      toast.success(t('url_copied'));
+      if (copied) toast.success(t('url_copied'));
+      else toast.error(tNotifications('copy_failed'));
     }
   };
 
@@ -816,7 +827,7 @@ export function CalendarManagementSettings() {
               onDragEnd={() => setDraggingId(null)}
               onContextMenu={(e) => openContextMenu(e, cal)}
               className={cn(
-                "flex items-center gap-2 sm:gap-3 py-2.5 px-3 rounded-md border border-border bg-background group",
+                "flex items-center gap-2 @lg:gap-3 py-2.5 px-3 rounded-md border border-border bg-background group",
                 draggingId === cal.id && "opacity-50",
               )}
             >
@@ -899,7 +910,7 @@ export function CalendarManagementSettings() {
                     ? t('subscribe_named', { name: calName(cal) })
                     : t('unsubscribe_named', { name: calName(cal) })}
                   onClick={() => toggleSubscribed(cal)}
-                  className="hidden sm:inline-flex flex-shrink-0 text-muted-foreground"
+                  className="hidden @lg:inline-flex flex-shrink-0 text-muted-foreground"
                 >
                   {cal.isSubscribed === false ? <EyeOff /> : <Eye />}
                 </IconButton>
@@ -938,7 +949,7 @@ export function CalendarManagementSettings() {
         ) : (
           // Stacked on a phone: side by side the three labels wrapped. Too
           // narrow for all three in a row (800 px), the last one goes under.
-          <div data-testid="calendar-create-buttons" className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+          <div data-testid="calendar-create-buttons" className="flex flex-col @lg:flex-row @lg:flex-wrap gap-2">
             {mayCreateCalendar && (
               <button
                 type="button"

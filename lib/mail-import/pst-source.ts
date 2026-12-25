@@ -114,6 +114,7 @@ export async function* openPstSource(file: File, options: SourceOptions, tuning:
           receivedAt: item.receivedAt,
           label: item.label,
           embeddedSkipped: item.embeddedSkipped,
+          attachmentsSkipped: item.attachmentsSkipped,
           folderRole: item.folderRole,
         };
       } else {

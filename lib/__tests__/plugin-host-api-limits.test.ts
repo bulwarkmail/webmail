@@ -54,9 +54,10 @@ describe('ui.downloadFile', () => {
     ['page.html', 'text/plain'],
     ['report.txt', 'text/html'],
     ['logo.svg', 'image/svg+xml'],
+    [`${'a'.repeat(130)}.exe`, 'application/pdf'],
     // Cut to 120 characters, the name would end on ".exe." and Windows saves it as ".exe".
-    [`${'a'.repeat(115)}.exe.pdf`, 'application/pdf'],
-    [`${'a'.repeat(114)}.exe .pdf`, 'application/pdf'],
+    [`${'a'.repeat(115)}.exe.${'b'.repeat(30)}`, 'application/pdf'],
+    [`${'a'.repeat(114)}.exe .${'b'.repeat(30)}`, 'application/pdf'],
   ])('refuses %s (%s)', async (filename, contentType) => {
     await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType }]))
       .rejects.toThrow(/can't be downloaded/);
@@ -85,6 +86,11 @@ describe('ui.downloadFile', () => {
     expect(safeDownloadName('')).toBe('download');
     expect(safeDownloadName(' report.pdf. ')).toBe('report.pdf');
     expect(safeDownloadName('....')).toBe('download');
+  });
+
+  it('shortens a long name and keeps its extension', () => {
+    expect(safeDownloadName(`${'a'.repeat(130)}.pdf`)).toBe(`${'a'.repeat(116)}.pdf`);
+    expect(safeDownloadName(`${'a'.repeat(115)}.exe.pdf`)).toBe(`${'a'.repeat(115)}.pdf`);
   });
 });
 
@@ -148,6 +154,34 @@ describe('WKD lookup', () => {
       .mockResolvedValueOnce(new Response(new Uint8Array([0x99, 0x01, 0x0d, 0x04, 0x00])));
     expect(await doGetPublicKeyFromWKD('Joe.Doe@example.org')).toMatchObject({ status: 'FOUND' });
     expect(sent().map((c) => c.body.variant)).toEqual([0, 1]);
+  });
+});
+
+describe('api.crypto reads', () => {
+  const p = plugin({ permissions: ['crypto:full'], grantedPermissions: ['crypto:full'] });
+  const ask = (method: string) => dispatchApiCall(p, method, [], { privileged: true });
+
+  it('answers with what the server has at the first question, and fails when the request did', async () => {
+    const { useAccountSecurityStore } = await import('@/stores/account-security-store');
+    const { fetchPublicKeys, fetchCryptoInfo } = useAccountSecurityStore.getState();
+    const publicKeys = [{ id: 'k1' }] as never;
+    const encryptionConfig = { type: 'Enabled', publicKeyId: 'k1', encryptOnAppend: false, allowSpamTraining: false } as const;
+    try {
+      useAccountSecurityStore.setState({
+        fetchPublicKeys: async () => { useAccountSecurityStore.setState({ publicKeys, error: null }); },
+        fetchCryptoInfo: async () => { useAccountSecurityStore.setState({ encryptionConfig, error: null }); },
+      });
+      expect(await ask('crypto.getPublicKeys')).toEqual(publicKeys);
+      expect(await ask('crypto.getEncryptionAtRest')).toEqual(encryptionConfig);
+
+      const failing = async () => { useAccountSecurityStore.setState({ error: 'Server unreachable' }); };
+      useAccountSecurityStore.setState({ fetchPublicKeys: failing, fetchCryptoInfo: failing });
+      await expect(ask('crypto.getPublicKeys')).rejects.toThrow(/Server unreachable/);
+      await expect(ask('crypto.getEncryptionAtRest')).rejects.toThrow(/Server unreachable/);
+    } finally {
+      useAccountSecurityStore.setState({ fetchPublicKeys, fetchCryptoInfo });
+      useAccountSecurityStore.getState().clearState();
+    }
   });
 });
 

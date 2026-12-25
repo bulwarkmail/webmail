@@ -198,13 +198,13 @@ describe("useListHasAttachment", () => {
 
 describe("attachmentIcon", () => {
   it("takes the type from the MIME type", () => {
-    expect(attachmentIcon("application/tlsrpt+gzip", "report.json.gz").className).toContain("text-amber-600");
+    expect(attachmentIcon("application/tlsrpt+gzip", "report.json.gz").className).toContain("text-amber-700");
     expect(attachmentIcon("application/pdf", "scan").className).toContain("text-red-600");
   });
 
   it("falls back to the extension for octet-stream parts", () => {
     expect(attachmentIcon("application/octet-stream", "invoice.PDF").className).toContain("text-red-600");
-    expect(attachmentIcon(undefined, "photos.zip").className).toContain("text-amber-600");
+    expect(attachmentIcon(undefined, "photos.zip").className).toContain("text-amber-700");
   });
 
   it("matches the extension only, not words inside the name", () => {

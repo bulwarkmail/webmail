@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildReplyRecipients, isSelfSent, ownReplyAddresses } from '@/lib/reply-recipients';
+import { buildReplyRecipients, isSelfSent, ownReplyAddresses, replyAllReachesMore } from '@/lib/reply-recipients';
 
 const OWN = ['me@example.com', 'info@example.com'];
 
@@ -42,6 +42,17 @@ describe('buildReplyRecipients', () => {
       );
       expect(emails(to)).toEqual(['bob@other.com', 'carol@other.com']);
     });
+  });
+
+  it('has every address once, first in To, then in Cc', () => {
+    const { to, cc } = buildReplyRecipients({
+      from: [{ email: 'bob@other.com' }],
+      replyToAddresses: [{ email: 'list@other.com' }],
+      to: [{ email: 'List@Other.com' }, { email: 'carol@other.com' }],
+      cc: [{ email: 'carol@other.com' }, { email: 'dave@other.com' }, { email: 'Dave@other.com' }],
+    }, 'replyAll', OWN);
+    expect(emails(to)).toEqual(['list@other.com', 'carol@other.com']);
+    expect(emails(cc)).toEqual(['dave@other.com']);
   });
 
   describe('self-sent message (#703)', () => {
@@ -193,5 +204,15 @@ describe('ownReplyAddresses', () => {
 
   it('skips a login name without a domain', () => {
     expect(ownReplyAddresses([], ['linus', null, undefined])).toEqual([]);
+  });
+});
+
+describe('replyAllReachesMore', () => {
+  const own = ['me@example.com'];
+  it('is false for a message only we got, also when it lists us twice', () => {
+    expect(replyAllReachesMore({ from: [{ email: 'bob@other.com' }], to: [{ email: 'me@example.com' }], cc: [{ email: 'Me@example.com' }] }, own)).toBe(false);
+  });
+  it('is true once somebody else got it', () => {
+    expect(replyAllReachesMore({ from: [{ email: 'bob@other.com' }], to: [{ email: 'me@example.com' }], cc: [{ email: 'carol@other.com' }] }, own)).toBe(true);
   });
 });

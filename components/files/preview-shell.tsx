@@ -55,30 +55,34 @@ interface PreviewShellProps {
    * previews (attachments, Files), at `z-50`.
    */
   layer?: PreviewLayer;
+  /** In a pane: opened from the preview there, which closing it goes back to. */
+  nested?: boolean;
   children: ReactNode;
 }
 
-export type PreviewLayer = "page" | "over-dialogs";
+/** `pane`: in a tab or window of its own, which has the name and the close. No dialog. */
+export type PreviewLayer = "page" | "over-dialogs" | "pane";
 
 // Over plugin dialogs: the z-index of a plugin dialog and its popover
 // (plugin-dialog-host.tsx). PluginFileViewerHost comes after PluginDialogHost
 // in the layout, so at the same z-index the preview is painted over them. Not
 // higher: what sits at z-[100001] stays over the preview, the lock screen, the
 // session timeout dialog and a confirm or prompt the plugin opens on top.
-const LAYER_CLASS: Record<PreviewLayer, string> = { page: "z-50", "over-dialogs": "z-[100000]" };
+const LAYER_CLASS: Record<Exclude<PreviewLayer, "pane">, string> = { page: "z-50", "over-dialogs": "z-[100000]" };
 
 /**
  * The one frame both file previews use (images and everything else): the
  * same dim backdrop, a header with the name, Download and Close, ←/→ to the
  * previous and next file of the folder, Escape to close.
  */
-export function PreviewShell({ name, onClose, onDownload, actions, neighbours, closeOnBackdrop = true, source, layer = "page", children }: PreviewShellProps) {
+export function PreviewShell({ name, onClose, onDownload, actions, neighbours, closeOnBackdrop = true, source, layer = "page", nested = false, children }: PreviewShellProps) {
+  const inPane = layer === "pane";
   const t = useTranslations("files");
   const sourceId = useId();
   const closeFromBackdrop = useBackdropClose(onClose);
   // Tab stays in the preview and the focus goes back to the file that was
   // opened when it closes. Escape is the listener below.
-  const shellRef = useFocusTrap({ isActive: true, restoreFocus: true });
+  const shellRef = useFocusTrap({ isActive: !inPane, restoreFocus: true });
   // Its own close goes to the bar's start when the window's close is at its end.
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(bar);
@@ -89,13 +93,17 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
   );
 
   useEffect(() => {
+    if (inPane) return;
+    // A dialog opened from the preview (Import to a mail folder…) sits on top:
+    // the keys are its own.
+    const inDialogAbove = (e: KeyboardEvent) => {
+      const above = e.target instanceof Element ? e.target.closest('[role="dialog"], [role="alertdialog"]') : null;
+      return !!above && !!shellRef.current && !shellRef.current.contains(above);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        // A dialog opened from the preview (Import to a mail folder…) sits on top
-        // and closes first; the preview stays.
-        const target = e.target instanceof Element ? e.target : null;
-        const above = target?.closest('[role="dialog"], [role="alertdialog"]');
-        if (above && shellRef.current && !shellRef.current.contains(above)) return;
+        // The dialog closes first; the preview stays.
+        if (inDialogAbove(e)) return;
         e.stopPropagation();
         onClose();
         return;
@@ -104,7 +112,7 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
     // The arrows after the content's own keys: a zoomed image pans with them
     // and takes the key (preventDefault), the frame goes to the next file.
     const onArrow = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !neighbours || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || !neighbours || e.ctrlKey || e.metaKey || e.altKey || inDialogAbove(e)) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
       const rtl = document.dir === "rtl";
@@ -124,7 +132,21 @@ export function PreviewShell({ name, onClose, onDownload, actions, neighbours, c
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("keydown", onArrow);
     };
-  }, [onClose, neighbours, shellRef]);
+  }, [inPane, onClose, neighbours, shellRef]);
+
+  if (inPane) {
+    return (
+      <div className="relative flex h-full min-h-0 flex-col bg-muted">
+        <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border bg-background px-3">
+          {nested && <IconButton label={t("close_preview")} onClick={onClose}><X /></IconButton>}
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{nested ? name : ""}</span>
+          {actions}
+          {onDownload && <IconButton label={t("download")} onClick={onDownload}><Download /></IconButton>}
+        </div>
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div

@@ -259,7 +259,8 @@ function refuse(db: StorageAdapter, jmap: string, blobId: string): void {
   db.run('UPDATE email_part SET refused = 1 WHERE jmap = ? AND blob_id = ?', [jmap, blobId]);
 }
 
-type Fetched = 'kept' | 'skipped' | 'stopped';
+/** `skipped` stays in the list of files to fetch, `gone` does not. */
+type Fetched = 'kept' | 'skipped' | 'gone' | 'stopped';
 
 async function fetchOne(ctx: SyncContext, jmap: string, part: Part): Promise<Fetched> {
   const { db, transport } = ctx;
@@ -278,12 +279,12 @@ async function fetchOne(ctx: SyncContext, jmap: string, part: Part): Promise<Fet
     if (error instanceof DownloadStopped) return 'stopped';
     if (error instanceof DownloadTooLarge) {
       refuse(db, jmap, blobId);
-      return 'skipped';
+      return 'gone';
     }
     if (error instanceof TransportError && error.kind === 'http') {
       if (!PERMANENT_DOWNLOAD_STATUSES.has(error.status ?? 0)) return 'stopped';
       refuse(db, jmap, blobId);
-      return 'skipped';
+      return 'gone';
     }
     // The connection works and this transfer broke: the next one may be fine.
     if (error instanceof TransportError && error.interrupted) return 'skipped';
@@ -295,10 +296,10 @@ async function fetchOne(ctx: SyncContext, jmap: string, part: Part): Promise<Fet
     // The user opened it meanwhile, and that copy is whole.
     if (isKept(db, jmap, blobId)) return 'kept';
     // Its message may have gone while this was on its way, or the rules changed.
-    const wanted = ctx.scope.attachments && db.get('SELECT 1 AS x FROM email_part WHERE jmap = ? AND blob_id = ?', [jmap, blobId]);
-    if (!wanted || !makeRoom(db, mailCap(ctx), size, at, Boolean(part.raw))) {
+    const listed = db.get('SELECT 1 AS x FROM email_part WHERE jmap = ? AND blob_id = ?', [jmap, blobId]);
+    if (!listed || !ctx.scope.attachments || !makeRoom(db, mailCap(ctx), size, at, Boolean(part.raw))) {
       clearUnfinished(db, jmap, blobId);
-      return 'skipped';
+      return listed ? 'skipped' : 'gone';
     }
     writer.writeLast();
     db.run(

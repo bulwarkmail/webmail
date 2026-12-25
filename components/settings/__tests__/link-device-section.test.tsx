@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 // "not available" note.
 vi.mock('next-intl', () => {
   const t = Object.assign((key: string) => key, { raw: (key: string) => key });
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/lib/lite', async (importOriginal) => {

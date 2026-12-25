@@ -8,8 +8,17 @@ import { authHooks } from '../plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { useConfirmedGroups } from '../plugin-sandbox/account-kind';
 
-const accounts = vi.hoisted(() => ({ list: [] as Array<{ accountId: string; kind: string; name: string; isReadOnly: boolean; isOpen: boolean }> }));
-vi.mock('../plugin-sandbox/host-api-account', () => ({ doUserGetMailAccounts: async () => accounts.list }));
+const accounts = vi.hoisted(() => ({
+  list: [] as Array<{ accountId: string; kind: string; name: string; isReadOnly: boolean; isOpen: boolean }>,
+  wait: null as Promise<void> | null,
+}));
+vi.mock('../plugin-sandbox/host-api-account', () => ({
+  doUserGetMailAccounts: async () => {
+    const { list, wait } = accounts;
+    await wait;
+    return list;
+  },
+}));
 
 import { checkMailAccounts, resetMailAccountsWatch, watchMailAccounts } from '../plugin-sandbox/mail-accounts-events';
 
@@ -17,6 +26,7 @@ const own = { accountId: 'a', kind: 'personal', name: 'me', isReadOnly: false, i
 
 beforeEach(() => {
   resetMailAccountsWatch();
+  accounts.wait = null;
   accounts.list = [own, { accountId: 'g', kind: 'shared', name: 'Team', isReadOnly: false, isOpen: false }];
   useAuthStore.setState({ client: {} as never });
 });
@@ -42,5 +52,21 @@ describe('onMailAccountsChange', () => {
     useConfirmedGroups.setState((s) => ({ revision: s.revision + 1 }));
     await checkMailAccounts();
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires for another login that became active while the first one was still being looked at', async () => {
+    const handler = vi.fn();
+    authHooks.onMailAccountsChange.register('team', handler);
+    watchMailAccounts();
+    await checkMailAccounts();
+
+    let answer!: () => void;
+    accounts.wait = new Promise<void>((resolve) => { answer = resolve; });
+    const looking = checkMailAccounts();
+    accounts.list = [{ ...own, accountId: 'b' }];
+    useAuthStore.setState({ client: {} as never });
+    answer();
+    await looking;
+    expect(handler.mock.calls).toEqual([[accounts.list]]);
   });
 });

@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { Building } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import { matchOrganizationNames } from "@/lib/contacts/organization-names";
 
 /**
@@ -38,6 +39,7 @@ export function OrganizationInput({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (!open) {
       if (e.key === "ArrowDown" && suggestions.length > 0) { e.preventDefault(); setIsOpen(true); setActive(0); }
       return;

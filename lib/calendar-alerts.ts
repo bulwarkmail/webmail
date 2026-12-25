@@ -361,8 +361,9 @@ export function computeTaskFireTime(
     return Number.isNaN(t) ? null : t;
   }
 
-  const offsetMs = parseAlertOffset(trigger.offset);
-  if (offsetMs === null) return null;
+  const negative = trigger.offset.startsWith('-');
+  const parts = parseDurationParts(negative ? trigger.offset.slice(1) : trigger.offset);
+  if (!parts) return null;
 
   // RFC 8984 §4.5.2: relativeTo defaults to "start", which for a Task is its
   // start; "end" is its due. A task without a start counts from its due (#1328).
@@ -370,7 +371,10 @@ export function computeTaskFireTime(
   if (!base) return null;
   const baseTime = taskDateInstant(base, task.timeZone, floatingZone);
   if (baseTime === null) return null;
-  return baseTime + offsetMs;
+  // Days are calendar days in the task's zone, as for an event.
+  const sign = negative ? -1 : 1;
+  const zone = isValidTimeZone(task.timeZone) ? task.timeZone : floatingZone;
+  return shiftInstant(new Date(baseTime), sign * parts.days, sign * parts.seconds, zone).getTime();
 }
 
 export function getPendingTaskAlerts(

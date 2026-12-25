@@ -9,8 +9,7 @@ import type { ApiMethods } from './api-method';
 import type { ParsedMailto } from '../protocol-handlers/mailto';
 import { requestInternalCompose } from '../protocol-handlers/mailto';
 import { notifyPendingMailto, savePendingMailto } from '../protocol-handlers/session';
-import { getPathPrefix } from '../browser-navigation';
-import { locales } from '@/i18n/routing';
+import { getPathPrefix, localeSegmentIndex } from '../browser-navigation';
 import { useIdentityStore } from '@/stores/identity-store';
 import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
@@ -67,7 +66,7 @@ const COMPOSE_PER_MINUTE = 5;
 /** The mail page in the current mount and locale. */
 function mailPageHref(): string {
   const segments = window.location.pathname.split('/').filter(Boolean);
-  const localeIndex = segments.findIndex((s) => (locales as readonly string[]).includes(s));
+  const localeIndex = localeSegmentIndex(segments);
   if (localeIndex >= 0) return '/' + segments.slice(0, localeIndex + 1).join('/') + '/';
   return getPathPrefix() + '/';
 }

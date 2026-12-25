@@ -79,6 +79,17 @@ describe('contactSheetSections', () => {
     expect(sections[1].rows).toEqual([{ label: 'Geburtstag', value: '15. März 1988' }]);
   });
 
+  it('prints an address in the lines of the contact page', () => {
+    const [section] = contactSheetSections({
+      ...base,
+      addresses: { a: { countryCode: 'DE', components: [
+        { kind: 'name', value: 'Hauptstraße' }, { kind: 'number', value: '5' }, { kind: 'locality', value: 'Berlin' },
+        { kind: 'postcode', value: '10115' }, { kind: 'country', value: 'Germany' },
+      ] } },
+    } as unknown as ContactCard, en, 'en');
+    expect(section.rows[0].value).toBe('Hauptstraße 5\n10115 Berlin\nGermany');
+  });
+
   it('leaves out empty fields and sections, and keeps the order of the contact page', () => {
     const sections = contactSheetSections({
       ...base,

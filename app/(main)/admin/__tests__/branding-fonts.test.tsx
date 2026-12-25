@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 
@@ -107,6 +107,23 @@ describe('branding page fonts', () => {
       loginCompanyName: 'Acme',
       themeFonts: [{ family: 'Brand', src: '/fonts/brand.otf' }],
     }));
+  });
+
+  it('asks before adding a domain drops unsaved changes, and drops the fonts with them', async () => {
+    render(<BrandingPage />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Company name' }), { target: { value: 'Acme' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add font' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add domain' }));
+    const host = screen.getByPlaceholderText(/^mail\.example\.com/);
+    fireEvent.change(host, { target: { value: 'mail.example.com' } });
+    fireEvent.keyDown(host, { key: 'Enter' });
+    expect(patches()).toEqual([]);
+    expect(screen.getByRole('textbox', { name: 'Company name' })).toHaveValue('Acme');
+    const { pendingLeave, confirmLeave } = useAdminUnsavedStore.getState();
+    expect(pendingLeave).not.toBeNull();
+    act(() => confirmLeave());
+    await waitFor(() => expect(patches()).toEqual([{ domainBranding: [{ host: 'mail.example.com' }] }]));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
   });
 
   it('leaves the fonts to the default scope when a domain is picked', async () => {

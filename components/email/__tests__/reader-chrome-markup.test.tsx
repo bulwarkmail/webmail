@@ -252,3 +252,26 @@ describe('reader actions', () => {
     expect(h.onForward).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the buttons in the message header', () => {
+  beforeEach(() => useSettingsStore.setState({ toolbarPosition: 'header' }));
+
+  it('has the main actions there, in order, and the rest under More', () => {
+    const { h, container } = show();
+    const actions = [...container.querySelectorAll<HTMLElement>('[data-reader-header-actions] [data-reader-action]')];
+    expect(actions.map((el) => el.dataset.readerAction)).toEqual(['reply', 'reply_all', 'forward', 'archive', 'spam', 'delete', 'more']);
+    expect(container.querySelector('[data-viewer-top-toolbar]')).toBeNull();
+    fireEvent.click(actions[4]);
+    expect(h.onMarkAsSpam).toHaveBeenCalledTimes(1);
+    fireEvent.click(actions[6]);
+    const keys = [...document.querySelectorAll('[role="menu"] [data-testid]')].map((el) => el.getAttribute('data-testid'));
+    expect(keys).toEqual(expect.arrayContaining(['ctx-move-to', 'ctx-tag', 'ctx-mark-unread', 'ctx-print', 'ctx-open-window']));
+  });
+
+  it('gives a phone its toolbar on top', () => {
+    device.isMobile = true;
+    const { container } = show();
+    expect(container.querySelector('[data-viewer-top-toolbar]')).not.toBeNull();
+    expect(container.querySelector('[data-reader-header-actions]')).toBeNull();
+  });
+});

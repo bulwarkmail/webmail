@@ -47,6 +47,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePrintStore } from '@/stores/print-store';
 import { requestAppCommand } from '@/lib/app-commands';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 
@@ -330,6 +331,36 @@ describe('ContactsApp', () => {
     }
   });
 
+  it('prints the list in its own order and search from a phone with a form open', () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('width <') })) as typeof window.matchMedia;
+    useSettingsStore.setState({ sortContactsByLastName: true, groupContactsByLetter: true });
+    try {
+      renderContacts([alice, bob, { ...alice, id: 'c-zoe', name: { full: 'Zoe' }, emails: {} }]);
+      act(() => useContactStore.setState({ searchQuery: 'example.com' }));
+      fireEvent.click(screen.getByRole('button', { name: 'create_new' }));
+      act(() => usePrintStore.setState({ printing: true, target: null }));
+      expect([...document.querySelectorAll('.pr-contact-name')].map((el) => el.textContent)).toEqual(['Bob Jones', 'Alice Smith']);
+      expect([...document.querySelectorAll('.pr-letter')].map((el) => el.textContent)).toEqual(['J', 'S']);
+    } finally {
+      act(() => usePrintStore.setState({ printing: false, target: null }));
+      useSettingsStore.getState().resetToDefaults();
+      window.matchMedia = matchMedia;
+    }
+  });
+
+  it('shows all contacts after the chosen group was deleted from its page', async () => {
+    const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: { 'c-alice': true } };
+    renderContacts([alice, bob, team]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
+    fireEvent.click(within(drawer()).getByText('Team'));
+    expect(screen.queryByText('Bob Jones')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'detail.more_actions' })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'groups.delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'form.delete' }));
+    await waitFor(() => expect(screen.getByText('Bob Jones')).toBeInTheDocument());
+  });
+
   it('shows a new contact once it is saved, instead of an empty pane', async () => {
     renderContacts();
     fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
@@ -534,6 +565,16 @@ describe('ContactsApp', () => {
     const groups = screen.getByText('detail.groups').closest('section') as HTMLElement;
     fireEvent.click(within(groups).getByRole('button', { name: 'Team' }));
     expect(screen.getByText('groups.members_label')).toBeInTheDocument();
+  });
+
+  it('drops a member from the group page as soon as it is removed', async () => {
+    const team: ContactCard = { id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { 'c-alice': true, 'c-bob': true } };
+    renderContacts([alice, bob, team]);
+    fireEvent.click(screen.getByText('Alice Smith'));
+    fireEvent.click(within(screen.getByText('detail.groups').closest('section') as HTMLElement).getByRole('button', { name: 'Team' }));
+    expect(screen.getAllByRole('button', { name: 'groups.remove_member' })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'groups.remove_member' })[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'groups.remove_member' })).toHaveLength(1));
   });
 
   it("marks no member in the list on a group's page, even with a contact open before", () => {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 )
 
 func TestParseOSRelease(t *testing.T) {
@@ -449,6 +450,11 @@ func TestEnvFile(t *testing.T) {
 	if string(b2) != string(b) {
 		t.Fatalf("round trip: %q", b2)
 	}
+	// Of two lines with one key Docker uses the last, so that one stays.
+	twice, _ := FormatEnvFile("", ParseEnvFile([]byte("JMAP_SERVER_URL=https://old\nA=1\nJMAP_SERVER_URL=https://new\n")))
+	if string(twice) != "JMAP_SERVER_URL=https://new\nA=1\n" {
+		t.Fatalf("repeated key: %q", twice)
+	}
 	if _, err := FormatEnvFile("", []EnvVar{{"PEM", "a\nb"}}); err == nil {
 		t.Fatal("a line break must be refused")
 	}
@@ -569,9 +575,13 @@ func TestUninstallPlanKeepsData(t *testing.T) {
 	if !strings.Contains(paths, p.BackupsDir()) || !strings.Contains(paths, p.EtcDir()) {
 		t.Fatalf("purge keeps data:\n%s", paths)
 	}
-	cmd := RunAgainCommand(in, "1.24.0")
+	cmd := RunAgainCommand(in, &state.Deployment{Image: state.Image{Channel: "stable", Repo: layout.StableImage, Version: "1.24.0", Digest: "sha256:aa"}})
 	if !strings.Contains(cmd, "-v bulwark-settings:/app/data/settings") || !strings.Contains(cmd, "-v /srv/bulwark/license:/app/data/license") || !strings.HasSuffix(cmd, "ghcr.io/bulwarkmail/webmail:1.24.0") {
 		t.Fatalf("got %s", cmd)
+	}
+	beta := RunAgainCommand(in, &state.Deployment{Image: state.Image{Channel: "beta", Repo: layout.BetaImage, Version: "1.25.0-beta.3", Digest: "sha256:bb"}})
+	if !strings.HasSuffix(beta, " ghcr.io/bulwarkmail/webmail-beta@sha256:bb") {
+		t.Fatalf("got %s", beta)
 	}
 }
 

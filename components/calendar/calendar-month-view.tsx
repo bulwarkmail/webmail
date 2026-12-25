@@ -15,6 +15,7 @@ import type { PendingEventPreview } from "./event-modal";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { dayKey } from "@/lib/calendar-scroll-window";
 import { PluginDayLabel } from "./plugin-day-label";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useReplyEmailsFor } from "@/hooks/use-reply-emails";
 import { isInMonthRange, type MonthRange } from "@/hooks/use-month-range-select";
@@ -177,7 +178,7 @@ export function CalendarMonthView(props: CalendarMonthViewProps) {
           {dayHeaderKeys.map((d, index) => (
             <div key={d} role="columnheader" aria-label={isMobile ? t(`days.${d}`) : undefined} className={cn(
               "text-center text-xs font-medium text-muted-foreground py-2 border-e border-border last:border-e-0",
-              isMobile && "py-1.5 text-[0.6875rem]"
+              isMobile && "py-1.5 text-2xs"
             )}>
               {isMobile ? narrowDayNames[index] ?? t(`days.${d}`) : t(`days.${d}`)}
             </div>
@@ -318,7 +319,7 @@ function MonthDay({ grid, row, dayIndex, fit }: {
           {dayEvents.slice(0, 3).map((ev) => {
             const calId = getPrimaryCalendarId(ev);
             const cal = calId ? calendarMap.get(calId) : undefined;
-            const evColor = paint(ev.color || cal?.color || "#3b82f6");
+            const evColor = paint(getEventColor(ev, cal));
             const inactive = ev.status === "cancelled" || isDeclinedByUser(ev, replyEmailsFor(ev, cal));
             return (
               <span
@@ -512,7 +513,7 @@ function MonthCellEntries({
               currentUserEmails={currentUserEmails}
               draggable={canEditEvent(segment.event)}
               tabbable={spanDays.some(inView)}
-              className={isMobile ? "text-[0.625rem] px-1" : undefined}
+              className={isMobile ? "text-3xs px-1" : undefined}
             />
           </div>
         );
@@ -575,7 +576,7 @@ function MonthCellEntries({
             <div
               data-pending-preview
               className={cn(
-                "h-full rounded text-[0.625rem] font-medium truncate border-2 border-dashed",
+                "h-full rounded text-3xs font-medium truncate border-2 border-dashed",
                 isMobile ? "leading-[1rem] px-1" : "leading-[1.25rem] px-1.5"
               )}
               style={{ borderColor: color, color, backgroundColor: `color-mix(in srgb, ${color} 6%, var(--color-background))` }}

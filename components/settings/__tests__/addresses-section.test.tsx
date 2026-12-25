@@ -207,6 +207,21 @@ describe('name, reply-to and Bcc', () => {
     expect(updateIdentity).toHaveBeenCalledWith('work', { name: '' });
   });
 
+  it('sends a name and a reply-to that failed to save again', async () => {
+    render(<AddressesSection />);
+    updateIdentity.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    const name = within(detail()).getByLabelText('label');
+    const replyTo = screen.getByTestId('address-reply-to');
+    fireEvent.change(name, { target: { value: 'Samira' } });
+    fireEvent.change(replyTo, { target: { value: 'help@work.test' } });
+    for (const field of [name, replyTo]) await act(async () => { fireEvent.blur(field); });
+    expect(screen.getByText('save_failed')).toBeInTheDocument();
+    updateIdentity.mockClear();
+    for (const field of [name, replyTo]) await act(async () => { fireEvent.submit(field.closest('form')!); });
+    expect(updateIdentity).toHaveBeenCalledWith('work', { name: 'Samira' });
+    expect(updateIdentity).toHaveBeenCalledWith('work', { replyTo: [{ email: 'help@work.test' }] });
+  });
+
   it('saves a reply-to address and refuses a broken one with the reason', async () => {
     render(<AddressesSection />);
     const field = screen.getByTestId('address-reply-to');
@@ -321,7 +336,7 @@ describe('adding an address', () => {
     fireEvent.click(screen.getByTestId('address-add'));
     await act(async () => { fireEvent.submit(screen.getByTestId('address-new')); });
     expect(createIdentity).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toMatch(/required/i);
+    expect(screen.getByRole('alert')).toHaveTextContent('email_invalid');
   });
 
   // R5: a half-filled address is only dropped once the user says so.

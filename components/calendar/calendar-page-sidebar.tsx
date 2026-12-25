@@ -2,6 +2,7 @@
 
 import { toast } from "@/stores/toast-store";
 import { TasksSidebarFilters } from "@/components/calendar/tasks-sidebar-filters";
+import { useCalendarPlaceMenu } from "@/components/calendar/calendar-place-menu";
 import { MiniCalendar } from "@/components/calendar/mini-calendar";
 import { CalendarSidebarPanel } from "@/components/calendar/calendar-sidebar-panel";
 import { PendingInvitations } from "@/components/calendar/pending-invitations";
@@ -12,6 +13,7 @@ import { BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
 import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
 import { shownErrorText } from "@/lib/error-message";
+import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
   const { tasksSurface, shownName, appName, canSubscribe, isNarrow, setNarrowSidebarOpen, client } = page.shell;
@@ -28,6 +30,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
   const { openCreateForView, createLabel } = page.create;
   const { handlePendingRespond, handlePendingOpen } = page.actions;
   const { shownCalendarIds, toggleShownCalendar, allCalendars, hiddenTaskListIds } = page.visible;
+  const placeMenu = useCalendarPlaceMenu(page, "sidebar");
   // The sidebar's content: beside the views on the full desktop, a drawer below it.
   return (
     <>
@@ -37,7 +40,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         tourTarget={!isNarrow}
         title={tasksSurface ? appName : undefined}
       />
-      <div className={cn("flex-1 overflow-y-auto overflow-x-hidden", tasksSurface ? "py-1" : "py-3")}>
+      <div className={cn("flex-1 overflow-y-auto overflow-x-hidden", tasksSurface ? "py-1" : "py-3")} {...placeMenu.area}>
       {tasksSurface ? (
         <TasksSidebarFilters
           tasks={taskStore.tasks}
@@ -55,11 +58,12 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         events={events}
         firstDayOfWeek={firstDayOfWeek}
         showWeekNumbers={showWeekNumbers}
+        dayMenu={page.details.dayMenu}
       />
       </div>
       )}
       {!tasksSurface && (
-        <PendingInvitations userEmailsFor={userEmailsFor} onOpen={handlePendingOpen} onRespond={handlePendingRespond} />
+        <PendingInvitations userEmailsFor={userEmailsFor} onOpen={handlePendingOpen} onContextMenu={page.details.handleContextMenuEvent} onRespond={handlePendingRespond} />
       )}
       <CalendarSidebarPanel
         viewMode={normalizedViewMode}
@@ -107,7 +111,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
             toast.success(tMgmt("events_cleared", { count }));
           } catch (err) {
             // The store rethrows the server's reason (#434).
-            toast.error(shownErrorText(err, tMgmt("error_clear")));
+            toast.error(shownErrorText(err, tMgmt("error_clear")), err instanceof CalendarPartlyClearedError ? tMgmt("events_cleared", { count: err.removed }) : undefined);
           }
         } : undefined}
         onDeleteCalendar={client ? async (cal: Calendar) => {
@@ -132,6 +136,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         multiAccountMode={multiAccountEnabled && accountClients.length > 1}
       />
       </div>
+      {placeMenu.menu}
     </>
   );
 }

@@ -426,13 +426,15 @@ export function parseMailPath(
 const CALENDAR_VIEWS: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'team-week', 'team-month', 'tasks'];
 
 export type CalendarDeepLink =
-  | { kind: 'event'; id: string; accountId?: string; login?: string }
+  | { kind: 'event'; id: string; accountId?: string; login?: string; recurrenceId?: string }
   | { kind: 'view'; view: CalendarViewMode; date: Date | null };
 
 export interface CalendarLinkState {
   view: CalendarViewMode;
   date: Date | null;
   eventId?: string | null;
+  /** Which occurrence of the series `eventId` names. */
+  recurrenceId?: string | null;
   /** JMAP account owning the event - needed for shared/secondary calendars. */
   accountId?: string | null;
   /** Connected-account id (login) reaching the event, when not the active one (global search). */
@@ -464,15 +466,17 @@ export function parseLinkDate(value: string): Date | null {
  * the link reads back with CalendarEvent/get. The calendar's own ids are not
  * that id. An occurrence the browser expanded is `<series id>:<recurrence id>`,
  * which no server has, so after a save the link said the event was no longer
- * available; it links to its series. A login's or a shared calendar's prefix
- * comes off too, with the login named when it isn't the active one.
+ * available; it links to its series and says which occurrence it is. A login's or
+ * a shared calendar's prefix comes off too, with the login named when it isn't the
+ * active one.
  */
 export function calendarEventLinkState(
-  event: { id: string; originalId?: string; accountId?: string; localAccountId?: string },
+  event: { id: string; originalId?: string; accountId?: string; localAccountId?: string; recurrenceId?: string | null },
   activeLogin?: string | null,
-): Pick<CalendarLinkState, 'eventId' | 'accountId' | 'login'> {
+): Pick<CalendarLinkState, 'eventId' | 'recurrenceId' | 'accountId' | 'login'> {
   return {
     eventId: event.originalId || event.id,
+    ...(event.recurrenceId ? { recurrenceId: event.recurrenceId } : {}),
     accountId: event.accountId ?? null,
     login: event.localAccountId && activeLogin && event.localAccountId !== activeLogin ? event.localAccountId : null,
   };
@@ -482,6 +486,7 @@ export function buildCalendarPath(state: CalendarLinkState): string {
   if (state.eventId) {
     const path = `/calendar/event/${encodeSegment(state.eventId)}`;
     const params = new URLSearchParams();
+    if (state.recurrenceId) params.set('on', state.recurrenceId);
     if (state.accountId) params.set('account', state.accountId);
     if (state.login) params.set('login', state.login);
     const query = params.toString();
@@ -501,7 +506,8 @@ export function parseCalendarPath(
   if (first === 'event') {
     const id = second ? decodeSegment(second) : '';
     if (!id) return null;
-    return { kind: 'event', id, accountId: search?.get('account') ?? undefined, login: search?.get('login') ?? undefined };
+    const recurrenceId = search?.get('on');
+    return { kind: 'event', id, accountId: search?.get('account') ?? undefined, login: search?.get('login') ?? undefined, ...(recurrenceId ? { recurrenceId } : {}) };
   }
 
   if ((CALENDAR_VIEWS as string[]).includes(first)) {
@@ -593,6 +599,17 @@ export interface FilesDeepLink {
    * the user's own root; the Files app opens where it is listed instead.
    */
   shared?: string;
+  /**
+   * The login whose drive the link is into, in the Pro shell, which shows one
+   * of several there: the same path or id is another file in every other login.
+   */
+  login?: string;
+}
+
+/** Adds the login to a Files address (see FilesDeepLink.login). */
+export function withFilesLogin(path: string, login: string | null | undefined): string {
+  if (!login) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}login=${encodeURIComponent(login)}`;
 }
 
 export function buildFilesPath(currentPath: string, preview?: string | null): string {
@@ -618,8 +635,9 @@ export function parseFilesPath(
   const parts = segments.map(decodeSegment).filter(Boolean);
   const preview = search?.get('preview') ?? undefined;
   const shared = search?.get('shared') || undefined;
-  if (parts.length === 0 && !preview && !shared) return null;
-  return { path: `/${parts.join('/')}`, preview, ...(shared ? { shared } : {}) };
+  const login = search?.get('login') || undefined;
+  if (parts.length === 0 && !preview && !shared && !login) return null;
+  return { path: `/${parts.join('/')}`, preview, ...(shared ? { shared } : {}), ...(login ? { login } : {}) };
 }
 
 // ---------------------------------------------------------------------------

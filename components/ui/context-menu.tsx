@@ -15,9 +15,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { useMenuAim } from "@/hooks/use-menu-aim";
 import { cn } from "@/lib/cn";
 import { Check, ChevronRight } from "@/components/icons";
-import { placeMenu, placeSubmenu, windowTopEdge } from "@/lib/menu-placement";
+import { holdMenu, MENU_LOADING_HEIGHT, placeMenu, placeSubmenu, windowTopEdge, type MenuHold } from "@/lib/menu-placement";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { InDialogContext, useDialogSurfaceContext } from "@/components/ui/dialog-surface";
 
@@ -72,7 +73,6 @@ interface ContextMenuProps {
 
 const VIEWPORT_MARGIN = 10;
 const ANCHOR_GAP = 4;
-const HOVER_CLOSE_DELAY = 150;
 /** Letters typed within this many ms make one type-ahead word. */
 const TYPE_AHEAD_MS = 700;
 /** Every menu and submenu is at most this wide; longer labels wrap. */
@@ -151,6 +151,18 @@ export function menuLevelItems(level: HTMLElement): HTMLElement[] {
   return all.filter((el) => !all.some((other) => other !== el && other.contains(el)) && isUsable(level, el));
 }
 
+/** The row of icons a menu item sits in (ContextMenuIconRow), if any. */
+const iconRowOf = (el: Element) => el.closest<HTMLElement>("[data-menu-icon-row]");
+
+/** What ↑ and ↓ step through: a row of icons is one stop, the icon that has the focus or its first. */
+function verticalStops(items: HTMLElement[], active: HTMLElement): HTMLElement[] {
+  return items.filter((el, i) => {
+    const row = iconRowOf(el);
+    if (!row || el === active) return true;
+    return iconRowOf(active) !== row && (i === 0 || iconRowOf(items[i - 1]) !== row);
+  });
+}
+
 /** A row's words for type-ahead: its label, else its text. */
 function itemText(el: HTMLElement): string {
   return (el.querySelector<HTMLElement>("[data-menu-label]")?.textContent ?? el.textContent ?? "").trim().toLowerCase();
@@ -224,10 +236,23 @@ function revealInMenu(el: HTMLElement) {
   else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
 }
 
-/** The height a menu panel would have uncapped: a cap set last time mustn't decide the next. */
-function uncappedHeight(panel: HTMLElement, rect: DOMRect): number {
+/**
+ * The size a menu panel would have in an empty window: neither the caps from the last
+ * time nor its place may decide the next. Entries that still load (`aria-busy`) get room.
+ */
+function naturalSize(panel: HTMLElement): { width: number; height: number } {
   const list = panel.firstElementChild as HTMLElement | null;
-  return list && list.scrollHeight > list.clientHeight ? rect.height + list.scrollHeight - list.clientHeight : rect.height;
+  const { left, right, maxWidth } = panel.style;
+  panel.style.left = "0px";
+  panel.style.right = "auto";
+  panel.style.maxWidth = MENU_MAX_WIDTH;
+  const rect = panel.getBoundingClientRect();
+  const hidden = list && list.scrollHeight > list.clientHeight ? list.scrollHeight - list.clientHeight : 0;
+  panel.style.left = left;
+  panel.style.right = right;
+  panel.style.maxWidth = maxWidth;
+  const height = rect.height + hidden;
+  return { width: rect.width, height: panel.querySelector('[aria-busy="true"]') ? Math.max(MENU_LOADING_HEIGHT, height) : height };
 }
 
 /** The scrolling list's cap for a panel capped at `maxHeight` (its border is 1px each side). */
@@ -236,6 +261,9 @@ function listMaxHeight(maxHeight: number | undefined): string {
     ? `${Math.max(0, maxHeight - 2)}px`
     : `calc(100vh - ${2 * VIEWPORT_MARGIN + 2}px)`;
 }
+
+/** A panel's cap: its widest, or the room to the window's edge where that is less. */
+const panelMaxWidth = (room: number | undefined) => (room === undefined ? MENU_MAX_WIDTH : `min(${MENU_MAX_WIDTH}, ${room}px)`);
 
 /**
  * Focus the first item of a menu level once it can take the focus: entries
@@ -296,8 +324,13 @@ function closeSubmenuPanel(panel: HTMLElement) {
 interface MenuLevel {
   /** The submenu of this level that is open. */
   openId: string | null;
-  /** Open a submenu (or close them all with null), after `delay` ms unless asked again. */
-  request: (id: string | null, delay?: number) => void;
+  /** Open a submenu, or close them all with null: a click or a key. */
+  request: (id: string | null) => void;
+  /** The pointer came onto an entry: the same, unless it is on its way to the open submenu (useMenuAim). */
+  enter: (event: React.MouseEvent, id: string | null) => void;
+  leave: (event: React.MouseEvent) => void;
+  /** The open submenu's panel. */
+  panel: React.RefObject<HTMLElement | null>;
   /** A touch happened just now: the mouse events that follow are emulated. */
   recentTouch: () => boolean;
 }
@@ -307,26 +340,39 @@ const neverTouched = () => false;
 
 function useMenuLevel(recentTouch: () => boolean): MenuLevel {
   const [openId, setOpenId] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
-  const request = useCallback((id: string | null, delay = 0) => {
-    clearTimeout(timer.current ?? undefined);
-    timer.current = null;
-    if (delay <= 0) {
-      setOpenId(id);
-      return;
-    }
-    timer.current = setTimeout(() => {
+  const panel = useRef<HTMLElement | null>(null);
+  const aim = useMenuAim(openId !== null, () => panel.current);
+  const request = useCallback((id: string | null) => {
+    aim.stop();
+    setOpenId(id);
+  }, [aim]);
+  const enter = useCallback((event: React.MouseEvent, id: string | null) => {
+    aim.enter(event, () => {
       // A field in the open submenu has the focus, e.g. a color input whose
       // system dialog is up: closing would drop its answer (#1366). Not an
       // empty list filter: the Move list's takes the focus as the list
       // opens, and would keep the list open over every other entry.
       const active = document.activeElement;
-      if (active?.tagName === "INPUT" && active.closest("[data-submenu-panel]") && !isEmptyMenuFilter(active)) return;
+      if (id === null && active?.tagName === "INPUT" && active.closest("[data-submenu-panel]") && !isEmptyMenuFilter(active)) return;
       setOpenId(id);
-    }, delay);
-  }, []);
-  return useMemo(() => ({ openId, request, recentTouch }), [openId, request, recentTouch]);
+    });
+  }, [aim]);
+  return useMemo(() => ({ openId, request, enter, leave: aim.leave, panel, recentTouch }), [openId, request, enter, aim, recentTouch]);
+}
+
+/** Hovering an entry without a submenu closes the one that is open on its level. */
+function useClosesSubmenu(level: MenuLevel | null) {
+  return {
+    onMouseEnter: (event: React.MouseEvent) => {
+      // With hover opening off, a submenu stays until a click or a key.
+      if (!level || level.openId === null || !hoverOpens() || level.recentTouch()) return;
+      level.enter(event, null);
+    },
+    onMouseLeave: level?.leave,
+    onFocus: () => {
+      if (level && level.openId !== null) level.request(null);
+    },
+  };
 }
 
 // ─── The menu ──────────────────────────────────────────────────
@@ -352,7 +398,7 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const surface = useDialogSurfaceContext();
     const ownerWin: Window = surface?.win ?? (typeof window === "undefined" ? (undefined as unknown as Window) : window);
     const ownerDoc: Document = surface?.doc ?? (typeof document === "undefined" ? (undefined as unknown as Document) : document);
-    const [adjustedPosition, setAdjustedPosition] = useState<(Position & { maxHeight?: number }) | null>(null);
+    const [hold, setHold] = useState<MenuHold | null>(null);
     const localRef = useRef<HTMLDivElement | null>(null);
     const onCloseRef = useRef(onClose);
     useEffect(() => {
@@ -372,55 +418,46 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const anchor = position.anchor;
     const anchorKey = anchor ? `${anchor.left},${anchor.top},${anchor.right},${anchor.bottom},${anchor.align ?? ""}` : "";
 
-    // Measure the rendered menu and clamp it inside the viewport before the
-    // browser paints. We hide the element until this runs so the user never
-    // sees the menu jump from an unclamped position to a clamped one.
+    // Measure the rendered menu and place it before the browser paints: it
+    // is hidden until this has run, so nobody sees it move there.
     // `mounted` must be a dependency: on the very first open the menu isn't
     // in the DOM yet (mounted is still false), so this effect has to re-run
     // after the mount flip or the menu stays visibility:hidden.
     //
-    // The menu can grow after it opened (a plugin frame in it reports its
-    // height later), so it is clamped again whenever its size changes.
+    // It is placed once. When it grows after it opened (a plugin frame
+    // reports its height, folders load), the edges at its opener stay where
+    // they are and it scrolls past the room it has (holdMenu). Only a window
+    // of another size places it anew.
     useLayoutEffect(() => {
       if (!isOpen) {
-        setAdjustedPosition(null);
+        setHold(null);
         return;
       }
       const node = localRef.current;
       if (!node) return;
 
-      const clamp = () => {
-        const rect = node.getBoundingClientRect();
-        // Next to the button it opened from, or at the pointer (lib/menu-placement.ts).
-        const { x, y, maxHeight } = placeMenu({
+      const place = () => {
+        const input = {
           point: { x: position.x, y: position.y },
           anchor,
-          size: { width: rect.width, height: uncappedHeight(node, rect) },
+          size: naturalSize(node),
           viewport: { width: ownerWin.innerWidth, height: ownerWin.innerHeight },
           rtl: getComputedStyle(node).direction === "rtl",
           margin: VIEWPORT_MARGIN,
           gap: ANCHOR_GAP,
           topEdge: windowTopEdge(ownerDoc),
-        });
-
-        setAdjustedPosition((prev) =>
-          prev && prev.x === x && prev.y === y && prev.maxHeight === maxHeight ? prev : { x, y, maxHeight }
-        );
+        };
+        // Next to the button it opened from, or at the pointer (lib/menu-placement.ts).
+        setHold(holdMenu(placeMenu(input), input));
       };
-      clamp();
-      // A window made smaller (or zoomed) while the menu is open.
-      ownerWin.addEventListener("resize", clamp);
-      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(clamp);
-      observer?.observe(node);
-      return () => {
-        ownerWin.removeEventListener("resize", clamp);
-        observer?.disconnect();
-      };
+      place();
+      ownerWin.addEventListener("resize", place);
+      return () => ownerWin.removeEventListener("resize", place);
       // anchorKey stands for anchor, which callers build anew on each render.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, mounted, position.x, position.y, anchorKey]);
 
-    const isPositioned = adjustedPosition !== null;
+    const isPositioned = hold !== null;
 
     // Opened by a right-click, the menu comes up under the pointer: the item
     // there isn't hovered, and its submenu doesn't open, until the pointer
@@ -521,12 +558,19 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         const forwardKey = rtl ? "ArrowLeft" : "ArrowRight";
         const backKey = rtl ? "ArrowRight" : "ArrowLeft";
         const submenuTrigger = submenuTriggerOf(active);
+        const iconRow = iconRowOf(active);
+        if (iconRow && (e.key === forwardKey || e.key === backKey)) {
+          consume();
+          const icons = menuLevelItems(current).filter((el) => iconRowOf(el) === iconRow);
+          focusEl(icons[(icons.indexOf(active) + (e.key === forwardKey ? 1 : -1) + icons.length) % icons.length]);
+          return;
+        }
 
         switch (e.key) {
           case "ArrowDown":
           case "ArrowUp": {
             consume();
-            const items = menuLevelItems(current);
+            const items = verticalStops(menuLevelItems(current), active);
             if (items.length === 0) return;
             const index = items.indexOf(active);
             const delta = e.key === "ArrowDown" ? 1 : -1;
@@ -616,25 +660,28 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
 
     if (!mounted || !isOpen) return null;
 
-    const renderPosition = adjustedPosition ?? position;
-
     return createPortal(
       <MenuLevelContext.Provider value={level}>
         <div
           ref={setRefs}
-          // w-max: before the first clamp the menu sits where it opened,
-          // often near the window's right edge, and would shrink to the room
-          // left there. Clamped by that narrower width, it then grows and
-          // jumps left (the ⋮ menu slid in).
+          // w-max: as wide as its labels, not as the room between the place
+          // it opened at and the window's edge.
           className={cn(
             "fixed w-max min-w-[200px] outline-none",
             zIndex === undefined && (aboveDialog ? "z-[70]" : "z-50"),
             CONTEXT_MENU_PANEL_CLASS
           )}
           style={{
-            left: renderPosition.x,
-            top: renderPosition.y,
-            maxWidth: MENU_MAX_WIDTH,
+            ...(hold
+              ? {
+                  left: hold.side === "left" ? hold.x : undefined,
+                  // Without the scrollbar a page may have: `right` counts from its inner edge.
+                  right: hold.side === "right" ? (ownerDoc.documentElement.clientWidth || ownerWin.innerWidth) - hold.x : undefined,
+                  top: hold.edge === "top" ? hold.y : undefined,
+                  bottom: hold.edge === "bottom" ? ownerWin.innerHeight - hold.y : undefined,
+                }
+              : { left: position.x, top: position.y }),
+            maxWidth: panelMaxWidth(hold?.maxWidth),
             visibility: isPositioned ? "visible" : "hidden",
             zIndex,
           }}
@@ -646,12 +693,18 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           onPointerDownCapture={(e) => {
             if (e.pointerType === "touch" || e.pointerType === "pen") lastTouchAt.current = Date.now();
           }}
+          // A right-click in a menu is not one on what the menu belongs to: React
+          // would pass it on to that. A text field in it keeps the browser's menu.
+          onContextMenu={(e) => {
+            e.stopPropagation();
+            if (!e.shiftKey && !(e.target as Element).closest("input, textarea")) e.preventDefault();
+          }}
         >
           {/* Taller than the window: scroll inside the menu. */}
           <div
             className="py-1 overflow-y-auto"
             data-menu-scroll=""
-            style={{ maxHeight: listMaxHeight(adjustedPosition?.maxHeight) }}
+            style={{ maxHeight: listMaxHeight(hold?.maxHeight) }}
           >
             {children}
           </div>
@@ -697,6 +750,13 @@ interface ContextMenuItemProps {
   hint?: string;
   /** The open page's entry, in a menu of places to go: marked as the rail marks it. */
   current?: boolean;
+  /** In a ContextMenuIconRow, by what the item does: only its icon shows, the label is its name and tooltip. */
+  iconOnly?: string;
+}
+
+/** A row of icons on top of a menu, one stop for ↑ and ↓; ← and → move along it. */
+export function ContextMenuIconRow({ children }: { children: React.ReactNode }) {
+  return <div role="group" data-menu-icon-row="" className="flex items-center gap-0.5 px-1.5 pb-0.5">{children}</div>;
 }
 
 export function ContextMenuItem({
@@ -711,19 +771,22 @@ export function ContextMenuItem({
   title,
   hint,
   current = false,
+  iconOnly,
 }: ContextMenuItemProps) {
-  const level = useContext(MenuLevelContext);
+  const closesSubmenu = useClosesSubmenu(useContext(MenuLevelContext));
   return (
     <button
       type="button"
       role="menuitem"
       data-testid={testId}
       disabled={disabled}
-      title={title}
+      title={iconOnly ? (shortcut ? `${label} (${formatShortcutCombo(shortcut)})` : label) : title}
+      data-menu-icon={iconOnly}
       aria-current={current ? "page" : undefined}
       className={cn(
         // 44px rows on a touch screen (R7); the desktop keeps its density.
         "w-full px-3 py-1.5 text-sm text-start flex items-center gap-2 pointer-coarse:min-h-11",
+        iconOnly && "h-8 flex-1 justify-center rounded-md px-0 pointer-coarse:min-w-11",
         current && "text-primary font-medium",
         "transition-colors duration-150",
         "focus:outline-none focus-visible:bg-muted",
@@ -731,16 +794,7 @@ export function ContextMenuItem({
         !disabled && "hover:bg-muted cursor-pointer",
         destructive && !disabled && "hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive"
       )}
-      // Hovering another entry closes an open submenu of this level, after
-      // a moment, so a diagonal move into the submenu doesn't.
-      onMouseEnter={() => {
-        // With hover opening off, a submenu stays until a click or a key.
-        if (!hoverOpens()) return;
-        if (level && level.openId !== null && !level.recentTouch()) level.request(null, HOVER_CLOSE_DELAY);
-      }}
-      onFocus={() => {
-        if (level && level.openId !== null) level.request(null);
-      }}
+      {...closesSubmenu}
       onClick={(e) => {
         if (disabled) return;
         e.stopPropagation();
@@ -754,9 +808,9 @@ export function ContextMenuItem({
           <span className="block text-xs text-muted-foreground">{hint}</span>
         </span>
       ) : (
-        <span className="flex-1 min-w-0 [overflow-wrap:anywhere]" data-menu-label="">{label}</span>
+        <span className={iconOnly ? "sr-only" : "flex-1 min-w-0 [overflow-wrap:anywhere]"} data-menu-label="">{label}</span>
       )}
-      {shortcut && <MenuShortcut keys={shortcut} />}
+      {shortcut && !iconOnly && <MenuShortcut keys={shortcut} />}
       {badge && <MenuBadge text={badge} />}
     </button>
   );
@@ -782,7 +836,7 @@ interface ContextMenuCheckItemProps {
  * label lines up with the rows that have icons.
  */
 export function ContextMenuCheckItem({ icon: Icon, label, checked, onClick, kind = "checkbox", disabled = false, shortcut, testId, title, hint }: ContextMenuCheckItemProps) {
-  const level = useContext(MenuLevelContext);
+  const closesSubmenu = useClosesSubmenu(useContext(MenuLevelContext));
   return (
     <button
       type="button"
@@ -792,13 +846,7 @@ export function ContextMenuCheckItem({ icon: Icon, label, checked, onClick, kind
       disabled={disabled}
       title={title}
       className={cn(CONTEXT_MENU_ITEM_CLASS, !disabled && "hover:bg-muted")}
-      onMouseEnter={() => {
-        if (!hoverOpens()) return;
-        if (level && level.openId !== null && !level.recentTouch()) level.request(null, HOVER_CLOSE_DELAY);
-      }}
-      onFocus={() => {
-        if (level && level.openId !== null) level.request(null);
-      }}
+      {...closesSubmenu}
       onClick={(e) => {
         if (disabled) return;
         e.stopPropagation();
@@ -837,7 +885,7 @@ export function MenuShortcut({ keys, className, ...rest }: { keys: string; class
       {...rest}
       data-menu-shortcut=""
       className={cn(
-        "ms-auto shrink-0 rounded border border-border px-1.5 font-sans text-[0.6875rem] leading-4 text-muted-foreground pointer-coarse:hidden",
+        "ms-auto shrink-0 rounded border border-border px-1.5 font-sans text-2xs leading-4 text-muted-foreground pointer-coarse:hidden",
         className
       )}
     >
@@ -876,7 +924,8 @@ interface ContextMenuSubMenuProps {
 /**
  * An entry with a submenu. It opens on hover (mouse), click or tap, Enter,
  * Space and → (← in RTL), and stays open until another entry of its menu is
- * hovered or chosen, ← or Escape, or the menu closes.
+ * hovered or chosen, ← or Escape, or the menu closes. On the way into it the
+ * entries crossed count for nothing (useMenuAim).
  */
 export function ContextMenuSubMenu({
   icon: Icon,
@@ -899,8 +948,19 @@ export function ContextMenuSubMenu({
     },
     [parent, id]
   );
+  const hoverOpen = (event: React.MouseEvent) => {
+    if (parent) parent.enter(event, id);
+    else setLocalOpen(true);
+  };
   const triggerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The level follows the pointer on its way to this panel.
+  const levelPanel = parent?.panel;
+  useLayoutEffect(() => {
+    if (!isOpen || !levelPanel) return;
+    levelPanel.current = panelRef.current;
+    return () => { levelPanel.current = null; };
+  }, [isOpen, levelPanel]);
   const focusFirstOnOpen = useRef(false);
   const ownLevel = useMenuLevel(parent?.recentTouch ?? neverTouched);
 
@@ -939,14 +999,15 @@ export function ContextMenuSubMenu({
         // Settings > Accessibility can make submenus open on click or
         // Enter only. Not under the pointer that just opened the menu.
         if (e.currentTarget.closest("[data-pointer-unarmed]")) return;
-        if (!disabled && hoverOpens()) setOpen(true);
+        if (!disabled && hoverOpens()) hoverOpen(e);
       }}
+      onMouseLeave={parent?.leave}
       onMouseMove={(e) => {
         // The browser sends mouseenter before the pointermove that arms the
         // menu: a pointer that jumped onto the entry opens it once it moves.
         if (isOpen || disabled || !triggerRef.current?.contains(e.target as Node)) return;
         if (e.currentTarget.closest("[data-pointer-unarmed]")) return;
-        if (hoverOpens()) setOpen(true);
+        if (hoverOpens()) hoverOpen(e);
       }}
     >
       <div
@@ -992,7 +1053,6 @@ export function ContextMenuSubMenu({
             aria-label={label}
             onPlaced={onPanelPlaced}
             className={cn("min-w-[180px]", CONTEXT_MENU_PANEL_CLASS)}
-            style={{ maxWidth: MENU_MAX_WIDTH }}
             role="menu"
           >
             {children}
@@ -1018,14 +1078,16 @@ interface SubMenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
  * capped and scrolling when it's taller than the window. It is `position:
  * fixed`, so a pane that clips its overflow can't cut it off.
  *
- * Placed again when it changes size (a rules list that loads after it opened),
- * when the window does, and when its entry moves (the menu it's in scrolls).
+ * Placed once. When it grows (a rules list that loads after it opened), its top and
+ * the side at the entry stay and it scrolls past the room it has; while it loads
+ * (`aria-busy`) it keeps room for what comes. It's placed again when the window
+ * changes size, and when its entry moves (the menu it's in scrolls).
  */
 export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(function SubMenuPanel(
   { side = "end", onPlaced, className, style, children, ...rest },
   ref
 ) {
-  const [pos, setPos] = useState<(Position & { maxHeight?: number }) | null>(null);
+  const [pos, setPos] = useState<{ left?: number; right?: number; top: number; maxWidth: number; maxHeight: number } | null>(null);
   const surface = useDialogSurfaceContext();
   const ownerWin: Window = surface?.win ?? (typeof window === "undefined" ? (undefined as unknown as Window) : window);
   const ownerDoc: Document = surface?.doc ?? (typeof document === "undefined" ? (undefined as unknown as Document) : document);
@@ -1035,52 +1097,64 @@ export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(functi
     const subEl = subMenuRef.current;
     const itemEl = subEl?.parentElement;
     if (!subEl || !itemEl) return;
+    let placedFor = "";
 
     const place = () => {
       const itemRect = itemEl.getBoundingClientRect();
-      const subRect = subEl.getBoundingClientRect();
+      placedFor = `${itemRect.left},${itemRect.top},${itemRect.right}`;
+      const size = naturalSize(subEl);
+      const viewport = { width: ownerWin.innerWidth, height: ownerWin.innerHeight };
       const placed = placeSubmenu({
         item: itemRect,
-        size: { width: subRect.width, height: uncappedHeight(subEl, subRect) },
-        viewport: { width: ownerWin.innerWidth, height: ownerWin.innerHeight },
+        size,
+        viewport,
         rtl: getComputedStyle(itemEl).direction === "rtl",
         side,
         margin: VIEWPORT_MARGIN,
         gap: ANCHOR_GAP,
         topEdge: windowTopEdge(ownerDoc),
       });
-      // Where left/top 0 would put the panel: the origin `position: fixed`
-      // resolves against. That is the viewport, unless a theme gives the
-      // parent menu a backdrop-filter, filter or transform: then the parent is
-      // the containing block and viewport coordinates land offset by the
-      // parent's own position, far from the entry (#1149).
-      const originX = subRect.left - (parseFloat(subEl.style.left) || 0);
-      const originY = subRect.top - (parseFloat(subEl.style.top) || 0);
-      const next = { x: placed.x - originX, y: placed.y - originY, maxHeight: placed.maxHeight };
-      setPos((prev) =>
-        prev && prev.x === next.x && prev.y === next.y && prev.maxHeight === next.maxHeight ? prev : next
-      );
+      // The box `position: fixed` resolves against. That is the viewport,
+      // unless a theme gives the parent menu a backdrop-filter, filter or
+      // transform: then the parent is the containing block and viewport
+      // coordinates land offset by the parent's own position, far from the
+      // entry (#1149).
+      const { left, right, top } = subEl.style;
+      Object.assign(subEl.style, { left: "0px", right: "auto", top: "0px" });
+      const origin = subEl.getBoundingClientRect();
+      Object.assign(subEl.style, { left: "auto", right: "0px" });
+      const end = subEl.getBoundingClientRect().right;
+      Object.assign(subEl.style, { left, right, top });
+      // On the entry's left it is held by its right edge.
+      const byRight = placed.x + size.width <= itemRect.left + 1;
+      setPos({
+        ...(byRight ? { right: end - (placed.x + size.width) } : { left: placed.x - origin.left }),
+        top: placed.y - origin.top,
+        maxWidth: byRight ? placed.x + size.width - VIEWPORT_MARGIN : viewport.width - VIEWPORT_MARGIN - placed.x,
+        maxHeight: viewport.height - VIEWPORT_MARGIN - placed.y,
+      });
     };
     place();
+    const follow = () => {
+      const { left, top, right } = itemEl.getBoundingClientRect();
+      if (`${left},${top},${right}` !== placedFor) place();
+    };
 
     ownerWin.addEventListener("resize", place);
-    // The menu the entry is in scrolls: the entry moves, and the panel with it.
+    // The menu the entry is in scrolls or grows: the entry moves, and the panel with it.
     const parentList = itemEl.closest<HTMLElement>(`[${SCROLL_ATTRIBUTE}]`);
-    parentList?.addEventListener("scroll", place);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    observer?.observe(subEl);
-    // The parent menu moves when it changes size (it's placed again).
+    parentList?.addEventListener("scroll", follow);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(follow);
     const parentMenu = itemEl.closest<HTMLElement>('[role="menu"]');
     if (parentMenu) observer?.observe(parentMenu);
     return () => {
       ownerWin.removeEventListener("resize", place);
-      parentList?.removeEventListener("scroll", place);
+      parentList?.removeEventListener("scroll", follow);
       observer?.disconnect();
     };
   }, [side, ownerDoc, ownerWin]);
 
-  // Placed anew (its rows loaded, the window changed): the row that has the
-  // focus stays in view.
+  // Placed anew (the window changed): the row that has the focus stays in view.
   useLayoutEffect(() => {
     const active = ownerDoc.activeElement;
     if (pos && isElement(active) && subMenuRef.current?.contains(active)) revealInMenu(active);
@@ -1111,8 +1185,10 @@ export const SubMenuPanel = forwardRef<HTMLDivElement, SubMenuPanelProps>(functi
       className={cn("fixed z-50 w-max", className)}
       style={{
         ...style,
-        left: pos?.x ?? 0,
-        top: pos?.y ?? 0,
+        left: pos ? pos.left : 0,
+        right: pos?.right,
+        top: pos?.top ?? 0,
+        maxWidth: panelMaxWidth(pos?.maxWidth),
         visibility: pos ? "visible" : "hidden",
       }}
     >

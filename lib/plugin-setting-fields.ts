@@ -92,7 +92,8 @@ export function groupFields(schema: Record<string, PluginField>): { group: strin
 
 // ─── Values ───────────────────────────────────────────────────
 
-const DOMAIN_RE = /^(?=.{1,253}$)(?:\*\.)?(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}]{2,63}$/u;
+// Labels in their own script, combining marks included (भारत), or as xn--.
+const DOMAIN_RE = /^(?=.{1,253}$)(?:\*\.)?(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{0,58}[a-z0-9]|\p{L}[\p{L}\p{M}]{1,62})$/iu;
 
 /** One list entry as it is stored: trimmed, and lower case for addresses and domains (a leading @ dropped from a domain). */
 export function tidyListEntry(field: Pick<PluginField, 'items'>, entry: string): string {

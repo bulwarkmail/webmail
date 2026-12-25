@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -114,7 +114,7 @@ function withTabInFront(kind: ProTabKind) {
 }
 
 describe('mail shortcuts under the Pro shell', () => {
-  it.each(['files', 'settings', 'contacts', 'folder', 'search', 'email', 'compose'] as ProTabKind[])(
+  it.each(['files', 'settings', 'contacts', 'search', 'email', 'compose'] as ProTabKind[])(
     'leaves the help and a new message on while a %s tab is in front, and nothing that acts on mail',
     (kind) => {
       withTabInFront(kind);
@@ -124,6 +124,38 @@ describe('mail shortcuts under the Pro shell', () => {
       expect(Object.keys(active[0].handlers).sort()).toEqual(['onCompose', 'onShowHelp']);
     },
   );
+
+  it('leaves every key to a folder tab in front, which has a list of its own', () => {
+    withTabInFront('folder');
+    renderPro(false);
+    expect(activeShortcuts()).toHaveLength(0);
+  });
+
+  it('opens the message in the reading pane in a tab with Enter', () => {
+    useProTabStore.setState({ tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'home-mail', activeSplitTabId: null, focusedPaneId: 'main' } as never);
+    useEmailStore.setState({ selectedEmail: { id: 'm1', subject: 'Plans', keywords: {}, mailboxIds: { inbox: true }, sourceClientAccountId: 'login', sourceAccountId: 'acc' } as never });
+    renderPro(true);
+    const open = activeShortcuts().find((c) => 'onOpenEmail' in c.handlers)!.handlers as Record<string, () => void>;
+    act(() => open.onOpenEmail());
+    expect(useProTabStore.getState().tabs.at(-1)).toMatchObject({ kind: 'email', title: 'Plans', emailData: { emailId: 'm1' } });
+    useEmailStore.setState({ selectedEmail: null });
+  });
+
+  it('takes the shared mailbox and the tags of the message into a reply in a tab', async () => {
+    useProTabStore.setState({ tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'home-mail', activeSplitTabId: null, focusedPaneId: 'main' } as never);
+    useSettingsStore.setState({ replyUnderMessage: false } as never);
+    const team = { ...inbox, id: 'team-inbox', isShared: true, accountId: 'team', accountName: 'team@example.org' } as Mailbox;
+    useEmailStore.setState({
+      mailboxes: [inbox, team], selectedMailbox: 'team-inbox',
+      selectedEmail: { id: 'm1', subject: 'Plans', keywords: { '$label:work': true }, mailboxIds: { 'team-inbox': true }, bodyValues: {} } as never,
+    });
+    renderPro(true);
+    await act(async () => (activeShortcuts().find((c) => 'onReply' in c.handlers)!.handlers as Record<string, () => void>).onReply());
+    await waitFor(() => expect(useProTabStore.getState().tabs.at(-1)).toMatchObject({
+      kind: 'compose', composeData: { replyTo: { sharedMailboxEmail: 'team@example.org', keywords: { '$label:work': true } } },
+    }));
+    useEmailStore.setState({ selectedEmail: null });
+  });
 
   it('leaves c to the Calendar tab, whose c is New event', () => {
     withTabInFront('calendar');

@@ -6,7 +6,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { WRITE_RATES, type ApiMethods } from './api-method';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Email } from '../jmap/types';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import {
   KEYWORD_PALETTE,
@@ -79,13 +79,14 @@ function assertPluginKeywords(value: unknown): Record<string, true> {
 /**
  * A message's whole keyword map as a plugin may leave it. The protected
  * marks stay as they are on the message, whether the plugin's map names them
- * or not; one the message doesn't have can't be added this way either.
+ * or not; one the message doesn't have can't be added this way either. The
+ * server's own attachment marks stay too: `hasAttachment` comes from them.
  */
 async function withProtectedKeywords(client: IJMAPClient, emailId: string, keywords: Record<string, true>, accountId: string | undefined): Promise<Record<string, true>> {
   const [email] = await client.getEmailFields([emailId], ['keywords'], accountId);
   if (!email) throw new Error('jmap.setKeywords: message not found');
   const current = (email.keywords ?? {}) as Record<string, boolean>;
-  const kept = Object.keys(current).filter((keyword) => current[keyword] && PROTECTED_KEYWORDS.has(keyword.toLowerCase()));
+  const kept = Object.keys(current).filter((keyword) => current[keyword] && (PROTECTED_KEYWORDS.has(keyword.toLowerCase()) || isServerSetKeyword(keyword)));
   const present = new Set(kept.map((keyword) => keyword.toLowerCase()));
   const own = Object.keys(keywords).filter((keyword) => !present.has(keyword.toLowerCase()));
   return Object.fromEntries([...kept, ...own.map(assertMailKeyword)].map((keyword) => [keyword, true as const]));
@@ -136,10 +137,10 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
   const client = requireClient();
   const own = client.getAccountId();
   const wanted = accountId && accountId !== own ? accountId : undefined;
-  const state = useEmailStore.getState();
+  const state = frontMailView().getState();
   const isTarget = (email: Email) => {
     if (email.id !== emailId) return false;
-    const owner = resolveEmailBlobContext(email, client);
+    const owner = resolveEmailBlobContext(frontMailView().getState, email, client);
     if (owner.client !== client) return false;
     return (owner.accountId && owner.accountId !== own ? owner.accountId : undefined) === wanted;
   };
@@ -160,7 +161,7 @@ export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unk
  * (threadEmailsCache), whose inner rows patchEmailKeywords doesn't touch.
  */
 function patchThreadCache(isTarget: (email: Email) => boolean, changes: Record<string, boolean>): void {
-  useEmailStore.setState((state) => {
+  frontMailView().setState((state) => {
     let cache: Map<string, Email[]> | null = null;
     for (const [key, members] of state.threadEmailsCache) {
       if (!members.some(isTarget)) continue;
@@ -437,7 +438,7 @@ function assertKeywordIds(value: unknown): string[] | undefined {
 
 function doKeywordsGetCounts(value?: unknown): Record<string, { total: number; unread: number }> {
   const ids = assertKeywordIds(value);
-  const counts = useEmailStore.getState().tagCounts;
+  const counts = frontMailView().getState().tagCounts;
   if (!ids) {
     return Object.fromEntries(
       Object.entries(counts).map(([id, count]) => [id, { ...count }]),
@@ -481,7 +482,7 @@ async function doKeywordsDiscover(value?: unknown) {
 }
 
 async function doKeywordsRefreshCounts(): Promise<Record<string, { total: number; unread: number }>> {
-  await useEmailStore.getState().fetchTagCounts(requireClient());
+  await frontMailView().getState().fetchTagCounts(requireClient());
   return doKeywordsGetCounts();
 }
 

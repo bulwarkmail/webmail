@@ -10,7 +10,7 @@ import {
   Trash2,
   X, Info, Folder,
 } from "@/components/icons";
-import { FILE_LIST_COLUMNS } from "@/components/files/file-list-layout";
+import { FILE_DATE_CELL, FILE_LIST_COLUMNS, FILE_SIZE_CELL } from "@/components/files/file-list-layout";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth, SELECT_BOX } from "./kit";
 import { MV_CARD_ROW } from "./contacts-skeleton";
@@ -41,17 +41,17 @@ function MoreButton({ className }: { className?: string }) {
  */
 function FileListSkeleton({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" data-testid="files-list-skeleton" className={cn("text-sm", className)}>
+    <div aria-hidden="true" data-testid="files-list-skeleton" className={cn("@container text-sm", className)}>
       <div className={cn(FILE_LIST_COLUMNS, "border-b border-border px-4 h-9 text-xs")}>
         <div className="flex items-center">
           <span className={SELECT_BOX} />
         </div>
         <Bar className="h-2.5" w="2.5rem" />
-        <div className="hidden md:block">
+        <div className={FILE_DATE_CELL}>
           <Bar className="h-2.5" w="3.5rem" />
         </div>
-        <div className="hidden sm:flex justify-end">
-          <Bar className="h-2.5" w="2rem" />
+        <div className={FILE_SIZE_CELL}>
+          <Bar className="h-2.5 ms-auto" w="2rem" />
         </div>
         <div className="w-[4.75rem]" />
       </div>
@@ -71,11 +71,11 @@ function FileListSkeleton({ className }: { className?: string }) {
               </div>
             </div>
           </div>
-          <div className="hidden md:block">
+          <div className={FILE_DATE_CELL}>
             <Bar className="h-3" w="3.5rem" />
           </div>
-          <div className="hidden sm:flex justify-end">
-            <Bar className="h-3" w="2.5rem" />
+          <div className={FILE_SIZE_CELL}>
+            <Bar className="h-3 ms-auto" w="2.5rem" />
           </div>
           <div className="flex items-center justify-end gap-0.5 w-[4.75rem]">
             <MoreButton />
@@ -157,7 +157,7 @@ function FilesSidebarSkeleton() {
   const row = "w-full flex items-center gap-2 pe-3 text-sm min-h-8 pointer-coarse:min-h-11";
   return (
     <div className="flex flex-col h-full bg-secondary">
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         <Bar className="h-3.5" w="3rem" />
       </div>
       <div className="flex-1 overflow-hidden py-1">
@@ -191,7 +191,7 @@ function FilesSidebarSkeleton() {
 function FilesHeaderSkeleton({ picker }: { picker: boolean }) {
   const on = "bg-primary/10 text-primary";
   return (
-    <div data-window-row-right="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border min-w-0 flex-shrink-0">
+    <div data-app-bar="" data-window-row-right="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border min-w-0 flex-shrink-0">
       {picker ? null : <ToolIcon icon={Menu} className="lg:hidden" />}
       <div className="flex-1 min-w-0 flex items-center text-sm">
         <span className="flex items-center px-1.5 py-1 h-7">

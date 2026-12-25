@@ -131,6 +131,19 @@ describe('a draft in the list (compose-p2-8)', () => {
     expect(composer).toHaveAttribute('data-draft', 'd1');
     expect(composer).toHaveAttribute('data-mode', 'compose');
   });
+
+  it('says so when the draft cannot be loaded', async () => {
+    // As the real client: null, unless asked to throw.
+    client.getEmail = vi.fn(async (_id: string, _account?: string, options?: { throwOnError?: boolean }) => {
+      if (options?.throwOnError) throw new Error('offline');
+      return null;
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub draft row'));
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toContain('desktopUi.restore.unavailable_title'));
+    expect(screen.queryByTestId('stub-composer')).toBeNull();
+  });
 });
 
 describe('a message with a reply draft (compose-p2-6)', () => {

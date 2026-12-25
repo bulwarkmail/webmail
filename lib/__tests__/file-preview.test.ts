@@ -17,6 +17,7 @@ describe('file preview detection', () => {
     expect(getFilePreviewKind('notes.txt', 'text/plain')).toBe('text');
     expect(getFilePreviewKind('README.md', 'text/markdown')).toBe('markdown');
     expect(getFilePreviewKind('payload.json', 'application/json')).toBe('text');
+    for (const name of ['main.rs', 'main.go', 'Dockerfile', 'Makefile']) expect(getFilePreviewKind(name)).toBe('text');
   });
 
   it('detects pdf, audio, and video attachments', () => {

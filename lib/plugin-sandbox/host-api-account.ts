@@ -23,6 +23,7 @@ import { directoryScopeFor, inDirectoryScope, principalAddress } from '@/lib/dir
 import { isValidMetadataKey, MetadataTooLargeError, metadataValueBytes } from '../jmap/bulwark-metadata';
 import { confirmGroups, mailAccountKind, type MailAccountKind } from './account-kind';
 import { readObject, readString, sessionClient, withinRate } from './host-api-input';
+import { frontMailView } from '@/stores/email/front-view';
 
 export interface PluginSelfView {
   /** The user's own JMAP account id, which Stalwart also uses as their principal id. */
@@ -82,7 +83,7 @@ export async function doUserGetMailAccounts(): Promise<PluginMailAccountView[]> 
   const client = sessionClient('user.getMailAccounts');
   await confirmGroups(client);
   const own = client.getAccountId();
-  const open = resolveEmailBlobContext({}, client);
+  const open = resolveEmailBlobContext(frontMailView().getState, {}, client);
   const openId = open.client === client ? open.accountId || own : null;
   return mailAccountIds(client).map((accountId) => {
     const info = client.getAccountInfo?.(accountId);
@@ -153,10 +154,15 @@ async function loadDirectory(client: IJMAPClient, accountId: string): Promise<Di
     // The admin policy's directory rules apply here as in the app's own lists
     // (loadScopedPrincipalDirectory): a list they can't be applied to comes
     // back empty and incomplete, and isn't kept for the next lookup.
+    // One narrowed without all of the account's domains isn't kept either.
     let scoped = true;
     try {
       const scope = await directoryScopeFor(client, principals);
       if (scope) principals = principals.filter((p) => inDirectoryScope(principalAddress(p), scope));
+      if (scope?.incomplete) {
+        complete = false;
+        scoped = false;
+      }
     } catch {
       principals = [];
       complete = false;

@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { emailStoreIfCreated } from '@/stores/email/store-handle';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import { registerComposeFlush, registerComposeSnapshot } from '@/lib/compose-flush-registry';
-import { noteOpenDraft } from '@/lib/desktop/window-restore';
+import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { noteOpenDraft, type OpenDraft } from '@/lib/desktop/window-restore';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { noteDraftReplacedElsewhere } from '@/lib/offline/queue';
 import { draftSaved } from '@/lib/plugin-composer-hooks';
@@ -14,6 +15,7 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
+import { holdDraft } from '@/lib/tab-claim';
 import { generateUUID } from '@/lib/uuid';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
@@ -79,6 +81,7 @@ interface Session {
   effectiveSessionKey: string;
   ownWindow: EmailComposerProps['ownWindow'];
   onSaveState: EmailComposerProps['onSaveState'];
+  onOpenDraft: EmailComposerProps['onOpenDraft'];
   initialData: EmailComposerProps['initialData'];
   explicitCloseRef: RefObject<boolean>;
   hasEditsRef: RefObject<boolean>;
@@ -97,7 +100,7 @@ export function useDraftSession(version: Version, session: Session) {
     saveFailedRef, saveDraftRef, rescueRequestRef, isSendingRef,
   } = version;
   const {
-    effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   } = session;
   // Keep the latest edits or a newly assigned draft id in the host's
@@ -114,9 +117,28 @@ export function useDraftSession(version: Version, session: Session) {
 
   // A composer that comes back with the app: a draft it opened on counts from the start.
   // Gone with the composer: sent, discarded or closed.
+  const onOpenDraftRef = useRef(onOpenDraft);
+  onOpenDraftRef.current = onOpenDraft;
+  // Each draft comes back in one place: with the host that asked for it, else with the app.
+  // And no other window opens it meanwhile (lib/tab-claim.ts).
+  const heldRef = useRef<{ key: string; release: () => void } | null>(null);
+  const noteDraftRef = useRef((draft: OpenDraft) => {
+    const key = `${draft.localAccountId ?? ''} ${draft.draftId}`;
+    if (heldRef.current?.key !== key) {
+      const before = heldRef.current;
+      heldRef.current = { key, release: holdDraft(draft) };
+      before?.release();
+    }
+    if (onOpenDraftRef.current) onOpenDraftRef.current(draft);
+    else noteOpenDraft(effectiveSessionKey, draft);
+  });
   useEffect(() => {
-    if (draftIdRef.current) noteOpenDraft(effectiveSessionKey, { draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
-    return () => noteOpenDraft(effectiveSessionKey, null);
+    if (draftIdRef.current) noteDraftRef.current({ draftId: draftIdRef.current, localAccountId: draftLocalAccountIdRef.current ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountIdRef.current });
+    return () => {
+      noteOpenDraft(effectiveSessionKey, null);
+      heldRef.current?.release();
+      heldRef.current = null;
+    };
   }, [effectiveSessionKey, draftIdRef, draftLocalAccountIdRef, draftAccountIdRef]);
 
   // Auto-save draft to server on page close (best-effort)
@@ -128,9 +150,13 @@ export function useDraftSession(version: Version, session: Session) {
       if (isAppLockedNow()) return;
       const own = ownWindowRef.current;
       if (!own) {
-        if (isDirtyRef.current) {
-          saveDraftRef.current();
-        }
+        if (!isDirtyRef.current || explicitCloseRef.current || sentRef.current) return;
+        const unsaved = changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current;
+        if (!unsaved) return;
+        // A request started now is dropped with the page. The browser's question keeps
+        // the page there while the save runs; the desktop app waits for it by itself.
+        void saveDraftRef.current();
+        if (!getDesktopBridge()?.lifecycle) event.preventDefault();
         return;
       }
       // This composer closed itself: nothing left to keep.
@@ -170,8 +196,8 @@ export function useDraftSession(version: Version, session: Session) {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [
-    closedRef, explicitCloseRef, inflightSaveRef, isDirtyRef, isSendingRef, rescueRequestRef,
-    saveDraftRef, saveFailedRef, sentRef, snapshotStateRef,
+    changeVersionRef, closedRef, explicitCloseRef, inflightSaveRef, isDirtyRef, isSendingRef, rescueRequestRef,
+    saveDraftRef, saveFailedRef, savedVersionRef, sentRef, snapshotStateRef,
   ]);
 
   // An automatic sign-out saves what the server doesn't have yet, with the
@@ -188,8 +214,15 @@ export function useDraftSession(version: Version, session: Session) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
-    await saveDraftRef.current();
-    if (saveFailedRef.current) throw new Error('The draft was not saved');
+    // Typing goes on while a save runs: until the server has the newest text. The caller
+    // limits how long that may take.
+    for (;;) {
+      const before = savedVersionRef.current;
+      await saveDraftRef.current();
+      if (saveFailedRef.current) throw new Error('The draft was not saved');
+      // Nothing newer, or nothing worth a draft.
+      if (changeVersionRef.current === savedVersionRef.current || savedVersionRef.current === before) return;
+    }
   }), [
     changeVersionRef, isSendingRef, saveDraftRef, saveFailedRef, savedVersionRef, saveTimeoutRef, sentRef, uneditedRef,
   ]);
@@ -203,7 +236,7 @@ export function useDraftSession(version: Version, session: Session) {
       : null),
   }), [draftAccountIdRef, draftIdRef, draftLocalAccountIdRef, sentRef, snapshotStateRef, uneditedRef]);
 
-  return { ...session, ownWindowRef };
+  return { ...session, ownWindowRef, noteDraftRef };
 }
 
 interface DraftFields {
@@ -250,7 +283,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     setSavedOnDevice,
   } = version;
   const {
-    effectiveSessionKey, changeVersionRef, savedVersionRef, snapshotStateRef, ownWindowRef, isDirtyRef,
+    changeVersionRef, savedVersionRef, snapshotStateRef, ownWindowRef, isDirtyRef, noteDraftRef,
   } = session;
   const {
     client: composerClient, sender, draftRecipients, draftHasContent, currentIdentityRawId, selectedIdentityId,
@@ -526,13 +559,17 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   // by a plugin; saves on close and before send always run, or the text
   // would be lost.
   const saveDraftOnce = async (auto = false): Promise<string | null> => {
-    if (!composerClient) return null;
     const versionAtStart = changeVersionRef.current;
 
     const recipients = draftRecipients();
     const { toAddresses, ccAddresses, bccAddresses } = recipients;
 
     if (!draftHasContent(toAddresses)) {
+      return null;
+    }
+    if (!composerClient) {
+      // Its login has no connection: whoever is about to close this has to know.
+      saveFailedRef.current = true;
       return null;
     }
 
@@ -557,7 +594,14 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
 
     // Only save if data has changed
     if (currentData === lastSavedDataRef.current) {
-      if (draftIdRef.current) savedVersionRef.current = versionAtStart;
+      if (draftIdRef.current) {
+        savedVersionRef.current = versionAtStart;
+        // A save that failed in between was undone: the server has this text.
+        if (saveFailedRef.current) {
+          saveFailedRef.current = false;
+          setSaveStatus('idle');
+        }
+      }
       return draftIdRef.current;
     }
 
@@ -602,7 +646,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       draftAccountIdRef.current = draftAccountId;
       draftLocalAccountIdRef.current = savingLogin;
       // Before a save's promise settles: quitting waits for it, then keeps this list.
-      noteOpenDraft(effectiveSessionKey, { draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
+      noteDraftRef.current({ draftId: savedDraftId, localAccountId: savingLogin ?? useAuthStore.getState().activeAccountId, ownerAccountId: draftAccountId });
       setDraftId(savedDraftId);
       setDraftAccountId(draftAccountId);
       lastSavedDataRef.current = currentData;

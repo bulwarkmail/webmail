@@ -25,7 +25,7 @@ type ViewProps = {
 };
 let view: ViewProps;
 
-vi.mock('@/components/pro/pro-email-tab-body', () => ({
+vi.mock('@/components/pro/pro-email-view', () => ({
   ProEmailView: (props: ViewProps) => {
     view = props;
     return <div data-testid="message-view" />;
@@ -205,6 +205,7 @@ describe('PopoutMessageApp', () => {
   });
 
   it('says where a moved message went, and keeps showing it', async () => {
+    useEmailStore.setState({ mailboxes: [{ id: 'group:archive', originalId: 'archive', name: 'Team archive', role: null, isShared: true, accountId: 'group' }] as never });
     render(<PopoutMessageApp id="m1" />);
     await settle();
     expect(document.querySelector('[data-popout-moved]')).toBeNull();
@@ -212,6 +213,14 @@ describe('PopoutMessageApp', () => {
     act(() => { window.dispatchEvent(new Event('focus')); });
     await waitFor(() => expect(document.querySelector('[data-popout-moved]')?.textContent).toContain('message_moved_to'));
     expect(screen.getByTestId('message-view')).toBeTruthy();
+  });
+
+  it('names no folder of the user\'s own that has the id of the shared one', async () => {
+    render(<PopoutMessageApp id="m1" />);
+    await settle();
+    found = [{ ...EMAIL, mailboxIds: { archive: true } }];
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    await waitFor(() => expect(document.querySelector('[data-popout-moved]')?.textContent).toBe('message_moved'));
   });
 
   it('tells the main window when it changed something', async () => {

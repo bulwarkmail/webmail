@@ -226,6 +226,8 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
     (load ? load().catch(english) : english()).then((messages) => {
       if (stale) return;
       loadedRef.current[target] = messages;
+      // The first screen's part never gets its rest now: going back to it loads the whole catalog.
+      if (restPending.current) delete loadedRef.current[initialLocale];
       restPending.current = false;
       clearPartialRef.current?.();
       setCatalog({ locale: target, messages });

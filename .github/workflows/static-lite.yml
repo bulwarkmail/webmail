@@ -21,7 +21,20 @@ on:
     types: [published]
   push:
     branches: [main]
+    # Everything but what never reaches the bundle: documentation, tests, and
+    # the other ways to run the server. public/ goes in as is, markdown included.
+    paths: &paths
+      - "**"
+      - "!**.md"
+      - "!**/__tests__/**"
+      - "!integration/**"
+      - "!deploy/**"
+      - "!screenshots/**"
+      - "!.github/**"
+      - "public/**"
+      - ".github/workflows/static-lite.yml"
   pull_request:
+    paths: *paths
   workflow_dispatch:
     inputs:
       jmap_server_url:
@@ -225,9 +238,12 @@ jobs:
         run: gh release upload "$TAG_NAME" zips/*.zip zips/*.zip.sha256 --clobber
 
   e2e:
-    name: E2E (static)
+    name: E2E (static, Stalwart)
     # Boots the demo export on a plain static server and drives it with
     # Playwright: login, open a thread, switch surfaces, reload a deep link.
+    # Then the same for the Stalwart Application bundle, served by
+    # scripts/lite/serve.mjs --stalwart (an emulation of how Stalwart serves
+    # Applications) from the zip itself, under two prefixes.
     # No JMAP server involved, so it is cheap and deterministic.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -239,7 +255,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          # The Node of Dockerfile.lite, so the export is built on it for every
+          # pull request too. The bundles that are handed out build on 22 above.
+          node-version: 26
           cache: npm
 
       - name: Install dependencies
@@ -258,42 +276,28 @@ jobs:
           LITE_LOCALES: "en,de"
         run: npm run build:lite
 
-      - name: Run E2E test
+      - name: Run E2E test (static)
         run: npm run test:lite-smoke
 
-      - name: Upload Playwright report
+      - name: Upload Playwright report (static)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lite-e2e-report
           path: playwright-report
           retention-days: 7
+          if-no-files-found: ignore
 
-  e2e-stalwart:
-    name: E2E (Stalwart)
-    # The Stalwart Application bundle, served by scripts/lite/serve.mjs
-    # --stalwart (an emulation of how Stalwart serves Applications) from the
-    # zip itself, under two prefixes.
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The build pruned and rewrote files in the checkout, so the second one
+      # starts from a clean tree again.
+      - name: Reset the checkout
+        if: success() || failure()
+        run: |
+          git checkout --force HEAD -- .
+          git clean -ffdxq -e node_modules
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browser
-        run: bash scripts/install-playwright-browser.sh chromium
-
-      - name: Build demo bundle
+      - name: Build demo bundle (Stalwart)
+        if: success() || failure()
         env:
           CI: "true"
           GIT_COMMIT: ${{ github.sha }}
@@ -302,13 +306,15 @@ jobs:
           LITE_LOCALES: "en,de"
         run: npm run build:lite
 
-      - name: Run E2E test
+      - name: Run E2E test (Stalwart)
+        if: success() || failure()
         run: npm run test:lite-smoke:stalwart
 
-      - name: Upload Playwright report
+      - name: Upload Playwright report (Stalwart)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lite-e2e-stalwart-report
           path: playwright-report
           retention-days: 7
+          if-no-files-found: ignore

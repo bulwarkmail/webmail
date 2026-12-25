@@ -284,7 +284,7 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
 /** The small heading over each block of the details panel. */
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
+    <div className="text-2xs font-semibold text-muted-foreground mb-1.5">
       {children}
     </div>
   );
@@ -348,6 +348,7 @@ export function MessageDetailsPanel({
   currentUserEmail,
   onViewContact,
   brandDomain,
+  brandExact,
   listHeaders,
   pluginEmailView,
   hasPluginSection,
@@ -358,6 +359,8 @@ export function MessageDetailsPanel({
   currentUserEmail?: string;
   onViewContact?: ViewContact;
   brandDomain?: string;
+  /** The message's remote content may load, so `brandDomain` itself may be looked up. */
+  brandExact?: boolean;
   listHeaders: ReturnType<typeof extractListHeaders> | null;
   pluginEmailView: EmailReadView | null;
   /** Whether a plugin offers a section of its own under the categories. */
@@ -398,8 +401,9 @@ export function MessageDetailsPanel({
     const hourUnit = (hours % 24) > 1 ? t('time.hours') : t('time.hour');
     const minuteUnit = (minutes % 60) > 1 ? t('time.minutes') : t('time.minute');
     const minuteUnitSingle = minutes > 1 ? t('time.minutes') : t('time.minute');
-    if (days > 0) return `${days} ${dayUnit} ${hours % 24} ${hourUnit}`;
-    if (hours > 0) return `${hours} ${hourUnit} ${minutes % 60} ${minuteUnit}`;
+    // A second part that is 0 is left out: "2 days".
+    if (days > 0) return `${days} ${dayUnit}${hours % 24 ? ` ${hours % 24} ${hourUnit}` : ''}`;
+    if (hours > 0) return `${hours} ${hourUnit}${minutes % 60 ? ` ${minutes % 60} ${minuteUnit}` : ''}`;
     return `${minutes} ${minuteUnitSingle}`;
   };
   const fullDate = (iso?: string) => iso
@@ -452,7 +456,7 @@ export function MessageDetailsPanel({
                   onViewContact={onViewContact}
                   className="text-sm text-start"
                 />
-                <BrandVerifiedBadge domain={brandDomain} />
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                 <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
                 <ReceivedLabelChip email={email} />
                 {senderVerification && (

@@ -24,9 +24,9 @@ const message = { id: 'm1', keywords: { $seen: true } } as unknown as Email;
 function mountMailView() {
   return renderHook(() => useMailShortcuts({
     activeEmails: [message], activeView: 'viewer' as never, archiveActionEnabled: true, client: null,
-    composerRequestCloseRef: { current: null }, confirmDialog: vi.fn() as never, cursorOnly: false,
+    composerRequestCloseRef: { current: null }, confirmDialog: vi.fn() as never, cursorList: false, cursorOnly: false,
     deepLinkPane: null, disableThreading: false, interfaceLayout: 'default', isAuthenticated: true,
-    isEmbedded: false, isMobile: false, isScheduledView: false, isUnifiedView: false, mailboxes: [], viewMailboxes: [],
+    isEmbedded: false, isMobile: false, isScheduledView: false, isUnifiedView: false, onDuty: true, rootRef: { current: null }, mailboxes: [], viewMailboxes: [],
     mvShell: false, openFailure: null, openMoveDialogFor: vi.fn(), paneConversationView: false,
     searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchQuery: '', selectedEmail: message,
     selectedEmailKeys: new Set(), selectedMailbox: 'inbox', selectedRowEmails: [message],

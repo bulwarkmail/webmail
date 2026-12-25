@@ -397,9 +397,11 @@ export function TourOverlay() {
       >
         <div className="bg-background border border-border rounded-xl shadow-2xl p-4">
           {/* Step counter */}
-          <p className="text-xs text-muted-foreground mb-1" aria-live="polite">
-            {t("tour.step_counter", { current: currentStep + 1, total: totalSteps })}
-          </p>
+          {totalSteps > 1 && (
+            <p className="text-xs text-muted-foreground mb-1" aria-live="polite">
+              {t("tour.step_counter", { current: currentStep + 1, total: totalSteps })}
+            </p>
+          )}
 
           {/* Title */}
           <h3 className="font-semibold text-sm text-foreground">{t(step.titleKey)}</h3>
@@ -409,13 +411,17 @@ export function TourOverlay() {
 
           {/* Navigation buttons */}
           <div className="flex items-center justify-between mt-3">
-            <Button variant="ghost" size="xs" onClick={stopTour} className="text-xs text-muted-foreground -ms-2">
-              {t("tour.skip")}
-            </Button>
-            <div className="flex gap-2">
-              <Button variant="outline" size="xs" onClick={goPrev} disabled={isFirst} className="text-xs">
-                {t("tour.back")}
+            {totalSteps > 1 && (
+              <Button variant="ghost" size="xs" onClick={stopTour} className="text-xs text-muted-foreground -ms-2">
+                {t("tour.skip")}
               </Button>
+            )}
+            <div className="ms-auto flex gap-2">
+              {totalSteps > 1 && (
+                <Button variant="outline" size="xs" onClick={goPrev} disabled={isFirst} className="text-xs">
+                  {t("tour.back")}
+                </Button>
+              )}
               <Button size="xs" onClick={goNext} className="text-xs">
                 {isLast ? t("tour.finish") : t("tour.next")}
               </Button>
@@ -423,7 +429,7 @@ export function TourOverlay() {
           </div>
 
           {/* Progress dots */}
-          <div className="flex justify-center gap-1 mt-2">
+          <div className={cn("flex justify-center gap-1 mt-2", totalSteps === 1 && "hidden")}>
             {steps.map((_, i) => (
               <span
                 key={i}

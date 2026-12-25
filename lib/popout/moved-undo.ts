@@ -3,6 +3,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import type { EmailRestoreBatch } from '@/stores/email/types';
 import { announceMovedToMainWindow, type PopoutMovedNotice } from './channel';
+import { useEmailStore } from '@/stores/email-store';
 
 type MoveKind = PopoutMovedNotice['kind'];
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -72,11 +73,11 @@ export async function offerMoveUndo(
   options?: { leftFolder?: string },
 ): Promise<void> {
   if (inOwnWindow && (await announceMovedToMainWindow(movedNotice(kind, restore, options)))) return;
-  toastWithUndo(movedTitle(kind, !!restore?.length, t, options?.leftFolder), undoMoveAction(client, restore, undoLabels(notificationsOf(t))));
+  toastWithUndo(movedTitle(kind, !!restore?.length, t, options?.leftFolder), undoMoveAction(useEmailStore.getState, client, restore, undoLabels(notificationsOf(t))));
 }
 
 /** The main window's side of offerMoveUndo. `t` is the root translator, as there. */
 export function takeOverMoved(notice: PopoutMovedNotice, t: Translate): void {
   const batches = restoreBatchesFromNotice(notice);
-  toastWithUndo(movedTitle(notice.kind, notice.batches.length > 0, t, notice.leftFolder), undoMoveAction(useAuthStore.getState().client, batches, undoLabels(notificationsOf(t))));
+  toastWithUndo(movedTitle(notice.kind, notice.batches.length > 0, t, notice.leftFolder), undoMoveAction(useEmailStore.getState, useAuthStore.getState().client, batches, undoLabels(notificationsOf(t))));
 }

@@ -17,7 +17,8 @@ import { onPluginSyncChange, setPluginSyncAccount } from '@/lib/plugin-sandbox/s
 import { nextStamp } from '@/lib/settings-metadata-sync';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
-import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner } from './settings-owner';
+import { ownSettings } from './settings-layer';
+import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner, type SettingsLoadOutcome } from './settings-owner';
 import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
@@ -493,12 +494,16 @@ async function syncSettingsJob(job: SettingsSyncJob, retries = 1, opts?: { keepa
     syncWarn('Settings sync could not reach the server; the changes stay marked to send:', error);
     return;
   }
+  // An account switched to meanwhile keeps syncing: the answer is not about it.
+  const stopSync = () => {
+    if (syncUsername === job.username && syncServerUrl === job.serverUrl) syncEnabled = false;
+  };
   if (res.status === 404) {
     syncWarn('Settings sync endpoint returned 404, disabling sync');
-    syncEnabled = false;
+    stopSync();
   } else if (res.status === 403) {
     syncWarn('Settings sync rejected (identity mismatch), disabling sync');
-    syncEnabled = false;
+    stopSync();
   } else if (res.status >= 500 && retries > 0) {
     const body = await res.json().catch(() => ({}));
     syncWarn('Settings sync got server error:', body.error || `status ${res.status}`, '- retrying...');
@@ -529,6 +534,8 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
   }) => {
     const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
+    // What this person changed under a theme isn't the next one's.
+    defaults.themeOverrides = {};
     if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
     // A login syncs only its own custom views. Keep the other logins' entries
     // through the reset so the incoming copy can merge with them.
@@ -640,6 +647,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         return false;
       };
       blockedSyncAccountId = null;
+      let outcome: SettingsLoadOutcome = 'failed';
       try {
         syncLog('Loading settings from server for', username);
         pushAfterLoad = false;
@@ -666,6 +674,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         }
         if (!settings) {
           syncLog('No server settings found yet');
+          outcome = 'none';
           takeOver(accounts);
           forgetSignedOutChoices();
           pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
@@ -686,6 +695,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           // Changes kept over the server copy go up now.
           pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
           syncLog('Settings loaded from server successfully');
+          outcome = 'copy';
           void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
           // The per-account preferred sender identity (#507) is re-applied by
           // applyPreferredIdentity() in auth-store, invoked from the
@@ -700,7 +710,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         isLoadingFromServer = false;
         return failWithoutForeignState();
       } finally {
-        if (!superseded()) settleSettingsLoad(accountId);
+        if (!superseded()) settleSettingsLoad(accountId, outcome);
       }
     },
 
@@ -770,8 +780,11 @@ export function startSettingsSync(store: SettingsStoreApi): void {
   ) as (keyof SettingsState)[];
   const STAMPED_KEY_SET = new Set<string>(STAMPED_KEYS);
   const stampsPaused =() => isLoadingFromServer || unstampedWrites > 0;
-  store.subscribe((state, prev) => {
+  store.subscribe((shown, before) => {
     if (stampsPaused() || !store.persist.hasHydrated()) return;
+    // What a theme lays over the settings is no change of them.
+    const state = ownSettings(shown);
+    const prev = ownSettings(before);
     // A setting the admin pins keeps the pinned value: a reset or an import
     // changing it for a moment is not the user's change.
     const locked = (key: string) => usePolicyStore.getState().isSettingLocked(key);

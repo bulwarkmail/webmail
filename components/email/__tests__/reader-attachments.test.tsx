@@ -24,7 +24,7 @@ function renderBar(attachments: ReaderAttachmentItem[], overrides: Partial<Param
   return props;
 }
 
-describe('the right-click menu in the desktop app', () => {
+describe('the right-click menu of a file', () => {
   afterEach(() => {
     window.bulwarkDesktop = undefined;
     cleanup();
@@ -72,17 +72,18 @@ describe('the right-click menu in the desktop app', () => {
   });
 
   it('Edit stays out with downloads off, whatever else says yes', async () => {
-    const { labels } = await openMenu({ onEdit: vi.fn(), canEdit: () => true, downloadsOff: true });
+    const { labels } = await openMenu({ onEdit: vi.fn(), canEdit: () => true, downloadsOff: true, opensPreview: () => true });
     expect(labels).not.toContain('edit');
   });
 
-  it('a browser keeps its own menu', async () => {
+  it('in a browser it is the same menu, with Download for Save as', async () => {
     window.bulwarkDesktop = undefined;
-    renderBar([file('1', 'report.pdf')], { onCopyFile: vi.fn() });
-    const event = fireEvent.contextMenu(await screen.findByTestId('attachment'));
-    // Not prevented: the browser's menu shows, and no HTML one opens.
-    expect(event).toBe(true);
-    expect(screen.queryByRole('menu')).toBeNull();
+    const onDownload = vi.fn();
+    renderBar([file('1', 'report.pdf')], { onDownload });
+    expect(fireEvent.contextMenu(await screen.findByTestId('attachment'), { clientX: 5, clientY: 5 })).toBe(false);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['open', 'download']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'download' }));
+    expect(onDownload.mock.calls[0][0]).toMatchObject({ id: '1' });
   });
 });
 
@@ -309,5 +310,33 @@ describe('the tile buttons the user picked (Settings > Reading)', () => {
     const menu = await screen.findByRole('menu');
     const labels = within(menu).getAllByRole('menuitem').map((item) => item.querySelector('[data-menu-label]')?.textContent);
     expect(labels).toEqual(['open', 'save_as', 'rename_menu', 'copy']);
+  });
+});
+
+describe('as a bar below the message', () => {
+  const bar = () => document.querySelector('[data-attachment-bar]')!;
+
+  it('is folded at first and unfolds to every file', () => {
+    renderBar([file('1', 'a.pdf'), file('2', 'b.pdf')], { bar: true });
+    expect(screen.queryAllByTestId('attachment')).toHaveLength(0);
+    fireEvent.click(bar().querySelector('[data-attachment-bar-toggle]')!);
+    expect(screen.getAllByTestId('attachment')).toHaveLength(2);
+    expect(bar().getAttribute('data-attachment-bar')).toBe('open');
+  });
+
+  it('names a single file and saves it alone, all of several together', () => {
+    const one = renderBar([file('1', 'report.pdf')], { bar: true });
+    expect(bar().querySelector('[data-attachment-bar-name]')?.textContent).toBe('report.pdf');
+    fireEvent.click(bar().querySelector('[data-attachment-bar-save]')!);
+    expect(one.onDownload).toHaveBeenCalledWith(one.attachments[0]);
+    cleanup();
+    const two = renderBar([file('1', 'a.pdf'), file('2', 'b.pdf')], { bar: true });
+    fireEvent.click(bar().querySelector('[data-attachment-bar-save]')!);
+    expect(two.onDownloadAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('has nothing to save while downloads are off', () => {
+    renderBar([file('1', 'report.pdf')], { bar: true, downloadsOff: true });
+    expect(bar().querySelector('[data-attachment-bar-save]')).toBeNull();
   });
 });

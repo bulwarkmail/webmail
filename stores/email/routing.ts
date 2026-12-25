@@ -9,8 +9,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { singleEmailMatcher } from "@/stores/email/row-patches";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
-import { emailState, emailStoreIfCreated } from "@/stores/email/store-handle";
-import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason } from "@/stores/email/types";
+import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason, StoreGet } from "@/stores/email/types";
 
 /**
  * The client of `login`: its own, never another login's. The active login's
@@ -26,15 +25,15 @@ export function loginClient(login: string): IJMAPClient | undefined {
  * (viewingAccountId), else the caller's. Undefined when the browsed login has
  * no client: its message and folder ids name other things in any other login.
  */
-export function viewedClient(passedClient: IJMAPClient): IJMAPClient | undefined {
-  const viewingId = emailState().viewingAccountId;
+export function viewedClient(get: StoreGet, passedClient: IJMAPClient): IJMAPClient | undefined {
+  const viewingId = get().viewingAccountId;
   if (!viewingId) return passedClient;
   return loginClient(viewingId);
 }
 
 /** viewedClient, refused ("Not connected") when the browsed login has none. */
-export function resolveActionClient(passedClient: IJMAPClient): IJMAPClient {
-  const client = viewedClient(passedClient);
+export function resolveActionClient(get: StoreGet, passedClient: IJMAPClient): IJMAPClient {
+  const client = viewedClient(get, passedClient);
   if (!client) throw new Error('Not connected');
   return client;
 }
@@ -100,8 +99,8 @@ export function trashIdsInView(state: Pick<EmailStore, 'viewingAccountId' | 'acc
  * has no client, get no folders and the reason.
  */
 export function moveFoldersFor(
-  emails: ReadonlyArray<Pick<Email, 'sourceClientAccountId'>>,
-  state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'> = emailState(),
+  get: StoreGet, emails: ReadonlyArray<Pick<Email, 'sourceClientAccountId'>>,
+  state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'> = get(),
 ): MoveFolders {
   const auth = useAuthStore.getState();
   const loginOf = (email: Pick<Email, 'sourceClientAccountId'> | null) =>
@@ -129,17 +128,17 @@ export class MoveFolderUnavailableError extends Error {
   }
 }
 
-export function resolveActionMailboxes(): Mailbox[] {
-  return mailboxesInView(emailState());
+export function resolveActionMailboxes(get: StoreGet): Mailbox[] {
+  return mailboxesInView(get());
 }
 
 export function resolveEmailBlobContext(
-  email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null,
+  get: StoreGet | null, email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null,
   passedClient: IJMAPClient | null,
 ): EmailBlobContext {
   // The reader's parts are also shown where no mail view has created the
   // store. There is then no browsed login, folder or search to go by.
-  const state = emailStoreIfCreated()?.getState();
+  const state = get?.();
   const auth = useAuthStore.getState();
   const clientAccountId = email?.sourceClientAccountId ?? state?.viewingAccountId ?? undefined;
   // A stamped login must never fall back to another account: blob ids can collide.
@@ -222,8 +221,8 @@ export function accountFolders(state: EmailStore, login: string, accountId: stri
 }
 
 /** Throws "Not connected" when the source's login has no client. */
-export function resolveSourceActionContext(source: EmailActionSource, emailId: string): SourceActionContext {
-  const state = emailState();
+export function resolveSourceActionContext(get: StoreGet, source: EmailActionSource, emailId: string): SourceActionContext {
+  const state = get();
   const client = loginClient(source.clientAccountId);
   if (!client) throw new Error('Not connected');
   const own = client.getAccountId();
@@ -254,8 +253,8 @@ export function inAccountFolder(email: Pick<Email, 'mailboxIds'> | undefined, ma
 }
 
 /** The login and account of a row in the view on screen now (resolveEmailBlobContext). */
-export function emailWriteSource(email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>, passedClient: IJMAPClient | null): EmailWriteSource {
-  const { clientAccountId, accountId } = resolveEmailBlobContext(email, passedClient);
+export function emailWriteSource(get: StoreGet | null, email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>, passedClient: IJMAPClient | null): EmailWriteSource {
+  const { clientAccountId, accountId } = resolveEmailBlobContext(get, email, passedClient);
   return { clientAccountId, accountId };
 }
 
@@ -265,9 +264,9 @@ export function emailWriteSource(email: Pick<Email, 'sourceClientAccountId' | 's
  * the active one's too, and the JMAP account when it is not the login's own.
  * The Pro shell opens no message from an address that names no login.
  */
-export function emailLinkSource(email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>): { ownerAccountId: string | null; loginId: string | null } {
+export function emailLinkSource(get: StoreGet | null, email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>): { ownerAccountId: string | null; loginId: string | null } {
   const auth = useAuthStore.getState();
-  const { client, accountId, clientAccountId } = resolveEmailBlobContext(email, auth.client);
+  const { client, accountId, clientAccountId } = resolveEmailBlobContext(get, email, auth.client);
   return {
     ownerAccountId: accountId && accountId !== client?.getAccountId() ? accountId : null,
     loginId: clientAccountId ?? auth.activeAccountId ?? null,
@@ -284,9 +283,9 @@ export function emailLinkSource(email: Pick<Email, 'sourceClientAccountId' | 'so
  * `updated: null` with an unchanged state, not `notUpdated`) and the change is
  * lost on the next reload. Mirrors `fetchEmails` and the single-email path.
  */
-export function resolveViewAccountId(): string | undefined {
-  const state = emailState();
-  const mb = resolveActionMailboxes().find(m => m.id === state.selectedMailbox);
+export function resolveViewAccountId(get: StoreGet): string | undefined {
+  const state = get();
+  const mb = resolveActionMailboxes(get).find(m => m.id === state.selectedMailbox);
   return mb?.isShared ? mb.accountId : undefined;
 }
 
@@ -304,7 +303,7 @@ export function resolveViewAccountId(): string | undefined {
  * the active/viewing client and pass the owner's accountId explicitly.
  */
 export function resolveMailboxMutationContext(
-  passedClient: IJMAPClient,
+  get: StoreGet, passedClient: IJMAPClient,
   storeMailboxId: string,
 ): {
   client: IJMAPClient;
@@ -312,8 +311,8 @@ export function resolveMailboxMutationContext(
   accountId: string | undefined;
   ownerAccountId: string | undefined;
 } {
-  const state = emailState();
-  const actionMailboxes = resolveActionMailboxes();
+  const state = get();
+  const actionMailboxes = resolveActionMailboxes(get);
   const mailbox = actionMailboxes.find((mb) => mb.id === storeMailboxId)
     ?? state.mailboxes.find((mb) => mb.id === storeMailboxId)
     ?? Object.values(state.accountMailboxes).flat().find((mb) => mb.id === storeMailboxId);
@@ -329,7 +328,7 @@ export function resolveMailboxMutationContext(
   const parsed = split?.id ? split : undefined;
 
   const ownerAccountId = mailbox?.accountId ?? parsed?.accountId;
-  const accountTarget = resolveMailboxAccountTarget(passedClient, ownerAccountId);
+  const accountTarget = resolveMailboxAccountTarget(get, passedClient, ownerAccountId);
 
   return {
     ...accountTarget,
@@ -339,10 +338,10 @@ export function resolveMailboxMutationContext(
 }
 
 export function resolveMailboxAccountTarget(
-  passedClient: IJMAPClient,
+  get: StoreGet, passedClient: IJMAPClient,
   ownerAccountId?: string,
 ): { client: IJMAPClient; accountId: string | undefined } {
-  const client = resolveActionClient(passedClient);
+  const client = resolveActionClient(get, passedClient);
   if (!ownerAccountId || client.getAccountId() === ownerAccountId) {
     return { client, accountId: undefined };
   }
@@ -384,10 +383,10 @@ export function resolveMailboxAccountTarget(
  * the shared-mailbox accountId derived from the currently selected mailbox.
  */
 export function resolveEmailActionContext(
-  email: { sourceClientAccountId?: string; sourceAccountId?: string },
+  get: StoreGet, email: { sourceClientAccountId?: string; sourceAccountId?: string },
   passedClient: IJMAPClient,
 ): { client: IJMAPClient; mailboxes: Mailbox[]; accountId: string | undefined } {
-  const state = emailState();
+  const state = get();
   // In aggregate views every email is decorated with its source reference:
   // `sourceClientAccountId` (the login client it is reachable through) and
   // `sourceAccountId` (the owning JMAP account). These are unambiguous across
@@ -406,10 +405,10 @@ export function resolveEmailActionContext(
       accountId: email.sourceAccountId,
     };
   }
-  const mailboxes = resolveActionMailboxes();
+  const mailboxes = resolveActionMailboxes(get);
   const currentMailbox = mailboxes.find((mb) => mb.id === state.selectedMailbox);
   return {
-    client: resolveActionClient(passedClient),
+    client: resolveActionClient(get, passedClient),
     mailboxes,
     accountId: currentMailbox?.isShared ? currentMailbox.accountId : undefined,
   };
@@ -428,18 +427,18 @@ export function resolveEmailActionContext(
  * i.e. the reaching client's own account.
  */
 export function resolveKeywordActionContext(
-  emailId: string,
+  get: StoreGet, emailId: string,
   passedClient: IJMAPClient,
   emailKey?: string,
 ): { client: IJMAPClient; accountId: string | undefined } {
-  const state = emailState();
+  const state = get();
   // By the row's key when given: in a merged view the bare id also matches
   // another account's namesake, whose account would receive the write.
   const isTarget = singleEmailMatcher(emailId, emailKey);
   const email = state.emails.find(isTarget)
     ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
   if (!email) return { client: passedClient, accountId: undefined };
-  const { client, accountId } = resolveEmailActionContext(email, passedClient);
+  const { client, accountId } = resolveEmailActionContext(get, email, passedClient);
   return { client, accountId };
 }
 
@@ -470,8 +469,8 @@ export function resolveDestLocalAccountId(mailbox: Mailbox, listedBy: string | n
  * folder: the unified / cross-account views, a tag view (#1038) and an
  * "All folders" search (#1082).
  */
-export function isAggregateListView(): boolean {
-  const s = emailState();
+export function isAggregateListView(get: StoreGet): boolean {
+  const s = get();
   return s.isUnifiedView || !!s.selectedKeyword || isUnscopedSearchActive(s);
 }
 
@@ -528,9 +527,9 @@ const onScreenEpochs = new WeakMap<IJMAPClient, number>();
  * and mail into the login on screen, where the same ids name other things.
  * A client never seen on screen (a login reached for one action) passes.
  */
-export function isClientOnScreen(client: IJMAPClient): boolean {
+export function isClientOnScreen(get: StoreGet, client: IJMAPClient): boolean {
   const auth = useAuthStore.getState();
-  const viewing = emailState().viewingAccountId;
+  const viewing = get().viewingAccountId;
   if (client === auth.client || (!!viewing && loginClient(viewing) === client)) {
     onScreenEpochs.set(client, currentStoreEpoch());
     return true;

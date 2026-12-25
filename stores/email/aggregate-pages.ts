@@ -8,6 +8,7 @@ import {
 } from "@/lib/unified-mailbox";
 import { getMessageListOrderFor } from "@/stores/settings-store";
 import { unifiedTeamFilterFor } from "@/stores/email/folder-list";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /** The unified or cross view on screen and the search running in it. */
 interface AggregateView {
@@ -33,7 +34,7 @@ export function loadAggregatePage(
   const teamFilter = unifiedTeamFilterFor();
   if (crossView) {
     if (hasFilters) {
-      return advancedSearchCrossViewEmails(accounts, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds()), emailsPerPage, position);
+      return advancedSearchCrossViewEmails(accounts, crossView, buildJMAPFilter(searchQuery, searchFilters, undefined, knownTagIds(), getEffectiveTimeZone()), emailsPerPage, position);
     }
     if (searchQuery) {
       return searchCrossViewEmails(accounts, crossView, searchQuery, emailsPerPage, position);
@@ -47,7 +48,7 @@ export function loadAggregatePage(
     return advancedSearchUnifiedEmails(
       accounts,
       role,
-      (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds()),
+      (mailboxId) => buildJMAPFilter(searchQuery, searchFilters, mailboxId, knownTagIds(), getEffectiveTimeZone()),
       emailsPerPage,
       position,
     );

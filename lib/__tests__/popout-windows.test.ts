@@ -196,7 +196,7 @@ describe('opening windows', () => {
     expect(openMessageWindow({ emailId: 'm/1', localAccountId: 'login-b', ownerAccountId: 'group' })).toBe(true);
     const [url, name, features] = open.mock.calls[0];
     expect(url).toBe('/popout/message/m%2F1?account=login-b&owner=group');
-    expect(name).toBe('bulwark-message-m_1');
+    expect(name).toBe('bulwark-message-m_1-login_b-group');
     expect(features).toMatch(/^popup=yes,width=\d+,height=\d+,left=\d+,top=\d+$/);
     // In an installed app noopener sends the window to the system browser.
     expect(features).not.toContain('noopener');
@@ -210,6 +210,17 @@ describe('opening windows', () => {
     openMessageWindow({ emailId: 'twice' });
     expect(open).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens another window for the same id in another login or account', async () => {
+    const { openDraftWindow, openMessageWindow, openSavedMessageWindow } = await import('@/lib/popout/open');
+    const open = vi.spyOn(window, 'open').mockImplementation(() => ({ focus: vi.fn(), closed: false }) as unknown as Window);
+    for (const [localAccountId, ownerAccountId] of [['a', null], ['b', null], ['b', 'group']]) {
+      openMessageWindow({ emailId: 'same', localAccountId, ownerAccountId });
+      openDraftWindow({ draftId: 'same', localAccountId, ownerAccountId });
+    }
+    for (const localAccountId of ['a', 'b']) openSavedMessageWindow({ blobId: 'same', localAccountId });
+    expect(new Set(open.mock.calls.map(([, name]) => name)).size).toBe(8);
   });
 
   it('opens it again once that window was closed', async () => {

@@ -38,7 +38,8 @@ export function recipientsOf(emails: Array<Pick<Email, 'to' | 'cc'>>) {
     for (const r of [...(email.to || []), ...(email.cc || [])]) {
       if (!r.email) continue;
       const key = r.email.toLowerCase().trim();
-      if (!key || byEmail.has(key)) continue;
+      // `.invalid` stands in for an address an import didn't have (lib/mail-import/pst/extract.ts).
+      if (!key || key.endsWith('.invalid') || byEmail.has(key)) continue;
       byEmail.set(key, { name: (r.name || '').trim(), email: r.email });
     }
   }

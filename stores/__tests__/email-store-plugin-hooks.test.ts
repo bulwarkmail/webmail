@@ -412,6 +412,31 @@ describe('open email', () => {
   });
 });
 
+describe('a plugin that asks for the list to be drawn again', () => {
+  beforeAll(freshStores);
+  afterEach(() => clearAllHooks());
+
+  it('does not bring back the messages of the folder left meanwhile', async () => {
+    const row = (id: string) => ({ id, threadId: id, keywords: {}, mailboxIds: {} }) as unknown as Email;
+    let answer!: () => void;
+    const asked = new Promise<void>((resolve) => { answer = resolve; });
+    const seen = vi.fn();
+    emailHooks.onEmailsFetched.register('t', async (emails: Email[]) => {
+      seen(emails.map((e) => e.id));
+      if (emails[0]?.id === 'inbox-1') await asked;
+      return emails.map((e) => ({ ...e, subject: 'drawn again' }));
+    });
+    useEmailStore.setState({ emails: [row('inbox-1')] });
+    window.dispatchEvent(new CustomEvent('plugin:rerender-fetched-emails'));
+    await vi.waitFor(() => expect(seen).toHaveBeenCalledWith(['inbox-1']));
+
+    useEmailStore.setState({ emails: [row('archive-1')] });
+    answer();
+
+    await vi.waitFor(() => expect(useEmailStore.getState().emails).toEqual([expect.objectContaining({ id: 'archive-1', subject: 'drawn again' })]));
+  });
+});
+
 describe('plugin list filters', () => {
   beforeAll(freshStores);
 

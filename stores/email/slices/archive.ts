@@ -50,7 +50,7 @@ function groupForArchive(selected: Email[], client: IJMAPClient, clientForSource
       run.failures.push(new Error('Email account is not connected - cannot archive email'));
       continue;
     }
-    const context = resolveEmailActionContext(email, client);
+    const context = resolveEmailActionContext(get, email, client);
     // Merge stamped and unstamped rows of the same primary account too.
     context.accountId ??= context.client.getAccountId()
       || context.mailboxes.find(m => !m.isShared)?.accountId;
@@ -82,7 +82,7 @@ function ownerFolders(group: ArchiveGroup, folders: Mailbox[]): Mailbox[] {
 }
 
 /** Files one group into its owner's Archive, asking and telling the move hooks. */
-async function archiveGroup(group: ArchiveGroup, selectedMailbox: string, mode: ArchiveMode, run: ArchiveRun): Promise<void> {
+async function archiveGroup(get: StoreGet, group: ArchiveGroup, selectedMailbox: string, mode: ArchiveMode, run: ArchiveRun): Promise<void> {
   try {
     // The owner-only cache is ambiguous across servers/logins. Stamped
     // selections resolve folders through their authenticated client instead.
@@ -108,7 +108,7 @@ async function archiveGroup(group: ArchiveGroup, selectedMailbox: string, mode: 
     group.hookMailboxes = [...mailboxes, archive];
     group.move = {
       emailIds: [...new Set(group.emails.map(e => e.id))],
-      fromMailboxId: moveSourceMailboxId(group.emails, group.hookMailboxes),
+      fromMailboxId: moveSourceMailboxId(get, group.emails, group.hookMailboxes),
       toMailboxId: archive.id,
     };
     if (!(await allowEmailMove(group.move, group.hookMailboxes))) {
@@ -144,7 +144,7 @@ async function archiveGroup(group: ArchiveGroup, selectedMailbox: string, mode: 
 /** The list without the archived rows, their selection and the conversations they left. */
 function withoutArchivedRows(state: EmailStore, wasArchived: (email: Email) => boolean, confirmedEmails: Email[]): Partial<EmailStore> {
   const remaining = state.emails.filter(e => !wasArchived(e));
-  const remainingIds = new Set(remaining.map(e => e.id));
+  const remainingKeys = new Set(remaining.map(emailKeyFor));
   const selectedEmailKeys = new Set(state.selectedEmailKeys);
   for (const email of confirmedEmails) selectedEmailKeys.delete(emailKeyFor(email));
   const changedThreads = new Set(confirmedEmails.map(threadKeyFor));
@@ -170,8 +170,8 @@ function withoutArchivedRows(state: EmailStore, wasArchived: (email: Email) => b
     threadEmailsCache,
     expandedThreadIds: new Set([...state.expandedThreadIds].filter(key =>
       !changedThreads.has(key) || remainingThreads.has(key) || threadEmailsCache.has(key))),
-    retainedInViewIds: new Set([...state.retainedInViewIds].filter(id =>
-      !confirmedEmails.some(e => e.id === id) || remainingIds.has(id))),
+    retainedInViewIds: new Set([...state.retainedInViewIds].filter(key =>
+      !confirmedEmails.some(e => emailKeyFor(e) === key) || remainingKeys.has(key))),
   };
 }
 
@@ -264,9 +264,9 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
   if (viewerLoginId) clientForSource(viewerLoginId);
   const groups = groupForArchive(selected, client, clientForSource, run, get);
 
-  const isCurrentView = captureEmailListView();
+  const isCurrentView = captureEmailListView(get);
   const epoch = currentStoreEpoch();
-  const unstampedContext = resolveEmailActionContext({}, client);
+  const unstampedContext = resolveEmailActionContext(get, {}, client);
   const unstampedOwner = unstampedContext.accountId ?? unstampedContext.client.getAccountId()
     ?? unstampedContext.mailboxes.find(m => !m.isShared)?.accountId;
   // Match the actual authenticated client and owner, including an unstamped
@@ -281,7 +281,7 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
   };
   const mode = useSettingsStore.getState().archiveMode;
   set({ isLoading: true, error: null });
-  await Promise.all(groups.map(group => archiveGroup(group, selectedMailbox, mode, run)));
+  await Promise.all(groups.map(group => archiveGroup(get, group, selectedMailbox, mode, run)));
 
   const confirmedEmails = groups.flatMap(g => g.emails.filter(e => g.updatedIds.has(e.id)));
   const wasArchived = (email: Email) => groupForEmail(email)?.updatedIds.has(email.id) ?? false;
@@ -322,15 +322,15 @@ export function createArchiveSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     // ticked rows, whose ticks it leaves alone.
     batchArchive: async (client, target, named): Promise<boolean> => {
       if (!isArchiveActionEnabled()) return false;
-      if (target) return archiveTarget(client, target);
+      if (target) return archiveTarget(get, client, target);
       // The ticks as the conversation rule lets Archive take them.
-      const keys = named ?? ruleKeys(client, 'archive');
+      const keys = named ?? ruleKeys(get, client, 'archive');
       if ((keys ?? get().selectedEmailKeys).size === 0) return true;
-      if (isAggregateListView()) {
+      if (isAggregateListView(get)) {
         // The listed rows and the members of expanded threads the selection
         // names; a selected row found in neither is reported (resolveSelectionRows).
-        const { rows, unknown } = resolveSelectionRows(keys);
-        return archiveAggregateSelection(client, rows, unknown);
+        const { rows, unknown } = resolveSelectionRows(get, keys);
+        return archiveAggregateSelection(get, set, client, rows, unknown);
       }
       return archiveSelection(client, set, get, keys);
     },

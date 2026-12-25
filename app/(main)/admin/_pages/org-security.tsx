@@ -12,9 +12,9 @@ export function OrgSecurityPage() {
   const draft = useOrgPolicyDraft('org-security');
   return (
     <OrgPage pageId="org-security" draft={draft}>
-      <ExternalMailSection draft={draft} />
-      <DataProtectionSection key={draft.scopeId} draft={draft} />
-      <PhishingReportSection draft={draft} />
+      <ExternalMailSection key={`external-mail-${draft.scopeId}`} draft={draft} />
+      <DataProtectionSection key={`data-protection-${draft.scopeId}`} draft={draft} />
+      <PhishingReportSection key={`phishing-${draft.scopeId}`} draft={draft} />
       <SessionsSection draft={draft} />
       <ThirdPartySection draft={draft} />
     </OrgPage>

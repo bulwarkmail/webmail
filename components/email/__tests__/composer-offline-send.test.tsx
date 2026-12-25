@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
+import { runDesktopCommand } from '@/lib/desktop/commands';
 import { EmailComposer } from '../email-composer';
 
 // Writing offline. The title row says "Offline" next to Send. With "Keep mail on
@@ -11,7 +12,7 @@ import { EmailComposer } from '../email-composer';
 const offline = vi.hoisted(() => ({ active: false, allowed: true }));
 vi.mock('@/lib/offline/availability', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  offlineActive: () => offline.active,
+  keptCopyUsable: () => offline.active,
   offlineAllowed: () => offline.allowed,
 }));
 
@@ -265,6 +266,18 @@ describe('the composer while offline', () => {
     fireEvent.keyDown(screen.getByTestId('composer-send'), { key: 'Enter', ctrlKey: true });
     await screen.findByTestId('composer-offline-notice');
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('Send in the desktop app\'s Message menu takes the same way', async () => {
+    window.bulwarkDesktop = { version: 1, platform: 'win32', menu: { setState: () => {}, onCommand: () => () => {} } } as never;
+    const onSend = vi.fn();
+    const view = render(<EmailComposer initialData={DATA} ownWindow={{}} onSend={onSend} />);
+    goOffline();
+    act(() => { expect(runDesktopCommand('compose.send')).toBe(true); });
+    await screen.findByTestId('composer-offline-notice');
+    expect(onSend).not.toHaveBeenCalled();
+    view.unmount();
+    window.bulwarkDesktop = undefined;
   });
 
   it('leaves out the link where this device may not keep mail', async () => {

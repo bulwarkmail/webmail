@@ -139,9 +139,9 @@ function textMatches(comparator: FilterCondition['comparator'], key: string, sub
     case 'not_is':
       return s === k;
     case 'starts_with':
-      return sieveMatches(`${k}*`, s);
+      return s.startsWith(k);
     case 'ends_with':
-      return sieveMatches(`*${k}`, s);
+      return s.endsWith(k);
     case 'matches':
       return sieveMatches(k, s);
     default:

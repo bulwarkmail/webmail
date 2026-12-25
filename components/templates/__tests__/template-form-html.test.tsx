@@ -62,3 +62,13 @@ describe('TemplateForm body format (#1506)', () => {
     expect(document.querySelector('textarea')).toBeNull();
   });
 });
+
+describe('TemplateForm recipients', () => {
+  it('keeps a recipient with a comma in the name as one', () => {
+    const onSave = vi.fn();
+    const to = ['"Doe, John" <john@example.org>', 'ann@example.org'];
+    render(<TemplateForm initialData={{ name: 'Weekly', to }} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'create' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ defaultRecipients: { to } }));
+  });
+});

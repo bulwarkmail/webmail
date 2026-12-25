@@ -57,7 +57,7 @@ vi.mock('@/stores/auth-store', () => {
   return { useAuthStore: hook };
 });
 // The mail preview embeds the full email view; not under test here.
-vi.mock('@/components/pro/pro-email-tab-body', () => ({
+vi.mock('@/components/pro/pro-email-view', () => ({
   ProEmailView: () => React.createElement('div', { 'data-testid': 'mail-preview' }),
 }));
 
@@ -75,7 +75,7 @@ function Harness({ tabId }: { tabId: string }) {
 function resetTabs() {
   useProTabStore.setState(normalizeProTabState({
     tabs: [], activeTabId: '', activeSplitTabId: null, focusedPaneId: 'main',
-    splitOrientation: null, splitSide: 'right', readerTabId: null, loadedTabIds: [],
+    splitOrientation: null, splitSide: 'right', loadedTabIds: [],
   } as ProTabCoreState));
 }
 

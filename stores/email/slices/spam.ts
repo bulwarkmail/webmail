@@ -17,17 +17,16 @@ import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 /**
  * Where "not spam" puts a message back, and through which login and account.
  * Right after "spam" the undo record names the folder it came from and its
- * login (#281); it is used up here. Otherwise (the button or menu, no record)
+ * login (#281). Otherwise (the button or menu, no record)
  * the Inbox of the message's own account: in aggregate views (All Junk) the
  * message's own login and account, so shared and group messages go back to
  * their Inbox through their client; else the account of the folder on screen.
  */
 function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, emailKey: string | undefined, isTarget: (email: Email) => boolean, selectedMailbox: string, mailboxes: Mailbox[]): { undoClient: IJMAPClient; targetMailboxId: string; accountId: string | undefined } {
-  let undoClient: IJMAPClient = resolveActionClient(client);
+  let undoClient: IJMAPClient = resolveActionClient(get, client);
   const cachedData = get().spamUndoCache.get(emailKey ?? emailId);
   if (cachedData) {
     if (cachedData.sourceClientAccountId) undoClient = stampedClient(cachedData.sourceClientAccountId);
-    get().spamUndoCache.delete(emailKey ?? emailId);
     return { undoClient, targetMailboxId: cachedData.originalMailboxId, accountId: cachedData.accountId };
   }
 
@@ -60,12 +59,12 @@ function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, 
  */
 async function refreshShownList(get: StoreGet, client: IJMAPClient, selectedMailbox: string): Promise<void> {
   if (get().isUnifiedView && get().crossView) {
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(get);
     const view = get().crossView!;
     const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (isSameView()) await get().fetchCrossView(accounts, view);
   } else if (get().isUnifiedView && get().unifiedRole) {
-    const isSameView = captureViewToken();
+    const isSameView = captureViewToken(get);
     const role = get().unifiedRole!;
     const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (isSameView()) await get().fetchUnifiedEmails(accounts, role);
@@ -98,12 +97,12 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
 
       // In unified view route to the email's own account (client + that account's
       // mailbox list); otherwise the active/viewing context. (#281)
-      const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(email, client);
+      const { client: actionClient, mailboxes, accountId } = resolveEmailActionContext(get, email, client);
 
       // The email's current mailbox is what undo restores it to. In unified view
       // derive it from the email's own folders (preferring the unified role),
       // otherwise the active account's selected mailbox.
-      const currentMailbox = isAggregateListView()
+      const currentMailbox = isAggregateListView(get)
         ? (mailboxes.find(mb => emailInMailbox(email, mb) && mb.role === get().unifiedRole)
             ?? mailboxes.find(mb => emailInMailbox(email, mb)))
         : mailboxes.find(m => m.id === get().selectedMailbox);
@@ -158,13 +157,17 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         return false;
       }
       const { selectedMailbox } = get();
-      const mailboxes = resolveActionMailboxes();
+      const mailboxes = resolveActionMailboxes(get);
 
+      const recordKey = emailKey ?? emailId;
+      const record = get().spamUndoCache.get(recordKey);
       const { undoClient, targetMailboxId, accountId } = spamRestoreTarget(get, client, emailId, emailKey, isTarget, selectedMailbox, mailboxes);
 
       try {
         if (options?.clearKeywords?.length) await undoClient.undoSpam(emailId, targetMailboxId, accountId, options.clearKeywords);
         else await undoClient.undoSpam(emailId, targetMailboxId, accountId);
+        // Used up, unless the message was marked as spam again meanwhile.
+        if (get().spamUndoCache.get(recordKey) === record) get().spamUndoCache.delete(recordKey);
 
         // Drop the restored mail from the current junk view and advance the open
         // message to the next one, mirroring markAsSpam. Without this the viewer
@@ -180,6 +183,10 @@ export function createSpamSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         void get().fetchMailboxes(client);
       } catch (error) {
         console.error('Failed to restore email:', error);
+        // The folder it came from is gone: the next try goes to the Inbox.
+        const folders = record?.sourceClientAccountId && record.accountId ? sourceMailboxes(get(), record.sourceClientAccountId, record.accountId) : get().mailboxes;
+        if (record && folders.length > 0 && !folders.some((m) => m.id === record.originalMailboxId || m.originalId === record.originalMailboxId)
+          && get().spamUndoCache.get(recordKey) === record) get().spamUndoCache.delete(recordKey);
         throw error;
       }
       return true;

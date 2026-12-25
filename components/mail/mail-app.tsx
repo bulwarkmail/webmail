@@ -49,19 +49,22 @@ import { useAuthStore } from '@/stores/auth-store';
 import { redirectToLogin, saveRedirectAfterLogin, canEnterLoginInPlace } from '@/stores/auth/login-redirect';
 import { useRouter } from '@/i18n/navigation';
 import { useSettingsStore } from "@/stores/settings-store";
-import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
+import { useDrawnMailLayout, useEffectiveMailLayout } from "@/hooks/use-effective-mail-layout";
 import { isOfflineNow } from "@/lib/offline/state";
 import { useContactStore } from "@/stores/contact-store";
 import { useIdentityStore } from "@/stores/identity-store";
-import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT } from "@/stores/ui-store";
-import { useDeviceDetection } from "@/hooks/use-media-query";
+import { useUIStore, sidebarFolded, listPaneCssSize, EMAIL_LIST_MIN, EMAIL_LIST_MAX, EMAIL_LIST_HEIGHT_MIN, EMAIL_LIST_HEIGHT_MAX, READING_PANE_MIN_WIDTH, READING_PANE_MIN_HEIGHT, COMPOSER_PANE_MIN_HEIGHT, type ActiveView } from "@/stores/ui-store";
+import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
+import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 import { usePaneSize } from "@/hooks/use-pane-size";
-import { usePaneId } from "@/hooks/use-pane-context";
+import { useIsFocusedProTab, useIsTabInFront, useOwnsKeyboard, usePaneId } from "@/hooks/use-pane-context";
+import type { MailLayout } from "@/stores/settings-state";
 import { useDesktopPrefs } from "@/lib/desktop/preferences";
 import { hasDesktopWindows } from "@/lib/popout/support";
 import { doubleClickOpensWindow } from "@/lib/popout/double-click";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
+import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { usePromptDialog } from "@/hooks/use-prompt-dialog";
@@ -74,7 +77,9 @@ import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-util
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
-import { MailFolderMenuItems } from "@/components/email/mail-list-menus";
+import { MailFolderMenu, MailFolderMenuItems, MailListMenuEntries } from "@/components/email/mail-list-menus";
+import { ListHeader } from "@/components/mail/list-header";
+import { onLayoutCommand } from "@/lib/layout-commands";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { DragDropProvider } from "@/contexts/drag-drop-context";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
@@ -88,15 +93,12 @@ import { PluginSidePanel } from "@/components/plugins/plugin-side-panels";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
-import { takeHandedOffComposeDraft, useProTabStore } from "@/stores/pro-tab-store";
+import { handOffComposeTab, takeHandedOffComposeDraft, useProTabStore, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
-import { phishingMarkedNow } from "@/hooks/use-phishing-report";
-import { senderCheckFailed } from "@/lib/sender-doubt";
-import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import { openMailImport } from "@/stores/mail-transfer-store";
-import { deliveryAddresses, resolveComposeAccountEmail, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
-import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, Upload, Star } from "@/components/icons";
+import { Mail, MailOpen, CheckSquare, RefreshCw, Reply, ReplyAll, Forward, Archive, Trash2, FolderInput, ShieldAlert, ShieldCheck, SlidersHorizontal, Upload, Star } from "@/components/icons";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { moveMailboxIcon } from "@/components/email/move-target-list";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
@@ -116,7 +118,7 @@ import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
 import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
-import { getQuoteBodies } from "@/lib/email-composer-utils";
+import { mailPageReplyContext } from "@/components/mail/reply-context";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
 // conversation and reply draft) used to draw the whole page once more for nothing.
@@ -138,6 +140,8 @@ import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
 import { renderMailDialogs } from "@/components/mail/mail-dialogs";
 import { preloadEmailViewer, renderMailReader } from "@/components/mail/mail-reader";
 import { settleStartMailLink } from "@/stores/email/snapshot";
+import { pickedEmail } from "@/stores/email/slices/selection";
+import { HELD_CONVERSATION_WAIT_MS } from "@/lib/slow-load";
 import { renderPhoneConversation } from "@/components/mail/mail-phone-conversation";
 import { renderContinueDraftBanner } from "@/components/mail/mail-continue-draft-banner";
 import { renderMailList } from "@/components/mail/mail-list";
@@ -145,6 +149,14 @@ import { renderMailSearchBar } from "@/components/mail/mail-search-bar";
 import { StableResizeHandle, renderMailFolderColumn } from "@/components/mail/mail-folder-column";
 import { renderMailTopBars, resolveMvTopBarScope } from "@/components/mail/mail-top-bars";
 import { renderMailComposer } from "@/components/mail/mail-page-composer";
+import { useColumnWidths } from "@/hooks/use-column-widths";
+import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
+import { useMailDuty } from "@/hooks/use-mail-duty";
+import { useSourceRequestStore } from "@/hooks/use-message-file-actions";
+import { useDoubleClickHold } from "@/components/mail/use-double-click-hold";
+
+/** The window is wide enough for Pro, which takes the standard pages over. */
+const proTakesOver = () => useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches;
 
 export interface MailAppProps {
   /**
@@ -152,6 +164,8 @@ export interface MailAppProps {
    * the JMAP session is up; see the deep-link effect below.
    */
   linkSegments?: string[];
+  /** The folder was picked another way than by its tab: "Go to Sent" in a folder's own tab. */
+  onFolderShown?: (mailboxId: string) => void;
 }
 
 
@@ -160,7 +174,15 @@ function offlineNow(client: { getServerUrl?: () => string }): boolean {
   return (typeof navigator !== 'undefined' && navigator.onLine === false) || isOfflineNow(client.getServerUrl?.());
 }
 
-export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
+/**
+ * The mail view: folders, list and reader. In Pro a folder has it in a tab of its own too
+ * (ProFolderTabBody), over a store of its own (EmailStoreContext) and without the folder
+ * column. What the page needs done once, one of the views on it does (useMailDuty).
+ */
+export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppProps = {}) {
+  const isFolderTab = useIsFolderTab();
+  const onDuty = useMailDuty(!isFolderTab);
+  const emailStore = useEmailStoreApi();
   // Static Lite build: the route params are empty, read the link from the URL.
   const linkSegments = useLiteLinkSegments('mail', routeSegments);
   const t = useTranslations();
@@ -177,6 +199,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const messageListPanelId = useId();
   const messageListPanelProps = useMessageListPanelProps(messageListPanelId);
   const mailLayout = useDrawnMailLayout();
+  const chosenMailLayout = useEffectiveMailLayout();
   const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
   const replyUnderMessage = useSettingsStore((state) => state.replyUnderMessage);
   // Phones present search full-screen from the header field rather than
@@ -200,6 +223,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const [isResizing, setIsResizing] = useState(false);
   const dragStartWidth = useRef(0);
   const listPaneRef = useRef<HTMLElement>(null);
+  const listHold = useDoubleClickHold(listPaneRef);
+  const appRootRef = useRef<HTMLDivElement>(null);
   // Mountain View: the open message's whole conversation, light properties only.
   const [mvConversationResult, setMvConversationResult] = useQuietState<{
     emails: Email[]; source: EmailBlobContext; threadId: string;
@@ -258,9 +283,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   })));
   const { identities } = useIdentityStore(useShallow((state) => ({ identities: state.identities })));
   const multiAccountIdentities = useProMultiAccountIdentities();
-  useIdentitySync();
+  useIdentitySync(onDuty);
   const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
   const sendDelaySeconds = useSettingsStore((state) => state.sendDelaySeconds);
+  const selectionSummary = useSettingsStore((state) => state.selectionSummary);
   const { loadTrustedSendersBook, trustedSendersLoaded } = useContactStore(useShallow((state) => ({ loadTrustedSendersBook: state.loadTrustedSendersBook, trustedSendersLoaded: state.trustedSendersLoaded })));
 
   // Load trusted senders address book when feature is enabled
@@ -287,8 +313,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   }, [isRateLimited, rateLimitUntil]);
 
   const reloadCurrentList = useCallback((opts?: { background?: boolean }) => {
-    if (client) reloadCurrentEmailList(client, opts);
-  }, [client]);
+    if (client) reloadCurrentEmailList(emailStore.getState, client, opts);
+  }, [emailStore, client]);
 
   const rateLimitStateRef = useRef<{ client: typeof client; isRateLimited: boolean }>({
     client,
@@ -302,10 +328,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     rateLimitStateRef.current = { client, isRateLimited };
     if (!isAuthenticated || !client) return;
     if (prev.client !== client || !prev.isRateLimited || isRateLimited) return;
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     const hasVisibleEmails = (state.isScheduledView ? state.scheduledEmails : state.emails).length > 0;
     reloadCurrentList(hasVisibleEmails ? { background: true } : undefined);
-  }, [client, isAuthenticated, isRateLimited, reloadCurrentList]);
+  }, [emailStore, client, isAuthenticated, isRateLimited, reloadCurrentList]);
 
   // Window, selection and navigation events for plugins are fired app-wide
   // by components/providers/plugin-app-events.tsx.
@@ -353,6 +379,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
+  const { desktopClicks, emptyPane, folderHeader, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
+    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, folderHeader: state.folderHeader, listHeader: state.listHeader, topBar: state.topBar,
+  })));
+  const mailLayoutKeys = useOwnsKeyboard();
+  // Without a reading pane beside it, a list in a tab has that cursor too: the row of the
+  // message it was left from, and where Thunderbird's keys move to.
+  const paneCursor = isEmbedded && !isMobile && mailLayout === 'focus';
+  const cursorList = mvShell || paneCursor;
   // Mountain View reads a thread as one conversation in the viewer, on the
   // phone as on the desktop, so both show the same order and details. (#1224)
   // With "Show the whole conversation" off the reader shows the opened
@@ -365,6 +399,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // to the pane instead (`paneMobile` below).
   const paneWidth = usePaneSize();
   const proPaneId = usePaneId();
+  const tabInFront = useIsTabInFront();
+  const isFocusedProTab = useIsFocusedProTab();
+  // The apps that refresh themselves; F5 on any other Pro tab refreshes the mail.
+  const refreshIsMails = useProTabStore((state) => {
+    const id = state.focusedPaneId === "split" ? state.activeSplitTabId : state.activeTabId;
+    const kind = state.tabs.find((tab) => tab.id === id)?.kind;
+    return kind !== "calendar" && kind !== "tasks" && kind !== "contacts" && kind !== "files";
+  });
   const isPaneScoped = paneWidth !== null;
   const paneMobile = isPaneScoped && isMobile;
   // Persisted column widths are viewport-sized; inside a (possibly split)
@@ -372,24 +414,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // after a split closes and reopens at a different size.
   const clampEmailListWidth = (width: number) =>
     paneWidth !== null ? Math.min(width, Math.max(220, Math.floor(paneWidth * 0.55))) : width;
-  const { activeView, sidebarOpen, setSidebarOpen, setActiveView, sidebarWidth, emailListWidth, emailListHeight, setSidebarWidth, setEmailListWidth, setEmailListHeight, persistColumnWidths, sidebarCollapsed, resetSidebarWidth, resetEmailListWidth, resetEmailListHeight } = useUIStore(useShallow((state) => ({
+  const { activeView: pageView, sidebarOpen: pageSidebarOpen, setSidebarOpen, setActiveView: setPageView, sidebarCollapsed } = useUIStore(useShallow((state) => ({
     activeView: state.activeView,
     sidebarOpen: state.sidebarOpen,
     setSidebarOpen: state.setSidebarOpen,
     setActiveView: state.setActiveView,
-    sidebarWidth: state.sidebarWidth,
-    emailListWidth: state.emailListWidth,
-    emailListHeight: state.emailListHeight,
-    setSidebarWidth: state.setSidebarWidth,
-    setEmailListWidth: state.setEmailListWidth,
-    setEmailListHeight: state.setEmailListHeight,
-    persistColumnWidths: state.persistColumnWidths,
     // On a compact desktop the folders show as icons until opened.
     sidebarCollapsed: sidebarFolded(state, isCompact),
-    resetSidebarWidth: state.resetSidebarWidth,
-    resetEmailListWidth: state.resetEmailListWidth,
-    resetEmailListHeight: state.resetEmailListHeight,
   })));
+  const {
+    sidebarWidth, emailListWidth, emailListHeight, setSidebarWidth, setEmailListWidth, setEmailListHeight,
+    persistColumnWidths, resetSidebarWidth, resetEmailListWidth, resetEmailListHeight,
+  } = useColumnWidths();
+  // List or reader, where only one has room: a folder's own tab decides for itself. It
+  // has no folder column to open.
+  const [tabView, setTabView] = useState<ActiveView>('list');
+  const activeView = isFolderTab ? tabView : pageView;
+  const setActiveView = isFolderTab ? setTabView : setPageView;
+  const sidebarOpen = pageSidebarOpen && !isFolderTab;
   const {
     showComposer, setShowComposer, composerMode, setComposerMode, composerDraftText, setComposerDraftText, composerAttachOriginals, setComposerAttachOriginals,
     pendingDraft, setPendingDraft, composerSessionId, setComposerSessionId, composerSessionRef,
@@ -420,8 +462,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const narrowed = isMobile && !wasMobileRef.current;
     wasMobileRef.current = isMobile;
     if (!isMobile) return;
-    const hasContent = showComposer || (!!useEmailStore.getState().selectedEmail && !cursorOnly);
-    const view = useUIStore.getState().activeView;
+    const hasContent = showComposer || (!!emailStore.getState().selectedEmail && !cursorOnly);
+    const view = isFolderTab ? tabView : useUIStore.getState().activeView;
     if (view === "viewer" && !hasContent) setActiveView("list");
     else if (view === "list" && hasContent && narrowed) setActiveView("viewer");
     // Only when the device class changes; opening and closing set the view themselves.
@@ -444,8 +486,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     searchQuery,
     isLoading,
     isLoadingEmail,
+    picked,
     setLoadingEmail,
     beginOpenEmail,
+    holdForOpenEmail,
     finishOpenEmail,
     abandonOpenEmail,
     searchFilters,
@@ -500,6 +544,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     isLoadingEmail: state.isLoadingEmail,
     setLoadingEmail: state.setLoadingEmail,
     beginOpenEmail: state.beginOpenEmail,
+    holdForOpenEmail: state.holdForOpenEmail,
+    picked: pickedEmail(state),
     finishOpenEmail: state.finishOpenEmail,
     abandonOpenEmail: state.abandonOpenEmail,
     searchFilters: state.searchFilters,
@@ -555,7 +601,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Move to… (the palette, the Move shortcut): the dialog for one message,
   // or why it can't be moved from here.
   const openMoveDialogFor = (email: Email) => {
-    const offered = moveFoldersFor([email]);
+    const offered = moveFoldersFor(emailStore.getState, [email]);
     if (offered.unavailable) toast.error(t('notifications.move_failed'), moveUnavailableHint(offered.unavailable));
     else setMoveDialogEmail(email);
   };
@@ -563,7 +609,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // Pro shell: populate per-account mailbox cache so the sidebar can render
   // every connected account Thunderbird-style.
-  useProMultiAccountMailboxes();
+  useProMultiAccountMailboxes(onDuty);
 
   const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
   const delayedSendSupported = client?.hasDelayedSend() ?? true;
@@ -661,7 +707,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
     activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
-    fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, mailboxes, mvShell, selectEmail,
+    fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow: paneCursor, mailboxes, selectEmail, setCursorOnly,
+    // A double click opens a tab: the message it showed for a moment is no place to come back to.
+    settling: listHold.held,
     selectMailbox, selectedEmail, selectedMailbox, setActiveView, setScheduledView, setShowComposer,
     setSidebarOpen, showComposer, sidebarOpen, startLinkPending, viewingAccountId,
   });
@@ -676,20 +724,22 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // The open message's list key, kept after the reader closes.
   const lastOpenedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (selectedEmail) lastOpenedKeyRef.current = emailKeyFor(selectedEmail);
-  }, [selectedEmail]);
+    if (picked) lastOpenedKeyRef.current = emailKeyFor(picked);
+  }, [picked]);
   // Keyboard shortcuts handlers
   // j / k go on from the open message, or from the last one opened once the
   // reader is closed (Escape), not from the top. With the conversation in the
   // reading pane (the default layout's, Mountain View's) they step by
   // conversation, in the order the list's rows are drawn (#1904). Rows
   // folded away under a list header (a date group) are passed by.
-  const stepByRows = paneConversationView || (mvConversationView && !isScheduledView);
+  // So they do with Thunderbird's keys: folded, a conversation is one row there.
+  const thunderbirdKeys = useSettingsStore((s) => s.keySet === 'thunderbird');
+  const stepByRows = paneConversationView || (mvConversationView && !isScheduledView) || (thunderbirdKeys && !isScheduledView);
   const stepFrom = (direction: 1 | -1) => {
-    const listRows = useEmailStore.getState().listRows;
+    const listRows = emailStore.getState().listRows;
     return stepListEmail(
       shownListEmails(activeEmails, listRows),
-      selectedEmail ? emailKeyFor(selectedEmail) : lastOpenedKeyRef.current,
+      picked ? emailKeyFor(picked) : lastOpenedKeyRef.current,
       direction,
       stepByRows ? listRows : null,
     );
@@ -704,8 +754,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // or a cleared search arriving, new mail, a date group folded).
   const selectedEmailIndex = selectedEmail ? activeEmails.findIndex(e => emailKeyFor(e) === emailKeyFor(selectedEmail)) : -1;
   const readerStep = (direction: 1 | -1, listRows: ListRow[] | null): Email | null => {
-    if (!selectedEmail || selectedEmailIndex < 0) return null;
-    const key = emailKeyFor(selectedEmail);
+    // From the one on its way: a second press goes on from there.
+    if (!picked || (picked === selectedEmail ? selectedEmailIndex < 0 : !activeEmails.includes(picked))) return null;
+    const key = emailKeyFor(picked);
     const target = stepListEmail(shownListEmails(activeEmails, listRows), key, direction, stepByRows ? listRows : null);
     return target && emailKeyFor(target) !== key ? target : null;
   };
@@ -718,15 +769,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const hasPreviousNeighbour = useEmailStore((state) => readerStep(-1, rowsOnScreen(state)) !== null);
   const hasNextNeighbour = useEmailStore((state) => readerStep(1, rowsOnScreen(state)) !== null);
   const stepReader = (direction: 1 | -1) => {
-    const target = readerStep(direction, useEmailStore.getState().listRows);
+    const target = readerStep(direction, emailStore.getState().listRows);
     return target ? handleEmailSelect(target) : undefined;
   };
   const handleNavigateNext = hasNextNeighbour ? () => stepReader(1) : undefined;
   const handleNavigatePrev = hasPreviousNeighbour ? () => stepReader(-1) : undefined;
-  const { replyHandlersRef, openEmailInWindow } = useMailShortcuts({
+  const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
     activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
-    cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
-    isMobile, isScheduledView, isUnifiedView, mailboxes, viewMailboxes, mvShell, openFailure,
+    cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
+    isMobile, isScheduledView, isUnifiedView, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
     selectedMailbox, selectedRowEmails, setActiveView, setCursorOnly, setMobileSearchOpen, setOpenFailure,
     setShowShortcutsModal, setSidebarOpen, showComposer, showCrossStarred, sidebarOpen, stepFrom,
@@ -735,12 +786,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     later: {
       handleEmailSelect: (email, opts) => handleEmailSelect(email, opts),
       handleMobileBack: () => handleMobileBack(),
+      showSource: (email) => showSource(email),
       handleClearSearch: () => handleClearSearch(),
       handleCompose: () => handleCompose(),
       handleForward: () => handleForward(),
       handleToggleStar: () => handleToggleStar(),
       handleArchive: () => handleArchive(),
-      handleDelete: () => handleDelete(),
+      handleDelete: (forGood) => handleDelete(undefined, forGood),
       handleCancelScheduledSend: (email) => handleCancelScheduledSend(email),
       handleMarkAsSpam: () => handleMarkAsSpam(),
       handleUndoSpam: () => handleUndoSpam(),
@@ -750,9 +802,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       handleSearch: (query) => handleSearch(query),
       markReadWithUndo: (target, read) => markReadWithUndo(target, read),
       toastUpdateFailure: (error) => toastUpdateFailure(error),
-      deleteSelectedRows: () => deleteSelectedRows(),
+      deleteSelectedRows: (forGood) => deleteSelectedRows({ forGood }),
       handleManualRefresh: () => handleManualRefresh(),
-      handleDeleteRow: (email, conversation) => handleDeleteRow(email, conversation),
+      handleDeleteRow: (email, conversation, forGood) => handleDeleteRow(email, conversation, forGood),
+      setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
+      handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
+      handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
+      handleRenameFolder: (mailboxId) => handleRenameFolderFromContextMenu(mailboxId),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
@@ -769,17 +825,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!client) return;
     setIsManualRefreshing(true);
     try {
-      await refreshMailView(client);
+      await refreshMailView(emailStore.getState, client);
     } finally {
       setIsManualRefreshing(false);
     }
-  }, [client]);
+  }, [emailStore, client]);
 
   // Intercept browser refresh gestures (F5, Ctrl/Cmd+R, pull-to-refresh)
   // and refresh mail data via JMAP instead of reloading the page.
   const { indicator: refreshIndicator } = useRefreshGesture({
     enabled: isAuthenticated && !!client,
     onRefresh: handleManualRefresh,
+    // A message, folder, search or compose tab has none of its own.
+    forTabsWithout: isEmbedded && onDuty && refreshIsMails,
   });
 
   useEffect(() => {
@@ -810,18 +868,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // once the reply has gone (#2130).
   const hasClient = !!client;
   useEffect(() => {
-    if (!hasClient) return;
+    if (!hasClient || !onDuty) return;
     return resumeHeldAnswers({
       clientFor: (login) => clientForLogin(login, useAuthStore.getState().client),
       mark: async (answer) => {
         const reading = clientForLogin(answer.login, useAuthStore.getState().client);
         if (!reading) return;
-        await useEmailStore.getState().markEmailKeyword(reading, answer.emailId, answer.keyword, {
+        await emailStore.getState().markEmailKeyword(reading, answer.emailId, answer.keyword, {
           clientAccountId: answer.login, accountId: answer.accountId,
         });
       },
     });
-  }, [hasClient]);
+  }, [emailStore, hasClient, onDuty]);
 
   useEffect(() => {
     if (!pendingUndoSend) return;
@@ -880,15 +938,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const mailbox = selectedMailbox ? viewMailboxes.find(mb => mb.id === selectedMailbox) : undefined;
     return mailbox ? localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`)) : t('sidebar.mail');
   }, [selectedMailbox, viewMailboxes, t]);
-  useDesktopWindowName(windowView, { withAccount: true });
+  useDesktopWindowName(isFolderTab ? null : windowView, { withAccount: true });
 
   // When this page is rendered inside the Pro shell as the Mail tab body,
   // we hoist every "show composer" intent into its own Pro tab and reset
   // the in-page state so the inline composer never appears in the Mail tab.
   // This makes the Pro composer behave like Thunderbird's pop-out window.
+  // A reply docks under its message there as it does in the standard layout, and
+  // "Open in tab" moves it out.
+  const opensDocked = !isMobile && replyUnderMessage && !!selectedEmail && !selectedEmail.keywords?.$draft
+    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
   useEffect(() => {
-    if (!isEmbedded || !showComposer) return;
-    const selectedSource = selectedEmail ? emailWriteSource(selectedEmail, client) : null;
+    if (!isEmbedded || !showComposer || opensDocked) return;
+    const selectedSource = selectedEmail ? emailWriteSource(emailStore.getState, selectedEmail, client) : null;
     // pendingDraft.replyTo, when set, was built by the opener (e.g.
     // handleForwardAsAttachment) with intent that must survive the hop into
     // the Pro tab - mirrors the same precedence the non-embedded render path
@@ -897,36 +959,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // silently drop that intent (e.g. the synthetic message/rfc822
     // attachment "Forward as attachment" stages), falling back to a normal
     // quoted forward instead.
-    const replyTo = pendingDraft?.replyTo ?? (selectedEmail ? {
-      from: selectedEmail.from,
-      replyToAddresses: selectedEmail.replyTo,
-      to: selectedEmail.to,
-      cc: selectedEmail.cc,
-      bcc: selectedEmail.bcc,
-      deliveredTo: deliveryAddresses(selectedEmail.headers),
-      subject: selectedEmail.subject,
-      phishingMarked: phishingMarkedNow(selectedEmail),
-      senderCheckFailed: senderCheckFailed(selectedEmail),
-      ...getQuoteBodies(selectedEmail),
-      receivedAt: selectedEmail.receivedAt,
-      // The login that holds the message, so the reply defaults to that
-      // account's identity (#1104). Same resolution as the invitation banner.
-      accountId: selectedEmail.sourceClientAccountId ?? viewingAccountId ?? undefined,
-      ...(composerMode === 'forward' || composerAttachOriginals ? {
-        sourceAccountId: selectedSource?.accountId,
-        sourceClientAccountId: selectedSource?.clientAccountId,
-      } : {}),
-      ...(composerAttachOriginals ? { attachOriginals: true } : {}),
-      attachments: selectedEmail.attachments,
-      messageId: selectedEmail.messageId,
-      inReplyTo: selectedEmail.inReplyTo,
-      references: selectedEmail.references,
-      // Its label, for the reply's or forward's classification label.
-      headers: labelSourceHeaders(selectedEmail.headers),
-      quoteHeaderHtml: composerQuoteHeader?.html,
-      quoteHeaderText: composerQuoteHeader?.text,
-      quoteWrapInBlockquote: composerQuoteHeader?.wrapInBlockquote,
-    } : undefined);
+    const replyTo = pendingDraft?.replyTo ?? (selectedEmail ? mailPageReplyContext(selectedEmail, {
+      mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: selectedSource,
+      mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
+    }) : undefined);
 
     const handedOff = handedOffSource?.session === composerSessionId ? handedOffSource : null;
     const effectiveMode = pendingDraft?.mode ?? composerMode;
@@ -959,10 +995,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // variables read above are captured-but-stale-safe because the next
     // open will fire a fresh effect with new values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEmbedded, showComposer]);
+  }, [isEmbedded, showComposer, composerSessionId]);
 
   // The window narrowed below Pro's width with a compose tab in front: go on
-  // with its draft here. And the way back further down, in onSaveState.
+  // with its draft here. And the way back further down (carryToTab).
   useEffect(() => {
     if (isEmbedded) return;
     const handedOff = takeHandedOffComposeDraft();
@@ -975,6 +1011,29 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // This page goes away with a message open on it, which goes on in a compose tab: the
+  // window widened into Pro's width; or this is Pro's Mail tab with a reply docked in it,
+  // and the standard page coming next takes it over from there (above).
+  // React says goodbye to the page before the composer in it. That one reports only what
+  // it has not reported before, so the page opens the tab and the composer adds to it.
+  const pageGoneRef = useRef(false);
+  const carriedTabRef = useRef<string | null>(null);
+  const openMessageRef = useRef<((state?: ComposerDraftData) => string | null) | null>(null);
+  const carryToTab = (state: ComposerDraftData): boolean => {
+    if (isEmbedded ? !pageGoneRef.current || !useAuthStore.getState().isAuthenticated : !proTakesOver()) return false;
+    if (carriedTabRef.current) useProTabStore.getState().updateComposeDraft(carriedTabRef.current, state);
+    else carriedTabRef.current = openMessageRef.current?.(state) ?? null;
+    return true;
+  };
+  useEffect(() => {
+    pageGoneRef.current = false;
+    return () => {
+      pageGoneRef.current = true;
+      const open = openMessageRef.current;
+      if (open && (isEmbedded ? useAuthStore.getState().isAuthenticated : proTakesOver())) carriedTabRef.current = open();
+    };
+  }, [isEmbedded]);
 
   // Without a session so far, going to the login is a client-side
   // navigation: reloading would download and start the whole app again just
@@ -991,9 +1050,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // PluginAppEvents on every page.
   // They start once the list (or the message opened) has been drawn.
   useEffect(() => {
+    if (!onDuty) return;
     expectMailContent();
     usePluginStore.getState().initializePlugins();
-  }, []);
+  }, [onDuty]);
 
   // Hydrate persisted column widths from localStorage
   useEffect(() => {
@@ -1001,17 +1061,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const stored = localStorage.getItem("column-widths");
       if (stored) {
         const parsed = JSON.parse(stored);
+        const { setSidebarWidth, setEmailListWidth, setEmailListHeight } = useUIStore.getState();
         if (parsed.sidebarWidth) setSidebarWidth(parsed.sidebarWidth);
         if (parsed.emailListWidth) setEmailListWidth(parsed.emailListWidth);
         if (parsed.emailListHeight) setEmailListHeight(parsed.emailListHeight);
       }
     } catch { /* ignore parse errors */ }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
   const {
-    handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
+    composeAgain, handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   } = useComposeEntries({
     activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, viewMailboxes, viewingAccountId,
   });
@@ -1019,7 +1079,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const {
     initialMailLoadDone,
   } = useMailDataSync({
-    activeAccountId, buildPopulatedUnifiedAccounts, client, connectedAccountsSignature, emails, enableUnifiedMailbox, includeGroupInUnified, isAuthenticated, isEmbedded, mailboxes, showCrossAll, showCrossStarred, showCrossUnread, unifiedCrossAccount, unifiedExclusions,
+    activeAccountId, buildPopulatedUnifiedAccounts, client, connectedAccountsSignature, emails, enableUnifiedMailbox, includeGroupInUnified, isAuthenticated, isEmbedded, mailboxes, onDuty, showCrossAll, showCrossStarred, showCrossUnread, unifiedCrossAccount, unifiedExclusions,
   });
 
   const { deepLinkHandledRef, applyMailDeepLinkRef } = useMailDeepLinks({
@@ -1034,6 +1094,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     },
   });
 
+  useCloseOnBack({ active: isEmbedded && fullscreenReading, onBack: () => setFullscreenReading(false) });
   useFullscreenAddress({
     addressHeld: startLinkPending, conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail,
     setFullscreenReading, showComposer,
@@ -1041,16 +1102,56 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   useMailLinkOnLoad({
     applyMailDeepLinkRef, client, deepLinkHandledRef, emails, initialMailLoadDone, isAuthenticated,
-    linkSegments, mailboxes, proTakingOver, selectEmail, settleStartLink,
+    // A link is for the Mail tab.
+    linkSegments, mailboxes, proTakingOver: proTakingOver || isFolderTab, selectEmail, settleStartLink,
   });
 
-  // The cursor only exists in Mountain View's desktop list. Narrower, the row it
-  // is on would open in the reading pane as if it had been picked.
+  // The key that shows or hides the reading pane: it comes back where it was.
+  const paneBefore = useRef<MailLayout>('split');
   useEffect(() => {
-    if (mvShell || !cursorOnly) return;
+    if (!mailLayoutKeys || isMobile || mvShell) return;
+    return onLayoutCommand('reading-pane', () => {
+      const { mailLayout: now, updateSetting } = useSettingsStore.getState();
+      if (usePolicyStore.getState().isSettingLocked('mailLayout')) return;
+      if (now !== 'focus') paneBefore.current = now;
+      updateSetting('mailLayout', now === 'focus' ? paneBefore.current : 'focus');
+    });
+  }, [mailLayoutKeys, isMobile, mvShell]);
+
+  // The cursor only exists in Mountain View's desktop list and in a tab's without a reading
+  // pane. Elsewhere the row it is on would open in the pane as if it had been picked.
+  useEffect(() => {
+    if (cursorList || !cursorOnly) return;
     setCursorOnly(false);
     selectEmail(null);
-  }, [mvShell, cursorOnly, selectEmail, setCursorOnly]);
+  }, [cursorList, cursorOnly, selectEmail, setCursorOnly]);
+  // Its message left the list or the folder changed: the next one picked is open.
+  useEffect(() => {
+    if (paneCursor && !selectedEmail) setCursorOnly(false);
+  }, [paneCursor, selectedEmail, setCursorOnly]);
+  // The pane is turned off: its message stays the picked row, rather than opening over the
+  // list. A pane that only got too narrow keeps showing what is being read.
+  const paneTurnedOff = paneCursor && desktopClicks && chosenMailLayout === 'focus';
+  useEffect(() => {
+    if (paneTurnedOff && emailStore.getState().selectedEmail) setCursorOnly(true);
+  }, [paneTurnedOff, emailStore, setCursorOnly]);
+
+  // Back in the list a message covered, the arrow keys go on from its row.
+  const messageOverList = paneCursor && !!selectedEmail && !cursorOnly;
+  const wasOverList = useRef(false);
+  useEffect(() => {
+    const uncovered = wasOverList.current && !messageOverList;
+    wasOverList.current = messageOverList;
+    if (!uncovered || !paneCursor || !isFocusedProTab) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest('[data-pane="reader"]')) return;
+    listPaneRef.current?.querySelector<HTMLElement>('[data-message-list]')?.focus({ preventScroll: true });
+  }, [messageOverList, paneCursor, isFocusedProTab]);
+  // The shell's history knows the Mail tab's messages (useMailHistory), not a folder tab's.
+  useCloseOnBack({
+    active: isFolderTab && isFocusedProTab && messageOverList && !showComposer && !listHold.held,
+    onBack: () => setCursorOnly(true),
+  });
 
   // What the reader does when a message's body did not come, for a click and
   // for a message the store put in the reader alike (getEmail's throwOnError
@@ -1072,6 +1173,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const shownBack = offline ? null : back;
     abandonOpenEmail(shownBack);
     if (offline || !shownBack) setOpenFailure({ target, offline });
+    // The one before is still there to read, so the pane doesn't say it.
+    else toast.error(t('mail_p2_desk.reader_failed'));
     return offline ? 'offline' : 'failed';
   };
 
@@ -1094,7 +1197,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
     const openSeq = emailOpenSeqRef.current;
     const key = emailKeyFor(email);
-    const login = readerLoginOf(email);
+    const login = readerLoginOf(emailStore.getState, email);
     const last = shownFetchRef.current;
     // Its answer would be dropped once an open has started since, so only a
     // fetch of the same open is a duplicate.
@@ -1111,8 +1214,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (mine !== shownFetchRef.current.token) return;
       shownFetchRef.current = { ...shownFetchRef.current, pending: false };
       if (openSeq !== emailOpenSeqRef.current) return;
-      const shown = useEmailStore.getState().selectedEmail;
-      if (shown && emailKeyFor(shown) === key && stillLoginsMessage(shown, login)) {
+      const shown = emailStore.getState().selectedEmail;
+      if (shown && emailKeyFor(shown) === key && stillLoginsMessage(emailStore.getState, shown, login)) {
         if (full) {
           finishOpenEmail(full);
           return;
@@ -1125,7 +1228,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       // Only another message is fetched in its place: the same one whose login
       // has no client now (signed out meanwhile) stays as it is, so this
       // never asks again for the message it just asked for.
-      const another = !!shown && (emailKeyFor(shown) !== key || readerLoginOf(shown) !== login);
+      const another = !!shown && (emailKeyFor(shown) !== key || readerLoginOf(emailStore.getState, shown) !== login);
       const nowClient = useAuthStore.getState().client;
       if (shown && another && !shown.bodyValues && nowClient) fetchShownBody(shown, nowClient);
       else setLoadingEmail(false);
@@ -1165,6 +1268,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const folderMenuMarkAllRead = useCallback(() => folderMenuLatest.current.markAllRead(), []);
   const folderMenuEmpty = useCallback(() => folderMenuLatest.current.empty(), []);
 
+  // Only its source is on screen: the message itself was not shown yet.
+  const openForSource = useSourceRequestStore((state) => state.unread !== null && !!selectedEmail && state.unread === emailKeyFor(selectedEmail));
+  const messageShown = !!selectedEmail?.bodyValues && !(readerConversationView && mvConversationLoading === selectedEmail.threadId);
   // Handle mark-as-read with delay based on settings
   useEffect(() => {
     // Clear any existing timeout when email changes
@@ -1175,9 +1281,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     }
 
     // Only set timeout if there's a selected email, it's unread, and we have a client
-    if (!selectedEmail || !client || selectedEmail.keywords?.$seen || isScheduledView) {
+    // Nor before the message itself is on screen, with its conversation: its row alone is not read.
+    if (!selectedEmail || !client || selectedEmail.keywords?.$seen || isScheduledView || !messageShown) {
       return;
     }
+    // Behind another Pro tab nobody sees it: the delay starts when Mail is back in front.
+    if (!tabInFront) return;
 
     // A Mountain View cursor is not a read receipt: the mail is only marked once it is
     // actually opened. Leaving Mountain View's width drops the cursor below, so it
@@ -1185,6 +1294,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (cursorOnly) {
       return;
     }
+    if (openForSource) return;
 
     // Get current setting value
     const markAsReadDelay = useSettingsStore.getState().markAsReadDelay;
@@ -1222,11 +1332,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEmail?.id, isScheduledView, mvShell, cursorOnly]);
+  }, [selectedEmail?.id, messageShown, isScheduledView, mvShell, cursorOnly, openForSource, tabInFront]);
 
   // New mail: the sound, the screen reader count and the visual alert, all
   // silenced by Do not disturb.
-  useNewMailAlerts();
+  useNewMailAlerts(onDuty);
   // Folder loaded, search results, the reconnecting and rate-limit banners.
   useMailStatusAnnouncements();
 
@@ -1253,7 +1363,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Move focus into the sidebar when it opens as an overlay, and back to the
   // toggle when it closes, so keyboard and screen reader users end up where the
   // `aria-expanded` state says they should (#721).
-  const appRootRef = useRef<HTMLDivElement>(null);
   // Pro can mount two mail panes at once, so the sidebar id must be per-instance.
   const sidebarId = useId();
   const listHeadingId = useId();
@@ -1282,10 +1391,37 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const composerSourceEmail = usePinnedPerSession(composerSessionId, selectedEmail);
   // Its login and account, pinned too: the folder open at send time may hold
   // another account's message under the same id.
-  const composerSource = usePinnedPerSession(composerSessionId, selectedEmail ? emailWriteSource(selectedEmail, client) : undefined);
+  const composerSource = usePinnedPerSession(composerSessionId, selectedEmail ? emailWriteSource(emailStore.getState, selectedEmail, client) : undefined);
   const handedOffToSession = handedOffSource?.session === composerSessionId ? handedOffSource : null;
   const answeredEmailId = handedOffToSession ? handedOffToSession.emailId : composerSourceEmail?.id;
   const answeredEmailSource = handedOffToSession ? handedOffToSession.source : composerSource;
+  const composeTabOf = (state: ComposerDraftData): ProComposeTabData => ({
+    sessionId: composerSessionId + 1,
+    mode: state.mode,
+    replyTo: state.replyTo,
+    initialData: state,
+    sourceEmailId: answeredEmailId ?? null,
+    sourceEmailSource: answeredEmailSource ?? null,
+    title: state.subject?.trim() || t('email_composer.new_message'),
+  });
+  openMessageRef.current = showComposer ? (state = pendingDraft ?? undefined) => {
+    if (!state) return null;
+    const { openComposeTab, openComposeTabHere } = useProTabStore.getState();
+    if (!isEmbedded) return openComposeTab(composeTabOf(state));
+    // In front of what comes next only when the Mail tab was in front here.
+    const { focusedPaneId, activeTabId, activeSplitTabId, tabs } = useProTabStore.getState();
+    const front = tabs.find((tab) => tab.id === (focusedPaneId === 'split' ? activeSplitTabId : activeTabId));
+    const id = openComposeTabHere(composeTabOf(state));
+    if (front?.kind === 'mail') handOffComposeTab(id);
+    return id;
+  } : null;
+  const openInTab = () => ({
+    cancel: () => {},
+    handOver: async (state: ComposerDraftData) => {
+      useProTabStore.getState().openComposeTabHere(composeTabOf(state));
+      return true;
+    },
+  });
 
   // "File in folder" (lib/outgoing/file-with-original.ts): the folders of
   // the answered message's account, offered in a reply or forward.
@@ -1295,7 +1431,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const composerFileTargets = useMemo(() => {
     if (!answeredEmailId || !(composerFileMode === 'reply' || composerFileMode === 'replyAll' || composerFileMode === 'forward')) return undefined;
     const login = answeredEmailSource?.clientAccountId;
-    const offered = moveFoldersFor([{ sourceClientAccountId: login }]);
+    const offered = moveFoldersFor(emailStore.getState, [{ sourceClientAccountId: login }]);
     if (offered.unavailable) return undefined;
     const sourceClient = clientForLogin(login, client);
     if (!sourceClient) return undefined;
@@ -1307,37 +1443,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const popoutsOn = usePopoutsAvailable();
 
   // What the composer answers: the draft's own, or the message it was opened on.
-  const takesOverFiles = composerMode === 'forward' || composerAttachOriginals;
-  const inlineComposerReplyTo = pendingDraft !== null ? pendingDraft.replyTo : (composerSourceEmail ? {
-    from: composerSourceEmail.from,
-    replyToAddresses: composerSourceEmail.replyTo,
-    to: composerSourceEmail.to,
-    cc: composerSourceEmail.cc,
-    bcc: composerSourceEmail.bcc,
-    deliveredTo: deliveryAddresses(composerSourceEmail.headers),
-    sharedMailboxEmail: resolveSharedMailboxEmail(viewMailboxes, { selectedMailbox, email: composerSourceEmail }),
-    subject: composerSourceEmail.subject,
-    phishingMarked: phishingMarkedNow(composerSourceEmail),
-    senderCheckFailed: senderCheckFailed(composerSourceEmail),
-    ...getQuoteBodies(composerSourceEmail),
-    receivedAt: composerSourceEmail.receivedAt,
-    // The login that holds the message, so the reply
-    // defaults to that account's identity (#1104).
-    accountId: composerSourceEmail.sourceClientAccountId ?? viewingAccountId ?? undefined,
-    sourceAccountId: composerSourceEmail.sourceAccountId ?? (takesOverFiles ? composerSource?.accountId : undefined),
-    sourceClientAccountId: composerSourceEmail.sourceClientAccountId ?? (takesOverFiles ? composerSource?.clientAccountId : undefined),
-    ...(composerAttachOriginals ? { attachOriginals: true } : {}),
-    attachments: composerSourceEmail.attachments,
-    messageId: composerSourceEmail.messageId,
-    inReplyTo: composerSourceEmail.inReplyTo,
-    references: composerSourceEmail.references,
-    keywords: composerSourceEmail.keywords,
-    // Its label, for the reply's or forward's classification label.
-    headers: labelSourceHeaders(composerSourceEmail.headers),
-    quoteHeaderHtml: composerQuoteHeader?.html,
-    quoteHeaderText: composerQuoteHeader?.text,
-    quoteWrapInBlockquote: composerQuoteHeader?.wrapInBlockquote,
-  } : undefined);
+  const inlineComposerReplyTo = pendingDraft !== null ? pendingDraft.replyTo : (composerSourceEmail ? mailPageReplyContext(composerSourceEmail, {
+    mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: composerSource,
+    mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
+  }) : undefined);
 
   // "Always write messages in a new window" (desktop app): a composer opening here opens in
   // a window of its own instead. Before paint, so it never shows here first. Should the
@@ -1347,7 +1456,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       composerHereSessionRef.current = null;
       return;
     }
-    if (isEmbedded) return;
+    if (isEmbedded && !opensDocked) return;
     const session = composerSessionId;
     if (composerStaysHereRef.current) {
       composerStaysHereRef.current = false;
@@ -1405,7 +1514,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       return;
     }
     clearComposer();
-    if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
+    if (isMobile && !emailStore.getState().selectedEmail) setActiveView('list');
     // Only the rising edge and a new session: what it reads is the state they opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showComposer, composerSessionId, isEmbedded]);
@@ -1420,6 +1529,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Text from a closing pop-out that couldn't be saved: the "Continue draft"
   // slot, once it is free.
   useEffect(() => {
+    if (isFolderTab) return;
     const adopt = () => {
       if (pendingDraft || showComposer) return;
       const draft = takeRescuedDraft();
@@ -1427,9 +1537,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     };
     adopt();
     return onRescuedDraft(adopt);
-  }, [pendingDraft, showComposer, setPendingDraft]);
-  const composerPopOut = () => {
-    const target = openComposerWindow(activeAccountId);
+  }, [isFolderTab, pendingDraft, showComposer, setPendingDraft]);
+  const composerPopOut = (login: string | null) => {
+    const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
     return {
       cancel: target.cancel,
@@ -1477,7 +1587,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const onPluginReply = (event: Event) => {
       const req = (event as CustomEvent<PluginReplyRequest>).detail;
       const { openId, handleReply: reply, handleReplyAll: replyAll } = pluginReplyRef.current;
-      if (!req || !openId || req.emailId !== openId) return;
+      // Open in two views at once: the first one answers.
+      if (event.defaultPrevented || !req || !openId || req.emailId !== openId) return;
       event.preventDefault();
       void (req.all ? replyAll(req.text) : reply(req.text));
     };
@@ -1496,6 +1607,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const composerOpenRef = useRef(showComposer);
   composerOpenRef.current = showComposer;
   useEffect(() => {
+    if (isFolderTab) return;
     return setNotificationReplyOpener(({ emailId, accountId, slot, text }) => {
       const open = () => void applyMailDeepLinkRef.current(
         { kind: 'message', id: emailId, slot, ownerAccountId: accountId, reply: true },
@@ -1506,18 +1618,19 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, [composerRequestCloseRef, applyMailDeepLinkRef]);
+  }, [isFolderTab, composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // The desktop app's tray, jump list and toasts, like any other permalink. A live
   // composer's text goes through its own "Save or discard?" first.
   useEffect(() => {
+    if (isFolderTab) return;
     return setMailLinkOpener((link, options) => {
       const open = () => void applyMailDeepLinkRef.current(link, options);
       const requestClose = composerRequestCloseRef.current;
       if (link.kind === 'message' && link.reply && composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, [composerRequestCloseRef, applyMailDeepLinkRef]);
+  }, [isFolderTab, composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // A plugin opening a message (api.ui.openEmail), as a click on a search
   // result entry naming one does: handleEmailSelect, set once it is defined.
@@ -1546,10 +1659,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
     client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
-    disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
+    disableThreading, isMobile, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
     interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
     // Defined further down, with the reader's open and back.
-    backToList: () => handleMobileBack(),
+    backToList: () => closeMessage(),
     openEmail: (email) => handleEmailSelect(email),
   });
 
@@ -1576,6 +1689,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const handleLogout = logout;
 
+  // "Go to Sent" and the like take a folder's own tab to that folder: the tab follows.
+  useEffect(() => {
+    if (isFolderTab && viewMailboxes.some((mb) => mb.id === selectedMailbox)) onFolderShown?.(selectedMailbox);
+  }, [isFolderTab, viewMailboxes, selectedMailbox, onFolderShown]);
+
   const {
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch,
     openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
@@ -1599,7 +1717,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const {
     handleOpenListAttachment, loadListAttachments, handleDownloadAttachment, handleDownloadConversationAttachment,
     previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent,
-    officeAttachment, setOfficeAttachment,
   } = useMailAttachments({
     client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
   });
@@ -1653,41 +1770,42 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // Mail's commands in the palette (Ctrl/⌘+K), on the open message, plus a
   // "Go to" for every folder. Compose is the palette's own.
+  const keySet = useSettingsStore((state) => state.keySet);
   const paletteEmail = isScheduledView ? null : selectedEmail;
   const hasPaletteEmail = () => !!paletteEmail;
   const paletteMailboxesById = new Map(mailboxes.map((mb) => [mb.id, mb]));
   const paletteMailboxName = (mb: Mailbox) => localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`));
   useRegisterCommands(t('sidebar.mail'), [
-    { id: 'reply', label: t('context_menu.reply'), icon: Reply, shortcut: 'r', when: hasPaletteEmail, run: () => void handleReply() },
-    { id: 'reply-all', label: t('context_menu.reply_all'), icon: ReplyAll, shortcut: 'a', when: hasPaletteEmail, run: () => void handleReplyAll() },
-    { id: 'forward', label: t('context_menu.forward'), icon: Forward, shortcut: 'f', when: hasPaletteEmail, run: () => void handleForward() },
+    { id: 'reply', label: t('context_menu.reply'), icon: Reply, shortcut: mailKeyHint('reply', keySet), when: hasPaletteEmail, run: () => void handleReply() },
+    { id: 'reply-all', label: t('context_menu.reply_all'), icon: ReplyAll, shortcut: mailKeyHint('reply-all', keySet), when: hasPaletteEmail, run: () => void handleReplyAll() },
+    { id: 'forward', label: t('context_menu.forward'), icon: Forward, shortcut: mailKeyHint('forward', keySet), when: hasPaletteEmail, run: () => void handleForward() },
     {
-      id: 'archive', label: t('context_menu.archive'), icon: Archive, shortcut: 'e',
+      id: 'archive', label: t('context_menu.archive'), icon: Archive, shortcut: mailKeyHint('archive', keySet),
       when: () => !!paletteEmail && archiveActionEnabled && conversationRole !== 'archive',
       run: () => void handleArchive(paletteEmail),
     },
-    { id: 'delete', label: t('context_menu.delete'), icon: Trash2, shortcut: '#', when: hasPaletteEmail, run: () => void handleDelete(paletteEmail) },
+    { id: 'delete', label: t('context_menu.delete'), icon: Trash2, shortcut: mailKeyHint('delete', keySet), when: hasPaletteEmail, run: () => void handleDelete(paletteEmail) },
     {
       id: 'move', label: t('context_menu.move_to_dialog'), icon: FolderInput, keywords: [t('context_menu.move_to')],
       when: hasPaletteEmail, run: () => { if (paletteEmail) openMoveDialogFor(paletteEmail); },
     },
     {
-      id: 'mark-unread', label: t('context_menu.mark_unread'), icon: Mail, shortcut: 'u',
+      id: 'mark-unread', label: t('context_menu.mark_unread'), icon: Mail, shortcut: mailKeyHint('mark-as-unread', keySet) ?? mailKeyHint('toggle-read', keySet),
       when: () => !!paletteEmail?.keywords?.$seen,
       run: () => { if (client && paletteEmail) void markReadWithUndo(paletteEmail, false).catch(toastUpdateFailure); },
     },
     {
-      id: 'mark-read', label: t('context_menu.mark_read'), icon: MailOpen, shortcut: 'Shift + I',
+      id: 'mark-read', label: t('context_menu.mark_read'), icon: MailOpen, shortcut: mailKeyHint('mark-as-read', keySet) ?? mailKeyHint('toggle-read', keySet),
       when: () => !!paletteEmail && !paletteEmail.keywords?.$seen,
       run: () => { if (client && paletteEmail) void markReadWithUndo(paletteEmail, true).catch(toastUpdateFailure); },
     },
     {
-      id: 'star', label: paletteEmail?.keywords?.$flagged ? t('context_menu.unstar') : t('context_menu.star'), icon: Star, shortcut: 's',
+      id: 'star', label: paletteEmail?.keywords?.$flagged ? t('context_menu.unstar') : t('context_menu.star'), icon: Star, shortcut: mailKeyHint('toggle-star', keySet),
       when: hasPaletteEmail, run: () => void handleToggleStar(),
     },
     {
       id: 'spam', label: conversationInJunk ? t('context_menu.not_spam') : t('context_menu.mark_as_spam'),
-      icon: conversationInJunk ? ShieldCheck : ShieldAlert, shortcut: '!',
+      icon: conversationInJunk ? ShieldCheck : ShieldAlert, shortcut: mailKeyHint('toggle-spam', keySet) ?? mailKeyHint(conversationInJunk ? 'mark-not-spam' : 'mark-spam', keySet),
       when: () => !!paletteEmail && conversationSpamApplicable,
       run: () => void (conversationInJunk
         ? (paletteEmail && selectedEmail && paletteEmail.id === selectedEmail.id && selectedRowEmails.length > 1
@@ -1747,7 +1865,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return t('sidebar.mailboxes.inbox');
       })();
   const isFocusedMailLayout = mailLayout === 'focus';
-  const isHorizontalMailLayout = mailLayout === 'horizontal' && !isMobile;
+  // Below the list; in the wide one below the folders too.
+  const isWideMailLayout = mailLayout === 'wide' && !isMobile && !isFolderTab;
+  const isHorizontalMailLayout = (mailLayout === 'horizontal' || mailLayout === 'wide') && !isMobile;
   // Under Mountain View on desktop the composer floats over the list in a
   // docked window instead of taking the reading pane. A reply, and a reply
   // draft resumed on its message (#1937), opens in the conversation.
@@ -1763,7 +1883,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // Decided as it opens and kept for the session: moving it would mount it
   // anew when the message goes away (another folder opened meanwhile) or
   // the setting changes while it is open.
-  const dockCandidate = !mvShell && !isMobile && showComposer && !isEmbedded && !floatingComposer
+  const dockCandidate = !mvShell && !isMobile && showComposer && !floatingComposer
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
   const dockWanted = dockCandidate && Boolean(selectedEmail) && !selectedEmail?.keywords?.$draft;
   if (dockWanted && !replyUnderMessage && dockedSession !== composerSessionId && paneSession !== composerSessionId) {
@@ -1791,22 +1911,31 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!selectedEmail) return null;
     const key = emailKeyFor(selectedEmail);
     // A conversation row ticks all its messages: the open one's whole row.
-    const row = useEmailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
+    const row = emailStore.getState().listRows?.find((r) => r.key === key || r.members.includes(key));
     return new Set(row ? [key, ...row.members] : [key]);
   })();
   const selectionTakesReader = !isMobile && !isFocusedMailLayout && !mvShell && !isScheduledView
     && selectedEmailKeys.size > 0
     && !(openRowKeys && [...selectedEmailKeys].every((key) => openRowKeys.has(key)));
-  const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread)
-    || Boolean(selectedEmail && !(mvShell && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null;
+  // Below the list the reading pane only opens for a selection that is listed in it.
+  const selectionListedBelow = selectionSummary
+    && selectionTakesReader && isHorizontalMailLayout && selectedEmailKeys.size > 1;
+  const hasViewerContent = (showComposer && !floatingComposer) || Boolean(conversationThread) || selectionListedBelow
+    || Boolean(selectedEmail && !(cursorList && cursorOnly) && !selectionTakesReader) || deepLinkPane !== null
+    // The message that didn't open says so where it would have opened.
+    || (isFocusedMailLayout && openFailure !== null && !cursorOnly && !isLoadingEmail);
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
   const shouldCollapseListPane = !isMobile && isFocusedMailLayout && hasViewerContent;
+  // A message takes the list's place, on a phone's width as in the focused layout.
+  const opensOverList = isMobile || isFocusedMailLayout;
+  const listHeldOver = listHold.held && (shouldCollapseListPane || (isMobile && mobileView !== 'list'));
+  const showListHeader = listHeader && !isMobile && !mvShell;
   const shouldHideViewerPane = !isMobile && !hasViewerContent && isFocusedMailLayout;
-  const shouldHideHorizontalViewerPane = isHorizontalMailLayout && !hasViewerContent;
+  const shouldHideHorizontalViewerPane = isHorizontalMailLayout && !hasViewerContent && !emptyPane;
   // Where the empty reading pane shows beside the list, it holds the
   // first-run tips (mail-15) and a selection's actions (mail-10).
-  const emptyPaneBesideList = !isMobile && !isFocusedMailLayout && !isHorizontalMailLayout;
+  const emptyPaneBesideList = !isMobile && !isFocusedMailLayout && (!isHorizontalMailLayout || emptyPane);
 
   // Handle email selection with mobile view switching
   // A mouse pressed on a row: the click that follows opens the message, so
@@ -1814,13 +1943,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // handleEmailSelect resolves it, so the open finds this very request.
   const handleEmailPrefetch = (email: Email) => {
     if (!client) return;
-    const { client: fetchClient, accountId } = resolveEmailBlobContext(email, client);
+    const { client: fetchClient, accountId } = resolveEmailBlobContext(emailStore.getState, email, client);
     if (fetchClient) prefetchEmailContent(fetchClient, email.id, accountId);
   };
 
   const handleEmailSelect = async (
     email: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>,
-    opts?: { cursor?: boolean },
+    opts?: { cursor?: boolean; source?: boolean },
   ): Promise<OpenEmailOutcome> => {
     if (!client || !email) return new Error('the mail page is not ready');
     setCursorOnly(false);
@@ -1838,6 +1967,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // The list-level email, for metadata (accountId, scheduled flags, etc.).
     const listEmail = listEmailFor(activeEmails, email);
 
+    // Opened for its source, it shows that first and is not read by it.
+    const sourceKey = opts?.source ? emailKeyFor((listEmail ?? email) as Email) : null;
+    useSourceRequestStore.setState({ key: sourceKey, unread: sourceKey });
+
     // Expanding a conversation may have scheduled a delayed "mark read" for
     // it (markAsReadDelay). Moving on to a message outside that conversation
     // (j/k, a click) drops it, as the reading pane drops its own pending
@@ -1845,9 +1978,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const openRef = (listEmail ?? email) as Partial<Email>;
     if (openRef.threadId) {
       const openThreadKey = threadKeyFor(openRef as Email);
-      const emailStore = useEmailStore.getState();
-      for (const key of emailStore.expandedThreadIds) {
-        if (key !== openThreadKey) emailStore.cancelAutoMarkThreadAsRead(key);
+      const { expandedThreadIds, cancelAutoMarkThreadAsRead } = emailStore.getState();
+      for (const key of expandedThreadIds) {
+        if (key !== openThreadKey) cancelAutoMarkThreadAsRead(key);
       }
     }
 
@@ -1855,15 +1988,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // the user has already clicked away from must neither replace the one
     // they are looking at nor end its loading state.
     const openSeq = ++emailOpenSeqRef.current;
-    const previousEmail = useEmailStore.getState().selectedEmail;
+    const previousEmail = emailStore.getState().selectedEmail;
     // The logins of the message on screen and of the one opening. A login
     // signed out (or dropped) while this open is on its way takes its
     // messages with it: the reader neither goes back to its message nor
     // shows the one arriving, and the browsed folder has moved on anyway.
-    const previousLogin = readerLoginOf(previousEmail);
-    const openingLogin = readerLoginOf(listEmail);
-    const fallbackEmail = () => (previousEmail && stillLoginsMessage(previousEmail, previousLogin) ? previousEmail : null);
-    const openStillHolds = () => stillLoginsMessage(listEmail, openingLogin);
+    const previousLogin = readerLoginOf(emailStore.getState, previousEmail);
+    const openingLogin = readerLoginOf(emailStore.getState, listEmail);
+    const fallbackEmail = () => (previousEmail && stillLoginsMessage(emailStore.getState, previousEmail, previousLogin) ? previousEmail : null);
+    const openStillHolds = () => stillLoginsMessage(emailStore.getState, listEmail, openingLogin);
     // Paint the header from the row at once (subject, sender and date are in
     // hand) and let the body follow; the viewer shows a row without body
     // values as loading. Mountain View shows the message inside its
@@ -1871,11 +2004,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // list cursor shows no message, so it moves at once: otherwise a ticked
     // row showed the tick colour until the fetch came back (#1847).
     const rowEmail = (!readerConversationView || opts?.cursor) && listEmail && 'receivedAt' in listEmail ? listEmail as Email : null;
-    if (rowEmail) {
+    // The cursor's row was never opened: it must not show while this one is on its way.
+    const cursorOn = cursorOnly && !rowEmail ? emailStore.getState().selectedEmail : null;
+    if (cursorOn && emailKeyFor(cursorOn) !== emailKeyFor(openRef as Email)) selectEmail(null);
+    // Over a message on screen nothing is painted ahead: that one stays, and is the one every
+    // action is on, until this one is in. The row is marked at once.
+    const readerOnScreen = !cursorOnly && !selectionTakesReader && (!isMobile || activeView === "viewer")
+      && !(showComposer && composerHost === "pane");
+    const held = readerOnScreen && !opts?.cursor && !!previousEmail?.bodyValues && !!listEmail && 'receivedAt' in listEmail;
+    if (held) {
+      holdForOpenEmail(listEmail as Email);
+    } else if (rowEmail) {
       beginOpenEmail(rowEmail);
     } else {
       setLoadingEmail(true);
     }
+
+    // The cursor shows no message, so nothing failed to show: the row stays picked.
+    const cursorStays = (): OpenEmailOutcome => {
+      setLoadingEmail(false);
+      return 'missing';
+    };
 
     // On mobile, switch to viewer
     if (isMobile) {
@@ -1884,7 +2033,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
     // Fetch the full content
     try {
-      const source = resolveEmailBlobContext(listEmail ?? null, client);
+      const source = resolveEmailBlobContext(emailStore.getState, listEmail ?? null, client);
       const { client: fetchClient, accountId } = source;
       if (!fetchClient) {
         console.warn('[mail-app] No connected client for email source');
@@ -1898,7 +2047,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       // (the counts come with the page, across folders, drafts included): the
       // open is one request instead of two.
       const conversationPrefetch = readerConversationView && listEmail?.id && listEmail.threadId
-        ? (useEmailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
+        ? (emailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
           ? Promise.resolve(null)
           : loadMvConversation(listEmail as Email, client))
         : null;
@@ -1910,13 +2059,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return new Error('the login of the message went away');
       }
       if (fullEmail) {
-        stampOpenedEmail(fullEmail, listEmail, useEmailStore.getState().scheduledSubmissionByEmailId);
+        stampOpenedEmail(emailStore.getState, fullEmail, listEmail, emailStore.getState().scheduledSubmissionByEmailId);
         if (conversationPrefetch) {
           // Wait a little for the conversation, never long: past that the
           // viewer shows a placeholder until it arrives.
           const conversation = await Promise.race([
             conversationPrefetch,
-            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
+            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), held ? HELD_CONVERSATION_WAIT_MS : MV_CONVERSATION_WAIT_MS)),
           ]);
           if (openSeq !== emailOpenSeqRef.current) return 'opened';
           if (!openStillHolds()) {
@@ -1937,12 +2086,23 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         // Mark-as-read logic is now handled by useEffect
         return 'opened';
       }
+      if (opts?.cursor && paneCursor) return cursorStays();
       return bodyDidNotCome(email, 'missing', fallbackEmail()) === 'offline' ? new Error('offline') : 'missing';
     } catch (error) {
       console.error('Failed to fetch email content:', error);
-      if (openSeq === emailOpenSeqRef.current) bodyDidNotCome(email, 'failed', fallbackEmail());
+      if (openSeq === emailOpenSeqRef.current) {
+        if (opts?.cursor && paneCursor) cursorStays();
+        else bodyDidNotCome(email, 'failed', fallbackEmail());
+      }
       return error instanceof Error ? error : new Error(String(error));
     }
+  };
+
+  // "View source" from the list or a key. The open message only turns to its source.
+  const showSource = (email: Email) => {
+    const open = emailStore.getState().selectedEmail;
+    if (open && !cursorOnly && emailKeyFor(open) === emailKeyFor(email)) useSourceRequestStore.setState({ key: emailKeyFor(email) });
+    else void handleEmailSelect(email, { source: true });
   };
 
   pluginOpenEmailRef.current = handleEmailSelect;
@@ -1967,20 +2127,41 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       },
       restore: () => {
         restoreConversationEmail(target);
-        if (isOpen && useEmailStore.getState().selectedEmail?.threadId === target.threadId) void handleEmailSelect(target);
+        if (isOpen && emailStore.getState().selectedEmail?.threadId === target.threadId) void handleEmailSelect(target);
       },
     });
   };
 
-  // Handle back navigation from viewer on mobile.
+  // The message goes, and no row is left marked: it was deleted, moved or filed away.
+  const closeMessage = () => {
+    if (conversationThread) closePhoneConversation();
+    setOpenFailure(null);
+    selectEmail(null);
+    setActiveView("list");
+  };
+
+  // Handle back navigation from the viewer to the list it covers.
   // Reset to list state directly. We can't just call window.history.back()
   // because the nav hook pushes a new entry for every email the user opens,
   // so history.back() would pop to the previous email rather than the list.
   // The OS / hardware back button is still wired through popstate → handleNavRestore.
+  // Where the list has a cursor it stays on the message's row.
   const handleMobileBack = () => {
-    if (conversationThread) closePhoneConversation();
-    selectEmail(null);
-    setActiveView("list");
+    if (paneCursor && emailStore.getState().selectedEmail) setCursorOnly(true);
+    else closeMessage();
+  };
+
+  // A double click opened the message elsewhere: the list its first click covered is back.
+  const uncoverList = (email: Email) => {
+    listHold.release();
+    if (!opensOverList) return;
+    const open = emailStore.getState().selectedEmail;
+    if (isMobile || !open || emailKeyFor(open) !== emailKeyFor(email)) {
+      // Still on its way: it must not arrive over the list.
+      emailOpenSeqRef.current += 1;
+      setLoadingEmail(false);
+    }
+    handleMobileBack();
   };
 
 
@@ -2005,8 +2186,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   // The composer, rendered in the reading pane - or, under Mountain View on
   // desktop, in a window docked over the list (see MvComposeWindow).
-  const composerNode = renderMailComposer({
-    activeAccountId, answeredEmailId, answeredEmailSource, clearComposer, client, closeOpenComposer,
+  const composerNode = renderMailComposer(emailStore.getState, {
+    activeAccountId, answeredEmailId, clearComposer, client, closeOpenComposer,
     composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
     composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
     composerSessionId, composerSessionRef, composerSourceEmail, fetchScheduledEmails, forgetDiscardingDraft,
@@ -2014,7 +2195,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
     refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
     setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId,
+    setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, openInTab,
   });
 
   if (!isAuthenticated) {
@@ -2029,13 +2210,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           href="#message-list"
           onClick={(e) => {
             e.preventDefault();
-            document.getElementById('message-list')?.focus();
+            appRootRef.current?.querySelector<HTMLElement>('[data-message-list]')?.focus();
           }}
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md focus:outline-hidden"
         >
           {t('email_list.skip_to_list')}
         </a>
-        <AppTopBannerSlot />
+        {!isFolderTab && <AppTopBannerSlot />}
         {refreshIndicator}
         {renderMailTopBars({
           allInboxesReachable, allInboxesSelected, appName, closeInlineApp, connectionLost, fullscreenReading,
@@ -2044,8 +2225,16 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery: handleSearchQueryChange,
           setShowShortcutsModal, spansAccounts: listSpansAccounts, browsedAccountLabel, tCommon, toggleAdvancedSearch,
         })}
-        <div className="flex flex-1 overflow-hidden">
-        {renderMailFolderColumn({
+        <div
+          // Wide: a grid with the folders and the list in the first row and the message in
+          // the last. What stands between them in the page gives way (`contents`), so
+          // changing the layout draws nothing anew.
+          className={cn("flex-1 overflow-hidden", isWideMailLayout ? "grid grid-cols-[auto_minmax(0,1fr)]" : "flex")}
+          data-mail-layout={isMobile ? undefined : mailLayout}
+          style={isWideMailLayout ? { gridTemplateRows: shouldHideHorizontalViewerPane || fullscreenReading ? "minmax(0,1fr)" : `${listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT)} auto minmax(0,1fr)` } : undefined}
+        >
+        <div className={isWideMailLayout ? cn("flex min-h-0", fullscreenReading && "hidden") : "contents"}>
+        {!isFolderTab && renderMailFolderColumn({
           accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
           crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading,
           handleCompose, handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps,
@@ -2055,6 +2244,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread, sidebarCollapsed,
           sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth, viewingAccountId,
         })}
+        </div>
 
         {/* Main Content Area. Under Mountain View it is the rounded card
             inset from the canvas. */}
@@ -2064,16 +2254,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           pane={false}
           heading={t('shell.heading', { place: currentMailboxName, app: t('sidebar.mail') })}
           data-mv-card={mvShell ? "" : undefined}
-          className={cn("flex flex-col flex-1 min-w-0", mvShell ? "mb-4 me-4" : "h-full", inlineApp && "hidden")}
+          className={cn("flex-col flex-1 min-w-0", mvShell ? "mb-4 me-4" : "h-full", inlineApp ? "hidden" : isWideMailLayout ? "contents" : "flex")}
         >
-          <div className={cn("relative flex flex-1 min-h-0", isHorizontalMailLayout && "desk:flex-col")}>
+          <div className={cn("relative flex-1 min-h-0", isWideMailLayout ? "contents" : "flex", isHorizontalMailLayout && "desk:flex-col")}>
           {/* Email List - full width on mobile, fixed width/height on tablet/desktop */}
           <section
             ref={listPaneRef}
             aria-labelledby={listHeadingId}
             // Invisible under the reading pane: Tab must not walk through its
             // toolbar and rows, which nobody can see.
-            inert={shouldCollapseListPane}
+            inert={shouldCollapseListPane && !listHeldOver}
+            onClickCapture={opensOverList && (isEmbedded || windowDoubleClick) ? listHold.onClickCapture : undefined}
             className={cn(
               "relative flex flex-col bg-background min-w-0",
               isHorizontalMailLayout
@@ -2081,29 +2272,31 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 : "h-full border-e border-border",
               // Mobile: full width, hidden when viewing email
               "max-desk:flex-1 max-desk:border-e-0 max-desk:border-b-0",
-              isMobile && mobileView !== "list" && "max-desk:hidden",
+              isMobile && mobileView !== "list" && !listHeldOver && "max-desk:hidden",
               // Pane-mobile (narrow Pro pane on a wide viewport): the
               // `max-desk:` viewport classes above never apply, so mirror
               // them with pane-scoped equivalents.
               paneMobile && "flex-1 border-e-0 border-b-0",
-              paneMobile && activeView !== "list" && "hidden",
+              paneMobile && activeView !== "list" && !listHeldOver && "hidden",
               // Tablet/Desktop: fixed width with collapse animation
               !isHorizontalMailLayout && (shouldHideViewerPane ? "desk:flex-1 desk:border-e-0" : "desk:flex-shrink-0"),
               isHorizontalMailLayout && (shouldHideHorizontalViewerPane ? "desk:flex-1" : "desk:flex-shrink-0"),
               isHorizontalMailLayout && !shouldHideHorizontalViewerPane && "desk:shadow-[0_8px_12px_-6px_rgba(0,0,0,0.18)] dark:desk:shadow-[0_8px_14px_-6px_rgba(0,0,0,0.55)]",
               !isHorizontalMailLayout && "desk:shadow-sm",
-              !isResizing && !isFocusedMailLayout && "transition-all duration-200 ease-out",
+              !isResizing && !isFocusedMailLayout && !listHeldOver && "transition-all duration-200 ease-out",
               // The focused layout shows the list or the message. Behind the
               // message the list keeps its size: squeezed to no width it lost
               // its scroll position and measured every row anew (#2259).
-              shouldCollapseListPane && "desk:absolute desk:inset-0 desk:invisible desk:border-e-0",
+              shouldCollapseListPane && "desk:absolute desk:inset-0 desk:border-e-0",
+              shouldCollapseListPane && !listHeldOver && "desk:invisible",
+              listHeldOver && "absolute inset-0 z-40 opacity-0",
               fullscreenReading && "hidden"
             )}
             style={
               isMobile
                 ? undefined
                 : isHorizontalMailLayout
-                  ? (!shouldHideHorizontalViewerPane ? { height: listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT) } : undefined)
+                  ? (isWideMailLayout ? undefined : !shouldHideHorizontalViewerPane ? { height: listPaneCssSize(emailListHeight, EMAIL_LIST_HEIGHT_MIN, showComposer ? COMPOSER_PANE_MIN_HEIGHT : READING_PANE_MIN_HEIGHT) } : undefined)
                   : (!shouldCollapseListPane && !shouldHideViewerPane ? { width: listPaneCssSize(clampEmailListWidth(emailListWidth), EMAIL_LIST_MIN, READING_PANE_MIN_WIDTH) } : undefined)
             }
           >
@@ -2112,6 +2305,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             <MobileHeader
               title={currentMailboxName}
               sidebarId={sidebarId}
+              noSidebar={isFolderTab}
               onOpenSearch={isMobile ? () => setMobileSearchOpen(true) : undefined}
               // No "(press /)" on a phone: there is no key to press (R8).
               searchPlaceholder={searchQuery || t('sidebar.search_placeholder')}
@@ -2148,7 +2342,28 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               )}
             />
 
-            {renderMailSearchBar({
+            {showListHeader && (
+              <ListHeader
+                name={currentMailboxName}
+                total={isUnifiedView || isScheduledView || selectedKeyword ? undefined : viewMailboxes.find((mb) => mb.id === selectedMailbox)?.totalEmails}
+                menu={(
+                  <MailFolderMenu
+                    viewItems
+                    icon={SlidersHorizontal}
+                    label={t('mail_list.display')}
+                    disabled={isScheduledView}
+                    folderRole={conversationRole}
+                    onRefresh={() => void handleManualRefresh()}
+                    refreshDisabled={!client || isManualRefreshing}
+                    onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}
+                    onMarkAllFoldersRead={folderMenuMarkAllRead}
+                    onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
+                  />
+                )}
+              />
+            )}
+            {/* With search in the bar above the tabs, the list has the quick filter instead. */}
+            {!(showListHeader && topBar && !isAdvancedSearchOpen) && renderMailSearchBar({
               activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
               client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
               folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
@@ -2162,8 +2377,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               toggleAdvancedSearch,
             })}
 
-            {/* No hits: the list's empty state already says so. */}
-            {(searchQuery || !isFilterEmpty(searchFilters)) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
+            {/* No hits: the list's empty state already says so. The quick filter counts in its own bar. */}
+            {(searchQuery || !isFilterEmpty({ ...searchFilters, quick: null })) && !activeIsLoading && !isScheduledView && activeEmails.length > 0 && (
               <div className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">
                 <SearchResultCount emails={activeEmails} hasMore={activeHasMore} />
               </div>
@@ -2179,13 +2394,25 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             {/* Plugin-registered category tabs (Gmail-style). Renders nothing
                 unless an enabled plugin registered tabs via api.tabs.set. */}
             {!isScheduledView && <MessageListTabs panelId={messageListPanelId} />}
-            {!emptyPaneBesideList && <WelcomeBanner />}
-            <FirstStartNoticeBar />
+            {!emptyPaneBesideList && !isFolderTab && <WelcomeBanner />}
+            {!isFolderTab && <FirstStartNoticeBar />}
 
             <div {...messageListPanelProps} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            {renderMailList({
+            {renderMailList(emailStore.getState, {
+              spaceMenu: isMobile || isScheduledView ? undefined : (close) => (
+                <MailListMenuEntries
+                  viewItems={!mvShell}
+                  folderRole={conversationRole}
+                  onRefresh={() => void handleManualRefresh()}
+                  refreshDisabled={!client || isManualRefreshing}
+                  onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}
+                  onMarkAllFoldersRead={folderMenuMarkAllRead}
+                  onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
+                  onPicked={close}
+                />
+              ),
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
-              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive: handleArchiveRow,
+              cancelScheduledForEdit, client, composeAgain, cursorOnly, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, handleArchive: handleArchiveRow,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
               handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
               handleForward, handleForwardAsAttachment, handleMarkAsSpam: handleSpamRow, handleMoveToMailbox: handleMoveRow,
@@ -2193,18 +2420,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               handleSelectContactSuggestion, handleSetTag: setTagRow, handleTogglePinned: handleTogglePinnedRow,
               handleUndoSpam: handleUndoSpamRow,
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
-              loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, paneConversationView,
-              proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,
-              searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
-              setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
+              loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, openInTabRef, paneConversationView,
+              proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, searchFilters,
+              searchMailboxId, searchQuery, selectEmail, selectedEmail: picked, selectedMailbox, selectionPaneHost,
+              setCursorOnly, setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
-              onRetry: () => reloadCurrentList(),
+              onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList, showSource,
             })}
             </div>
             </div>
 
             {/* Floating Compose Button (see floatingComposeShown). */}
-            {floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
+            {!folderHeader && floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
               <FloatingComposeButton
                 kind={isMobile && !isEmbedded ? 'phone' : 'pane'}
                 onCompose={() => {
@@ -2228,6 +2455,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             />
           )}
           {!isMobile && isHorizontalMailLayout && !shouldHideHorizontalViewerPane && !fullscreenReading && (
+            <div className={isWideMailLayout ? "col-span-full" : "contents"}>
             <StableResizeHandle
               orientation="horizontal"
               pane="messageList"
@@ -2239,6 +2467,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               onResizeEnd={() => { setIsResizing(false); persistColumnWidths(); }}
               onDoubleClick={resetEmailListHeight}
             />
+            </div>
           )}
 
           {/* Email Viewer / Composer - full screen on mobile, flex on tablet/desktop */}
@@ -2248,6 +2477,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             className={cn(
               "flex flex-col bg-background flex-1 min-w-0",
               isHorizontalMailLayout ? "min-h-0" : "h-full",
+              isWideMailLayout && "col-span-full",
               // Mobile: full screen overlay when active
               "max-desk:fixed max-desk:inset-0 max-desk:z-30",
               "max-desk:h-full max-desk:pt-[var(--app-top-inset)]",
@@ -2279,9 +2509,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 <MailConversationSkeleton />
               </div>
             ) : isMobile && conversationThread ? (
-              renderPhoneConversation({
+              renderPhoneConversation(emailStore.getState, {
                 activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource,
-                conversationEmails, conversationInJunk, conversationRole, conversationSpamApplicable,
+                conversationEmails, conversationInJunk, conversationOpenSeqRef, conversationRole, conversationSpamApplicable,
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
                 handleDeleteConversationMessage, handleMoveConversation,
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
@@ -2293,24 +2523,24 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               })
             ) : (
               <>
-                {renderMailReader({
+                {renderMailReader(emailStore.getState, {
                   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled,
-                  cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
-                  discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
+                  cancelScheduledForEdit, client, composeAgain, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
+                  discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, fullscreenReading, isFocusedMailLayout,
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,
-                  handleUndoSpam, isEmbedded, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
+                  handleUndoSpam, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
                   leaveIfOpen, listQueryTotal, mailboxes: viewMailboxes, markAsRead, moveUnavailableHint, mvConversation,
                   mvConversationLoading, mvInlineReply, mvShell, openEmailCanLeaveFolder, openEmailInWindow,
                   openFailure, paneConversationView, readerConversationView, readerMove, removeFromFolder,
                   reopenAfterUndo, replyDraft, reportDraftOpenFailure, reportEditAsNewFailure,
                   rescheduleScheduledEmail, returnsToList, selectedEmail, selectedEmailIndex,
-                  selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader, setComposerMode,
-                  setFullscreenReading, setSelectionPaneHost, setShowComposer, t, toastUpdateFailure, undo,
+                  selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader,
+                  setFullscreenReading, setSelectionPaneHost, t, toastUpdateFailure, undo,
                   unifiedRole,
                 })}
               </>
@@ -2342,12 +2572,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         {!mvShell && !isMobile && !isEmbedded && !inlineApp && !fullscreenReading && <PluginSidePanel />}
         </div>
 
-        {renderMailDialogs({
+        {renderMailDialogs(emailStore.getState, {
           activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
           getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
-          isProtocolAccountSwitching, moveDialogEmail, officeAttachment, openMailtoForAccount,
+          isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
           pendingMailtoAccountChoice, previewAttachment, promptDialogProps, rescheduleListEmail,
-          rescheduleTarget, selectedMailbox, setMoveDialogEmail, setOfficeAttachment,
+          rescheduleTarget, selectedMailbox, setMoveDialogEmail,
           setPendingMailtoAccountChoice, setPreviewAttachment, setRescheduleTarget, setSharingMailboxId,
           setShowShortcutsModal, sharingMailbox, showAppsModal, showShortcutsModal, t,
         })}

@@ -431,15 +431,17 @@ draw_progress_bar() {
 
     print_center "${label_row}"
     echo ""
-    echo -e "  ${DIM}[${RESET}${GREEN}${bar:0:$filled}${RESET}${DIM}${bar:$filled}${RESET}${DIM}]${RESET} ${BOLD}${pct}%%${RESET} ${DIM}(step ${current}/${total})${RESET}"
+    echo -e "  ${DIM}[${RESET}${GREEN}${bar:0:$filled}${RESET}${DIM}${bar:$filled}${RESET}${DIM}]${RESET} ${BOLD}${pct}%${RESET} ${DIM}(step ${current}/${total})${RESET}"
 }
 
-# Spinner for async operations (ASCII-safe)
+# Spinner for async operations (ASCII-safe). Returns the job's exit status.
 spinner() {
     local pid=$1
     local message="${2:-Working...}"
-    local frames=('|' '/' '-' '\')
+    # Two backslashes: echo -e would join one with the colour code after it.
+    local frames=('|' '/' '-' '\\')
     local i=0
+    local status=0
 
     hide_cursor
     while kill -0 "$pid" 2>/dev/null; do
@@ -447,8 +449,39 @@ spinner() {
         i=$(( (i + 1) % ${#frames[@]} ))
         sleep 0.1
     done
-    echo -ne "\r    ${OK} ${message}          \n"
+    wait "$pid" || status=$?
+    if [[ $status -eq 0 ]]; then
+        echo -ne "\r    ${OK} ${message}          \n"
+    else
+        echo -ne "\r    ${FAIL} ${message}          \n"
+    fi
     show_cursor
+    return "$status"
+}
+
+# Runs a command behind the spinner. When it fails, shows the end of its
+# output and stops the setup.
+run_step() {
+    local message="$1"
+    shift
+    local log
+    log="$(mktemp)"
+    ("$@") >"$log" 2>&1 &
+    if spinner $! "$message"; then
+        rm -f "$log"
+        return 0
+    fi
+    echo ""
+    tail -n 40 "$log"
+    rm -f "$log"
+    echo ""
+    echo -e "    ${FAIL} ${RED}${message} failed, see the output above.${RESET}"
+    echo -e "         ${DIM}Fix the cause and run bash setup.sh again.${RESET}"
+    exit 1
+}
+
+in_source_dir() {
+    cd "$SCRIPT_DIR" && "$@"
 }
 
 # -- Screen Rendering ---------------------------------------------------------
@@ -508,11 +541,25 @@ node_is_unsafe() {
     [[ ${BASH_REMATCH[1]} -lt 15 || ( ${BASH_REMATCH[1]} -eq 15 && ${BASH_REMATCH[2]} -eq 0 ) ]]
 }
 
+# Whether $1 (what `node --version` prints) is older than 20.9, which the
+# build needs.
+node_is_too_old() {
+    [[ "$1" =~ ^v?([0-9]+)\.([0-9]+) ]] || return 1
+    [[ ${BASH_REMATCH[1]} -lt 20 || ( ${BASH_REMATCH[1]} -eq 20 && ${BASH_REMATCH[2]} -lt 9 ) ]]
+}
+
 # Says why this machine's Node.js can't run the webmail and what to do.
 # Fails, saying nothing, when it can.
 refuse_unsafe_node() {
     local ver
     ver=$(node --version 2>/dev/null) || return 1
+    if node_is_too_old "$ver"; then
+        echo -e "    ${FAIL}  ${RED}Node.js ${ver} is too old to build the webmail.${RESET}"
+        echo -e "         It needs Node.js 20.9 or later. Install Node.js 24 and run setup.sh again,"
+        echo -e "         or choose Docker below. The image brings its own Node.js."
+        echo ""
+        return 0
+    fi
     node_is_unsafe "$ver" || return 1
     echo -e "    ${FAIL}  ${RED}Node.js ${ver} can't run the webmail safely.${RESET}"
     echo -e "         Versions 26.0.0 to 26.15.0 have a security hole (CVE-2026-143945) that lets"
@@ -560,15 +607,14 @@ screen_welcome() {
     if command -v node &>/dev/null; then
         local node_ver
         node_ver=$(node --version)
-        local node_major
-        node_major=$(echo "$node_ver" | grep -oP '(?<=v)\d+' || echo "0")
         if node_is_unsafe "$node_ver"; then
             echo -e "    ${FAIL}  Node.js ${node_ver} ${RED}(has a security hole: needs 26.15.1 or later, or 24)${RESET}"
             all_ok=false
-        elif [[ "$node_major" -ge 18 ]]; then
-            echo -e "    ${OK}  Node.js ${node_ver}"
+        elif node_is_too_old "$node_ver"; then
+            echo -e "    ${FAIL}  Node.js ${node_ver} ${RED}(too old: needs 20.9 or later)${RESET}"
+            all_ok=false
         else
-            echo -e "    ${WARN}  Node.js ${node_ver} ${YELLOW}(v18+ recommended)${RESET}"
+            echo -e "    ${OK}  Node.js ${node_ver}"
         fi
     else
         echo -e "    ${FAIL}  Node.js not found ${RED}(required for local builds)${RESET}"
@@ -613,8 +659,8 @@ screen_welcome() {
     echo ""
 
     if [[ "$all_ok" == false ]]; then
-        echo -e "  ${YELLOW}${BOLD}WARNING:${RESET} ${YELLOW}Some required tools are missing or not safe to use.${RESET}"
-        echo -e "  ${YELLOW}Install Node.js 18+ (not 26.0.0 to 26.15.0) and npm before deploying with Node.js.${RESET}"
+        echo -e "  ${YELLOW}${BOLD}WARNING:${RESET} ${YELLOW}Some required tools are missing, too old or not safe to use.${RESET}"
+        echo -e "  ${YELLOW}Install Node.js 20.9 or later (not 26.0.0 to 26.15.0) and npm before deploying with Node.js.${RESET}"
         echo -e "  ${YELLOW}You can still proceed if you plan to use Docker.${RESET}"
         echo ""
     fi
@@ -949,8 +995,9 @@ screen_login_customization() {
 
     echo -e "  ${BOLD}Extension Directory${RESET}"
     echo -e "    ${DIM}URL of the BulwarkMail extension directory for the admin marketplace.${RESET}"
-    echo -e "    ${DIM}Set this to enable browsing and installing plugins/themes.${RESET}"
-    echo -e "    ${DIM}Leave blank to disable the marketplace.${RESET}"
+    echo -e "    ${DIM}Leave blank to use the official one, https://extensions.bulwarkmail.org.${RESET}"
+    echo -e "    ${DIM}To turn the marketplace off, leave this blank and add NO_THIRD_PARTY_TRAFFIC=true${RESET}"
+    echo -e "    ${DIM}to .env.local after the setup. The server then contacts no outside services.${RESET}"
     prompt_value "Extension directory URL" "$CFG_EXTENSION_DIRECTORY_URL" "CFG_EXTENSION_DIRECTORY_URL"
 
     if [[ -z "$CFG_APP_SHORT_NAME" && -z "$CFG_APP_DESCRIPTION" && -z "$CFG_LOGIN_COMPANY_NAME" && -z "$CFG_LOGIN_LOGO_LIGHT_URL" && -z "$CFG_LOGIN_LOGO_DARK_URL" && -z "$CFG_FAVICON_URL" && -z "$CFG_PWA_ICON_URL" && -z "$CFG_PWA_THEME_COLOR" && -z "$CFG_PWA_BACKGROUND_COLOR" && -z "$CFG_APP_LOGO_LIGHT_URL" && -z "$CFG_APP_LOGO_DARK_URL" && -z "$CFG_LOGIN_WEBSITE_URL" && -z "$CFG_LOGIN_IMPRINT_URL" && -z "$CFG_LOGIN_PRIVACY_POLICY_URL" && -z "$CFG_EXTENSION_DIRECTORY_URL" ]]; then
@@ -995,7 +1042,7 @@ screen_deployment() {
     case "$CFG_DEPLOY_METHOD" in
         "node")
             note "Good for development or when you want full control over the build."
-            echo -e "    ${DIM}Requires: Node.js 18+ (not 26.0.0 to 26.15.0), npm${RESET}"
+            echo -e "    ${DIM}Requires: Node.js 20.9 or later (not 26.0.0 to 26.15.0), npm${RESET}"
             ;;
         "docker")
             note "Easiest option for production. No build tools needed on the host."
@@ -1163,12 +1210,14 @@ write_env_file() {
     # Backup existing if present
     if [[ -f "$ENV_FILE" ]]; then
         local backup="${ENV_FILE}.backup.$(date +%Y%m%d_%H%M%S)"
+        note_written "$backup (your previous .env.local)"
         cp "$ENV_FILE" "$backup"
         echo -e "    ${OK} Backed up existing .env.local --> $(basename "$backup")"
     fi
 
     # The file holds the session secret and the OAuth client secret: readable
     # by this user only, whatever the umask says.
+    note_written "$ENV_FILE"
     (umask 077; : > "$ENV_FILE")
     chmod 600 "$ENV_FILE"
     cat > "$ENV_FILE" << ENVEOF
@@ -1287,15 +1336,24 @@ ENVEOF
 }
 
 update_docker_compose_port() {
-    if [[ "$CFG_PORT" != "3000" && -f "${SCRIPT_DIR}/docker-compose.yml" ]]; then
-        if [[ "$DRY_RUN" == true ]]; then
-            echo -e "    ${DIM}[dry-run] Would update docker-compose.yml port --> 127.0.0.1:${CFG_PORT}:3000${RESET}"
-            return
-        fi
-        # -i.bak works with GNU and BSD sed alike; the copy goes right after.
-        sed -i.bak "s/\"127\.0\.0\.1:3000:3000\"/\"127.0.0.1:${CFG_PORT}:3000\"/" "${SCRIPT_DIR}/docker-compose.yml" 2>/dev/null || true
-        rm -f "${SCRIPT_DIR}/docker-compose.yml.bak"
-        echo -e "    ${OK} Updated docker-compose.yml port mapping"
+    local file="${SCRIPT_DIR}/docker-compose.yml"
+    [[ -f "$file" ]] || return 0
+    if [[ "$DRY_RUN" == true ]]; then
+        echo -e "    ${DIM}[dry-run] Would update docker-compose.yml port --> ${CFG_PORT}:3000${RESET}"
+        return
+    fi
+    # A port entry for the container's 3000, up to the host port; an address
+    # in front of it stays.
+    local entry="^([[:space:]]*-[[:space:]]*[\"']?([0-9.]+:|\[[^]]*\]:)?)"
+    note_written "$file"
+    # -i.bak works with GNU and BSD sed alike; the copy goes right after.
+    sed -E -i.bak "s/${entry}[0-9]+:3000([^0-9]|\$)/\1${CFG_PORT}:3000\3/" "$file" || true
+    rm -f "${file}.bak"
+    if grep -qE "${entry}${CFG_PORT}:3000([^0-9]|\$)" "$file"; then
+        echo -e "    ${OK} docker-compose.yml publishes port ${CFG_PORT}"
+    else
+        echo -e "    ${WARN} ${YELLOW}Could not set port ${CFG_PORT} in docker-compose.yml.${RESET}"
+        echo -e "         ${DIM}Set it under \"ports\" by hand, as \"127.0.0.1:${CFG_PORT}:3000\".${RESET}"
     fi
 }
 
@@ -1338,8 +1396,8 @@ ensure_repo() {
             exit 1
         fi
     else
-        (git clone --depth 1 "$REPO_URL" "$target" >/dev/null 2>&1) &
-        spinner $! "Cloning ${REPO_URL}"
+        note_written "$target"
+        run_step "Cloning ${REPO_URL}" git clone --depth 1 "$REPO_URL" "$target"
         if [[ ! -f "$target/package.json" ]]; then
             echo -e "    ${FAIL} ${RED}Clone failed -- ${target}/package.json not found.${RESET}"
             show_cursor
@@ -1401,11 +1459,8 @@ run_deployment() {
             echo ""
             # @sentry/cli (for source map uploads) has no binary for some
             # hosts (linux s390x, ppc64le, riscv64); its install script then fails.
-            (cd "$SCRIPT_DIR" && SENTRYCLI_SKIP_DOWNLOAD=1 npm install --loglevel=warn) &
-            spinner $! "Installing npm packages"
-
-            (cd "$SCRIPT_DIR" && npm run build 2>&1 | tail -5) &
-            spinner $! "Building Next.js application"
+            run_step "Installing npm packages" in_source_dir env SENTRYCLI_SKIP_DOWNLOAD=1 npm install --loglevel=warn
+            run_step "Building Next.js application" in_source_dir npm run build
 
             echo ""
             echo -e "    ${OK} Build complete!"
@@ -1419,8 +1474,7 @@ run_deployment() {
         "docker")
             echo -e "  ${BOLD}Pulling Docker image...${RESET}"
             echo ""
-            (docker pull ghcr.io/bulwarkmail/webmail:latest 2>&1) &
-            spinner $! "Pulling ghcr.io/bulwarkmail/webmail:latest"
+            run_step "Pulling ghcr.io/bulwarkmail/webmail:latest" docker pull ghcr.io/bulwarkmail/webmail:latest
 
             echo ""
             echo -e "    ${OK} Image pulled!"
@@ -1433,8 +1487,7 @@ run_deployment() {
 
             echo -e "  ${BOLD}Starting services...${RESET}"
             echo ""
-            (cd "$SCRIPT_DIR" && docker compose up -d 2>&1) &
-            spinner $! "Starting Docker Compose services"
+            run_step "Starting Docker Compose services" in_source_dir docker compose up -d
 
             echo ""
             echo -e "    ${OK} Services started!"
@@ -1499,11 +1552,25 @@ screen_complete() {
 
 # -- Signal Handling ----------------------------------------------------------
 
+# What the setup has written so far, one line each, for an interrupted run.
+WRITTEN=""
+note_written() {
+    WRITTEN+="    $1"$'\n'
+}
+
 cleanup() {
     show_cursor
     clear_screen
     echo ""
-    echo -e "  ${YELLOW}Setup interrupted. No changes were made.${RESET}"
+    if [[ -z "$WRITTEN" ]]; then
+        echo -e "  ${YELLOW}Setup interrupted. No changes were made.${RESET}"
+    else
+        echo -e "  ${YELLOW}Setup interrupted before it was finished. Already written:${RESET}"
+        echo ""
+        printf '%s' "$WRITTEN"
+        echo ""
+        echo -e "  Run ${CYAN}bash setup.sh${RESET} again to finish."
+    fi
     echo ""
     exit 1
 }

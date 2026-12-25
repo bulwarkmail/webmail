@@ -16,6 +16,8 @@ function loadNamedModule(): Promise<NamedModule> {
       for (const cb of waiters) cb();
       return mod;
     });
+    // A load that failed is not kept: the next icon tries again.
+    loadingPromise.catch(() => { loadingPromise = null; });
   }
   return loadingPromise;
 }

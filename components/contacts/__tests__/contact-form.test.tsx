@@ -662,6 +662,48 @@ describe('ContactForm keeps what was not edited', () => {
     expect(data.nicknames).toEqual({ nick: { name: 'Lissy', contexts: { private: true } } });
   });
 
+  it('keeps further job titles, departments and pronouns when the first is changed', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ContactForm contact={{
+      ...card,
+      titles: { a: { name: 'Nurse', kind: 'title', organizationId: 'o0' }, b: { name: 'Tutor' }, c: { name: 'Lead', kind: 'role' } },
+      organizations: { o0: { name: 'Acme Corp', units: [{ name: 'Sales' }, { name: 'North' }] } },
+      speakToAs: { pronouns: { x: { pronouns: 'she/her', pref: 1 }, y: { pronouns: 'they/them' } } },
+    }} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
+    fireEvent.change(screen.getByDisplayValue('Nurse'), { target: { value: 'Doctor' } });
+    fireEvent.change(screen.getByDisplayValue('Sales'), { target: { value: 'Support' } });
+    fireEvent.change(screen.getByDisplayValue('she/her'), { target: { value: 'she/they' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0]).toEqual({
+      titles: { a: { name: 'Doctor', kind: 'title', organizationId: 'o0' }, b: { name: 'Tutor' }, c: { name: 'Lead', kind: 'role' } },
+      organizations: { o0: { name: 'Acme Corp', units: [{ name: 'Support' }, { name: 'North' }] } },
+      speakToAs: { pronouns: { x: { pronouns: 'she/they', pref: 1 }, y: { pronouns: 'they/them' } } },
+    });
+  });
+
+  it('drops an organization without a department when its name is cleared', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const contact = { id: 'c1', addressBookIds: {}, name: { components: [{ kind: 'given', value: 'Nora' }], isOrdered: true }, organizations: { o0: { name: 'Acme', units: [] } } };
+    render(<ContactForm contact={contact as never} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue('Acme'), { target: { value: '' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(Object.keys(onSave.mock.calls[0][0].organizations ?? {})).toEqual([]);
+  });
+
+  it('saves a department without an organization', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<ContactForm onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('more_fields'));
+    fireEvent.change(screen.getByLabelText('given_name'), { target: { value: 'Nora' } });
+    fireEvent.change(screen.getByPlaceholderText('department_placeholder'), { target: { value: 'Sales' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].organizations).toEqual({ o0: { units: [{ name: 'Sales' }] } });
+  });
+
   it("shows street and number in the address's own order, German fields as Street, Postcode + City", () => {
     render(<ContactForm contact={card} onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByDisplayValue('Hauptstraße 1')).toBeInTheDocument();

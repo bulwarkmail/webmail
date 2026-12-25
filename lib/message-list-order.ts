@@ -1,5 +1,5 @@
 import type { Email } from './jmap/types';
-import { subjectPrefixStripper } from './subject-prefix';
+import { baseSubject } from './subject-prefix';
 
 /**
  * Configurable message-list ordering (#718).
@@ -219,15 +219,6 @@ function addressSortValue(email: Email): string {
   const first = email.from?.[0];
   if (!first) return '';
   return (first.name || first.email || '').toLowerCase();
-}
-
-const withoutPrefixes = subjectPrefixStripper('re|fwd?|aw|wg|sv|vs|tr');
-
-/** RFC 5256 §2.1 base subject, approximated: strip reply/forward prefixes. */
-function baseSubject(subject: string | undefined): string {
-  return withoutPrefixes(subject ?? '')
-    .trim()
-    .toLowerCase();
 }
 
 function time(value: string | undefined): number {

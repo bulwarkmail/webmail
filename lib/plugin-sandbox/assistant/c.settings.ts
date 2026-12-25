@@ -18,7 +18,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { settingsHooks } from '../../plugin-hooks';
 import { noThirdPartyTraffic } from '../../third-party-mode';
 import { toastDurationAtLeast } from '../../accessibility-settings';
-import { detectBrowserLocale } from '@/i18n/detect-locale';
+import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { settingForPlugins, settingFromPlugin } from '@/lib/hover-actions';
 import { getByPath, settingsTabLabelKey } from '../../settings-search';
 import {
@@ -122,7 +122,7 @@ function format(messages: Messages, key: string, params: Record<string, string> 
 }
 
 function userLocale(): string {
-  return useLocaleStore.getState().locale || detectBrowserLocale('en');
+  return getEffectiveLocale();
 }
 
 /** A value in the user's words: the page's own label, else a formatted value. */

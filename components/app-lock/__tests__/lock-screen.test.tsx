@@ -6,6 +6,11 @@ import { LockScreen } from '../lock-screen';
 import { createVault, deleteVault, FREE_FAILURES } from '@/lib/app-lock/vault';
 import { writeAppLockFile } from '@/lib/app-lock/state';
 
+// The wait's texts carry their number here, so the countdown shows.
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: { count?: number }) => (key.startsWith('blocked_') ? `${key} ${values?.count}` : key),
+  useLocale: () => 'en',
+}));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
 // The vault's real PBKDF2 at a test's cost: the screen doesn't care how many rounds a PIN takes.
 vi.mock('@/lib/app-lock/crypto', async (original) => ({
@@ -115,6 +120,28 @@ describe('the lock screen', () => {
     await waitFor(() => expect(screen.getByTestId('app-lock-pin')).toBeDisabled());
     expect(screen.getByTestId('app-lock-message').textContent).toMatch(/blocked_/);
     expect(screen.getByTestId('app-lock-unlock')).toBeDisabled();
+  });
+
+  it('counts the wait down on screen, and announces it only at the start and at fixed marks', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      unlockWithPin.mockRejectedValue(Object.assign(new Error('blocked'), { name: 'PinBlockedError', until: Date.now() + 40_000 }));
+      render(<LockScreen phase="locked" />);
+      typeAndSubmit('wrong-pin');
+      const shown = await screen.findByTestId('app-lock-wait');
+      // The countdown starts in an effect.
+      await act(async () => {});
+      const announced = screen.getByTestId('app-lock-message');
+      const first = announced.textContent;
+      expect(first).toBe(shown.textContent);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(shown.textContent).not.toBe(first);
+      expect(announced.textContent).toBe(first);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(announced.textContent).toBe(shown.textContent);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers no passkey or OS button when none is set up, and always the way out', async () => {

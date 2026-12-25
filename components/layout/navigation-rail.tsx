@@ -1,5 +1,6 @@
 "use client";
 
+import { useFolderHeaderShown } from "@/hooks/use-folder-header-shown";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Mail, Calendar, ListCheck, Users, Folder } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
@@ -21,7 +22,7 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { withBasePath } from "@/lib/browser-navigation";
 import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
-import { usePluginPages } from "@/hooks/use-plugin-pages";
+import { pluginPageHref, usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
@@ -36,6 +37,8 @@ import { renderRailFooter } from "@/components/layout/navigation-rail/rail-foote
 import { renderRailEntries } from "@/components/layout/navigation-rail/rail-entries";
 import { renderPhoneTabBar, tabBarFit } from "@/components/layout/navigation-rail/tab-bar";
 import { isPluginPageActive } from "@/hooks/use-plugin-pages";
+import { useRailMenu } from "@/components/layout/navigation-rail/rail-menu";
+import { useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { moreMenuEntries } from "@/components/layout/navigation-rail/more-entries";
 
 /** How long the rail keeps a place for an answer from the server that has not come. */
@@ -66,6 +69,9 @@ interface NavigationRailProps {
    * active app).
    */
   activeItemId?: RailItemId | null;
+  /** With `onNavigate`: opens a plugin's page, and the address of the one in front. */
+  onOpenPage?: (page: RegisteredPage) => void;
+  activePagePath?: string | null;
   /**
    * The admin panel's own rail: shows the Admin entry as the current one,
    * for password admins too, who are not Stalwart admins.
@@ -82,6 +88,8 @@ interface NavigationRailProps {
    * opens it there.
    */
   onCompose?: () => void;
+  /** Pro shell only: the rail can be folded away (setting `railFolded`). */
+  foldable?: boolean;
 }
 
 export function NavigationRail({
@@ -97,17 +105,22 @@ export function NavigationRail({
   activeAppId,
   onNavigate,
   activeItemId,
+  onOpenPage,
+  activePagePath,
   onOpenSearch,
   onCompose,
   adminActive = false,
+  foldable,
 }: NavigationRailProps) {
   const t = useTranslations("sidebar");
   const tGlobalSearch = useTranslations("global_search");
   // The phone tab bar: toasts sit above it.
   const tabBarRef = useBottomControls(orientation === "horizontal");
-  const pathname = usePathname();
+  const routePath = usePathname();
+  // In the Pro shell the route is always /pro: the tab in front says which page is shown.
+  const pathname = onNavigate ? activePagePath ?? "" : routePath;
   // Not while the page starts on "/" (see the hook).
-  const prefetchLinks = usePrefetchAfterStart(pathname) ? undefined : false;
+  const prefetchLinks = usePrefetchAfterStart(routePath) ? undefined : false;
   const tabBarScrollRef = useRef<HTMLDivElement>(null);
   const [tabBarWidth, setTabBarWidth] = useState(0);
   useEffect(() => {
@@ -128,13 +141,16 @@ export function NavigationRail({
   const showRailAccountList = useSettingsStore((s) => s.showRailAccountList);
   const showAccessibilityButton = useSettingsStore((s) => s.showAccessibilityButton);
   const simpleMode = useSettingsStore((s) => s.simpleMode);
+  const statusBar = useSettingsStore((s) => s.statusBar);
   const mountainView = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
   // Compose heads the desktop rail as the first action of every page. Not on
   // the phone's tab bar, which keeps its width for the apps (the mail page
   // floats Compose over the list), under Mountain View, whose folder column
   // has its own, on the Pro shell's rail, whose panes have their own button,
   // or on the admin panel's rail when no webmail account is signed in.
-  const composeOnRail = !mountainView && !onNavigate && (!adminActive || !!onLogout || !!onCompose);
+  // Nor beside the mail's folder pane while that has New message in its bar.
+  const folderHeaderShown = useFolderHeaderShown();
+  const composeOnRail = !mountainView && !onNavigate && (!adminActive || !!onLogout || !!onCompose) && !(folderHeaderShown && !!onCompose && !adminActive);
   const handleRailCompose = useCallback(() => {
     if (onCompose) {
       onCompose();
@@ -267,6 +283,7 @@ export function NavigationRail({
   }
   const onRail = (key: string) => railOn === null || railOn.has(key);
   const moreMenu = useContextMenu<null>();
+  const railMenu = useRailMenu(onManageApps);
   // The phone tab bar's More, for the plugin pages and apps that don't fit it.
   const tabMoreMenu = useContextMenu<null>();
   const moreMenuOpen = moreMenu.contextMenu.isOpen;
@@ -370,7 +387,7 @@ export function NavigationRail({
     const tabOn = tabBarFit(tabKeys, tabBarWidth, activeEntryKey, (key) => key.startsWith("page:") || key.startsWith("sidebar-app:"));
     const onBar = (key: string) => tabOn === null || tabOn.has(key);
     const tabMore = moreMenuEntries({
-      activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps: undefined, onNavigate,
+      activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps: undefined, onNavigate, onOpenPage,
       onRail: onBar, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
       visibleItems, visibleSidebarApps: mobileApps,
     });
@@ -383,13 +400,38 @@ export function NavigationRail({
     });
   }
 
+  // The Pro shell's status bar has the storage already.
+  const quotaInStatusBar = !!foldable && statusBar;
   const quotaUsagePercent = quota && quota.total > 0 ? Math.min((quota.used / quota.total) * 100, 100) : 0;
 
   const { openSidebarApp, moreEntries, moreMarked, moreCurrent } = moreMenuEntries({
-    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate,
+    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate, onOpenPage,
     onRail, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
     visibleItems, visibleSidebarApps,
   });
+
+  // What an entry's menu opens: the entry itself, by the way a click on it takes.
+  const everyEntry = moreMenuEntries({
+    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate, onOpenPage,
+    onRail: () => false, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
+    visibleItems, visibleSidebarApps,
+  }).moreEntries;
+  const entryMenu = (key: string) => {
+    const open = everyEntry.find((entry) => entry.key === key)?.open;
+    if (!open) return undefined;
+    const item = visibleItems.find(({ id }) => key === `app:${id}`);
+    const page = pluginPages.find((p) => key === `page:${p.pluginId}/${p.id}`);
+    const app = visibleSidebarApps.find(({ id }) => key === `sidebar-app:${id}`);
+    const tabs = useProTabStore.getState();
+    return railMenu.entry({
+      app: item?.id,
+      open,
+      href: item?.href ?? (page ? pluginPageHref(page) : app?.url),
+      openTab: item ? () => tabs.openTab(item.id as ProAppTabKind)
+        : page ? () => tabs.openPluginPageTab({ pluginId: page.pluginId, pageId: page.id }, page.title)
+          : app && app.openMode !== 'tab' ? () => tabs.openSidebarAppTab(app.id, app.name) : undefined,
+    });
+  };
 
   return (
     <div
@@ -416,6 +458,7 @@ export function NavigationRail({
 
       <nav
         ref={railNavRef}
+        data-rail-list="top"
         className={cn(
           "flex flex-col flex-1 min-h-0 overflow-y-auto scroll-hidden [@media(max-height:32rem)]:flex-none [@media(max-height:32rem)]:overflow-visible",
           collapsed ? "items-center gap-1 py-3 px-1" : "gap-0.5 py-2 px-2",
@@ -424,9 +467,9 @@ export function NavigationRail({
         aria-label={t("nav_label")}
       >
         {renderRailEntries({
-          activeAppId, appBadge, badgeShown, collapsed, composeOnRail, getIsActive, handleNavClick,
+          activeAppId, appBadge, badgeShown, collapsed, composeOnRail, entryMenu, getIsActive, handleNavClick,
           handleRailCompose, itemName, moreCurrent, moreEntries, moreMarked, moreMenu, moreMenuOpen,
-          onCloseInlineApp, onManageApps, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName,
+          onCloseInlineApp, onManageApps, onOpenPage, onOpenSearch, onRail, openSidebarApp, pageBadgeShown, pageName,
           pathname, pluginPages, prefetchLinks, sidebarAppsEnabled, t, tGlobalSearch, unreadCountStyle,
           visibleItems, visibleSidebarApps,
         })}
@@ -450,13 +493,15 @@ export function NavigationRail({
         ))}
       </ContextMenu>
 
+      {railMenu.menu}
+
       <PluginSlot name="navigation-rail-bottom" />
 
       {/* Footer: Admin + Settings + Help + Storage Quota + Sign Out + Push Status */}
       {renderRailFooter({
-        accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive,
-        isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld,
-        logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota,
+        accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive,
+        isStalwartAdmin: isStalwartAdmin || adminHeld, quotaHeld: quotaHeld && !quotaInStatusBar,
+        logout, logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota: quotaInStatusBar ? null : quota,
         quotaUsagePercent, router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList,
         showShortcutsModal, simpleMode, switchAccount, t, updateImportant, updateLabel,
       })}

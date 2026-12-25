@@ -173,6 +173,12 @@ describe('setupQuoteCollapse', () => {
     expect(document.querySelector<HTMLElement>('div[dir="ltr"]')!).toBeVisible();
   });
 
+  it('collapses an iPhone Mail reply with a hidden tracking image after the quotes', () => {
+    document.body.innerHTML = '<div>Works for me.</div><blockquote type="cite">On 30 Oct 2026, John wrote:</blockquote><blockquote type="cite">Shall we meet on Friday?</blockquote><img src="https://example.com/t.gif" style="display:none">';
+    expect(setupQuoteCollapse(document, labels)).toBe(true);
+    for (const quote of document.querySelectorAll('blockquote')) expect(display(quote)).toBe('none');
+  });
+
   it('collapses from the header block of an Outlook for Windows reply (#1476)', () => {
     document.body.innerHTML = `<div class="WordSection1"><p class="MsoNormal">Done, see attached.</p><div><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm"><p class="MsoNormal"><b>From:</b> John<br><b>Sent:</b> Friday</p></div></div><p class="MsoNormal">Can you send the file?</p></div>`;
     expect(setupQuoteCollapse(document, labels)).toBe(true);

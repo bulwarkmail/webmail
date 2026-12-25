@@ -41,7 +41,7 @@ const shown = () => Object.values(shownIn)[0] ?? null;
 beforeEach(() => {
   defaults = usePolicyStore.getState().policy.defaultSidebarApps;
   useSettingsStore.setState({ sidebarApps: [], keepAppsLoaded: false });
-  useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {}, hosts: [] });
+  useSidebarAppFramesStore.setState({ frames: [], shown: [], badges: {}, hosts: [] });
   shownIn = {};
   useUIStore.setState({ isMobile: false });
 });

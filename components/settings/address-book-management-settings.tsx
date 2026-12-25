@@ -10,6 +10,7 @@ import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { toast } from "@/stores/toast-store";
 import { SettingsSection } from "./settings-section";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from '@/lib/composing-key';
 import { collectionDisplayName } from "@/lib/default-collection-name";
 import { IconButton } from "@/components/ui/icon-button";
 import type { AddressBook, AddressBookRights } from "@/lib/jmap/types";
@@ -50,6 +51,7 @@ function AddressBookEditRow({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            if (isComposingKey(e)) return;
             if (e.key === "Enter" && isValid) onSave(name.trim());
             if (e.key === "Escape") onCancel();
           }}
@@ -275,13 +277,13 @@ export function AddressBookManagementSettings() {
         {actions.length > 0 && (
           <IconButton
             label={tContacts("row_actions", { name: bookName(book) })}
-            className="sm:hidden flex-shrink-0 text-muted-foreground"
+            className="@lg:hidden flex-shrink-0 text-muted-foreground"
             onClick={(e) => openContextMenuFrom(e.currentTarget, book, "end")}
           >
             <MoreVertical />
           </IconButton>
         )}
-        <div className="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
+        <div className="hidden @lg:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
           {actions.map((action) => (
             <IconButton
               key={action.id}

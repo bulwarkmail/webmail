@@ -133,6 +133,16 @@ describe('calendar-task-scope', () => {
       expect(created).not.toHaveProperty('uid');
     });
 
+    it('splits off a series without a due date when the due date was cleared', async () => {
+      const master = makeTask({ start: '2026-09-29T08:00:00', due: '2026-10-01T08:00:00' });
+      const occurrence: CalendarTask = { ...master, id: 'master-task-1:2026-10-06T08:00:00', seriesId: 'master-task-1', recurrenceId: '2026-10-06T08:00:00', due: '2026-10-08T08:00:00' };
+      const store = createMockStore([master]);
+
+      await executeTaskScopeAction(dummyClient, store, { type: 'edit_task', task: occurrence, updates: { title: 'Daily Jog 🏃', due: null } }, 'this_and_future');
+
+      expect(vi.mocked(store.createTask).mock.calls[0][1]).toMatchObject({ due: null, start: '2026-10-06T08:00:00', recurrenceRules: master.recurrenceRules });
+    });
+
     it('truncates master recurrence and creates new series when scope is "this_and_future"', async () => {
       const master = makeTask();
       const occurrence: CalendarTask = {

@@ -239,7 +239,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
             <span className="mt-1 block text-xs text-muted-foreground">{t('badge_forced')}</span>
           ) : null}
         </span>
-        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" aria-hidden="true" />
+        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
       </button>
       <ToggleSwitch
         checked={plugin.enabled}

@@ -293,7 +293,7 @@ export const QuotedHtml = TiptapNode.create({
           const pos = getPos();
           if (pos == null) return;
           const current = readBack();
-          if (current === node.attrs.html) return;
+          if (current === editor.state.doc.nodeAt(pos)?.attrs.html) return;
           renderedHtml = current;
           editor.view.dispatch(
             editor.view.state.tr

@@ -88,8 +88,8 @@ const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xml
 const book = (cells: string, { date1904 = false } = {}) => zip({
   'xl/workbook.xml': `<workbook ${S}>${date1904 ? '<workbookPr date1904="1"/>' : ''}<sheets><sheet name="Dates" sheetId="1" r:id="rId1"/></sheets></workbook>`,
   'xl/_rels/workbook.xml.rels': `<Relationships ${PKG}><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`,
-  'xl/styles.xml': `<styleSheet ${S}><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy\\ hh:mm"/><numFmt numFmtId="165" formatCode="0.00&quot; days&quot;"/></numFmts>
-    <cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="20"/></cellXfs></styleSheet>`,
+  'xl/styles.xml': `<styleSheet ${S}><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy\\ hh:mm"/><numFmt numFmtId="165" formatCode="0.00&quot; days&quot;"/><numFmt numFmtId="166" formatCode="[mm]:ss"/></numFmts>
+    <cellXfs count="7"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="20"/><xf numFmtId="46"/><xf numFmtId="166"/></cellXfs></styleSheet>`,
   'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData><row r="1">${cells}</row></sheetData></worksheet>`,
 });
 
@@ -97,6 +97,11 @@ describe('Excel dates', () => {
   it('writes date cells as ISO dates, by built-in and custom formats', async () => {
     const out = await extractText(book('<c r="A1" s="1"><v>46326</v></c><c r="B1" s="2"><v>46326.5</v></c><c r="C1" s="0"><v>46326</v></c><c r="D1" s="3"><v>46326</v></c><c r="E1" s="4"><v>0.75</v></c>'), { name: 'dates.xlsx' });
     expect(out.text).toBe('Sheet: Dates\n2026-10-31,2026-10-31 12:00,46326,46326,18:00');
+  });
+
+  it('writes elapsed time as hours, not as a date', async () => {
+    const out = await extractText(book('<c r="A1" s="5"><v>1.25</v></c><c r="B1" s="6"><v>0.0625</v></c>'), { name: 'hours.xlsx' });
+    expect(out.text).toBe('Sheet: Dates\n30:00:00,1:30:00');
   });
 
   it('counts from 1904 when the workbook says so', async () => {

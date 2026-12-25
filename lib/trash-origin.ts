@@ -1,14 +1,15 @@
 /**
  * Where a message was before it went to Trash, so "Restore" can put it back there.
  * JMAP doesn't keep that, so this device notes it when Bulwark moves mail to Trash.
- * A message deleted elsewhere, or one whose folder is gone, goes back to the Inbox
- * of its own account.
+ * A message deleted elsewhere, or one whose folder is gone, goes back by what it is:
+ * drafts to Drafts, sent messages to Sent, anything else to the Inbox of its own account.
  */
 
 import { useAuthStore } from "@/stores/auth-store";
-import { emailStoreIfCreated } from "@/stores/email/store-handle";
 import type { Email, Mailbox } from "./jmap/types";
 import { resolveMoveOwnerAccountId } from "./move-targets";
+import { trashRestoreTarget } from "./trash-restore-target";
+import type { StoreGet } from "@/stores/email/types";
 
 export const TRASH_ORIGINS_KEY = "bulwark.trashOrigin.v2";
 const KEY = TRASH_ORIGINS_KEY;
@@ -19,6 +20,8 @@ const KEPT = 2000;
 /** Message ids repeat between accounts and logins, so each entry names both. */
 type Entry = [login: string, account: string, emailId: string, mailboxId: string];
 type Source = Pick<Email, "sourceAccountId" | "sourceClientAccountId" | "mailboxIds">;
+/** What says whether a message is a draft or one the user sent. */
+type Nature = Partial<Pick<Email, "keywords" | "from" | "authenticationResults">>;
 
 function read(): Entry[] {
   try {
@@ -37,14 +40,14 @@ function write(entries: Entry[]): void {
     if (entries.length === 0) localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, JSON.stringify(entries.slice(-KEPT)));
   } catch {
-    // Storage full or off: Restore goes to the Inbox.
+    // Storage full or off: Restore goes by what the message is.
   }
 }
 
 /** The login a message is read through: its own stamp, else the login whose folders are on screen. */
-function loginOf(email: Source): string {
+function loginOf(get: StoreGet | null, email: Source): string {
   return email.sourceClientAccountId
-    ?? emailStoreIfCreated()?.getState().viewingAccountId
+    ?? get?.().viewingAccountId
     ?? useAuthStore.getState().activeAccountId
     ?? "";
 }
@@ -66,7 +69,7 @@ export function forgetTrashOrigins(login: string): void {
  * it is deleted through, for a view that isn't the message list.
  */
 export function rememberTrashOrigins(
-  emails: Array<Pick<Email, "id"> & Source>,
+  get: StoreGet | null, emails: Array<Pick<Email, "id"> & Source>,
   mailboxes: Mailbox[],
   login?: string | null,
 ): void {
@@ -77,7 +80,7 @@ export function rememberTrashOrigins(
       return !mailbox || (mailbox.role !== "trash" && mailbox.role !== "junk");
     });
     if (!from) continue;
-    const entry: Entry = [login ?? loginOf(email), accountOf(email, mailboxes), email.id, from];
+    const entry: Entry = [login ?? loginOf(get, email), accountOf(email, mailboxes), email.id, from];
     noted.set(messageKey(entry), entry);
   }
   if (noted.size === 0) return;
@@ -98,23 +101,25 @@ function inboxFor(email: Pick<Email, "sourceAccountId" | "mailboxIds">, mailboxe
 
 /**
  * Where Restore puts a message: the folder it was in, if that still exists and takes
- * mail, else its account's Inbox.
+ * mail, else its account's Drafts, Sent or Inbox by what it is.
  */
 export function restoreTarget(
-  email: Pick<Email, "id"> & Source,
+  get: StoreGet | null, email: Pick<Email, "id"> & Source & Nature,
   mailboxes: Mailbox[],
   selectedMailboxId?: string | null,
 ): string | undefined {
-  return rememberedTrashOrigin(email, mailboxes, selectedMailboxId)?.id ?? inboxFor(email, mailboxes, selectedMailboxId)?.id;
+  return (rememberedTrashOrigin(get, email, mailboxes, selectedMailboxId) ?? trashRestoreTarget(
+    { keywords: {}, ...email }, mailboxes, useAuthStore.getState().identities, resolveMoveOwnerAccountId(email, mailboxes, selectedMailboxId),
+  ))?.id;
 }
 
 /** The folder this device saw a message leave for Trash, if its account still has it and it takes mail. */
 export function rememberedTrashOrigin(
-  email: Pick<Email, "id"> & Source,
+  get: StoreGet | null, email: Pick<Email, "id"> & Source,
   mailboxes: Mailbox[],
   selectedMailboxId?: string | null,
 ): Mailbox | undefined {
-  const login = loginOf(email);
+  const login = loginOf(get, email);
   const account = accountOf(email, mailboxes, selectedMailboxId);
   const origin = read().find((entry) => entry[0] === login && entry[1] === account && entry[2] === email.id)?.[3];
   const mailbox = origin ? mailboxes.find((m) => m.id === origin && (!m.accountId || m.accountId === account)) : undefined;
@@ -123,12 +128,12 @@ export function rememberedTrashOrigin(
 
 /** One place for several messages: where they all came from, or the Inbox when they differ. */
 export function restoreTargetForAll(
-  emails: Array<Pick<Email, "id"> & Source>,
+  get: StoreGet | null, emails: Array<Pick<Email, "id"> & Source & Nature>,
   mailboxes: Mailbox[],
   selectedMailboxId?: string | null,
 ): string | undefined {
   if (emails.length === 0) return undefined;
-  const targets = new Set(emails.map((email) => restoreTarget(email, mailboxes, selectedMailboxId)));
+  const targets = new Set(emails.map((email) => restoreTarget(get, email, mailboxes, selectedMailboxId)));
   if (targets.size === 1) return [...targets][0];
   return inboxFor(emails[0], mailboxes, selectedMailboxId)?.id;
 }

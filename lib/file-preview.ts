@@ -6,8 +6,10 @@ const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'ogv', 'mov', 'm4v', 'avi', 'mk
 const TEXT_EXTENSIONS = new Set([
   'txt', 'text', 'log', 'csv', 'json', 'xml', 'css', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx',
   'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'env', 'sql', 'graphql', 'html', 'htm',
-  'md', 'markdown',
+  'md', 'markdown', 'py', 'rb', 'java', 'c', 'cpp', 'h', 'hpp', 'go', 'rs', 'sh', 'bash', 'zsh',
+  'vue', 'svelte', 'astro', 'php', 'pl', 'swift', 'kt', 'scala', 'r', 'lua', 'vim',
 ]);
+const TEXT_NAMES = new Set(['dockerfile', 'makefile', 'readme', 'license', 'changelog']);
 const TEXT_MIME_TYPES = new Set([
   'application/json',
   'application/ld+json',
@@ -24,6 +26,11 @@ function normalizeMimeType(type?: string): string {
 function getExtension(name?: string): string {
   const parts = name?.toLowerCase().split('.') || [];
   return parts.length > 1 ? parts.pop() || '' : '';
+}
+
+/** Whether a file is text (source code included) by its name alone. */
+export function isTextFileName(name?: string): boolean {
+  return TEXT_EXTENSIONS.has(getExtension(name)) || TEXT_NAMES.has(name?.toLowerCase() ?? '');
 }
 
 export function getFilePreviewKind(name?: string, type?: string): FilePreviewKind {
@@ -60,7 +67,7 @@ export function getFilePreviewKind(name?: string, type?: string): FilePreviewKin
     return 'markdown';
   }
 
-  if (mimeType.startsWith('text/') || TEXT_MIME_TYPES.has(mimeType) || TEXT_EXTENSIONS.has(ext)) {
+  if (mimeType.startsWith('text/') || TEXT_MIME_TYPES.has(mimeType) || isTextFileName(name)) {
     return 'text';
   }
 

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { serverKey, useOfflineStore } from "@/lib/offline/state";
-import { offlineAllowed } from "@/lib/offline/availability";
+import { keptCopyUsable } from "@/lib/offline/availability";
 import { useAuthStore } from "@/stores/auth-store";
 
 function subscribeOnline(callback: () => void): () => void {
@@ -37,5 +37,5 @@ export function useConnectionState(): ConnectionState {
   const storeOffline = useOfflineStore((s) => s.browserOffline || (!!server && s.downServers.includes(serverKey(server))));
   const keepsMail = useOfflineStore((s) => !!account && s.enabled.includes(account));
   const offline = navigatorOffline || storeOffline;
-  return { offline, canChangeMail: !offline || (keepsMail && offlineAllowed(account)) };
+  return { offline, canChangeMail: !offline || (keepsMail && keptCopyUsable(account)) };
 }

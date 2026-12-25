@@ -86,7 +86,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
   return {
     // Unified mailbox operations
     fetchUnifiedEmails: async (accounts, role) => {
-      const cancelledSearch = cancelEmailSearch(get());
+      const cancelledSearch = cancelEmailSearch(get, get());
       const token = get().viewToken + 1;
       set({
         ...cancelledSearch,
@@ -105,7 +105,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         listHold: null,
         viewToken: token,
       });
-      const isCurrentView = beginEmailListRequest();
+      const isCurrentView = beginEmailListRequest(get);
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const order = getMessageListOrderFor(role);
@@ -146,7 +146,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       const { isLoadingMore, hasMoreEmails, emails, unifiedRole } = get();
       if (isLoadingMore || !hasMoreEmails || !unifiedRole) return;
       // A page of a view the user has left belongs to no list (loadMoreEmails).
-      const isCurrentView = captureEmailListQuery();
+      const isCurrentView = captureEmailListQuery(get);
 
       set({ isLoadingMore: true, error: null });
       try {
@@ -247,7 +247,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     fetchCrossView: async (accounts, view) => {
-      const cancelledSearch = cancelEmailSearch(get());
+      const cancelledSearch = cancelEmailSearch(get, get());
       const token = get().viewToken + 1;
       set({
         ...cancelledSearch,
@@ -266,7 +266,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         listHold: null,
         viewToken: token,
       });
-      const isCurrentView = beginEmailListRequest();
+      const isCurrentView = beginEmailListRequest(get);
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const teamFilter = unifiedTeamFilterFor();

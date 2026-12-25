@@ -150,6 +150,8 @@ export function ContactImportDialog({
 
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Cleared, or picking the same file again after correcting it is no change.
+    e.target.value = "";
     if (file) await readFile(file);
   }, [readFile]);
 
@@ -405,7 +407,7 @@ export function ContactImportDialog({
                 >
                   <AccountGroupedOptions
                     items={addressBooks}
-                    label={(book) => (book.isShared && book.accountName ? `${shownName.addressBook(book)} (${book.accountName})` : shownName.addressBook(book))}
+                    label={(book) => (book.isShared && book.accountName && !shownName.addressBook(book).includes(book.accountName) ? `${shownName.addressBook(book)} (${book.accountName})` : shownName.addressBook(book))}
                   />
                 </select>
               </label>

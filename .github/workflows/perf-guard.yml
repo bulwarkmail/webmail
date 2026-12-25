@@ -11,9 +11,24 @@ name: "CI: Perf guard"
 
 on:
   # Branches get their run from the pull request, so they don't run twice.
+  # Everything but what is not in the build it measures: documentation, unit
+  # tests, the integration suite and the installer.
   push:
     branches: [main]
+    paths: &paths
+      - "**"
+      - "!**.md"
+      - "!**/__tests__/**"
+      - "!integration/**"
+      - "!deploy/**"
+      - "!screenshots/**"
+      - "!.github/**"
+      - "public/**"
+      # The post-quantum browser check reads the standards' vectors from here.
+      - "lib/pqc/__tests__/fixtures/**"
+      - ".github/workflows/perf-guard.yml"
   pull_request:
+    paths: *paths
 
 # The job builds and runs the checked-out code; a compromised step must not
 # hold a token that can write to the repository.
@@ -68,6 +83,14 @@ jobs:
         env:
           CI: "true"
         run: npm run test:a11y-guard
+
+      # Same build: what the mouse and the keys do in the mail list with tabs on
+      # and a theme that asks for a desktop program's behaviour (scripts/tabs-guard).
+      - name: Run tabs guard
+        if: success() || failure()
+        env:
+          CI: "true"
+        run: npm run test:tabs-guard
 
       # Same build: every route's server HTML shows its page skeleton with
       # scripts blocked, and the hand-off to the loaded page shifts nothing

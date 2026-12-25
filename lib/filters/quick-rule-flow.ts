@@ -49,6 +49,7 @@ import {
 } from './retroactive';
 import { knownSpamBypass, loadListIds, type QuickRuleTarget } from './quick-rule-target';
 import { applyRuleToScope, planRuleForScope, trashedBy, type ApplyScope } from './rule-scope';
+import { mainMailView } from '@/stores/email/store-handle';
 
 /** Translators for the namespaces the flow speaks in. */
 export interface QuickRuleText {
@@ -149,19 +150,22 @@ export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Pro
   const store = () => useEmailStore.getState();
   const viewClient = useAuthStore.getState().client ?? target.client;
   const batch = (ids: string[]): BatchActionTarget => ({ emailIds: ids, client: target.client, accountId: target.accountId });
-  // The batch actions report a failure in `error` rather than throwing.
-  const check = () => {
+  // The batch actions report a failure in `error` rather than throwing. One
+  // that a plugin stopped leaves it alone, so an older error (the list's, say)
+  // steps aside for the action and comes back.
+  const run = async (action: () => Promise<boolean>): Promise<boolean> => {
+    const older = store().error;
+    if (older) useEmailStore.setState({ error: null });
+    const done = await action();
     const error = store().error;
     if (error) throw new Error(error);
+    if (!done && older) useEmailStore.setState({ error: older });
+    return done;
   };
   for (const step of plan.steps) {
     switch (step.kind) {
       case 'mark_read':
-        if (!(await store().batchMarkAsRead(viewClient, true, batch(step.ids)))) {
-          check();
-          return false;
-        }
-        check();
+        if (!(await run(() => store().batchMarkAsRead(viewClient, true, batch(step.ids))))) return false;
         break;
       case 'keyword': {
         // A direct server write, so it asks plugins itself like the store's
@@ -178,7 +182,7 @@ export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Pro
         const ids = new Set(step.ids);
         for (const row of store().emails) {
           if (!ids.has(row.id)) continue;
-          const where = resolveEmailBlobContext(row, viewClient);
+          const where = resolveEmailBlobContext(mainMailView(), row, viewClient);
           if (where.client !== target.client || (where.accountId ?? target.client.getAccountId()) !== target.accountId) continue;
           store().setEmailKeywordsLocal(row.id, { ...row.keywords, [step.keyword]: true }, emailKeyFor(row));
         }
@@ -191,11 +195,7 @@ export async function executePlan(target: QuickRuleTarget, plan: RetroPlan): Pro
         );
         break;
       case 'move':
-        if (!(await store().batchMoveToMailbox(viewClient, step.mailboxId, batch(step.ids)))) {
-          check();
-          return false;
-        }
-        check();
+        if (!(await run(() => store().batchMoveToMailbox(viewClient, step.mailboxId, batch(step.ids))))) return false;
         break;
     }
   }

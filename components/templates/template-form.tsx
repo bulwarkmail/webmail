@@ -15,7 +15,7 @@ import { isValidEmail } from '@/lib/validation';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { plainTextToComposerBody } from '@/lib/email-composer-utils';
+import { plainTextToComposerBody, splitRecipients } from '@/lib/email-composer-utils';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import type { Editor } from '@tiptap/react';
 
@@ -117,12 +117,9 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
       return;
     }
 
-    const parseRecipients = (val: string) =>
-      val.split(',').map((s) => s.trim()).filter(Boolean);
-
-    const to = parseRecipients(toRecipients);
-    const cc = parseRecipients(ccRecipients);
-    const bcc = parseRecipients(bccRecipients);
+    const to = splitRecipients(toRecipients);
+    const cc = splitRecipients(ccRecipients);
+    const bcc = splitRecipients(bccRecipients);
 
     let sender: TemplateSender | undefined;
     if (shared && senderMode !== 'member') {

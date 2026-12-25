@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Email, ThreadGroup } from '@/lib/jmap/types';
-import { listDateGroup, listDateGroupLabel, sectionThreadsByDate, threadGroupDate } from '@/lib/list-date-groups';
+import { listDateGroup, listGroupLabel, sectionThreads, threadGroupDate } from '@/lib/list-date-groups';
+import type { SortLevel } from '@/lib/message-list-order';
 
 // Thursday, 12 November 2026, midday in Berlin.
 const NOW = new Date('2026-11-12T11:00:00Z');
@@ -50,18 +51,18 @@ describe('listDateGroup', () => {
   });
 });
 
-describe('listDateGroupLabel', () => {
+describe('listGroupLabel', () => {
   const t = (key: string) => `t:${key}`;
 
   it('names weekdays in the locale, capitalised', () => {
-    expect(listDateGroupLabel('weekday-1', t, 'en-US')).toBe('Monday');
-    expect(listDateGroupLabel('weekday-1', t, 'de')).toBe('Montag');
-    expect(listDateGroupLabel('weekday-0', t, 'fr')).toBe('Dimanche');
+    expect(listGroupLabel('weekday-1', t, 'en-US')).toBe('Monday');
+    expect(listGroupLabel('weekday-1', t, 'de')).toBe('Montag');
+    expect(listGroupLabel('weekday-0', t, 'fr')).toBe('Dimanche');
   });
 
   it('looks the other groups up', () => {
-    expect(listDateGroupLabel('last_week', t, 'en-US')).toBe('t:date_groups.last_week');
-    expect(listDateGroupLabel('pinned', t, 'en-US')).toBe('t:pinned');
+    expect(listGroupLabel('last_week', t, 'en-US')).toBe('t:date_groups.last_week');
+    expect(listGroupLabel('pinned', t, 'en-US')).toBe('t:pinned');
   });
 });
 
@@ -79,7 +80,7 @@ describe('threadGroupDate', () => {
   });
 });
 
-describe('sectionThreadsByDate', () => {
+describe('sectionThreads', () => {
   it('starts a section where the group changes, pinned threads first', () => {
     const threads = [
       thread('pin', ['2026-10-01T08:00:00Z'], true),
@@ -88,7 +89,7 @@ describe('sectionThreadsByDate', () => {
       thread('c', [daysAgo(1).toISOString()]),
       thread('d', [daysAgo(60).toISOString()]),
     ];
-    const sections = sectionThreadsByDate(threads, { now: NOW, timeZone: TZ, oldestFirst: false });
+    const sections = sectionThreads(threads, { now: NOW, timeZone: TZ, order: [] });
     expect(sections.map((s) => [s.key, s.threads.map((x) => x.threadKey)])).toEqual([
       ['pinned', ['pin']],
       ['today', ['a', 'b']],
@@ -102,7 +103,20 @@ describe('sectionThreadsByDate', () => {
       thread('a', [daysAgo(60).toISOString(), daysAgo(0).toISOString()]),
       thread('b', [daysAgo(1).toISOString()]),
     ];
-    const sections = sectionThreadsByDate(threads, { now: NOW, timeZone: TZ, oldestFirst: true });
+    const sections = sectionThreads(threads, { now: NOW, timeZone: TZ, order: [{ criterion: 'receivedAt', direction: 'asc' }] });
     expect(sections.map((s) => s.key)).toEqual(['older', 'yesterday']);
+  });
+
+  it('groups by whatever the list is sorted by', () => {
+    const from = (key: string, name: string, size = 1) => {
+      const t = thread(key, [daysAgo(0).toISOString()]);
+      const email = { ...t.latestEmail, from: [{ name, email: `${name}@example.org` }], size };
+      return { ...t, latestEmail: email, emails: [email] };
+    };
+    const at = (order: SortLevel) => ({ now: NOW, timeZone: TZ, order: [order] });
+    const bySender = sectionThreads([from('a', 'Ana'), from('b', 'Ana'), from('c', 'Ben')], at({ criterion: 'from', direction: 'asc' }));
+    expect(bySender.map((s) => [s.label, s.threads.length])).toEqual([['Ana', 2], ['Ben', 1]]);
+    const bySize = sectionThreads([from('a', 'Ana', 20 * 1024 * 1024), from('b', 'Ana', 2000)], at({ criterion: 'size', direction: 'desc' }));
+    expect(bySize.map((s) => s.key)).toEqual(['size_huge', 'size_small']);
   });
 });

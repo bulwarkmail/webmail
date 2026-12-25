@@ -129,10 +129,15 @@ interface CreatedParams {
   serverId: string;
   /** The new message as the server has it. Null when reading it back failed. */
   email: EmailObject | null;
-  /** What the server has of the versions this replaces, with null for one it no longer has. */
+  /** What the server has of the versions this replaces, by replacedKey, with null for one it no longer has. */
   server: Record<string, EmailObject | null>;
   /** Copies of earlier versions of this draft that still look untouched. */
   ghostCopies: Array<{ id: string; base: RecordState }>;
+}
+
+/** Two accounts may use the same message id. */
+export function replacedKey(jmap: string, id: string): string {
+  return JSON.stringify([jmap, id]);
 }
 
 function addConflict(ctx: StoreContext, jmap: string, recordId: string, summary: ConflictSummary): void {
@@ -171,7 +176,7 @@ function created(ctx: StoreContext, params: CreatedParams): { conflicts: string[
       savePatch(ctx.db, { jmap: row.jmap, record_id: copy.id, op: 'destroy', patch: '{}', base: state, server: state, subject: row.subject }, now);
     }
     for (const target of replacesOf(row)) {
-      const server = params.server[target.id];
+      const server = params.server[replacedKey(target.jmap, target.id)];
       // Not read on this run (added on the way). With what it looked like known,
       // the queue checks it again. Without that, it stays: a spare copy.
       if (server === undefined && !target.base) continue;

@@ -77,7 +77,8 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
     // A message on screen with a winmail.dat's or an attached message's body
     // in place of its own prints that body; the others print their own.
     // Either goes through the same sanitizer and remote-content rule.
-    const decoded = conversationPrintSource(member.id)?.decoded ?? null;
+    const shown = conversationPrintSource(member.id);
+    const decoded = shown?.decoded ?? null;
     const rawHtml = decoded ? decoded.html : getRenderableHtmlBody(email);
     const isHtml = !!rawHtml && !plainView;
     let html = isHtml
@@ -89,7 +90,7 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
     fields.push(buildMessagePrintFields({
       email, html, isHtml,
       attachments: decoded ? decoded.attachments : conversationVisibleAttachments(email, options.hideInlineImages, plainView),
-      timeFormat, remoteProxyBase, noSubject, unknownSender,
+      timeFormat, remoteProxyBase, noSubject, unknownSender, invitation: shown?.fields.invitation,
     }));
   }
   return fields;

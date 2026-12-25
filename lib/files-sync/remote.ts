@@ -299,12 +299,24 @@ export class FilesRemote {
     let trash = trashId;
     if (!trash) trash = (await this.createFolder(TRASH_FOLDER_NAME, null)).id;
     const batch = await this.createFolder(trashBatchName(fromParentId, now), trash);
-    const result = await this.set({ update: Object.fromEntries(ids.map((id) => [id, { parentId: batch.id }])) });
-    const refused = Object.entries((result.notUpdated as Record<string, { type?: string; description?: string }> | undefined) ?? {});
+    // Without its children: files that did arrive are never deleted with it.
+    const dropBatch = () => this.set({ destroy: [batch.id] }).catch(() => {});
+    const { maxObjectsInSet } = requestLimits(this.session());
+    const refused: { type?: string; description?: string }[] = [];
+    for (let at = 0; at < ids.length; at += maxObjectsInSet) {
+      let result: Record<string, unknown>;
+      try {
+        result = await this.set({ update: Object.fromEntries(ids.slice(at, at + maxObjectsInSet).map((id) => [id, { parentId: batch.id }])) });
+      } catch (error) {
+        if (refused.length === at) await dropBatch();
+        throw error;
+      }
+      refused.push(...Object.values((result.notUpdated as Record<string, { type?: string; description?: string }> | undefined) ?? {}));
+    }
     if (refused.length > 0) {
-      const gone = refused.every(([, error]) => error?.type === 'notFound');
-      if (refused.length === ids.length) await this.destroy([batch.id]).catch(() => {});
-      if (!gone) throw new RemoteSetError(refused[0][1]?.type ?? 'serverFail', refused[0][1]?.description);
+      if (refused.length === ids.length) await dropBatch();
+      const gone = refused.every((error) => error?.type === 'notFound');
+      if (!gone) throw new RemoteSetError(refused[0]?.type ?? 'serverFail', refused[0]?.description);
     }
     return { trashId: trash, batchId: batch.id };
   }

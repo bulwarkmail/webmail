@@ -289,7 +289,7 @@ function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
 async function endWebPushIfNobodyLeft(): Promise<void> {
   if (useAccountStore.getState().accounts.some(isSignedIn)) return;
   const registration = await pushRegistration();
-  const subscription = await registration?.pushManager?.getSubscription();
+  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
   await subscription?.unsubscribe();
   removeLocalKeys([], ['bulwark.push.']);
 }
@@ -838,8 +838,8 @@ export async function finishInterruptedWipes(): Promise<void> {
 // ---- A refused login ----
 
 function policyKnown(): boolean {
-  const { loaded, partial } = usePolicyStore.getState();
-  return loaded && !partial;
+  const { loaded, partial, missing } = usePolicyStore.getState();
+  return loaded && !partial && !missing;
 }
 
 /** A number, for the sign-in page. Unknown stays unknown, and is asked again at the next look. */

@@ -14,6 +14,7 @@ import { SettingsSection, SettingItem, ToggleSwitch, Select } from '@/components
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminLink } from '@/components/admin/admin-link';
+import { EmptyState } from '@/components/admin/empty-state';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
@@ -70,7 +71,7 @@ export interface ExtensionEntry {
   /** The plugin's own translations, for the labels of its settings. */
   locales?: Record<string, Record<string, string>>;
   /** Plugins: the accounts it lets users connect (manifest credentials). */
-  credentials?: Record<string, { scope?: string; label?: string; revoke?: unknown }>;
+  credentials?: Record<string, { scope?: string; label?: string; revoke?: unknown; originKey?: string; usernameKey?: string }>;
 }
 
 type Kind = 'plugin' | 'theme';
@@ -84,7 +85,7 @@ function PermissionText({ perm }: { perm: string }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="text-sm text-foreground">{tPermissions(`${permissionKey(perm)}.title`)}</span>{' '}
-      <code className="font-mono text-[0.6875rem] text-muted-foreground">{perm}</code>
+      <code className="font-mono text-2xs text-muted-foreground">{perm}</code>
     </span>
   );
 }
@@ -126,6 +127,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const t = useTranslations('admin.extension');
   const tAdminCommon = useTranslations('admin.common');
   const tOrg = useTranslations('admin.org');
+  const tMarketplace = useTranslations('admin.marketplace');
   const tCommon = useTranslations('common');
   const nav = useAdminNavText();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
@@ -133,6 +135,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const listHref = adminPath(kind === 'plugin' ? 'plugins' : 'themes');
   const [entry, setEntry] = useState<ExtensionEntry | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [config, setConfig] = useState<Record<string, unknown>>({});
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   // After a Save with a problem, every field shows its own.
@@ -151,17 +154,24 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     const current = beginLoad(`${kind}:${id}`);
     // Asked from a screen that is gone (an action's follow-up): nothing to show.
     if (!current()) return;
-    const [listRes, configRes] = await Promise.all([
-      apiFetch(listEndpoint),
-      kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),
-    ]);
-    if (listRes.ok) {
-      const entries: ExtensionEntry[] = await listRes.json();
-      if (current()) setEntry(entries.find((e) => e.id === id) ?? null);
-    }
-    if (configRes?.ok) {
-      const loaded = await configRes.json();
-      if (current()) setConfig(loaded);
+    try {
+      const [listRes, configRes] = await Promise.all([
+        apiFetch(listEndpoint),
+        kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),
+      ]);
+      if (!listRes.ok) throw new Error(`HTTP ${listRes.status}`);
+      const found = ((await listRes.json()) as ExtensionEntry[]).find((e) => e.id === id) ?? null;
+      // An entry that isn't installed has no settings to miss.
+      if (found && configRes && !configRes.ok) throw new Error(`HTTP ${configRes.status}`);
+      const loaded = found && configRes ? await configRes.json() : null;
+      if (!current()) return;
+      setEntry(found);
+      if (loaded) setConfig(loaded);
+      setLoadFailed(false);
+    } catch {
+      if (!current()) return;
+      setEntry(null);
+      setLoadFailed(true);
     }
   }, [id, kind, listEndpoint, beginLoad]);
 
@@ -259,10 +269,16 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         if (typeof data?.error === 'string') firstError = data.error;
       };
       const endpoint = `/api/admin/plugins/${encodeURIComponent(id)}/config`;
+      const credentialSettings = new Set(Object.values(entry?.credentials ?? {}).flatMap((c) => [c?.originKey, c?.usernameKey]));
       for (const [key, field] of Object.entries(schema)) {
-        const newVal = formValues[key] ?? '';
-        if (JSON.stringify(newVal) === JSON.stringify(config[key] ?? '')) continue;
-        if (field.type === 'secret' && !newVal && config[key]) continue;
+        const typed = formValues[key] ?? '';
+        // The server and user name a stored key goes with are read from the
+        // stored settings only, so their default is stored with the first save.
+        const bound = credentialSettings.has(key);
+        const newVal = bound && typed === '' && field.default !== undefined ? field.default : typed;
+        const unstored = bound && newVal !== '' && (config[key] === undefined || config[key] === null);
+        if (!unstored && JSON.stringify(newVal) === JSON.stringify(savedValues[key])) continue;
+        if (field.type === 'secret' && !newVal) continue;
 
         // Empty text or number: the setting goes back to unset (its default).
         if (newVal === '' && !field.required) {
@@ -285,6 +301,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         if (res.ok) setConfig((prev) => ({ ...prev, [key]: field.type === 'secret' ? SECRET_MASK : value }));
         else await noteError(res);
       }
+      // A cleared field shows its default again.
+      if (!failed) setConfig((prev) => ({ ...prev }));
       setMessage(failed
         ? { type: 'error', text: firstError ?? t('settings_partial') }
         : { type: 'success', text: t('settings_saved') });
@@ -308,6 +326,9 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       const data = await res.json().catch(() => ({}));
       setMessage({ type: 'error', text: data.error || t('change_failed', { kind }) });
       return false;
+    } catch {
+      setMessage({ type: 'error', text: t('change_failed', { kind }) });
+      return false;
     } finally {
       setBusy(null);
     }
@@ -320,9 +341,10 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (kind === 'plugin' && shownDefaultOff !== !!entry.defaultOff) body.defaultOff = shownDefaultOff;
     if (shownEnabled !== entry.enabled) body.enabled = shownEnabled;
     const ok = await patch(body, 'availability');
-    if (ok) setEntry((prev) => (prev ? { ...prev, enabled: shownEnabled, forceEnabled: shownForced, ...(kind === 'plugin' ? { defaultOff: shownDefaultOff } : {}) } : prev));
+    if (!ok) return false;
+    setEntry((prev) => (prev ? { ...prev, enabled: shownEnabled, forceEnabled: shownForced, ...(kind === 'plugin' ? { defaultOff: shownDefaultOff } : {}) } : prev));
     setAvailabilityDraft({});
-    return ok;
+    return true;
   }
 
   async function save() {
@@ -370,17 +392,21 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (!ok) return;
     setBusy('remove');
     setMessage(null);
-    const res = await apiFetch(listEndpoint, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    if (res.ok) {
-      navigateAdmin(listHref);
-      return;
+    try {
+      const res = await apiFetch(listEndpoint, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        navigateAdmin(listHref);
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      setMessage({ type: 'error', text: data.error || t('remove_failed') });
+    } catch {
+      setMessage({ type: 'error', text: t('remove_failed') });
     }
-    const data = await res.json().catch(() => ({}));
-    setMessage({ type: 'error', text: data.error || t('remove_failed') });
     setBusy(null);
   }
 
@@ -394,6 +420,22 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
           <Loader2 className="me-2 h-4 w-4 animate-spin" /> {tOrg('loading')}
         </div>
+      </div>
+    );
+  }
+
+  if (!entry && loadFailed) {
+    return (
+      <div>
+        <AdminPageHeader back={back} title={id} />
+        <EmptyState
+          title={tMarketplace('load_failed')}
+          action={(
+            <Button type="button" size="sm" onClick={() => { setLoading(true); void load().finally(() => setLoading(false)); }}>
+              {tAdminCommon('retry')}
+            </Button>
+          )}
+        />
       </div>
     );
   }

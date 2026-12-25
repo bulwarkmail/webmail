@@ -5,6 +5,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { LinkifiedText } from '@/components/ui/linkified-text';
 import { Lock, RotateCcw, Trash2 } from '@/components/icons';
 import { cn } from '@/lib/cn';
+import { getWallClock, resolveTimeZone } from '@/lib/timezone';
+import { useSettingsStore } from '@/stores/settings-store';
 import type { NoteEntry } from '@/lib/team-mailboxes/note-format';
 import type { PendingNote } from '@/stores/team-mailbox-store';
 
@@ -12,20 +14,27 @@ import { displayName } from './display-name';
 export { displayName };
 
 /** "14:02" today, else "20 Nov, 14:02" (with the year when it isn't this year). */
-export function noteTime(at: number, locale: string, now = Date.now()): string {
+function noteTime(at: number, locale: string, timeZone: string, hourCycle: 'h12' | 'h23'): string {
   const date = new Date(at);
-  const today = new Date(now);
-  const sameDay = date.toDateString() === today.toDateString();
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
-  if (sameDay) return time;
+  const then = getWallClock(date, timeZone);
+  const today = getWallClock(new Date(), timeZone);
+  const time = new Intl.DateTimeFormat(locale, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle }).format(date);
+  if (then.year === today.year && then.month === today.month && then.day === today.day) return time;
   const day = new Intl.DateTimeFormat(locale, {
-    day: 'numeric', month: 'short', ...(date.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}),
+    timeZone, day: 'numeric', month: 'short', ...(then.year !== today.year ? { year: 'numeric' } : {}),
   }).format(date);
   return `${day}, ${time}`;
 }
 
-function fullTime(at: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'short' }).format(new Date(at));
+/** The time of a note, short and in full, in the time format and time zone from Settings. */
+function useNoteTime(at: number): { time: string; fullTime: string } {
+  const locale = useLocale();
+  const hourCycle = useSettingsStore((s) => s.timeFormat) === '12h' ? 'h12' : 'h23';
+  const timeZone = resolveTimeZone(useSettingsStore((s) => s.timeZone));
+  return {
+    time: noteTime(at, locale, timeZone, hourCycle),
+    fullTime: new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'full', timeStyle: 'short', hourCycle }).format(new Date(at)),
+  };
 }
 
 interface NoteCardProps {
@@ -39,9 +48,8 @@ interface NoteCardProps {
 /** One note: avatar, name, time, text (links clickable, never HTML). */
 export function NoteCard({ note, onDelete, highlighted }: NoteCardProps) {
   const t = useTranslations('team_mailboxes');
-  const locale = useLocale();
   const name = displayName(note.author);
-  const time = noteTime(note.at, locale);
+  const { time, fullTime } = useNoteTime(note.at);
   return (
     <li
       className={cn(
@@ -56,7 +64,7 @@ export function NoteCard({ note, onDelete, highlighted }: NoteCardProps) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="truncate text-sm font-semibold">{name}</span>
-          <time className="shrink-0 text-xs opacity-75" dateTime={new Date(note.at).toISOString()} title={fullTime(note.at, locale)}>{time}</time>
+          <time className="shrink-0 text-xs opacity-75" dateTime={new Date(note.at).toISOString()} title={fullTime}>{time}</time>
         </div>
         <p dir="auto" className="mt-0.5 whitespace-pre-wrap break-words text-sm">
           {note.text === undefined
@@ -128,7 +136,7 @@ export function PendingNoteCard({ pending, author, onRetry, onEdit }: {
 /** A timeline entry: one grey line, "Linus assigned this to Josh". */
 export function TimelineLine({ note, nameOf }: { note: NoteEntry; nameOf: (principalId: string) => string | null }) {
   const t = useTranslations('team_mailboxes');
-  const locale = useLocale();
+  const { time, fullTime } = useNoteTime(note.at);
   const name = displayName(note.author);
   const assignee = note.mentions[0] ? nameOf(note.mentions[0]) : null;
   // The writer's own id: notes from before 1.22 carry none, then the name decides.
@@ -145,7 +153,7 @@ export function TimelineLine({ note, nameOf }: { note: NoteEntry; nameOf: (princ
   return (
     <li className="flex items-center justify-center gap-2 px-2 py-1 text-center text-xs text-muted-foreground" data-team-timeline={note.id}>
       <span>{text}</span>
-      <time className="opacity-75" dateTime={new Date(note.at).toISOString()} title={fullTime(note.at, locale)}>· {noteTime(note.at, locale)}</time>
+      <time className="opacity-75" dateTime={new Date(note.at).toISOString()} title={fullTime}>· {time}</time>
     </li>
   );
 }

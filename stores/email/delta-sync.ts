@@ -30,7 +30,7 @@ const EMAIL_DELTA_MAX_CANDIDATES = 50;
  * changed ids, and the unified / cross-account views fan out over several
  * accounts; a client without Email/changes can't send one.
  */
-function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<EmailStore['emailListSync']>; mailboxes: Mailbox[]; mailbox: Mailbox | undefined; effectiveClient: IJMAPClient } | null {
+function deltaTarget(get: StoreGet, s: EmailStore, client: IJMAPClient): { sync: NonNullable<EmailStore['emailListSync']>; mailboxes: Mailbox[]; mailbox: Mailbox | undefined; effectiveClient: IJMAPClient } | null {
   const sync = s.emailListSync;
   if (!sync) return null;
   if (
@@ -43,10 +43,10 @@ function deltaTarget(s: EmailStore, client: IJMAPClient): { sync: NonNullable<Em
   ) {
     return null;
   }
-  const mailboxes = resolveActionMailboxes();
+  const mailboxes = resolveActionMailboxes(get);
   const mailbox = mailboxes.find((mb) => mb.id === sync.mailboxId);
-  if (folderListFilter(mailbox, s)) return null;
-  const effectiveClient = resolveActionClient(client);
+  if (folderListFilter(get, mailbox, s)) return null;
+  const effectiveClient = resolveActionClient(get, client);
   if (!effectiveClient.hasClientFeature('emailChanges')) return null;
   // A baseline holds only for the account it was taken in. Folder ids repeat
   // across accounts (every Stalwart Inbox is "a"), so rows restored for the
@@ -94,9 +94,9 @@ function deltaListPatch(state: EmailStore, current: Email[], next: Email[], chan
 }
 
 export async function applyEmailDeltaNow(client: IJMAPClient, newState: string | null, get: StoreGet, set: StoreSet): Promise<boolean> {
-  const isCurrentView = captureEmailListQuery();
+  const isCurrentView = captureEmailListQuery(get);
   const s = get();
-  const target = deltaTarget(s, client);
+  const target = deltaTarget(get, s, client);
   if (!target) return false;
   const { sync, mailboxes, mailbox, effectiveClient } = target;
   // The push carries the state we already hold (our own Email/set raised it,
@@ -230,6 +230,8 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
       newMailBaselines.set(key, pushedState);
       return;
     }
+    // Also when it came from the list, whose own state moves on before the next check.
+    newMailBaselines.set(key, since);
     if (since === pushedState) return;
     const created: string[] = [];
     let state = since;
@@ -244,13 +246,14 @@ export function reportNewInboxMail(client: IJMAPClient, accountId: string, pushe
       state = delta.newState;
       if (!delta.hasMoreChanges) break;
     }
-    newMailBaselines.set(key, state);
     const fresh = created.filter(id => !reportedNewMail.includes(`${key} ${id}`));
-    if (fresh.length === 0) return;
     const inbox = get().mailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
+    // The baseline moves on only once the messages are read: when that fails,
+    // the next check asks for the same changes again.
+    const emails = inbox && fresh.length > 0 ? await client.getSomeEmails(fresh) : [];
+    newMailBaselines.set(key, state);
     if (!inbox) return;
     const inboxIds = [inbox.id, inbox.originalId].filter((id): id is string => !!id);
-    const emails = await client.getSomeEmails(fresh);
     for (const email of emails) {
       if (email.keywords?.[KEYWORD_DRAFT] || !inboxIds.some(id => email.mailboxIds?.[id])) continue;
       reportedNewMail.push(`${key} ${email.id}`);

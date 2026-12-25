@@ -464,6 +464,24 @@ describe('the buttons of a notification', () => {
   });
 });
 
+describe('the tab a mail link goes to', () => {
+  it.each(['/mail', '/de/mail', '/zh-TW/mail'])('is the one with the inbox, at %s', async (path) => {
+    const tab = (id: string) => ({ id, url: `https://mail.example.com/${id}`, focus: vi.fn(async () => {}), postMessage: vi.fn() });
+    const settings = tab('settings');
+    const inbox = tab('inbox');
+    const worker = loadWorker({ buildId: 'b', caches: new FakeCaches(), clients: [settings, inbox], openWindow: vi.fn(async () => null) });
+    const ready = (source: unknown, at: string) =>
+      worker.dispatch('message', { source, data: { type: 'mailto-client-ready', path: at, clientId: at } });
+    await ready(settings, '/settings');
+    await ready(inbox, path);
+
+    await worker.dispatch('message', { source: { id: 'link' }, data: { type: 'open-mailto-in-client', id: '1', value: 'mailto:a@example.com' } });
+
+    expect(inbox.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'mailto-request' }));
+    expect(settings.postMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe('the page a calendar reminder opens', () => {
   // A click on a calendar reminder's notification opens `data.url`, the page the
   // reminder was shown from (lib/calendar-reminders/system-notification.ts). The worker

@@ -84,6 +84,9 @@ describe('shared-account-avatar', () => {
       mediaType: 'image/png',
     });
 
+    const avifFile = new File(['x'], 'logo.avif', { type: 'image/avif' });
+    expect((await processAvatarImageFile(avifFile)).mediaType).toBe('image/png');
+
     const jpgFile = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
     expect(await processAvatarImageFile(jpgFile)).toEqual({
       uri: 'data:image/jpeg;base64,MOCK',

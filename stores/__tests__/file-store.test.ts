@@ -3,9 +3,10 @@ import { useFileStore, deletesToTrash, linkedPreviewResource, resourceServerRef,
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { jmapError } from '@/lib/jmap/core/errors';
-import { fileErrorKind } from '@/lib/file-errors';
+import { failedItem, fileErrorKind } from '@/lib/file-errors';
 import { TRASH_LOCATION, parseTrashBatchName, trashBatchName } from '@/lib/files-trash';
 import type { FolderHandle } from '@/lib/attachments/save-to-folder';
+import { MIGRATED_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
 import { setDownloadGuard } from '@/lib/download-guard';
 import { fileHooks, clearAllHooks } from '@/lib/plugin-hooks';
 import type { UploadConflict, UploadConflictChoice } from '@/lib/files-upload-conflicts';
@@ -130,6 +131,7 @@ describe('after a start from the local copy', () => {
 
 describe('file-store hierarchy (issue #379)', () => {
   beforeEach(() => {
+    localStorage.removeItem(MIGRATED_BY_LOGIN_KEY);
     useFileStore.setState({
       client: null,
       currentParentId: null,
@@ -395,6 +397,63 @@ describe('file-store hierarchy (issue #379)', () => {
     expect(byId.a).toMatchObject({ name: `Documents${SEP}readme.txt`, parentId: null });
   });
 
+  it('leaves a nested folder of the same name where it is and makes the top-level one', async () => {
+    const client = makeMockClient([
+      dir('archive', 'Archive', null),
+      dir('nested', 'Docs', 'archive'),
+      file('a', 'Docs/a.txt', null),
+    ]);
+    useFileStore.getState().initClient(client);
+    expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(true);
+
+    const nodes = client._nodes();
+    expect(nodes.find(n => n.id === 'nested')).toMatchObject({ name: 'Docs', parentId: 'archive' });
+    const docs = nodes.find(n => n.name === 'Docs' && n.parentId === null);
+    expect(docs?.blobId).toBeNull();
+    expect(nodes.find(n => n.id === 'a')).toMatchObject({ name: 'a.txt', parentId: docs!.id });
+  });
+
+  it('keeps the marker of a folder it could not create, and makes the folder on the next visit', async () => {
+    const client = makeMockClient([marker('photos', 'Photos 100%', null), marker('docs', 'Docs', null)]);
+    const { createFileDirectory, updateFileNode } = client;
+    client.createFileDirectory = async (name, parentId) => {
+      if (name !== 'Docs') throw new Error('over quota');
+      return createFileDirectory(name, parentId);
+    };
+    useFileStore.getState().initClient(client);
+    expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(true);
+    expect(client._nodes().find(n => n.id === 'photos')).toMatchObject({ name: 'Photos 100%' });
+    expect(client._nodes().find(n => n.id === 'docs')).toBeUndefined();
+
+    // Nor is the name lost when giving it back fails as well.
+    client.updateFileNode = async (id, updates) => {
+      if (updates.name === 'Photos 100%') throw new Error('offline');
+      return updateFileNode(id, updates);
+    };
+    await useFileStore.getState().migrateLegacyFlatNodes();
+    expect(client._nodes().find(n => n.id === 'photos')).toBeDefined();
+
+    Object.assign(client, { createFileDirectory, updateFileNode });
+    expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(true);
+    const nodes = client._nodes();
+    expect(nodes.find(n => n.id === 'photos')).toBeUndefined();
+    expect(nodes.find(n => n.name === 'Photos 100%')?.blobId).toBeNull();
+  });
+
+  it('leaves names with a slash of the user alone, and does not run again once it is done', async () => {
+    const client = makeMockClient([file('wide', 'AC／DC.mp3', null), file('fraction', '1⁄2.txt', null)]);
+    useFileStore.getState().initClient(client, 'migrated-login');
+    try {
+      expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(false);
+      await client.createFileNode('3∕4.txt', 'b', 'text/plain', 1, null);
+      expect(await useFileStore.getState().migrateLegacyFlatNodes()).toBe(false);
+      expect(client._nodes().map(n => [n.name, n.parentId])).toEqual([['AC／DC.mp3', null], ['1⁄2.txt', null], ['3∕4.txt', null]]);
+    } finally {
+      forgetFileLists('migrated-login');
+      useFileStore.setState({ currentAccountId: null });
+    }
+  });
+
   it('migration is a no-op when no legacy nodes exist', async () => {
     const client = makeMockClient([dir('a', 'A', null), file('f', 'f.txt', 'a')]);
     useFileStore.getState().initClient(client);
@@ -590,6 +649,17 @@ describe('file-store "Shared with me"', () => {
     expect(linkedPreviewResource([], { name: 'plan.pdf', sharedId: 'owner:p2' }, 'owner:*')).toBeUndefined();
   });
 
+  it('gives a file listed under a number its own name back when a rename is undone', async () => {
+    const client = withSharedDrive([shared('p1', 'plan.pdf', 'a', 'b1'), shared('p2', 'plan.pdf', 'b', 'b2')]);
+    const updateFileNode = vi.fn(async () => {});
+    Object.assign(client, { updateFileNode });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(sharedFilesLocation('owner'), 'Files from Owner');
+    await useFileStore.getState().renameResource('plan (1).pdf', 'budget.pdf');
+    await useFileStore.getState().undoLastAction();
+    expect(updateFileNode.mock.calls).toEqual([['owner:p2', { name: 'budget.pdf' }], ['owner:p2', { name: 'plan.pdf' }]]);
+  });
+
   it('moves files cut on their owner\'s page back to their own folders on undo, not to the page', async () => {
     const client = withSharedDrive(drive10());
     const moves: Array<[string, unknown]> = [];
@@ -629,6 +699,16 @@ describe('file-store "Shared with me"', () => {
     expect(client._nodes()).toEqual([]);
   });
 
+  it('asks about a name taken in a shared folder that files are dropped on', async () => {
+    const client = withSharedDrive([shared('x', 'Project X', null), shared('d', 'Docs', 'x'), shared('r', 'report.txt', 'd', 'b1')]);
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate('owner:x', 'Project X');
+    const resolveConflicts = vi.fn(async () => null);
+    const report = await useFileStore.getState().uploadFiles([new File(['x'], 'report.txt')], { resolveConflicts, into: { id: 'owner:d', name: 'Docs' } });
+    expect(resolveConflicts).toHaveBeenCalledWith([{ name: 'report.txt', kind: 'file' }]);
+    expect(report.canceled).toBe(true);
+  });
+
   it('opens a shared node where it is listed', async () => {
     useFileStore.getState().initClient(withSharedDrive(drive10()));
     const name = (owner: string) => `Files from ${owner}`;
@@ -657,6 +737,32 @@ describe('file-store "Shared with me"', () => {
     // A listing that leaves the unshared folder above the file out altogether.
     useFileStore.getState().initClient(withSharedDrive([shared('plan', 'plan.pdf', 'unlisted', 'b1')]));
     expect(await open('owner:plan')).toEqual({ opened: true, parent: 'owner:*', path: '/Files from Owner', listed: ['plan.pdf'] });
+  });
+
+  it('reads and downloads a file from its owner\'s account', async () => {
+    const client = withSharedDrive([shared('x', 'Project X', null), shared('r', 'report.txt', 'x', 'b1')]);
+    const fetchBlob = vi.fn(async (..._args: unknown[]) => new Blob(['x']));
+    const downloadBlob = vi.fn(async (..._args: unknown[]) => {});
+    Object.assign(client, { fetchBlob, downloadBlob });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate('owner:x', 'Project X');
+    await useFileStore.getState().getImageUrl('report.txt');
+    await useFileStore.getState().getFileContent('report.txt');
+    await useFileStore.getState().downloadResource('report.txt');
+    await useFileStore.getState().downloadNode('owner:r');
+    expect([...fetchBlob.mock.calls, ...downloadBlob.mock.calls].map((call) => call[3])).toEqual(['owner', 'owner', 'owner', 'owner']);
+  });
+
+  it('reveals a file shared on its own on its owner\'s page, under the name it is listed by', async () => {
+    const client = withSharedDrive([shared('p1', 'plan.pdf', 'a', 'b1'), shared('p2', 'plan.pdf', 'b', 'b2')]);
+    // One of the same name at the top of the own drive.
+    client.listAllFileNodes = async () => [file('own', 'plan.pdf', null)];
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    expect(await useFileStore.getState().revealNode('owner:p2', (owner) => `Files from ${owner}`)).toBe('plan (1).pdf');
+    const { currentParentId, currentPath, resources, selectedResources } = useFileStore.getState();
+    expect([currentParentId, currentPath, [...selectedResources]]).toEqual(['owner:*', '/Files from Owner', ['plan (1).pdf']]);
+    expect(resources.find((r) => r.name === 'plan (1).pdf')?.id).toBe('owner:p2');
   });
 });
 
@@ -961,6 +1067,34 @@ describe('file-store folder tree and moves', () => {
     expect(client._nodes().find(n => n.id === 'f')!.parentId).toBeNull();
   });
 
+  it.each([
+    ['moved', () => useFileStore.getState().moveToFolderId(['one.txt', 'two.txt'], 'x')],
+    ['pasted', async () => {
+      useFileStore.getState().cutResources(['one.txt', 'two.txt']);
+      await useFileStore.getState().navigate('x', 'X');
+      await useFileStore.getState().pasteResources();
+    }],
+  ])('names the item the server refused, and lets the ones %s before it be undone', async (_how, act) => {
+    const client = makeMockClient([dir('x', 'X', null), file('1', 'one.txt', null), file('2', 'two.txt', null)]);
+    const update = client.updateFileNode.bind(client);
+    client.updateFileNode = async (id, updates) => {
+      if (id === '2') throw jmapError('no', { type: 'forbidden' });
+      await update(id, updates);
+    };
+    useFileStore.setState({ clipboard: null, lastAction: null });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+
+    const error = await Promise.resolve(act()).then(() => null, (e: unknown) => e);
+    expect([failedItem(error), fileErrorKind(error)]).toEqual(['two.txt', 'forbidden']);
+    const { currentParentId, resources, clipboard } = useFileStore.getState();
+    expect(resources.map((r) => r.name)).toEqual(currentParentId === 'x' ? ['one.txt'] : ['X', 'two.txt']);
+    if (currentParentId === 'x') expect(clipboard?.names).toEqual(['two.txt']);
+
+    await useFileStore.getState().undoLastAction();
+    expect(client._nodes().find((n) => n.id === '1')!.parentId).toBeNull();
+  });
+
   it('refuses to move a folder into itself or a folder below it', async () => {
     const client = makeMockClient([
       dir('a', 'A', null),
@@ -983,7 +1117,7 @@ describe('file-store folder tree and moves', () => {
     useFileStore.getState().initClient(client);
     await useFileStore.getState().navigate(null);
 
-    expect(await useFileStore.getState().revealNode('f')).toBe('f.txt');
+    expect(await useFileStore.getState().revealNode('f', String)).toBe('f.txt');
     const state = useFileStore.getState();
     expect(state.currentPath).toBe('/A/B');
     expect(state.currentParentId).toBe('b');
@@ -994,7 +1128,7 @@ describe('file-store folder tree and moves', () => {
   it('returns null when the revealed node no longer exists', async () => {
     const client = makeMockClient([dir('a', 'A', null)]);
     useFileStore.getState().initClient(client);
-    expect(await useFileStore.getState().revealNode('gone')).toBeNull();
+    expect(await useFileStore.getState().revealNode('gone', String)).toBeNull();
   });
 });
 
@@ -1066,6 +1200,28 @@ describe('file-store actions by id', () => {
     await useFileStore.getState().renameNode('a', 'Alpha');
     expect(client._nodes().find(n => n.id === 'a')!.name).toBe('Alpha');
     expect(useFileStore.getState().favorites).toEqual(['/Alpha/B', '/Other']);
+  });
+
+  it.each([
+    ['renamed in the list', () => useFileStore.getState().renameResource('B', 'Beta'), '/A/Beta'],
+    ['moved by drop', () => useFileStore.getState().moveToFolderId(['B'], 'x'), '/X/B'],
+    ['moved in the tree', () => useFileStore.getState().moveNode('b', null), '/B'],
+    ['cut and pasted', async () => {
+      useFileStore.getState().cutResources(['B']);
+      await useFileStore.getState().navigate('x', 'X');
+      await useFileStore.getState().pasteResources();
+    }, '/X/B'],
+  ])('keeps the stars on a folder %s and below it, and on Undo', async (_how, act, path) => {
+    const client = makeMockClient([dir('a', 'A', null), dir('b', 'B', 'a'), dir('c', 'C', 'b'), dir('x', 'X', null)]);
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    await useFileStore.getState().navigate('a', 'A');
+    useFileStore.setState({ favorites: ['/A/B', '/A/B/C', '/A'] });
+
+    await act();
+    expect(useFileStore.getState().favorites).toEqual([path, `${path}/C`, '/A']);
+    await useFileStore.getState().undoLastAction();
+    expect(useFileStore.getState().favorites).toEqual(['/A/B', '/A/B/C', '/A']);
   });
 
   it('updates the path on screen when an open folder is renamed', async () => {
@@ -1448,6 +1604,13 @@ describe('downloading to a folder', () => {
       expect(photos.dirs.get('Empty')).toBeDefined();
       // One at a time, only what was asked for.
       expect(fetchBlob.mock.calls.map((call) => call[0]).sort()).toEqual(['blob-a', 'blob-b']);
+    });
+
+    it('stops the request of the file it is at when canceled', async () => {
+      const { fetchBlob } = useClient();
+      const { signal } = new AbortController();
+      await useFileStore.getState().downloadToFolder(['photos'], new Folder('Downloads'), { signal });
+      expect((fetchBlob.mock.calls as unknown[][])[0][4]).toEqual({ signal });
     });
 
     it('puts a file picked next to a folder at the top', async () => {

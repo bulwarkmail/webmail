@@ -5,10 +5,12 @@ import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Folder } from '@/components/icons';
 import { useSettingsStore } from '@/stores/settings-store';
-import { effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-state';
+import { effectiveMailLayout, type ToolbarPosition, type MailLayout } from '@/stores/settings-state';
 import { CheckboxRow, SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
 import { LayoutPreview, useOptionPreview } from './layout-preview';
+import { INTERFACE_LAYOUT_KEYS, useInterfaceLayoutChoice, type InterfaceChoice } from './use-interface-layout';
 import { cn } from '@/lib/cn';
+import { askForTabsIntro } from '@/lib/tabs-intro';
 import { buildMailboxTree } from '@/lib/mailbox-tree';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -16,11 +18,6 @@ import { useEmailStore } from '@/stores/email-store';
 import { hiddenSharedMailIds, setSharedMailAccountHidden } from '@/lib/shared-mail-visibility';
 import { sharedMailOrderIds, sortSharedMailAccounts } from '@/lib/shared-mail-order';
 import { localizeMailboxName } from '@/lib/mailbox-label';
-
-const INTERFACE_LAYOUT_KEYS: Record<InterfaceLayout, string> = {
-  default: 'default',
-  'mountain-view': 'mountain_view',
-};
 
 /**
  * The Appearance page's Layout section: where the interface, the reading
@@ -32,10 +29,16 @@ export function LayoutSection() {
   const tPreview = useTranslations('layout_preview');
   const { toolbarPosition, showToolbarLabels, mailLayout, interfaceLayout, updateSetting } = useSettingsStore();
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  const { choice, choices: interfaceChoices, narrow, locked: interfaceLocked, setLayout, setTabs } = useInterfaceLayoutChoice();
+  const choose = (value: InterfaceChoice) => {
+    if (value === 'tabs') askForTabsIntro();
+    setTabs(value === 'tabs');
+    if (value !== 'tabs') setLayout(value);
+  };
   const mountainView = interfaceLayout === 'mountain-view';
   // Each preview draws the option under the pointer or focus, so people can
   // compare before they choose, and the selected one otherwise.
-  const interfacePreview = useOptionPreview(interfaceLayout);
+  const interfacePreview = useOptionPreview(choice);
   const mailPreview = useOptionPreview(mailLayout);
   const interfaceKey = INTERFACE_LAYOUT_KEYS[interfacePreview.shown];
 
@@ -44,16 +47,17 @@ export function LayoutSection() {
       {/* The interface layout decides where search, navigation and toolbars
           go - a layout choice, so it leads the section. */}
       {!isSettingHidden('interfaceLayout') && (
-      <SettingItem label={t('interface_layout.label')} description={t('interface_layout.description')} locked={isSettingLocked('interfaceLayout')}>
+      <SettingItem label={t('interface_layout.label')} description={t('interface_layout.description')} locked={interfaceLocked}>
         <div className="w-[22rem] max-w-full">
           <div {...interfacePreview.handlers}>
             <RadioGroup
-              value={interfaceLayout}
-              onChange={(value) => updateSetting('interfaceLayout', value as InterfaceLayout)}
-              options={[
-                { value: 'default', label: t('interface_layout.default') },
-                { value: 'mountain-view', label: t('interface_layout.mountain_view') },
-              ]}
+              value={choice}
+              onChange={(value) => choose(value as InterfaceChoice)}
+              options={interfaceChoices.map((value) => ({
+                value,
+                label: t(`interface_layout.${INTERFACE_LAYOUT_KEYS[value]}`),
+                ...(value === 'tabs' && narrow ? { disabled: true, title: t('interface_layout.tabs_narrow') } : {}),
+              }))}
             />
           </div>
           {/* Drawn with the mail layout each option would use: the saved one
@@ -62,10 +66,10 @@ export function LayoutSection() {
             testId="interface-layout-preview"
             option={interfacePreview.shown}
             title={t(`interface_layout.${interfaceKey}`)}
-            description={tPreview(`${interfaceKey}_description`)}
-            selectedTitle={t(`interface_layout.${INTERFACE_LAYOUT_KEYS[interfaceLayout]}`)}
+            description={interfacePreview.shown === 'tabs' && narrow ? t('interface_layout.tabs_narrow') : tPreview(`${interfaceKey}_description`)}
+            selectedTitle={t(`interface_layout.${INTERFACE_LAYOUT_KEYS[choice]}`)}
             shell={interfacePreview.shown}
-            mail={effectiveMailLayout(mailLayout, interfacePreview.shown)}
+            mail={effectiveMailLayout(mailLayout, interfacePreview.shown === 'mountain-view' ? 'mountain-view' : 'default')}
           />
         </div>
       </SettingItem>
@@ -84,6 +88,7 @@ export function LayoutSection() {
                 { value: 'split', label: tEmail('mail_layout.split') },
                 { value: 'focus', label: tEmail('mail_layout.focus') },
                 { value: 'horizontal', label: tEmail('mail_layout.horizontal') },
+                { value: 'wide', label: tEmail('mail_layout.wide') },
               ]}
             />
           </div>
@@ -95,7 +100,7 @@ export function LayoutSection() {
             title={tEmail(`mail_layout.${mailPreview.shown}`)}
             description={tEmail(`mail_layout.${mailPreview.shown}_description`)}
             selectedTitle={tEmail(`mail_layout.${mailLayout}`)}
-            shell={interfaceLayout}
+            shell={choice}
             mail={mailPreview.shown}
           />
         </div>
@@ -451,26 +456,6 @@ export function MultipleAccountsSection() {
           />
         </SettingItem>
       )}
-    </SettingsSection>
-  );
-}
-
-/** Experimental: the Pro interface. Advanced, since it swaps the whole shell. */
-export function ExperimentalSection() {
-  const t = useTranslations('settings.appearance');
-  const { proInterface, updateSetting } = useSettingsStore();
-  const { isSettingLocked, isSettingHidden } = usePolicyStore();
-  // The section holds this one row.
-  if (isSettingHidden('proInterface')) return null;
-  return (
-    <SettingsSection id="experimental" title={t('sections.experimental')} advanced>
-      <SettingItem label={t('pro_interface.label')} description={t('pro_interface.description')} locked={isSettingLocked('proInterface')} advanced>
-        <ToggleSwitch
-          checked={proInterface}
-          onChange={(v) => updateSetting('proInterface', v)}
-          testId="setting-pro-interface"
-        />
-      </SettingItem>
     </SettingsSection>
   );
 }

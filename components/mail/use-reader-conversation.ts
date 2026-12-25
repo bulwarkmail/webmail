@@ -3,13 +3,13 @@
 import { Email } from "@/lib/jmap/types";
 import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
 import { type EmailBlobContext, type EmailActionSource } from "@/stores/email/types";
-import { useEmailStore } from "@/stores/email-store";
 import { annotateScheduledEmails } from "@/stores/email/scheduled";
 import { useEffect, useRef } from "react";
 import { settleSent, mergeEchoes, raiseThreadCount, sentEcho, addEcho } from "@/lib/held-send";
 import { threadKeyFor, emailKeyFor, withoutTrashed } from "@/lib/thread-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * How long opening a Mountain View message waits for its conversation once the
@@ -41,15 +41,16 @@ export function useReaderConversation({
   mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
   setMvConversationResult,
 }: ReaderConversationInput) {
+  const emailStore = useEmailStoreApi();
   // Mountain View reads a message inside its conversation, as Gmail does: load
   // the rest of the thread (list properties only) whenever another opens.
   const mvConversationThreadId = readerConversationView && !cursorOnly ? (selectedEmail?.threadId ?? null) : null;
   const mvConversationRef = readerConversationView && !cursorOnly ? selectedEmail : null;
   const mvConversationRoute = (ref: Email, fallback: NonNullable<typeof client>) => {
-    const source = resolveEmailBlobContext(ref, fallback);
+    const source = resolveEmailBlobContext(emailStore.getState, ref, fallback);
     return { threadClient: source.client, accountId: source.accountId };
   };
-  const mvBlobSource = resolveEmailBlobContext(mvConversationRef, client);
+  const mvBlobSource = resolveEmailBlobContext(emailStore.getState, mvConversationRef, client);
   // Messages just deleted on their own: a conversation fetched before the
   // server moved them leaves them out too (#2124). Once the move is done the
   // Trash filter does that, and a message restored from Trash later shows.
@@ -85,13 +86,13 @@ export function useReaderConversation({
         e.sourceClientAccountId = ref.sourceClientAccountId;
         e.sourceAccountId = ref.sourceAccountId;
       }
-      const scheduledSubmissionByEmailId = useEmailStore.getState().scheduledSubmissionByEmailId;
-      const annotated = annotateScheduledEmails(emails, scheduledSubmissionByEmailId);
+      const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
+      const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
       conversationDraftsRef.current = {
         threadId: ref.threadId, emailId: ref.id,
         drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
       };
-      return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(useEmailStore.getState()))
+      return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()))
         .filter((e) => e.id === ref.id || (!e.keywords?.$draft && !hiddenKeysRef.current.has(emailKeyFor(e))))
         .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
     })().catch(() => null);
@@ -137,10 +138,10 @@ export function useReaderConversation({
   // it (a moment later, and again after a few seconds for a server that
   // threads new mail late).
   const confirmConversation = async (ref: Email, sentEmailId?: string): Promise<boolean> => {
-    if (!client || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return true;
+    if (!client || emailStore.getState().selectedEmail?.threadId !== ref.threadId) return true;
     mvConversationLoadRef.current = null;
     const fresh = await loadMvConversation(ref, client);
-    if (!fresh || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return true;
+    if (!fresh || emailStore.getState().selectedEmail?.threadId !== ref.threadId) return true;
     // A reply read back in its Undo window carries its send time; once that
     // has passed it went out, whatever the scheduled list said then.
     const settled = settleSent(fresh);
@@ -152,7 +153,7 @@ export function useReaderConversation({
         : prev);
     }
     // The list row counts the reply too, once the server has it (mail-p3, p2-1).
-    useEmailStore.setState((state) => {
+    emailStore.setState((state) => {
       const counts = raiseThreadCount(state.threadEmailCounts, threadKeyFor(ref), fresh.length);
       return counts ? { threadEmailCounts: counts } : {};
     });
@@ -162,14 +163,14 @@ export function useReaderConversation({
     emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
   }) => {
     if (!replied || !client || !readerConversationView) return;
-    const open = useEmailStore.getState().selectedEmail;
+    const open = emailStore.getState().selectedEmail;
     if (!open || open.threadId !== replied.threadId) return;
     const echo = sentEcho({ ...sent, threadId: replied.threadId });
     setMvConversationResult((prev) => {
       if (prev && prev.threadId === replied.threadId) return { ...prev, emails: addEcho(prev.emails, echo) };
       if (prev) return prev;
       // A message alone so far: it becomes a conversation of two.
-      return { emails: [open, echo], source: resolveEmailBlobContext(open, client), threadId: replied.threadId };
+      return { emails: [open, echo], source: resolveEmailBlobContext(emailStore.getState, open, client), threadId: replied.threadId };
     });
     setTimeout(() => {
       void confirmConversation(open, sent.emailId).then((confirmed) => {
@@ -198,7 +199,7 @@ export function useReaderConversation({
   // message left it becomes a conversation of two again.
   const restoreConversationEmail = (email: Email) => {
     hiddenKeysRef.current.delete(emailKeyFor(email));
-    const open = useEmailStore.getState().selectedEmail;
+    const open = emailStore.getState().selectedEmail;
     if (!client || !open || open.threadId !== email.threadId) return;
     setMvConversationResult((prev) => {
       if (prev && prev.threadId !== email.threadId) return prev;
@@ -206,7 +207,7 @@ export function useReaderConversation({
       if (emails.some((e) => e.id === email.id)) return prev;
       return {
         emails: [...emails, email].sort((a, b) => a.receivedAt.localeCompare(b.receivedAt)),
-        source: prev?.source ?? resolveEmailBlobContext(open, client),
+        source: prev?.source ?? resolveEmailBlobContext(emailStore.getState, open, client),
         threadId: email.threadId,
       };
     });
@@ -251,10 +252,10 @@ export function useReaderConversation({
   const handleMarkConversationEmailRead = async (target: Email) => {
     if (!client || target.keywords?.$seen) return;
     try {
-      if (useEmailStore.getState().emails.some((e) => e.id === target.id)) {
+      if (emailStore.getState().emails.some((e) => e.id === target.id)) {
         await markAsRead(client, target.id, true, emailKeyFor(target));
         // Still unread: a plugin stopped it, so the copy here stays unread too.
-        if (!useEmailStore.getState().emails.find((e) => emailKeyFor(e) === emailKeyFor(target))?.keywords?.$seen) return;
+        if (!emailStore.getState().emails.find((e) => emailKeyFor(e) === emailKeyFor(target))?.keywords?.$seen) return;
       } else {
         // Not in the store's list, so the store action can't ask plugins.
         if (emailHooks.onBeforeEmailReadStateChange.size > 0

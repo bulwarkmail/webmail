@@ -515,6 +515,41 @@ describe('boot script: Pro interface', () => {
     expect(attr('pro')).toBe('on');
   });
 
+  it('says which bars and which list the window has, from the settings and the theme over them', () => {
+    settings({ proInterface: true, hideSingleTab: true, statusBar: false });
+    boot('/en/pro');
+    // Without a bar the strip holds its buttons, so it stays.
+    expect(attr('parts')).toBeNull();
+    localStorage.setItem('bulwark-layout-cache', JSON.stringify({ topBar: true, statusBar: true, folderHeader: true, listHeader: true, cardLines: 3 }));
+    boot('/en/pro');
+    expect(attr('parts')).toBe('top-bar status-bar no-strip folder-header list-header cards');
+    // The page opens a second tab, so the strip is there.
+    boot('/en/calendar');
+    expect(attr('parts')).not.toContain('no-strip');
+    localStorage.removeItem('bulwark-layout-cache');
+  });
+
+  it('has the strip at the end and its panel as the last session left them, in Pro only', () => {
+    settings({ proInterface: true });
+    const hint = (side: unknown) => localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, side }));
+    const drawn = () => [attr('side-strip'), attr('side-panel')];
+    boot('/en/pro');
+    expect(drawn()).toEqual([null, null]);
+    hint({ buttons: 4, panel: true });
+    boot('/en/pro');
+    expect(drawn()).toEqual(['4', 'on']);
+    hint({ buttons: 12, panel: false });
+    boot('/en/pro');
+    expect(drawn()).toEqual(['8', null]);
+    hint({ buttons: 0, panel: false });
+    boot('/en/pro');
+    expect(drawn()).toEqual([null, null]);
+    hint({ buttons: 4, panel: true });
+    settings({ proInterface: false });
+    boot('/en/mail/folder/inbox');
+    expect(drawn()).toEqual([null, null]);
+  });
+
   it('not on a narrow screen, not without the setting, not for other pages', () => {
     settings({ proInterface: true });
     desktop(false);
@@ -558,6 +593,18 @@ describe('boot script: Pro tabs', () => {
     proTabs({ tabs: [null, { id: 'x' }, 7], activeTabId: 'x' });
     boot('/en/pro');
     expect(pro().main).toEqual(['1', '0', 'mail']);
+  });
+
+  it('draws Mail first, as its icon beside other tabs, and with a close button alone on its side', () => {
+    const mail = () => [attr('pro-mail'), attr('pro-mail-icon'), attr('pro-main-active')];
+    boot('/en/pro');
+    expect(mail()).toEqual(['main', null, '0']);
+    proTabs({ tabs: [tab('c', 'calendar'), tab('home-mail', 'mail')], activeTabId: 'c' });
+    boot('/en/pro');
+    expect(mail()).toEqual(['main', 'only', '1']);
+    proTabs({ tabs: [tab('c', 'calendar'), tab('home-mail', 'mail', 'split')], activeTabId: 'c', activeSplitTabId: 'home-mail' });
+    boot('/en/pro');
+    expect(mail()).toEqual(['split', 'close', '0']);
   });
 
   it('reads the tab count, the active tab and the split', () => {

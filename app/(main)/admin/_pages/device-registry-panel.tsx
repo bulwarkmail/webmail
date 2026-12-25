@@ -65,6 +65,11 @@ export function DeviceRegistryPanel() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { devices: DeviceView[]; total: number };
       if (!current()) return;
+      // The last device of a later page is gone: go back to the last page there is.
+      if (offset > 0 && offset >= data.total) {
+        setOffset(Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1) * PAGE_SIZE);
+        return;
+      }
       setDevices(data.devices);
       setTotal(data.total);
       setError(null);

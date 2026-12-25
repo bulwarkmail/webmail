@@ -3,7 +3,6 @@
 import { MV_CONVERSATION_WAIT_MS } from "@/components/mail/use-reader-conversation";
 import { useRef, useEffect } from "react";
 import { Email, Mailbox, type ThreadGroup } from "@/lib/jmap/types";
-import { useEmailStore } from "@/stores/email-store";
 import { type MailDeepLink, messageLinkFolder, resolveFolderRef, isFolderLinkOpen, parseMailPath } from "@/lib/deep-links";
 import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
 import { severalLogins } from "@/lib/sole-login";
@@ -22,6 +21,7 @@ import { subscribePendingDeepLink } from "@/lib/deep-link-handoff";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type ActiveView } from "@/stores/ui-store";
 import { type useTranslations } from "next-intl";
+import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 export interface MailDeepLinksInput {
   conversationOpenSeqRef: React.RefObject<number>;
@@ -60,6 +60,8 @@ export function useMailDeepLinks({
   setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
   showPhoneConversation, switchAccount, t, later,
 }: MailDeepLinksInput) {
+  const emailStore = useEmailStoreApi();
+  const isFolderTab = useIsFolderTab();
   const { handleMailboxSelect, loadMvConversation, withLoadedBodies } = later;
   // The page's newest, for a link that switched logins on the way: the one of
   // the render it started in still reads through the login before.
@@ -82,7 +84,7 @@ export function useMailDeepLinks({
   // message. The message stays open throughout. A folder already on screen
   // is left as it is.
   const showInOwningFolder = (activeClient: Parameters<typeof fetchEmails>[0], email: Email, accountId: string) => {
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     const own = activeClient.getAccountId();
     const holds = (id: string) => (mb: Mailbox) =>
       (mb.accountId ? mb.accountId === accountId : !mb.isShared && accountId === own)
@@ -98,7 +100,7 @@ export function useMailDeepLinks({
   };
   /** Whether the list shows this plain folder already. */
   const isFolderShown = (mailboxId: string) => {
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     return isFolderLinkOpen(mailboxId, {
       selectedMailbox: state.selectedMailbox,
       isUnifiedView: state.isUnifiedView,
@@ -132,8 +134,8 @@ export function useMailDeepLinks({
     const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
     if (switchesAccount) {
       const startedOn = useAuthStore.getState().activeAccountId;
-      const startedIn = useEmailStore.getState().selectedMailbox;
-      const startedWith = useEmailStore.getState().selectedEmail?.id ?? null;
+      const startedIn = emailStore.getState().selectedMailbox;
+      const startedWith = emailStore.getState().selectedEmail?.id ?? null;
       // The login may still be reconnecting - a tapped notification reopens
       // the app and the logins come back one at a time - so wait for it
       // rather than calling a late mailbox unavailable.
@@ -144,9 +146,9 @@ export function useMailDeepLinks({
       // The user moved on while the login reconnected: don't pull them away.
       if (!mailAppMountedRef.current
         || useAuthStore.getState().activeAccountId !== startedOn
-        || useEmailStore.getState().selectedMailbox !== startedIn
-        || (useEmailStore.getState().selectedEmail?.id ?? null) !== startedWith) return;
-      switchedFrom = useEmailStore.getState().mailboxes;
+        || emailStore.getState().selectedMailbox !== startedIn
+        || (emailStore.getState().selectedEmail?.id ?? null) !== startedWith) return;
+      switchedFrom = emailStore.getState().mailboxes;
       await switchAccount(linkAccountId);
       // Overtaken or failed: the folders on screen are not the link's account's.
       if (useAuthStore.getState().activeAccountId !== linkAccountId) return;
@@ -158,7 +160,7 @@ export function useMailDeepLinks({
     if (link.kind === 'folder') {
       const mailboxes = switchedFrom
         ? await freshMailboxes(switchedFrom)
-        : useEmailStore.getState().mailboxes;
+        : emailStore.getState().mailboxes;
       const mailboxId = resolveFolderRef(
         link.ref,
         mailboxes,
@@ -206,7 +208,7 @@ export function useMailDeepLinks({
       const folder = link.folderRef
         ? messageLinkFolder(
           link,
-          switchedFrom ? await freshMailboxes(switchedFrom) : useEmailStore.getState().mailboxes,
+          switchedFrom ? await freshMailboxes(switchedFrom) : emailStore.getState().mailboxes,
           activeClient.getAccountId(),
         )
         : null;
@@ -243,7 +245,7 @@ export function useMailDeepLinks({
               emailId: email.id, threadId: email.threadId, client: source.client, accountId: source.accountId,
             };
           }
-          useEmailStore.setState({ selectedEmail: email });
+          emailStore.setState({ selectedEmail: email });
         }
         if (!folder) showInOwningFolder(activeClient, email, owner);
         // A mention's notification: the conversation shows that note.
@@ -294,6 +296,10 @@ export function useMailDeepLinks({
         // message is acted on in the account of the folder on screen.
         if (email) showInOwningFolder(activeClient, email, owner);
       }
+    } catch (error) {
+      if (openSeq !== conversationOpenSeqRef.current) return;
+      console.error('Failed to open the linked conversation:', error);
+      toast.error(t('mail_p2_desk.reader_failed'));
     } finally {
       setLoadingEmail(false);
     }
@@ -312,11 +318,11 @@ export function useMailDeepLinks({
   // Embedded-only: during a cold-load redirect the standard instance renders
   // briefly and must not steal the link parked for the Pro one.
   useEffect(() => {
-    if (!isEmbedded) return;
+    if (!isEmbedded || isFolderTab) return;
     return subscribePendingDeepLink('mail', (segments, search) => {
       const link = parseMailPath(segments, new URLSearchParams(search ?? window.location.search));
       if (link) void applyMailDeepLinkRef.current(link, { fromAddress: true });
     });
-  }, [isEmbedded]);
+  }, [isEmbedded, isFolderTab]);
   return { deepLinkHandledRef, applyMailDeepLinkRef };
 }

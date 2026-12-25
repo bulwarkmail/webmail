@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown } from "@/components/icons";
+import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,44 +10,23 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ToolbarButton, ToolbarSearch, ToolbarSearchAction } from "@/components/ui/toolbar";
 import { ContactListItem } from "./contact-list-item";
 import { ContactContextMenu } from "./contact-context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { ContactListPrint } from "./contact-print-views";
 import { SelectBox } from "@/components/ui/select-box";
 import { useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
 import { cn } from "@/lib/cn";
-import type { AnniversaryDate, ContactAddress, ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/stores/contact-store";
+import { EMPTY_FILTERS, filterContacts, groupContactsByLetter, sortContacts, type ListFilters, type TriState } from "@/lib/contacts/contact-list-order";
+import type { ContactCard } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { ContactRowsSkeleton } from "@/components/boot-skeleton/contacts-skeleton";
-
-type TriState = boolean | null;
-
-interface ListFilters {
-  organization: string;
-  jobTitle: string;
-  location: string;
-  emailDomain: string;
-  birthdayMonth: number | null;
-  hasEmail: TriState;
-  hasPhone: TriState;
-  hasPhoto: TriState;
-}
-
-const EMPTY_FILTERS: ListFilters = {
-  organization: "",
-  jobTitle: "",
-  location: "",
-  emailDomain: "",
-  birthdayMonth: null,
-  hasEmail: null,
-  hasPhone: null,
-  hasPhoto: null,
-};
 
 function cycleTri(v: TriState): TriState {
   return v === null ? true : v === true ? false : null;
@@ -64,32 +43,6 @@ function countActiveFilters(f: ListFilters): number {
   if (f.hasPhone !== null) n++;
   if (f.hasPhoto !== null) n++;
   return n;
-}
-
-function matchTri(actual: boolean, filter: TriState): boolean {
-  if (filter === null) return true;
-  return actual === filter;
-}
-
-function addressMatches(a: ContactAddress, lower: string): boolean {
-  const parts = [a.full, a.fullAddress, a.locality, a.region, a.country, a.postcode, a.street, ...(a.components ?? []).map((c) => c.value)];
-  return parts.some((p) => p?.toLowerCase().includes(lower));
-}
-
-function getAnniversaryMonth(date: AnniversaryDate): number | null {
-  if (typeof date === "string") {
-    const iso = date.match(/^(\d{4})-(\d{2})/);
-    if (iso) return parseInt(iso[2], 10);
-    const partial = date.match(/^--(\d{2})/);
-    if (partial) return parseInt(partial[1], 10);
-    return null;
-  }
-  if ("month" in date && date.month) return date.month;
-  if ("utc" in date && date.utc) {
-    const d = new Date(date.utc);
-    return isNaN(d.getTime()) ? null : d.getUTCMonth() + 1;
-  }
-  return null;
 }
 
 function ToggleChip({ icon, label, value, onClick, disabled }: { icon: React.ReactNode; label: string; value: TriState; onClick: () => void; disabled?: boolean }) {
@@ -152,6 +105,7 @@ interface ContactListProps {
   emptyView?: boolean;
   onImport?: () => void;
   /** Contacts' own entries in the phone header's ⋮. */
+  /** Also the menu of the empty space below the contacts, after New contact. */
   phoneMenuItems?: (close: () => void) => React.ReactNode;
   /** The first fetch is still running: show placeholders, not "No contacts yet". */
   isLoading?: boolean;
@@ -209,6 +163,8 @@ export function ContactList({
   const sortHidden = usePolicyStore((state) => state.isSettingHidden("sortContactsByLastName"));
   const updateSetting = useSettingsStore((state) => state.updateSetting);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<ContactCard>();
+  const spaceMenu = useContextMenu<null>();
+  const space = useMenuTarget(spaceMenu);
   // Opened by a long-press: the menu also offers Select, as touch has no Ctrl+click.
   const [menuByTouch, setMenuByTouch] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -222,103 +178,13 @@ export function ContactList({
     return Array.from({ length: 12 }, (_, i) => fmt.format(new Date(2000, i, 1)));
   }, [locale]);
 
-  const filtered = useMemo(() => {
-    const lower = searchQuery.trim().toLowerCase();
-    const orgLower = filters.organization.trim().toLowerCase();
-    const jobLower = filters.jobTitle.trim().toLowerCase();
-    const locLower = filters.location.trim().toLowerCase();
-    const domainLower = filters.emailDomain.trim().toLowerCase().replace(/^@/, "");
+  const filtered = useMemo(() => filterContacts(contacts, searchQuery, filters), [contacts, searchQuery, filters]);
 
-    return contacts.filter((c) => {
-      const emails = c.emails ? Object.values(c.emails) : [];
-      const phones = c.phones ? Object.values(c.phones) : [];
-      const orgs = c.organizations ? Object.values(c.organizations) : [];
-      const titles = c.titles ? Object.values(c.titles) : [];
-      const addresses = c.addresses ? Object.values(c.addresses) : [];
-      const anniversaries = c.anniversaries ? Object.values(c.anniversaries) : [];
-
-      if (!matchTri(emails.length > 0, filters.hasEmail)) return false;
-      if (!matchTri(phones.length > 0, filters.hasPhone)) return false;
-      if (!matchTri(hasContactPhoto(c), filters.hasPhoto)) return false;
-
-      if (orgLower) {
-        const match = orgs.some((o) => {
-          if (o.name?.toLowerCase().includes(orgLower)) return true;
-          if (o.units?.some((u) => u.name?.toLowerCase().includes(orgLower))) return true;
-          return false;
-        });
-        if (!match) return false;
-      }
-
-      if (jobLower) {
-        if (!titles.some((ti) => ti.name?.toLowerCase().includes(jobLower))) return false;
-      }
-
-      if (locLower) {
-        if (!addresses.some((a) => addressMatches(a, locLower))) return false;
-      }
-
-      if (domainLower) {
-        const match = emails.some((e) => {
-          const at = e.address?.toLowerCase().split("@");
-          return at && at.length > 1 && at[1].includes(domainLower);
-        });
-        if (!match) return false;
-      }
-
-      if (filters.birthdayMonth !== null) {
-        const target = filters.birthdayMonth;
-        const match = anniversaries.some((a) => a.kind === "birth" && getAnniversaryMonth(a.date) === target);
-        if (!match) return false;
-      }
-
-      if (!lower) return true;
-      const name = getContactDisplayName(c).toLowerCase();
-      if (name.includes(lower)) return true;
-      if (emails.some((e) => e.address?.toLowerCase().includes(lower))) return true;
-      if (phones.some((p) => p.number?.toLowerCase().includes(lower))) return true;
-      if (orgs.some((o) => o.name?.toLowerCase().includes(lower))) return true;
-      if (orgs.some((o) => o.units?.some((u) => u.name?.toLowerCase().includes(lower)))) return true;
-      if (titles.some((ti) => ti.name?.toLowerCase().includes(lower))) return true;
-      if (addresses.some((a) => addressMatches(a, lower))) return true;
-      return false;
-    });
-  }, [contacts, searchQuery, filters]);
-
-  const sorted = useMemo(() => {
-    return [...filtered].sort((a, b) => {
-      const nameA = getContactSortName(a, sortByLastName).toLowerCase();
-      const nameB = getContactSortName(b, sortByLastName).toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  }, [filtered, sortByLastName]);
+  const sorted = useMemo(() => sortContacts(filtered, sortByLastName), [filtered, sortByLastName]);
 
   const sortedIds = useMemo(() => sorted.map(c => c.id), [sorted]);
 
-  // Group sorted contacts by first letter of the sort name (display name, or
-  // surname when sorting by last name). Non-letter starters (digits, symbols,
-  // empty) collect under "#" which sorts last.
-  const groupedSections = useMemo(() => {
-    const collator = new Intl.Collator(locale, { sensitivity: "base" });
-    const groups = new Map<string, ContactCard[]>();
-    for (const contact of sorted) {
-      const name = getContactSortName(contact, sortByLastName).trim();
-      const first = name.charAt(0);
-      const letter = first && first.toLocaleUpperCase(locale).match(/\p{L}/u)
-        ? first.toLocaleUpperCase(locale)
-        : "#";
-      const bucket = groups.get(letter);
-      if (bucket) bucket.push(contact);
-      else groups.set(letter, [contact]);
-    }
-    return Array.from(groups.entries())
-      .sort(([a], [b]) => {
-        if (a === "#") return 1;
-        if (b === "#") return -1;
-        return collator.compare(a, b);
-      })
-      .map(([letter, items]) => ({ letter, items }));
-  }, [sorted, locale, sortByLastName]);
+  const groupedSections = useMemo(() => groupContactsByLetter(sorted, sortByLastName, locale), [sorted, locale, sortByLastName]);
 
   const hasSelection = selectedContactIds.size > 0;
   const allSelected = sorted.length > 0 && sorted.every(c => selectedContactIds.has(c.id));
@@ -372,6 +238,9 @@ export function ContactList({
       onSelectAll(sortedIds);
     } else if ((e.key === "Delete" || e.key === "Backspace") && !e.altKey) {
       // Backspace deletes too (⌘⌫ on a Mac), as in Mail and Files.
+      // Nothing to delete in a read-only address book: the menu has no Delete there either.
+      const chosen = hasSelection ? contacts.filter((c) => selectedContactIds.has(c.id)) : contact ? [contact] : [];
+      if (isContactReadOnly && chosen.length > 0 && chosen.every(isContactReadOnly)) return;
       if (hasSelection) {
         e.preventDefault();
         onBulkDelete();
@@ -391,7 +260,9 @@ export function ContactList({
   };
 
   // "/" goes to the search from anywhere in Contacts, as in Mail.
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isAppShortcutBlocked(e) || isSingleKeyShortcutOff(e)) return;
@@ -401,7 +272,7 @@ export function ContactList({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [ownsKeyboard]);
   // Edit > Search contacts in the desktop app's menus.
   useDesktopCommands({ "edit.search": () => searchRef.current?.focus() }, { "edit.search": true });
 
@@ -409,7 +280,7 @@ export function ContactList({
     <div className={cn("flex flex-col h-full", className)}>
       {/* Toolbar: select / search / filter */}
       <div className="border-b border-border bg-background">
-        <div className="px-3 h-14 flex items-center">
+        <div data-app-bar="" className="px-3 h-14 flex items-center">
           <div className="flex items-center gap-1 w-full">
             {onMenuClick && (
               <ToolbarButton label={t("open_categories")} onClick={onMenuClick}>
@@ -447,7 +318,7 @@ export function ContactList({
                 >
                   <Filter className="w-4 h-4" />
                   {!filtersOpen && activeFilters > 0 && (
-                    <span className="absolute -top-1 -end-1 flex items-center justify-center w-4 h-4 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground">
+                    <span className="absolute -top-1 -end-1 flex items-center justify-center w-4 h-4 text-3xs font-bold rounded-full bg-primary text-primary-foreground">
                       {activeFilters}
                     </span>
                   )}
@@ -598,7 +469,7 @@ export function ContactList({
           contacts, and above the scroll area it pushed the whole list down.
           The loading rows stand in for the list, not inside it, so the list
           that replaces them is new and nothing on screen moves. */}
-      <div ref={listRef} className="flex-1 overflow-y-auto max-md:pb-20">
+      <div ref={listRef} className="flex-1 overflow-y-auto max-md:pb-20" {...space.area(null)}>
       {sorted.length === 0 && isLoading && !searchQuery && activeFilters === 0 ? (
         // The rows the page skeleton drew, at the same density.
         <ContactRowsSkeleton density={density} letters={groupByLetter} />
@@ -699,7 +570,7 @@ export function ContactList({
               <div>
                 {groupedSections.map(({ letter, items }) => (
                   <section key={letter} role="group" aria-label={letter}>
-                    <div aria-hidden className="sticky top-0 z-10 px-4 py-0.5 bg-background/90 backdrop-blur-sm text-[0.6875rem] font-medium text-muted-foreground">
+                    <div aria-hidden className="sticky top-0 z-10 px-4 py-0.5 bg-background/90 backdrop-blur-sm text-2xs font-medium text-muted-foreground">
                       {letter}
                     </div>
                     {items.map(renderItem)}
@@ -723,6 +594,17 @@ export function ContactList({
           searchQuery={searchQuery}
         />
       )}
+
+      <ContextMenu ref={spaceMenu.menuRef} isOpen={spaceMenu.contextMenu.isOpen} position={spaceMenu.contextMenu.position} onClose={spaceMenu.closeContextMenu}>
+        <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { spaceMenu.closeContextMenu(); onCreateNew(); }} />
+        {phoneMenuItems?.(spaceMenu.closeContextMenu)}
+        {sorted.length > 0 && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem icon={CheckSquare} label={t("bulk.select_all")} shortcut="Mod + A" onClick={() => { spaceMenu.closeContextMenu(); onSelectAll(sortedIds); }} />
+          </>
+        )}
+      </ContextMenu>
 
       {contextMenu.data && (
         <ContactContextMenu

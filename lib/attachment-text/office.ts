@@ -252,7 +252,9 @@ function columnOf(ref: string | null): number | null {
 }
 
 /** Built-in number formats that are dates or times (ECMA-376 18.8.30). */
-const DATE_FORMAT_IDS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
+const DATE_FORMAT_IDS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 47]);
+/** The built-in [h]:mm:ss. */
+const DURATION_FORMAT_ID = 46;
 
 /** True for a custom format code that shows a date or a time (d, m with y, y, h, s outside quotes and brackets). */
 export function isDateFormatCode(code: string): boolean {
@@ -260,9 +262,14 @@ export function isDateFormatCode(code: string): boolean {
   return /[dyhs]/i.test(bare);
 }
 
-/** The cell styles (index in cellXfs) whose number format is a date or a time. */
-async function dateStyles(zip: Unpacker, path: string): Promise<Set<number>> {
-  const out = new Set<number>();
+/** True for a format code that counts elapsed time ([h], [mm], [s]): 30 hours stay 30 hours. */
+function isDurationFormatCode(code: string): boolean {
+  return /\[(?:h+|m+|s+)\]/i.test(code.replace(/"[^"]*"/g, '').replace(/\\./g, ''));
+}
+
+/** The cell styles (index in cellXfs) whose number format is a date, a time or a duration. */
+async function dateStyles(zip: Unpacker, path: string): Promise<Map<number, 'date' | 'duration'>> {
+  const out = new Map<number, 'date' | 'duration'>();
   const styles = await zip.xml(path);
   if (!styles) return out;
   const custom = new Map<number, string>();
@@ -272,7 +279,8 @@ async function dateStyles(zip: Unpacker, path: string): Promise<Set<number>> {
     if (!xfs) return;
     const id = Number(xf.getAttribute('numFmtId') ?? 0);
     const code = custom.get(id);
-    if (code !== undefined ? isDateFormatCode(code) : DATE_FORMAT_IDS.has(id)) out.add(index);
+    if (code !== undefined ? isDurationFormatCode(code) : id === DURATION_FORMAT_ID) out.set(index, 'duration');
+    else if (code !== undefined ? isDateFormatCode(code) : DATE_FORMAT_IDS.has(id)) out.set(index, 'date');
   });
   return out;
 }
@@ -287,6 +295,14 @@ export function excelDate(serial: number, date1904 = false): string | null {
   const iso = new Date(base + days * 86_400_000 + seconds * 1000).toISOString();
   if (days === 0 && !date1904) return iso.slice(11, 16);
   return seconds ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : iso.slice(0, 10);
+}
+
+/** A duration in days as hours, minutes and seconds: "30:00:00". */
+function excelDuration(days: number): string | null {
+  if (!Number.isFinite(days)) return null;
+  const total = Math.round(Math.abs(days) * 86400);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${days < 0 ? '-' : ''}${Math.floor(total / 3600)}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
 }
 
 async function xlsx(zip: Unpacker, sink: TextSink): Promise<Result> {
@@ -329,11 +345,12 @@ async function xlsx(zip: Unpacker, sink: TextSink): Promise<Result> {
         if (col > 1000) continue;
         const type = c.getAttribute('t');
         const v = kids(c, 'v')[0]?.textContent ?? '';
+        const kind = (!type || type === 'n') && v ? dates.get(Number(c.getAttribute('s') ?? 0)) : undefined;
         let value: string;
         if (type === 's') value = shared[Number(v)] ?? '';
         else if (type === 'inlineStr') value = cell(all(c, 't').map((t) => t.textContent ?? '').join(''));
         else if (type === 'b') value = v === '1' ? 'TRUE' : v === '0' ? 'FALSE' : v;
-        else if ((!type || type === 'n') && v && dates.has(Number(c.getAttribute('s') ?? 0))) value = excelDate(Number(v), date1904) ?? v;
+        else if (kind) value = (kind === 'duration' ? excelDuration(Number(v)) : excelDate(Number(v), date1904)) ?? v;
         else value = cell(v);
         while (cells.length < col) cells.push('');
         cells[col] = value;

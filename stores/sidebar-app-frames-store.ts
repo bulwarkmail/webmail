@@ -65,11 +65,27 @@ export interface AppBadge {
  */
 export const MAX_LIVE_APP_FRAMES = 3;
 
+export interface ShownApp {
+  appId: string;
+  slot: HTMLElement;
+}
+
+/** The frames to keep: every one a tab holds, and the newest others. */
+function withinLimit(frames: LiveAppFrame[], held: readonly string[]): LiveAppFrame[] {
+  const spare = frames.filter((f) => !held.includes(f.id)).slice(0, -MAX_LIVE_APP_FRAMES);
+  return spare.length === 0 ? frames : frames.filter((f) => !spare.includes(f));
+}
+
 interface SidebarAppFramesState {
   /** Frames alive in this tab, least recently opened first. */
   frames: LiveAppFrame[];
-  /** The page pane an app is shown in, if any: its frame is laid over this element. */
-  shown: { appId: string; slot: HTMLElement } | null;
+  /**
+   * The places apps are shown in, the newest last: each one's frame is laid over its
+   * element. One place per app and one app per place. In Pro two can be on screen.
+   */
+  shown: ShownApp[];
+  /** Apps with a tab of their own in Pro: their frames stay, however many are open. */
+  held: string[];
   badges: Record<string, AppBadge>;
   /**
    * Opens an app's frame. With `keepOthers` off only this app's frame stays,
@@ -88,6 +104,8 @@ interface SidebarAppFramesState {
   /** Closes an app's frame, unless the user keeps apps loaded. */
   close: (appId: string, keep: boolean) => void;
   show: (appId: string, slot: HTMLElement) => void;
+  /** An app's tab opened (or closed again): until then no other app takes its frame's place. */
+  hold: (appId: string, on: boolean) => void;
   /** Takes the app off this slot; a newer slot's app stays shown. */
   hide: (slot: HTMLElement) => void;
   /** Drops the frames of apps that are gone or changed their address. */
@@ -104,17 +122,18 @@ function withoutBadges(badges: Record<string, AppBadge>, keep: readonly LiveAppF
 
 export const useSidebarAppFramesStore = create<SidebarAppFramesState>()((set) => ({
   frames: [],
-  shown: null,
+  shown: [],
+  held: [],
   badges: {},
   hosts: [],
 
   open: (app, keepOthers) =>
     set((s) => {
-      const rest = keepOthers ? s.frames.filter((f) => f.id !== app.id) : [];
+      const rest = s.frames.filter((f) => f.id !== app.id && (keepOthers || s.held.includes(f.id)));
       // The frame kept for the app stays as it is: one a link sent elsewhere
       // keeps that address rather than going back to the app's start.
       const kept = s.frames.find((f) => f.id === app.id && f.url === app.url);
-      const frames = [...rest, kept ?? app].slice(-MAX_LIVE_APP_FRAMES);
+      const frames = withinLimit([...rest, kept ?? app], s.held);
       return { frames, badges: withoutBadges(s.badges, frames) };
     }),
 
@@ -124,8 +143,8 @@ export const useSidebarAppFramesStore = create<SidebarAppFramesState>()((set) =>
       const kept = s.frames.find((f) => f.id === app.id && f.url === app.url);
       // The visit counted past whatever the kept frame was given last.
       visited = { ...(kept ?? app), src, visit: (kept?.visit ?? 0) + 1 };
-      const rest = keepOthers ? s.frames.filter((f) => f.id !== app.id) : [];
-      const frames = [...rest, visited].slice(-MAX_LIVE_APP_FRAMES);
+      const rest = s.frames.filter((f) => f.id !== app.id && (keepOthers || s.held.includes(f.id)));
+      const frames = withinLimit([...rest, visited], s.held);
       return { frames, badges: withoutBadges(s.badges, frames) };
     });
     return visited;
@@ -142,9 +161,11 @@ export const useSidebarAppFramesStore = create<SidebarAppFramesState>()((set) =>
       return { frames, badges: withoutBadges(s.badges, frames) };
     }),
 
-  show: (appId, slot) => set({ shown: { appId, slot } }),
+  show: (appId, slot) => set((s) => ({ shown: [...s.shown.filter((place) => place.appId !== appId && place.slot !== slot), { appId, slot }] })),
 
-  hide: (slot) => set((s) => (s.shown?.slot === slot ? { shown: null } : s)),
+  hide: (slot) => set((s) => (s.shown.some((place) => place.slot === slot) ? { shown: s.shown.filter((place) => place.slot !== slot) } : s)),
+
+  hold: (appId, on) => set((s) => (s.held.includes(appId) === on ? s : { held: on ? [...s.held, appId] : s.held.filter((id) => id !== appId) })),
 
   prune: (apps) =>
     set((s) => {

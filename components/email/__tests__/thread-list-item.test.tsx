@@ -441,6 +441,24 @@ describe('ThreadListItem whole row toggles in selection mode', () => {
     expect(selection()).toEqual(['email-1', 'other']);
   });
 
+  it('ticks every message of the thread on Ctrl+click, also one ticked before', () => {
+    setup(conversation(), { selected: ['older'] });
+    fireEvent.click(screen.getByText('Test Subject'), { ctrlKey: true });
+    expect(selection()).toEqual(['newer', 'older']);
+  });
+
+  it('ticks the messages in between on Shift+click of a checkbox inside an unfolded thread', () => {
+    const emails = [...conversation(), makeEmail({ id: 'middle', receivedAt: '2024-01-14T20:00:00Z' })];
+    setup(emails, { selected: ['newer'], isExpanded: true });
+    act(() => {
+      useEmailStore.setState({ emails, lastSelectedEmailKey: 'newer' });
+      useEmailStore.getState().setListRows(['newer', 'middle', 'older'].map((id) => ({ key: id, members: [id] })), emails);
+    });
+    // The oldest message is the last row of the unfolded thread.
+    fireEvent.click(screen.getAllByRole('checkbox').at(-1)!, { shiftKey: true });
+    expect(selection()).toEqual(['middle', 'newer', 'older']);
+  });
+
   it('ticks a message inside an unfolded thread', () => {
     const { onEmailSelect } = setup(conversation(), { isExpanded: true });
     // The unfolded messages show the sender; the header shows the subject.

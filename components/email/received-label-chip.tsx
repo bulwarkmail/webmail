@@ -38,7 +38,7 @@ export function ReceivedLabelChip({ email, className }: {
       title={`${name}. ${t('received_hint')}`}
       aria-label={name}
       role="img"
-      className={cn('inline-flex max-w-full shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium leading-4', !own && 'border border-border text-muted-foreground', className)}
+      className={cn('inline-flex max-w-full shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium leading-4', !own && 'border border-border text-muted-foreground', className)}
       style={own ? { backgroundColor: label.color, color: textColorOn(label.color) } : undefined}
     >
       <LabelIcon className="h-3 w-3 shrink-0" aria-hidden="true" />

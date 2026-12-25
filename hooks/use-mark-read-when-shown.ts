@@ -4,18 +4,23 @@ import { useEffect, useRef } from "react";
 import type { Email } from "@/lib/jmap/types";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useIsTabInFront } from "@/hooks/use-pane-context";
 
 /**
  * Marks an unread message read while it is shown, after the user's
  * mark-as-read delay. Once per message: a message the user marks unread
  * again while it is on screen stays unread. The reader and every unfolded
- * conversation message use this; without a handler nothing is marked.
+ * conversation message use this; without a handler nothing is marked. A tab of
+ * the Pro shell behind another one shows nothing: its delay stops, and starts
+ * again when the tab comes to the front.
  */
 export function useMarkReadWhenShown(
   email: Email | null | undefined,
-  shown: boolean,
+  open: boolean,
   onMarkAsRead?: (emailId: string, read: boolean, opts?: { automatic?: boolean }) => void,
 ) {
+  const tabInFront = useIsTabInFront();
+  const shown = open && tabInFront;
   // A new handler identity must not restart the timer: it reads the latest.
   const handlerRef = useRef(onMarkAsRead);
   handlerRef.current = onMarkAsRead;

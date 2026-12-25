@@ -69,6 +69,11 @@ export const BLOCKED_DOWNLOAD_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 const BLOCKED_DOWNLOAD_TYPES = /^(text\/html|application\/xhtml|image\/svg|application\/(x-)?javascript|text\/javascript|application\/x-msdownload|application\/xml|text\/xml)/i;
 
+const MAX_DOWNLOAD_NAME = 120;
+// Windows leaves these off the end of a saved name, so what stands before
+// them is the real extension.
+const TRAILING_DOTS = /[.\s]+$/;
+
 /** A file name that can't carry a path, control characters or a hidden extension. */
 export function safeDownloadName(name: unknown): string {
   const raw = typeof name === 'string' ? name : '';
@@ -77,11 +82,11 @@ export function safeDownloadName(name: unknown): string {
     .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/[\\/:*?"<>|]/g, '_')
     .replace(/^[.\s]+/, '')
-    .slice(0, 120)
-    // After the cut, which can end on a dot. Windows leaves these off the end
-    // of a saved name, so what stands before them is the real extension.
-    .replace(/[.\s]+$/, '');
-  return cleaned || 'download';
+    .replace(TRAILING_DOTS, '');
+  if (cleaned.length <= MAX_DOWNLOAD_NAME) return cleaned || 'download';
+  const extension = /\.[^.\s]{1,16}$/.exec(cleaned)?.[0] ?? '';
+  // Again after the cut, which can end on a dot.
+  return cleaned.slice(0, MAX_DOWNLOAD_NAME - extension.length).replace(TRAILING_DOTS, '') + extension;
 }
 
 async function downloadFile(args: { content: string | ArrayBuffer | Uint8Array; filename: string; contentType?: string }): Promise<void> {

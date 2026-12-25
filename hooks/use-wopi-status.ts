@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { IS_LITE } from "@/lib/lite";
 import { apiFetch } from "@/lib/browser-navigation";
+import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useAuthStore } from "@/stores/auth-store";
 
 /**
@@ -27,6 +28,8 @@ let pendingClient: unknown = null;
 function fetchWopiStatus(client: unknown): Promise<WopiStatus> {
   // The WOPI bridge is a server feature; the static build never has an editor.
   if (IS_LITE) return Promise.resolve(DISABLED);
+  // Nor has the desktop app on its own server: only this computer can reach that, the editor can't.
+  if (getDesktopBridge()?.mode === "standalone") return Promise.resolve(DISABLED);
   if (known) return Promise.resolve(known);
   // A request sent for an earlier client may be refused for lack of the sign-in
   // context this one brought, so only the same client shares it.
@@ -77,6 +80,11 @@ export function useWopiStatus(enabled: boolean): WopiStatus | null {
   }, [enabled, client]);
 
   return status;
+}
+
+/** The answer there is by now, for code outside a component. Null while nobody has asked. */
+export function knownWopiStatus(): WopiStatus | null {
+  return known;
 }
 
 /** Test helper: forget the kept answer, as a new page load does. */

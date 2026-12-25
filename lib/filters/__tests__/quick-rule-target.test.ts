@@ -36,31 +36,31 @@ describe('resolveQuickRuleTarget', () => {
   });
 
   it('treats a message in the own Inbox as own, although a group Inbox has the same bare id', () => {
-    const target = resolveQuickRuleTarget(email({ a: true }));
+    const target = resolveQuickRuleTarget(useEmailStore.getState, email({ a: true }));
     expect(target).toMatchObject({ shared: false, accountId: 'd', sieveAccountId: 'd', supportsSieve: true, clientAccountId: 'login-a' });
     expect(target!.mailboxes.map((m) => m.id)).toEqual(['a', 'h']);
   });
 
   it('writes a rule for a message in the group Inbox to the group\'s own script', () => {
     useEmailStore.setState({ selectedMailbox: 'c:a' } as never);
-    const target = resolveQuickRuleTarget(email({ 'c:a': true }))!;
+    const target = resolveQuickRuleTarget(useEmailStore.getState, email({ 'c:a': true }))!;
     expect(target).toMatchObject({ shared: true, accountId: 'c', sieveAccountId: 'c', supportsSieve: true });
     expect(target.mailboxes.map((m) => m.id)).toEqual(['a']);
-    expect(sourceMailboxOf(email({ 'c:a': true }), target)?.id).toBe('a');
+    expect(sourceMailboxOf(useEmailStore.getState, email({ 'c:a': true }), target)?.id).toBe('a');
   });
 
   it('treats a stamped message of another account as shared', () => {
-    expect(resolveQuickRuleTarget(email({ 'c:a': true }, { sourceAccountId: 'c', sourceClientAccountId: 'login-a' }))?.shared).toBe(true);
+    expect(resolveQuickRuleTarget(useEmailStore.getState, email({ 'c:a': true }, { sourceAccountId: 'c', sourceClientAccountId: 'login-a' }))?.shared).toBe(true);
   });
 
   it('offers no target for a message of a login that is gone', () => {
-    expect(resolveQuickRuleTarget(email({ a: true }, { sourceAccountId: 'd', sourceClientAccountId: 'login-b' }))).toBeNull();
+    expect(resolveQuickRuleTarget(useEmailStore.getState, email({ a: true }, { sourceAccountId: 'd', sourceClientAccountId: 'login-b' }))).toBeNull();
   });
 
   it('finds the folder the message is in', () => {
-    const target = resolveQuickRuleTarget(email({ h: true }))!;
-    expect(sourceMailboxOf(email({ h: true }), target)?.id).toBe('h');
-    expect(sourceMailboxOf(email({ 'c:a': true }), target)).toBeUndefined();
+    const target = resolveQuickRuleTarget(useEmailStore.getState, email({ h: true }))!;
+    expect(sourceMailboxOf(useEmailStore.getState, email({ h: true }), target)?.id).toBe('h');
+    expect(sourceMailboxOf(useEmailStore.getState, email({ 'c:a': true }), target)).toBeUndefined();
   });
 });
 
@@ -71,7 +71,7 @@ describe('rules on a folder', () => {
   });
 
   it('runs a group folder\'s rules from the group\'s own script, under its server ids', () => {
-    const resolved = resolveMailboxRuleTarget(mailboxes[2])!;
+    const resolved = resolveMailboxRuleTarget(useEmailStore.getState, mailboxes[2])!;
     expect(resolved.target).toMatchObject({ shared: true, accountId: 'c', sieveAccountId: 'c', supportsSieve: true });
     expect(resolved.mailbox.id).toBe('a');
     expect(resolved.target.mailboxes.map((m) => m.id)).toEqual(['a']);
@@ -79,7 +79,7 @@ describe('rules on a folder', () => {
 
   it('offers no rules for a group whose script the login cannot reach', () => {
     useAuthStore.setState({ client: { ...client, getSieveAccounts: () => [{ id: 'd', name: 'usera', isPrimary: true }] } } as never);
-    expect(resolveMailboxRuleTarget(mailboxes[2])?.target.supportsSieve).toBe(false);
+    expect(resolveMailboxRuleTarget(useEmailStore.getState, mailboxes[2])?.target.supportsSieve).toBe(false);
   });
 
   it('gives a unified row one folder per account in its scope', () => {
@@ -87,7 +87,7 @@ describe('rules on a folder', () => {
       { accountId: 'login-a', accountLabel: 'usera', client, mailboxes, clientAccountId: 'login-a', jmapAccountId: 'd' },
       { accountId: 'c', accountLabel: 'Group', client, mailboxes, clientAccountId: 'login-a', jmapAccountId: 'c', isShared: true },
     ];
-    const targets = resolveUnifiedRuleTargets('inbox', scope as never);
+    const targets = resolveUnifiedRuleTargets(useEmailStore.getState, 'inbox', scope as never);
     expect(targets.map((t) => [t.label, t.target.sieveAccountId, t.mailbox.id])).toEqual([['usera', 'd', 'a'], ['Group', 'c', 'a']]);
   });
 });

@@ -30,7 +30,7 @@ export function RetentionNotice({ role, accountId }: { role: string | null | und
   const days = useRetentionDays(role, accountId);
   if (days <= 0) return null;
   return (
-    <div className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-xs text-muted-foreground" data-testid="retention-notice">
+    <div data-notice-bar="" className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-xs text-muted-foreground" data-testid="retention-notice">
       <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0">{t("line", { count: days })}</span>
     </div>

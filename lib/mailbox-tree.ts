@@ -22,10 +22,11 @@ function deduplicateMailboxes(mailboxes: Mailbox[]): Mailbox[] {
   const result: Mailbox[] = [];
   const removed: { id: string; name: string; matchedRole: string; parentId?: string }[] = [];
 
-  // Group role mailboxes by account so deduplication is scoped per-account
+  // The special folders a root-level folder can duplicate: those at the root
+  // too, per account. One inside another folder leaves the name free there.
   const rolesByAccount = new Map<string, Mailbox[]>();
   mailboxes.forEach(mb => {
-    if (mb.role) {
+    if (mb.role && !mb.parentId) {
       const key = mb.accountId || '';
       if (!rolesByAccount.has(key)) rolesByAccount.set(key, []);
       rolesByAccount.get(key)!.push(mb);

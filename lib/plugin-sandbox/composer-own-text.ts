@@ -78,15 +78,22 @@ export interface PlainOwnOptions extends OwnTextOptions {
   signature?: string;
 }
 
+/** Where `block` last stands in `text` on lines of its own; -1 when it doesn't. */
+function lastBlock(text: string, block: string): number {
+  for (let at = text.lastIndexOf(block); at !== -1; at = at > 0 ? text.lastIndexOf(block, at - 1) : -1) {
+    const lineStart = text.lastIndexOf('\n', at - 1) + 1;
+    const startsLine = at === 0 || !text.slice(lineStart, at).trim();
+    if (startsLine && /^[ \t]*(\r?\n|$)/.test(text.slice(at + block.length))) return at;
+  }
+  return -1;
+}
+
 /** Where the user's own text is in a plain-text body. */
 export function plainOwnRange(body: string, opts: PlainOwnOptions = {}): { from: number; to: number } {
   const cut: number[] = [body.length];
   const sepMatch = /(^|\n)-- ?\n/.exec(body);
-  if (sepMatch) cut.push(sepMatch.index + (sepMatch[1] ? 1 : 0));
-  if (opts.signature?.trim()) {
-    const at = body.indexOf(opts.signature.trim());
-    if (at !== -1) cut.push(at);
-  }
+  const separatorAt = sepMatch ? sepMatch.index + (sepMatch[1] ? 1 : 0) : -1;
+  if (sepMatch) cut.push(separatorAt);
   if (opts.forwardedSeparator) {
     const at = body.indexOf(opts.forwardedSeparator.trim());
     if (at !== -1) cut.push(at);
@@ -102,7 +109,13 @@ export function plainOwnRange(body: string, opts: PlainOwnOptions = {}): { from:
     }
     cut.push(at);
   }
-  const boundary = Math.min(...cut);
+  let boundary = Math.min(...cut);
+  // Without a separator line the signature is the last block of lines with
+  // its text: the same name in a sentence, or typed above it, is the user's.
+  if (opts.signature?.trim() && boundary !== separatorAt) {
+    const at = lastBlock(body.slice(0, boundary), opts.signature.trim());
+    if (at !== -1) boundary = at;
+  }
   const own = body.slice(0, boundary).replace(/\s+$/, '');
   return { from: 0, to: own.length };
 }

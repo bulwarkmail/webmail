@@ -24,7 +24,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     if (pending?.submissionId === submissionId && matchesAccount(pending.submissionAccountId)) {
       set({ pendingUndoSend: null });
     }
-    if (!emailId || !isClientOnScreen(client)) return;
+    if (!emailId || !isClientOnScreen(get, client)) return;
     const matches = (e: Email) => e.id === emailId && matchesAccount(e.scheduledAccountId)
       && (!e.emailSubmissionId || e.emailSubmissionId === submissionId);
     setHere(state => ({
@@ -108,7 +108,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     fetchScheduledEmails: async (client) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(client)) return;
+      if (!isClientOnScreen(get, client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       set({ isLoadingScheduled: true, error: null, listError: null });
@@ -124,7 +124,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           scheduledEmails: listed.emails,
           scheduledEmailIds,
           scheduledSubmissionByEmailId,
-          emails: annotateScheduledEmails(get().emails, scheduledSubmissionByEmailId),
+          emails: annotateScheduledEmails(get, get().emails, scheduledSubmissionByEmailId),
           scheduledTotal: listed.total,
           scheduledTotalByAccount: listed.totalByAccount,
           scheduledHasMore: result.hasMore,
@@ -152,7 +152,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     loadMoreScheduledEmails: async (client) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(client)) return;
+      if (!isClientOnScreen(get, client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { isLoadingScheduled, scheduledHasMore, scheduledEmails, scheduledNextPosition } = get();
@@ -162,14 +162,21 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const result = await client.getScheduledEmails(emailsPerPage, scheduledNextPosition, { batch: true });
         result.emails = await prepareScheduledRows(result.emails);
-        const merged = [...scheduledEmails, ...result.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
+        // With sends in their Undo time the counts go on from the ones shown:
+        // the server's still hold those an earlier page left out.
+        const { undoHolds, scheduledTotal, scheduledTotalByAccount } = get();
+        const counted = undoHolds.size > 0
+          ? { total: scheduledTotal, byAccount: scheduledTotalByAccount }
+          : { total: result.total, byAccount: result.totalByAccount ?? {} };
+        const listed = withoutUndoHolds(undoHolds, result.emails, counted.total, counted.byAccount, client.getAccountId());
+        const merged = [...scheduledEmails, ...listed.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
         const pendingUndoSend = get().pendingUndoSend;
         setHere({
           scheduledEmails: merged,
           scheduledEmailIds: new Set(merged.map(email => email.id)),
           scheduledSubmissionByEmailId: scheduledSubmissionMap(client, merged),
-          scheduledTotal: result.total,
-          scheduledTotalByAccount: result.totalByAccount ?? {},
+          scheduledTotal: listed.total,
+          scheduledTotalByAccount: listed.totalByAccount,
           scheduledHasMore: result.hasMore,
           scheduledNextPosition: result.nextPosition,
           isLoadingScheduled: false,
@@ -182,7 +189,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     refreshScheduledMetadata: (client, options) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(client)) return Promise.resolve();
+      if (!isClientOnScreen(get, client)) return Promise.resolve();
       // This runs at startup, after scheduled sends and undo, and whenever
       // EmailSubmission state changes - the moments submission records pile up
       // or turn prunable. Skip on initial mail mount so cold start doesn't
@@ -190,7 +197,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // submission pushes still prune.
       if (!options?.skipPrune) void client.pruneEmailSubmissions();
       return coalesceRefresh(client, 'scheduledMetadata', async () => {
-        if (!isClientOnScreen(client)) return;
+        if (!isClientOnScreen(get, client)) return;
         // The answer is about this login: after an account switch it touches nothing.
         const setHere = setForThisLogin(set);
         try {
@@ -219,7 +226,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           // Re-annotate the visible list: this refresh runs concurrently with
           // the initial fetchEmails, so rows fetched before the metadata landed
           // still get their scheduled badges.
-          emails: annotateScheduledEmails(get().emails, scheduledSubmissionByEmailId),
+          emails: annotateScheduledEmails(get, get().emails, scheduledSubmissionByEmailId),
           scheduledTotal: listed.total,
           scheduledTotalByAccount: listed.totalByAccount,
           scheduledHasMore: false,

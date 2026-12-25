@@ -187,4 +187,23 @@ describe('translate route provider and limits', () => {
     const off = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
     expect(await off.json()).toEqual({ provider: null, languages: [] });
   });
+
+  it.each([
+    ['zh-Hant', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['zh-TW', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['pt-BR', ['en', 'pt', 'pt-BR'], 'pt-BR'],
+    ['de-CH', ['en', 'de'], 'de'],
+  ])('asks for %s as a LibreTranslate with %j lists it', async (target, listed, sent) => {
+    const { resetTranslateLanguageCache } = await import('@/lib/translate-language-cache');
+    resetTranslateLanguageCache();
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    fetchSpy.mockImplementation(async (url: unknown) => (String(url).endsWith('/languages')
+      ? Response.json(listed.map((code) => ({ code })))
+      : Response.json({ translatedText: 'x' })));
+
+    expect((await callRoute({ text: 'Hello', target })).status).toBe(200);
+    const [, init] = fetchSpy.mock.calls.find((c: unknown[]) => String(c[0]).endsWith('/translate'))!;
+    expect(JSON.parse(String((init as RequestInit).body)).target).toBe(sent);
+    resetTranslateLanguageCache();
+  });
 });

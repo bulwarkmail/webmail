@@ -13,6 +13,14 @@ export function pluginPageHref(page: Pick<RegisteredPage, 'pluginId' | 'id'>): s
   return `/apps/${encodeURIComponent(page.pluginId)}/${encodeURIComponent(page.id)}`;
 }
 
+/** The page an address of that route names, and the path below it. Null for any other address. */
+export function pluginPageOf(pathname: string): { pluginId: string; pageId: string; path: string } | null {
+  const [head, pluginId, pageId, ...rest] = pathname.split(/[?#]/)[0].split('/').filter(Boolean).map((part) => {
+    try { return decodeURIComponent(part); } catch { return part; }
+  });
+  return head === 'apps' && pluginId && pageId ? { pluginId, pageId, path: rest.join('/') } : null;
+}
+
 /** Whether `pathname` (locale already stripped) shows this page. */
 export function isPluginPageActive(pathname: string, page: Pick<RegisteredPage, 'pluginId' | 'id'>): boolean {
   const href = pluginPageHref(page);

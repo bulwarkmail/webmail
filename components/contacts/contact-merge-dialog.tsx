@@ -6,6 +6,7 @@ import { Search } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { genderText } from "@/lib/contacts/gender";
 import { formatAddressLines } from "@/lib/address-format";
 import { formatContactDate } from "@/lib/contact-dates";
 import { cn } from "@/lib/cn";
@@ -146,7 +147,7 @@ export function ContactMergeDialog({ cards: initialCards, pickFor, candidates = 
     {
       label: tc("detail.gender"),
       values: [
-        r.speakToAs?.grammaticalGender ? tc(`detail.gender_${r.speakToAs.grammaticalGender}`, { defaultValue: r.speakToAs.grammaticalGender }) : "",
+        r.speakToAs?.grammaticalGender ? genderText(r.speakToAs.grammaticalGender, tc) : "",
         ...Object.values(r.speakToAs?.pronouns ?? {}).map((p) => p.pronouns),
       ].filter(Boolean),
     },

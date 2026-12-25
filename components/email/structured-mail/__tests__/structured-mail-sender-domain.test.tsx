@@ -171,3 +171,14 @@ describe('a mail whose sender is not verified on receipt', () => {
     expect(renderHook(() => useStructuredMail(mail({ authenticationResultsOnReceipt: true }))).result.current).toHaveLength(1);
   });
 });
+
+describe('two domains below one public suffix', () => {
+  it('are two senders, also below a suffix that only the whole list has', async () => {
+    const { isOutsideSender, loadPublicSuffixes } = await import('../card-parts');
+    // Of the usual kinds, from the start.
+    expect(isOutsideSender('www.bigbank.com.bd', 'news.shop.com.bd')).toBe(true);
+    await loadPublicSuffixes();
+    expect(isOutsideSender('www.bigbank.oslo.no', 'news.shop.oslo.no')).toBe(true);
+    expect(isOutsideSender('www.shop.oslo.no', 'news.shop.oslo.no')).toBe(false);
+  });
+});

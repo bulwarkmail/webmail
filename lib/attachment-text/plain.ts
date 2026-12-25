@@ -51,16 +51,22 @@ function unfold(text: string): string[] {
 }
 
 function parseIcsLine(line: string): IcsLine | null {
-  // NAME;PARAM=a;PARAM="b:c":value. A colon inside a quoted parameter is not the separator.
+  // NAME;PARAM=a;PARAM="b:c":value. A colon or semicolon inside a quoted parameter separates nothing.
   let quoted = false;
   let colon = -1;
+  let start = 0;
+  const parts: string[] = [];
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (ch === '"') quoted = !quoted;
-    else if (ch === ':' && !quoted) { colon = i; break; }
+    else if (!quoted && (ch === ';' || ch === ':')) {
+      parts.push(line.slice(start, i));
+      start = i + 1;
+      if (ch === ':') { colon = i; break; }
+    }
   }
   if (colon < 0) return null;
-  const [name, ...rawParams] = line.slice(0, colon).split(';');
+  const [name, ...rawParams] = parts;
   const params: Record<string, string> = {};
   for (const p of rawParams) {
     const eq = p.indexOf('=');

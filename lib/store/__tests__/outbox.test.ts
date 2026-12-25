@@ -6,7 +6,7 @@ import { TransportError, type MethodCall } from '../engine/transport';
 import { mailArea } from '../mail';
 import { outboxArea } from '../outbox';
 import { CLOCK_SKEW_MARGIN_MS, decideRetry, LOOKUP_TRUSTED_MS, type LookupArgs } from '../outbox/dedupe';
-import { flushPatches, type PatchOutcome, type PendingPatch } from '../outbox/flush-patches';
+import { flushPatches, type PatchIo, type PatchOutcome, type PendingPatch } from '../outbox/flush-patches';
 import type { StoredConflict, StoredOutboxEntry } from '../outbox/items';
 import { mergePatches, patchConflicts } from '../outbox/patches';
 import { FAKE_SESSION, JMAP_ACCOUNT, type FakeEmail } from './helpers/fake-jmap';
@@ -69,7 +69,7 @@ const io = (server: FakeJmapMail = t.server) => ({
   request: (calls: MethodCall[]) => server.request(calls),
 });
 
-async function flush(ioOverride = io()) {
+async function flush(ioOverride: PatchIo = io()) {
   const outcomes: PatchOutcome[] = [];
   const finished = await flushPatches(ioOverride, await pending(), async (batch) => {
     outcomes.push(...batch);
@@ -369,6 +369,22 @@ describe('when the server can\'t be reached during a flush', () => {
   });
   const PROBLEM = 'Request failed: 400 - {"type":"urn:ietf:params:jmap:error:notRequest","status":400}';
 
+  it.each([
+    ['sized by the server\'s limits', 20],
+    ['made smaller when the server says too large', undefined],
+  ])('sends more changes than the server takes at once in batches %s', async (_how, maxObjects) => {
+    t.server.maxObjectsInGet = 100;
+    t.server.maxObjectsInSet = 20;
+    for (let i = 0; i < 45; i += 1) t.server.addEmail({ id: `m${i}` });
+    await t.engine.requestSync();
+    await update(Object.fromEntries(Array.from({ length: 45 }, (_, i) => [`m${i}`, { 'keywords/$seen': true }])));
+    const { finished, outcomes } = await flush({ ...io(), maxObjects });
+    expect(finished).toBe(true);
+    expect(outcomes.every((outcome) => outcome.outcome === 'done')).toBe(true);
+    expect([...t.server.emails.values()].filter((email) => email.id.startsWith('m') && (email.keywords as Record<string, boolean>).$seen)).toHaveLength(45);
+    expect(await pending()).toEqual([]);
+  });
+
   it('turns a request the server refuses for good into a conflict, and shows what the server has', async () => {
     await update({ a: { 'keywords/$seen': true } });
     const { outcomes, finished } = await flush(refusingSet(PROBLEM));
@@ -617,6 +633,14 @@ describe('looking a send up before it goes again', () => {
     for (let i = 0; i < 2500; i += 1) s.addEmail({ mailboxIds: { sent: true }, receivedAt: new Date(NOW - 1000).toISOString() });
     expect(await decideRetry(io(s), args())).toEqual({ action: 'undecided', why: 'too-many' });
   }, 30_000);
+
+  it('looks past the first page of a server that gives fewer than asked for', async () => {
+    const s = server();
+    s.maxQueryLimit = 100;
+    inDrafts(s, { mailboxIds: { sent: true }, keywords: { $seen: true } });
+    for (let i = 0; i < 150; i += 1) s.addEmail({ mailboxIds: { sent: true }, receivedAt: new Date(NOW - 1000).toISOString() });
+    expect(await decideRetry(io(s), args())).toEqual({ action: 'done', emailId: 'copy', why: 'sent' });
+  });
 
   it('lets a failed lookup fail, so the caller leaves the entry alone', async () => {
     const s = server();

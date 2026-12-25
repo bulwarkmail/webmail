@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import QRCode from 'qrcode';
 import * as OTPAuth from 'otpauth';
 import { Shield, Smartphone, Lock, Trash2, Plus, Eye, EyeOff, Copy, Check, Loader2, ChevronDown, Unlock, KeyRound, Password } from '@/components/icons';
@@ -20,6 +20,7 @@ import { sanitizeI18nHtml } from '@/lib/email-sanitization';
 import { IS_LITE } from '@/lib/lite';
 import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
+import { fromDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TermInfo } from '@/components/ui/term';
@@ -258,6 +259,8 @@ function TotpSection() {
     setSetupError(null);
     if (enable) {
       startSetup();
+    } else if (setupUrl && !otpEnabled) {
+      cancelSetup();
     } else {
       setDisableOpen(true);
       setPassword('');
@@ -357,14 +360,16 @@ function parseIpList(raw: string): string[] {
 }
 
 function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppPasswordInfo | ApiKeyInfo; onRemove: (id: string) => void; isSaving: boolean; deleteLabel: string }) {
+  const tPush = useTranslations('settings.notifications.push');
+  const format = useFormatter();
   return (
     <div className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
       <div className="flex flex-col min-w-0 flex-1">
         <span className="text-sm text-foreground truncate">{entry.description || entry.id}</span>
         {entry.createdAt && (
           <span className="text-xs text-muted-foreground">
-            {new Date(entry.createdAt).toLocaleDateString()}
-            {entry.expiresAt ? ` · expires ${new Date(entry.expiresAt).toLocaleDateString()}` : ''}
+            {format.dateTime(new Date(entry.createdAt), { dateStyle: 'medium' })}
+            {entry.expiresAt ? ` · ${tPush('device_expires', { date: format.dateTime(new Date(entry.expiresAt), { dateStyle: 'medium' }) })}` : ''}
           </span>
         )}
         {entry.allowedIps.length > 0 && (
@@ -372,7 +377,7 @@ function CredentialRow({ entry, onRemove, isSaving, deleteLabel }: { entry: AppP
             {entry.allowedIps.map((ip) => (
               <span
                 key={ip}
-                className="text-[0.625rem] font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground"
+                className="text-3xs font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground"
               >
                 {ip}
               </span>
@@ -423,7 +428,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
     try {
       const result = await onCreate({
         description: newDescription.trim(),
-        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        expiresAt: expiresAt ? fromDisplayDate(new Date(`${expiresAt}T23:59:59`)).toISOString() : null,
         allowedIps: parseIpList(allowedIpsRaw),
       });
       setCreatedSecret(result.secret);
@@ -532,7 +537,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
               rows={2}
               className="w-full text-xs font-mono px-3 py-2 rounded-md border border-border bg-background focus:outline-hidden"
             />
-            <p className="text-[0.625rem] text-muted-foreground mt-1">{t('app_passwords.allowed_ips_hint')}</p>
+            <p className="text-3xs text-muted-foreground mt-1">{t('app_passwords.allowed_ips_hint')}</p>
           </div>
           </>)}
           <div className="flex gap-2">
@@ -588,6 +593,7 @@ function ApiKeysSection() {
 }
 
 function PublicKeysSection() {
+  const format = useFormatter();
   const t = useTranslations('settings.security');
   const labelFor = useLabelIds();
   const tCommon = useTranslations('common');
@@ -804,17 +810,17 @@ function PublicKeysSection() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground truncate">{key.description || key.id}</span>
                     {isEncryptedWithThisKey && (
-                      <span className="text-[0.625rem] bg-green-500/10 text-green-600 dark:text-green-400 font-medium px-1.5 py-0.5 rounded border border-green-500/20">
+                      <span className="text-3xs bg-green-500/10 text-green-600 dark:text-green-400 font-medium px-1.5 py-0.5 rounded border border-green-500/20">
                         {t('encryption.in_use')}
                       </span>
                     )}
                   </div>
                   {key.createdAt && (
                     <span className="text-xs text-muted-foreground">
-                      {new Date(key.createdAt).toLocaleDateString()}
+                      {format.dateTime(new Date(key.createdAt), { dateStyle: 'medium' })}
                     </span>
                   )}
-                  <code className="text-[0.625rem] font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground truncate mt-1">
+                  <code className="text-3xs font-mono bg-background border border-border rounded px-1.5 py-0.5 text-muted-foreground truncate mt-1">
                     {key.key}
                   </code>
                 </div>

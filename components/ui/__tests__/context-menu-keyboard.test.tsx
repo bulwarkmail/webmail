@@ -153,7 +153,8 @@ describe('ContextMenu placement', () => {
     row.focus();
     fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
     await waitFor(() => expect(menuStyle().visibility).toBe('visible'));
-    expect(menuStyle().left).toBe('600px');
+    // Held by its right edge, at the row's.
+    expect(menuStyle().right).toBe(`${window.innerWidth - 800}px`);
     expect(menuStyle().top).toBe('444px');
     expect(document.activeElement).toBe(item('Open'));
   });

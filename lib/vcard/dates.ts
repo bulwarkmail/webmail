@@ -2,7 +2,7 @@ import type { AnniversaryDate, PartialDate } from "@/lib/jmap/types";
 
 // Convert RFC 9553 AnniversaryDate (PartialDate|Timestamp|string) to a vCard
 // 4.0 date, which uses the ISO 8601 basic format (RFC 6350 §4.3.1): 19850412,
-// --0412, 1985-04, 1985.
+// --0412, 1985-04, 1985, --04, ---12. Empty when there is nothing to write.
 export function anniversaryDateToVcardString(date: AnniversaryDate): string {
   if (typeof date === 'string') return date;
   if (date && typeof date === 'object') {
@@ -19,9 +19,11 @@ export function anniversaryDateToVcardString(date: AnniversaryDate): string {
     if (pd.year && pd.month) {
       return `${String(pd.year).padStart(4, '0')}-${String(pd.month).padStart(2, '0')}`;
     }
-    if (pd.year) return String(pd.year);
+    if (pd.year) return String(pd.year).padStart(4, '0');
+    if (pd.month) return `--${String(pd.month).padStart(2, '0')}`;
+    if (pd.day) return `---${String(pd.day).padStart(2, '0')}`;
   }
-  return String(date);
+  return '';
 }
 
 // Parse a vCard DATE / DATE-AND-OR-TIME value (RFC 6350 §4.3) into an

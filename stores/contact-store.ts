@@ -26,7 +26,7 @@ import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@/lib/jmap/partial-accounts';
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
-import { membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -387,6 +387,8 @@ interface ContactStore {
   directoryPrincipals: DirectoryEntry[];
   directoryLoaded: boolean;
   directoryStatus: DirectoryStatus;
+  /** The last listing may lack colleagues (the account's own domains could not be read): opening the directory asks again. */
+  directoryIncomplete?: boolean;
 
   /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for. */
   fetchContacts: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
@@ -467,7 +469,7 @@ interface ContactStore {
    */
   renameKeyword: (client: IJMAPClient | null, oldKeyword: string, newKeyword: string) => Promise<{ renamed: string[]; notRenamed: string[] }>;
   /** Take a category off every contact; returns the ids of the contacts that had it, for undo. */
-  removeKeyword: (client: IJMAPClient | null, keyword: string) => Promise<string[]>;
+  removeKeyword: (client: IJMAPClient | null, keyword: string) => Promise<{ removed: string[]; failed: string[] }>;
   /** Put a category on contacts, e.g. to undo removing it. */
   addKeyword: (client: IJMAPClient | null, keyword: string, contactIds: string[]) => Promise<void>;
 
@@ -727,18 +729,29 @@ export const useContactStore = create<ContactStore>()(
           await usePolicyStore.getState().refreshIfPartial();
           // Shared with the share dialog and free/busy, narrowed by the admin
           // policy's directory rules (lib/directory-scope.ts).
-          const { principals, status } = await (options?.background
+          const { principals, status, incomplete } = await (options?.background
             ? loadScopedPrincipalDirectory(client, { background: true })
             : loadScopedPrincipalDirectory(client));
           if (currentStoreEpoch() !== epoch) return;
           if (status === 'error') throw new PrincipalsRequestError(null);
           if (status !== 'ok') debug.log('contacts', `Directory listing is ${status}; autocomplete offers ${principals.length} principals`);
+          if (incomplete) {
+            // Colleagues may be missing: keep a list that had them, and ask again on the next look.
+            set((s) => ({
+              directoryPrincipals: s.directoryPrincipals.length > 0 ? s.directoryPrincipals : principalsToDirectory(principals),
+              directoryLoaded: true,
+              directoryStatus: 'error',
+              directoryIncomplete: true,
+            }));
+            return;
+          }
           // A restricted listing (Stalwart 1.0 without directory queries) still
           // holds the principals the user knows, for autocomplete and browsing.
           set({
             directoryPrincipals: principalsToDirectory(principals),
             directoryLoaded: true,
             directoryStatus: status === 'restricted' ? 'forbidden' : 'ready',
+            directoryIncomplete: false,
           });
         } catch (error) {
           if (currentStoreEpoch() !== epoch) return;
@@ -902,6 +915,14 @@ export const useContactStore = create<ContactStore>()(
             const resolved = resolveRawAddressBookIds(updates.addressBookIds, get().addressBooks, contact);
             cleanedUpdates = { ...updates, addressBookIds: resolved.addressBookIds };
           }
+          // The form edits one link of each kind: the card's others go along,
+          // or the update would remove them (contactToWire).
+          if (('calendarUri' in updates || 'freeBusyUri' in updates) && !('calendars' in updates) && contact?.calendars) {
+            cleanedUpdates = { ...cleanedUpdates, calendars: contact.calendars };
+          }
+          if ('schedulingUri' in updates && !('schedulingAddresses' in updates) && contact?.schedulingAddresses) {
+            cleanedUpdates = { ...cleanedUpdates, schedulingAddresses: contact.schedulingAddresses };
+          }
 
           if (options?.photoKey) {
             await writeContactWithNewPhoto(owner, accountId, cleanedUpdates, options.photoKey,
@@ -994,6 +1015,7 @@ export const useContactStore = create<ContactStore>()(
           directoryPrincipals: [],
           directoryLoaded: false,
           directoryStatus: 'idle',
+          directoryIncomplete: false,
           sharedRecentRecipients: {},
         });
       },
@@ -1171,7 +1193,7 @@ export const useContactStore = create<ContactStore>()(
         memberIds.forEach(id => {
           const contact = contacts.find(c => c.id === id);
           logins.add(contact?.localAccountId);
-          const key = contact?.uid || id;
+          const key = contact?.uid || contact?.originalId || id;
           members[key] = true;
         });
         if (logins.size > 1) throw new MixedGroupAccountsError();
@@ -1254,29 +1276,12 @@ export const useContactStore = create<ContactStore>()(
         const newMembers = { ...group.members };
         const removed: string[] = [];
         memberIds.forEach(id => {
-          // Try direct id match first
-          if (newMembers[id] !== undefined) {
-            delete newMembers[id];
-            removed.push(id);
-            return;
-          }
-          // Try uid-based match
           const contact = contacts.find(c => c.id === id);
-          if (contact?.uid && newMembers[contact.uid] !== undefined) {
-            delete newMembers[contact.uid];
-            removed.push(id);
-          } else {
-            // Try stripping urn:uuid: prefix matching
-            for (const key of Object.keys(newMembers)) {
-              const bareKey = key.startsWith('urn:uuid:') ? key.slice(9) : key;
-              const bareUid = contact?.uid?.startsWith('urn:uuid:') ? contact.uid.slice(9) : contact?.uid;
-              if (bareKey === id || bareKey === bareUid) {
-                delete newMembers[key];
-                removed.push(id);
-                break;
-              }
-            }
-          }
+          const keys = new Set([id, ...(contact ? memberKeys(contact) : [])].map(bareUid));
+          const listed = Object.keys(newMembers).filter(key => keys.has(bareUid(key)));
+          if (listed.length === 0) return;
+          listed.forEach(key => { delete newMembers[key]; });
+          removed.push(id);
         });
 
         await saveGroupMembers(client, group, newMembers, [], removed);
@@ -1582,25 +1587,46 @@ export const useContactStore = create<ContactStore>()(
         set({ error: null });
         const kw = keyword.trim();
         const affected = get().contacts.filter(c => c.keywords?.[kw]);
-        const done: string[] = [];
+        const removed: string[] = [];
+        const failed: string[] = [];
+        // As in renameKeyword: one request per login that is out of reach.
+        const unreachable = new Set<string>();
         for (const contact of affected) {
+          const login = contact.localAccountId ?? '';
+          if (unreachable.has(login)) {
+            failed.push(contact.id);
+            continue;
+          }
           const { [kw]: _gone, ...keywords } = contact.keywords || {};
           void _gone;
           // Through the normal update, so plugins see it and each contact
           // goes to its own account; one a plugin stops keeps the category.
-          if (await saveContactKeywords(client, contact.id, keywords)) done.push(contact.id);
+          try {
+            if (await saveContactKeywords(client, contact.id, keywords)) removed.push(contact.id);
+          } catch (error) {
+            console.error(`Failed to remove the category from ${contact.id}:`, error);
+            if (isNetworkFailure(error)) unreachable.add(login);
+            failed.push(contact.id);
+          }
         }
-        return done;
+        return { removed, failed };
       },
 
       addKeyword: async (client, keyword, contactIds) => {
         set({ error: null });
         const kw = keyword.trim();
+        // One contact that can't be changed doesn't hold up the others; the caller hears of it after.
+        const errors: unknown[] = [];
         for (const id of contactIds) {
           const contact = get().contacts.find(c => c.id === id);
           if (!contact || contact.keywords?.[kw]) continue;
-          await saveContactKeywords(client, id, { ...(contact.keywords || {}), [kw]: true });
+          try {
+            await saveContactKeywords(client, id, { ...(contact.keywords || {}), [kw]: true });
+          } catch (error) {
+            errors.push(error);
+          }
         }
+        if (errors.length > 0) throw errors[0];
       },
 
       loadRecentRecipients: async (client, sentMailboxId) => {
@@ -2084,10 +2110,17 @@ export type { ContactName };
 registerAccountStore('contact', {
   snapshot: () => {
     const s = useContactStore.getState();
+    // Left before its contacts or directory were in: their answer is dropped,
+    // so the account loads them again (initFeature) when it is back.
+    if (s.supportsSync && (!s.contactsLoaded || s.directoryStatus === 'loading')) return undefined;
     return {
       contacts: [...s.contacts],
+      contactsLoaded: s.contactsLoaded,
       addressBooks: [...s.addressBooks],
       supportsSync: s.supportsSync,
+      directoryPrincipals: [...s.directoryPrincipals],
+      directoryLoaded: s.directoryLoaded,
+      directoryStatus: s.directoryStatus,
     };
   },
   restore: (snapshot) => useContactStore.setState(snapshot),

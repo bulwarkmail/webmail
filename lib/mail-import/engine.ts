@@ -483,7 +483,9 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
 
   // ── Uploads, a few at a time ──
   const running = new Set<Promise<void>>();
+  // Connection drops in a row, and in all. One drop fails every upload under way.
   let networkErrors = 0;
+  let drops = 0;
   // The same message twice in one run, before the first has been answered.
   const inFlight = new Set<string>();
   const upload = async (item: Extract<ImportItem, { kind: "message" }>, fileIndex: number) => {
@@ -526,6 +528,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
     const file = new File([item.data], "message.eml", { type: "message/rfc822" });
     for (let attempt = 0; ; attempt++) {
       await waitWhilePaused();
+      const dropsBefore = drops;
       try {
         // Into the user's own account: Stalwart keeps a blob uploaded to a
         // shared account's upload URL where Email/import there can't find it, while one in
@@ -559,6 +562,9 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
         if (status === undefined) {
           // No answer at all: the connection dropped, or a refusal the browser
           // couldn't read. Pause and try again rather than losing messages.
+          // One that started before the last counted drop failed with it.
+          if (drops !== dropsBefore) continue;
+          drops++;
           networkErrors++;
           if (networkErrors > 2) { stop(new ImportStopped("network")); throw new ImportCancelled(); }
           pausedUntil = Math.max(pausedUntil, networkErrors === 1 ? now() + NETWORK_PAUSE_MS : uploadWindowEnd(now()) + 5000);
@@ -637,7 +643,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
         for await (const item of source) {
           if (signal.aborted) throw state.stopped ?? new ImportCancelled();
           if (item.kind === "failed") {
-            fail({ fileIndex: f, index: item.index, label: item.label }, item.reason);
+            fail({ fileIndex: f, index: item.index, label: item.label }, item.reason, item.permanent);
             continue;
           }
           if (item.kind === "skipped") {
@@ -647,6 +653,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
             continue;
           }
           if (item.embeddedSkipped) skip("embedded", item.embeddedSkipped);
+          if (item.attachmentsSkipped) skip("attachment", item.attachmentsSkipped);
           await startUpload(item, f);
           report();
         }

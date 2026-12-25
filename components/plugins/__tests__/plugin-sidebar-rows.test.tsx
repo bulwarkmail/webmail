@@ -151,6 +151,20 @@ describe('sidebar section rows', () => {
 });
 
 describe('sidebar rows given in activate()', () => {
+  it('go when a plugin stops that gave its first rows long after its start', async () => {
+    const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
+    const p = plugin('agenda5');
+    setKnownPlugins([p]);
+    try {
+      activate(p);
+      sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
+      registry.deregister('agenda5');
+      expect(sections.sidebarSectionOf('agenda5')).toBeUndefined();
+    } finally {
+      setKnownPlugins([]);
+    }
+  });
+
   it('stay while the plugin is still starting and go once it stops', async () => {
     const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
     const p = { ...plugin('agenda4'), status: 'enabled' as const };
@@ -219,5 +233,48 @@ describe('sidebar rows: calendar colours, group headings, tooltips', () => {
     await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', title: 'Today, 09:00\nRoom 4' }] }]);
     render(<PluginSidebarSections mailboxId={null} />);
     expect(document.querySelector('[title^="Today"]')?.getAttribute('title')).toBe('Today, 09:00\nRoom 4');
+  });
+
+  it('remembers the colour of a calendar for its own account only', async () => {
+    const { useCalendarStore } = await import('@/stores/calendar-store');
+    const { useAuthStore } = await import('@/stores/auth-store');
+    const dot = () => (document.querySelector('[data-plugin-sidebar-dot] > span') as HTMLElement).style.backgroundColor;
+    useAuthStore.setState({ activeAccountId: 'login-a' });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Work', color: '#14b8a6' }] } as never);
+    const p = plugin('agenda-accounts');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', calendarId: 'cal' }] }]);
+    render(<PluginSidebarSections mailboxId={null} />);
+    act(() => useCalendarStore.setState({ calendars: [] } as never));
+    expect(dot()).toBe('rgb(20, 184, 166)');
+    act(() => useAuthStore.setState({ activeAccountId: 'login-b' }));
+    expect(dot()).toBe('');
+    useAuthStore.setState({ activeAccountId: null });
+  });
+
+  it('reads the calendars once more after they failed to load, not beside the load at sign-in', async () => {
+    const { useCalendarStore } = await import('@/stores/calendar-store');
+    const { useAuthStore } = await import('@/stores/auth-store');
+    const before = { calendar: useCalendarStore.getState(), auth: useAuthStore.getState() };
+    const fetchCalendars = vi.fn(async () => {});
+    useAuthStore.setState({ client: {} as never });
+    useCalendarStore.setState({ calendars: [], isLoading: true, error: null, fetchCalendars });
+    const p = plugin('agenda-retry');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'One', calendarId: 'c1' }, { id: 'b', label: 'Two', calendarId: 'c2' }] }]);
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<PluginSidebarSections mailboxId={null} />);
+      act(() => { vi.advanceTimersByTime(120_000); });
+      expect(fetchCalendars).not.toHaveBeenCalled();
+      act(() => useCalendarStore.setState({ isLoading: false, error: 'Failed to load calendars' }));
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(fetchCalendars).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+      useCalendarStore.setState(before.calendar, true);
+      useAuthStore.setState(before.auth, true);
+    }
   });
 });

@@ -7,6 +7,7 @@ import { TagBadge } from "@/components/email/tag-badge";
 import { useAccountTags, useInboxRights, maySetSharedTags, TagScopeContext, clientForLogin, type TagScope } from "@/hooks/use-account-tags";
 import { useRestriction } from "@/hooks/use-restriction";
 import { MetadataTooLargeError } from "@/lib/jmap/bulwark-metadata";
+import { isComposingKey } from "@/lib/composing-key";
 import { chooseKeywordId, isKeywordNameTaken, MAX_KEYWORD_ID_LENGTH } from "@/lib/keyword-nesting";
 import { MAX_SHARED_TAG_LABEL, groupAccountTags, knownSharedTagColor, type SharedTagChange } from "@/lib/shared-tags";
 import { cn } from "@/lib/cn";
@@ -53,6 +54,7 @@ function SharedTagForm({
     if (valid && !saving) onSave(id, keepsColor ? { label: label.trim() } : { label: label.trim(), color });
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(e)) return;
     if (e.key === "Enter") save();
     if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
   };

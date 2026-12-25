@@ -35,7 +35,7 @@ export function SettingsLinkRow({ label, description, button, onClick }: { label
     <SettingItem label={label} description={description}>
       <Button variant="outline" size="sm" onClick={onClick}>
         {button}
-        <ChevronRight className="w-4 h-4 ms-1 rtl:rotate-180" />
+        <ChevronRight className="w-4 h-4 ms-1" />
       </Button>
     </SettingItem>
   );
@@ -124,7 +124,7 @@ function RemoteContentSection() {
           className="flex items-center gap-2 px-3 py-1.5 bg-muted hover:bg-accent rounded-md transition-colors"
         >
           <span className="text-sm text-foreground">{trustedCount()}</span>
-          <ChevronRight className="w-4 h-4 text-muted-foreground rtl:rotate-180" />
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
         </button>
       </SettingItem>
 

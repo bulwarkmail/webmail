@@ -27,6 +27,8 @@ export type SkipReason =
   | "other"
   /** Messages attached to a PST message, which pst-extractor can't read. */
   | "embedded"
+  /** Attachments of a PST message whose content can't be read; the message itself comes in. */
+  | "attachment"
   /** PST items after a broken one in the same folder, which pst-extractor can't reach. */
   | "unreadable"
   /** Imported by an earlier run of the same import. */
@@ -47,6 +49,8 @@ export interface ImportMessage {
   label: string;
   /** Messages attached to this one that couldn't be read. */
   embeddedSkipped?: number;
+  /** Other attachments of this message that couldn't be read. */
+  attachmentsSkipped?: number;
   /** The special folder (inbox, sent, drafts, trash, junk) the top folder of `folder` is, when the file says so. */
   folderRole?: string;
 }
@@ -58,13 +62,21 @@ export interface ImportSkip {
   label?: string;
 }
 
-/** Couldn't be read now, which may pass: a failure, and the next run tries it again. */
+/** Couldn't be read: a failure, which the next run tries again unless it is `permanent`. */
 export interface ImportReadFailure {
   kind: "failed";
   index: number;
   label: string;
   reason: string;
+  /** The file itself is at fault: trying again won't help. */
+  permanent?: boolean;
 }
+
+/** `reason` for a file in an archive that is damaged or packed in a way the browser can't unpack. */
+export const UNREADABLE_FILE = "import:unreadable_file";
+
+/** Errors that say something about the file on disk or the import, not about one entry of an archive. */
+const NOT_THE_ENTRY = new Set(["AbortError", "NotReadableError", "NotFoundError", "SecurityError"]);
 
 export type ImportItem = ImportMessage | ImportSkip | ImportReadFailure;
 
@@ -226,6 +238,8 @@ async function* mboxFromChunks(
   onIndex: (next: number) => void,
   /** Called with each message's offset in the stream, for a progress that moves message by message. */
   onOffset?: (offset: number) => void,
+  /** The stream broke off: the message it broke off in is not whole, so it is left out. */
+  brokeOff: () => boolean = () => false,
 ): ItemSource {
   const splitter = new MboxSplitter({ maxMessageBytes: options.maxMessageBytes });
   let index = startIndex;
@@ -240,7 +254,7 @@ async function* mboxFromChunks(
     throwIfAborted(options.signal);
     yield* emit(splitter.push(chunk));
   }
-  yield* emit(splitter.end());
+  if (!brokeOff()) yield* emit(splitter.end());
   onIndex(index);
 }
 
@@ -357,21 +371,26 @@ export async function* zipSource(file: File, options: SourceOptions): ItemSource
       let damaged = false;
       const chunks = (async function* () {
         let seen = 0;
-        for await (const chunk of streamZipEntry(file, entry)) {
-          seen += chunk.length;
-          // More than the archive says it holds: nothing behind this is read.
-          if (entry.method !== 0 && seen > entry.size) {
-            damaged = true;
-            return;
+        try {
+          for await (const chunk of streamZipEntry(file, entry)) {
+            seen += chunk.length;
+            // More than the archive says it holds: nothing behind this is read.
+            if (entry.method !== 0 && seen > entry.size) {
+              damaged = true;
+              return;
+            }
+            options.onProgress?.((before + entry.compressedSize * Math.min(1, seen / Math.max(1, entry.size))) / totalBytes);
+            yield chunk;
           }
-          options.onProgress?.((before + entry.compressedSize * Math.min(1, seen / Math.max(1, entry.size))) / totalBytes);
-          yield chunk;
+        } catch (error) {
+          if (NOT_THE_ENTRY.has((error as { name?: string } | null)?.name ?? "")) throw error;
+          damaged = true;
         }
       })();
-      yield* mboxFromChunks(chunks, zipFolder(entry.name, true), options, index, (next) => { index = next; });
+      yield* mboxFromChunks(chunks, zipFolder(entry.name, true), options, index, (next) => { index = next; }, undefined, () => damaged);
       if (damaged) {
         const i = index++;
-        yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "skipped", index: i, reason: "other", label: emlLabel(entry.name) };
+        yield isResumed(options, i) ? { kind: "skipped", index: i, reason: "resumed" } : { kind: "failed", index: i, label: emlLabel(entry.name), reason: UNREADABLE_FILE, permanent: true };
       }
     } else if (isEml(entry.name)) {
       const i = index++;

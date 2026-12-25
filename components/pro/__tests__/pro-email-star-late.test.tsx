@@ -25,6 +25,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }))
 function selectorStore<T extends object>(state: T) {
   const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
+  hook.subscribe = () => () => {};
   return hook;
 }
 
@@ -49,7 +50,7 @@ vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ id
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 const message = (id: string) => ({
   id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },

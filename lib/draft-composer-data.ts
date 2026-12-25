@@ -85,6 +85,7 @@ export function composerDataFromDraft(
     draftId: draft.id,
     draftAccountId: accountId,
     draftLocalAccountId: localAccountId,
+    composerLogin: localAccountId,
     // A reply draft re-opens in compose mode; its threading headers must
     // come along or the reply leaves its thread.
     inReplyTo: draft.inReplyTo ?? undefined,

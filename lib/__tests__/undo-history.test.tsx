@@ -136,7 +136,7 @@ const mail = (subject?: string): EmailRestoreBatch[] => {
   const id = `e${++seq}`;
   return [{ client, points: [point(id)], messages: { [id]: { key: id, subject } } }];
 };
-const act = (title: string, subject?: string) => toastWithUndo(title, undoMoveAction(client, mail(subject), labels));
+const act = (title: string, subject?: string) => toastWithUndo(title, undoMoveAction(useEmailStore.getState, client, mail(subject), labels));
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('the undo deck', () => {
@@ -233,14 +233,14 @@ describe('the undo deck', () => {
   it('names a conversation by its subject when its replies carry Re: and Fwd:', () => {
     const subjects: Record<string, string> = { m1: 'Sprint priorities', m2: 'Re: Sprint priorities', m3: 'RE: Fwd: Sprint priorities' };
     const thread: EmailRestoreBatch[] = [{ client, points: ['m1', 'm2', 'm3'].map(point), messages: Object.fromEntries(Object.entries(subjects).map(([id, subject]) => [id, { key: id, subject }])) }];
-    toastWithUndo('Archived', undoMoveAction(client, thread, labels));
+    toastWithUndo('Archived', undoMoveAction(useEmailStore.getState, client, thread, labels));
 
     expect(front().message).toBe('Sprint priorities');
   });
 
   it('names no message when the action took several different ones', () => {
     const two: EmailRestoreBatch[] = [{ client, points: ['m1', 'm2'].map(point), messages: { m1: { key: 'm1', subject: 'Lunch' }, m2: { key: 'm2', subject: 'Invoice' } } }];
-    toastWithUndo('2 conversations archived', undoMoveAction(client, two, labels));
+    toastWithUndo('2 conversations archived', undoMoveAction(useEmailStore.getState, client, two, labels));
 
     expect(front().message).toBeUndefined();
   });
@@ -248,8 +248,8 @@ describe('the undo deck', () => {
   it('names each card by its own message when two accounts use the same message id', () => {
     const fromA: EmailRestoreBatch[] = [{ client, accountId: 'a', points: [point('k1')], messages: { k1: { key: 'me/a:k1', subject: 'Lunch' } } }];
     const fromB: EmailRestoreBatch[] = [{ client, accountId: 'b', points: [point('k1')], messages: { k1: { key: 'me/b:k1', subject: 'Invoice' } } }];
-    toastWithUndo('Archived', undoMoveAction(client, fromA, labels));
-    toastWithUndo('Archived', undoMoveAction(client, fromB, labels));
+    toastWithUndo('Archived', undoMoveAction(useEmailStore.getState, client, fromA, labels));
+    toastWithUndo('Archived', undoMoveAction(useEmailStore.getState, client, fromB, labels));
 
     expect(front().message).toBe('Invoice');
     expect(front().behind?.[0].message).toBe('Lunch');
@@ -258,8 +258,8 @@ describe('the undo deck', () => {
   it('keeps the card of another account\'s message that happens to have the same id', async () => {
     const fromA: EmailRestoreBatch[] = [{ client, accountId: 'a', points: [point('k1')], messages: { k1: { key: 'me/a:k1' } } }];
     const fromB: EmailRestoreBatch[] = [{ client, accountId: 'b', points: [point('k1')], messages: { k1: { key: 'me/b:k1' } } }];
-    toastWithUndo('Archived A', undoMoveAction(client, fromA, labels));
-    toastWithUndo('Archived B', undoMoveAction(client, fromB, labels));
+    toastWithUndo('Archived A', undoMoveAction(useEmailStore.getState, client, fromA, labels));
+    toastWithUndo('Archived B', undoMoveAction(useEmailStore.getState, client, fromB, labels));
 
     front().behind![0].action.onClick();
     await settle();
@@ -269,8 +269,8 @@ describe('the undo deck', () => {
 
   it('drops a later card for the same message once an earlier one is undone, so it cannot bring the undone action back', async () => {
     const same: EmailRestoreBatch[] = [{ client, points: [point('x1')], messages: { x1: { key: 'x1' } } }];
-    toastWithUndo('Archived', undoMoveAction(client, same, labels));
-    toastWithUndo('Moved to Trash', undoMoveAction(client, same, labels));
+    toastWithUndo('Archived', undoMoveAction(useEmailStore.getState, client, same, labels));
+    toastWithUndo('Moved to Trash', undoMoveAction(useEmailStore.getState, client, same, labels));
     act('Archived other');
 
     front().behind!.find((c) => c.title === 'Archived')!.action.onClick();
@@ -284,8 +284,8 @@ describe('the undo deck', () => {
 
   it('keeps the Undo of an archive after undoing an earlier star on the same message', async () => {
     const starred = [{ id: 'x2', key: 'x2', changes: { $flagged: false } }];
-    toastWithUndo('Starred', undoKeywordAction(client, starred, labels));
-    toastWithUndo('Archived', undoMoveAction(client, [{ client, points: [point('x2')], messages: { x2: { key: 'x2' } } }], labels));
+    toastWithUndo('Starred', undoKeywordAction(useEmailStore.getState, client, starred, labels));
+    toastWithUndo('Archived', undoMoveAction(useEmailStore.getState, client, [{ client, points: [point('x2')], messages: { x2: { key: 'x2' } } }], labels));
 
     front().behind![0].action.onClick();
     await settle();
@@ -295,8 +295,8 @@ describe('the undo deck', () => {
   });
 
   it('drops a later change of the same flag once an earlier one is undone', async () => {
-    toastWithUndo('Starred', undoKeywordAction(client, [{ id: 'x3', key: 'x3', changes: { $flagged: false } }], labels));
-    toastWithUndo('Unstarred', undoKeywordAction(client, [{ id: 'x3', key: 'x3', changes: { $flagged: true } }], labels));
+    toastWithUndo('Starred', undoKeywordAction(useEmailStore.getState, client, [{ id: 'x3', key: 'x3', changes: { $flagged: false } }], labels));
+    toastWithUndo('Unstarred', undoKeywordAction(useEmailStore.getState, client, [{ id: 'x3', key: 'x3', changes: { $flagged: true } }], labels));
 
     front().behind![0].action.onClick();
     await settle();

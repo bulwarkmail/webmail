@@ -193,7 +193,7 @@ describe('scheduled annotation', () => {
 
     it('annotates email with scheduled properties when present in scheduledSubmissionByEmailId', () => {
       const email = makeEmail('email-scheduled');
-      const annotated = annotateScheduledEmail(email, metadataMap);
+      const annotated = annotateScheduledEmail(useEmailStore.getState, email, metadataMap);
 
       expect(annotated.isScheduled).toBe(true);
       expect(annotated.scheduledSendAt).toBe('2026-10-30T10:00:00Z');
@@ -204,7 +204,7 @@ describe('scheduled annotation', () => {
 
     it('returns identical reference when email is not scheduled and not in metadata', () => {
       const email = makeEmail('email-1');
-      const annotated = annotateScheduledEmail(email, metadataMap);
+      const annotated = annotateScheduledEmail(useEmailStore.getState, email, metadataMap);
 
       expect(annotated).toBe(email);
       expect(annotated.isScheduled).toBeUndefined();
@@ -217,7 +217,7 @@ describe('scheduled annotation', () => {
         scheduledSendAt: '2026-10-30T10:00:00Z',
         emailSubmissionId: 'sub-old',
       };
-      const cleaned = annotateScheduledEmail(previouslyScheduled, new Map());
+      const cleaned = annotateScheduledEmail(useEmailStore.getState, previouslyScheduled, new Map());
 
       expect(cleaned.isScheduled).toBeUndefined();
       expect(cleaned.scheduledSendAt).toBeUndefined();
@@ -226,7 +226,7 @@ describe('scheduled annotation', () => {
 
     it('returns original array reference if scheduledSubmissionByEmailId is empty', () => {
       const emails = [makeEmail('email-1')];
-      const result = annotateScheduledEmails(emails, new Map());
+      const result = annotateScheduledEmails(useEmailStore.getState, emails, new Map());
       expect(result).toBe(emails);
     });
 
@@ -545,6 +545,17 @@ describe('undo holds', () => {
     });
 
     const count = () => useEmailStore.getState().scheduledTotal;
+
+    it('leaves it out of further pages and their counts, whichever page the server lists it on', async () => {
+      const pages = [[scheduled('undo-1', T0 + 6_000), scheduled('a', T0 + 1e6)], [scheduled('undo-2', T0 + 6_000), scheduled('b', T0 + 2e6)]];
+      vi.mocked(client.getScheduledEmails).mockImplementation(async (_limit, position) => ({ emails: pages[position ? 1 : 0], hasMore: !position, total: 4, totalByAccount: { acc: 4 }, nextPosition: position ? 4 : 2 }));
+      useEmailStore.setState({ undoHolds: new Map([['undo-1', T0 + 6_000], ['undo-2', T0 + 6_000]]) });
+      await useEmailStore.getState().fetchScheduledEmails(client);
+      await useEmailStore.getState().loadMoreScheduledEmails(client);
+      expect(useEmailStore.getState().scheduledEmails.map((e) => e.emailSubmissionId)).toEqual(['a', 'b']);
+      expect(count()).toBe(2);
+      expect(useEmailStore.getState().scheduledTotalByAccount).toEqual({ acc: 2 });
+    });
 
     it('leaves it out while it waits, and counts what is left once the server let it go', async () => {
       onServer.push(scheduled('undo-1', T0 + 6_000));

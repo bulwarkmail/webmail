@@ -106,8 +106,9 @@ function isValidRule(rule: unknown): rule is FilterRule {
 /**
  * A script that is nothing but an auto-reply (Stalwart writes one): its
  * requires, one `vacation` command and at most a `keep`, which says what
- * happens anyway. Any other statement, or the host's server rules region,
- * would be lost if it were read as that.
+ * happens anyway. Any other statement, the host's server rules region, or an
+ * argument the auto-reply's settings don't hold (:days, :addresses, :from,
+ * :handle) would be lost if it were read as that.
  */
 function detectVacationOnlyScript(content: string): ParseResult | null {
   if (!/\bvacation\b/i.test(content)) return null;
@@ -117,6 +118,7 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
 
   // Without its comments, so that nothing in one is taken for an argument.
   const statement = withoutComments(statements[0].statement);
+  if (tagsOf(statement).some((tag) => tag !== ':subject' && tag !== ':mime')) return null;
   const subjectMatch = statement.match(/:subject\s+"((?:[^"\\]|\\[\s\S])*)"/i);
   const subject = subjectMatch ? unescapeSieveString(subjectMatch[1]) : '';
 
@@ -130,6 +132,17 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
     vacation: { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason },
     externalRequires: [],
   };
+}
+
+/** The `:tag` arguments of a statement without comments, lower-cased. Strings are skipped. */
+function tagsOf(statement: string): string[] {
+  let code = '';
+  for (let i = 0; i < statement.length;) {
+    const end = skipToken(statement, i);
+    code += end === i ? statement[i] : ' ';
+    i = end === i ? i + 1 : end;
+  }
+  return (code.match(/:[a-z_]\w*/gi) ?? []).map((tag) => tag.toLowerCase());
 }
 
 /** `s` without its comments, strings kept as written. */
@@ -385,6 +398,15 @@ function parseValueTail(raw: string): string | string[] | null {
 }
 
 /**
+ * The text of a :matches pattern whose only wildcard is one `*` at its end or
+ * its start, unescaped. Null for any other pattern.
+ */
+function literalAround(pattern: string, side: 'start' | 'end'): string | null {
+  const body = side === 'end' ? /^((?:[^*?\\]|\\[\s\S])*)\*$/.exec(pattern) : /^\*((?:[^*?\\]|\\[\s\S])*)$/.exec(pattern);
+  return body ? body[1].replace(/\\([\s\S])/g, '$1') : null;
+}
+
+/**
  * Classify a :matches value (or values) into starts_with / ends_with /
  * matches by inspecting wildcard positions. For multi-value, all items
  * must share the same shape; otherwise we fall back to 'matches' and
@@ -394,21 +416,9 @@ function classifyMatches(
   values: string | string[],
 ): { comparator: 'starts_with' | 'ends_with' | 'matches'; stripped: string | string[] } {
   const arr = Array.isArray(values) ? values : [values];
-  const isTrailing = (v: string) => {
-    const stars = [...v].filter((c) => c === '*').length;
-    return stars === 1 && v.endsWith('*');
-  };
-  const isLeading = (v: string) => {
-    const stars = [...v].filter((c) => c === '*').length;
-    return stars === 1 && v.startsWith('*');
-  };
-  if (arr.every(isTrailing)) {
-    const stripped = arr.map((v) => v.slice(0, -1));
-    return { comparator: 'starts_with', stripped: Array.isArray(values) ? stripped : stripped[0] };
-  }
-  if (arr.every(isLeading)) {
-    const stripped = arr.map((v) => v.slice(1));
-    return { comparator: 'ends_with', stripped: Array.isArray(values) ? stripped : stripped[0] };
+  for (const [side, comparator] of [['end', 'starts_with'], ['start', 'ends_with']] as const) {
+    const literals = arr.map((v) => literalAround(v, side)).filter((v): v is string => v !== null);
+    if (literals.length === arr.length) return { comparator, stripped: Array.isArray(values) ? literals : literals[0] };
   }
   return { comparator: 'matches', stripped: values };
 }
@@ -541,12 +551,14 @@ function parseAtom(raw: string): FilterCondition | null {
   // Match attachment-aware :mime :anychild tests before the generic header
   // pattern - emitted by our own generator for field === 'attachment'.
   // has_any: ":contains Content-Disposition attachment"
+  // The builder has no "not" for attachment and size tests.
   let m = ATTACHMENT_ANY_TEST_RE.exec(s);
   if (m) {
+    if (negated) return null;
     return { field: 'attachment', comparator: 'has_any', value: '' };
   }
   m = /^header\s+:mime\s+:anychild\s+:matches\s+(\[[\s\S]+?\]|"[^"]+")\s+([\s\S]+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     const result = parseAttachmentTypeTest(m[1], m[2]);
     if (result) return result;
   }
@@ -569,7 +581,7 @@ function parseAtom(raw: string): FilterCondition | null {
   if (m) return parseBodyTest(m, negated);
 
   m = /^size\s+:(over|under)\s+(\d+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     return { field: 'size', comparator: m[1] === 'over' ? 'greater_than' : 'less_than', value: m[2] };
   }
 

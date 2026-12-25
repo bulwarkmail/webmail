@@ -23,6 +23,7 @@ import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
+import { CALENDAR_PRESETS } from "./share-rights";
 import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
@@ -464,8 +465,12 @@ export class CalendarSteps {
 
     const createdId = result.created?.["new-calendar"]?.id;
     if (createdId) {
-      const created = await this.#getCalendarById(accountId, createdId);
-      if (created) return created;
+      // It exists from here on: when only reading it back fails, what was sent stands in for it.
+      const created = await this.#getCalendarById(accountId, createdId).catch((error) => {
+        debug.warn('calendar', 'Reading the new calendar back failed:', error);
+        return null;
+      });
+      return created ?? { myRights: CALENDAR_PRESETS.manager, ...calendar, ...result.created?.["new-calendar"], id: createdId } as Calendar;
     }
     throw new Error("Failed to create calendar");
   }
@@ -537,7 +542,7 @@ export class CalendarSteps {
     if (Object.keys(updates).length === 0) return found;
 
     await this.updateCalendar(found.id, updates as Partial<Calendar>, accountId);
-    return (await this.#getCalendarById(accountId, found.id)) ?? { ...found, ...updates } as Calendar;
+    return (await this.#getCalendarById(accountId, found.id).catch(() => null)) ?? { ...found, ...updates } as Calendar;
   }
   async updateCalendar(calendarId: string, updates: Partial<Calendar>, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
@@ -1483,35 +1488,44 @@ export class CalendarSteps {
    * a method-level error, or a batch in which nothing at all could be
    * destroyed, rejects with the first description. (#434)
    */
-  async batchDeleteCalendarEvents(eventIds: string[], targetAccountId?: string): Promise<{ destroyed: string[]; notDestroyed: Record<string, CalendarSetError> }> {
+  /**
+   * Rejects when nothing was deleted. When a later request fails, `failure` says why, next to
+   * the ids that are gone by then.
+   */
+  async batchDeleteCalendarEvents(eventIds: string[], targetAccountId?: string): Promise<{ destroyed: string[]; notDestroyed: Record<string, CalendarSetError>; failure?: Error }> {
     if (eventIds.length === 0) return { destroyed: [], notDestroyed: {} };
 
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
     const destroyed: string[] = [];
     const notDestroyed: Record<string, CalendarSetError> = {};
 
-    for (const batch of batched(eventIds, this.c.api.getMaxObjectsInSet())) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEvent/set", { accountId, destroy: batch })
-      ], this.calendarUsing());
+    try {
+      for (const batch of batched(eventIds, this.c.api.getMaxObjectsInSet())) {
+        const response = await sendBatch(this.c.transport, [
+          call("CalendarEvent/set", { accountId, destroy: batch })
+        ], this.calendarUsing());
 
-      this.#throwOnCalendarSetError(response, 'delete calendar events');
+        this.#throwOnCalendarSetError(response, 'delete calendar events');
 
-      let destroyedInBatch = 0;
-      const result = resultOf(answerAt(response), "CalendarEvent/set");
-      if (result) {
-        if (result.destroyed) {
-          destroyed.push(...result.destroyed);
-          destroyedInBatch = result.destroyed.length;
+        let destroyedInBatch = 0;
+        const result = resultOf(answerAt(response), "CalendarEvent/set");
+        if (result) {
+          if (result.destroyed) {
+            destroyed.push(...result.destroyed);
+            destroyedInBatch = result.destroyed.length;
+          }
+          if (result.notDestroyed) Object.assign(notDestroyed, result.notDestroyed);
         }
-        if (result.notDestroyed) Object.assign(notDestroyed, result.notDestroyed);
+        if (destroyedInBatch === 0 && batch.length > 0) {
+          const first = Object.values(notDestroyed)[0];
+          throw new Error(
+            `Failed to delete calendar events: ${first?.description || first?.type || 'server refused the request'}`,
+          );
+        }
       }
-      if (destroyedInBatch === 0 && batch.length > 0) {
-        const first = Object.values(notDestroyed)[0];
-        throw new Error(
-          `Failed to delete calendar events: ${first?.description || first?.type || 'server refused the request'}`,
-        );
-      }
+    } catch (error) {
+      if (destroyed.length === 0) throw error;
+      return { destroyed, notDestroyed, failure: error instanceof Error ? error : new Error(String(error)) };
     }
 
     return { destroyed, notDestroyed };

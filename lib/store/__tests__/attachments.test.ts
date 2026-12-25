@@ -519,6 +519,17 @@ describe('what a server error means', () => {
   });
 });
 
+describe('more files than one page', () => {
+  it('come in the same pass, also after one the server refused', async () => {
+    const server = new Files();
+    for (let i = 0; i < 25; i += 1) withFile(server, `m${i}`, `b-${i}`, 3, 25 - i);
+    server.gone.add('b-3');
+    const { engine } = engineFor(server);
+    await engine.requestSync();
+    expect(new Set(server.downloads).size).toBe(25);
+  });
+});
+
 describe('a transfer that breaks', () => {
   it('doesn\'t end the pass: the next file still comes, and this one is tried again', async () => {
     const server = new Files();

@@ -11,6 +11,7 @@ import { type DraftSource } from "@/lib/draft-source";
 import { type useTranslations } from "next-intl";
 import { lazyComponent } from "@/lib/lazy-component";
 import { MailConversationSkeleton } from "@/components/boot-skeleton/mail-skeleton";
+import type { StoreGet } from "@/stores/email/types";
 
 // A phone's conversation only opens on request: it stays out of the first
 // script, and is warmed with the viewer once the first rows are on screen.
@@ -30,6 +31,8 @@ export interface PhoneConversationProps {
   conversationBlobSource: EmailBlobContext | undefined;
   conversationEmails: Email[];
   conversationInJunk: boolean;
+  /** Counts every open and close, so an Undo knows whether its conversation is still the open one. */
+  conversationOpenSeqRef: React.RefObject<number>;
   conversationRole: string | undefined;
   conversationSpamApplicable: boolean;
   conversationThread: ThreadGroup;
@@ -40,7 +43,7 @@ export interface PhoneConversationProps {
   handleDeleteConversationMessage: (target: Email, source: EmailBlobContext, steps: { leave: () => unknown; restore: () => void }) => Promise<void>;
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
-  handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<void>;
+  handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<boolean>;
   handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
@@ -70,9 +73,9 @@ export interface PhoneConversationProps {
 }
 
 /** A conversation opened on a phone, over the list. */
-export function renderPhoneConversation({
+export function renderPhoneConversation(get: StoreGet, {
   activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource, conversationEmails,
-  conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
+  conversationInJunk, conversationOpenSeqRef, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
   handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleDiscardDraft,
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
   handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag,
@@ -96,14 +99,21 @@ export function renderPhoneConversation({
         }).catch(reportDraftOpenFailure);
       }}
       onDiscardDraft={(draft) => {
-        const before = conversationEmails;
-        setConversationEmails(before.filter((e) => e.id !== draft.id));
+        const openSeq = conversationOpenSeqRef.current;
+        const place = conversationEmails.findIndex((e) => e.id === draft.id);
+        setConversationEmails((prev) => prev.filter((e) => e.id !== draft.id));
         discardWithUndo(() => {
           void handleDiscardDraft(draft.id, {
             accountId: conversationBlobSource?.accountId,
             localAccountId: conversationBlobSource?.clientAccountId ?? activeAccountId ?? undefined,
           });
-        }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setConversationEmails(before));
+        }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => {
+          // Opened again since, it was read with the draft still in it.
+          if (conversationOpenSeqRef.current !== openSeq) return;
+          setConversationEmails((prev) => (
+            prev.some((e) => e.id === draft.id) ? prev : [...prev.slice(0, place), draft, ...prev.slice(place)]
+          ));
+        });
       }}
       // Delete in a message's ⋮ (#2124): the rest of the conversation stays
       // open, unless that was its last message.
@@ -143,7 +153,7 @@ export function renderPhoneConversation({
         const target = conversationThread.latestEmail;
         const leaving = (run: () => unknown) => () => { handleMobileBack(); void run(); };
         // The folders of the conversation's own login (moveFoldersFor).
-        const offered = moveFoldersFor([target]);
+        const offered = moveFoldersFor(get, [target]);
         // What its row in the list stands for (#1885).
         const members = disableThreading ? [] : conversationInList(target, activeEmails);
         return {

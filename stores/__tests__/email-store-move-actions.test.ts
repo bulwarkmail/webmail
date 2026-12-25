@@ -1298,6 +1298,32 @@ describe('cross account undo', () => {
       expect(source.restoreEmails).not.toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'e1' })]), undefined);
     });
 
+    it('puts back all others when one message fails to move back, then reports it', async () => {
+      const receipt = (id: string, copy: string): CrossAccountMoveReceipt => ({
+        sourceLogin: 'login-A', sourceJmapAccountId: 'acct-A', sourceEmailId: id,
+        destLogin: 'login-B', destJmapAccountId: 'acct-B', destEmailId: copy,
+      });
+      const point = (id: string, folder: string) => ({ id, mailboxIds: { [folder]: true, 'srv-work-A': true }, seen: false });
+      dest.getEmail.mockImplementation(async (id: string) => {
+        if (id === 'copy-1') throw new Error('gone');
+        return { id, blobId: `blob-${id}`, keywords: {}, receivedAt: '2026-10-01T08:00:00Z' };
+      });
+      source.importRawEmail.mockResolvedValueOnce('back-2').mockResolvedValueOnce('back-3');
+      const refresh = useEmailStore.getState().refreshCurrentMailbox;
+
+      await expect(useEmailStore.getState().undoMove(
+        {} as IJMAPClient,
+        [{ client: source as unknown as IJMAPClient, points: [point('e1', 'srv-inbox-A'), point('e2', 'srv-inbox-A'), point('e3', 'srv-other-A')] }],
+        [receipt('e1', 'copy-1'), receipt('e2', 'copy-2'), receipt('e3', 'copy-3')],
+      )).rejects.toThrow('gone');
+
+      expect(source.restoreEmails.mock.calls.map(([points]) => points)).toEqual([
+        [{ ...point('e2', 'srv-inbox-A'), id: 'back-2' }],
+        [{ ...point('e3', 'srv-other-A'), id: 'back-3' }],
+      ]);
+      expect(refresh).toHaveBeenCalled();
+    });
+
     it('does not take an id of another account for the moved message', async () => {
       // Account B's own `e1` stayed put; only account A's `e1` moved.
       const receipts: CrossAccountMoveReceipt[] = [{
@@ -1499,16 +1525,16 @@ describe('move own login folders', () => {
     });
 
     it('is offered that login\'s folders', () => {
-      expect(moveFoldersFor([row]).mailboxes.map((m) => m.name)).toEqual(['inbox', 'Payroll']);
+      expect(moveFoldersFor(useEmailStore.getState, [row]).mailboxes.map((m) => m.name)).toEqual(['inbox', 'Payroll']);
     });
 
     it('is offered them named by that login\'s address; the active login\'s own folders by none', () => {
       const original = useAccountStore.getState().accounts;
       useAccountStore.setState({ accounts: [{ id: 'login-a', email: 'a@example.org' }, { id: 'login-b', email: 'b@example.org' }] } as never);
       try {
-        expect(moveFoldersFor([row]).owner).toBe('b@example.org');
+        expect(moveFoldersFor(useEmailStore.getState, [row]).owner).toBe('b@example.org');
         useEmailStore.setState({ viewingAccountId: null } as never);
-        expect(moveFoldersFor([row]).owner).toBeUndefined();
+        expect(moveFoldersFor(useEmailStore.getState, [row]).owner).toBeUndefined();
       } finally {
         useAccountStore.setState({ accounts: original } as never);
       }
@@ -1530,7 +1556,7 @@ describe('move own login folders', () => {
 
     it('is refused while that login\'s folder list is not loaded, and moves nothing', async () => {
       useEmailStore.setState({ accountMailboxes: {} } as never);
-      expect(moveFoldersFor([row]).unavailable).toBe('not_connected');
+      expect(moveFoldersFor(useEmailStore.getState, [row]).unavailable).toBe('not_connected');
       await expect(useEmailStore.getState().moveToMailboxCrossAware(a as unknown as IJMAPClient, row.id, 'c')).rejects.toThrow();
       expect(b.moveEmail).not.toHaveBeenCalled();
       expect(a.moveEmail).not.toHaveBeenCalled();
@@ -1562,7 +1588,7 @@ describe('move own login folders', () => {
     });
 
     it('a selection of two logins is offered no folders, and its move is refused', async () => {
-      expect(moveFoldersFor([ofA, ofB]).unavailable).toBe('several_logins');
+      expect(moveFoldersFor(useEmailStore.getState, [ofA, ofB]).unavailable).toBe('several_logins');
       useEmailStore.setState({ selectedEmailKeys: new Set(['login-b/ef:eaaaaab', 'login-a/ee:iaaaaac']) } as never);
       expect(await useEmailStore.getState().batchMoveToMailbox(a as unknown as IJMAPClient, 'c')).toBe(false);
       expect(a.batchMoveEmails).not.toHaveBeenCalled();
@@ -1583,7 +1609,7 @@ describe('move own login folders', () => {
         viewingAccountId: null, selectedMailbox: 'a', mailboxes: A_FOLDERS, accountMailboxes: {},
         emails: [row], selectedEmail: row,
       } as never);
-      expect(moveFoldersFor([row]).mailboxes).toBe(A_FOLDERS);
+      expect(moveFoldersFor(useEmailStore.getState, [row]).mailboxes).toBe(A_FOLDERS);
       await useEmailStore.getState().moveToMailboxCrossAware(a as unknown as IJMAPClient, row.id, 'z');
       expect(a.moveEmail).toHaveBeenCalledWith(row.id, 'z', undefined);
     });

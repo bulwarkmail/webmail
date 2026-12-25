@@ -134,4 +134,45 @@ describe('eventToICS', () => {
 
     expect(line(ics, 'DESCRIPTION:')).toBe('DESCRIPTION:a <b> c');
   });
+
+  it('ends an all-day event the day after its last day, also east of UTC', () => {
+    // Three days in Berlin: the end in UTC falls on the evening before.
+    const ics = eventToICS(event({ start: '2026-11-20T00:00:00', duration: 'P3D', utcEnd: '2026-11-22T23:00:00Z', showWithoutTime: true }));
+
+    expect(line(ics, 'DTSTART')).toBe('DTSTART;VALUE=DATE:20261120');
+    expect(line(ics, 'DTEND')).toBe('DTEND;VALUE=DATE:20261123');
+  });
+
+  it('writes a changed occurrence of a series as an event with RECURRENCE-ID', () => {
+    const ics = unfold(eventToICS(event({
+      utcEnd: '2026-11-20T09:00:00Z',
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }] as CalendarEvent['recurrenceRules'],
+      recurrenceOverrides: {
+        '2026-11-27T09:00:00': { start: '2026-11-27T11:00:00' },
+        '2026-12-01T09:00:00': {},
+      },
+    })));
+    const [series, moved, ...others] = ics.split('BEGIN:VEVENT').slice(1);
+
+    expect(others).toEqual([]);
+    expect(series).toContain('DTSTART;TZID=Europe/Berlin:20261120T090000\r\n');
+    expect(series).toContain('RRULE:FREQ=WEEKLY\r\n');
+    // An occurrence the rule doesn't give is an added date.
+    expect(series.match(/^RDATE.*$/gm)).toEqual(['RDATE;TZID=Europe/Berlin:20261201T090000']);
+    expect(moved).toContain('UID:export-test@example.com\r\n');
+    expect(moved).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20261127T090000\r\n');
+    expect(moved).toContain('DTSTART;TZID=Europe/Berlin:20261127T110000\r\n');
+    expect(moved).toContain('DURATION:PT1H\r\n');
+    expect(moved).not.toContain('RRULE');
+  });
+
+  it('writes every part of the rule', () => {
+    const rule = (parts: object) => line(eventToICS(event({
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'monthly', ...parts }] as CalendarEvent['recurrenceRules'],
+    })), 'RRULE');
+    const weekdays = ['mo', 'tu', 'we', 'th', 'fr'].map((day) => ({ '@type': 'NDay', day }));
+
+    expect(rule({ byDay: weekdays, bySetPosition: [-1] })).toBe('RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1');
+    expect(rule({ frequency: 'yearly', byYearDay: [1, -1], byWeekNo: [20], firstDayOfWeek: 'su' })).toBe('RRULE:FREQ=YEARLY;BYYEARDAY=1,-1;BYWEEKNO=20;WKST=SU');
+  });
 });

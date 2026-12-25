@@ -73,7 +73,7 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
             openEditModal(eventContextMenu.data!, true);
           }}
           onDuplicate={() => handleDuplicateContextMenu(eventContextMenu.data!)}
-          onExportICS={() => handleExportICS(eventContextMenu.data!)}
+          onExportICS={() => void handleExportICS(eventContextMenu.data!)}
           onCopyTitle={() => handleCopyTitle(eventContextMenu.data!)}
           onCopyMeetingLink={() => handleCopyMeetingLink(eventContextMenu.data!)}
           onDelete={() => handleDeleteContextMenu(eventContextMenu.data!)}

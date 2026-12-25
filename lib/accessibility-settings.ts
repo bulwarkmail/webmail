@@ -151,6 +151,11 @@ export const ACCESSIBILITY_DEFAULTS: AccessibilitySettings = {
   showAccessibilityButton: false,
 };
 
+/** Whether the message list comes in pages (simple mode), one row after the other without section headings. */
+export function usesPagedList(s: Pick<AccessibilitySettings, 'simpleMode' | 'simpleModePagedList'>): boolean {
+  return s.simpleMode && s.simpleModePagedList;
+}
+
 export const ACCESSIBILITY_KEYS = Object.keys(ACCESSIBILITY_DEFAULTS) as (keyof AccessibilitySettings)[];
 
 const SYSTEM_TOGGLE = ['system', 'on', 'off'] as const;
@@ -210,6 +215,11 @@ export const UNLOCKABLE_SETTING_KEYS: ReadonlySet<string> = new Set([
  */
 export function toastDurationAtLeast(value: number, min: number): boolean {
   return value === 0 || value >= min;
+}
+
+/** Whether a preset may set `key` to `value` under the admin's toast minimum, if there is one. */
+export function withinToastMinimum(key: string, value: unknown, min: number | undefined): boolean {
+  return key !== 'toastDuration' || typeof min !== 'number' || toastDurationAtLeast(value as number, min);
 }
 
 /** What applyAccessibilityTo() reads. */

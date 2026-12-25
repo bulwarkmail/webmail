@@ -102,6 +102,10 @@ describe('getLuminance', () => {
 });
 
 describe('readableTextOn', () => {
+  it('leaves the text on the theme\'s primary to the theme', () => {
+    expect(readableTextOn('var(--color-primary)')).toBe('var(--color-primary-foreground)');
+  });
+
   it('keeps white text while white holds 4.5:1 on the fill', () => {
     expect(readableTextOn('#2563eb')).toBe('#ffffff');
     expect(readableTextOn('#7c3aed')).toBe('#ffffff');

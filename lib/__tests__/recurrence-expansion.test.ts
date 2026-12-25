@@ -842,6 +842,46 @@ describe('expandRecurringEvents', () => {
 // What the scope code asks when a series is split or changed: how much of
 // a COUNT the occurrences before a date use up, and whether a series still
 // has an occurrence at a recurrence id.
+describe('a start its own rule does not give', () => {
+  // Monday, repeating every Tuesday, 3 times.
+  const event = makeEvent({
+    recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'weekly', byDay: [{ day: 'tu' }], count: 3 })],
+  });
+
+  it('is shown in a range that holds nothing else, and counts as the first occurrence', () => {
+    expect(starts(expand(event, '2025-01-06T00:00:00', '2025-01-07T00:00:00'))).toEqual(['2025-01-06T09:00:00']);
+    expect(starts(expand(event, '2025-01-14T00:00:00', '2025-02-01T00:00:00'))).toEqual(['2025-01-14T09:00:00']);
+    expect(starts(expand(event, '2025-01-01T00:00:00', '2025-02-01T00:00:00'))).toEqual([
+      '2025-01-06T09:00:00', '2025-01-07T09:00:00', '2025-01-14T09:00:00',
+    ]);
+  });
+});
+
+describe('yearly on a weekday without a month', () => {
+  const originalTZ = process.env.TZ;
+  beforeEach(() => { process.env.TZ = 'Europe/Berlin'; });
+  afterEach(() => {
+    if (originalTZ === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTZ;
+  });
+
+  // All-day: midnight in summer time is the 23rd hour of the day before in winter time.
+  const yearly = (byDay: CalendarRecurrenceRule['byDay']) => makeEvent({
+    start: '2025-01-06T00:00:00',
+    showWithoutTime: true,
+    recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'yearly', byDay })],
+  });
+
+  it('gives that weekday in every month', () => {
+    expect(expand(yearly([{ day: 'mo' }]), '2026-01-01T00:00:00', '2027-01-01T00:00:00')).toHaveLength(52);
+  });
+
+  it('counts a numbered weekday within the year', () => {
+    const out = expand(yearly([{ day: 'mo', nthOfPeriod: 20 }, { day: 'fr', nthOfPeriod: -1 }]), '2026-01-01T00:00:00', '2027-01-01T00:00:00');
+    expect(starts(out)).toEqual(['2026-05-18T00:00:00', '2026-12-25T00:00:00']);
+  });
+});
+
 describe('occurrencesBefore', () => {
   it('counts the occurrences before a date, the start included', () => {
     expect(occurrencesBefore('2026-12-07T10:00:00', rule({ frequency: 'weekly', count: 6 }), '2026-12-21T10:00:00')).toBe(2);
@@ -934,5 +974,15 @@ describe('daily recurrence across a DST gap', () => {
     const out = expandRecurringEvents([daily('2026-08-20T00:00:00', true)], '2026-09-07T00:00:00', '2026-09-14T00:00:00');
     expect(out).toHaveLength(7);
     expect(out.map((o) => o.start.slice(11, 16))).toEqual(Array(7).fill('00:00'));
+  });
+});
+
+describe('a long series with a count', () => {
+  it('still has its occurrences after more than 2000 periods', () => {
+    const daily = makeEvent({ start: '2018-01-01T09:00:00', recurrenceRules: [rule({ frequency: 'daily', count: 3000 })] });
+    expect(starts(expand(daily, '2026-03-01T00:00:00', '2026-03-03T00:00:00')).map((start) => start.slice(0, 10)))
+      .toEqual(['2026-03-01', '2026-03-02']);
+    expect(expand(daily, '2026-03-20T00:00:00', '2026-03-22T00:00:00')).toEqual([]);
+    expect(occurrencesBefore('2018-01-01T09:00:00', rule({ frequency: 'daily', count: 3000 }), '2025-01-01T09:00:00')).toBe(2557);
   });
 });

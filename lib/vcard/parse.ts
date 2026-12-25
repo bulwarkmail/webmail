@@ -3,10 +3,10 @@ import { nextValueKey } from "@/lib/contacts/value-list";
 import { generateUUID } from "@/lib/uuid";
 import {
   decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, joinQpSoftBreaks,
-  parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, stripUriScheme, unfoldLines,
+  parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, splitValue, stripUriScheme, unfoldLines,
 } from "./syntax";
 import {
-  X_ONLINE_SERVICES, androidEventKind, androidRelation, anniversaryKindFromLabel, relationFromLabel,
+  X_ONLINE_SERVICES, androidEventKind, androidRelation, anniversaryKindFromLabel, ownTypes, relationFromLabel,
   typeToContext, typeToPhoneFeatures, vcardSexToGrammaticalGender,
 } from "./mappings";
 import { parseVcardDate } from "./dates";
@@ -91,10 +91,14 @@ interface CardDraft {
   maidenName?: string;
 }
 
-/** One value of a property: `val` decoded, `rawValue` as written (inline base64 media). */
+/**
+ * One value of a property: `val` decoded, `escaped` with its backslash escapes
+ * (to split with splitValue), `rawValue` as written (inline base64 media).
+ */
 interface PropertyValue {
   propName: string;
   val: string;
+  escaped: string;
   rawValue: string;
   params: Record<string, string>;
   pref: number | undefined;
@@ -146,6 +150,12 @@ function addNickname(card: ContactCard, name: string): void {
   if (key) card.nicknames[key] = { name };
 }
 
+function addNote(card: ContactCard, note: string): void {
+  if (!card.notes) card.notes = {};
+  const key = nextValueKey(card.notes, "n");
+  if (key) card.notes[key] = { note };
+}
+
 /** The first address of the card, made when it has none. */
 function firstAddress(card: ContactCard): NonNullable<ContactCard["addresses"]>[string] {
   if (!card.addresses) card.addresses = {};
@@ -171,7 +181,8 @@ function addMedia(
   const key = nextValueKey(card.media, "m");
   if (!key) return;
   const encoding = params.ENCODING?.toUpperCase();
-  const mediaType = params.MEDIATYPE || (params.TYPE && (params.TYPE.includes("/") || formats.test(params.TYPE)) ? params.TYPE : "");
+  const type = ownTypes(params.TYPE);
+  const mediaType = params.MEDIATYPE || (type && (type.includes("/") || formats.test(type)) ? type : "");
   if (encoding === "B" || encoding === "BASE64") {
     const mime = mediaType.includes("/") ? mediaType : mediaType ? `${family}/${mediaType.toLowerCase()}` : fallbackMime;
     card.media[key] = {
@@ -187,6 +198,12 @@ function addMedia(
     };
   }
 }
+
+/** The key formats vCard 2.1/3.0 name in TYPE, as MIME types. */
+const KEY_FORMATS: Record<string, string | undefined> = {
+  PGP: "application/pgp-keys",
+  X509: "application/pkix-cert",
+};
 
 const NAME_PROPERTIES: Record<string, PropertyHandler> = {
   FN: ({ card }, { val }) => {
@@ -206,12 +223,12 @@ const NAME_PROPERTIES: Record<string, PropertyHandler> = {
       card.name.full = val;
     }
   },
-  N: ({ card }, { val }) => {
+  N: ({ card }, { escaped }) => {
     // vCard N: family;given;additional;prefix;suffix  (RFC 6350 §6.2.2)
     // Mapped to JSContact-standard kinds (RFC 9553 §2.2.1):
     //   prefix→title, additional→given2, suffix→generation.
     // Pushed in natural display order so `isOrdered: true` renders correctly.
-    const nParts = val.split(";");
+    const nParts = splitValue(escaped, ";");
     const components: NameComponent[] = [];
     if (nParts[3]) components.push({ kind: "title", value: nParts[3] });
     if (nParts[1]) components.push({ kind: "given", value: nParts[1] });
@@ -242,11 +259,9 @@ function addImpp({ card }: CardDraft, { propName, val, params, pref }: PropertyV
     svc.service = params["X-SERVICE-TYPE"];
   } else if (params.SERVICE) {
     svc.service = params.SERVICE;
-  } else if ((propName === "X-SOCIALPROFILE" || propName === "SOCIALPROFILE") && params.TYPE) {
-    const typeVal = params.TYPE.toLowerCase();
-    if (typeVal !== "work" && typeVal !== "home") {
-      svc.service = params.TYPE;
-    }
+  } else if (propName === "X-SOCIALPROFILE" || propName === "SOCIALPROFILE") {
+    const service = ownTypes(params.TYPE);
+    if (service) svc.service = service;
   }
   if (params["X-USER"]) svc.user = params["X-USER"];
   if (params["X-ABLABEL"]) svc.label = params["X-ABLABEL"];
@@ -286,8 +301,7 @@ const CONTACT_PROPERTIES: Record<string, PropertyHandler> = {
     card.onlineServices[key] = {
       uri: val,
       contexts: typeToContext(params.TYPE),
-      label: params["X-ABLABEL"] ||
-        (params.TYPE?.toLowerCase() === "home" || params.TYPE?.toLowerCase() === "work" ? undefined : params.TYPE),
+      label: params["X-ABLABEL"] || ownTypes(params.TYPE),
       pref,
     };
   },
@@ -315,22 +329,28 @@ const CONTACT_PROPERTIES: Record<string, PropertyHandler> = {
       pref,
     };
   },
-  KEY: ({ card }, { val, params }) => {
+  KEY: ({ card }, { val, rawValue, params }) => {
+    const type = ownTypes(params.TYPE);
+    const mediaType = params.MEDIATYPE || (type?.includes("/") ? type : KEY_FORMATS[type?.toUpperCase() ?? ""]);
+    const encoding = params.ENCODING?.toUpperCase();
     if (!card.cryptoKeys) card.cryptoKeys = {};
     const key = nextValueKey(card.cryptoKeys, "k");
     if (!key) return;
     card.cryptoKeys[key] = {
-      uri: val,
-      mediaType: params.MEDIATYPE || (params.TYPE && params.TYPE.includes("/") ? params.TYPE : undefined),
+      // Inline base64 (vCard 2.1/3.0) becomes a data: URI, as for pictures.
+      uri: encoding === "B" || encoding === "BASE64"
+        ? `data:${mediaType ?? "application/octet-stream"};base64,${rawValue.replace(/\s/g, "")}`
+        : val,
+      mediaType,
       contexts: typeToContext(params.TYPE),
     };
   },
 };
 
 const ADDRESS_PROPERTIES: Record<string, PropertyHandler> = {
-  ADR: ({ card }, { val, params, pref }) => {
+  ADR: ({ card }, { escaped, params, pref }) => {
     if (!card.addresses) card.addresses = {};
-    const adrParts = val.split(";");
+    const adrParts = splitValue(escaped, ";");
     const key = nextValueKey(card.addresses, "a");
     if (!key) return;
     card.addresses[key] = {
@@ -391,14 +411,15 @@ function addTitle(card: ContactCard, name: string, kind: "title" | "role"): void
 }
 
 const WORK_PROPERTIES: Record<string, PropertyHandler> = {
-  ORG: ({ card }, { val }) => {
+  ORG: ({ card }, { escaped }) => {
     if (!card.organizations) card.organizations = {};
-    const orgParts = val.split(";").filter(Boolean);
+    // ";Sales" is a department without an organization name.
+    const [name, ...units] = splitValue(escaped, ";");
     const key = nextValueKey(card.organizations, "o");
     if (!key) return;
     card.organizations[key] = {
-      name: orgParts[0],
-      units: orgParts.slice(1).map(u => ({ name: u })),
+      name: name || undefined,
+      units: units.filter(Boolean).map(u => ({ name: u })),
     };
   },
   TITLE: ({ card }, { val }) => addTitle(card, val, "title"),
@@ -447,12 +468,12 @@ const MEDIA_PROPERTIES: Record<string, PropertyHandler> = {
 };
 
 const SPEAK_TO_AS_PROPERTIES: Record<string, PropertyHandler> = {
-  GENDER: ({ card }, { val }) => {
+  GENDER: ({ card }, { escaped }) => {
     // vCard 4.0 §6.2.7: sex-component[;identity-component]. We map the
     // sex letter to JSContact's grammaticalGender and stuff the free-
     // form identity into pronouns (a coarse approximation; RFC 9554's
     // PRONOUNS / GRAMGENDER, handled below, are preferred when present).
-    const gParts = val.split(";");
+    const gParts = splitValue(escaped, ";");
     const sexCode = gParts[0]?.toUpperCase();
     const identityText = gParts[1];
     if (sexCode || identityText) {
@@ -508,7 +529,7 @@ const RELATION_PROPERTIES: Record<string, PropertyHandler> = {
     if (params.TYPE) {
       for (const t of params.TYPE.split(",")) {
         const norm = t.trim().toLowerCase();
-        if (norm) relation[norm] = true;
+        if (norm && norm !== "pref") relation[norm] = true;
       }
     }
     card.relatedTo[val] = { relation: Object.keys(relation).length > 0 ? relation : undefined };
@@ -539,14 +560,11 @@ const CARD_PROPERTIES: Record<string, PropertyHandler> = {
     card.members[memberUri] = true;
   },
   NOTE: ({ card }, { val }) => {
-    if (!card.notes) card.notes = {};
-    const key = nextValueKey(card.notes, "n");
-    if (!key) return;
-    card.notes[key] = { note: val };
+    addNote(card, val);
   },
-  CATEGORIES: ({ card }, { val }) => {
+  CATEGORIES: ({ card }, { escaped }) => {
     if (!card.keywords) card.keywords = {};
-    const cats = val.split(",").map(c => c.trim()).filter(Boolean);
+    const cats = splitValue(escaped, ",").map(c => c.trim()).filter(Boolean);
     for (const cat of cats) {
       card.keywords[cat] = true;
     }
@@ -559,10 +577,10 @@ const CARD_PROPERTIES: Record<string, PropertyHandler> = {
   SOURCE: ({ card }, { val }) => { card.source = val; },
   // ---- RFC 9554 vCard 4.0 extensions ----
   CREATED: ({ card }, { val }) => { card.created = val; },
-  "X-ANDROID-CUSTOM": ({ card }, { val, params }) => {
+  "X-ANDROID-CUSTOM": ({ card }, { escaped, params }) => {
     // Android's catch-all for fields vCard has no property for:
     //   vnd.android.cursor.item/<kind>;<value>;<type>;;;…
-    const parts = val.split(";");
+    const parts = splitValue(escaped, ";");
     const mime = (parts[0] || "").toLowerCase();
     const kind = mime.substring(mime.lastIndexOf("/") + 1);
     const value = parts[1] || "";
@@ -599,26 +617,15 @@ const PROPERTY_HANDLERS = new Map<string, PropertyHandler>(Object.entries({
  * Attach BIRTHPLACE/DEATHPLACE to the matching anniversary, creating an
  * anniversary entry if no BDAY/DEATHDATE was present.
  */
+/** A place without its date goes into the notes: an anniversary needs a date, and the server refuses one without. */
 function attachPlaces(card: ContactCard, birthPlace: string | undefined, deathPlace: string | undefined): void {
-  if (!birthPlace && !deathPlace) return;
-  if (!card.anniversaries) card.anniversaries = {};
-  if (birthPlace) {
-    let birth = Object.values(card.anniversaries).find(a => a.kind === "birth");
-    if (!birth) {
-      card.anniversaries.a0 = { kind: "birth", date: "" };
-      birth = card.anniversaries.a0;
-    }
-    birth.place = { fullAddress: birthPlace };
-  }
-  if (deathPlace) {
-    let death = Object.values(card.anniversaries).find(a => a.kind === "death");
-    if (!death) {
-      const key = `a${Object.keys(card.anniversaries).length}`;
-      card.anniversaries[key] = { kind: "death", date: "" };
-      death = card.anniversaries[key];
-    }
-    death.place = { fullAddress: deathPlace };
-  }
+  const attach = (kind: "birth" | "death", label: string, place: string) => {
+    const entry = Object.values(card.anniversaries ?? {}).find(a => a.kind === kind);
+    if (entry) entry.place = { fullAddress: place };
+    else addNote(card, `${label}: ${place}`);
+  };
+  if (birthPlace) attach("birth", "Birthplace", birthPlace);
+  if (deathPlace) attach("death", "Place of death", deathPlace);
 }
 
 function buildContact(raw: Map<string, string[]>): ContactCard | null {
@@ -639,11 +646,11 @@ function buildContact(raw: Map<string, string[]>): ContactCard | null {
     const service = Object.hasOwn(X_ONLINE_SERVICES, propName) ? X_ONLINE_SERVICES[propName] : undefined;
 
     for (const rawValue of values) {
-      const decoded = isQuotedPrintable
+      const escaped = isQuotedPrintable
         ? decodeQuotedPrintable(rawValue, params.CHARSET)
         : rawValue;
-      const val = decodeValue(decoded);
-      if (handler) handler(draft, { propName, val, rawValue, params, pref });
+      const val = decodeValue(escaped);
+      if (handler) handler(draft, { propName, val, escaped, rawValue, params, pref });
       else if (service) addOnlineService(card, val, service, params, pref);
     }
   }

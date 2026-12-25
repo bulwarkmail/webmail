@@ -20,7 +20,7 @@ const asSetting = (app: { id: string; url: string; name: string }): SidebarApp =
 const initialPolicy = usePolicyStore.getState().policy;
 
 beforeEach(() => {
-  useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {} });
+  useSidebarAppFramesStore.setState({ frames: [], shown: [], badges: {} });
   useSettingsStore.setState({ sidebarApps: apps.map(asSetting), keepAppsLoaded: true });
   usePolicyStore.setState({ policy: initialPolicy, loaded: true });
 });
@@ -38,6 +38,8 @@ function Page({ app }: { app: (typeof apps)[number] | null }) {
     </>
   );
 }
+
+const place = (name: string) => screen.getByTitle(name).closest('[data-app-frame]');
 
 function open(app: (typeof apps)[number], keepOthers = true) {
   act(() => useSidebarAppFramesStore.getState().open(app, keepOthers));
@@ -63,7 +65,8 @@ describe('InlineAppView', () => {
     open(apps[1]);
     rerender(<Page app={apps[1]} />);
     expect(screen.getByTitle('App B')).toHaveClass('invisible');
-    expect(screen.getByTitle('App A')).toHaveClass('hidden');
+    expect(place('App A')).toHaveClass('hidden');
+    expect(place('App B')).not.toHaveClass('hidden');
     expect(screen.getByTitle('App A')).not.toHaveClass('invisible');
   });
 
@@ -77,7 +80,7 @@ describe('InlineAppView', () => {
     open(apps[0]);
     rerender(<Page app={apps[0]} />);
     const frame = screen.getByTitle('App A');
-    expect(frame).not.toHaveClass('hidden');
+    expect(place('App A')).not.toHaveClass('hidden');
     expect(frame).not.toHaveClass('invisible');
   });
 });
@@ -94,14 +97,26 @@ describe('frames across pages', () => {
     // Another page, with no app open.
     rerender(<Page app={null} />);
     expect(screen.getByTitle('App A')).toBe(frame);
-    expect(frame.closest('[data-sidebar-app-frames]')).toHaveClass('hidden');
+    expect(frame.closest('[data-app-frame]')).toHaveClass('hidden');
 
     // Opening it there shows the same frame, not a new one.
     open(apps[0]);
     rerender(<Page app={apps[0]} />);
     expect(screen.getByTitle('App A')).toBe(frame);
-    expect(frame.closest('[data-sidebar-app-frames]')).not.toHaveClass('hidden');
+    expect(frame.closest('[data-app-frame]')).not.toHaveClass('hidden');
     expect(frame).not.toHaveClass('invisible');
+  });
+
+  // React moves nodes to follow a list's order, and a frame that moves in the page loads again.
+  it('never moves a frame when its app is opened again', () => {
+    open(apps[0]);
+    open(apps[1]);
+    render(<Page app={apps[1]} />);
+    const order = () => screen.getAllByTitle(/^App/).map((frame) => frame.getAttribute('title'));
+    const before = order();
+    open(apps[0]);
+    expect(useSidebarAppFramesStore.getState().frames.map((frame) => frame.id)).toEqual(['b', 'a']);
+    expect(order()).toEqual(before);
   });
 
   it('keeps only the open app with Keep apps loaded off, and drops it on close', () => {

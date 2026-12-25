@@ -422,12 +422,13 @@ export class MessageWriteSteps {
       assertSetSucceeded(response, 'Failed to remove from folder');
     }
   }
-  async restoreEmails(emails: Array<{ id: string; mailboxIds: Record<string, boolean>; seen?: boolean }>, accountId?: string): Promise<void> {
+  async restoreEmails(emails: Array<{ id: string; mailboxIds: Record<string, boolean>; seen?: boolean; spam?: Record<string, boolean> }>, accountId?: string): Promise<void> {
     if (emails.length === 0) return;
     for (const batch of batched(emails, this.c.api.getMaxObjectsInSet())) {
       const update = Object.fromEntries(batch.map(email => [email.id, {
         mailboxIds: email.mailboxIds,
         ...(email.seen === undefined ? {} : { [keywordPointer(KEYWORD_SEEN)]: email.seen ? true : null }),
+        ...Object.fromEntries(Object.entries(email.spam ?? {}).map(([keyword, on]) => [keywordPointer(keyword), on ? true : null])),
       }]));
       const response = await mail.sendEmailSet(this.c.transport, { accountId: accountId || this.c.accountId, update });
       assertSetSucceeded(response, 'Failed to restore emails');

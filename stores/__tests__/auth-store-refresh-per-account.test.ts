@@ -228,3 +228,14 @@ describe('auth-store: token refresh is scoped to the account that needs it', () 
     }
   });
 });
+
+describe('failed renewals after a sign-out', () => {
+  it.each(['one account', 'all accounts'])('do not count against the next sign-in, signing out %s', async (which) => {
+    const { MAX_PERMANENT_REFRESH_FAILURES, clearAllRefreshTimers, clearRefreshTimer, recordPermanentRefreshFailure } =
+      await import('../auth/refresh-schedule');
+    for (let i = 1; i < MAX_PERMANENT_REFRESH_FAILURES; i++) expect(recordPermanentRefreshFailure(500, which)).toBe(false);
+    if (which === 'one account') clearRefreshTimer(which);
+    else clearAllRefreshTimers();
+    expect(recordPermanentRefreshFailure(500, which)).toBe(false);
+  });
+});

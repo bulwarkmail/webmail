@@ -8,6 +8,7 @@ import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useContactStore } from '@/stores/contact-store';
+import { useLocaleStore } from '@/stores/locale-store';
 import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from '@/lib/birthday-calendar';
 import { calendarHooks, taskHooks } from '../plugin-hooks';
 
@@ -204,6 +205,19 @@ describe('api.calendar', () => {
     await expect(call(WRITE, 'calendar.updateEvent', 'e1', {})).rejects.toThrow(/patch is empty/);
   });
 
+  it('moves an event to a time in UTC and keeps its time zone', async () => {
+    await call(WRITE, 'calendar.updateEvent', 'e1', { start: '2026-05-01T07:30:00Z' });
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({
+      start: '2026-05-01T09:30:00', duration: 'PT15M', timeZone: 'Europe/Berlin',
+    }), false, undefined);
+  });
+
+  it.each(['PT0S', 'P400D'])('moves an event that lasts %s and keeps its length', async (duration) => {
+    client.getCalendarEvent.mockResolvedValue(event({ duration }));
+    await call(WRITE, 'calendar.updateEvent', 'e1', { start: '2026-05-04T10:00' });
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith('e1', expect.objectContaining({ start: '2026-05-04T10:00:00', duration }), false, undefined);
+  });
+
   // A plugin writes plain text; left labelled text/html, other clients would
   // run its lines together.
   it('labels a description written over an HTML one as plain text', async () => {
@@ -227,6 +241,17 @@ describe('api.calendar', () => {
       { id: 'cal-todo', name: 'To do', color: '', isVisible: true, isDefault: false, isTasksOnly: true },
       { id: BIRTHDAY_CALENDAR_ID, name: 'Birthdays', color: '#f59e0b', isVisible: true, isDefault: false, isTasksOnly: false },
     ]);
+  });
+
+  it('gives the birthday calendar its name in the app\'s language', async () => {
+    useSettingsStore.setState({ showBirthdayCalendar: true });
+    useLocaleStore.setState({ locale: 'de' });
+    try {
+      const cals = await call(READ_WITH_CONTACTS, 'calendar.listCalendars') as { id: string; name: string }[];
+      expect(cals.find((c) => c.id === BIRTHDAY_CALENDAR_ID)?.name).toBe('Geburtstage');
+    } finally {
+      useLocaleStore.setState({ locale: 'auto' });
+    }
   });
 
   it('returns contact birthdays in getEvents only when contacts:read is held and showBirthdayCalendar is enabled', async () => {

@@ -823,7 +823,7 @@ describe('saved searches', () => {
   const LOGIN_A = 'a@example.com@mail.example.com';
   const LOGIN_B = 'b@example.com@mail.example.com';
 
-  const { pluginFilter: _plugin, ...filters } = DEFAULT_SEARCH_FILTERS;
+  const { pluginFilter: _plugin, quick: _quick, ...filters } = DEFAULT_SEARCH_FILTERS;
   const saved = (id: string, name: string, query = 'invoice'): SavedSearch =>
     ({ id, name, query, mailboxId: '', filters: { ...filters, hasAttachment: true } });
 

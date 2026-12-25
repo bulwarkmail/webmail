@@ -43,6 +43,8 @@ export interface EmailRestorePoint {
   /** The server's own folder ids, not the list's `account:id` names. */
   mailboxIds: Record<string, boolean>;
   seen: boolean;
+  /** The spam keywords as they were, for an action that changes them. */
+  spam?: { $junk: boolean; $notjunk: boolean };
 }
 
 /** Restore points of one login and JMAP account, as the action reached them. */
@@ -133,7 +135,7 @@ export interface EmailStore {
   quota: StorageQuota | null;
   processingReadStatus: Set<string>; // Track emails being marked as read/unread
   selectedEmailKeys: Set<string>; // Track selected emails for batch operations
-  // Emails the user just read (unread view) or unstarred (starred view) that
+  // Emails (by emailKeyFor) the user just read (unread view) or unstarred (starred view) that
   // should stay visible in that self-filtering cross view until it is re-opened,
   // instead of vanishing on the next push refresh. In a folder sorted on a
   // keyword (#718): the open conversation's rows and the held ones (listHold),
@@ -230,7 +232,7 @@ export interface EmailStore {
   // per-role unified views. Mutually exclusive with unifiedRole; both run under
   // isUnifiedView.
   crossView: CrossView | null;
-  unifiedErrors: Map<string, string>; // accountId -> error message
+  unifiedErrors: Map<string, string>; // see UnifiedFetchResult.errors
   // Unified-section sidebar badges. These are NOT an independent source of
   // truth: they are a pure projection of the live per-account mailbox lists
   // (`mailboxes` + `accountMailboxes`) over the last-known unified scope
@@ -307,6 +309,13 @@ export interface EmailStore {
    * body, headers or attachments to show them.
    */
   beginOpenEmail: (row: Email) => void;
+  /**
+   * The same over a message on screen: that one stays there and is the one every action is on
+   * until the next is in. Only the list's mark moves at once, and what steps from it.
+   */
+  holdForOpenEmail: (row: Email) => void;
+  /** The row picked last and the message it was picked over (its key); see pickedEmail. */
+  opening: { email: Email; over: string } | null;
   /** The fetched message replaces the row beginOpenEmail showed (one write). */
   finishOpenEmail: (email: Email) => void;
   /** The fetch failed: back to what was open before, without the loading state. */
@@ -323,7 +332,8 @@ export interface EmailStore {
   fetchTagCounts: (client: IJMAPClient) => Promise<void>;
   /** Take the email, not its id: the id alone collides across accounts. */
   toggleEmailSelection: (email: SelectableEmail) => void;
-  selectRangeEmails: (target: SelectableEmail) => void;
+  /** `messageRow`: asked from a message under its unfolded conversation, so a range takes that message, not the whole conversation. */
+  selectRangeEmails: (target: SelectableEmail, messageRow?: boolean) => void;
   /**
    * Shift+Arrow (and Shift+J/K): grow or shrink the selection by one row,
    * from the open or last ticked message, like a desktop mail client. (#992)
@@ -380,8 +390,10 @@ export interface EmailStore {
    * `forceDelete`: the folder it is deleted from destroys (Trash), and the
    * user was asked so; the store still destroys only a message that is in
    * nothing else, and never one the question said would go to the Trash.
+   * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
+   * destroyed in whatever folder it is.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */
@@ -525,8 +537,9 @@ export interface EmailStore {
    * or moved to the Trash by where it is (deleteDestroys). `mayDestroy`: the
    * keys the user's question said would be destroyed; one that went to
    * Trash while the question was open is never destroyed unasked.
+   * `anywhere`: those keys are destroyed in whatever folder they are (Shift+Delete).
    */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>) => Promise<boolean>;
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.
@@ -709,11 +722,6 @@ export interface EmailActionSource {
   accountId?: string;
   /** The message as the caller holds it: its flags and folders when no list row is the same message. */
   email?: Pick<Email, 'keywords' | 'mailboxIds'> & Partial<Pick<Email, 'threadId' | 'sourceAccountId'>>;
-  /**
-   * Act only when a list row is this message: a host that writes the message
-   * itself (a Pro folder tab) keeps that row in step this way.
-   */
-  listedOnly?: boolean;
 }
 
 export type StoreGet = () => EmailStore;

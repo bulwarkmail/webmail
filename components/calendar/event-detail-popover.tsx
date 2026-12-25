@@ -38,6 +38,7 @@ import { ParticipantStatusBadge } from "./rsvp-buttons";
 import { AnswerBars, useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { isEditableEventTarget, shortcutKey } from "@/lib/keyboard";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
@@ -57,7 +58,8 @@ interface EventDetailPopoverProps {
   /** Prints the event on a sheet of its own. */
   onPrint?: () => void;
   onClose: () => void;
-  onSaveNote: (note: string) => void;
+  /** Resolves to whether the note was saved; the text stays in the field when it wasn't. */
+  onSaveNote: (note: string) => Promise<boolean>;
   /** Without a target: the user's own answer on this event. */
   onRsvp?: (status: CalendarParticipant["participationStatus"], target?: AnswerTarget) => void;
   onMouseEnter?: () => void;
@@ -213,7 +215,7 @@ function EventParticipantList({
                 <span className="text-muted-foreground ms-1">({optionalRole})</span>
               )}
             </span>
-            <ParticipantStatusBadge status={p.status} className="text-[0.625rem]" />
+            <ParticipantStatusBadge status={p.status} className="text-3xs" />
           </li>
         ))}
       </ul>
@@ -405,7 +407,9 @@ function EventDetailCard({
     return () => cancelAnimationFrame(frame);
   }, [pinned, placed]);
 
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (isEditableEventTarget(e)) return;
@@ -418,7 +422,7 @@ function EventDetailCard({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose, onEdit, noteExpanded, canEditBody]);
+  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody]);
 
   useOutsidePress(true, [popoverRef], (e) => {
     const target = e.target as Element | null;
@@ -428,15 +432,18 @@ function EventDetailCard({
   }, { defer: true });
 
 
+  const savingNoteRef = useRef(false);
   const handleSaveNote = useCallback(async () => {
     const trimmed = noteText.trim();
-    if (!trimmed) return;
+    if (!trimmed || savingNoteRef.current) return;
+    savingNoteRef.current = true;
     setIsSavingNote(true);
     try {
-      onSaveNote(trimmed);
+      if (!(await onSaveNote(trimmed))) return;
       setNoteText("");
       setNoteExpanded(false);
     } finally {
+      savingNoteRef.current = false;
       setIsSavingNote(false);
     }
   }, [noteText, onSaveNote]);
@@ -548,12 +555,12 @@ function EventDetailCard({
             <bdi>{event.title || t("events.no_title")}</bdi>
           </h3>
           {event.status === "tentative" && (
-            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[0.625rem] font-medium bg-warning/15 text-amber-600 dark:text-amber-400">
+            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-medium bg-warning/15 text-amber-600 dark:text-amber-400">
               {t("detail.tentative")}
             </span>
           )}
           {event.status === "cancelled" && (
-            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[0.625rem] font-medium bg-destructive/10 text-red-600 dark:text-red-400 line-through">
+            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-3xs font-medium bg-destructive/10 text-red-600 dark:text-red-400 line-through">
               {t("detail.cancelled")}
             </span>
           )}
@@ -692,6 +699,7 @@ function EventDetailCard({
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 onKeyDown={handleNoteKeyDown}
+                readOnly={isSavingNote}
                 placeholder={t("detail.add_note")}
                 rows={2}
                 autoFocus

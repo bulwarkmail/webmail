@@ -1,12 +1,13 @@
 /**
- * The registrable ("organizational") domain of a host name, from a list of
- * common public suffixes rather than the full Public Suffix List. Shared by
- * the sender icon proxy, the BIMI lookups and the avatar, which all fall back
- * from a subdomain to the domain it belongs to.
+ * The registrable ("organizational") domain of a host name, from the common
+ * public suffixes only: short enough for the first script of every page. The
+ * server, and what the browser loads on demand, go by the whole list in
+ * lib/public-suffixes.ts, which contains this one. A name below a suffix that
+ * is only there counts here as one below the suffix.
  */
 
 // Known multi-label public suffixes: the registrable domain is the suffix plus one label.
-const MULTI_PART_TLDS = new Set([
+const LISTED_SUFFIXES = [
   // .ac
   "com.ac", "gov.ac", "mil.ac", "net.ac", "org.ac",
   // .ae
@@ -371,14 +372,168 @@ const MULTI_PART_TLDS = new Set([
   "nz.eu.org", "paris.eu.org", "pl.eu.org", "pt.eu.org", "q-a.eu.org", "ro.eu.org",
   "ru.eu.org", "se.eu.org", "si.eu.org", "sk.eu.org", "tr.eu.org", "uk.eu.org",
   "us.eu.org",
-]);
+  // Registries that hand out names below a domain of their own (private section)
+  "ae.org", "br.com", "cn.com", "co.com", "co.nl", "co.no", "com.de", "com.se", "de.com", "eu.com", "gb.net", "gr.com",
+  "hk.com", "hk.org", "hu.net", "in.net", "it.com", "jp.net", "jpn.com", "mex.com", "ru.com", "ru.net", "sa.com",
+  "se.net", "uk.com", "uk.net", "us.com", "us.org", "za.bz", "za.com", "za.net", "za.org",
+];
+
+/** The names under which most top-level domains sort what is registered below them. */
+export const USUAL_KINDS = "ac biz co com edu gob gouv gov gub gv info int mil ne net or org web";
+
+/**
+ * The remaining suffixes of the usual kinds: one line per top-level domain with
+ * the names before it, written by scripts/generate-public-suffixes.mjs.
+ */
+const USUAL_SUFFIXES = `
+ac edu
+ag co com net org
+ai com net org
+am co com net org
+ao edu gov org
+as gov
+aw com
+az biz co com edu gov info int mil net org
+bd ac co com edu gov info mil net org
+be ac
+bf gov
+bi co com edu or org
+bj co com edu info net org
+bm com edu gov net org
+bo info web
+bt com edu gov net org
+bw ac co gov net org
+by com gov mil
+bz co
+cd gov
+ci ac co com edu gouv int net or org
+cl co gob gov mil
+cm co com gov net
+cu com edu gob net org
+cv com edu int net org
+cw com edu net org
+cx gov
+cy mil
+cz gov
+dm co com edu gov net org
+ec gob
+ee com edu gov org
+eg ac info
+fj edu gov
+fm com edu net org
+gd edu gov
+ge com edu gov net org
+gh biz net
+gi com edu gov org
+gl co com edu net org
+gn edu
+gp com edu net org
+gu info web
+gy co com edu gov net org
+hn com edu gob mil net org
+hr com
+ht com edu gouv info net org
+hu co info org
+id biz
+ie gov
+im ac co com net org
+in biz com info int
+io co com edu gov mil net org
+it co or
+kg com edu gov mil net org
+km gov org
+kp com edu gov org
+la com edu gov info int net org
+lc co com edu gov net org
+lk ac
+ls ac biz co edu gov info net org
+lt gov
+mg co
+ml ac gouv info
+mr gov
+ms com edu gov net org
+mw biz
+my biz
+mz mil net
+na gov net org
+ni biz info int web
+no mil
+pf com edu org
+pk ac
+pn co edu gov net org
+pw gov
+rw org
+sh mil
+sk org
+so com edu gov net org
+ss biz co com edu gov net org
+sx gov
+tl gov
+tm co com edu gov mil net org
+to com edu gov mil net org
+tr mil
+tz info mil
+ug com edu gov mil
+us co ne or
+uz co com net org
+vc com edu gov mil net org
+ve gov int
+vg edu
+vu com edu net org
+ws com edu gov net org
+ye edu mil
+zm biz info mil
+zw ac co gov mil org
+`;
+
+/** The suffixes in a list with one line per top-level domain. */
+export function suffixesOf(list: string): string[] {
+  return list.trim().split("\n").flatMap((line) => {
+    const [top, ...names] = line.split(" ");
+    return names.map((name) => `${name}.${top}`);
+  });
+}
+
+export const COMMON_SUFFIXES: ReadonlySet<string> = new Set([...LISTED_SUFFIXES, ...suffixesOf(USUAL_SUFFIXES)]);
+
+/**
+ * The entries above that the Public Suffix List doesn't have. Whether the names
+ * below one are registered by anyone, or all belong to whoever holds it, can't
+ * be told. lib/__tests__/public-suffixes.test.ts names what is missing here.
+ */
+const UNLISTED_SUFFIXES = new Set(`
+name.ae pro.ae csiro.au co.ba unbi.ba unmo.ba unsa.ba untz.ba unze.ba biz.bh cc.bh info.bh gov.bo nom.br
+name.cy parliament.cy presse.fr mil.gr 4fd.in ernet.in dnssec.ir name.jo mil.kh per.kh de.ki mob.ki tel.ki
+gov.ky tm.mg pro.mk gov.mt museum.mw sch.my ac.om biz.om mil.om sch.om sld.pe gon.pk gorzow.pl ngo.pl pwr.pl
+belau.pw co.pw ed.pw go.pw ne.pw or.pw nom.re altai.ru amur.ru arkhangelsk.ru astrakhan.ru belgorod.ru
+bryansk.ru buryatia.ru chel.ru chelyabinsk.ru chita.ru chukotka.ru chuvashia.ru e-burg.ru irkutsk.ru
+ivanovo.ru izhevsk.ru jar.ru joshkar-ola.ru kaluga.ru kamchatka.ru karelia.ru kazan.ru kchr.ru kemerovo.ru
+khabarovsk.ru khakassia.ru khv.ru kirov.ru koenig.ru komi.ru kostroma.ru kranoyarsk.ru kuban.ru kurgan.ru
+kursk.ru lipetsk.ru magadan.ru mari.ru mari-el.ru mosreg.ru murmansk.ru nnov.ru novosibirsk.ru nsk.ru
+omsk.ru orenburg.ru oryol.ru penza.ru perm.ru pskov.ru ptz.ru rnd.ru ryazan.ru sakhalin.ru samara.ru
+saratov.ru simbirsk.ru smolensk.ru stavropol.ru stv.ru surgut.ru tambov.ru tatarstan.ru tom.ru tomsk.ru
+tsaritsyn.ru tsk.ru tula.ru tuva.ru tver.ru tyumen.ru udm.ru udmurtia.ru ulan-ude.ru vladivostok.ru
+volgograd.ru vologda.ru voronezh.ru vrn.ru vyatka.ru yakutia.ru yamal.ru yekaterinburg.ru
+yuzhno-sakhalinsk.ru com.rw edu.rw gouv.rw int.rw idn.sg per.sg co.sh edu.sh nom.sh perso.sn gov.st news.sy
+ac.tj info.tj agrinet.tn defense.tn edunet.tn rnrt.tn rns.tn rnu.tn aero.tt cat.tt coop.tt int.tt jobs.tt
+mobi.tt museum.tt tel.tt travel.tt me.ua bl.uk british-library.uk cym.uk govt.uk icnet.uk jet.uk lea.uk
+mil.uk mod.uk national-library-scotland.uk nel.uk nic.uk nls.uk orgn.uk parliament.uk sch.uk scot.uk soc.uk
+4fd.us fed.us kids.us co.ye ltd.ye me.ye plc.ye ac.yu co.yu edu.yu gov.yu org.yu bourse.za city.za
+cybernet.za db.za iaccess.za imt.za inca.za landesign.za olivetti.za pix.za mc.eu.org paris.eu.org
+q-a.eu.org
+`.trim().split(/\s+/));
 
 export function getRootDomain(domain: string): string {
   const parts = domain.split(".");
   if (parts.length <= 2) return domain;
   // The longest listed suffix wins, so "a.fr.eu.org" keeps "fr.eu.org" rather than "eu.org".
   for (let i = 1; i < parts.length - 1; i++) {
-    if (MULTI_PART_TLDS.has(parts.slice(i).join("."))) return parts.slice(i - 1).join(".");
+    if (COMMON_SUFFIXES.has(parts.slice(i).join("."))) return parts.slice(i - 1).join(".");
   }
   return parts.slice(-2).join(".");
+}
+
+/** Whether a registrable domain is one only by an entry the Public Suffix List doesn't have. */
+export function isBelowUnlistedSuffix(root: string): boolean {
+  return UNLISTED_SUFFIXES.has(root.slice(root.indexOf(".") + 1));
 }

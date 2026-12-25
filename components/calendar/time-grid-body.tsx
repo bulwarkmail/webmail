@@ -188,8 +188,8 @@ function TimeGridBody(props: BodyProps) {
                   "absolute end-2 leading-none",
                   h > firstHour ? "top-0 -translate-y-1/2" : "top-1",
                   view === "day"
-                    ? isMobile ? "text-[0.625rem]" : "text-xs"
-                    : isMobile ? "text-[0.5625rem]" : "text-[0.625rem]",
+                    ? isMobile ? "text-3xs" : "text-xs"
+                    : isMobile ? "text-[0.5625rem]" : "text-3xs",
                 )}>
                   {formatHour(h)}
                 </span>
@@ -430,7 +430,7 @@ function DragOverlay({ timeFormat, quickCreate, dragCreate, dropTarget, hours, h
             height: ((dragCreate.endMinutes - dragCreate.startMinutes) / 60) * hourHeight,
           }}
         >
-          <div className="text-[0.625rem] font-medium text-primary px-1.5 py-0.5">
+          <div className="text-3xs font-medium text-primary px-1.5 py-0.5">
             <bdi dir="ltr">{formatSnapTime(dragCreate.startMinutes, timeFormat)} – {formatSnapTime(dragCreate.endMinutes, timeFormat)}</bdi>
           </div>
         </div>
@@ -458,7 +458,7 @@ function DragOverlay({ timeFormat, quickCreate, dragCreate, dropTarget, hours, h
             <div className={view === "day" ? "w-2.5 h-2.5 rounded-full bg-primary -ms-1" : "w-2 h-2 rounded-full bg-primary -ms-1"} />
             <div className="flex-1 h-0.5 bg-primary rounded-full" />
           </div>
-          <div className="absolute -top-4 start-2 text-[0.625rem] font-medium text-primary bg-background/90 px-1 rounded shadow-sm">
+          <div className="absolute -top-4 start-2 text-3xs font-medium text-primary bg-background/90 px-1 rounded shadow-sm">
             <bdi dir="ltr">{formatSnapTime(dropTarget.minutes, timeFormat)}{dropTarget.durationMinutes !== undefined && ` – ${formatSnapTime((dropTarget.minutes + dropTarget.durationMinutes) % 1440, timeFormat)}`}</bdi>
           </div>
         </div>

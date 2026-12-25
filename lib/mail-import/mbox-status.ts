@@ -7,7 +7,8 @@
  *   0x2 replied, 0x4 flagged, 0x8 expunged (deleted, the folder wasn't
  *   compacted yet: such a message is skipped, or the import brings back
  *   deleted mail), 0x1000 forwarded.
- * - `X-Keywords:` and `X-Mozilla-Keys:` keywords, separated by spaces or commas.
+ * - `X-Keywords:` and `X-Mozilla-Keys:` keywords, separated by spaces or commas;
+ *   %2C is a comma in a keyword (mbox-writer.ts).
  * - `X-Gmail-Labels:` (Google Takeout) "Unread" and "Starred".
  *
  * A message with none of these is imported as read, as Bulwark always did.
@@ -44,7 +45,7 @@ function addKeywords(into: Record<string, true>, value: string | undefined): voi
     if (!keyword) continue;
     // IMAP system flags written as keywords.
     const system: Record<string, string> = { "\\seen": "$seen", "\\flagged": "$flagged", "\\answered": "$answered", "\\draft": "$draft" };
-    keyword = system[keyword.toLowerCase()] ?? keyword;
+    keyword = system[keyword.toLowerCase()] ?? keyword.replace(/%2C/gi, ",");
     if (!KEYWORD.test(keyword) || BAD_KEYWORD_CHARS.test(keyword)) continue;
     if (IGNORED_KEYWORDS.has(keyword.toLowerCase())) continue;
     into[keyword.toLowerCase()] = true;

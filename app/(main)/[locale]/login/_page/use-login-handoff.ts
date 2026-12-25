@@ -47,7 +47,7 @@ export function useLoginHandoff(page: LoginTarget) {
   useEffect(() => {
     if (!isMobileHandoff && webAppHandoffNeeded()) setWebAppPending(readWebAppSignIn());
   }, [isMobileHandoff]);
-  // Parking the sign-in for the app failed (code hand-off only).
+  // Parking the sign-in for the app or starting the provider sign-in on the server failed.
   const [handoffError, setHandoffError] = useState<string | null>(null);
   usePrefetchMailView(!isMobileHandoff);
   return { rawMobileState, rawMobileCodeChallenge, mobileChallenge, desktopSignInEnabled, desktopTarget, isDesktopHandoff, mobileRedirectUri, mobileState, isMobileHandoff, pendingHandoff, setPendingHandoff, webAppPending, setWebAppPending, handoffError, setHandoffError };

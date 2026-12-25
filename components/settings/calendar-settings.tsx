@@ -18,6 +18,7 @@ import { formatDisplayHour } from '@/lib/calendar-display-range';
 import { FreeBusyShareSetting } from './free-busy-share-setting';
 import { EVENT_LENGTHS, type EventLength } from '@/lib/calendar-event-length';
 import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS, type MapsProvider } from '@/lib/event-links';
+import { useCollectionNames } from '@/hooks/use-collection-names';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
 import { shownErrorText } from "@/lib/error-message";
 
@@ -29,6 +30,7 @@ export function CalendarSettings() {
   const t = useTranslations('calendar.settings');
   const tViews = useTranslations('calendar.views');
   const tDays = useTranslations('calendar.days');
+  const shownName = useCollectionNames();
 
   const { viewMode, setViewMode, participantIdentities, fetchParticipantIdentities, setDefaultParticipantIdentity } = useCalendarStore();
   const client = useAuthStore((s) => s.client);
@@ -377,7 +379,10 @@ export function CalendarSettings() {
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('birthday_address_books')}>
             {addressBooks.map((book) => {
               const included = isAddressBookIncludedInBirthdays(book, birthdayAddressBooks, birthdayLogin);
-              const label = book.isShared && book.accountName ? `${book.name} (${book.accountName})` : book.name;
+              // The owner follows in brackets, so the name itself is the plain one.
+              const label = book.isShared && book.accountName
+                ? `${shownName.addressBook({ name: book.name })} (${book.accountName})`
+                : shownName.addressBook(book);
               return (
                 <button
                   key={book.id}

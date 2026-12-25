@@ -484,9 +484,19 @@
       "yesterday": "Gestern",
       "last_week": "Letzte Woche",
       "last_month": "Letzten Monat",
-      "older": "Älter"
+      "older": "Älter",
+      "unread": "Ungelesen",
+      "read": "Gelesen",
+      "starred": "Markiert",
+      "not_starred": "Nicht markiert",
+      "tagged": "Mit Tag",
+      "untagged": "Ohne Tag",
+      "size_small": "Unter 100 KB",
+      "size_medium": "100 KB bis 1 MB",
+      "size_large": "1 bis 10 MB",
+      "size_huge": "Über 10 MB",
+      "none": "Ohne"
     },
-    "group_by_date": "Nach Datum gruppieren",
     "sections": {
       "unread": "Ungelesen",
       "everything_else": "Alles andere",
@@ -722,7 +732,6 @@
     "source_load_failed": "Der Quelltext der Nachricht konnte nicht geladen werden. Versuchen Sie es erneut oder exportieren Sie sie als .eml.",
     "source_copy_failed": "Quelltext konnte nicht kopiert werden",
     "source_truncated": "Angezeigt werden die ersten {size}. Exportieren Sie die Nachricht für den Rest.",
-    "source_copied": "Quelltext in Zwischenablage kopiert",
     "attachments": "Anhänge",
     "attachments_count": "{count, plural, one {# Anhang} other {# Anhänge}}",
     "attachments_show_more": "{count} weitere anzeigen",
@@ -1656,6 +1665,7 @@
     "left_folder": "{count, plural, one {Aus {folder} entfernt. Sie bleibt in ihrem anderen Ordner.} other {# aus {folder} entfernt. Sie bleiben in ihren anderen Ordnern.}}",
     "plugin_stopped_action": "Ein Plugin hat diese Aktion gestoppt.",
     "error_loading": "E-Mails laden fehlgeschlagen",
+    "accounts_not_loaded": "E-Mails von {accounts} konnten nicht geladen werden.",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",
     "click_to_view": "Zum Anzeigen klicken",
@@ -1766,6 +1776,9 @@
     "download_blocked": "Ihre Organisation hat Downloads abgeschaltet.",
     "export_blocked": "Ihre Organisation hat den Export von E-Mails abgeschaltet.",
     "print_blocked": "Drucken ist von Ihrer Organisation abgeschaltet."
+  },
+  "policy_load": {
+    "missing": "Die Einstellungen Ihrer Organisation konnten nicht geladen werden. Solange sind Herunterladen, Exportieren und Drucken abgeschaltet."
   },
   "third_party": {
     "push_needs_relay": "Push-Benachrichtigungen brauchen ein Push-Relay Ihrer Organisation, und es ist keines eingerichtet. Neue E-Mails werden weiterhin angezeigt, solange die App geöffnet ist.",
@@ -1890,8 +1903,19 @@
       "default_name": "Standard",
       "default_badge": "Standard",
       "admin_enforced": "Vom Administrator erzwungen",
-      "show_all": "Alle {count} Themes anzeigen",
-      "show_fewer": "Weniger anzeigen"
+      "show_all": "Alle {count} Designs anzeigen",
+      "show_fewer": "Weniger anzeigen",
+      "changes": "Ändert auch {parts}. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen.",
+      "part": {
+        "tabs": "Tabs",
+        "layout": "den Aufbau",
+        "list": "die Nachrichtenliste",
+        "spacing": "die Abstände",
+        "reading": "das Lesen",
+        "writing": "das Schreiben",
+        "keys": "die Tastenkürzel"
+      },
+      "changes_much": "Ordnet auch Fenster, Nachrichtenliste und Tastenkürzel neu an. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -1981,7 +2005,9 @@
         "label": "Oberflächen-Layout",
         "description": "Wo Suche, Navigation und Symbolleisten liegen",
         "default": "Standard",
-        "mountain_view": "Suchleiste oben"
+        "mountain_view": "Volle Breite",
+        "tabs": "Tabs",
+        "tabs_narrow": "Braucht ein breiteres Fenster"
       },
       "animations": {
         "label": "Animationen aktivieren",
@@ -2052,12 +2078,6 @@
         "label": "Geteilte Postfächer kompakt",
         "description": "Jedes geteilte Postfach als eine Zeile anzeigen, die seinen Posteingang öffnet, mit seinen Ordnern darunter. Leere wie Entwürfe oder Papierkorb werden ausgelassen."
       },
-      "pro_interface": {
-        "label": "Pro-Oberfläche (experimentell)",
-        "description": "Desktop-Power-User-Layout mit Multi-Tab-Nachrichtenansicht und kontoübergreifenden Workflows. Die Standardoberfläche bleibt unverändert; Sie können jederzeit zurückwechseln.",
-        "open_label": "Pro-Oberfläche öffnen",
-        "back_to_standard": "Zurück zum Standard"
-      },
       "cross_unread": {
         "label": "Alle Konten: Ungelesen",
         "description": "Zeigt in der Sektion „Alle Konten“ einen Eintrag mit ungelesenen Mails über alle Konten und Ordner außer Junk, Gesendet, Archiv, Papierkorb und Entwürfe."
@@ -2085,8 +2105,7 @@
         "layout": "Layout",
         "sidebar": "Seitenleiste",
         "accounts": "Mehrere Konten",
-        "accounts_description": "Wie Ihre Konten und freigegebenen Postfächer gemeinsam erscheinen.",
-        "experimental": "Experimentell"
+        "accounts_description": "Wie Ihre Konten und freigegebenen Postfächer gemeinsam erscheinen."
       },
       "account_marker": {
         "label": "Konten unterscheiden",
@@ -2407,11 +2426,12 @@
         "focus": "Fokussierte Liste",
         "focus_description": "Erst die Liste, dann die E-Mail in voller Breite",
         "horizontal": "Lesebereich unten",
-        "horizontal_description": "E-Mail unter der Liste"
+        "horizontal_description": "E-Mail unter der Liste",
+        "wide": "Lesebereich unten, volle Breite"
       },
       "list_columns": {
-        "label": "Liste als Spalten anzeigen",
-        "description": "Zeigt einzeilige Zeilen als Tabelle mit den Spalten Von, Betreff, Datum und Größe unter einer Kopfzeile."
+        "label": "Liste als Tabelle anzeigen",
+        "description": "Eine Zeile je Nachricht, mit Spalten zum Sortieren, Verschieben und Anpassen."
       },
       "show_preview": {
         "label": "Vorschautext anzeigen",
@@ -2670,8 +2690,8 @@
         "description": "Fügt der Editor-Symbolleiste eine Schreibrichtungs-Schaltfläche hinzu, mit der Absätze auf links-nach-rechts oder rechts-nach-links gestellt werden können"
       },
       "group_by_date": {
-        "label": "Nach Datum gruppieren",
-        "description": "Zeigt Nachrichten unter Datumsüberschriften wie Heute, Gestern und Letzte Woche. Gilt nur, solange die Liste nach Datum sortiert ist."
+        "label": "Gruppenüberschriften",
+        "description": "Zeigt Überschriften, die der Sortierung folgen, etwa Heute und Gestern oder den Namen des Absenders."
       },
       "group_conversations": {
         "label": "Nachrichten nach Unterhaltung gruppieren",
@@ -3288,6 +3308,25 @@
       "description": "Legen Sie fest, wie heruntergeladene E-Mails und Anhänge benannt werden.",
       "reset": "Standard wiederherstellen",
       "preview": "Vorschau:",
+      "tokens": {
+        "date": "Datum und Uhrzeit (2026-05-22 14.05.33)",
+        "date_short": "Datum (2026-05-22)",
+        "time": "Uhrzeit (14.05.33)",
+        "year": "Jahr, vierstellig",
+        "month": "Monat, zweistellig",
+        "day": "Tag, zweistellig",
+        "from": "Name des Absenders, sonst der Teil vor dem @",
+        "from_email": "Adresse des Absenders",
+        "from_name": "Name des Absenders",
+        "to": "Name des ersten Empfängers, sonst der Teil vor dem @",
+        "to_email": "Adresse des ersten Empfängers",
+        "to_name": "Name des ersten Empfängers",
+        "subject": "Betreff",
+        "filename": "Name des Anhangs mit Endung",
+        "name": "Name des Anhangs ohne Endung",
+        "ext": "Dateiendung ohne Punkt",
+        "count": "Anzahl der E-Mails"
+      },
       "email_template": {
         "label": "E-Mail-Dateiname (.eml)",
         "description": "Vorlage, die beim Exportieren oder Herausziehen einer E-Mail verwendet wird. Die Endung .eml wird automatisch ergänzt."
@@ -4086,7 +4125,9 @@
       "reading_pane": "Lesebereich Vorschaufenster Vorschau geteilte Ansicht",
       "week_start": "Wochenbeginn Wochenanfang Montag Sonntag",
       "empty_trash": "Papierkorb leeren Papierkorb gelöschte Elemente",
-      "do_not_disturb": "Ruhezeiten stumm Stille"
+      "do_not_disturb": "Ruhezeiten stumm Stille",
+      "search_bar_top": "Suchleiste oben",
+      "tabs": "Pro-Oberfläche Tabs Registerkarten nebeneinander geteilte Ansicht Thunderbird"
     },
     "desktop_notifications": {
       "title": "Auf diesem Computer",
@@ -4111,7 +4152,8 @@
   },
   "layout_preview": {
     "default_description": "Apps und Ordner links, Suche über der Liste",
-    "mountain_view_description": "Suche oben über die ganze Breite, Nachrichten öffnen in voller Breite"
+    "mountain_view_description": "Die Liste füllt das Fenster, eine E-Mail öffnet sich an ihrer Stelle, die Suche ist oben",
+    "tabs_description": "Nachrichten, Ordner und Apps öffnen sich in Tabs, auf Wunsch zwei nebeneinander. Nur auf diesem Gerät."
   },
   "setup": {
     "title": "Einrichtung von Bulwark Webmail",
@@ -4525,7 +4567,8 @@
       "actions": "E-Mail-Aktionen",
       "global": "Global",
       "threads": "Unterhaltungen",
-      "composer": "Verfassen"
+      "composer": "Verfassen",
+      "tabs": "Tabs"
     },
     "navigation": {
       "next_email": "Nächste E-Mail",
@@ -4570,7 +4613,16 @@
       "template_picker": "Vorlagenauswahl öffnen"
     },
     "single_keys_off": "Tastenkürzel mit einer Taste sind ausgeschaltet. Kürzel mit Strg, Alt oder ⌘ funktionieren weiter, ebenso Entf, Eingabe, Esc und die Pfeiltasten.",
-    "tip_single_keys_off": "Sie können sie unter Einstellungen > Barrierefreiheit wieder einschalten."
+    "tip_single_keys_off": "Sie können sie unter Einstellungen > Barrierefreiheit wieder einschalten.",
+    "tabs": {
+      "next": "Nächster Tab",
+      "previous": "Vorheriger Tab",
+      "close": "Tab schließen",
+      "reopen": "Geschlossenen Tab wieder öffnen",
+      "move": "Tab nach rechts oder links verschieben",
+      "move_side": "Tab auf die andere Seite verschieben",
+      "other_side": "Zur anderen Seite wechseln"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# Nachricht in dieser Unterhaltung} other {# Nachrichten in dieser Unterhaltung}}",
@@ -4818,6 +4870,7 @@
     "delete_category": "Kategorie löschen",
     "category_deleted": "Kategorie „{name}“ gelöscht",
     "category_delete_failed": "Kategorie konnte nicht gelöscht werden",
+    "category_delete_partial": "Kategorie „{name}“ konnte bei diesen Kontakten nicht entfernt werden: {contacts}",
     "undo": "Rückgängig",
     "category_added": "Kontakt zu {name} hinzugefügt",
     "category_added_plural": "{count} Kontakte zu {name} hinzugefügt",
@@ -4911,6 +4964,10 @@
       "gender": "Geschlecht",
       "gender_masculine": "Männlich",
       "gender_feminine": "Weiblich",
+      "gender_neuter": "Sächlich",
+      "gender_common": "Gemeinsames Geschlecht (Utrum)",
+      "gender_animate": "Belebt",
+      "gender_inanimate": "Unbelebt",
       "gender_other": "Andere",
       "gender_none": "Nicht zutreffend",
       "gender_unknown": "Unbekannt",
@@ -5655,6 +5712,7 @@
       "import_button": "Auswahl importieren",
       "importing": "Termine werden importiert…",
       "success": "{count, plural, one {# Termin importiert} other {# Termine importiert}}",
+      "refused": "{count, plural, one {# Termin konnte nicht importiert werden} other {# Termine konnten nicht importiert werden}}: {reason}",
       "error": "Kalender konnte nicht importiert werden",
       "file_too_large": "Datei überschreitet das 10-MB-Limit",
       "invalid_format": "Ungültiges Kalenderdateiformat"
@@ -6417,7 +6475,9 @@
     "quota_desc": "Verfolgen Sie Ihre Postfachgröße hier. Der Kreis füllt sich mit zunehmendem Verbrauch.",
     "settings_section": "Erste Schritte",
     "email_list_desc_phone": "Hier erscheinen Ihre E-Mails. Tippen Sie auf eine, um sie zu lesen, oder halten Sie sie gedrückt für weitere Aktionen.",
-    "contacts_list_desc_phone": "Hier sind Ihre Kontakte. Tippen Sie auf einen Kontakt, um alle Details zu sehen. Sie können auch neue Kontakte anlegen, vCards importieren oder Kontakte in Gruppen ordnen."
+    "contacts_list_desc_phone": "Hier sind Ihre Kontakte. Tippen Sie auf einen Kontakt, um alle Details zu sehen. Sie können auch neue Kontakte anlegen, vCards importieren oder Kontakte in Gruppen ordnen.",
+    "tabs_title": "Ihre Tabs",
+    "tabs_desc": "Mit einem Doppelklick bleibt eine Nachricht in einem Tab offen. Auch Apps öffnen sich in Tabs. Ziehen Sie einen Tab an den linken oder rechten Fensterrand, um zwei nebeneinander zu sehen."
   },
   "unified_mailbox": {
     "search_unavailable": "Die Suche ist in der vereinheitlichten Ansicht nicht verfügbar"
@@ -6470,11 +6530,13 @@
     "skip_too_large": "Größer als vom Server erlaubt: {count}",
     "skip_deleted": "In Thunderbird gelöscht: {count}",
     "skip_embedded": "An andere Nachrichten angehängte Nachrichten: {count}",
+    "skip_attachment": "Anhänge, die nicht gelesen werden konnten: {count}",
     "skip_contact": "Kontakte: {count}",
     "skip_calendar": "Kalendereinträge: {count}",
     "skip_other": "Andere Elemente: {count}",
     "summary_failed": "Nicht importierbar: {count}",
     "failure_invalid": "keine gültige Nachricht",
+    "failure_unreadable_file": "Die Datei ist beschädigt oder so gepackt, dass Bulwark sie nicht lesen kann",
     "untitled": "(kein Betreff)",
     "cancelled_hint": "Um später weiterzumachen, importieren Sie dieselben Dateien erneut in denselben Ordner.",
     "close": "Schließen",
@@ -7765,7 +7827,6 @@
     "recent_searches": "Letzte Suchen",
     "recurring": "Wiederkehrend",
     "no_subject": "(kein Betreff)",
-    "empty_hint": "Mail, Kontakte, Termine und Dateien aller Konten durchsuchen. Zum Beispiel from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Flach nach Datum",
     "grouped": "Gruppiert",
     "load_more": "Mehr laden",
@@ -7857,11 +7918,8 @@
   "command_palette": {
     "title": "Befehlspalette",
     "open": "Befehlspalette öffnen",
-    "placeholder": "Befehl eingeben",
-    "placeholder_folders": "Befehl oder Ordner eingeben",
     "group_general": "Allgemein",
     "in_place": "in {name}",
-    "no_results": "Keine passenden Befehle",
     "go_to": "Zu {name} wechseln",
     "go_to_settings_page": "Zu den Einstellungen für {name} wechseln",
     "compose": "Verfassen",
@@ -7873,7 +7931,8 @@
     "group_actions": "Aktionen",
     "group_plugins": "Plugins",
     "group_account": "Konto",
-    "switch_to": "Zu {account} wechseln"
+    "switch_to": "Zu {account} wechseln",
+    "placeholder_search": "Suchen oder Befehl eingeben"
   },
   "menuAudit": {
     "offline_header": "Sie sind offline. Manche Aktionen brauchen eine Verbindung.",
@@ -10803,6 +10862,12 @@
       "action_telemetry_set_errors_consent": "Fehlerzahlen geändert",
       "action_telemetry_set_endpoint": "Adresse der Nutzungsstatistik geändert",
       "action_telemetry_send_now": "Übermittlung der Nutzungsstatistik",
+      "action_updater_settings": "Update-Einstellungen geändert",
+      "action_updater_check": "Suche nach Updates angefordert",
+      "action_updater_update": "Update angefordert",
+      "action_updater_rollback": "Zurücksetzen angefordert",
+      "action_updater_restart": "Neustart angefordert",
+      "action_updater_reboot": "Neustart des Hosts angefordert",
       "action_device_wipe_request": "Gerätelöschung angefordert",
       "action_device_wipe_confirm": "Gerätelöschung bestätigt",
       "action_device_wipe_cancel": "Gerätelöschung abgebrochen",
@@ -11343,7 +11408,6 @@
       },
       "delegates": {
         "description": "Benutzer können einer anderen Person in einem Schritt Zugriff auf ihre E-Mails, Kalender und Adressbücher geben.",
-        "none_ticked": "Ist keines angehakt, ist nichts beschränkt, und Benutzer können beides vergeben. Haken Sie „{option}“ an, um nur Lesezugriff zu erlauben.",
         "note": "Beides beschränkt nur, was Bulwark anbietet: Andere Apps können weiterhin freigeben."
       },
       "value_on": "an",
@@ -11364,6 +11428,7 @@
         "domains": "Weitere Domains der Organisation",
         "domains_help": "Die eigenen Domains Ihrer Benutzer gelten immer als intern. Tragen Sie hier Domains von Partnern oder Schwesterfirmen ein, eine pro Zeile oder durch Kommas getrennt. Eine Domain umfasst ihre Subdomains: {example} umfasst auch {subdomain}.",
         "domains_rejected": "Ausgelassen, keine Domain: {list}",
+        "domains_over_limit": "Ausgelassen, höchstens {max} Domains sind erlaubt: {list}",
         "import": "Aus dem Plugin übernehmen",
         "plugin_outdated_title": "Plugin External Mail Warning aktualisieren oder entfernen",
         "plugin_title": "Sie können das Plugin External Mail Warning entfernen",
@@ -11823,5 +11888,199 @@
     "date_of": "{field}: Datum",
     "time_of": "{field}: Uhrzeit",
     "invalid": "Geben Sie ein Datum wie {example} ein."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} von {total} Nachrichten geöffnet. Ziehen Sie weniger auf einmal, um die übrigen zu öffnen.",
+    "open_in_tab": "In neuem Tab öffnen",
+    "open_to_side": "Daneben öffnen",
+    "strip": "Offene Tabs",
+    "strip_left": "Offene Tabs, linke Seite",
+    "strip_right": "Offene Tabs, rechte Seite",
+    "close_tab": "{title} schließen",
+    "close": "Schließen",
+    "close_others": "Andere schließen",
+    "recently_closed": "Zuletzt geschlossen",
+    "move_to_side": "Auf die andere Seite verschieben",
+    "move_to_window": "In neues Fenster verschieben",
+    "all_tabs": "Alle Tabs",
+    "divider": "Platz zwischen den beiden Seiten aufteilen",
+    "opened": "{title} in einem Tab geöffnet",
+    "opened_behind": "{title} in einem Tab im Hintergrund geöffnet",
+    "closed": "Tab geschlossen. Jetzt vorne: {title}",
+    "draft_elsewhere_title": "Dieser Entwurf ist in einem anderen Fenster geöffnet",
+    "draft_elsewhere_body": "Schreiben Sie dort weiter oder schließen Sie ihn dort zuerst.",
+    "open_in_browser_tab": "In neuem Browser-Tab öffnen"
+  },
+  "documents": {
+    "setting_title": "Dokumente",
+    "open_in": {
+      "label": "Dokumente öffnen",
+      "here": "In der aktuellen Ansicht",
+      "tab": "In einem Tab",
+      "browser_tab": "In einem neuen Browser-Tab",
+      "window": "In einem neuen Fenster"
+    },
+    "edit_in_browser_tab": "In neuem Browser-Tab bearbeiten",
+    "view_in_browser_tab": "In neuem Browser-Tab ansehen",
+    "edit_in_window": "In neuem Fenster bearbeiten",
+    "view_in_window": "In neuem Fenster ansehen",
+    "blocked_here": "Der Browser hat das neue Fenster blockiert, deshalb wurde es hier geöffnet.",
+    "elsewhere_title": "„{name}“ ist in einem anderen Fenster geöffnet",
+    "elsewhere_body": "Arbeiten Sie dort weiter oder schließen Sie es dort zuerst.",
+    "access_ends": "Die Bearbeitung endet um {time}. Speichern und öffnen Sie das Dokument erneut, um weiterzuarbeiten.",
+    "access_over": "Die Bearbeitung ist beendet. Öffnen Sie das Dokument erneut, um weiterzuarbeiten.",
+    "save_reopen": "Speichern und erneut öffnen",
+    "reopen": "Erneut öffnen",
+    "close_title": "„{name}“ schließen?",
+    "unsaved_failed": "Ihre letzten Änderungen konnten nicht gespeichert werden.",
+    "unsaved_unknown": "Dieser Editor meldet nicht, ob Ihre letzten Änderungen gespeichert sind.",
+    "close_anyway": "Trotzdem schließen",
+    "keep_open": "Geöffnet lassen",
+    "try_again": "Erneut versuchen",
+    "not_loaded": "Dieses Dokument kann gerade nicht geöffnet werden",
+    "gone": "Dieses Dokument gibt es nicht mehr",
+    "not_confirmed": "Speichern nicht bestätigt: {names}",
+    "locked_unconfirmed": "Die App wurde gesperrt, bevor das Speichern eines offenen Dokuments bestätigt war. Prüfen Sie Ihre letzten Änderungen."
+  },
+  "mail_list": {
+    "columns": "Spalten",
+    "choose_columns": "Spalten auswählen",
+    "reset_columns": "Spalten zurücksetzen",
+    "move_earlier": "Weiter nach vorn",
+    "move_later": "Weiter nach hinten",
+    "sorted": {
+      "asc": "{column}, aufsteigend sortiert",
+      "desc": "{column}, absteigend sortiert"
+    },
+    "column": {
+      "select": "Auswahl",
+      "thread": "Unterhaltungen",
+      "star": "Stern",
+      "attachment": "Anhang",
+      "subject": "Betreff",
+      "unread": "Ungelesen",
+      "correspondent": "Korrespondenten",
+      "sender": "Von",
+      "recipient": "An",
+      "junk": "Spam",
+      "date": "Datum",
+      "received": "Empfangen",
+      "status": "Status",
+      "size": "Größe",
+      "tags": "Tags",
+      "account": "Konto",
+      "priority": "Priorität",
+      "unreadCount": "Ungelesen in der Unterhaltung",
+      "total": "Nachrichten in der Unterhaltung",
+      "folder": "Ordner",
+      "delete": "Löschen"
+    },
+    "status": {
+      "read": "Gelesen",
+      "unread": "Ungelesen",
+      "replied": "Beantwortet",
+      "forwarded": "Weitergeleitet"
+    },
+    "mark_read": "Als gelesen markieren",
+    "mark_unread": "Als ungelesen markieren",
+    "junk": "Als Spam markieren",
+    "not_junk": "Kein Spam",
+    "delete": "Löschen",
+    "messages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
+    "selected": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+    "replies": "{count, plural, one {# Antwort} other {# Antworten}}",
+    "display": "Ansichtsoptionen",
+    "group_by_sort": "Gruppenüberschriften",
+    "view": {
+      "cards": "Karten",
+      "table": "Tabelle",
+      "pane": "Lesebereich",
+      "right": "Rechts",
+      "below": "Unter der Liste",
+      "wide": "Unten, volle Breite",
+      "off": "Aus",
+      "conversations": "Unterhaltungen gruppieren"
+    },
+    "quick_filter": {
+      "label": "Schnellfilter",
+      "pin": "Filter beim Wechsel des Ordners behalten",
+      "unread": "Ungelesen",
+      "starred": "Mit Stern",
+      "contact": "Von meinen Kontakten",
+      "tags": "Tags",
+      "attachment": "Anhang",
+      "count": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
+      "placeholder": "Diese Nachrichten filtern",
+      "where": "Suchen in:",
+      "field": {
+        "sender": "Absender",
+        "recipients": "Empfänger",
+        "subject": "Betreff",
+        "body": "Text"
+      },
+      "tags_match": "Tags abgleichen",
+      "match": {
+        "any": "Eines davon",
+        "all": "Alle davon",
+        "none": "Keines davon"
+      },
+      "more": "Filtern nach…"
+    }
+  },
+  "mail_parts": {
+    "get_messages": "Nachrichten abrufen",
+    "get_messages_for": "Nachrichten abrufen für…",
+    "folder_options": "Optionen der Ordnerliste",
+    "total_messages": "Gesamtzahl der Nachrichten",
+    "hide_folder_header": "Diese Leiste ausblenden",
+    "show_folder_header": "Leiste über den Ordnern einblenden",
+    "selection_more": "{count, plural, one {# weitere} other {# weitere}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Die Tasten von Bulwark sind aktiv.",
+    "thunderbird_on": "Die Tasten von Thunderbird sind aktiv.",
+    "use_bulwark": "Tasten von Bulwark verwenden",
+    "use_thunderbird": "Tasten von Thunderbird verwenden",
+    "previous_unread": "Vorherige ungelesene Nachricht",
+    "no_unread_above": "Weiter oben in der Liste gibt es keine ungelesene Nachricht",
+    "next_unread_conversation": "Nächste ungelesene Unterhaltung",
+    "scroll": "Blättern, dann zu ungelesener Nachricht",
+    "panes": "Nächster / vorheriger Bereich",
+    "reading_pane": "Lesebereich ein- oder ausblenden",
+    "side_panel": "Seitenleiste ein- oder ausblenden",
+    "toggle_read": "Als gelesen oder ungelesen markieren",
+    "conversation_read": "Unterhaltung als gelesen markieren",
+    "tag": "Tag 1 bis 9 setzen oder entfernen",
+    "remove_tags": "Alle Tags entfernen",
+    "quick_filter": "Schnellfilter",
+    "search_filters": "Suche mit Filtern",
+    "select_conversation": "Unterhaltung auswählen",
+    "rename_folder": "Ordner umbenennen",
+    "expand_all": "Alle Unterhaltungen aufklappen",
+    "collapse_all": "Alle Unterhaltungen zuklappen",
+    "select_tab": "Zu Tab 1 bis 8 oder zum letzten Tab",
+    "find": "In Nachricht suchen",
+    "find_place": "{at} von {of}",
+    "find_none": "Nicht gefunden",
+    "find_next": "Nächster Treffer",
+    "find_previous": "Vorheriger Treffer",
+    "find_close": "Suche schließen"
+  },
+  "shell_bars": {
+    "app_menu": "App-Menü",
+    "new": "Neu",
+    "go_to": "Gehe zu",
+    "status_bar": "Statusleiste",
+    "online": "Verbunden",
+    "offline": "Offline",
+    "reconnecting": "Verbindung wird wiederhergestellt…",
+    "hide_rail": "Navigationsleiste ausblenden",
+    "show_rail": "Navigationsleiste einblenden"
+  },
+  "first_run": {
+    "layout_title": "Wählen Sie ein Layout",
+    "change_later": "Sie können das später unter Einstellungen > Darstellung ändern.",
+    "skip": "Überspringen",
+    "continue": "Weiter"
   }
 }

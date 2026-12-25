@@ -847,7 +847,6 @@ exports[`sign-out > of all accounts 1`] = `
   "identityStore": [],
   "localStorage": [
     "bulwark-offline-owners-format",
-    "calendar-notification-storage",
     "settings-storage",
   ],
   "log": [
@@ -963,7 +962,6 @@ exports[`sign-out > of the only account 1`] = `
   "identityStore": [],
   "localStorage": [
     "bulwark-offline-owners-format",
-    "calendar-notification-storage",
     "settings-storage",
   ],
   "log": [

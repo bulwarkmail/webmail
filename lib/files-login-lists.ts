@@ -20,6 +20,8 @@ export interface FileLists {
 
 export const FAVORITES_BY_LOGIN_KEY = 'files-favorites-by-login';
 export const RECENT_BY_LOGIN_KEY = 'files-recent-files-by-login';
+/** The logins whose files hold no names of older versions any more (lib/files-legacy-migration.ts). */
+export const MIGRATED_BY_LOGIN_KEY = 'files-migrated-by-login';
 const OLD_FAVORITES_KEY = 'files-favorites';
 const OLD_RECENT_KEY = 'files-recent-files';
 
@@ -78,8 +80,17 @@ export function keepRecentFiles(login: string, recentFiles: RecentFile[]): void 
   put(RECENT_BY_LOGIN_KEY, login, recentFiles);
 }
 
+export function isFilesMigrated(login: string): boolean {
+  return byLogin(MIGRATED_BY_LOGIN_KEY).has(login);
+}
+
+export function keepFilesMigrated(login: string): void {
+  put(MIGRATED_BY_LOGIN_KEY, login, [true]);
+}
+
 /** A login that signed out takes its lists along. */
 export function forgetFileLists(login: string): void {
+  put(MIGRATED_BY_LOGIN_KEY, login, []);
   put(FAVORITES_BY_LOGIN_KEY, login, []);
   put(RECENT_BY_LOGIN_KEY, login, []);
 }

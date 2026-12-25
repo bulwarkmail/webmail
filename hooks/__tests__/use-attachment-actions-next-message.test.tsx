@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 import type { EffectiveAttachment } from '@/hooks/use-effective-attachments';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { useAttachmentActions } from '../use-attachment-actions';
 
 // The reader stays mounted from message to message. "Download all" started
@@ -59,5 +60,25 @@ describe('Download all on two messages at once', () => {
     expect(result.current.downloadingAll).toBe(true);
     act(() => { releases.get('blob-first')!(); });
     await vi.waitFor(() => expect(result.current.downloadingAll).toBe(false));
+  });
+});
+
+describe('Opening an attachment', () => {
+  it('tells plugins of a download only when the host downloaded it', async () => {
+    const told = vi.fn();
+    const off = emailHooks.onAttachmentDownload.register('test', told);
+    const onDownloadAttachment = vi.fn(async () => false);
+    const { result } = renderHook(() => useAttachmentActions({
+      email: email('first'), attachments: [attachment], downloadsOff: false, onDownloadAttachment, showInApp: vi.fn(),
+    } as never));
+
+    await act(() => result.current.open(attachment));
+    expect(onDownloadAttachment).toHaveBeenCalledTimes(1);
+    expect(told).not.toHaveBeenCalled();
+
+    onDownloadAttachment.mockResolvedValue(true);
+    await act(() => result.current.open(attachment));
+    await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    off.dispose();
   });
 });

@@ -125,8 +125,13 @@ describe('a kit Menu drawn by the host', () => {
     await waitFor(() => expect(document.activeElement).toBe(iframe));
   });
 
-  it('is a sheet from the bottom on a phone', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  it('is a sheet from the bottom in the phone layout, also of a wide window with a large text size', async () => {
+    const matchMedia = window.matchMedia;
+    // 1024 px at a default text size of 32 px.
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const below = /width < ([\d.]+)rem/.exec(query);
+      return { ...matchMedia(query), matches: !!below && 1024 < parseFloat(below[1]) * 32 };
+    });
     const { menu, instance } = await ask();
     await waitFor(() => expect(menu()).not.toBeNull());
     expect(menu()!.className).toContain('bottom-0');
@@ -141,6 +146,16 @@ describe('a kit Menu drawn by the host', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(menu()).toBeNull();
     expect(instance.sendFloatingDropdownEvent).toHaveBeenCalledWith({ type: 'floating-menu-dismiss', id: 'kit-menu-1' });
+  });
+});
+
+describe('a kit Menu closed before the host opened it', () => {
+  it('stays closed', async () => {
+    const { menu, opts, iframe } = await ask(ITEMS, { focused: false });
+    act(() => opts.onFloatingDropdown({ type: 'floating-menu-close', id: 'kit-menu-1' }));
+    act(() => { screen.getByRole('button', { name: 'elsewhere' }).focus(); iframe.focus(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    expect(menu()).toBeNull();
   });
 });
 

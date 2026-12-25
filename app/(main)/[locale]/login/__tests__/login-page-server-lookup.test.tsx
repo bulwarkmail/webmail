@@ -42,12 +42,14 @@ const { useAccountStore } = await import('@/stores/account-store');
 
 let found: Record<string, string | null>;
 let lookups: string[];
+let lookupStatus: number;
 const login = vi.fn(async (..._args: unknown[]) => false);
 
 beforeEach(() => {
   configOverrides.value = {};
   found = {};
   lookups = [];
+  lookupStatus = 200;
   login.mockClear();
   useAuthStore.setState({ login: login as never, error: null, isLoading: false });
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -56,7 +58,7 @@ beforeEach(() => {
       const email = JSON.parse(String(init?.body)).email as string;
       lookups.push(email);
       const domain = email.split('@')[1];
-      return new Response(JSON.stringify({ serverUrl: found[domain] ?? null }), { status: 200 });
+      return new Response(JSON.stringify({ serverUrl: lookupStatus === 200 ? found[domain] ?? null : null }), { status: lookupStatus });
     }
     return new Response('{}', { status: 200 });
   }));
@@ -166,6 +168,23 @@ describe('sign-in to a server of one\'s own', () => {
     fireEvent.submit(form());
     await waitFor(() => expect(login).toHaveBeenCalled());
     expect(login.mock.calls[0][0]).toBe('https://mail.example.org');
+  });
+
+  it.each([
+    ['asked for the server', ''],
+    ['fell back to the admin\'s server', 'https://default.example.com'],
+  ])('looks the server up again on Sign in when the lookup had failed and the page %s', async (_what, jmapServerUrl) => {
+    configOverrides.value = { jmapServerUrl };
+    found['example.org'] = 'https://mail.example.org';
+    lookupStatus = 503;
+    render(<LoginPage />);
+    await typeAddress('sam@example.org');
+    await waitFor(() => expect(jmapServerUrl ? screen.queryByTestId('login-server-found') : serverField()).not.toBeNull(), { timeout: 5000 });
+    lookupStatus = 200;
+    fireEvent.submit(form());
+    await waitFor(() => expect(login).toHaveBeenCalled());
+    expect(login.mock.calls[0][0]).toBe('https://mail.example.org');
+    expect(lookups).toHaveLength(2);
   });
 
   it('uses the admin\'s server when the lookup finds nothing', async () => {

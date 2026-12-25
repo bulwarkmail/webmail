@@ -33,7 +33,7 @@ describe('snapshotAccount / restoreAccount', () => {
       searchQuery: 'queryA',
       quota: { used: 1, total: 2 },
     });
-    useContactStore.setState({ supportsSync: true });
+    useContactStore.setState({ supportsSync: true, contactsLoaded: true });
     useCalendarStore.setState({ viewMode: 'week', supportsCalendar: true });
     useFilterStore.setState({ isSupported: true });
     useIdentityStore.setState({ preferredPrimaryId: 'idA' });

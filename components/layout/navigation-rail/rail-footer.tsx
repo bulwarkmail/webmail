@@ -1,5 +1,6 @@
 "use client";
 
+import { RailFoldButton } from "./rail-fold";
 import { StorageQuotaCircle } from "./storage-quota-circle";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { interceptLeave } from "@/lib/leave-guard";
@@ -40,6 +41,8 @@ export interface RailFooterProps {
   onShowShortcuts: (() => void) | undefined;
   prefetchLinks: false | undefined;
   quota: StorageQuota | null | undefined;
+  /** The shell can go without its rail: the footer has the button that folds it away. */
+  foldable?: boolean;
   /** The storage ring's place is kept while its numbers load (the last session had one). */
   quotaHeld?: boolean;
   quotaUsagePercent: number;
@@ -57,16 +60,17 @@ export interface RailFooterProps {
 
 /** The rail's footer: admin, settings, help, accessibility, storage, the accounts and sign out. */
 export function renderRailFooter({
-  accounts, activeAccountId, activeAppId, adminActive, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
+  accounts, activeAccountId, activeAppId, adminActive, foldable, handleNavClick, hasUpdate, isSettingsActive, isStalwartAdmin, logout,
   logoutAll, logoutMenu, logoutMenuOpen, onCloseInlineApp, onLogout, onShowShortcuts, prefetchLinks, quota, quotaHeld, quotaUsagePercent,
   router, setShowShortcutsModal, showAccessibilityButton, showRailAccountList, showShortcutsModal, simpleMode,
   switchAccount, t, updateImportant, updateLabel,
 }: RailFooterProps) {
   const isAdminCurrent = adminActive && !activeAppId;
   return (
-    <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1">
+    <div data-rail-list="foot" className="mt-auto flex flex-col items-center gap-2 pb-3 px-1">
       {(isStalwartAdmin || adminActive) && (
         <a
+          data-rail-button=""
           href={`${getPathPrefix()}/admin`}
           onClick={(e) => {
             if (adminActive && activeAppId) {
@@ -102,6 +106,7 @@ export function renderRailFooter({
       {showAccessibilityButton && (
         <button
           type="button"
+          data-rail-button=""
           onClick={openAccessibilityPanel}
           data-testid="rail-accessibility"
           className="flex items-center justify-center w-10 h-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -114,7 +119,7 @@ export function renderRailFooter({
       )}
 
       <Link
-
+        data-rail-button=""
         prefetch={prefetchLinks}
         href="/settings"
         onClick={handleNavClick('settings')}
@@ -131,10 +136,11 @@ export function renderRailFooter({
         <Settings className="w-[18px] h-[18px]" />
       </Link>
 
-      <div className="w-8 border-t" style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }} />
+      <div data-rail-line="" className="w-8 border-t" style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }} />
 
       {onShowShortcuts && (
         <button
+          data-rail-button=""
           onClick={onShowShortcuts}
           data-tour="nav-shortcuts"
           className="flex items-center justify-center w-10 h-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -146,6 +152,7 @@ export function renderRailFooter({
       {!onShowShortcuts && (
         <>
           <button
+            data-rail-button=""
             onClick={() => setShowShortcutsModal(true)}
             data-tour="nav-shortcuts"
             className="flex items-center justify-center w-10 h-10 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -173,18 +180,16 @@ export function renderRailFooter({
 
       {onLogout && showRailAccountList && !simpleMode && accounts.length > 0 && (
         <>
-          <div className="w-8 border-t my-1" style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }} />
+          <div data-rail-line="" className="w-8 border-t my-1" style={{ borderColor: 'rgba(128, 128, 128, 0.3)' }} />
 
           {/* Account circles */}
-          <div className="flex flex-col items-center gap-3">
+          <div data-rail-accounts="" className="flex flex-col items-center gap-3">
           {accounts.map((account) => {
             const isActive = account.id === activeAccountId;
             return (
               <button
                 key={account.id}
-                onClick={() => {
-                  if (!isActive) switchAccount(account.id);
-                }}
+                onClick={() => { void switchAccount(account.id); }}
                 className={cn(
                   "relative w-8 h-8 rounded-full transition-all flex-shrink-0",
                   isActive
@@ -222,6 +227,7 @@ export function renderRailFooter({
 
           {/* Sign out, with a menu */}
           <button
+            data-rail-button=""
             onClick={(ev) => (logoutMenuOpen ? logoutMenu.closeContextMenu() : logoutMenu.openContextMenuFrom(ev.currentTarget, null, "start"))}
             className="flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title={t("sign_out")}
@@ -249,6 +255,8 @@ export function renderRailFooter({
       {onLogout && !showRailAccountList && (
         <AccountSwitcher variant="rail" />
       )}
+
+      {foldable && <RailFoldButton />}
     </div>
   );
 }

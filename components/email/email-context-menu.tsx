@@ -10,12 +10,15 @@ import { Email, Mailbox } from "@/lib/jmap/types";
 import {
   ContextMenu,
   ContextMenuCheckItem,
+  ContextMenuIconRow,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuSubMenu,
   ContextMenuHeader,
 } from "@/components/ui/context-menu";
+import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useAuthStore } from "@/stores/auth-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
 import { FLAG_COLORS, FLAG_COLOR_STAR_CLASS, flagColorChanges, flagColorOf, type FlagColor } from "@/lib/flag-colors";
 import { cn } from "@/lib/cn";
@@ -23,7 +26,7 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginActions, useMessageActionTarget, usePluginActions, useRowActionTarget } from "@/components/plugins/plugin-actions";
 import { usePluginRowBadges } from "@/components/email/plugin-row-badges";
 import { MoreVertical, Palette, Star } from "@/components/icons";
-import { rowMenuSections, useMessageActionList, useSelectionActionList, type MessageActionEntry, type MessageActionKey } from "./message-actions";
+import { rowMenuSections, tidySeparators, useMessageActionList, useSelectionActionList, type MessageActionEntry, type MessageActionKey } from "./message-actions";
 import { restoreTarget, restoreTargetForAll } from "@/lib/trash-origin";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { buildMoveMenu, type MoveMenuModel } from "@/lib/move-menu";
@@ -36,6 +39,7 @@ import { emailKeyFor, getEmailTagIds } from "@/lib/thread-utils";
 import { TagPicker } from "./tag-picker";
 import { RulesContextList, RulesContextSubMenu } from "./rules-menu";
 import { useTeamActions } from "@/components/team-mailboxes/team-actions";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface Position {
   x: number;
@@ -147,6 +151,8 @@ interface EmailContextMenuProps {
   copyOwn?: { accountId: string; label: string } | null;
   onCopyToAccount?: (accountId: string, mailboxId: string) => void;
   onBatchForwardAsAttachment?: () => void;
+  /** Tabs only: opens the message in a tab, in this pane or in the one beside it (single message). */
+  onOpenInTab?: (side: boolean) => void;
   /** Opens the message in its own window (single message). */
   onOpenInWindow?: () => void;
   /** Save the message as .eml, print it, show its source (single message). */
@@ -182,6 +188,9 @@ const CHANGES_MAIL = new Set<MessageActionKey>([
   "archive", "delete", "read", "remove_from_folder", "star", "pin", "spam",
   "reschedule", "cancel_send", "cancel_and_edit", "restore",
 ]);
+
+/** The row of icons on top of a message's or a selection's menu (messageMenuIcons), in its order. */
+const ICON_ROW: readonly MessageActionKey[] = ["read", "reply", "archive", "spam", "delete"];
 
 /** The flag color picker's icons: the star in each color. */
 const FLAG_COLOR_ICONS = Object.fromEntries(FLAG_COLORS.map((color) => [
@@ -249,6 +258,7 @@ export function EmailContextMenu({
   copyTargets,
   copyOwn,
   onCopyToAccount,
+  onOpenInTab,
   onOpenInWindow,
   onExport,
   onPrint,
@@ -262,6 +272,7 @@ export function EmailContextMenu({
   rowMenu = false,
   section = "all",
 }: EmailContextMenuProps) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("context_menu");
   const tViewer = useTranslations("email_viewer");
   const shortcutOf = useMessageActionShortcut();
@@ -343,11 +354,11 @@ export function EmailContextMenu({
     onClose();
   };
 
-  // In Trash: back to the folder it came from, or its account's Inbox.
+  // In Trash: back to the folder it came from, or its account's Drafts, Sent or Inbox.
   const inTrash = currentMailboxRole === "trash";
-  const restoreTo = inTrash && onMoveToMailbox ? restoreTarget(email, mailboxes, selectedMailbox) : undefined;
+  const restoreTo = inTrash && onMoveToMailbox ? restoreTarget(emailStore.getState, email, mailboxes, selectedMailbox) : undefined;
   const batchRestoreTo = inTrash && onBatchMoveToMailbox && showBatchActions
-    ? restoreTargetForAll(batchEmails ?? [], mailboxes, selectedMailbox)
+    ? restoreTargetForAll(emailStore.getState, batchEmails ?? [], mailboxes, selectedMailbox)
     : undefined;
   // In Archive: back to the Inbox in Archive's place (mail-p3-4).
   const inboxTo = onMoveToMailbox ? archiveInboxTarget(mailboxes, selectedMailbox) : undefined;
@@ -384,6 +395,7 @@ export function EmailContextMenu({
     onRescheduleScheduled,
     onCancelScheduledForEdit,
     onCancelScheduledSend,
+    onOpenInTab,
     onOpenInWindow,
     onExport,
     onPrint,
@@ -529,7 +541,7 @@ export function EmailContextMenu({
     </ContextMenuSubMenu>
   ) : null;
 
-  const renderEntry = (entry: MessageActionEntry, index: number, keyPrefix: string, batch: boolean) => {
+  const renderEntry = (entry: MessageActionEntry, index: number, keyPrefix: string, batch: boolean, iconOnly = false) => {
     if (entry.kind === "separator") return <ContextMenuSeparator key={`${keyPrefix}sep-${index}`} />;
     if (entry.kind === "submenu") return renderSubmenu(entry, batch);
     // Mark as read shows Shift+I, Mark as unread U.
@@ -542,8 +554,9 @@ export function EmailContextMenu({
         testId={entry.testId}
         disabled={entry.disabled || (!canChangeMail && CHANGES_MAIL.has(entry.key))}
         destructive={entry.destructive}
+        iconOnly={iconOnly ? entry.key : undefined}
         // S stars the open message only, not a selection.
-        shortcut={batch && entry.key === "star" ? undefined : shortcutOf(entry.key, unread)}
+        shortcut={batch && entry.key === "star" ? undefined : shortcutOf(entry.key, unread, entry.testId === "ctx-not-spam")}
         onClick={() => handleAction(entry.run)}
       />
     );
@@ -552,6 +565,23 @@ export function EmailContextMenu({
     const node = renderEntry(entry, index, keyPrefix, batch);
     return entry.kind === "item" && entry.key === "star" && !batch && flagColorMenu ? [node, flagColorMenu] : [node];
   });
+
+  // The menu's top level, with its main actions as icons above the lines where that is switched on.
+  const iconsOn = useSettingsStore((state) => state.messageMenuIcons);
+  const { isMobile } = useDeviceDetection();
+  const renderTop = (entries: MessageActionEntry[], batch: boolean) => {
+    const icons = iconsOn && !isMobile && !isScheduled
+      ? ICON_ROW.flatMap((key) => entries.filter((entry) => entry.kind === "item" && entry.key === key))
+      : [];
+    if (icons.length === 0) return renderEntries(entries, "", batch);
+    return (
+      <>
+        <ContextMenuIconRow>{icons.map((entry, index) => renderEntry(entry, index, "icon-", batch, true))}</ContextMenuIconRow>
+        <ContextMenuSeparator />
+        {renderEntries(tidySeparators(entries.filter((entry) => !icons.includes(entry))), "", batch)}
+      </>
+    );
+  };
 
   // Plugins' entries: under "More actions" in a row's or a selection's menu,
   // at the end of the reader's ⋮ (which is that "more" already).
@@ -583,7 +613,7 @@ export function EmailContextMenu({
     ) : (
       <>
         <ContextMenuHeader>{t("items_selected", { count: selectedCount })}</ContextMenuHeader>
-        {renderEntries(selectionLists.top, "", true)}
+        {renderTop(selectionLists.top, true)}
         {moreMenu(selectionLists.more, true)}
         {extraEntries}
       </>
@@ -593,7 +623,7 @@ export function EmailContextMenu({
     const { top, more } = rowMenuSections(singleEntries);
     body = (
       <>
-        {renderEntries(top)}
+        {renderTop(top, false)}
         {moreMenu(more, false)}
         {extraEntries}
       </>

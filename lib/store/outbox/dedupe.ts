@@ -15,7 +15,7 @@
  * It answers "undecided" when it can't tell, and the entry stays with the user.
  */
 
-import { responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
+import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
 import { MAIL_USING } from '../mail/records';
 
 /**
@@ -69,6 +69,54 @@ function bare(id: string): string {
   return id.trim().replace(/^<|>$/g, '');
 }
 
+/**
+ * The messages a filter finds, newest first, one page at a time. A server may
+ * give fewer than asked for, so it ends at the total or at an empty page. False
+ * when MAX_PAGES came first and there may be more.
+ */
+export async function readRecent(
+  io: LookupIo,
+  jmap: string,
+  filter: Record<string, unknown>,
+  properties: string[],
+  take: (list: unknown[]) => void,
+): Promise<boolean> {
+  let position = 0;
+  let limit = PAGE;
+  for (let page = 0; page < MAX_PAGES;) {
+    const response = await io.request([
+      ['Email/query', {
+        accountId: jmap,
+        filter,
+        sort: [{ property: 'receivedAt', isAscending: false }],
+        position,
+        limit,
+        calculateTotal: true,
+      }, 'q'],
+      ['Email/get', {
+        accountId: jmap,
+        '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' },
+        properties,
+      }, 'g'],
+    ], MAIL_USING);
+    const query = responseFor(response, 'q')[1];
+    let list: unknown[];
+    try {
+      list = responseFor(response, 'g')[1].list as unknown[];
+    } catch (error) {
+      if (!(error instanceof JmapMethodError && error.type === 'requestTooLarge') || limit === 1) throw error;
+      limit = Math.ceil(limit / 2);
+      continue;
+    }
+    page += 1;
+    take(list);
+    const got = (query.ids as string[]).length;
+    position += got;
+    if (got === 0 || (got < limit && typeof query.total === 'number' && position >= query.total)) return true;
+  }
+  return false;
+}
+
 async function findCopies(io: LookupIo, args: LookupArgs, folders: { drafts?: string; sent?: string }): Promise<FoundEmail[] | 'too-many'> {
   const boxes = [folders.drafts, folders.sent].filter((box): box is string => Boolean(box));
   const wanted = bare(args.messageId as string);
@@ -80,26 +128,10 @@ async function findCopies(io: LookupIo, args: LookupArgs, folders: { drafts?: st
     ],
   };
   const found: FoundEmail[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const response = await io.request([
-      ['Email/query', {
-        accountId: args.jmap,
-        filter,
-        sort: [{ property: 'receivedAt', isAscending: false }],
-        position: page * PAGE,
-        limit: PAGE,
-      }, 'q'],
-      ['Email/get', {
-        accountId: args.jmap,
-        '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' },
-        properties: ['id', 'messageId', 'mailboxIds', 'keywords'],
-      }, 'g'],
-    ], MAIL_USING);
-    const ids = responseFor(response, 'q')[1].ids as string[];
-    const list = responseFor(response, 'g')[1].list as FoundEmail[];
-    found.push(...list.filter((email) => (email.messageId ?? []).some((id) => bare(id) === wanted)));
-    if (ids.length < PAGE) return found;
-  }
+  const all = await readRecent(io, args.jmap, filter, ['id', 'messageId', 'mailboxIds', 'keywords'], (list) => {
+    found.push(...(list as FoundEmail[]).filter((email) => (email.messageId ?? []).some((id) => bare(id) === wanted)));
+  });
+  if (all) return found;
   // More than this since the attempt, and nothing matched so far: it may be further on.
   return found.length > 0 ? found : 'too-many';
 }

@@ -197,7 +197,7 @@ ok "a failed qm create removes nothing (the id may belong to someone else)"
 
 # --- refusals -----------------------------------------------------------------
 cp -r "$rel" "$t/bad"
-sed -i '/qcow2/s/^./0/' "$t/bad/SHA256SUMS"
+sed -i '/qcow2/{s/^0/1/;t;s/^./0/}' "$t/bad/SHA256SUMS"
 run checksum 8 BULWARK_DOWNLOAD_BASE="file://$t/bad" -- "${flags[@]}"
 expect_status checksum 1
 expect_err checksum "does not match SHA256SUMS"

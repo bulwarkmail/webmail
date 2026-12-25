@@ -3,28 +3,28 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContextMenu, ContextMenuItem } from '../context-menu';
 
 // A menu that grows after it opened (a plugin frame in it reports its
-// height late) must be moved up again so it stays inside the window.
+// height late) stays where it is and scrolls, so it never moves under the pointer.
 
 function rect(left: number, top: number, width: number, height: number): DOMRect {
   return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) } as DOMRect;
 }
 
-let resize: (() => void) | null = null;
+const resizes = new Set<() => void>();
 class ManualResizeObserver {
-  constructor(cb: () => void) { resize = cb; }
-  observe() {}
+  constructor(private readonly cb: () => void) {}
+  observe() { resizes.add(this.cb); }
   unobserve() {}
-  disconnect() { resize = null; }
+  disconnect() { resizes.delete(this.cb); }
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  resize = null;
+  resizes.clear();
 });
 
 describe('ContextMenu fit', () => {
-  it('moves up when its content grows past the bottom of the window', () => {
+  it('stays in place when its content grows past the bottom of the window, and scrolls', () => {
     vi.stubGlobal('ResizeObserver', ManualResizeObserver);
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
     Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
@@ -42,7 +42,8 @@ describe('ContextMenu fit', () => {
     expect(menu.style.top).toBe('500px');
 
     height = 624;
-    act(() => resize?.());
-    expect(menu.style.top).toBe(`${800 - 624 - 10}px`);
+    act(() => { for (const cb of [...resizes]) cb(); });
+    expect(menu.style.top).toBe('500px');
+    expect((menu.firstElementChild as HTMLElement).style.maxHeight).toBe(`${800 - 10 - 500 - 2}px`);
   });
 });

@@ -1,21 +1,22 @@
 import type { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
+import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata } from "@/stores/email/types";
-import { emailStoreIfCreated } from "@/stores/email/store-handle";
+import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata, StoreGet } from "@/stores/email/types";
+import { emailStoreIfCreated, emailStoreOf } from "@/stores/email/store-handle";
 import { captureEmailListRequest } from "@/stores/email/list-requests";
 
 export const VIRTUAL_SCHEDULED_MAILBOX_ID = '__scheduled__';
 
 export function annotateScheduledEmails(
-  emails: Email[],
+  get: StoreGet, emails: Email[],
   scheduledSubmissionByEmailId: Map<string, ScheduledSubmissionMetadata>
 ): Email[] {
   if (scheduledSubmissionByEmailId.size === 0) return emails;
-  return emails.map(email => annotateScheduledEmail(email, scheduledSubmissionByEmailId));
+  return emails.map(email => annotateScheduledEmail(get, email, scheduledSubmissionByEmailId));
 }
 
 /**
@@ -42,11 +43,11 @@ export function scheduledSubmissionMap(client: IJMAPClient, emails: ScheduledEma
 }
 
 export function annotateScheduledEmail(
-  email: Email,
+  get: StoreGet, email: Email,
   scheduledSubmissionByEmailId: Map<string, ScheduledSubmissionMetadata>
 ): Email {
   // The row's login and account: its stamps, else the folder on screen.
-  const { client, clientAccountId, accountId } = resolveEmailBlobContext(email, useAuthStore.getState().client);
+  const { client, clientAccountId, accountId } = resolveEmailBlobContext(get, email, useAuthStore.getState().client);
   const scheduled = scheduledSubmissionByEmailId.get(scheduledEmailKey(clientAccountId, accountId ?? client?.getAccountId(), email.id));
   if (!scheduled) {
     if (email.isScheduled) {
@@ -90,12 +91,12 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
   // A late answer is for this list: once the user went to another folder or
   // search (a newer list request), it is dropped, also when they come back
   // to rows that look the same; their next fetch asks the plugins again.
-  const stillThisList = captureEmailListRequest();
+  const stillThisList = captureEmailListRequest(get);
   const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
-  const rows = annotateScheduledEmails(value, get().scheduledSubmissionByEmailId);
+  const rows = annotateScheduledEmails(get, value, get().scheduledSubmissionByEmailId);
   if (late) {
     void late.then((final) => {
-      if (stillThisList()) replaceLateRows(rows, annotateScheduledEmails(final, get().scheduledSubmissionByEmailId));
+      if (stillThisList()) replaceLateRows(get, rows, annotateScheduledEmails(get, final, get().scheduledSubmissionByEmailId));
     });
   }
   return rows;
@@ -106,17 +107,18 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
  * the list still shows as they were (nothing newer from the server is
  * overwritten); a row the plugins left out goes.
  */
-function replaceLateRows(shown: Email[], final: Email[]): void {
-  const store = emailStoreIfCreated();
+function replaceLateRows(get: StoreGet, shown: Email[], final: Email[]): void {
+  const store = emailStoreOf(get);
   if (!store) return;
-  const shownById = new Map(shown.map((e) => [e.id, e]));
-  const finalById = new Map(final.map((e) => [e.id, e]));
+  const shownByKey = new Map(shown.map((e) => [emailKeyFor(e), e]));
+  const finalByKey = new Map(final.map((e) => [emailKeyFor(e), e]));
   store.setState((state) => {
     let changed = false;
     const emails: Email[] = [];
     for (const e of state.emails) {
-      if (shownById.get(e.id) !== e) { emails.push(e); continue; }
-      const next = finalById.get(e.id);
+      const key = emailKeyFor(e);
+      if (shownByKey.get(key) !== e) { emails.push(e); continue; }
+      const next = finalByKey.get(key);
       if (next !== e) changed = true;
       if (next) emails.push(next);
     }

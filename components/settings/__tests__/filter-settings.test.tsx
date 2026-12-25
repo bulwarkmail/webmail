@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterAction, FilterRule } from '@/lib/jmap/sieve-types';
@@ -486,24 +486,36 @@ describe('a rule saved without a name', () => {
   describe('a rule nobody named', () => {
     it('shows its sentence once in the list, a named rule shows both', () => {
       useFilterStore.setState({
-        rules: [rule('auto', 'From news@acme.example → Star message'), rule('named', 'Acme news')],
+        rules: [rule('auto', 'condition_fields.from news@acme.example → Star message'), rule('named', 'Acme news')],
         isSupported: true, isLoading: false, isOpaque: false, activeScriptId: 'script-1',
         selectedAccountId: 'primary', selectAccount: vi.fn(async () => {}),
       });
       render(<FilterSettings />);
       const [auto, named] = screen.getAllByTestId('filter-rule');
-      expect(within(auto).queryByText('From news@acme.example → Star message')).toBeNull();
+      expect(within(auto).queryByText('condition_fields.from news@acme.example → Star message')).toBeNull();
       expect(within(auto).getByTestId('rule-summary')).toHaveClass('text-foreground');
       expect(within(named).getByText('Acme news')).toBeInTheDocument();
       expect(within(named).getByTestId('rule-summary')).toHaveClass('text-muted-foreground');
     });
 
     it('opens with an empty name, a named rule with its name', () => {
-      const { unmount } = render(<RuleEditor mailboxes={[]} rule={rule('auto', 'From news@acme.example → Star message')} onSave={vi.fn()} onClose={vi.fn()} />);
+      const { unmount } = render(<RuleEditor mailboxes={[]} rule={rule('auto', 'condition_fields.from news@acme.example → Star message')} onSave={vi.fn()} onClose={vi.fn()} />);
       expect(document.getElementById('rule-name')).toHaveValue('');
       unmount();
       render(<RuleEditor mailboxes={[]} rule={rule('named', 'Acme news')} onSave={vi.fn()} onClose={vi.fn()} />);
       expect(document.getElementById('rule-name')).toHaveValue('Acme news');
+    });
+
+    it('keeps a typed name with an arrow, and knows its sentence after the folder was renamed', () => {
+      const { unmount } = render(<RuleEditor mailboxes={[]} rule={rule('typed', 'Work → Archive')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('Work → Archive');
+      unmount();
+      render(<RuleEditor mailboxes={[]} rule={rule('auto', 'condition_fields.from news@acme.example → Old folder')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('');
+      cleanup();
+      // Saved while the app was in German.
+      render(<RuleEditor mailboxes={[]} rule={rule('german', 'Von news@acme.example → Archiv')} onSave={vi.fn()} onClose={vi.fn()} />);
+      expect(document.getElementById('rule-name')).toHaveValue('');
     });
   });
 });

@@ -4,6 +4,7 @@ import { debug } from '@/lib/debug';
 import { normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { jmapSetError } from '@/lib/jmap/core/errors';
+import { errorMessage } from '@/lib/error-message';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
 import { resolveCalendar } from '@/stores/calendar/routing';
 import { isForeignPublication } from '@/lib/calendar-participants';
@@ -118,6 +119,7 @@ async function linkExistingEvents(
   // - Events in other calendars → link to target calendar via calendarIds update
   // - New events → create as normal
   let linked = 0;
+  const refusals: unknown[] = [];
   try {
     const allServerEvents = await client.getCalendarEvents(undefined, targetAccountId);
     const uidToEvent = new Map<string, { id: string; calendarIds: Record<string, boolean> }>();
@@ -158,6 +160,7 @@ async function linkExistingEvents(
         linked++;
       } catch (err) {
         debug.warn('calendar', `Import: failed to link event ${eventId} to target calendar:`, err);
+        refusals.push(err);
       }
     }
 
@@ -172,7 +175,7 @@ async function linkExistingEvents(
   } catch (error) {
     debug.warn('calendar', 'Could not fetch existing events for deduplication, proceeding without:', error);
   }
-  return { linked, remaining: eventsToProcess };
+  return { linked, refusals, remaining: eventsToProcess };
 }
 
 /**
@@ -199,17 +202,14 @@ export async function importEventsUnhooked(
     seenUids.add(e.uid);
     return true;
   });
-  const { linked, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
+  const { linked, refusals, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
   const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails));
-
-  if (prepared.length === 0) return linked;
 
   // Batch create in chunks of 50 to avoid oversized requests
   const BATCH_SIZE = 50;
   let imported = 0;
-  // The first refusal, for a caller that asked to be told.
-  let refusal: unknown = null;
-  let failedMessage: string | null = null;
+  let refused = refusals.length;
+  let refusal: unknown = refusals[0] ?? null;
   for (let i = 0; i < prepared.length; i += BATCH_SIZE) {
     const batch = prepared.slice(i, i + BATCH_SIZE);
     try {
@@ -217,23 +217,29 @@ export async function importEventsUnhooked(
       imported += created.length;
       if (failed.length > 0) {
         const first = Object.values(notCreated)[0];
-        const reason = first?.description || first?.type || 'unknown error';
+        const reason = first?.description || first?.type || 'Failed to import event';
         debug.warn('calendar', `Import batch ${i / BATCH_SIZE + 1}: ${failed.length} events failed (${reason})`);
-        refusal ??= jmapSetError(first?.description || 'Failed to import event', first);
-        failedMessage = `${failed.length} event(s) could not be imported: ${reason}`;
+        refused += failed.length;
+        refusal ??= jmapSetError(reason, first);
       }
     } catch (error) {
       debug.error(`Import batch ${i / BATCH_SIZE + 1} failed:`, error);
+      refused += batch.length;
       refusal ??= error;
     }
   }
   if (options?.throwIfNoneImported && imported + linked === 0 && refusal) throw refusal;
-  if (failedMessage) setCalendarState({ error: failedMessage });
 
   // Re-fetch all events properly so the store state is consistent
   // (with recurrence expansion, multi-account mapping, etc.)
-  await reloadImportedEvents(owner);
+  if (prepared.length > 0) await reloadImportedEvents(owner);
 
+  // After the reload, which clears the error.
+  if (refused > 0) {
+    const reason = errorMessage(refusal);
+    setCalendarState({ error: `${refused} event(s) could not be imported: ${reason}` });
+    options?.onRefused?.(refused, reason);
+  }
   return imported + linked;
 }
 

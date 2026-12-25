@@ -7,14 +7,14 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { scheduleAutoMarkAsRead } from "@/lib/mark-as-read-delay";
-import { resolveThreadRoute } from "@/lib/thread-routing";
-import { threadKeyFor, threadIdFromKey } from "@/lib/thread-utils";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { applyBatchMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
-import { isAggregateListView, isClientOnScreen, loginClient, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
+import { isClientOnScreen, resolveEmailActionContext } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
+import { loadThreadEmails } from "@/stores/email/thread-emails";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 // Pending delayed "mark thread read" timers, by thread key. Collapsing the
@@ -70,13 +70,14 @@ function threadReadPatch(state: EmailStore, threadKey: string, markedIds: string
     ));
   }
   const affectedEmails = members.filter(e => unreadSet.has(e.id));
+  const affectedKeys = new Set(affectedEmails.map(emailKeyFor));
   const known = knownMessages(state);
   const mailboxPatch = applyBatchMailboxCounterUpdate(state, affectedEmails, (mailbox, group) => readCounts(group, true, known)(mailbox));
   return {
     tagCounts: applyTagCountReadDelta(state.tagCounts, affectedEmails.map(e => ({ keywords: e.keywords, delta: -1 }))),
-    ...withRowKeywords(state, (e) => unreadSet.has(e.id), setKeyword(KEYWORD_SEEN, true)),
+    ...withRowKeywords(state, (e) => affectedKeys.has(emailKeyFor(e)), setKeyword(KEYWORD_SEEN, true)),
     retainedInViewIds: retainingCrossView(state) === 'unread'
-      ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', e.id), state.retainedInViewIds)
+      ? affectedEmails.reduce((ids, e) => updateRetainedForView(ids, 'add', emailKeyFor(e)), state.retainedInViewIds)
       : state.retainedInViewIds,
     threadEmailsCache: newCache,
     ...mailboxPatch,
@@ -105,8 +106,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     fetchThreadEmails: async (client, threadKey) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const { threadEmailsCache, selectedMailbox } = get();
-      const mailboxes = resolveActionMailboxes();
+      const { threadEmailsCache } = get();
 
       // Check if we already have this thread cached
       const cachedEmails = threadEmailsCache.get(threadKey);
@@ -118,37 +118,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       set({ isLoadingThread: threadKey });
 
       try {
-        // Route to the thread's own account. In aggregate views `selectedMailbox`
-        // is virtual, so derive the client + accountId from a list email of this
-        // thread (handles shared/group accounts); otherwise fall back to the
-        // selected-mailbox shared-folder logic. (#281) The key is account-scoped,
-        // so this can't pick up another account's thread with the same id.
-        const threadEmail = get().emails.find(e => threadKeyFor(e) === threadKey);
-        const threadId = threadEmail?.threadId ?? threadIdFromKey(threadKey);
-        const route = resolveThreadRoute({
-          isUnifiedView: isAggregateListView(),
-          ref: threadEmail,
-          mailboxes,
-          selectedMailbox,
-        });
-        // The thread's own login, never another one's: thread ids repeat.
-        const routed = route.clientAccountId ? loginClient(route.clientAccountId) : resolveActionClient(client);
-        if (!routed) throw new Error('Not connected');
-        const actionClient = routed;
-
-        // Fetch all emails in the thread
-        const emails = await actionClient.getThreadEmails(threadId, route.accountId);
-
-        // Re-stamp the source reference so actions on thread emails resolve to the
-        // right account (the fetched objects don't carry it).
-        if (isAggregateListView() && threadEmail) {
-          for (const e of emails) {
-            e.accountId = threadEmail.accountId;
-            e.accountLabel = threadEmail.accountLabel;
-            e.sourceClientAccountId = threadEmail.sourceClientAccountId;
-            e.sourceAccountId = threadEmail.sourceAccountId;
-          }
-        }
+        const emails = await loadThreadEmails(get, client, threadKey);
 
         // Update cache
         const newCache = new Map(get().threadEmailsCache);
@@ -211,7 +181,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       // a thread in a shared or group folder has to name its account.
       let groups: OwnerGroups<string>;
       try {
-        groups = groupByOwner(unreadIds, (id) => resolveEmailActionContext(allEmailMap.get(id)!, client));
+        groups = groupByOwner(unreadIds, (id) => resolveEmailActionContext(get, allEmailMap.get(id)!, client));
       } catch (error) {
         // A message of a login that is gone: the thread stays unread.
         console.error('Failed to mark thread as read:', error);
@@ -248,7 +218,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
 
     fetchThreadEmailCounts: (client) => coalesceRefresh(client, 'threadCounts', async () => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(client)) return;
+      if (!isClientOnScreen(get, client)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { emails } = get();
@@ -271,7 +241,7 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       try {
         const newCounts = new Map(get().threadEmailCounts);
         for (const { ref, threadIds } of bySource.values()) {
-          const { client: sourceClient, accountId } = resolveEmailActionContext(ref, client);
+          const { client: sourceClient, accountId } = resolveEmailActionContext(get, ref, client);
           const threads = await sourceClient.getThreads([...threadIds], accountId);
           for (const thread of threads) {
             const key = threadKeyFor({
@@ -286,6 +256,6 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
       } catch {
         // Non-critical — fall back to inbox-only counts
       }
-    }),
+    }, { list: get }),
   };
 }

@@ -82,9 +82,38 @@ const PLAIN_COMPARATORS = new Set<FilterComparator>(["contains", "is", "address_
 /** Joins which mail and what happens in the name a rule gets when none was typed. */
 const AUTO_NAME_ARROW = " → ";
 
-/** Whether a rule's name is the sentence the editor made of its conditions and actions. */
-export function isAutomaticRuleName(name: string): boolean {
-  return name.includes(AUTO_NAME_ARROW);
+const MAX_AUTO_NAME = 200;
+
+type FilterTexts = ReturnType<typeof useTranslations<"settings.filters">>;
+
+/** Which mail a rule is for, as its automatic name starts: the first condition, and how many more there are. */
+function describeConditions(conditions: FilterCondition[], t: FilterTexts): string {
+  const [c] = conditions;
+  if (!c) return "";
+  const describe = (): string => {
+    const value = valueToInput(c.value);
+    if (c.field === "all") return t("condition_fields.all");
+    if (c.field === "attachment") return c.comparator === "has_any" ? t("editor.has_attachment") : `${t("editor.attachment_type")} ${value}`;
+    const field = c.field === "header" ? (c.headerName || t("condition_fields.header")) : t(`condition_fields.${c.field}`);
+    return PLAIN_COMPARATORS.has(c.comparator) ? `${field} ${value}` : `${field} ${t(`comparators.${c.comparator}`)} ${value}`;
+  };
+  return describe() + (conditions.length > 1 ? ` +${conditions.length - 1}` : "");
+}
+
+/**
+ * Whether a rule's name is the sentence the editor made of its conditions and
+ * actions. Only the conditions are compared: what follows the arrow names
+ * folders and tags, which may have been renamed since. A sentence saved in
+ * another language is known by the value it ends with.
+ */
+export function isAutomaticRuleName(rule: Pick<FilterRule, "name" | "conditions">, t: FilterTexts): boolean {
+  const start = describeConditions(rule.conditions, t);
+  if (!start) return false;
+  if (rule.name.startsWith((start + AUTO_NAME_ARROW).slice(0, MAX_AUTO_NAME))) return true;
+  const value = valueToInput(rule.conditions[0].value).trim();
+  if (!value || takesNoValue(rule.conditions[0])) return false;
+  const more = rule.conditions.length > 1 ? ` +${rule.conditions.length - 1}` : "";
+  return rule.name.includes(` ${value}${more}${AUTO_NAME_ARROW}`);
 }
 
 function kindOf(c: FilterCondition): ConditionKind {
@@ -244,7 +273,7 @@ export function RuleEditor({
   const [step, setStep] = useState<"pick" | "edit">(() => isEdit
     || (!!initialRule && startsComplete(initialRule))
     ? "edit" : "pick");
-  const [name, setName] = useState(start?.name && !isAutomaticRuleName(start.name) ? start.name : "");
+  const [name, setName] = useState(start?.name && !isAutomaticRuleName(start, t) ? start.name : "");
   const [matchType, setMatchType] = useState<"all" | "any">(start?.matchType || "all");
   const [conditions, setConditions] = useState<FilterCondition[]>(
     start?.conditions.length ? [...start.conditions] : [{ field: "from", comparator: "contains", value: "" }],
@@ -344,14 +373,7 @@ export function RuleEditor({
   }, [folderIdFor, mailboxes]);
 
   const autoName = useMemo(() => {
-    const describe = (c: FilterCondition): string => {
-      const value = valueToInput(c.value);
-      if (c.field === "all") return t("condition_fields.all");
-      if (c.field === "attachment") return c.comparator === "has_any" ? tEditor("has_attachment") : `${tEditor("attachment_type")} ${value}`;
-      const field = c.field === "header" ? (c.headerName || t("condition_fields.header")) : t(`condition_fields.${c.field}`);
-      return PLAIN_COMPARATORS.has(c.comparator) ? `${field} ${value}` : `${field} ${t(`comparators.${c.comparator}`)} ${value}`;
-    };
-    const conds = validConditions.length > 0 ? describe(validConditions[0]) + (validConditions.length > 1 ? ` +${validConditions.length - 1}` : "") : "";
+    const conds = describeConditions(validConditions, t);
     const doing: string[] = [];
     if (checklist.markRead) doing.push(t("action_types.mark_read"));
     if (checklist.star) doing.push(t("action_types.star"));
@@ -363,8 +385,8 @@ export function RuleEditor({
     if (checklist.reject.on) doing.push(t("action_types.reject"));
     if (checklist.discard) doing.push(t("action_types.discard"));
     const joined = [conds, doing.join(", ")].filter(Boolean).join(AUTO_NAME_ARROW);
-    return (joined || t("new_rule")).slice(0, 200);
-  }, [validConditions, checklist, folderLabel, t, tEditor, tagName]);
+    return (joined || t("new_rule")).slice(0, MAX_AUTO_NAME);
+  }, [validConditions, checklist, folderLabel, t, tagName]);
 
   const [showErrors, setShowErrors] = useState(false);
   const [periodIncomplete, setPeriodIncomplete] = useState({ start: false, end: false });
@@ -707,7 +729,7 @@ export function RuleEditor({
                     <span className="block text-sm font-medium text-foreground">{tEditor(`intent_${id}`)}</span>
                     <span className="block text-xs text-muted-foreground">{tEditor(`intent_${id}_hint`)}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -757,7 +779,7 @@ export function RuleEditor({
             )}
             {!isEdit && (
               <Button variant="ghost" className="me-auto" onClick={() => setStep("pick")}>
-                <ArrowLeft className="w-4 h-4 me-2 rtl:-scale-x-100" />
+                <ArrowLeft className="w-4 h-4 me-2" />
                 {tEditor("back")}
               </Button>
             )}

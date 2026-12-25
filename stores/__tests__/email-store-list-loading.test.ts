@@ -1294,6 +1294,35 @@ describe('mailbox pagination', () => {
       expect(state.error).toBeTruthy();
     });
   });
+
+  it('keeps the folders of a shared account that fails for now, and drops those of one that refuses access', async () => {
+    const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+    Object.assign(client, {
+      apiUrl: 'https://jmap.example.com/api',
+      accountId: 'primary',
+      accounts: { primary: { name: 'Self' }, busy: { name: 'Busy' }, cut: { name: 'Cut' }, gone: { name: 'Gone' } },
+      capabilities: { 'urn:ietf:params:jmap:core': { maxCallsInRequest: 3 } },
+    });
+    const shared = (accountId: string) => ({ id: `${accountId}:inbox`, originalId: 'inbox', name: 'Inbox', accountId, isShared: true });
+    useEmailStore.setState({
+      mailboxes: [{ id: 'inbox', name: 'Old', role: 'inbox', accountId: 'primary', isShared: false }, shared('busy'), shared('cut'), shared('gone')] as Mailbox[],
+      selectedMailbox: 'cut:inbox',
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(client as unknown as RequestTarget, 'request').mockImplementation(async (calls) => {
+      if (calls.some(([, args]) => args.accountId === 'gone')) throw new TypeError('Failed to fetch');
+      return { methodResponses: calls.map(([, { accountId }, id]) => accountId === 'primary'
+        ? ['Mailbox/get', { list: [{ id: 'inbox', name: 'New', role: 'inbox' }], state: 'p2' }, id]
+        : ['error', { type: accountId === 'busy' ? 'serverUnavailable' : 'forbidden' }, id]) };
+    });
+
+    await useEmailStore.getState().fetchMailboxes(client);
+
+    const state = useEmailStore.getState();
+    expect(state.mailboxes.map(({ id, name }) => [id, name])).toEqual([['inbox', 'New'], ['busy:inbox', 'Inbox'], ['gone:inbox', 'Inbox']]);
+    expect(state.mailboxSyncStates).toEqual({ primary: 'p2' });
+    expect(state.selectedMailbox).toBe('inbox');
+  });
 });
 
 describe('switch repaint', () => {

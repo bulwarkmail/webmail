@@ -394,8 +394,7 @@ export function VacationSettings() {
   const toError = localToDate === null || halfFilled.to
     ? t('warnings.invalid_date')
     : endBeforeStart ? t('warnings.end_before_start') : null;
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const todayStart = fromWallClock({ ...getWallClock(new Date(), inputZone), hour: 0, minute: 0, second: 0 }, inputZone);
   // Only a start the user just set: a stored one passes while they are away.
   const fromWarning = !fromError && localFromDate && localFromDate !== fromDate && new Date(localFromDate) < todayStart
     ? t('warnings.start_in_past')

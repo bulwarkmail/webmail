@@ -1,4 +1,5 @@
 import { isDensity } from '@/lib/density';
+import { readTableColumns } from '@/lib/table-columns';
 import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
 import { sanitizeBirthdayAddressBookChoices } from '@/lib/birthday-address-books';
@@ -293,6 +294,7 @@ export function normalizeStoredSettings(state: SettingsState): void {
   if (state.messageListOrderScope !== 'inbox' && state.messageListOrderScope !== 'all') {
     state.messageListOrderScope = 'inbox';
   }
+  state.tableColumns = readTableColumns(state.tableColumns);
   // Left behind by a newer build (a downgrade) or a newer synced copy.
   if (!isDensity(state.density)) state.density = 'regular';
   if (!isSearchDefaultScope(state.searchDefaultScope)) {

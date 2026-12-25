@@ -330,6 +330,18 @@ describe('JMAPClient contact methods', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(3);
     });
 
+    it('returns the sent card under its new id when it cannot be read back', async () => {
+      const client = createClient();
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      mockFetchOnce(fetchSpy, {
+        methodResponses: [['ContactCard/set', { created: { 'new-contact': { id: 'new-id' } } }, '0']],
+      });
+      fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
+
+      const result = await client.createContact({ uid: 'urn:uuid:1', name: mockContact.name, addressBookIds: { 'ab-1': true } });
+      expect(result).toEqual({ id: 'new-id', uid: 'urn:uuid:1', name: mockContact.name, addressBookIds: { 'ab-1': true } });
+    });
+
     it('should skip getAddressBooks when addressBookIds provided', async () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -451,24 +463,6 @@ describe('JMAPClient contact methods', () => {
       });
       mockFetchOnce(fetchSpy, {
         methodResponses: [['ContactCard/set', { created: {} }, '0']],
-      });
-
-      await expect(client.createContact({ name: mockContact.name }))
-        .rejects.toThrow('Failed to create contact');
-    });
-
-    it('should throw when refetch returns null', async () => {
-      const client = createClient();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['AddressBook/get', { list: [mockAddressBook] }, '0']],
-      });
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['ContactCard/set', { created: { 'new-contact': { id: 'new-id' } } }, '0']],
-      });
-      mockFetchOnce(fetchSpy, {
-        methodResponses: [['ContactCard/get', { list: [] }, '0']],
       });
 
       await expect(client.createContact({ name: mockContact.name }))

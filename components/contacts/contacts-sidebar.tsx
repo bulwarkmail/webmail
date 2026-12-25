@@ -11,6 +11,7 @@ import { useRouter } from "@/i18n/navigation";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { useLongPress } from "@/hooks/use-long-press";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
@@ -127,6 +128,24 @@ export function ContactsSidebar({
 
   const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const newMenu = useContextMenu<null>();
+  // All, Directory, the headings and the space below: what the header's + makes, and the address books' settings.
+  const placeMenu = useContextMenu<null>();
+  const place = useMenuTarget(placeMenu);
+  const createItems = (close: () => void) => (
+    <>
+      <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { close(); onCreateContact(); }} />
+      <ContextMenuItem icon={UsersPlus} label={t("groups.create")} onClick={() => { close(); onCreateGroup(); }} />
+      {onCreateAddressBook && (
+        <ContextMenuItem icon={Book} label={tx("new_address_book_menu")} onClick={() => { close(); onCreateAddressBook(); }} />
+      )}
+      {onImport && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem icon={Upload} label={tx("import_menu")} onClick={() => { close(); onImport(); }} />
+        </>
+      )}
+    </>
+  );
 
   const toggleSection = useCallback((key: string) => {
     setCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
@@ -245,10 +264,10 @@ export function ContactsSidebar({
     <div className={cn("flex flex-col h-full bg-secondary", className)}>
       {/* Header */}
       {/* Same h-14 box as the mail sidebar's account switcher, so the apps line up. */}
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         {/* Which account it shows, when there are several: the address, which switches. */}
         <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-semibold truncate">{t("title")}</span>
+          <span data-app-title="" className="text-sm font-semibold truncate">{t("title")}</span>
           <AccountScopeLabel />
         </div>
         <div className="relative flex-shrink-0">
@@ -265,26 +284,17 @@ export function ContactsSidebar({
             <Plus />
           </IconButton>
           <ContextMenu ref={newMenu.menuRef} isOpen={newMenu.contextMenu.isOpen} position={newMenu.contextMenu.position} onClose={newMenu.closeContextMenu}>
-            <ContextMenuItem icon={UserPlus} label={t("create_new")} onClick={() => { newMenu.closeContextMenu(); onCreateContact(); }} />
-            <ContextMenuItem icon={UsersPlus} label={t("groups.create")} onClick={() => { newMenu.closeContextMenu(); onCreateGroup(); }} />
-            {onCreateAddressBook && (
-              <ContextMenuItem icon={Book} label={tx("new_address_book_menu")} onClick={() => { newMenu.closeContextMenu(); onCreateAddressBook(); }} />
-            )}
-            {onImport && (
-              <>
-                <ContextMenuSeparator />
-                <ContextMenuItem icon={Upload} label={tx("import_menu")} onClick={() => { newMenu.closeContextMenu(); onImport(); }} />
-              </>
-            )}
+            {createItems(newMenu.closeContextMenu)}
           </ContextMenu>
         </div>
       </div>
 
       {/* Navigation */}
-      <div className="flex-1 overflow-y-auto py-1">
+      <div className="flex-1 overflow-y-auto py-1" {...place.area(null)}>
         {/* All contacts */}
         <button
           onClick={() => onSelectCategory("all")}
+          data-nav-row=""
           // Marked as the other categories are: the drawer opens on it.
           aria-current={isAllActive ? "true" : undefined}
           className={cn(
@@ -306,6 +316,7 @@ export function ContactsSidebar({
         {directoryCount !== undefined && (
           <button
             onClick={() => onSelectCategory("directory")}
+            data-nav-row=""
             aria-current={activeCategory === "directory" ? "true" : undefined}
             className={cn(
               "w-full flex items-center gap-2 px-3 text-sm transition-colors min-h-8 pointer-coarse:min-h-11",
@@ -356,7 +367,7 @@ export function ContactsSidebar({
                   <div className="ps-2">
                     {owned.length > 0 && (
                       <div className="mt-1">
-                        <div className="px-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                        <div className="px-3 py-0.5 text-2xs font-medium text-muted-foreground">
                           {t("address_books.title")}
                         </div>
                         {owned.map((book) => (
@@ -374,7 +385,7 @@ export function ContactsSidebar({
                     )}
                     {sharedGroups.map((sg) => (
                       <div key={`${group.key}-shared-${sg.label}`} className="mt-1">
-                        <div className="px-3 py-0.5 text-[0.6875rem] font-medium text-muted-foreground flex items-center gap-1">
+                        <div className="px-3 py-0.5 text-2xs font-medium text-muted-foreground flex items-center gap-1">
                           <Share className="w-3 h-3" />
                           {sg.label}
                         </div>
@@ -485,6 +496,7 @@ export function ContactsSidebar({
               {/* No Category item */}
               <button
                 onClick={() => onSelectCategory("uncategorized")}
+                data-nav-row=""
                 className={cn(
                   "w-full flex items-center gap-2 ps-5 pe-3 text-sm transition-colors min-h-8 pointer-coarse:min-h-11",
                   activeCategory === "uncategorized"
@@ -566,6 +578,11 @@ export function ContactsSidebar({
           </div>
         ))}
       </div>
+
+      <ContextMenu ref={placeMenu.menuRef} isOpen={placeMenu.contextMenu.isOpen} position={placeMenu.contextMenu.position} onClose={placeMenu.closeContextMenu}>
+        {createItems(placeMenu.closeContextMenu)}
+        <ContextMenuItem icon={Settings} label={t("address_books.manage")} onClick={() => { placeMenu.closeContextMenu(); router.push('/settings/contacts'); }} />
+      </ContextMenu>
 
       {/* Address book context menu */}
       {bookContextMenu.data && hasBookMenu && (() => {
@@ -759,6 +776,8 @@ function SidebarRow({
   return (
     <div
       ref={rowRef}
+      data-nav-row=""
+      data-selected={isActive ? "true" : undefined}
       {...rowProps}
       {...dropProps}
       {...(onOpenMenu ? longPress.handlers : {})}

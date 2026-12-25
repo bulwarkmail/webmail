@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventDetailPopover } from '../event-detail-popover';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
@@ -79,5 +79,33 @@ describe('EventDetailPopover opened on another event', () => {
     const other = { ...event, id: 'evt-2', title: 'Lunch' } as CalendarEvent;
     rerender(<EventDetailPopover event={other} {...props} onSaveNote={onSaveNote} />);
     expect(screen.queryByDisplayValue('For the review only')).toBeNull();
+  });
+});
+
+describe('EventDetailPopover quick note', () => {
+  it('keeps the text when it could not be saved, and clears it once it was', async () => {
+    const onSaveNote = vi.fn<(note: string) => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValue(true);
+    render(
+      <EventDetailPopover
+        event={event}
+        calendar={calendar}
+        anchorRect={new DOMRect(100, 100, 50, 20)}
+        pinned
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onDuplicate={vi.fn()}
+        onClose={vi.fn()}
+        onSaveNote={onSaveNote}
+      />,
+    );
+    fireEvent.click(screen.getByText('detail.add_note'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'detail.add_note' }), { target: { value: 'Bring the slides' } });
+    const save = () => screen.getByRole('button', { name: 'detail.save_note' });
+    fireEvent.click(save());
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(screen.getByRole('textbox', { name: 'detail.add_note' })).toHaveValue('Bring the slides');
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'detail.add_note' })).toBeNull());
+    expect(onSaveNote).toHaveBeenCalledTimes(2);
   });
 });

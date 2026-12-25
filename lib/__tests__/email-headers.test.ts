@@ -227,6 +227,14 @@ describe('extractListHeaders', () => {
     expect(result.listId).toBe('My Newsletter <list.example.com>');
   });
 
+  it('reads the list headers however they are spelled', () => {
+    expect(extractListHeaders({
+      'List-ID': 'Team <team.example.com>',
+      'List-help': '<mailto:help@example.com>',
+      'list-post': ['<mailto:team@example.com>'],
+    })).toEqual({ listId: 'Team <team.example.com>', listHelp: '<mailto:help@example.com>', listPost: '<mailto:team@example.com>' });
+  });
+
   it('prefers confirmed email over opening a one-click POST endpoint with GET', () => {
     const result = extractListHeaders({
       'list-unsubscribe': '<https://example.com/unsub>, <mailto:leave@example.com>',

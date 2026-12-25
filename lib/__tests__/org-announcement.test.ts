@@ -95,6 +95,12 @@ describe('announcementParts', () => {
     ]);
   });
 
+  it('keeps a closing bracket that belongs to the address', () => {
+    const links = (text: string) => announcementParts(text).flatMap((part) => (part.kind === 'link' ? [part.href] : []));
+    expect(links('https://en.wikipedia.org/wiki/Foo_(bar)')).toEqual(['https://en.wikipedia.org/wiki/Foo_(bar)']);
+    expect(links('(see https://en.wikipedia.org/wiki/Foo_(bar)). (https://x.test/a)')).toEqual(['https://en.wikipedia.org/wiki/Foo_(bar)', 'https://x.test/a']);
+  });
+
   it('never makes links of other schemes or of markup', () => {
     const parts = announcementParts('javascript:alert(1) <a href="https://x.test">x</a>');
     expect(parts.filter((p) => p.kind === 'link')).toEqual([{ kind: 'link', href: 'https://x.test' }]);

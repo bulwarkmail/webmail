@@ -26,6 +26,7 @@ import { useIsMobile, useIsFullDesktop } from "@/hooks/use-media-query";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { usePrintStore } from "@/stores/print-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
@@ -136,8 +137,9 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   const [directorySelection, setDirectorySelection] = useState<Set<string>>(() => new Set());
   // Escape clears the directory's ticks, as it does the contacts' (the pane says so).
   const hasDirectorySelection = directorySelection.size > 0;
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
-    if (!hasDirectorySelection) return;
+    if (!hasDirectorySelection || !ownsKeyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || isAppShortcutBlocked(e)) return;
       e.preventDefault();
@@ -145,7 +147,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hasDirectorySelection]);
+  }, [hasDirectorySelection, ownsKeyboard]);
   const [openDirectoryKey, setOpenDirectoryKey] = useState<string | null>(null);
   const directoryPrincipals = useContactStore((s) => s.directoryPrincipals);
   const [department, setDepartment] = useState("");

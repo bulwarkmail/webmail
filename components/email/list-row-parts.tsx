@@ -11,7 +11,9 @@ import type { AccountEntry } from "@/stores/account-store";
 import { useSwipeActions } from "@/hooks/use-swipe-actions";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
-import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { useBrandLogo } from "@/hooks/use-brand-domain";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { StoreGet } from "@/stores/email/types";
 
 /**
  * What a list row (a message's or a conversation's) and a conversation's
@@ -42,6 +44,15 @@ export function pickRowsOnClick(e: React.MouseEvent, pick: { toggle: () => void;
     return true;
   }
   return false;
+}
+
+/**
+ * Where a click opens a row and unticks the others, the open message counts as picked:
+ * Ctrl or Shift click on another row starts from it.
+ */
+export function pickFromOpen(get: StoreGet): void {
+  const { selectedEmailKeys, selectedEmail, toggleEmailSelection } = get();
+  if (selectedEmail && selectedEmailKeys.size === 0 && useSettingsStore.getState().desktopClicks) toggleEmailSelection(selectedEmail);
 }
 
 /** The checkbox of the densities without an avatar, while rows are being picked. */
@@ -238,7 +249,7 @@ export function useRowPeople(email: Email, role: string | undefined, showAvatars
   const showRecipient = role === 'sent' || role === 'drafts';
   const pluginSender = usePluginSender(showRecipient ? null : email);
   const senderWarning = useSenderWarning(showRecipient ? undefined : email);
-  const brandDomain = useBrandDomain(showRecipient || pluginSender ? undefined : email);
+  const { brandDomain, brandExact } = useBrandLogo(showRecipient || pluginSender ? undefined : email);
   const hideJunkAvatarImages = role === 'junk' && !showAvatarsInJunk;
-  return { showRecipient, pluginSender, senderWarning, brandDomain, hideJunkAvatarImages };
+  return { showRecipient, pluginSender, senderWarning, brandDomain, brandExact, hideJunkAvatarImages };
 }

@@ -50,6 +50,7 @@ exports[`handing the composer over to another host > hands its state over on unm
   "body": "<br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><div data-quoted-html style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-cid="logo@x"></div>",
   "cc": "",
   "classification": undefined,
+  "composerLogin": undefined,
   "draftAccountId": undefined,
   "draftId": null,
   "draftLocalAccountId": undefined,

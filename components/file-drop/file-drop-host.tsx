@@ -16,6 +16,7 @@ import { listenForFileChoices, type FileChoiceRequest } from "@/lib/file-drop/ch
 import { importKeywords } from "@/lib/file-drop/import-keywords";
 import { startDragWatch } from "@/lib/file-drop/drag-watch";
 import { filesDropTarget } from "@/lib/file-drop/files-target";
+import { focusedPane, paneAt } from "@/lib/file-drop/pane-at";
 import { readDroppedFiles, type DroppedFiles } from "@/lib/file-drop/read";
 import {
   defaultZone,
@@ -39,6 +40,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { toast } from "@/stores/toast-store";
+import { watchTabDrags } from "@/components/pro/pro-tab-drag";
 import { useZoneText, ZoneCard, zoneGridClass } from "./file-drop-zones";
 import { cn } from "@/lib/cn";
 
@@ -73,19 +75,19 @@ function overlayBlocked(): boolean {
 }
 
 /** What can be done with files here and now. Read at the moment of the drag, not kept. */
-function currentPlace(pathname: string, translate: (key: string) => string): { place: DropPlace; folder: ReturnType<typeof importFolder> } {
+function currentPlace(pathname: string, translate: (key: string) => string, pane: Element | null): { place: DropPlace; folder: ReturnType<typeof importFolder> } {
   const auth = useAuthStore.getState();
   const client = auth.client;
   const features = usePolicyStore.getState();
   const account = auth.activeAccountId ? useAccountStore.getState().accounts.find((entry) => entry.id === auth.activeAccountId) : undefined;
   const folder = importFolder(pathname, translate);
   const place: DropPlace = {
-    composer: !!visibleComposer(),
-    inlineImages: !!visibleComposer()?.images?.available(),
+    composer: !!visibleComposer(pane),
+    inlineImages: !!visibleComposer(pane)?.images?.available(),
     popout: isPopoutPath(window.location.pathname),
     files: !!client?.supportsFiles?.() && features.isFeatureEnabled("filesEnabled"),
-    filesFolder: filesDropTarget()?.folder ?? null,
-    onFiles: filesDropTarget() !== null,
+    filesFolder: filesDropTarget(pane)?.folder ?? null,
+    onFiles: filesDropTarget(pane) !== null,
     calendar: useCalendarStore.getState().supportsCalendar && features.isFeatureEnabled("calendarEnabled"),
     contacts: !!client?.supportsContacts?.() && features.isFeatureEnabled("contactsEnabled"),
     contactsScreen: matchSurface(pathname)?.surface === "contacts",
@@ -103,6 +105,8 @@ interface DragState {
   zones: FileDropZone[];
   place: DropPlace;
   folder: ReturnType<typeof importFolder>;
+  /** The pane the files are over, of two. The overlay covers that one only. */
+  pane: HTMLElement | null;
 }
 
 interface ChoiceState extends DragState {
@@ -135,6 +139,9 @@ export function FileDropHost() {
   const [active, setActive] = useState<FileDropZoneId | null>(null);
   const [choice, setChoice] = useState<ChoiceState | null>(null);
   const [pendingChoices, setPendingChoices] = useState<FileChoiceRequest[]>([]);
+
+  // Here because every window has this host, and a tab can be dragged from one to the other.
+  useEffect(watchTabDrags, []);
   const defaultRef = useRef<HTMLButtonElement & HTMLDivElement>(null);
 
   const ctx = useRef({ pathname, router, t, tSidebar, label });
@@ -147,7 +154,8 @@ export function FileDropHost() {
     return t("files_summary", { count: files.count });
   }, [t]);
 
-  const env = useCallback((folder: ReturnType<typeof importFolder>): FileDropEnv => ({
+  const env = useCallback((folder: ReturnType<typeof importFolder>, pane: HTMLElement | null): FileDropEnv => ({
+    pane,
     goTo: async (path) => {
       const result = await flushComposers(FLUSH_BEFORE_LEAVING_MS);
       if (result.failed > 0 || result.timedOut) {
@@ -182,23 +190,33 @@ export function FileDropHost() {
     if (overMessage) toast.error(ctx.current.t("too_large_message", { max: formatFileSize(state.place.maxMessageBytes) }));
     if (fitting.length === 0) return;
     const what = upload ? { files: fitting, asFolder: dropped.folders } : undefined;
-    void runFileDropZone(zone, fitting, env(state.folder), what).catch((error) => {
+    void runFileDropZone(zone, fitting, env(state.folder, state.pane), what).catch((error) => {
       console.error("A file drop failed:", error);
     });
   }, [env]);
 
   // Files dragged in from outside, anywhere.
   useEffect(() => {
+    let over: HTMLElement | null = null;
+    const show = (files: DropFiles, pane: HTMLElement | null) => {
+      over = pane;
+      const { place, folder } = currentPlace(ctx.current.pathname, translateMailbox, pane);
+      // The Files screen takes the drop itself: the folder in view, or the folder row it lands on.
+      const zones = filesTakeDropsAsIs(place) ? [] : fileDropZones(files, place);
+      setActive(null);
+      setDrag(zones.length > 0 ? { files, zones, place, folder, pane } : null);
+      return zones;
+    };
     return startDragWatch({
-      enter: (files) => {
+      move: (files, at) => {
+        const pane = paneAt(at.x);
+        if (pane !== over) show(files, pane);
+      },
+      enter: (files, at) => {
         if (overlayBlocked()) return false;
-        const { place, folder } = currentPlace(ctx.current.pathname, translateMailbox);
-        // The Files screen takes the drop itself: the folder in view, or the folder row it lands on.
-        if (filesTakeDropsAsIs(place)) return false;
-        const zones = fileDropZones(files, place);
-        if (zones.length === 0) return false;
-        setActive(null);
-        setDrag({ files, zones, place, folder });
+        const zones = show(files, paneAt(at.x));
+        // With two panes the pointer may still go to the other one.
+        if (zones.length === 0) return over !== null;
         const choices = zones.map((zone) => ctx.current.label(zone)).join(", ");
         announce(ctx.current.t("announce", { files: files.count ?? 0, choices }));
         return true;
@@ -218,12 +236,12 @@ export function FileDropHost() {
       const files = Array.from(event.clipboardData?.files ?? []);
       if (where === "composer") {
         event.preventDefault();
-        visibleComposer()?.take(files);
+        visibleComposer(event.target as Element | null)?.take(files);
         return;
       }
       if (overlayBlocked()) return;
       event.preventDefault();
-      setPendingChoices((list) => [...list, { files, preferred: visibleComposer() ? "attach-here" : "new-message" }]);
+      setPendingChoices((list) => [...list, { files, preferred: visibleComposer(focusedPane()) ? "attach-here" : "new-message" }]);
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
@@ -237,19 +255,20 @@ export function FileDropHost() {
     if (choice || pendingChoices.length === 0 || !isAuthenticated || isAppLocked()) return;
     const [next, ...rest] = pendingChoices;
     setPendingChoices(rest);
-    const { place, folder } = currentPlace(ctx.current.pathname, translateMailbox);
+    const pane = focusedPane();
+    const { place, folder } = currentPlace(ctx.current.pathname, translateMailbox, pane);
     const files = summaryOf(next.files);
     const zones = fileDropZones(files, place);
     const usable = zones.filter((zone) => !zone.disabled);
     if (usable.length === 1) {
-      run(usable[0].id, asDropped(next.files), { files, zones, place, folder });
+      run(usable[0].id, asDropped(next.files), { files, zones, place, folder, pane });
       return;
     }
     if (zones.length === 0) {
       toast.error(ctx.current.t("nothing_here"));
       return;
     }
-    setChoice({ files, zones, place, folder, list: next.files, preferred: next.preferred });
+    setChoice({ files, zones, place, folder, pane, list: next.files, preferred: next.preferred });
   }, [choice, pendingChoices, isAuthenticated, run, translateMailbox]);
 
   const pick = (zone: FileDropZone) => {
@@ -265,8 +284,10 @@ export function FileDropHost() {
     return drag?.zones.find((zone) => zone.id === id) ?? null;
   };
 
+  const paneBox = drag?.pane?.getBoundingClientRect();
   const overlay = drag && typeof document !== "undefined" && createPortal(
     <div
+      style={paneBox ? { left: paneBox.left, top: paneBox.top, width: paneBox.width, height: paneBox.height, right: "auto", bottom: "auto" } : undefined}
       className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-background/85 p-6 backdrop-blur-sm pt-[calc(1.5rem+var(--titlebar-row-height,0px))] animate-in fade-in duration-100"
       data-testid="file-drop-overlay"
       role="region"

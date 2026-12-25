@@ -37,6 +37,7 @@ describe('ICalImportModal import', () => {
     await waitFor(() => expect(importEvents).toHaveBeenCalledTimes(1));
     expect(importEvents).toHaveBeenCalledWith(c, [expect.objectContaining({ title: 'Film' })], 'cal-1', {
       userEmails: ['me@example.com', 'alias@example.com'],
+      onRefused: expect.any(Function),
     });
   });
 });

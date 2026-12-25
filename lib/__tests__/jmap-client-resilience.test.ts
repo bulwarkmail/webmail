@@ -415,6 +415,22 @@ describe('JMAPClient resilience', () => {
   });
 
   describe('authenticatedFetch - 429 rate limiting', () => {
+    it('waits as long as the server asks when the request repeated with a new token is limited', async () => {
+      fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, makeSession()));
+      const client = JMAPClient.withBearer('https://mail.example.com', 'old-token', 'user@test.com', vi.fn().mockResolvedValue('new-token'));
+      await client.connect();
+      liveClients.push(client);
+      resetFetch();
+      fetchSpy
+        .mockResolvedValueOnce(mockFetchResponse(401))
+        .mockResolvedValueOnce(mockFetchResponseWithHeaders(429, { 'Retry-After': '120' }, {}));
+
+      await expect(client.ping()).rejects.toThrow('Rate limited by server');
+      fetchSpy.mockClear();
+      await expect(client.ping()).rejects.toThrow('Rate limited by server');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
     it('stops sending authenticated requests until the retry window expires', async () => {
       const client = await createConnectedClient();
 

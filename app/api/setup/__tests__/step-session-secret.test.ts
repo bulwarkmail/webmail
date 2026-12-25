@@ -10,10 +10,17 @@ import { NextRequest } from 'next/server';
 // right after setup, with no way back in short of editing config.json.
 
 const setAdminConfig = vi.hoisted(() => vi.fn(async (_updates: Record<string, unknown>) => {}));
+const removeAdminOverride = vi.hoisted(() => vi.fn(async (_key: string) => {}));
 vi.mock('@/lib/setup/state', () => ({ detectSetupState: () => 'bootstrap' }));
 vi.mock('@/lib/setup/session', () => ({ authenticateWizardRequest: async () => true, wizardSessionRefusal: async () => null }));
 vi.mock('@/lib/admin/config-manager', () => ({
-  configManager: { ensureLoaded: async () => {}, setAdminConfig },
+  configManager: {
+    ensureLoaded: async () => {}, setAdminConfig, removeAdminOverride,
+    getAllWithSources: () => ({
+      loginCompanyName: { source: 'admin', value: 'Old GmbH' },
+      loginLogoLightUrl: { source: 'default', value: '/branding/Bulwark_Logo_Color.svg' },
+    }),
+  },
 }));
 vi.mock('@/lib/telemetry', () => ({
   effectiveConsent: async () => ({ source: 'env' }),
@@ -25,11 +32,11 @@ vi.mock('@/lib/telemetry', () => ({
 
 import { POST } from '../step/route';
 
-function step(values: Record<string, unknown>) {
+function step(values: Record<string, unknown>, name = 'security') {
   return POST(new NextRequest('http://localhost/api/setup/step', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ step: 'security', values }),
+    body: JSON.stringify({ step: name, values }),
   }));
 }
 
@@ -47,5 +54,15 @@ describe('POST /api/setup/step (security)', () => {
     const res = await step({ sessionSecret: secret, settingsSyncEnabled: true });
     expect(res.status).toBe(200);
     expect(setAdminConfig).toHaveBeenCalledWith({ sessionSecret: secret, settingsSyncEnabled: true });
+  });
+});
+
+describe('POST /api/setup/step (branding)', () => {
+  it('drops the saved value of a field that was emptied, instead of storing an empty one', async () => {
+    setAdminConfig.mockClear();
+    const res = await step({ loginCompanyName: '', loginLogoLightUrl: '', loginWebsiteUrl: 'https://example.com' }, 'branding');
+    expect(res.status).toBe(200);
+    expect(setAdminConfig).toHaveBeenCalledWith({ loginWebsiteUrl: 'https://example.com' });
+    expect(removeAdminOverride.mock.calls).toEqual([['loginCompanyName']]);
   });
 });

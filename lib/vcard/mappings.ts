@@ -181,6 +181,11 @@ export function typeToContext(typeStr: string | undefined): Record<string, boole
   return ctx;
 }
 
+/** The TYPE words that name the value itself, without work, home and pref: a service, a format, a label. */
+export function ownTypes(typeStr: string | undefined): string | undefined {
+  return typeStr?.split(",").filter((t) => !/^\s*(work|home|pref)?\s*$/i.test(t)).join(",") || undefined;
+}
+
 export function contextToType(contexts: Record<string, boolean> | undefined): string {
   if (!contexts) return "";
   if (contexts.work) return "WORK";

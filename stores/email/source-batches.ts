@@ -3,7 +3,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveActionMailboxes, sourceMailboxes, viewedClient } from "@/stores/email/routing";
-import { emailState } from "@/stores/email/store-handle";
+import type { StoreGet } from "@/stores/email/types";
 
 /**
  * The emails behind a key-based selection, each once. Looks in the list and in
@@ -113,16 +113,16 @@ export function notFoundFailures(ids: string[]): BatchFailure[] {
  * undecorated messages. Undefined when the login is gone - never another
  * login's client, which would write to the wrong server.
  */
-export function sourceBatchClient(batch: SourceBatch, passedClient: IJMAPClient): IJMAPClient | undefined {
-  if (!batch.accountId) return viewedClient(passedClient);
+export function sourceBatchClient(get: StoreGet, batch: SourceBatch, passedClient: IJMAPClient): IJMAPClient | undefined {
+  if (!batch.accountId) return viewedClient(get, passedClient);
   return batch.clientAccountId ? useAuthStore.getState().getClientForAccount(batch.clientAccountId) : undefined;
 }
 
 /** sourceMailboxes of a SourceBatch, or the viewed account's for undecorated messages. */
-export function sourceBatchMailboxes(batch: SourceBatch): Mailbox[] {
-  if (!batch.accountId) return resolveActionMailboxes();
+export function sourceBatchMailboxes(get: StoreGet, batch: SourceBatch): Mailbox[] {
+  if (!batch.accountId) return resolveActionMailboxes(get);
   if (!batch.clientAccountId) return [];
-  return sourceMailboxes(emailState(), batch.clientAccountId, batch.accountId);
+  return sourceMailboxes(get(), batch.clientAccountId, batch.accountId);
 }
 
 /**
@@ -133,8 +133,8 @@ export function sourceBatchMailboxes(batch: SourceBatch): Mailbox[] {
  * and keep selected, never written in the account the list happens to be
  * reached through.
  */
-export function resolveSelectionRows(keys?: Set<string>): { rows: Email[]; unknown: string[] } {
-  const state = emailState();
+export function resolveSelectionRows(get: StoreGet, keys?: Set<string>): { rows: Email[]; unknown: string[] } {
+  const state = get();
   const selection = keys ?? state.selectedEmailKeys;
   const rows = resolveSelectedEmails({ ...state, selectedEmailKeys: selection });
   const found = new Set(rows.map(emailKeyFor));

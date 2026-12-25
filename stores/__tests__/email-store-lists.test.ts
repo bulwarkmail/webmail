@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '../account-store';
@@ -11,6 +11,10 @@ import { UNIFIED_MAILBOX_IDS } from '@/lib/jmap/types';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { assignedKeyword } from '@/lib/team-mailboxes/keywords';
+import { clearTeamListFilter, useTeamListFilter } from '@/lib/team-mailboxes/list-filter';
+import { usePolicyStore } from '@/stores/policy-store';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 describe('folder lists of the unified scope', () => {
@@ -145,12 +149,30 @@ describe('folder lists of the unified scope', () => {
       expect(state.accountSharedMailboxes.b.map((m) => m.id)).toEqual(['g1-inbox']);
     });
 
+    it('keeps the folders of a shared account that could not answer, and asks again next time (#2400)', async () => {
+      const b = fakeClient('b');
+      const shared = { ...inbox('g1-inbox', 2), isShared: true, accountId: 'g1', accountName: 'Support' } as Mailbox;
+      connect({ b });
+      useEmailStore.setState({ accountSharedMailboxes: { b: [shared] } });
+      (b.getAllMailboxes as Mock).mockImplementationOnce(async (options?: { onFailedAccounts?: (ids: string[]) => void }) => {
+        options?.onFailedAccounts?.(['g1']);
+        return [inbox('b-inbox', 1)];
+      });
+
+      await loadAccountMailboxes(b as unknown as IJMAPClient, 'b', { withShared: true });
+      expect(useEmailStore.getState().accountSharedMailboxes.b.map((m) => m.id)).toEqual(['g1-inbox']);
+
+      await loadAccountMailboxes(b as unknown as IJMAPClient, 'b', { withShared: true });
+      expect(b.getAllMailboxes).toHaveBeenCalledTimes(2);
+    });
+
     it('retries a login whose fetch failed', async () => {
       const a = fakeClient('a');
       a.getMailboxes.mockRejectedValueOnce(new Error('offline'));
       connect({ a });
-      expect(await buildUnifiedAccountClients()).toHaveLength(0);
-      expect(await buildUnifiedAccountClients()).toHaveLength(1);
+      // Kept without folders, so the unified views name the account they lack.
+      expect(await buildUnifiedAccountClients()).toMatchObject([{ accountId: 'a', mailboxes: [], loadError: 'offline' }]);
+      expect((await buildUnifiedAccountClients())[0].loadError).toBeUndefined();
       expect(a.getMailboxes).toHaveBeenCalledTimes(2);
     });
   });
@@ -481,6 +503,27 @@ describe('the "Unread first" inbox list', () => {
 
       expect(ids()[0]).toBe('new');
       expect(useEmailStore.getState().newEmailNotification?.id).toBe('new');
+    });
+
+    it("asks for unread mail under the team inbox's filter too", async () => {
+      const c = Object.assign(server(inboxRows()), {
+        getAccountInfo: () => ({ name: 'team@example.org', isPersonal: false }), getUsername: () => 'me@example.org',
+      });
+      const teamInbox = { id: 'team:inbox', originalId: 'inbox', accountId: 'team', role: 'inbox', isShared: true } as Mailbox;
+      useConfirmedGroups.setState({ groups: new Map([[c, new Set(['team'])]]) as never });
+      usePolicyStore.setState({ rawPolicy: { organisation: { teamMailboxes: { enabled: true } } } as never });
+      useAuthStore.setState({ activeAccountId: 'login', client: c as never, getClientForAccount: () => c as never });
+      useEmailStore.setState({ mailboxes: [teamInbox], selectedMailbox: teamInbox.id });
+      useTeamListFilter.setState({ active: { teamKey: 'login|team', key: 'mine' } });
+      try {
+        await useEmailStore.getState().fetchEmails(c, teamInbox.id);
+        const filters = c.getEmails.mock.calls.map((call) => JSON.stringify(call[6]));
+        expect(filters.some((f) => f.includes('"notKeyword":"$seen"'))).toBe(true);
+        expect(filters.every((f) => f.includes(assignedKeyword('me')))).toBe(true);
+      } finally {
+        clearTeamListFilter();
+        usePolicyStore.setState(usePolicyStore.getInitialState());
+      }
     });
 
     describe('paging the Unread section (#1791)', () => {

@@ -10,6 +10,7 @@ import {
   injectThemeSkinCSS,
   removeThemeSkinCSS,
 } from '@/lib/theme-loader';
+import { readThemeLayout } from '@/lib/theme-layout';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -17,6 +18,7 @@ import { fetchServerPluginList } from '@/lib/server-plugin-list';
 import { themeHooks } from '@/lib/plugin-hooks';
 import { syncThemeColorMeta } from '@/lib/theme-color-meta';
 import { IS_LITE, IS_LITE_STALWART, LITE_THEMES_PATH, withLiteBuildId } from '@/lib/lite';
+import { provideThemes } from './theme-source';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -261,15 +263,15 @@ export const useThemeStore = create<ThemeState>()(
               applyCustomThemeCSS(t, resolvedTheme);
             } else {
               pluginStorage.getThemeCSS(effectiveThemeId).then(css => {
-                if (css) {
-                  injectThemeCSS(css);
-                  // Update the in-memory cache
-                  set({
-                    installedThemes: installedThemes.map(
-                      it => it.id === effectiveThemeId ? { ...it, css } : it
-                    ),
-                  });
-                }
+                if (!css) return;
+                // Update the in-memory cache
+                set((state) => ({
+                  installedThemes: state.installedThemes.map(
+                    it => it.id === effectiveThemeId ? { ...it, css } : it
+                  ),
+                }));
+                // Another theme may have been picked while it was read.
+                if (get().activeThemeId === effectiveThemeId) applyCustomThemeCSS({ ...t, css }, get().resolvedTheme);
               });
             }
           }
@@ -323,6 +325,7 @@ export const useThemeStore = create<ThemeState>()(
           density: manifest.density,
           radii: manifest.radii,
           typography: manifest.typography,
+          layout: manifest.layout,
         };
 
         // A package for an installed id updates that theme.
@@ -405,14 +408,13 @@ export const useThemeStore = create<ThemeState>()(
           pluginStorage.getThemeCSS(id).then((css) => {
             if (!css) return;
 
-            const hydratedTheme = { ...theme, css };
-            applyCustomThemeCSS(hydratedTheme, get().resolvedTheme);
             set((state) => ({
-              activeThemeId: id,
               installedThemes: state.installedThemes.map((item) =>
                 item.id === id ? { ...item, css } : item
               ),
             }));
+            // Another theme may have been picked while it was read.
+            if (get().activeThemeId === id) applyCustomThemeCSS({ ...theme, css }, get().resolvedTheme);
           });
           set({ activeThemeId: id, themeChoiceMade, awaitedThemeId });
           return;
@@ -679,6 +681,7 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
         managed: true,
         forceEnabled: st.forceEnabled,
         contentHash: st.contentHash,
+        layout: readThemeLayout(st.layout).layout,
         ...(sanitizedSkin ? { skin: sanitizedSkin } : {}),
       };
 
@@ -731,6 +734,7 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
         managed: true,
         forceEnabled: st.forceEnabled,
         contentHash: st.contentHash,
+        layout: readThemeLayout(st.layout).layout,
       };
 
       set(state => ({
@@ -811,6 +815,7 @@ interface ServerThemeInfo {
   variants: string[];
   forceEnabled: boolean;
   hasSkin?: boolean;
+  layout?: unknown;
   contentHash?: string;
 }
 
@@ -888,6 +893,7 @@ export function parseLiteThemes(data: unknown): ServerThemeInfo[] {
       variants: variants.length > 0 ? [...new Set(variants)] : [...THEME_VARIANTS],
       forceEnabled: raw.forceEnabled === true,
       hasSkin: raw.hasSkin === true,
+      layout: raw.layout,
       ...(text(raw.contentHash, 128) ? { contentHash: text(raw.contentHash, 128) } : {}),
     });
   }
@@ -939,3 +945,6 @@ useThemeStore.subscribe((state, prev) => {
     void themeHooks.onCustomThemeChange.emit({ themeId: state.activeThemeId });
   }
 });
+
+// The settings' layer reads the active theme's layout from here (stores/settings-layer.ts).
+provideThemes(useThemeStore);

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { isComposingKey } from '@/lib/composing-key';
 import { useCalendarStore } from "@/stores/calendar-store";
 import type { ICalSubscription } from "@/stores/calendar/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
@@ -140,7 +141,7 @@ export function ICalSubscriptionModal({ client, onClose, editSubscription, initi
             placeholder={t("url_placeholder")}
             className={fieldClass}
             disabled={isSubmitting}
-            onKeyDown={(e) => { if (e.key === "Enter" && isValid) handleSubmit(); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !isComposingKey(e) && isValid) handleSubmit(); }}
           />
         </div>
 
@@ -157,7 +158,7 @@ export function ICalSubscriptionModal({ client, onClose, editSubscription, initi
             placeholder={t("name_placeholder")}
             className={fieldClass}
             disabled={isSubmitting}
-            onKeyDown={(e) => { if (e.key === "Enter" && isValid) handleSubmit(); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !isComposingKey(e) && isValid) handleSubmit(); }}
           />
         </div>
 

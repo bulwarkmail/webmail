@@ -45,7 +45,13 @@ export function printMessageInWindow(fields: MessagePrintFields | readonly Messa
     ${fields.date ? `<div><strong>${escapeHtml(labels.date)}:</strong> ${escapeHtml(fields.date)}</div>` : ''}
     ${fields.attachments ? `<div data-print-attachments><strong>${escapeHtml(labels.attachments)}:</strong> ${escapeHtml(fields.attachments)}</div>` : ''}
   </div>
-</div>
+</div>${fields.invitation?.rows.length ? `
+<div class="invitation pr-invitation" data-print-invitation>
+  <div class="invitation-heading pr-invitation-heading">${escapeHtml(fields.invitation.heading)}</div>
+  <div class="pr-message-meta">
+    ${fields.invitation.rows.map(([label, value]) => `<div><strong>${escapeHtml(label)}:</strong> <span dir="auto">${escapeHtml(value)}</span></div>`).join('\n    ')}
+  </div>
+</div>` : ''}
 <div class="body pr-message-body${fields.plain ? ' plain' : ''}">${fields.bodyHtml}</div>`;
     return multipleMessages ? `<section class="pr-message" dir="auto">${body}</section>` : body;
   }).join('\n');
@@ -97,6 +103,8 @@ export function printMessageInWindow(fields: MessagePrintFields | readonly Messa
   .body pre { white-space: pre-wrap; }
   .body[${PRINT_SQUEEZE_ATTR}] * { ${PRINT_SQUEEZED} }
   /* Plain text keeps its line breaks, as in the reader. */
+  .invitation { margin: 0 0 20px; padding: 10px 12px; border: 1px solid #bbb; border-radius: 6px; font-size: 13px; line-height: 1.6; break-inside: avoid; overflow-wrap: anywhere; }
+  .invitation-heading { font-size: 11px; font-weight: 600; color: #555; }
   .body.plain { white-space: pre-wrap; word-break: break-word; }
   .body.plain summary { display: none !important; }
   /* Only force the cap on images that set no width of their own: an

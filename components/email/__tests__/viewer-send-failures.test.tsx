@@ -639,7 +639,7 @@ describe('a quick reply whose send fails', () => {
     // The send went out into its Undo window; Undo hands the text back to this box.
     fireEvent.change(box(), { target: { value: '' } });
     const { messageIdentity, messageKeyOf } = await import('@/lib/message-identity');
-    const k = messageKeyOf(messageIdentity(makeEmail()), { id: 'e1' });
+    const k = messageKeyOf(messageIdentity(null, makeEmail()), { id: 'e1' });
     act(() => { quickReplyBoxFor(k)!.keep('Undone reply', null); });
     expect(box().value).toBe('Undone reply');
     await leaveTo(makeEmail({ id: 'e2' }));

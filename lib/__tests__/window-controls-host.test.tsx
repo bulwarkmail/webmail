@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WindowControlsHost } from '@/components/layout/window-controls-host';
 import { WindowMenuBar } from '@/components/layout/window-menu-bar';
+import { setMenuBarSlot } from '@/lib/desktop/menu-bar-slot';
 import { menuKeyText } from '@/lib/desktop/menu-bar';
 import { desktopBootScript } from '@/lib/desktop/boot';
 import { CONTROLS_ATTRIBUTE, CONTROLS_LEFT_ATTRIBUTE, DRAWER_LEFT_ATTRIBUTE, DRAWER_RIGHT_ATTRIBUTE, ROW_ATTRIBUTE, ROW_LEFT_ATTRIBUTE, ROW_LEFT_VAR, ROW_RIGHT_ATTRIBUTE, TITLEBAR_RIGHT_VAR, TITLEBAR_ROW_VAR, markWindowRows, readTitlebarArea, watchWindowRows } from '@/lib/window-controls-overlay';
@@ -129,6 +130,24 @@ describe('the menu bar in the desktop app', () => {
     expect(bar.report).toHaveBeenLastCalledWith({ height: 0, active: false });
     expect(document.activeElement).toBe(before);
     before.remove();
+  });
+
+  it('stands in the bar above the tabs when that is there, takes no row, and leaves the controls their height', async () => {
+    overlayOn();
+    const bar = withBar();
+    const place = document.body.appendChild(document.createElement('div'));
+    // Set by the start script for an always-shown bar.
+    document.documentElement.setAttribute('data-menu-bar', '');
+    act(() => setMenuBarSlot(place));
+    render(<WindowMenuBar />);
+    await bar.send({ visible: true });
+    await screen.findByRole('menuitem', { name: 'File' });
+    expect(place.contains(screen.getByRole('menubar'))).toBe(true);
+    expect(document.documentElement.hasAttribute('data-menu-bar')).toBe(false);
+    expect(bar.report).toHaveBeenLastCalledWith({ height: 0, active: true });
+    act(() => setMenuBarSlot(null));
+    expect(document.documentElement.hasAttribute('data-menu-bar')).toBe(true);
+    place.remove();
   });
 
   it('draws the menu with its keys apart from the names, skips what is off, and runs a line where the keys were', async () => {

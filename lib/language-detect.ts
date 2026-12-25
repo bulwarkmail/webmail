@@ -29,9 +29,10 @@ const LATIN_STOPWORDS: Record<string, readonly string[]> = {
   pt: ['que', 'não', 'uma', 'com', 'para', 'como', 'mais', 'você', 'está', 'isso'],
   nl: ['het', 'een', 'van', 'dat', 'niet', 'met', 'voor', 'aan', 'zijn', 'maar'],
   pl: ['nie', 'jest', 'się', 'ale', 'oraz', 'tego', 'jak', 'tym', 'przez', 'dla'],
-  sv: ['och', 'att', 'det', 'som', 'för', 'med', 'inte', 'den', 'till', 'har'],
-  no: ['og', 'det', 'som', 'for', 'med', 'ikke', 'har', 'til', 'denne', 'jeg'],
-  da: ['og', 'det', 'som', 'for', 'med', 'ikke', 'har', 'til', 'denne', 'jeg'],
+  sv: ['och', 'att', 'det', 'som', 'för', 'med', 'inte', 'den', 'till', 'har', 'av', 'mig'],
+  // Norwegian and Danish share the first ten; the rest tells them apart.
+  no: ['og', 'det', 'som', 'for', 'med', 'ikke', 'har', 'til', 'denne', 'jeg', 'av', 'mye', 'hva', 'noe', 'noen', 'vært', 'meg', 'deg', 'vennlig', 'takk'],
+  da: ['og', 'det', 'som', 'for', 'med', 'ikke', 'har', 'til', 'denne', 'jeg', 'af', 'meget', 'hvad', 'noget', 'nogle', 'været', 'mig', 'jer', 'venlig', 'bliver'],
   fi: ['että', 'olen', 'tämä', 'kanssa', 'mutta', 'sekä', 'ei', 'on', 'ja', 'jotta'],
   cs: ['není', 'jsem', 'pro', 'ale', 'jako', 'tento', 'také', 'přes', 'jsou', 'své'],
   ro: ['este', 'pentru', 'care', 'dar', 'sunt', 'această', 'mai', 'din', 'sau', 'nu'],
@@ -58,7 +59,8 @@ export function detectLanguage(text: string): string | null {
     }
   }
 
-  const words = sample.toLowerCase().match(/[a-zà-ÿčśžłńęąółżźć]+/gi) || [];
+  // Lower-casing the Turkish İ leaves a dot of its own behind the i.
+  const words = sample.normalize('NFC').toLowerCase().replace(/i\u0307/g, 'i').match(/[\p{L}\p{M}]+/gu) || [];
   if (words.length === 0) return null;
   const wordSet = new Set(words);
   let best: string | null = null;

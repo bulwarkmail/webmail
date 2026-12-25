@@ -73,6 +73,11 @@ export function escapeSieveString(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+/** Text as itself in a `:matches` pattern, where `*`, `?` and `\` say something else (RFC 5228 §2.7.1). */
+export function escapeMatchPattern(value: string): string {
+  return value.replace(/[*?\\]/g, '\\$&');
+}
+
 /**
  * A value that names one line: a header or address to compare, a folder, an
  * address to forward to, a keyword. Line breaks become one space. A header

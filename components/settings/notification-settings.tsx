@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useEmailStore } from '@/stores/email-store';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
@@ -62,6 +62,7 @@ function isAppleMobile(): boolean {
 
 export function NotificationSettings() {
   const t = useTranslations('settings.notifications');
+  const format = useFormatter();
   const tAppearance = useTranslations('settings.appearance');
   const tDesktopP2 = useTranslations('uxp2_desktop');
   const tUnread = useTranslations('account_unread');
@@ -591,7 +592,7 @@ export function NotificationSettings() {
                     <p className="text-xs text-muted-foreground">
                       {relayStatusLabel(device.relayStatus)}
                       {device.expires
-                        ? ` · ${t('push.device_expires', { date: new Date(device.expires).toLocaleDateString() })}`
+                        ? ` · ${t('push.device_expires', { date: format.dateTime(new Date(device.expires), { dateStyle: 'medium' }) })}`
                         : ''}
                     </p>
                   </div>

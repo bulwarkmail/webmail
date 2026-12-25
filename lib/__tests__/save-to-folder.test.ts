@@ -183,6 +183,10 @@ describe('the helpers', () => {
     expect(['a.txt', 'a.txt', 'a.txt', '', ''].map(name)).toEqual(['a.txt', 'a (1).txt', 'a (2).txt', 'attachment', 'attachment (1)']);
   });
 
+  it('numbers zip entries that differ only in case, one file on Windows and macOS', () => {
+    expect(['Report.pdf', 'report.pdf'].map(createUniqueNamer())).toEqual(['Report.pdf', 'report (1).pdf']);
+  });
+
   it('leaves no path in a name of a zip', () => {
     const name = createUniqueNamer();
     expect(['../../../AppData/Roaming/x.cmd', '/etc/cron.d/x', '..\\..\\y.cmd', '..', 'C:\\x.cmd', 'a/x', 'Report 1/2.pdf', 'Report 2/2.pdf', 'Report 2026 (final).pdf'].map(name))
@@ -233,11 +237,11 @@ describe('saving folders', () => {
     expect(seen).toEqual([{ progress: 0, current: 'F/a' }, { progress: 0.75, current: 'F/b' }]);
   });
 
-  it('stops before the next file once canceled', async () => {
+  it('writes nothing of the file it is at once canceled, and no file after it', async () => {
     const root = new FakeFolder();
     const controller = new AbortController();
-    const first = { ...inDir('a', ['F']), read: async () => { controller.abort(); return 'a' as unknown as BufferSource; } };
-    await expect(saveFilesToFolder(root, [first, inDir('b', ['F'])], always, { signal: controller.signal }))
+    const second = { ...inDir('b', ['F']), read: async () => { controller.abort(); return 'b' as unknown as BufferSource; } };
+    await expect(saveFilesToFolder(root, [inDir('a', ['F']), second, inDir('c', ['F'])], always, { signal: controller.signal }))
       .rejects.toMatchObject({ name: 'AbortError' });
     expect([...root.dirs.get('F')!.files.keys()]).toEqual(['a']);
   });

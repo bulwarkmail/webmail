@@ -74,6 +74,11 @@ describe('inlineClipboardStyles', () => {
     expect(cells[3].style.textAlign).toBe('right');
   });
   // #2008: Excel sets no bottom padding, and the composer's 6px filled it in.
+  it('keeps the height of a cell that also sets a line height', () => {
+    const out = inlineClipboardStyles('<style></style><table><tr><td height="40" style="line-height:12px">a</td></tr></table>');
+    expect(out).toMatch(/(?<!-)height:\s*40px/);
+  });
+
   it("gives the sides a pasted cell leaves out the sheet's cellpadding, not the composer's", () => {
     const doc = new DOMParser().parseFromString(inlineClipboardStyles(EXCEL_HTML), 'text/html');
     const cell = doc.querySelector('td')!;
@@ -361,6 +366,23 @@ describe('pasting an Office table into the composer', () => {
     // The row the cursor stayed in shifted down, untouched by the insert.
     expect(rows.child(2).child(0).attrs.style).toMatch(/background-color:\s*#ffecb3/i);
     expect(rows.child(0).child(1).attrs.style).toBeNull();
+    editor.destroy();
+  });
+
+  it('gives each new cell the style above it when a merged cell covers the first column', () => {
+    const editor = makeEditor();
+    editor.commands.setContent(
+      '<table><tr><td rowspan="3" style="background-color: #ffecb3">a</td><td>b</td><td style="background-color: #00ff00">c</td></tr>'
+      + '<tr><td>d</td><td style="background-color: #00ff00">e</td></tr><tr><td>f</td><td>g</td></tr></table>',
+    );
+    let at = 0;
+    editor.state.doc.descendants((node, pos) => { if (node.isText && node.text === 'd') at = pos; });
+    editor.commands.setTextSelection(at);
+    editor.commands.addRowAfter();
+    const row = editor.state.doc.firstChild!.child(2);
+    expect(row.childCount).toBe(2);
+    expect(row.child(0).attrs.style).toBeNull();
+    expect(row.child(1).attrs.style).toMatch(/background-color:\s*#00ff00/i);
     editor.destroy();
   });
 

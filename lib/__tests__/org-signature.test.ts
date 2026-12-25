@@ -117,6 +117,15 @@ describe('fillHtmlTemplate', () => {
       .toBe('<p>Alex Example</p><table><tbody><tr><td>Web</td><td>example.org</td></tr></tbody></table>');
   });
 
+  it('goes through a table row with a logo and several lines line by line', () => {
+    const row = (cell: string) => `<table><tbody><tr><td><img src="https://acme.test/logo.png"></td><td>${cell}</td></tr></tbody></table>`;
+    expect(fillHtmlTemplate(row('ACME GmbH<br>Mobile: {mobile}'), NO_DETAILS)).toBe(row('ACME GmbH'));
+    expect(fillHtmlTemplate(row('<p>ACME GmbH</p><p>Mobile: {mobile}</p>'), NO_DETAILS)).toBe(row('<p>ACME GmbH</p>'));
+    // An icon in front of the one detail goes with it, as does a column of labels.
+    expect(fillHtmlTemplate(row('{mobile}'), NO_DETAILS)).toBe('');
+    expect(fillHtmlTemplate('<table><tbody><tr><td>Phone:<br>Mobile:</td><td>{phone}<br>{mobile}</td></tr></tbody></table>', NO_DETAILS)).toBe('');
+  });
+
   it('drops a line whose only placeholder is in a link', () => {
     expect(fillHtmlTemplate('{name}<br><a href="tel:{phone}">Call me</a>', NO_DETAILS)).toBe('Alex Example');
   });

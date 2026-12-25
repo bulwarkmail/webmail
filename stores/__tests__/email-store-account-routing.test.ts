@@ -6,7 +6,7 @@ import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { resolveEmailActionContext, emailLinkSource } from '@/stores/email/routing';
 import { type EmailActionSource } from '@/stores/email/types';
-import { stampProSource } from '@/components/pro/pro-email-tab-body';
+import { stampProSource } from '@/components/pro/pro-email-view';
 import { findArchiveMailbox, ArchiveMailboxNotFoundError, refreshMailboxesForViewingAccount } from '@/stores/email/archive';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { CROSS_ALL } from '@/lib/jmap/types';
@@ -306,7 +306,7 @@ describe('gone login', () => {
     });
 
     it('resolves to no client instead of the active one', () => {
-      expect(() => resolveEmailActionContext(goneRow, active)).toThrow('Not connected');
+      expect(() => resolveEmailActionContext(useEmailStore.getState, goneRow, active)).toThrow('Not connected');
     });
 
     it('is not marked read through the active login', async () => {
@@ -401,17 +401,17 @@ describe('link owner', () => {
     });
 
     it('names the owner of a row in a shared folder, none for the own one, and the login of both', () => {
-      expect(emailLinkSource(row('e1', 'inbox'))).toEqual({ ownerAccountId: null, loginId: 'alice@example.org' });
+      expect(emailLinkSource(useEmailStore.getState, row('e1', 'inbox'))).toEqual({ ownerAccountId: null, loginId: 'alice@example.org' });
       useEmailStore.setState({ selectedMailbox: 'grp:inbox' });
-      expect(emailLinkSource(row('e1', 'grp:inbox'))).toEqual({ ownerAccountId: 'grp', loginId: 'alice@example.org' });
+      expect(emailLinkSource(useEmailStore.getState, row('e1', 'grp:inbox'))).toEqual({ ownerAccountId: 'grp', loginId: 'alice@example.org' });
     });
 
     it('names the account and login a stamped row of a merged view comes from', () => {
       const fromBob = { ...row('e1', 'inbox'), sourceClientAccountId: 'bob@example.org', sourceAccountId: 'b1' };
       const bobClient = { getAccountId: () => 'b1' };
       useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'bob@example.org' ? bobClient : null) } as never);
-      expect(emailLinkSource(fromBob)).toEqual({ ownerAccountId: null, loginId: 'bob@example.org' });
-      expect(emailLinkSource({ ...fromBob, sourceAccountId: 'b-grp' })).toEqual({ ownerAccountId: 'b-grp', loginId: 'bob@example.org' });
+      expect(emailLinkSource(useEmailStore.getState, fromBob)).toEqual({ ownerAccountId: null, loginId: 'bob@example.org' });
+      expect(emailLinkSource(useEmailStore.getState, { ...fromBob, sourceAccountId: 'b-grp' })).toEqual({ ownerAccountId: 'b-grp', loginId: 'bob@example.org' });
     });
   });
 });
@@ -590,12 +590,12 @@ describe('source folders', () => {
     });
 
     it('come from its own login, not from the list cached under the bare account id', () => {
-      expect(resolveEmailActionContext(row, a).mailboxes.map(m => m.id)).toEqual(['a', 'b', 'c']);
+      expect(resolveEmailActionContext(useEmailStore.getState, row, a).mailboxes.map(m => m.id)).toEqual(['a', 'b', 'c']);
     });
 
     it('come from the list cached for its login and account when there is one', () => {
       useEmailStore.setState(s => ({ accountMailboxes: { ...s.accountMailboxes, 'login-b|cf': [mailbox('b', 'trash', 'cf')] } }));
-      expect(resolveEmailActionContext(row, a).mailboxes.map(m => m.id)).toEqual(['b']);
+      expect(resolveEmailActionContext(useEmailStore.getState, row, a).mailboxes.map(m => m.id)).toEqual(['b']);
     });
 
     it('delete moves it to its own Deleted Items', async () => {
@@ -612,7 +612,7 @@ describe('tab message namesake', () => {
   // A Pro message tab holds a message of the active login's OWN account. The
   // Mail tab meanwhile lists another account's folder that holds a message with
   // the same JMAP id. The tab's actions call the store the way
-  // components/pro/pro-email-tab-body.tsx does: (client, email.id, ...,
+  // components/pro/pro-email-view.tsx does: (client, email.id, ...,
   // emailKeyFor(email), source), where the source is the login and JMAP account
   // the tab read the message from.
 
@@ -1221,6 +1221,13 @@ describe('shared folder actions', () => {
       expect(findArchiveMailbox(mailboxes, 'unified-inbox', 'owner-x')?.id).toBe('owner-x:x-archive');
     });
 
+    it('takes the folder with the archive role over one that is only named Archive, whatever comes first', () => {
+      const named = { id: 'named', name: 'Archive', parentId: 'projects' } as Mailbox;
+      const real = { id: 'real', name: 'Old mail', role: 'archive' } as Mailbox;
+      expect(findArchiveMailbox([named, real], null)?.id).toBe('real');
+      expect(findArchiveMailbox([named], null)?.id).toBe('named');
+    });
+
     it('leaves own-account batch delete untouched (no owner accountId)', async () => {
       // Selecting the user's own inbox: undecorated emails must still route to the
       // own account with no JMAP accountId (undefined), moving to the own trash.
@@ -1737,6 +1744,31 @@ describe('thread key', () => {
       expect(cache.has(threadKeyFor(b1))).toBe(true);
       expect(cache.has(threadKeyFor(a1))).toBe(false);
       expect(cache.has('b')).toBe(false);
+    });
+
+    it('loads an expanded thread again from its own account when the list is refreshed', async () => {
+      const teamInbox = makeMailbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
+      const plain = (id: string) => inAccount('a', id, {
+        threadId: 't7', sourceClientAccountId: undefined, sourceAccountId: undefined, accountId: undefined,
+      });
+      Object.assign(clientA, {
+        getEmails: vi.fn(async () => ({ emails: [plain('m2'), plain('m1')], total: 2, hasMore: false })),
+        getMaxObjectsInGet: () => 500,
+      });
+      useEmailStore.setState({
+        isUnifiedView: false,
+        crossView: null,
+        selectedMailbox: teamInbox.id,
+        mailboxes: [makeMailbox(), teamInbox],
+        emails: [plain('m1')],
+        totalEmails: 1,
+        expandedThreadIds: new Set(['t7']),
+      });
+
+      await useEmailStore.getState().refreshCurrentMailbox(clientA);
+
+      await vi.waitFor(() => expect(useEmailStore.getState().threadEmailsCache.get('t7')?.map((e) => e.id)).toEqual(['a-full-1', 'a-full-2']));
+      expect(clientA.getThreadEmails.mock.calls).toEqual([['t7', 'acct-team']]);
     });
 
     it('marks only the owning account\'s messages read when a thread is expanded', async () => {
@@ -2882,6 +2914,23 @@ describe('chained fetch switch', () => {
       expectNothingOfAOnScreen();
     });
 
+    it('hiding a folder A’s server refuses: B’s folder with that id stays as it is', async () => {
+      const hidden = () => useEmailStore.getState().mailboxes.map((mb) => mb.isSubscribed);
+      useEmailStore.setState({ mailboxes: [{ ...folder('inbox', 'inbox', 'A-Inbox'), isSubscribed: false }] });
+      const refused = { then: (_ok: unknown, fail: (error: Error) => void) => fail(new Error('forbidden')) };
+      await answerAfterSwitch('updateMailbox', () => useEmailStore.getState().setMailboxSubscribed(a, 'inbox', true), refused);
+      expect(hidden()).toEqual([true]);
+    });
+
+    it('not spam: a try after a failed one still goes to the folder it came from', async () => {
+      useEmailStore.setState({ spamUndoCache: new Map([['x', { emailId: 'x', originalMailboxId: 'archive' }]]) });
+      mk(a).undoSpam.mockRejectedValueOnce(new Error('offline'));
+      await expect(useEmailStore.getState().undoSpam(a, 'x')).rejects.toThrow('offline');
+      await useEmailStore.getState().undoSpam(a, 'x');
+      expect(mk(a).undoSpam.mock.calls.map((call) => call[1])).toEqual(['archive', 'archive']);
+      expect(useEmailStore.getState().spamUndoCache.size).toBe(0);
+    });
+
     it('not spam: A’s list and folders are not loaded into B', async () => {
       const before = await answerAfterSwitch('undoSpam', () => useEmailStore.getState().undoSpam(a, 'x'));
       expect(mk(a).getEmails.mock.calls.length).toBe(before.emails);
@@ -3003,7 +3052,7 @@ describe('sign out late answers', () => {
       let answer!: (folders: Mailbox[]) => void;
       c.getMailboxes.mockImplementation(() => new Promise<Mailbox[]>((resolve) => { answer = resolve; }));
       useEmailStore.setState({ viewingAccountId: 'login-c' });
-      const done = refreshMailboxesForViewingAccount(a);
+      const done = refreshMailboxesForViewingAccount(useEmailStore.getState, useEmailStore.setState, a);
       signOut();
       answer([inbox(5)]);
       await done;

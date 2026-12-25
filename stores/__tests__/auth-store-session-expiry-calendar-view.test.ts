@@ -72,6 +72,17 @@ describe('calendar view across a sign-out that keeps the local data', () => {
     expect(localStorage.getItem('calendar-kept-view')).toBeNull();
   });
 
+  it.each(['team-week', 'team-month'] as const)('comes back in the %s view', async (viewMode) => {
+    const account = await signIn();
+    useCalendarStore.setState({ viewMode });
+    setCalendarViewAside(readCalendarView(account));
+    useCalendarStore.setState({ viewMode: 'month' });
+
+    await signIn();
+
+    expect(calendarView().viewMode).toBe(viewMode);
+  });
+
   it('is cleared as before by a sign-out the user asked for', async () => {
     await signIn();
     chooseView();

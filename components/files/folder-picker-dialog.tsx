@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus } from "@/com
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 
 export interface PickerFolder {
   id: string;
@@ -168,6 +169,7 @@ export function FolderPickerDialog({
             value={making}
             onChange={(e) => setMaking(e.target.value)}
             onKeyDown={(e) => {
+              if (isComposingKey(e)) return;
               if (e.key === "Enter") { e.preventDefault(); make(); }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMaking(null); }
             }}

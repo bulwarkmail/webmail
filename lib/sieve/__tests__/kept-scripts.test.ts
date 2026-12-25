@@ -42,6 +42,14 @@ describe('a script from elsewhere on a save', () => {
     expect(required(out)).toContain('"copy"');
   });
 
+  it('keeps every argument of a script that is only an auto-reply', () => {
+    const vacation = 'vacation :days 3 :addresses ["info@corp.example"] :from "me@corp.example" :subject "Away" "I am away";';
+    const once = save(`require "vacation";\n${vacation}\n`);
+    expect(once).toContain(vacation);
+    expect(required(once)).toBe('"vacation"');
+    expect(save(once)).toBe(once);
+  });
+
   it('keeps the server rules region next to an auto-reply', () => {
     const region = '# --- Server rules (managed outside Bulwark) ---\ninclude :personal "host-rules";\n# --- End of server rules ---';
     const out = save(`require ["include", "vacation"];\n${region}\nvacation "I am away";\n`);

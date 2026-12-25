@@ -6,7 +6,7 @@ import { cancelConnectFor, forgetCredentialsOfAllAccounts } from '@/lib/plugin-s
 import { create } from 'zustand';
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { InstalledPlugin, PluginStatus, PluginTier } from '@/lib/plugin-types';
-import { PLUGIN_ADMIN_OFF_ERROR, PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
+import { PLUGIN_ADMIN_OFF_ERROR, SMIME_PLUGIN_ID, PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
 import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -42,9 +42,9 @@ import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
-import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
-import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
-import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
+import { forgetSidebarSection, settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
+import { clearKeywordBadges, settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
+import { dropRememberedActions, settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { confirmGone } from '@/lib/plugin-gone';
@@ -732,6 +732,10 @@ function removePluginData(id: string): void {
   runtime?.forgetSlotOffers(id);
   forgetDeclaredHooks(id);
   forgetRememberedPages(id);
+  // What it gave last time, drawn before the plugins start.
+  forgetSidebarSection(id);
+  clearKeywordBadges(id);
+  dropRememberedActions(id);
   // The folded sidebar section, the side panel left open, and what the
   // account keeps for it in synced settings, on every browser.
   forgetHostKeysOf(id);
@@ -1466,6 +1470,10 @@ async function userPluginMayRun(
   }));
   if (!policy.isFeatureEnabled('pluginsUploadEnabled')) {
     mark({ status: 'error', error: 'user-plugins-off' });
+    return false;
+  }
+  if (plugin.id === SMIME_PLUGIN_ID && !policy.isFeatureEnabled('smimeEnabled')) {
+    mark({ status: 'error', error: PLUGIN_SERVER_REFUSED_ERROR });
     return false;
   }
   if (!policy.isFeatureEnabled('requirePluginApproval')) return true;

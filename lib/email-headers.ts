@@ -905,18 +905,15 @@ interface ListHeaders {
 export function extractListHeaders(headers: Record<string, string | string[]>): ListHeaders {
   const result: ListHeaders = {};
 
-  if (headers['List-Id']) {
-    result.listId = Array.isArray(headers['List-Id'])
-      ? headers['List-Id'][0]
-      : headers['List-Id'];
-  }
-
   const firstHeader = (name: string) => {
     const key = Object.keys(headers).find(k => k.toLowerCase() === name);
     if (!key) return;
     const value = headers[key];
     return Array.isArray(value) ? value[0] : value;
   };
+
+  const listId = firstHeader('list-id');
+  if (listId) result.listId = listId;
 
   const unsub = firstHeader('list-unsubscribe');
   if (unsub) {
@@ -936,17 +933,11 @@ export function extractListHeaders(headers: Record<string, string | string[]>): 
     }
   }
 
-  if (headers['List-Help']) {
-    result.listHelp = Array.isArray(headers['List-Help'])
-      ? headers['List-Help'][0]
-      : headers['List-Help'];
-  }
+  const listHelp = firstHeader('list-help');
+  if (listHelp) result.listHelp = listHelp;
 
-  if (headers['List-Post']) {
-    result.listPost = Array.isArray(headers['List-Post'])
-      ? headers['List-Post'][0]
-      : headers['List-Post'];
-  }
+  const listPost = firstHeader('list-post');
+  if (listPost) result.listPost = listPost;
 
   return result;
 }

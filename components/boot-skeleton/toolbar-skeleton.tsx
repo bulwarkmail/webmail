@@ -31,7 +31,7 @@ export function SearchFieldSkeleton({ trailing, className }: { trailing?: Icon; 
       <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
       <Bar className="h-3" w="6rem" />
       <span className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
-        <span className="mx-1 rounded border border-border px-1.5 font-sans text-[0.6875rem] leading-4 text-muted-foreground pointer-coarse:hidden">
+        <span className="mx-1 rounded border border-border px-1.5 font-sans text-2xs leading-4 text-muted-foreground pointer-coarse:hidden">
           /
         </span>
         {Trailing ? (

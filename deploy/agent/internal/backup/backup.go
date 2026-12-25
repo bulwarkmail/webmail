@@ -157,11 +157,11 @@ func (s *Store) Create(ctx context.Context, id, image, version, digest string, i
 	}
 	if err := control.WriteJSON(filepath.Join(tmp, fingerprintFile), fp, 0o600); err != nil {
 		os.RemoveAll(tmp)
-		return Manifest{}, codes.Wrap(codes.BackupFailed, err)
+		return Manifest{}, writeFailed(err)
 	}
 	if err := control.WriteJSON(filepath.Join(tmp, "manifest.json"), m, 0o600); err != nil {
 		os.RemoveAll(tmp)
-		return Manifest{}, codes.Wrap(codes.BackupFailed, err)
+		return Manifest{}, writeFailed(err)
 	}
 	os.RemoveAll(dir)
 	if err := os.Rename(tmp, dir); err != nil {
@@ -171,14 +171,20 @@ func (s *Store) Create(ctx context.Context, id, image, version, digest string, i
 	return m, nil
 }
 
+// countWriter counts what it writes and keeps the first write error, which
+// docker's own error only repeats as text.
 type countWriter struct {
-	w io.Writer
-	n int64
+	w   io.Writer
+	n   int64
+	err error
 }
 
 func (c *countWriter) Write(p []byte) (int, error) {
 	n, err := c.w.Write(p)
 	c.n += int64(n)
+	if c.err == nil {
+		c.err = err
+	}
 	return n, err
 }
 
@@ -187,10 +193,15 @@ func (s *Store) export(ctx context.Context, image, vol, path string) (int64, str
 	if err != nil {
 		return 0, "", err
 	}
+	return s.exportTo(ctx, image, vol, f)
+}
+
+// exportTo writes the volume into f and closes it.
+func (s *Store) exportTo(ctx context.Context, image, vol string, f *os.File) (int64, string, error) {
 	h := sha256.New()
 	cw := &countWriter{w: io.MultiWriter(f, h)}
 	gz := gzip.NewWriter(cw)
-	err = s.Docker.VolumeExport(ctx, image, vol, gz)
+	err := s.Docker.VolumeExport(ctx, image, vol, gz)
 	if cerr := gz.Close(); err == nil {
 		err = cerr
 	}
@@ -201,6 +212,9 @@ func (s *Store) export(ctx context.Context, image, vol, path string) (int64, str
 		err = cerr
 	}
 	if err != nil {
+		if isNoSpace(cw.err) {
+			err = cw.err
+		}
 		if isNoSpace(err) {
 			return 0, "", codes.Wrap(codes.DiskFull, err)
 		}
@@ -210,6 +224,14 @@ func (s *Store) export(ctx context.Context, image, vol, path string) (int64, str
 }
 
 func isNoSpace(err error) bool { return errors.Is(err, syscall.ENOSPC) }
+
+// writeFailed is the error for a file of the backup that could not be written.
+func writeFailed(err error) error {
+	if isNoSpace(err) {
+		return codes.Wrap(codes.DiskFull, err)
+	}
+	return codes.Wrap(codes.BackupFailed, err)
+}
 
 // Restore writes backup id back into in's volumes through image. The
 // webmail must not run while this happens.

@@ -1,4 +1,5 @@
 import type { CredentialSpec } from './plugin-secrets/credentials';
+import type { ThemeLayout } from './theme-layout';
 import type { CatalogSlotName } from './plugin-slot-catalog';
 import { ASSISTANT_PERMISSIONS, type AssistantHostFeatures } from './plugin-sandbox/assistant/types';
 import type { AttachmentExtrasB, EmailReadViewExtrasB } from './plugin-sandbox/assistant/b.types';
@@ -123,6 +124,8 @@ export interface ThemeManifest {
   typography?: ThemeTypography;
   /** Fonts, colours and margins of printouts, emitted as `--print-*` vars. */
   print?: ThemePrintTokens;
+  /** How the mail is laid out while the theme is on, by the names of the settings (lib/theme-layout.ts). */
+  layout?: ThemeLayout;
 }
 
 export interface PluginManifest {
@@ -287,7 +290,11 @@ export interface InstalledTheme {
   density?: ThemeDensity;
   radii?: ThemeRadii;
   typography?: ThemeTypography;
+  layout?: ThemeLayout;
 }
+
+/** The directory's S/MIME plugin, which the policy's S/MIME switch turns off. */
+export const SMIME_PLUGIN_ID = 'smime';
 
 /** Error codes on a stopped admin's plugin, shown through plugins.settings.error_* (plugins-settings.tsx). */
 export const PLUGIN_SERVER_REFUSED_ERROR = 'server-refused';
@@ -739,7 +746,8 @@ export interface ContactView {
   notes: string;
   /**
    * Birthdays, anniversaries and other dates, as `--MM-DD` when the year is
-   * unknown or `YYYY-MM-DD` when it is known.
+   * unknown or `YYYY-MM-DD` when it is known. A day or month that is not known
+   * is left out: `YYYY-MM`, `YYYY` or `--MM`, and '' when nothing is known.
    */
   anniversaries: { kind: string; date: string }[];
 }

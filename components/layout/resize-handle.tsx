@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 
 interface ResizeHandleProps {
   onResizeStart?: () => void;
+  /** px towards the end of the line (right, or left in a right-to-left layout), down for a horizontal handle. */
   onResize: (delta: number) => void;
   onResizeEnd?: () => void;
   onDoubleClick?: () => void;
@@ -33,6 +34,11 @@ interface ResizeHandleProps {
 }
 
 const KEYBOARD_STEP = 10;
+
+/** 1, or -1 where the handle's layout runs from right to left. */
+function inlineDirection(handle: Element | null): 1 | -1 {
+  return handle?.closest("[dir]")?.getAttribute("dir") === "rtl" ? -1 : 1;
+}
 
 export type ResizePane = "sidebar" | "messageList" | "contactList" | "sidePanel";
 
@@ -100,6 +106,7 @@ export function ResizeHandle({ onResizeStart, onResize, onResizeEnd, onDoubleCli
       if (e.key === "ArrowLeft") delta = -KEYBOARD_STEP;
       else if (e.key === "ArrowRight") delta = KEYBOARD_STEP;
       else return;
+      delta *= inlineDirection(handleRef.current);
     }
     e.preventDefault();
     // The arrows belong to the handle: the mail shortcuts listen on the
@@ -124,7 +131,9 @@ export function ResizeHandle({ onResizeStart, onResize, onResizeEnd, onDoubleCli
         endDrag();
         return;
       }
-      const delta = (isHorizontal ? e.clientY : e.clientX) - startPos.current;
+      const delta = isHorizontal
+        ? e.clientY - startPos.current
+        : (e.clientX - startPos.current) * inlineDirection(handleRef.current);
       callbacks.current.onResize(delta);
     };
 

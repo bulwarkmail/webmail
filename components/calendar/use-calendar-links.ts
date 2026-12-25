@@ -7,6 +7,7 @@ import { toast } from "@/stores/toast-store";
 import { useIsFocusedProTab, useIsPaneScoped } from "@/hooks/use-pane-context";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { getEventStartDate } from "@/lib/calendar-utils";
+import { occurrenceOf } from "@/lib/recurrence-expansion";
 import { debug } from "@/lib/debug";
 import { consumePendingWebcal, subscribeToPendingWebcal } from "@/lib/protocol-handlers/session";
 import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
@@ -57,11 +58,12 @@ export function useCalendarLinks(
     }
     void (async () => {
       try {
-        const event = await reachingClient.getCalendarEvent(link.id, link.accountId);
-        if (!event) {
+        const found = await reachingClient.getCalendarEvent(link.id, link.accountId);
+        if (!found) {
           toast.error(tDeepLink('event_not_found'));
           return;
         }
+        const event = (link.recurrenceId && occurrenceOf(found, link.recurrenceId)) || found;
         const start = getEventStartDate(event);
         if (start) jumpTo(start);
         openEditModal(event);

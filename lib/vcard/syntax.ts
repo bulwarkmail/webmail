@@ -110,14 +110,14 @@ export function parsePrefParam(params: Record<string, string>): number | undefin
 // vCard 2.1 quoted-printable soft line breaks: a line ending in `=` continues
 // onto the next line. This is distinct from RFC 5545/6350 line folding (which
 // uses leading whitespace and is already handled in unfoldLines). Only merge
-// when the originating line declares ENCODING=QUOTED-PRINTABLE so we don't
-// accidentally splice unrelated lines.
+// when the originating line declares quoted-printable, as ENCODING=... or in the
+// short form ";QUOTED-PRINTABLE", so we don't accidentally splice unrelated lines.
 export function joinQpSoftBreaks(lines: string[]): string[] {
   const result: string[] = [];
   let i = 0;
   while (i < lines.length) {
     let line = lines[i];
-    if (/;ENCODING=QUOTED-PRINTABLE/i.test(line) && line.endsWith("=")) {
+    if (line.endsWith("=") && /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(line.slice(0, findValueColon(line) + 1))) {
       // Joined once at the end: a photo can run over many thousand lines.
       const pieces: string[] = [];
       while (line.endsWith("=") && i + 1 < lines.length) {
@@ -166,6 +166,23 @@ export function decodeValue(raw: string): string {
   );
 }
 
+// The decoded parts of a list or structured value (N, ADR, ORG, CATEGORIES):
+// an escaped separator is part of its text.
+export function splitValue(raw: string, delim: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "\\") {
+      i++;
+    } else if (raw[i] === delim) {
+      parts.push(raw.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(raw.slice(start));
+  return parts.map(decodeValue);
+}
+
 export function encodeValue(val: string): string {
   return val
     .replace(/\\/g, "\\\\")
@@ -194,12 +211,14 @@ export function parseParams(paramStr: string): Record<string, string> {
       // are no literal LFs in a parameter value (those arrive as "^n" via
       // RFC 6868), so we don't need the dotAll flag.
       const rawVal = part.substring(eq + 1).replace(/^"(.*)"$/, "$1");
-      params[name] = decodeParamValue(rawVal);
+      const paramVal = decodeParamValue(rawVal);
+      // "TYPE=CELL;TYPE=VOICE" is the same list as "TYPE=CELL,VOICE".
+      params[name] = name === "TYPE" && params.TYPE ? `${params.TYPE},${paramVal}` : paramVal;
     } else {
       const upper = part.toUpperCase();
       if (upper === "QUOTED-PRINTABLE" || upper === "BASE64") {
         params.ENCODING = upper;
-      } else if (["WORK", "HOME", "CELL", "FAX", "VOICE", "PREF", "PAGER", "VIDEO", "TEXT", "TEXTPHONE"].includes(upper)) {
+      } else if (["WORK", "HOME", "CELL", "FAX", "VOICE", "PREF", "PAGER", "VIDEO", "TEXT", "TEXTPHONE", "PGP", "X509"].includes(upper)) {
         params.TYPE = params.TYPE ? `${params.TYPE},${upper}` : upper;
       }
     }

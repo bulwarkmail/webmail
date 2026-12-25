@@ -19,7 +19,8 @@
  * newer here. Rounds run when sync starts for an account, 2 s after a change
  * here, when the account's mailboxes change on the server (at most every
  * 30 s: new mail changes them too), when the page is shown again or back
- * online, and ten minutes after one that failed.
+ * online, and ten minutes after one that failed unless one of these comes
+ * first.
  */
 
 import { create } from 'zustand';
@@ -43,6 +44,7 @@ import {
   registerMetadataSyncHooks,
   settingsSyncTarget,
 } from './settings-sync';
+import { ownSettings } from './settings-layer';
 import { useSettingsStore } from './settings-store';
 import { CROSS_ACCOUNT_VIEW_KEYS } from './settings-state';
 import { useThemeStore } from './theme-store';
@@ -61,6 +63,8 @@ export type SettingsMetadataSyncStatus = 'off' | 'syncing' | 'synced' | 'unsuppo
 interface SettingsMetadataSyncState {
   status: SettingsMetadataSyncStatus;
   lastSyncedAt: number | null;
+  /** Whether the account held settings before this page's first round, so somebody uses Bulwark elsewhere. Null until then. */
+  hadSettings: boolean | null;
   /**
    * Values chosen in this browser before it kept stamps that a round
    * replaced with the account's, by name, until the user takes them back
@@ -74,6 +78,7 @@ interface SettingsMetadataSyncState {
 export const useSettingsMetadataSyncStore = create<SettingsMetadataSyncState>((set, get) => ({
   status: 'off',
   lastSyncedAt: null,
+  hadSettings: null,
   replaced: null,
   keepReplaced: () => {
     const replaced = get().replaced ?? {};
@@ -81,7 +86,7 @@ export const useSettingsMetadataSyncStore = create<SettingsMetadataSyncState>((s
     // Changes made now: they get a stamp and go to the account and the other devices.
     for (const [name, value] of Object.entries(replaced)) {
       if (name === 'theme') useThemeStore.getState().setTheme(value as 'light' | 'dark' | 'system');
-      else useSettingsStore.getState().updateSetting(name as never, value as never);
+      else useSettingsStore.getState().updateSetting(name as never, value as never, { own: true });
     }
   },
   dismissReplaced: () => set({ replaced: null }),
@@ -140,7 +145,7 @@ function accept(name: string, value: unknown): unknown {
 
 /** This browser's side of every setting the app shares. */
 function localSettings(): LocalSetting[] {
-  const state = useSettingsStore.getState() as unknown as Record<string, unknown> & { explicitSettings: string[] };
+  const state = ownSettings(useSettingsStore.getState()) as unknown as Record<string, unknown> & { explicitSettings: string[] };
   const theme = useThemeStore.getState();
   const stamps = readLocalSettingStamps();
   const explicit = new Set(state.explicitSettings);
@@ -167,6 +172,8 @@ function localSettings(): LocalSetting[] {
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
+// Whether `timer` only waits to try a failed round again: anything that asks for a round may come first.
+let waitsToRetry = false;
 let running: Promise<void> | null = null;
 let again = false;
 let lastRoundAt = 0;
@@ -180,6 +187,7 @@ let retriedPatch = false;
 /** Ask for a round `delayMs` from now; requests in between fold into it. */
 export function requestSettingsMetadataSync(delayMs = 0): void {
   if (timer) clearTimeout(timer);
+  waitsToRetry = false;
   timer = setTimeout(() => {
     timer = null;
     void runRound();
@@ -208,7 +216,9 @@ function runRound(): Promise<void> {
 
 function failed(): void {
   useSettingsMetadataSyncStore.setState({ status: 'unreachable' });
-  if (!timer) requestSettingsMetadataSync(RETRY_MS);
+  if (timer) return;
+  requestSettingsMetadataSync(RETRY_MS);
+  waitsToRetry = true;
 }
 
 async function round(): Promise<void> {
@@ -246,6 +256,7 @@ async function round(): Promise<void> {
     return;
   }
   const remote = readRemoteSettings(entries);
+  if (store.getState().hadSettings === null) store.setState({ hadSettings: remote.settings.size > 0 });
   const plan = planSettingsSync(localSettings(), remote);
 
   // What the account has newer comes in first.
@@ -386,11 +397,11 @@ export function startSettingsMetadataSync(): void {
     const target = currentTarget();
     if (!target || client !== target.client) return;
     const state = change.changed[target.accountId]?.Mailbox;
-    if (!state || ownStates.delete(state) || timer) return;
+    if (!state || ownStates.delete(state) || (timer && !waitsToRetry)) return;
     requestSettingsMetadataSync(Math.max(CHANGE_DELAY_MS, lastRoundAt + SERVER_CHANGE_GAP_MS - Date.now()));
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !syncAccount() || timer) return;
+    if (document.visibilityState !== 'visible' || !syncAccount() || (timer && !waitsToRetry)) return;
     if (Date.now() - lastRoundAt >= SERVER_CHANGE_GAP_MS) requestSettingsMetadataSync(0);
   });
   window.addEventListener('online', () => {
@@ -403,6 +414,7 @@ export function startSettingsMetadataSync(): void {
 export function resetSettingsMetadataSyncForTests(): void {
   if (timer) clearTimeout(timer);
   timer = null;
+  waitsToRetry = false;
   running = null;
   again = false;
   lastRoundAt = 0;
@@ -412,7 +424,7 @@ export function resetSettingsMetadataSyncForTests(): void {
   retriedPatch = false;
   registerMetadataSyncHooks(null);
   started = false;
-  useSettingsMetadataSyncStore.setState({ status: 'off', lastSyncedAt: null, replaced: null });
+  useSettingsMetadataSyncStore.setState({ status: 'off', lastSyncedAt: null, hadSettings: null, replaced: null });
 }
 
 /** Test hook: run one round now and wait for it. */

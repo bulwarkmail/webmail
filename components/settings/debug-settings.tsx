@@ -26,7 +26,7 @@ export function DebugSettings() {
   if (!logging && !devTools) return null;
 
   return (
-    <SettingsSection id="debug" advanced title={t('debug_mode.label')} description={logging ? t('debug_mode.description') : undefined}>
+    <SettingsSection id="debug" advanced title={t('debug_mode.label')}>
       {devTools && <DesktopDevToolsSettings bare />}
       {logging && (
       <SettingItem label={t('debug_mode.toggle')} description={t('debug_mode.description')} locked={isSettingLocked('debugMode')}>

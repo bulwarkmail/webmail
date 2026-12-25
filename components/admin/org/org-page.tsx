@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2, Lock, RotateCcw } from '@/components/icons';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminSaveBar } from '@/components/admin/save-bar';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { AdminLink } from '@/components/admin/admin-link';
 import { SectionNav, SettingItem } from '@/components/settings/settings-section';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
@@ -138,12 +139,15 @@ export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: Res
           {modes.includes('allowedValues') && def.allowedValues?.map((option) => {
             const allowed = current.allowedValues as string[] | undefined;
             const checked = !allowed || allowed.length === 0 || allowed.includes(option);
+            // With none ticked nothing would be limited, so the last one stays.
+            const last = checked && allowed?.length === 1;
             return (
-              <label key={option} className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+              <label key={option} className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', !last && 'cursor-pointer')}>
                 <input
                   type="checkbox"
                   className="rounded border-input"
                   checked={checked}
+                  disabled={last}
                   onChange={(e) => {
                     const base = allowed && allowed.length > 0 ? allowed : def.allowedValues!;
                     const next = e.target.checked ? [...new Set([...base, option])] : base.filter((v) => v !== option);
@@ -181,6 +185,8 @@ export function OrgPage({ pageId, draft, children, scoped = true }: {
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
           <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('loading')}
         </div>
+      ) : draft.loadFailed ? (
+        <PolicyLoadFailed onRetry={() => void draft.reload()} />
       ) : (
         <div className="space-y-10">
           {scoped && <ScopeBar draft={draft} />}

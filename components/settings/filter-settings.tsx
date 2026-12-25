@@ -144,7 +144,7 @@ export function RuleSummary({ rule, primary = false }: { rule: FilterRule; prima
   return (
     <p className={cn("text-sm break-words", primary ? "text-foreground" : "text-muted-foreground")} data-testid="rule-summary">
       {rule.conditions.map(condition).join(joiner)}
-      {" "}<ArrowRight className="mx-0.5 inline w-3.5 h-3.5 rtl:-scale-x-100" aria-label={t("then")} />{" "}
+      {" "}<ArrowRight className="mx-0.5 inline w-3.5 h-3.5" aria-label={t("then")} />{" "}
       {shownActions.map((a, i) => (
         <span key={i}>
           {i > 0 && ", "}
@@ -342,10 +342,17 @@ export function FilterSettings() {
       const before = useFilterStore.getState().rules;
       const deletedRule = before.find((r) => r.id === ruleId);
       if (!deletedRule) return;
+      const above = before.slice(0, before.indexOf(deletedRule)).map((r) => r.id);
       const isOnScreen = watchFilters();
       deleteRule(ruleId);
       if (!client) return;
-      const putBack = () => { if (isOnScreen()) useFilterStore.setState({ rules: before }); };
+      // That rule alone, below the closest rule that was above it: the others may have changed since.
+      const putBack = () => {
+        const { rules: current } = useFilterStore.getState();
+        if (!isOnScreen() || current.some((r) => r.id === ruleId)) return;
+        const at = current.findLastIndex((r) => above.includes(r.id)) + 1;
+        useFilterStore.setState({ rules: [...current.slice(0, at), deletedRule, ...current.slice(at)] });
+      };
       try {
         await saveFilters(client);
       } catch {
@@ -357,16 +364,15 @@ export function FilterSettings() {
         action: {
           label: tNotifications("rule_undo"),
           onClick: () => {
-            // Another account's rules are on screen: these can't go among them.
-            if (!isOnScreen()) {
+            // Another account's rules are on screen, or a script written by hand: it can't go in there.
+            if (!isOnScreen() || useFilterStore.getState().isOpaque) {
               toast.error(tNotifications("filters_save_failed"));
               return;
             }
             if (useFilterStore.getState().rules.some((r) => r.id === ruleId)) return;
-            const current = useFilterStore.getState().rules;
             putBack();
             saveFilters(client).catch(() => {
-              if (isOnScreen()) useFilterStore.setState({ rules: current });
+              if (isOnScreen()) useFilterStore.setState((s) => ({ rules: s.rules.filter((r) => r.id !== ruleId) }));
               toast.error(tNotifications("filters_save_failed"));
             });
           },
@@ -433,7 +439,7 @@ export function FilterSettings() {
   const inboxOffer = useMemo(() => {
     if (!isPrimaryAccount || !client) return null;
     const inbox = storeMailboxes.find((m) => m.role === "inbox" && !m.isShared);
-    const target = inbox ? resolveMailboxRuleTarget(inbox)?.target ?? null : null;
+    const target = inbox ? resolveMailboxRuleTarget(useEmailStore.getState, inbox)?.target ?? null : null;
     if (!inbox || !target || target.client !== client) return null;
     const folder = localizeMailboxName(inbox.role, inbox.name, (k) => tSidebar(`mailboxes.${k}`));
     return { inbox, target, folder };
@@ -474,6 +480,8 @@ export function FilterSettings() {
 
   const handleSaveSieve = useCallback(
     async (content: string) => {
+      const isOnScreen = watchFilters();
+      const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore } = useFilterStore.getState();
       setRawScript(content);
       useFilterStore.setState({ isOpaque: true, rules: [] });
       if (client) {
@@ -482,6 +490,8 @@ export function FilterSettings() {
           toast.success(tNotifications("filters_saved"));
           setShowSieveEditor(false);
         } catch {
+          // Nothing changed on the server. The editor keeps what was typed.
+          if (isOnScreen()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore });
           toast.error(tNotifications("filters_save_failed"));
         }
       }
@@ -500,12 +510,14 @@ export function FilterSettings() {
       variant: "destructive",
     });
     if (!ok || !isOnScreen()) return;
+    const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore, externalRequires } = useFilterStore.getState();
     resetToVisualBuilder();
     if (client) {
       try {
         await saveFilters(client);
         toast.success(tNotifications("filters_saved"));
       } catch {
+        if (isOnScreen()) useFilterStore.setState({ isOpaque: wasOpaque, rawScript: before, rules: rulesBefore, externalRequires });
         toast.error(tNotifications("filters_save_failed"));
       }
     }
@@ -598,7 +610,7 @@ export function FilterSettings() {
       >
         {/* The whole script was written by hand: it stays a script, opened in its editor. */}
         {isOpaque && (
-          <div className="flex flex-col gap-3 py-3 border-y border-border sm:flex-row sm:items-start sm:justify-between" data-testid="filters-script-mode">
+          <div className="flex flex-col gap-3 py-3 border-y border-border @lg:flex-row @lg:items-start @lg:justify-between" data-testid="filters-script-mode">
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">{t("script_mode_title")}</p>
               <p className="text-sm text-muted-foreground">{t("opaque_warning")}</p>
@@ -628,7 +640,7 @@ export function FilterSettings() {
           <div
             {...rawEditor.marker}
             data-search-label={t("raw_editor")}
-            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+            className="flex flex-col gap-2 py-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-4"
           >
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
@@ -653,7 +665,7 @@ export function FilterSettings() {
               const readonly = isReadonlyRule(rule);
               const summarised = rule.conditions.length > 0 && rule.actions.length > 0 && rule.origin !== "opaque";
               // A rule nobody named carries the sentence the editor made of it: the summary says the same, once.
-              const unnamed = summarised && isAutomaticRuleName(rule.name);
+              const unnamed = summarised && isAutomaticRuleName(rule, t);
               const script = rule.rawBlock?.trim();
               const app = originApp(rule);
               const managedBy = app ? t("managed_by_tooltip", { source: app }) : undefined;
@@ -667,7 +679,7 @@ export function FilterSettings() {
                     ? <RuleSummary rule={rule} primary={unnamed} />
                     : <span className="block text-sm text-muted-foreground">{t("script_rule")}</span>}
                   {/* On a phone under the rule, where there is no room beside it. */}
-                  {readonly && <span className="block text-xs text-muted-foreground sm:hidden">{app ?? t("made_elsewhere")}</span>}
+                  {readonly && <span className="block text-xs text-muted-foreground @lg:hidden">{app ?? t("made_elsewhere")}</span>}
                 </>
               );
               return (
@@ -682,9 +694,9 @@ export function FilterSettings() {
                   )}
                 >
                   {readonly ? (
-                    anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />
+                    anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />
                   ) : (
-                    <span className="flex-shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground max-sm:hidden" title={t("drag_to_reorder")} aria-hidden="true">
+                    <span className="flex-shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground @max-lg:hidden" title={t("drag_to_reorder")} aria-hidden="true">
                       <GripVertical className="w-4 h-4" />
                     </span>
                   )}
@@ -700,7 +712,7 @@ export function FilterSettings() {
                     <div className="min-w-0 flex-1">{body}</div>
                   )}
                   {readonly ? (
-                    <span className="flex-shrink-0 text-xs text-muted-foreground max-sm:hidden" title={managedBy}>
+                    <span className="flex-shrink-0 text-xs text-muted-foreground @max-lg:hidden" title={managedBy}>
                       {app ?? t("made_elsewhere")}
                     </span>
                   ) : (
@@ -712,7 +724,7 @@ export function FilterSettings() {
                         name={rule.name}
                         onMove={reorder.move}
                         toEnds
-                        className="sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                        className="@lg:opacity-0 @lg:group-hover:opacity-100 @lg:group-focus-within:opacity-100"
                       />
                       <ToggleSwitch checked={rule.enabled} onChange={() => void handleToggle(rule.id)} ariaLabel={rule.name} />
                     </>
@@ -724,7 +736,7 @@ export function FilterSettings() {
             {/* Shown so nothing in the filters script runs out of the user's sight. */}
             {serverRules && (
               <li className="flex items-center gap-3 py-3 border-b border-border" data-testid="server-rules">
-                {anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />}
+                {anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-foreground">{t("server_rules")}</p>
                   <p className="text-sm text-muted-foreground">{t("server_rules_description")}</p>
@@ -742,7 +754,7 @@ export function FilterSettings() {
 
             {orphanSections.map((section) => (
               <li key={section.id} className="flex items-center gap-3 py-3 border-b border-border" data-testid="plugin-section" data-section-id={section.id}>
-                {anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />}
+                {anyEditable && <span className="w-4 flex-shrink-0 @max-lg:hidden" aria-hidden="true" />}
                 <button
                   type="button"
                   className="min-w-0 flex-1 text-start rounded-sm"

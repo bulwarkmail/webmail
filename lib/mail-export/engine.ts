@@ -3,6 +3,7 @@ import type { Mailbox } from "@/lib/jmap/types";
 import { mboxEntry } from "./mbox-writer";
 import { ZipWriter, type ZipEntryStream } from "./zip-writer";
 import type { ExportFile, ExportSink } from "./sinks";
+import { isNetworkFailure } from "@/lib/jmap/core/interceptor";
 import { errorMessage } from "@/lib/error-message";
 
 /**
@@ -134,12 +135,15 @@ function decodeBase64(base64: string): Uint8Array {
   return out;
 }
 
+/** Names Windows keeps for devices, also with an extension behind them. */
+const DEVICE_NAME = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(?=\s*(\.|$))/i;
+
 /** A name that is safe as a file or folder name on every system. */
 export function safeName(name: string, fallback: string, max = 80): string {
   // eslint-disable-next-line no-control-regex
   const clean = name.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+|\.+$/g, "");
   const cut = Array.from(clean).slice(0, max).join("").trim();
-  return cut || fallback;
+  return cut.replace(DEVICE_NAME, "$1_") || fallback;
 }
 
 /**
@@ -234,7 +238,7 @@ export async function runExport(options: ExportOptions): Promise<ExportProgress>
         }
         const message = errorMessage(error);
         const busy = /maxConcurrentRequests/.test(message);
-        if ((busy || /network|Failed to fetch|timed out/i.test(message)) && attempt < RETRY_DELAYS_MS.length) {
+        if ((busy || isNetworkFailure(error) || /network|Failed to fetch|timed out/i.test(message)) && attempt < RETRY_DELAYS_MS.length) {
           await sleep(RETRY_DELAYS_MS[attempt]);
           continue;
         }

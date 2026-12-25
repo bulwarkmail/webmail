@@ -78,6 +78,21 @@ describe('new mail told to plugins', () => {
 
   afterEach(() => removeAllPluginHooks('late-answers'));
 
+  it('comes with the next check when the connection dropped before the messages were read', async () => {
+    const received = vi.fn();
+    emailHooks.onNewEmailReceived.register('late-answers', received);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = server('https://dropped.example');
+    vi.mocked(client.getSomeEmails).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await reportNewInboxMail(client, 'c', 'push-1', 'before', state);
+    expect(received).not.toHaveBeenCalled();
+
+    await reportNewInboxMail(client, 'c', 'push-2', undefined, state);
+
+    expect(received).toHaveBeenCalledTimes(1);
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ id: 'mail-since-before' }));
+  });
+
   it('is counted per login, also when two servers give the account the same id', async () => {
     emailHooks.onNewEmailReceived.register('late-answers', () => {});
     const first = server('https://one.example');

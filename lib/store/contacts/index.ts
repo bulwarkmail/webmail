@@ -1,6 +1,6 @@
 import type { StoreArea } from '../area';
 import { CONTACT_METHODS } from './methods';
-import { listConflicts, pendingCount } from './pending';
+import { listConflicts, pendingCount, takeFlushTally } from './pending';
 import { CONTACT_MIGRATIONS } from './schema';
 import { contactsSyncer } from './sync';
 
@@ -14,10 +14,10 @@ export const contactsArea: StoreArea = {
     return [{ part: 'contacts', bytes: Number(row?.bytes ?? 0), items: Number(row?.items ?? 0) }];
   },
   calls: {
-    /** Sends what's queued, in the next sync pass, and says what's left. */
+    /** Sends what's queued, in the next sync pass. Says what's left, and what went out or met a conflict since the last time. */
     'contacts.flush': async (ctx) => {
       await ctx.requestSync();
-      return { pending: pendingCount(ctx.db), conflicts: listConflicts(ctx.db).length };
+      return { pending: pendingCount(ctx.db), ...takeFlushTally(ctx.db) };
     },
     /** How many cards have edits waiting to go out. */
     'contacts.pending': (ctx) => pendingCount(ctx.db),

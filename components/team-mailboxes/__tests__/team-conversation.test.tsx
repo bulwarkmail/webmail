@@ -223,6 +223,28 @@ describe('the note field', () => {
     useTeamNamesStore.setState({ lists: {}, directory: {} });
   });
 
+  it('opens the list again for a new @ where a closed one was deleted', async () => {
+    const { useTeamNamesStore } = await import('@/lib/team-mailboxes/names');
+    useTeamNamesStore.setState({ lists: { [ref.key]: { hw: { name: 'Carol Cooper', email: 'tm-carol@example.org' } } }, directory: {} });
+    seed([]);
+    render(<Conversation />);
+    act(() => (screen.getByLabelText('field_label') as HTMLTextAreaElement).focus());
+    const field = screen.getByLabelText('field_label') as HTMLTextAreaElement;
+    const type = (value: string) => {
+      fireEvent.change(field, { target: { value } });
+      field.setSelectionRange(value.length, value.length);
+      fireEvent.keyUp(field, { key: value.at(-1) ?? 'Backspace' });
+    };
+    type('@');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    type('@c');
+    expect(screen.queryByRole('listbox', { name: 'mention_list' })).toBeNull();
+    type('');
+    type('@c');
+    expect(screen.getByRole('listbox', { name: 'mention_list' })).toHaveTextContent('Carol Cooper');
+    useTeamNamesStore.setState({ lists: {}, directory: {} });
+  });
+
   it('offers the directory after the team\'s people once an @ is typed, and can mention someone from it', async () => {
     const { useTeamNamesStore } = await import('@/lib/team-mailboxes/names');
     useTeamNamesStore.setState({ lists: { [ref.key]: { hw: { name: 'Carol Cooper', email: 'tm-carol@example.org' } } }, directory: {} });

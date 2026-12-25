@@ -213,7 +213,9 @@ export function useProofreading({ composerId, sessionKey, editor, textareaRef, p
     if (!editor || editor.isDestroyed || !editor.state || plainTextMode) return;
     const ranges = issues.map((i) => ({ key: i.key, from: i.from, to: i.to, kind: i.kind, text: i.annotation.text }));
     const signature = ranges.map((r) => `${r.key}@${r.from}`).join(",");
-    if (signature === drawnRef.current) return;
+    // Typing into an underlined word took its underline away: once the word is as before, it is drawn again.
+    const drawn = new Set(drawnIssues(editor.state).map((r) => r.key));
+    if (signature === drawnRef.current && ranges.every((r) => drawn.has(r.key))) return;
     drawnRef.current = signature;
     setTextIssues(editor, ranges);
   }, [editor, issues, plainTextMode]);

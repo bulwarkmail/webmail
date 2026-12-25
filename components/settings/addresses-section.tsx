@@ -20,7 +20,7 @@ import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
-import { getEmailValidationError, validateEmailList } from '@/lib/validation';
+import { isValidEmail, validateEmailList } from '@/lib/validation';
 import { toUnicodeEmail } from '@/lib/idn';
 import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
@@ -197,7 +197,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
                           <Star className="w-4 h-4 flex-shrink-0 fill-current text-muted-foreground" aria-label={t('default_label')} data-testid="address-default-star" />
                         )}
                         {/* On a phone the address opens as a screen of its own. */}
-                        {isPhone && <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />}
+                        {isPhone && <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
                       </button>
                     </li>
                   );
@@ -251,7 +251,7 @@ function PhoneScreen({ title, subtitle, backLabel, onBack, children }: {
     >
       <div className="flex items-center gap-2 px-2 h-14 border-b border-border flex-shrink-0">
         <IconButton ref={backRef} label={backLabel} size="icon-lg" onClick={onBack}>
-          <ArrowLeft className="rtl:-scale-x-100" />
+          <ArrowLeft />
         </IconButton>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="text-base font-semibold text-foreground truncate" dir="auto">{title}</h2>
@@ -270,17 +270,21 @@ type SaveStatus = 'idle' | 'saved' | 'error';
 /** What the status line under an address says. */
 type DetailStatus = SaveStatus | 'signature_saved' | 'signature_error';
 
-/** A text field of the chosen address, saved when it loses the focus or on Enter. */
-function useSavedField(initial: string, save: (value: string) => Promise<string | null>) {
+/**
+ * A text field of the chosen address, saved when it loses the focus or on Enter.
+ * `save` answers whether the value was saved, or with why it can't be. One
+ * that wasn't is sent again the next time.
+ */
+function useSavedField(initial: string, save: (value: string) => Promise<boolean | string>) {
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const saved = useRef(initial);
   useEffect(() => { setValue(initial); saved.current = initial; }, [initial]);
   const commit = useCallback(async () => {
     if (value === saved.current) { setError(null); return; }
-    const problem = await save(value);
-    setError(problem);
-    if (!problem) saved.current = value;
+    const result = await save(value);
+    setError(typeof result === 'string' ? result : null);
+    if (result === true) saved.current = value;
   }, [value, save]);
   return { value, setValue, error, commit };
 }
@@ -333,15 +337,11 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
     }
   }, [client, identity]);
 
-  const name = useSavedField(identity.name ?? '', async (value) => {
-    await saveFields({ name: value.trim() });
-    return null;
-  });
+  const name = useSavedField(identity.name ?? '', (value) => saveFields({ name: value.trim() }));
   const listField = (key: 'replyTo' | 'bcc') => async (value: string) => {
     const check = validateEmailList(value);
     if (!check.valid) return tValidation('invalid_emails', { emails: check.invalidEmails.join(', ') });
-    await saveFields({ [key]: parseAddressList(value) });
-    return null;
+    return saveFields({ [key]: parseAddressList(value) });
   };
   const replyTo = useSavedField(addressList(identity.replyTo), listField('replyTo'));
   const bcc = useSavedField(addressList(identity.bcc), listField('bcc'));
@@ -558,6 +558,7 @@ function NewAddressForm({ onDone, onDirtyChange }: {
 }) {
   const t = useTranslations('uxs2_ident.addresses');
   const tForm = useTranslations('identities.form');
+  const tContact = useTranslations('contacts.form');
   const tName = useTranslations('uxs2_ident.your_name');
   const client = useAuthStore((s) => s.client);
   const [email, setEmail] = useState('');
@@ -573,8 +574,7 @@ function NewAddressForm({ onDone, onDirtyChange }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = getEmailValidationError(email.trim());
-    if (problem) { setError(problem); return; }
+    if (!isValidEmail(email.trim())) { setError(tContact('email_invalid')); return; }
     if (!client) return;
     setBusy(true);
     try {

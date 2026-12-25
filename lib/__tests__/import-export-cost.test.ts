@@ -11,7 +11,7 @@ import { stripSubjectPrefixes } from '../filters/quick-rules';
 import { htmlToPlainText } from '../html-to-text';
 import { mboxEntry } from '../mail-export/mbox-writer';
 import { sanitizeDisplayName, splitMailbox } from '../rfc5322-mailbox';
-import { baseSubject as storedSubject } from '../store/mail/records';
+import { baseSubject as storedSubject } from '../subject-prefix';
 import { parseVCard } from '../vcard/parse';
 import { baseSubject as noteSubject } from '@/stores/team-mailbox-store';
 

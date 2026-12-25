@@ -56,4 +56,14 @@ describe('ADMIN_PASSWORD with a read-only config and no admin.json', () => {
     }
     expect(existsSync(path.join(dir, 'config', 'admin.json'))).toBe(false);
   });
+
+  it('refuses a bcrypt hash instead of taking a password nobody can sign in with', async () => {
+    vi.stubEnv('ADMIN_PASSWORD', `$2b$10$${'a'.repeat(53)}`);
+    try {
+      await expect(initAdminPassword()).resolves.toBe(false);
+      expect(isAdminEnabled()).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

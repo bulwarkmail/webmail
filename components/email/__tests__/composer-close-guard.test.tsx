@@ -446,6 +446,26 @@ describe('composer close guard with a follow-up', () => {
     expect(screen.queryByText('close_draft_title')).not.toBeInTheDocument();
   });
 
+  it('closes when the server has the text again after a failed save was undone', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const createDraft = savingClient();
+    const { requestCloseRef, afterClose } = renderWithCloseRef();
+    await advance(2500);
+    createDraft.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Half-written typo' } });
+    await advance(2500);
+    expect(createDraft).toHaveBeenCalledTimes(2);
+    fireEvent.change(screen.getByDisplayValue('Half-written typo'), { target: { value: 'Half-written more' } });
+
+    act(() => requestCloseRef.current!(afterClose));
+
+    await advance(0);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(afterClose).toHaveBeenCalledTimes(1);
+    vi.mocked(console.error).mockRestore();
+  });
+
   it('says the draft was kept, with Open, and a Discard that deletes it through the host', async () => {
     savingClient();
     draftToast.showDraftSavedToast.mockClear();

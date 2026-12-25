@@ -165,7 +165,7 @@ export function renderReaderPhoneMorePanel(p: ReaderPhoneMorePanelProps): ReactN
 
 /** One button of the phone's bottom bar. */
 const PHONE_BAR_BUTTON = "flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0";
-const PHONE_BAR_LABEL = "text-[0.625rem] font-medium leading-tight truncate max-w-full";
+const PHONE_BAR_LABEL = "text-3xs font-medium leading-tight truncate max-w-full";
 
 /** Previous or next on the phone's bottom bar: there, greyed, when there is none. */
 function pagingButton({ icon: Icon, label, title, run }: ReaderBarAction) {

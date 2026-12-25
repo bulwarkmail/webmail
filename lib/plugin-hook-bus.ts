@@ -200,11 +200,13 @@ export class HookBus<T extends (...args: any[]) => any> {
    *   action (onBeforeEmailSend's `{ subject }`): turns an answer other than
    *   false into changes made to the first argument, which the caller and
    *   the handlers after it see; undefined ignores it, a throw fails it.
+   * @param opts.nullPasses For transforms where null means "nothing from me"
+   *   (a sender's picture): it keeps what the handlers before it answered.
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
   ) {}
 
   private setHandlers(next: HookEntry<T>[]): void {
@@ -264,7 +266,9 @@ export class HookBus<T extends (...args: any[]) => any> {
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
-        handler(...args);
+        const result: unknown = handler(...args);
+        // Nobody waits for it, but its failure counts like any other.
+        if (result instanceof Promise) result.catch((err: unknown) => pluginErrorTracker.record(pluginId, err));
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
       }
@@ -471,6 +475,12 @@ export class HookBus<T extends (...args: any[]) => any> {
     }));
   }
 
+  /** What a transform handler's answer makes of `current`. */
+  private transformed<V>(current: V, result: unknown): V {
+    if (result === undefined || result === false || (result === null && this.opts.nullPasses)) return current;
+    return result as V;
+  }
+
   /**
    * The transform chain for something the user waits for (a list's first
    * paint): resolves with the chain's result when it is done within
@@ -486,8 +496,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       for (const { pluginId, handler } of this.handlers) {
         if (pluginErrorTracker.isDisabled(pluginId)) continue;
         try {
-          const result = await withTimeout(pluginId, handler(soFar, ...rest), this.timeoutMs);
-          if (result !== undefined && result !== false) soFar = result as V;
+          soFar = this.transformed(soFar, await withTimeout(pluginId, handler(soFar, ...rest), this.timeoutMs));
         } catch (err) {
           pluginErrorTracker.record(pluginId, err);
         }
@@ -517,10 +526,7 @@ export class HookBus<T extends (...args: any[]) => any> {
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
-        const result = await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs);
-        if (result !== undefined && result !== false) {
-          value = result as V;
-        }
+        value = this.transformed(value, await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs));
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
         if (!failed.includes(pluginId)) failed.push(pluginId);

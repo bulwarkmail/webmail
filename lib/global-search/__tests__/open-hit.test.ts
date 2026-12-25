@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FileHit, MailHit } from '../types';
+import type { ContactHit, FileHit, MailHit } from '../types';
 import type { FileNode } from '@/lib/jmap/types';
-import { appPath } from '@/lib/deep-links';
+import { appPath, buildContactsPath } from '@/lib/deep-links';
 
 // Opening a Files hit: a node of a drive shared with the user has no path
 // under the login's own root, so its link names it by id.
@@ -83,7 +83,9 @@ describe('openHit for Files', () => {
   it('hands the shared link to the Files tab in the Pro shell', async () => {
     await openHit(sharedFile, { proShell: true });
     expect(tabState.openTab).toHaveBeenCalledWith('files');
-    expect(setPendingDeepLink).toHaveBeenCalledWith('files', [], '?shared=owner1%3An5&preview=Q3%20plan.pdf');
+    // With the login it was found in: the tab shows one of several, and the id is
+    // another file in every other one.
+    expect(setPendingDeepLink).toHaveBeenCalledWith('files', [], `?shared=owner1%3An5&preview=Q3%20plan.pdf&login=${encodeURIComponent(sharedFile.localAccountId)}`);
   });
 
   it('hands the link to a Files page that is already open instead of navigating, in the standard layout', async () => {
@@ -119,7 +121,7 @@ describe('openHit for mail in the Pro shell', () => {
     await openHit(mailHit('login-a'), { proShell: true, pane: 'main' });
     expect(tabState.openEmailTab).toHaveBeenCalledWith(
       { accountId: 'c', clientAccountId: 'login-a', emailId: 'eaaaaab', mailboxId: null, title: 'Hello' },
-      { pane: 'main', reuseReader: true },
+      { pane: 'main' },
     );
   });
 });
@@ -150,5 +152,21 @@ describe('openHit for mail in the standard layout', () => {
     const navigate = vi.fn();
     await openHit(mailHit, { proShell: false, navigate });
     expect(navigate).toHaveBeenCalledWith(appPath('/mail/message/eaaaaab?owner=c'));
+  });
+});
+
+describe('openHit for contacts in the standard layout', () => {
+  const contactHit = (storeId: string): ContactHit => ({
+    kind: 'contacts', localAccountId: 'login-a', jmapAccountId: 'owner1', id: 'c8', accountLabel: 'A', title: 'Bob',
+    subtitle: '', date: T, source: 'remote', contact: { id: 'owner1:c8', originalId: 'c8' } as ContactHit['contact'], storeId,
+  });
+
+  it('links a shared contact by the id the contacts page lists it under', async () => {
+    const navigate = vi.fn();
+    await openHit(contactHit('login-a::owner1:c8'), { proShell: false, navigate });
+    await openHit(contactHit('owner1:c8'), { proShell: false, navigate });
+    await openHit(contactHit('login-a::c8'), { proShell: false, navigate });
+    expect(navigate.mock.calls.map(([path]) => path))
+      .toEqual(['owner1:c8', 'owner1:c8', 'c8'].map((contactId) => appPath(buildContactsPath({ contactId }))));
   });
 });

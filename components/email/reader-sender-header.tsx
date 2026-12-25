@@ -8,6 +8,7 @@ import type { ResolvedSender } from "@/lib/plugin-sandbox/sender-resolve";
 import type { EmailBlobContext } from "@/stores/email/types";
 import type { extractListHeaders } from "@/lib/email-headers";
 import { Avatar } from "@/components/ui/avatar";
+import { IconButton } from "@/components/ui/icon-button";
 import { breakableAddress } from "@/components/ui/breakable-address";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { cn } from "@/lib/cn";
@@ -41,6 +42,8 @@ export interface ReaderSenderHeaderProps {
   senderVerification: unknown;
   senderVerificationLabel: string | undefined;
   brandDomain: string | undefined;
+  /** The message's remote content may load, so `brandDomain` itself may be looked up. */
+  brandExact: boolean;
   identities: Identity[];
   timeFormat: '12h' | '24h';
   currentUserEmail?: string;
@@ -76,6 +79,10 @@ export interface ReaderSenderHeaderProps {
   handlePrint: () => void;
   /** Delete in the open message's ⋮ in a conversation: this message alone (#2124). */
   onDelete?: () => void;
+  /** The toolbar's buttons, when they sit at the end of the sender's line: in place of the line's own. */
+  headerActions?: ReactNode;
+  /** The header stands above the subject, with the date on the recipients' line and the star after the buttons. */
+  aboveSubject?: boolean;
 }
 
 /** A round icon button on the sender's line: answering from the top of the message. */
@@ -102,11 +109,11 @@ function senderLineButton({ icon: Icon, label, title, run }: ReaderBarAction) {
  */
 export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode {
   const {
-    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+    t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, brandExact, identities, timeFormat,
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete,
+    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete, headerActions, aboveSubject,
   } = p;
   const [reply, replyAll, forward] = barActions.replies;
   // In a conversation, a click on the sender line folds the open
@@ -129,6 +136,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
         className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
         senderWarning={senderVerification ? senderVerificationLabel : undefined}
         brandDomain={brandDomain}
+        brandExact={brandExact}
       />
     </button>
   );
@@ -164,6 +172,63 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     />
   );
 
+  const recipientsAndDate = (
+    <div className="flex items-baseline gap-2">
+      <div className="min-w-0 flex-1">{recipients()}</div>
+      <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={aboveSubject ? 'list' : 'short'} className="shrink-0" />
+    </div>
+  );
+
+  if (aboveSubject) {
+    return (
+      <div
+        className="hidden desk:block bg-background px-6"
+        style={{ paddingTop: 'var(--density-header-py)' }}
+        {...p.headerDrag}
+        data-reader-header=""
+      >
+        <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
+          {avatar}
+          <div className="@container/reader-toolbar flex min-w-0 flex-1 flex-wrap items-start gap-2">
+            <div className="min-w-0" data-reader-sender="">
+              <div className="flex flex-wrap items-center gap-2">
+                {sender?.email ? (
+                  <RecipientPopover name={sender.name} email={sender.email} onViewContact={viewContact} className="font-semibold text-start" />
+                ) : (
+                  <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
+                )}
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
+                {chips}
+                {unsubscribe()}
+              </div>
+              {sender?.email && sender.name && sender.name !== sender.email && (
+                <div className="text-sm text-muted-foreground break-words" data-sender-address=""><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
+              )}
+            </div>
+            {/* One group, so the star never wraps to a line of its own. */}
+            <div className="ms-auto flex min-w-0 max-w-full items-start gap-2">
+              {headerActions}
+              {!savedFile && (
+                <IconButton
+                  onClick={onToggleStar}
+                  label={isStarred ? t('unstar') : t('star')}
+                  title={isStarred ? t('tooltips.unstar') : t('tooltips.star')}
+                  aria-pressed={!!isStarred}
+                  data-testid="subject-star"
+                  data-reader-star=""
+                  className="shrink-0"
+                >
+                  <Star className={cn("w-4 h-4", isStarred ? flagStarClass(flagColorOf(email.keywords)) : "text-muted-foreground")} />
+                </IconButton>
+              )}
+            </div>
+          </div>
+        </div>
+        {recipientsAndDate}
+      </div>
+    );
+  }
+
   return (
     <>
       {/* === SENDER INFO (Desktop) === */}
@@ -172,6 +237,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
         style={mvViewer ? { paddingBlock: '0.75rem 0.5rem' } : { paddingBlock: 'var(--density-header-py)' }}
         {...p.headerDrag}
         data-mv-open-header={mvOpenIndex >= 0 ? "" : undefined}
+        data-reader-header=""
         data-plugin-list-avoid=""
         onClick={foldOnClick}
       >
@@ -179,14 +245,16 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
             {avatar}
 
             <div className="flex-1 min-w-0 flex gap-4">
-              <div className="flex-1 min-w-0">
+              <div className={cn("flex-1 min-w-0", headerActions && "@container/reader-toolbar")}>
               {/* Row 1: Sender name + badges */}
               <div>
                 <div className="min-w-0">
                   {/* In a conversation one line, as the other messages'
                       headers: the address beside the name, and the date and
                       actions at its end. */}
-                  <div className={cn("flex items-center gap-2", mvViewer || inConversation ? "flex-wrap min-w-0 [&>*:not([data-sender-line])]:shrink-0" : "flex-wrap")}>
+                  <div className={cn("flex items-center gap-2", mvViewer || inConversation
+                    ? headerActions ? "flex-wrap min-w-0" : "flex-wrap min-w-0 [&>*:not([data-sender-line])]:shrink-0"
+                    : "flex-wrap")}>
                     {sender?.email && (mvViewer || inConversation) ? (
                       <SenderNameLine
                         name={sender.name || sender.email}
@@ -202,7 +270,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                         addressNode={inConversation && sender.name
                           ? <AddressText name={sender.name} email={sender.email} onViewContact={viewContact} />
                           : undefined}
-                        badge={<BrandVerifiedBadge domain={brandDomain} />}
+                        badge={<BrandVerifiedBadge domain={brandDomain} exact={brandExact} />}
                       />
                     ) : sender?.email ? (
                       <>
@@ -212,14 +280,14 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                           onViewContact={viewContact}
                           className="font-semibold text-start"
                         />
-                        <BrandVerifiedBadge domain={brandDomain} />
+                        <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                       </>
                     ) : (
                       <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
                     )}
                     {chips}
                     {unsubscribe()}
-                    {(mvViewer || inConversation) && (
+                    {(mvViewer || inConversation) && !headerActions && (
                       <span className="ms-auto ps-2 flex items-center gap-1 -my-2 -me-2" data-mv-sender-actions="">
                         <span className="me-1" data-mv-sender-date="">
                           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={mvViewer ? 'mv' : 'short'} className="" />
@@ -248,16 +316,18 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                         )}
                       </span>
                     )}
+                    {headerActions}
                   </div>
                   {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
                   {!mvViewer && !inConversation && sender?.email && sender?.name && sender.name !== sender.email && (
-                    <div className="text-sm text-muted-foreground mt-0.5 break-words"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
+                    <div className="text-sm text-muted-foreground mt-0.5 break-words" data-sender-address=""><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
                   )}
                 </div>
               </div>
 
               {/* Row 2: Recipients + Show details */}
-              {recipients()}
+              {/* The buttons have the end of the sender's line, so the date goes to the end of this one. */}
+              {headerActions && inConversation ? recipientsAndDate : recipients()}
 
               </div>
             </div>
@@ -291,7 +361,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                 ) : (
                   <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
                 )}
-                <BrandVerifiedBadge domain={brandDomain} />
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                 {chips}
               </div>
               {/* The time today, the weekday this week, the date before:

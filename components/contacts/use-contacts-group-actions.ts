@@ -139,6 +139,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
       await deleteGroup(supportsSync && client ? client : null, selectedGroup.id);
       toast.success(t("toast.deleted"));
       setSelectedGroupId(null);
+      setActiveCategory("all");
       setView("list");
     } catch (error) {
       console.error('Failed to delete group:', error);

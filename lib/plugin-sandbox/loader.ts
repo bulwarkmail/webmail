@@ -15,7 +15,7 @@ import {
 } from '../plugin-hooks';
 import { pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
@@ -341,6 +341,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
   let background: ReturnType<typeof createBackgroundInstance> | null = null;
   let wiring: HookWiring | null = null;
+  let offeredEarly = false;
   try {
     // Decide the execution tier BEFORE creating any iframe. A refused privileged
     // request is a hard error (never silently downgraded to null-origin).
@@ -401,6 +402,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     restoreRememberedActions(plugin.id, displayName(plugin), hash);
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
+      offeredEarly = true;
       registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: wiring.disposables });
     }
 
@@ -459,7 +461,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     // on later) would otherwise not see it until the next one; one whose hook
     // was already wired when it opened has it (queued until the frame ran).
     const openHandler = wiring.openHandler();
-    const openEmail = openHandler ? useEmailStore.getState().selectedEmail : null;
+    const openEmail = openHandler ? frontMailView().getState().selectedEmail : null;
     if (openHandler && openEmail && !wiring.sawOpen(openEmail.id) && !openAnnouncementPending(openEmail.id)) {
       Promise.resolve(openHandler(emailToReadView(openEmail))).catch((err) => pluginErrorTracker.record(plugin.id, err));
     }
@@ -467,8 +469,9 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
   } catch (err) {
     // The hooks wired for this start go with it.
     wiring?.disposeAll();
-    // Turned off while it was starting: unload has set the status.
-    if (background?.closed && getActive(plugin.id)?.background !== background) return;
+    // Turned off while it was starting: unload took it down and has set the
+    // status. A frame closed otherwise navigated away, which is an error.
+    if (offeredEarly && background?.closed && getActive(plugin.id)?.background !== background) return;
     if (startsCancelled.has(plugin.id)) {
       stopCancelledStart(plugin.id, background);
       return;

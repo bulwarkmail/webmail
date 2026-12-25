@@ -1,9 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { iconForName } from '@/components/icons/named';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
@@ -81,7 +82,7 @@ const FEATURE_GATE_TEXT: Partial<Record<keyof FeatureGates, { label: string; des
   structuredMailEnabled: { label: 'feature_structured_mail', description: 'feature_structured_mail_description' },
 };
 
-const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
+const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
 
 /** Mirrors the sanitizer's URL rule so the admin sees the drop before saving. */
@@ -111,7 +112,7 @@ export function PolicyPage() {
     ...Object.fromEntries(Object.entries(FEATURE_GATE_TEXT).map(([key, gate]) => [key, t(gate!.label)])),
     subAddressingEnabled: subAddressing.label,
   };
-  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
+  const { policy, setPolicy, savedPolicy, loadPolicy, loadFailed, savePolicy } = usePolicyDraft();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
@@ -131,16 +132,28 @@ export function PolicyPage() {
     setMessage(null);
   }
 
+  // The default relay whose address was emptied to type another one.
+  const emptiedDefaultRelay = useRef<number | null>(null);
+
   function setPushRelayUrl(value: string) {
+    emptiedDefaultRelay.current = null;
     setPolicy(prev => ({ ...prev, pushRelayUrl: value }));
     setDirty(true);
     setMessage(null);
   }
 
   function updatePushRelay(index: number, patch: Partial<PushRelayOption>) {
+    const defaultUrl = normalizeRelayUrl(policy.pushRelayUrl);
+    const isDefault = defaultUrl
+      ? (policy.pushRelays ?? []).findIndex((relay) => normalizeRelayUrl(relay.url) === defaultUrl) === index
+      : emptiedDefaultRelay.current === index;
+    // The default is stored as an address, so it follows the relay's.
+    const movedDefault = isDefault && patch.url !== undefined ? normalizeRelayUrl(patch.url) : null;
+    if (movedDefault !== null) emptiedDefaultRelay.current = movedDefault ? null : index;
     setPolicy(prev => ({
       ...prev,
       pushRelays: (prev.pushRelays ?? []).map((relay, i) => (i === index ? { ...relay, ...patch } : relay)),
+      ...(movedDefault !== null ? { pushRelayUrl: movedDefault } : {}),
     }));
     setDirty(true);
     setMessage(null);
@@ -153,6 +166,7 @@ export function PolicyPage() {
   }
 
   function removePushRelay(index: number) {
+    emptiedDefaultRelay.current = null;
     setPolicy(prev => {
       const remaining = (prev.pushRelays ?? []).filter((_, i) => i !== index);
       const removedUrl = normalizeRelayUrl((prev.pushRelays ?? [])[index]?.url);
@@ -232,6 +246,7 @@ export function PolicyPage() {
   }
 
   function discard() {
+    emptiedDefaultRelay.current = null;
     setPolicy(savedPolicy);
     setDirty(false);
     setMessage(null);
@@ -265,6 +280,8 @@ export function PolicyPage() {
 
       {loading ? (
         <AdminBodySkeleton status={tOrg('loading')} />
+      ) : loadFailed ? (
+        <PolicyLoadFailed onRetry={() => void loadPolicy()} />
       ) : (
         <div className="space-y-10">
           <SectionNav />
@@ -524,7 +541,7 @@ export function PolicyPage() {
                         className={cn(inputClass, 'w-full', urlInvalid && 'border-destructive')}
                       />
                       {urlInvalid && (
-                        <p className="mt-1 text-[0.6875rem] text-destructive">{tApps('url_invalid')}</p>
+                        <p className="mt-1 text-2xs text-destructive">{tApps('url_invalid')}</p>
                       )}
                     </div>
                     <div className="sm:col-span-3">
@@ -552,7 +569,7 @@ export function PolicyPage() {
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground"
                           title={AppIcon ? app.icon : t('apps_icon_unknown', { icon: 'Globe' })}
                         >
-                          {AppIcon ? <AppIcon className="h-4 w-4" /> : <span className="text-[0.625rem]">?</span>}
+                          {AppIcon ? <AppIcon className="h-4 w-4" /> : <span className="text-3xs">?</span>}
                         </span>
                       </div>
                     </div>

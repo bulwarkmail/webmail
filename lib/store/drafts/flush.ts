@@ -19,10 +19,10 @@
 
 import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
 import { EMAIL_BODY_PROPERTIES, EMAIL_LIST_PROPERTIES, MAIL_USING, type EmailObject } from '../mail/records';
-import { CLOCK_SKEW_MARGIN_MS } from '../outbox/dedupe';
+import { CLOCK_SKEW_MARGIN_MS, readRecent } from '../outbox/dedupe';
 import { isLocalBlobId } from '../outbox/items';
 import type { RecordState } from '../outbox/patches';
-import type { DraftGhost, PendingDraft } from './calls';
+import { replacedKey, type DraftGhost, type PendingDraft } from './calls';
 import { blobPartsOf, heldBlobsOf, withUploadedBlobs, type CreatePart } from './local-email';
 import type { DraftError, DraftVersion } from './pending';
 import { errorMessage } from '@/lib/error-message';
@@ -62,8 +62,6 @@ export interface DraftFlushIo {
   onSent(): void;
 }
 
-const PAGE = 500;
-const MAX_PAGES = 5;
 /** Set errors that mean "not now" rather than "no". */
 const RETRY_LATER = new Set(['serverUnavailable', 'serverFail', 'serverPartialFail', 'rateLimit']);
 /** How far a copy's receivedAt may be from the attempts, in either direction, for clocks that differ. */
@@ -104,24 +102,14 @@ async function copiesInDrafts(io: DraftFlushIo, jmap: string, since: number): Pr
   if (!drafts) return NO_COPIES;
   const byMessageId = new Map<string, CopyFound[]>();
   const filter = { operator: 'AND', conditions: [{ inMailbox: drafts.id }, { after: new Date(since - CLOCK_SKEW_MARGIN_MS).toISOString() }] };
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const response = await io.request([
-      ['Email/query', { accountId: jmap, filter, sort: [{ property: 'receivedAt', isAscending: false }], position: page * PAGE, limit: PAGE }, 'q'],
-      ['Email/get', {
-        accountId: jmap,
-        '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' },
-        properties: ['id', 'messageId', 'mailboxIds', 'keywords', 'receivedAt', 'subject', 'size'],
-      }, 'g'],
-    ], MAIL_USING);
-    const ids = responseFor(response, 'q')[1].ids as string[];
-    for (const email of responseFor(response, 'g')[1].list as CopyFound[]) {
+  await readRecent(io, jmap, filter, ['id', 'messageId', 'mailboxIds', 'keywords', 'receivedAt', 'subject', 'size'], (list) => {
+    for (const email of list as CopyFound[]) {
       for (const messageId of email.messageId ?? []) {
         const key = bare(messageId);
         byMessageId.set(key, [...(byMessageId.get(key) ?? []), email]);
       }
     }
-    if (ids.length < PAGE) break;
-  }
+  });
   return { drafts: drafts.id, byMessageId };
 }
 
@@ -149,7 +137,7 @@ async function readReplaced(io: DraftFlushIo, row: PendingDraft): Promise<Record
   for (const [jmap, ids] of byAccount) {
     const response = await io.request([['Email/get', { accountId: jmap, ids, properties: EMAIL_LIST_PROPERTIES }, 'r']], MAIL_USING);
     const list = responseFor(response, 'r')[1].list as EmailObject[];
-    for (const id of ids) out[id] = list.find((email) => email.id === id) ?? null;
+    for (const id of ids) out[replacedKey(jmap, id)] = list.find((email) => email.id === id) ?? null;
   }
   return out;
 }

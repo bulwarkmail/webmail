@@ -78,6 +78,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a refused save of the account left meanwhile', () => {
+  it.each([403, 404])('%s leaves the sync of the account signed in now on', async (status) => {
+    const store = await openPage();
+    await signIn(store);
+    store.getState().updateSetting('sendDelaySeconds', 30);
+    let answer!: (response: Response) => void;
+    apiFetch.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const saving = store.getState().flushSync();
+    store.getState().enableSync('bob@example.org', SERVER);
+    answer(json({}, status));
+    await saving;
+    store.getState().updateSetting('sendDelaySeconds', 10);
+    await store.getState().flushSync();
+    expect(posts.at(-1)?.settings.sendDelaySeconds).toBe(10);
+  });
+});
+
 describe('a settings change made just before a reload', () => {
   it('survives the reload and reaches the server', async () => {
     const first = await openPage();

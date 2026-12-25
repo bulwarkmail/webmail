@@ -61,4 +61,15 @@ describe('admin data from before 1.10.0', () => {
     await configManager.reload();
     expect(configManager.getPolicy().features.unifiedCrossAccountEnabled).toBe(false);
   });
+
+  it('the old All mail gate turns the current one on until the admin turns that off', async () => {
+    writeFileSync(configFile('policy.json'), JSON.stringify({ features: { allMailViewEnabled: true }, restrictions: {} }));
+    await configManager.reload();
+    const policy = configManager.getPolicy();
+    expect(policy.features.crossAllViewEnabled).toBe(true);
+
+    await configManager.setPolicy({ ...policy, features: { ...policy.features, crossAllViewEnabled: false } });
+    await configManager.reload();
+    expect(configManager.getPolicy().features.crossAllViewEnabled).toBe(false);
+  });
 });

@@ -1,6 +1,6 @@
 /**
- * Whether this window is a pop-out (`/[locale]/popout/...`): a single message
- * or a composer in its own window, without the rail or the sidebar.
+ * Whether this window is a pop-out (`/[locale]/popout/...`): a single message,
+ * a composer or a document in its own window, without the rail or the sidebar.
  *
  * A pop-out is a guest of the main window's session. It never evicts an
  * account, never starts a token timer and doesn't write the account list:
@@ -29,7 +29,7 @@ export function isPopoutPath(pathname: string): boolean {
   if (before.length > 0 && !(locales as readonly string[]).includes(before[before.length - 1])) return false;
   if (before.some((segment) => OTHER_SECTIONS.has(segment))) return false;
   const rest = segments.slice(at + 1);
-  return (rest.length === 1 && (rest[0] === 'compose' || rest[0] === 'spare')) || (rest.length === 2 && rest[0] === 'message');
+  return (rest.length === 1 && (rest[0] === 'compose' || rest[0] === 'document' || rest[0] === 'spare')) || (rest.length === 2 && rest[0] === 'message');
 }
 
 export function isPopoutWindow(): boolean {

@@ -19,6 +19,11 @@ describe('htmlToReadableText', () => {
       .toBe('Write to Ann (ann@ex.com)');
   });
 
+  it('marks every line of a quote, also of one inside another', () => {
+    expect(htmlToReadableText('<p>Yes.</p><blockquote><p>One<br>two</p><p>Three</p><blockquote><p>Older</p></blockquote></blockquote><p>End</p>'))
+      .toBe('Yes.\n\n> One\n> two\n>\n> Three\n>\n> > Older\n\nEnd');
+  });
+
   it('turns layout tables into lines and lists into bullets', () => {
     const html = '<table><tr><td>Name</td><td>Ann</td></tr><tr><td>City</td><td>Berlin</td></tr></table><ul><li>one</li><li>two</li></ul>';
     expect(htmlToReadableText(html)).toBe('Name Ann\nCity Berlin\n\n• one\n• two');

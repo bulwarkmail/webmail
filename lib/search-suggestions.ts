@@ -2,6 +2,8 @@
 // recent searches with contact/sender matches, and splitting a label into
 // highlighted / plain segments for the matched substring.
 
+import { lowerCaseSameLength } from './lower-case-same-length';
+
 export interface ContactSuggestion {
   name: string;
   email: string;
@@ -105,11 +107,11 @@ export interface HighlightSegment {
  * the whole text as a single non-matching segment.
  */
 export function splitHighlight(text: string, query: string): HighlightSegment[] {
-  const needle = query.trim().toLowerCase();
+  const needle = lowerCaseSameLength(query.trim());
   if (!needle || !text) return [{ text, match: false }];
 
   const segments: HighlightSegment[] = [];
-  const haystack = text.toLowerCase();
+  const haystack = lowerCaseSameLength(text);
   let cursor = 0;
   let idx = haystack.indexOf(needle, cursor);
   while (idx !== -1) {

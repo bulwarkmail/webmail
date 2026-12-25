@@ -8,8 +8,12 @@ import { Input } from "@/components/ui/input";
 import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { isAllowedUri } from "@tiptap/extension-link";
 
+/** "example.com:8443/x": a host and its port, where a scheme's name could stand. Not "tel:110". */
+const HOST_WITH_PORT = /^(?!(?:tel|sms|callto|sip|sips|fax):)[a-z0-9.-]+:\d{1,5}(?:[/?#]|$)/i;
+
 /** A typed address without a scheme ("example.com") becomes a web link. */
 export function withLinkScheme(value: string): string {
+  if (HOST_WITH_PORT.test(value)) return `https://${value}`;
   return /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("#") || value.startsWith("/")
     ? value
     : `https://${value}`;
@@ -62,10 +66,7 @@ export function LinkDialog({ isOpen, onClose, onSubmit, defaultText, defaultHref
     if (!isOpen) return;
     setText(defaultText);
     setHref(defaultHref);
-    if (anchorRect && !isMobile) {
-      requestAnimationFrame(() => firstField.current?.focus({ preventScroll: true }));
-    }
-  }, [isOpen, defaultText, defaultHref, anchorRect, isMobile, firstField]);
+  }, [isOpen, defaultText, defaultHref]);
 
   // Addresses copied from file shares often keep their spaces: send them as
   // %20, as a browser does. Tabs and line breaks still can't be in a link.
@@ -94,13 +95,14 @@ export function LinkDialog({ isOpen, onClose, onSubmit, defaultText, defaultHref
         anchorRect={anchorRect}
         anchorRef={anchorRef}
         onClose={onClose}
+        initialFocus={firstField}
         label={title}
         testId="link-popover"
         width={316}
         align="center"
       >
         <form onSubmit={submit} className="p-3 space-y-2.5">
-          <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             {title}
           </div>
           <div className="space-y-1">

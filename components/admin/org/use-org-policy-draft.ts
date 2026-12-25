@@ -194,7 +194,7 @@ export function useOrgPolicyDraft(dirtyId: string) {
   }
 
   async function save() {
-    if (!policy) return;
+    if (!policy || !saved) return;
     // The draft still has the last date that could be read, not what the field shows.
     const unreadDate = invalidDateField(document);
     if (unreadDate) {
@@ -236,6 +236,8 @@ export function useOrgPolicyDraft(dirtyId: string) {
   return {
     policy,
     loading: policy === null,
+    /** Nothing was loaded yet: `policy` is only the defaults, which are never saved. */
+    loadFailed: policy !== null && saved === null,
     scopes,
     scope,
     scopeId: scope ? scope.id : EVERYONE,

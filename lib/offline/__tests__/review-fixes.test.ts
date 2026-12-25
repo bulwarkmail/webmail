@@ -17,6 +17,7 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import {
   confirmLoss,
+  disableOffline,
   enforcePolicy,
   offlineSessionFor,
   pluginsNotRunning,
@@ -25,6 +26,7 @@ import {
   startOfflineMode,
   stricterNow,
   unsentCount,
+  wipeAccount,
   wipeEverything,
 } from '../offline-mode';
 import { offlineSupported } from '../availability';
@@ -157,6 +159,17 @@ describe('3: every sign-out the user didn’t agree to names the lost messages',
     expect(consumeLost()).toEqual([]);
   });
 
+  it('switching offline mode off with nothing waiting agrees to no later loss', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
+    writeEnabled(['acc', 'other']);
+    stop = startOfflineMode();
+    await disableOffline('acc');
+    writeEnabled(['other', 'acc']);
+    await queueSend('acc', { subject: 'Not agreed', to: [] }, { kind: 'email', args: [] });
+    await wipeAccount('acc');
+    expect(consumeLost()).toEqual(['Not agreed']);
+  });
+
   it('an account removed while another stays signed in: a notice now', async () => {
     useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
     writeEnabled(['acc', 'other']);
@@ -168,6 +181,29 @@ describe('3: every sign-out the user didn’t agree to names the lost messages',
     useAccountStore.getState().removeAccount('acc');
     await vi.waitFor(() => expect(notices).toContainEqual({ kind: 'lost', subjects: ['Lost one'] }));
     setOfflineNotifier(() => {});
+  });
+});
+
+describe('the outbox line of a raw (signed) message', () => {
+  it('reads names, quoted commas and split subjects', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    const raw = new Blob([[
+      'From: alice@example.org',
+      'To: =?UTF-8?Q?J=C3=B6rg_M=C3=BCller?= <joerg@example.org>, "Doe, Jane"',
+      ' <jane@example.org>',
+      'Cc: bob@example.org',
+      'Subject: =?UTF-8?B?UsO8Y2tmcmFnZSB6dW0gQW5n?=',
+      ' =?UTF-8?B?ZWJvdCBmw7xyIE3DvG5jaGVu?=',
+      'Message-ID: <m1@example.org>',
+      '',
+      'body',
+    ].join('\r\n')]);
+    await getOutboxHooks()!.queueRaw(fakeClient() as never, raw, {} as never);
+    expect((await readQueue('acc')).outbox[0].summary).toEqual({
+      subject: 'Rückfrage zum Angebot für München',
+      to: ['Jörg Müller <joerg@example.org>', 'Doe, Jane <jane@example.org>', 'bob@example.org'],
+    });
   });
 });
 
@@ -428,6 +464,7 @@ describe('a send the server couldn\'t take right now', () => {
     ['a rate limit', Object.assign(new Error('Rate limited by server'), { name: 'RateLimitError' })],
     ['a login that needs renewing', new Error('Request failed: 401 - ')],
     ['a store that went away', Object.assign(new Error('gone'), { name: 'StoreOwnerGoneError' })],
+    ['a connection lost before the send started', Object.assign(new Error('upload failed'), { name: 'SendNotStartedError' })],
     ['a full disk', Object.assign(new Error('full'), { name: 'QuotaExceededError' })],
   ])('goes back to waiting, on a timer, after %s', async (_name, error) => {
     const { row, notify, retryLater } = await statusAfter(error);

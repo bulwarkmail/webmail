@@ -272,6 +272,19 @@ describe('a check session', () => {
       expect(s.sent).toHaveLength(1);
     });
 
+    it('tells the composer when the text is back to what was checked, so its underlines return', async () => {
+      const r = rig([seg('a', 'Eins')]);
+      r.session.schedule('now');
+      await flush();
+      r.resolve([]);
+      await flush();
+      const before = r.changes;
+      r.session.schedule('typing');
+      await vi.advanceTimersByTimeAsync(800);
+      expect(r.sent).toHaveLength(1);
+      expect(r.changes).toBe(before + 1);
+    });
+
     it('sends everything first, then only paragraphs that changed', async () => {
       const r = rig([seg('a', 'Eins'), seg('b', 'Zwei')]);
       r.session.schedule('now');
@@ -395,6 +408,26 @@ describe('a check session', () => {
       r.resolve([{ segmentId: 'a', offset: 0, length: 3, kind: 'spelling', message: 'Typo' }]);
       await flush();
       expect(r.session.annotations.size).toBe(0);
+    });
+
+    it('checks everything again after it was switched off and on', async () => {
+      const r = rig([seg('a', 'teh')]);
+      const off = async () => { r.allowed = false; r.session.clear(); await flush(); };
+      const on = async () => { r.allowed = true; r.session.schedule('now'); await flush(); };
+      const typo = [{ segmentId: 'a', offset: 0, length: 3, kind: 'spelling', message: 'Typo' }];
+      await on();
+      // The answer comes while it is off: not used, so not checked either.
+      await off();
+      r.resolve(typo);
+      await flush();
+      await on();
+      expect(r.sent).toHaveLength(2);
+      r.resolve(typo);
+      await flush();
+      expect(r.session.annotations.get('a')).toHaveLength(1);
+      await off();
+      await on();
+      expect(r.sent).toHaveLength(3);
     });
 
     it('sends everything again after a recheck', async () => {

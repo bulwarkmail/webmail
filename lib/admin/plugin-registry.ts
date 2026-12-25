@@ -7,6 +7,7 @@ import { announceChange } from '@/lib/shared-store/changes';
 import { assertWritable, isConfigReadOnly } from './paths';
 import { isStoreUnavailable } from './admin-store';
 import { cacheBundle, getCachedBundle } from './bundle-cache';
+import type { ThemeLayout } from '@/lib/theme-layout';
 import { deleteDocIfThere, pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
@@ -125,6 +126,8 @@ export interface ServerTheme {
   changelog?: string;
   /** True when a Theme API v2 skin.css is stored next to the CSS. */
   hasSkin?: boolean;
+  /** What the theme sets of the layout, as its manifest was checked (lib/theme-layout.ts). */
+  layout?: ThemeLayout;
   /**
    * SHA-256 of the CSS and skin. Clients use it to notice a re-upload of
    * the same version and as a cache key on the CSS and skin URLs.
@@ -222,16 +225,31 @@ function serialize(registry: unknown): string {
   return JSON.stringify(registry, null, 2);
 }
 
-/** A registry document, or `fallback` when it is missing or doesn't parse (as a broken file always did). */
+/** The stored registry can't be read as one, so a change would drop every entry in it. */
+class RegistryDamagedError extends Error {
+  constructor(kind: RegistryKind) {
+    super(`The list of installed ${kind} (${kind}/registry.json) is damaged, so nothing was changed. Repair the file or restore it from a backup, then try again.`);
+    this.name = 'RegistryDamagedError';
+  }
+}
+
+/** A stored registry about to be changed, or `fallback` when there is none. Throws RegistryDamagedError. */
 function parseRegistry<T>(kind: RegistryKind, data: Buffer | null, fallback: () => T): T {
   if (!data) return fallback();
+  let registry: T;
   try {
     registryParseCount[kind]++;
-    return JSON.parse(data.toString('utf-8')) as T;
-  } catch (error) {
-    logger.warn(`Failed to read the ${kind} registry`, { error: error instanceof Error ? error.message : 'Unknown error' });
-    return fallback();
+    registry = JSON.parse(data.toString('utf-8')) as T;
+  } catch {
+    throw new RegistryDamagedError(kind);
   }
+  if (!Array.isArray((registry as Record<string, unknown> | null)?.[kind])) throw new RegistryDamagedError(kind);
+  return registry;
+}
+
+/** Refuses an install before its files are written when the registry couldn't take the entry. */
+async function assertRegistryIntact(kind: RegistryKind): Promise<void> {
+  parseRegistry(kind, (await docsFor(kind).get(REGISTRY_ID))?.data ?? null, () => null);
 }
 
 /**
@@ -502,6 +520,7 @@ async function savePluginNow(
   if (!EXTENSION_ID_RE.test(plugin.id)) {
     throw new Error('Invalid plugin id');
   }
+  await assertRegistryIntact('plugins');
 
   const bundleHash = sha256Hex(code);
   const current = (await getPluginRegistry()).plugins.find(p => p.id === plugin.id);
@@ -662,6 +681,7 @@ async function saveThemeNow(
   if (!EXTENSION_ID_RE.test(theme.id)) {
     throw new Error('Invalid theme id');
   }
+  await assertRegistryIntact('themes');
 
   const contentHash = createHash('sha256').update(css).update('\0').update(skin ?? '').digest('hex');
   const current = (await getThemeRegistry()).themes.find(t => t.id === theme.id);

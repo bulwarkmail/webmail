@@ -90,4 +90,19 @@ describe('Proofreading notice editor', () => {
     expect(saved.scopes[0].policy.organisation).toEqual({ proofreading: { notice: { en: 'Checked on our own server.' } } });
     expect(saved.organisation?.proofreading?.notice ?? {}).toEqual({});
   });
+
+  it('keeps "Users choose" as the writing language of a scope, with a way back to Everyone\'s', async () => {
+    stored = { ...POLICY, defaults: { writingLanguage: 'de-DE' }, restrictions: { writingLanguage: { locked: true, value: 'de-DE' } } };
+    await renderSection();
+    act(() => latest!.setScopeId('family'));
+    const language = () => screen.getByRole('combobox', { name: 'Writing language' }) as HTMLSelectElement;
+    expect(language().value).toBe('de-DE');
+    fireEvent.change(language(), { target: { value: '' } });
+    expect(language().value).toBe('');
+    expect(latest!.scope!.policy.restrictions!.writingLanguage).toEqual({});
+    expect(latest!.scope!.policy.defaults).toEqual({ writingLanguage: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Use Everyone’s value' }));
+    expect(language().value).toBe('de-DE');
+    expect(latest!.scope!.policy.defaults).toBeUndefined();
+  });
 });

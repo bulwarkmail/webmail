@@ -54,6 +54,7 @@ vi.mock('@/lib/popout/window-role', async (importOriginal) => ({
 function selectorStore<T extends object>(state: T) {
   const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
+  hook.subscribe = () => () => {};
   return hook;
 }
 
@@ -100,7 +101,7 @@ vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ id
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 async function open() {
   const client = { getEmail: vi.fn().mockResolvedValue(MESSAGE), getUsername: () => 'me@example.org', getAccountId: () => 'a' };

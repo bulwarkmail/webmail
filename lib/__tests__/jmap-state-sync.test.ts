@@ -87,6 +87,35 @@ describe('the state poll', () => {
     });
   });
 
+  it('does not take the state of a shared calendar for the own account\'s', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (String(url).endsWith('/.well-known/jmap')) return new Response(JSON.stringify(session(2)), { status: 200 });
+      const body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({
+        methodResponses: body.methodCalls.map(([name, args, id]: [string, { accountId: string }, string]) => [name, { accountId: args.accountId, state: `${args.accountId}-1`, list: [] }, id]),
+      }), { status: 200 });
+    }));
+
+    const client = new JMAPClient(SERVER, 'alice@example.test', 'pw');
+    await client.connect();
+    const internals = client as unknown as {
+      pingInterval?: ReturnType<typeof setInterval>;
+      fetchCurrentStates(): Promise<void>;
+      checkForStateChanges(): Promise<void>;
+      recordStatesFromResponses(responses: unknown[]): void;
+    };
+    clearInterval(internals.pingInterval);
+    const changes: unknown[] = [];
+    client.onStateChange((change) => changes.push(change));
+
+    await internals.fetchCurrentStates();
+    internals.recordStatesFromResponses(['Calendar/get', 'CalendarEvent/get', 'SieveScript/get'].map((method) => [method, { accountId: 'A1', state: 'A1-1', list: [] }, '0']));
+    await internals.checkForStateChanges();
+
+    expect(changes).toEqual([]);
+    client.disconnect();
+  });
+
   it('reports an event change in a calendar shared from another account (#2209)', async () => {
     let sharedEventState = 'e1';
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {

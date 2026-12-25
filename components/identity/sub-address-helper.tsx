@@ -40,6 +40,7 @@ export function SubAddressHelper({
   hideTrigger = false,
 }: SubAddressHelperProps) {
   const t = useTranslations('identities.sub_address');
+  const tCommon = useTranslations('common');
   const [ownOpen, setOwnOpen] = useState(false);
   const isOpen = open ?? ownOpen;
   const setIsOpen = (next: boolean) => {
@@ -171,6 +172,8 @@ export function SubAddressHelper({
               {t('popover_title')}
             </h3>
             <button
+              type="button"
+              aria-label={tCommon('close')}
               onClick={() => setIsOpen(false)}
               className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             >

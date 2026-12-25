@@ -40,23 +40,28 @@ export default function ChangePasswordPage() {
     }
 
     setLoading(true);
-    const res = await apiFetch('/api/admin/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
+    try {
+      const res = await apiFetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
 
-    if (res.ok) {
-      setMessage({ type: 'success', text: t('changed') });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      later(() => router.push('/admin'), 2000);
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || t('failed') });
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('changed') });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        later(() => router.push('/admin'), 2000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('failed') });
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   const fields = [

@@ -493,6 +493,15 @@ describe('demo fixtures: audience screenshots', () => {
     expect(new DemoJMAPClient('personal').advertisesArchivedItems!()).toBe(false);
   });
 
+  it('setting a message\'s keywords replaces the ones it had', async () => {
+    const client = new DemoJMAPClient('work');
+    const { emails } = await client.getEmails(MB.inbox);
+    const { id } = emails[0];
+    await client.updateEmailKeywords(id, { $seen: true, '$label:a': true });
+    await client.updateEmailKeywords(id, { $seen: true, $flagged: false });
+    expect((await client.getEmails(MB.inbox)).emails.find((e) => e.id === id)!.keywords).toEqual({ $seen: true });
+  });
+
   it('the Support mailbox shows the team\'s shared tags, and a member\'s change is kept', async () => {
     const client = new DemoJMAPClient('work');
     const key = sharedTagsKey('fixture-test', SUPPORT_ACCOUNT_ID);

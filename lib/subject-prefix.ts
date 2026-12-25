@@ -23,6 +23,9 @@ const REPLY_TOKENS = [
   "Ответ",   // Russian
   "Resp",    // Spanish/Portuguese variant
   "Vá",      // Hungarian
+  "Válasz",  // Hungarian verbose
+  "رد",      // Arabic
+  "Дахин",   // Mongolian
   "回复",    // Chinese
   "回覆",    // Chinese traditional
   "답장",    // Korean
@@ -36,7 +39,6 @@ const FORWARD_TOKENS = [
   "Fw",      // English short / Polish / German short
   "WG",      // German (Weitergeleitet)
   "Tr",      // French (Transfert)
-  "Vs",      // Danish (Videresend)
   "Enc",     // Portuguese (Encaminhar)
   "ENC",     // Portuguese caps
   "Rv",      // Spanish (Reenviar)
@@ -45,7 +47,11 @@ const FORWARD_TOKENS = [
   "Inol",    // Italian (Inoltro)
   // NB: deliberately no bare "I" token — see the REPLY_TOKENS note above.
   "PD",      // Polish (Przekazane Dalej)
-  "PR",      // Czech (Preposlat)
+  "Reenv.",  // Catalan (Reenviar)
+  "Redirecționare", // Romanian
+  "Továbbítás", // Hungarian
+  "إعادة توجيه", // Arabic
+  "Дамжуулсан", // Mongolian
   "İlt",     // Turkish (Ilet)
   "Ilt",     // Turkish ASCII
   "Пересл",  // Russian (Peresylka)
@@ -55,11 +61,15 @@ const FORWARD_TOKENS = [
   "전달",    // Korean
 ];
 
+// A forward in Danish and Norwegian (Videresend), a reply in Estonian and
+// Finnish (Vastus, Vastaus): stripped, but no proof of either.
+const AMBIGUOUS_TOKENS = ["Vs"];
+
 // Match a single prefix token + optional [N] counter (Outlook) or *N (Eudora)
 // + colon + whitespace. Case-insensitive. The non-capturing groups keep the
 // regex composable for stripping multiple prefixes in a row.
 function buildPrefixRegex(tokens: string[]): RegExp {
-  // Escape regex specials in tokens (none currently, but be defensive)
+  // Escape regex specials in tokens (the dot of "Reenv.")
   const escaped = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   // Sort by length DESC so longer tokens (e.g. "Пересл") win over their
   // shorter prefixes (e.g. "Пер") during alternation matching.
@@ -90,7 +100,14 @@ export function subjectPrefixStripper(words: string): (subject: string) => strin
   };
 }
 
-const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS]);
+const withoutSortPrefixes = subjectPrefixStripper('re|fwd?|aw|wg|sv|vs|tr');
+
+/** RFC 5256 §2.1 base subject, approximated: what lists sort by, online and in the offline store. */
+export function baseSubject(subject: string | undefined): string {
+  return withoutSortPrefixes(subject ?? '').trim().toLowerCase();
+}
+
+const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS, ...AMBIGUOUS_TOKENS]);
 
 /**
  * Strip any leading sequence of reply/forward prefixes (across languages) from
@@ -104,7 +121,7 @@ const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS]);
  *   stripSubjectPrefixes("")                       === ""
  */
 const FORWARD_RE = buildPrefixRegex(FORWARD_TOKENS);
-const REPLY_RE = buildPrefixRegex(REPLY_TOKENS);
+const NOT_FORWARD_RE = buildPrefixRegex([...REPLY_TOKENS, ...AMBIGUOUS_TOKENS]);
 
 /**
  * Whether the subject's leading prefix chain marks a forward anywhere in it
@@ -117,7 +134,7 @@ export function hasForwardPrefix(subject: string | undefined | null): boolean {
   for (let i = 0; i < 20; i++) {
     const forward = FORWARD_RE.exec(rest);
     if (forward && forward[0].length > 0) return true;
-    const reply = REPLY_RE.exec(rest);
+    const reply = NOT_FORWARD_RE.exec(rest);
     if (!reply || reply[0].length === 0) return false;
     rest = rest.slice(reply[0].length).trimStart();
   }

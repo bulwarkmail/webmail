@@ -118,8 +118,8 @@ export function useReplySettlement() {
     try {
       const plan = typeof archive === 'function' ? await archive() : archive;
       if (!plan) return;
-      const restore = await runArchiveAfterReply(plan, useAuthStore.getState().client);
-      if (restore) toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(plan.client, restore, undo));
+      const restore = await runArchiveAfterReply(useEmailStore.getState, plan, useAuthStore.getState().client);
+      if (restore) toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(useEmailStore.getState, plan.client, restore, undo));
     } catch (error) {
       debug.error('Archive after replying failed:', error);
       toast.error(t('notifications.error_archiving'), error instanceof Error ? error.message : undefined);

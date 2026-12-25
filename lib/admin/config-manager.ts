@@ -343,36 +343,36 @@ class ConfigManager {
     return ConfigManager.resolve(this.adminConfig, key, defaultValue);
   }
 
+  /** The value `key` has once its admin override is removed: env var > default. */
+  getWithoutOverride<T>(key: string): T {
+    const { [key]: _override, ...rest } = this.adminConfig;
+    void _override;
+    return ConfigManager.resolve(rest, key);
+  }
+
   /** A value as get() reads it, from the admin overrides in `adminConfig`. */
   private static resolve<T>(adminConfig: Record<string, unknown>, key: string, defaultValue?: T): T {
-    // Admin override (highest priority)
+    const { value, source } = ConfigManager.resolveWithSource(adminConfig, key);
+    return (source === 'default' && defaultValue !== undefined ? defaultValue : value) as T;
+  }
+
+  /** The value of `key` and the layer it comes from: admin override > env var > default. */
+  private static resolveWithSource(adminConfig: Record<string, unknown>, key: string): { value: unknown; source: 'admin' | 'env' | 'default' } {
+    if (key in adminConfig) return { value: adminConfig[key], source: 'admin' };
     const mapping = CONFIG_ENV_MAP[key];
-    if (key in adminConfig) {
-      return adminConfig[key] as T;
-    } else if (mapping && mapping.fileKey && mapping.fileKey in adminConfig) {
+    if (!mapping) return { value: undefined, source: 'default' };
+    // A secret file that can't be read counts as not set.
+    if (mapping.fileKey && mapping.fileKey in adminConfig) {
       const fileVal = readFileEnv(<string | undefined>adminConfig[mapping.fileKey]);
-      if (fileVal !== null) {
-        return parseEnvValue(fileVal, mapping.type) as T;
-      }
+      if (fileVal !== null) return { value: parseEnvValue(fileVal, mapping.type), source: 'admin' };
     }
-
-    // Environment variable
-    if (mapping) {
-      const envVal = mapping.envVar ? process.env[mapping.envVar] : undefined;
-      if (envVal !== undefined) {
-        return parseEnvValue(envVal, mapping.type) as T;
-      }
-      if (mapping.fileEnvVar) {
-        const fileVal = readFileEnv(process.env[mapping.fileEnvVar]);
-        if (fileVal !== null) {
-          return parseEnvValue(fileVal, mapping.type) as T;
-        }
-      }
-      if (defaultValue !== undefined) return defaultValue;
-      return mapping.defaultValue as T;
+    const envVal = mapping.envVar ? process.env[mapping.envVar] : undefined;
+    if (envVal !== undefined) return { value: parseEnvValue(envVal, mapping.type), source: 'env' };
+    if (mapping.fileEnvVar) {
+      const fileVal = readFileEnv(process.env[mapping.fileEnvVar]);
+      if (fileVal !== null) return { value: parseEnvValue(fileVal, mapping.type), source: 'env' };
     }
-
-    return defaultValue as T;
+    return { value: mapping.defaultValue, source: 'default' };
   }
 
   /**
@@ -392,32 +392,8 @@ class ConfigManager {
   getAllWithSources(): Record<string, { value: unknown; source: 'admin' | 'env' | 'default' }> {
     void this.checkForChanges();
     const result: Record<string, { value: unknown; source: 'admin' | 'env' | 'default' }> = {};
-    for (const [key, mapping] of Object.entries(CONFIG_ENV_MAP)) {
-      if (key in this.adminConfig) {
-        result[key] = { value: this.adminConfig[key], source: 'admin' };
-      } else if (mapping.fileKey && mapping.fileKey in this.adminConfig) {
-        const fileVal = readFileEnv(<string | undefined>this.adminConfig[mapping.fileKey]);
-        if (fileVal !== null) {
-          result[key] = { value: parseEnvValue(fileVal, mapping.type), source: 'admin' };
-          continue;
-        }
-
-        result[key] = { value: mapping.defaultValue, source: 'default' };
-      } else {
-        const envVal = mapping.envVar ? process.env[mapping.envVar] : undefined;
-        if (envVal !== undefined) {
-          result[key] = { value: parseEnvValue(envVal, mapping.type), source: 'env' };
-          continue;
-        }
-        if (mapping.fileEnvVar) {
-          const fileVal = readFileEnv(process.env[mapping.fileEnvVar]);
-          if (fileVal !== null) {
-            result[key] = { value: parseEnvValue(fileVal, mapping.type), source: 'env' };
-            continue;
-          }
-        }
-        result[key] = { value: mapping.defaultValue, source: 'default' };
-      }
+    for (const key of Object.keys(CONFIG_ENV_MAP)) {
+      result[key] = ConfigManager.resolveWithSource(this.adminConfig, key);
     }
     return result;
   }
@@ -648,11 +624,13 @@ class ConfigManager {
    * Migrates deprecated feature gates forward. The standalone "All Mail" view
    * (`allMailViewEnabled`) was folded into the unified "All mail" entry, so an
    * admin who enabled it keeps that entry available via `crossAllViewEnabled`.
-   * Idempotent - safe to run on every load.
+   * The old gate is cleared with it: the policy page saves the policy this
+   * returns, and turning "All mail" off there must stay.
    */
   private static normalizePolicy(policy: SettingsPolicy): SettingsPolicy {
     if (policy.features.allMailViewEnabled) {
       policy.features.crossAllViewEnabled = true;
+      policy.features.allMailViewEnabled = false;
     }
     // Users pick a relay from this list, so half-filled or malformed entries
     // must never reach them as a selectable option.

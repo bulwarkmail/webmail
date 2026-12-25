@@ -259,4 +259,10 @@ describe('admin auth route - listed admin accounts', () => {
     expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/.well-known/jmap'))).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('asks the mail server again after a request it did not answer', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+    expect((await callGet()).body).toMatchObject({ stalwartAdmin: false });
+    expect((await callGet()).body).toMatchObject({ stalwartAdmin: true });
+  });
 });

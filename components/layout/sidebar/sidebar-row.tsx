@@ -133,7 +133,7 @@ function SidebarRowCounts({
   const unreadClass = totalCount > 0
     ? "text-xs font-semibold tabular-nums text-foreground"
     : cn(
-        "rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums leading-none",
+        "rounded-full px-1.5 py-0.5 text-2xs font-semibold tabular-nums leading-none",
         isSelected
           // Foreground, not primary: primary text on the selected row's
           // primary tint falls under WCAG AA's 4.5:1 at this size.
@@ -147,12 +147,13 @@ function SidebarRowCounts({
   // scope that stayed and broke later searches (usability test 2026-11-04).
   const unreadNode = unreadCount > 0 ? (
     // Said with the folder's name already.
-    <span className={unreadCountStyle === 'dot' ? undefined : unreadClass} aria-hidden="true">{unreadCountStyle === 'dot' ? unreadDot : unreadCount}</span>
+    <span data-folder-unread="" className={unreadCountStyle === 'dot' ? undefined : unreadClass} aria-hidden="true">{unreadCountStyle === 'dot' ? unreadDot : unreadCount}</span>
   ) : null;
 
   return (
     <span
       className="ms-2 flex-shrink-0 flex items-baseline gap-1"
+      data-folder-counts=""
       title={totalCount > 0 ? tShell("folder_counts", { unread: unreadCount, total: totalCount }) : tShell("folder_unread", { count: unreadCount })}
       data-testid="folder-counts"
       data-unread={unreadCount}
@@ -336,6 +337,8 @@ export function SidebarRow({
       data-testid={rowTestId}
       title={rowTitle}
       data-mv-nav-row=""
+      data-folder-row=""
+      data-folder-account={rowTestId === "account-row" ? "" : undefined}
       // How deep the row sits in its tree (0 at the top), for themes: the indent
       // itself is an inline padding, which a stylesheet cannot read.
       data-depth={depth}
@@ -372,7 +375,7 @@ export function SidebarRow({
       )}
     >
       {railItem && isSelected && (
-        <span aria-hidden="true" data-testid="folded-selected" className="absolute z-10 start-0 top-1/2 -translate-y-1/2 h-5 w-[0.1875rem] rounded-e-full bg-primary" />
+        <span aria-hidden="true" data-testid="folded-selected" data-folder-mark="" className="absolute z-10 start-0 top-1/2 -translate-y-1/2 h-5 w-[0.1875rem] rounded-e-full bg-primary" />
       )}
       {!isCollapsed && (
         <div
@@ -464,6 +467,7 @@ export function SidebarRow({
             <span
               aria-hidden="true"
               data-testid="folded-unread"
+              data-folder-unread=""
               className="absolute top-0 end-0 min-w-3 h-3 px-[0.1875rem] rounded-full bg-primary text-primary-foreground text-[0.5625rem] leading-3 font-semibold tabular-nums text-center"
             >
               {foldedUnread > 99 ? '99+' : foldedUnread}

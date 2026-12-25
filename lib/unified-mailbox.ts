@@ -44,13 +44,16 @@ export interface UnifiedAccountClient {
   crossIncludedMailboxIds?: string[];
   customFolders?: CustomFolder[];
   automaticFolders?: CustomFolder[];
+  // Set when the login's folder list could not be read: `mailboxes` is empty
+  // then, and a fan-out reports the account in its `errors`.
+  loadError?: string;
 }
 
 export interface UnifiedFetchResult {
   emails: Email[];
   total: number;
   hasMore: boolean;
-  errors: Map<string, string>; // accountId -> error message
+  errors: Map<string, string>; // accountKey -> error message
   /** Deferred search snippets per account (see SearchRequestOptions.deferSnippets). */
   snippets?: Promise<DeferredSnippetBatch[]>;
 }
@@ -200,19 +203,27 @@ export function trashAndJunkIds(account: UnifiedAccountClient): string[] {
  * accounts, so its length is no single account's position: passing it made
  * every account skip the rows between its own count and the merged length.
  * A map gives each account the number of its rows already shown (see
- * positionsByAccount); a plain number still means the same for all.
+ * positionsByAccount), by accountKey; a plain number still means the same
+ * for all.
  */
 export type FanOutPosition = number | Readonly<Record<string, number>>;
 
+/** One key per entry: two servers can share a group mailbox under the same account id, so that id goes with the login. */
+function accountKey(login: string | undefined, accountId: string): string {
+  return login && login !== accountId ? `${login}/${accountId}` : accountId;
+}
+
 function positionFor(position: FanOutPosition, account: UnifiedAccountClient): number {
-  return typeof position === 'number' ? position : (position[account.accountId] ?? 0);
+  return typeof position === 'number' ? position : (position[accountKey(account.clientAccountId, account.accountId)] ?? 0);
 }
 
 /** Per-account positions for the next page of a merged list. */
 export function positionsByAccount(emails: readonly Email[]): Record<string, number> {
   const positions: Record<string, number> = {};
   for (const email of emails) {
-    if (email.accountId) positions[email.accountId] = (positions[email.accountId] ?? 0) + 1;
+    if (!email.accountId) continue;
+    const key = accountKey(email.sourceClientAccountId, email.accountId);
+    positions[key] = (positions[key] ?? 0) + 1;
   }
   return positions;
 }
@@ -234,11 +245,15 @@ async function fanOutPages(
   const errors = new Map<string, string>();
 
   const promises = accounts.map(async (account) => {
+    if (account.loadError !== undefined) {
+      errors.set(account.accountId, account.loadError);
+      return null;
+    }
     try {
       const result = await run(account);
       return result ? { account, result } : null;
     } catch (err) {
-      errors.set(account.accountId, errorMessage(err));
+      errors.set(accountKey(account.clientAccountId, account.accountId), errorMessage(err));
       return null;
     }
   });
@@ -254,7 +269,7 @@ async function fanOutPages(
     if (outcome.status !== 'fulfilled' || outcome.value === null) continue;
     const { account, result } = outcome.value;
     if (result.snippets) {
-      snippetBatches.push(result.snippets.then((list) => (list ? { accountId: account.accountId, list } : null)));
+      snippetBatches.push(result.snippets.then((list) => (list ? { accountId: account.accountId, clientAccountId: account.clientAccountId, list } : null)));
     }
     // Decorate shallow copies, not the shared client-returned objects. The
     // source stamps are what routes every later action (read, move, delete,

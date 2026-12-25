@@ -3,16 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, type DragEvent } from "react";
 import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import type { EmailBlobContext } from "@/stores/email/types";
+import type { EmailBlobContext, StoreGet } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { canDragNativeFiles, forgetDragBlob, keepDragBlob, keptDragBlob, startNativeFileDrag } from "@/lib/desktop/file-drag";
-import { canExport } from "@/lib/device-policy";
+import { canExport, deviceSubjectOf } from "@/lib/device-policy";
 import { DEFAULT_EMAIL_TEMPLATE, emailExportFilename, type EmailFilenameOptions } from "@/lib/download-filename";
 import { useUIStore } from "@/stores/ui-store";
 import { HOVER_PREFETCH_MAX_BYTES, isDragOutSupported } from "./use-attachment-drag";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 export type FileEntry = {
   key: string;
@@ -25,8 +26,8 @@ export type FileEntry = {
 const clientKeys = new WeakMap<IJMAPClient, number>();
 let nextClientKey = 0;
 
-export function routeEmail(email: Email, options: EmailFilenameOptions, source?: EmailBlobContext) {
-  const { client, accountId: owner, clientAccountId } = source ?? resolveEmailBlobContext(email, useAuthStore.getState().client);
+export function routeEmail(get: StoreGet, email: Email, options: EmailFilenameOptions, source?: EmailBlobContext) {
+  const { client, accountId: owner, clientAccountId } = source ?? resolveEmailBlobContext(get, email, useAuthStore.getState().client);
   const accountId = owner ?? client?.getAccountId();
   if (client && !clientKeys.has(client)) clientKeys.set(client, ++nextClientKey);
   const name = emailExportFilename(email, options);
@@ -64,6 +65,7 @@ export function useSingleEmailFile(
   email: Email | null, client: IJMAPClient | null, filenameOptions: EmailFilenameOptions,
   dragOutEnabled: boolean, source?: EmailBlobContext,
 ) {
+  const emailStore = useEmailStoreApi();
   const singleRef = useRef<FileEntry | null>(null);
 
   useEffect(() => {
@@ -76,8 +78,8 @@ export function useSingleEmailFile(
 
   const prefetchSingle = useCallback((target: Email) => {
     // Dragging a message out is an export: not under the account's "No export".
-    if (!dragOutEnabled || !target.blobId || !canExport(source?.clientAccountId ?? target)) return;
-    const route = routeEmail(target, filenameOptions, source);
+    if (!dragOutEnabled || !target.blobId || !canExport(source?.clientAccountId ?? deviceSubjectOf(target, emailStore.getState))) return;
+    const route = routeEmail(emailStore.getState, target, filenameOptions, source);
     if (!route.client) return;
     const previous = singleRef.current;
     if (previous?.key === route.key && (previous.url || previous.promise)) return;
@@ -91,18 +93,18 @@ export function useSingleEmailFile(
     entry.promise = fetched
       .then((url) => {
         if (url) {
-          if (singleRef.current === entry && routeEmail(target, filenameOptions, source).key === entry.key) entry.url = url;
+          if (singleRef.current === entry && routeEmail(emailStore.getState, target, filenameOptions, source).key === entry.key) entry.url = url;
           else revokeLater(url);
         }
         return url;
       })
       .catch(() => null)
       .finally(() => { entry.promise = null; });
-  }, [dragOutEnabled, filenameOptions, source]);
+  }, [emailStore, dragOutEnabled, filenameOptions, source]);
 
   const dragSingle = useCallback((e: DragEvent<HTMLElement>, target: Email) => {
-    if (!dragOutEnabled || !canExport(source?.clientAccountId ?? target)) return false;
-    const route = routeEmail(target, filenameOptions, source);
+    if (!dragOutEnabled || !canExport(source?.clientAccountId ?? deviceSubjectOf(target, emailStore.getState))) return false;
+    const route = routeEmail(emailStore.getState, target, filenameOptions, source);
     const url = singleRef.current?.key === route.key ? singleRef.current.url : null;
     if (!url) {
       // A cold drag can't wait for bytes. Keep the pending fetch for a retry.
@@ -119,7 +121,7 @@ export function useSingleEmailFile(
       e.dataTransfer.setData("DownloadURL", `message/rfc822:${route.name}:${url}`);
     }
     return "download";
-  }, [dragOutEnabled, filenameOptions, prefetchSingle, source]);
+  }, [emailStore, dragOutEnabled, filenameOptions, prefetchSingle, source]);
 
   const releaseSingle = useCallback(() => {
     if (singleRef.current?.url) {

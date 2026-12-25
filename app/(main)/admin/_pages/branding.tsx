@@ -318,25 +318,30 @@ export function BrandingPage() {
       ? { domainBranding: buildUpdatedDomainBranding(edits) }
       : { ...edits, ...(fonts ? { themeFonts: fonts } : {}) };
 
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (res.ok) {
-      setMessage({
-        type: 'success',
-        text: selectedHost ? t('saved_host', { host: selectedHost }) : t('saved'),
+    try {
+      const res = await apiFetch('/api/admin/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
-      setEdits({});
-      setFontDraft(null);
-      await fetchConfig();
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
+
+      if (res.ok) {
+        setMessage({
+          type: 'success',
+          text: selectedHost ? t('saved_host', { host: selectedHost }) : t('saved'),
+        });
+        setEdits({});
+        setFontDraft(null);
+        await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function handleUpload(slot: string, file: File) {
@@ -352,27 +357,30 @@ export function BrandingPage() {
     formData.append('slot', slot);
     if (selectedHost) formData.append('host', selectedHost);
 
-    const res = await apiFetch('/api/admin/branding', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      setMessage({ type: 'success', text: t('uploaded', { name: file.name }) });
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[slot];
-        return next;
+    try {
+      const res = await apiFetch('/api/admin/branding', {
+        method: 'POST',
+        body: formData,
       });
-      // Refresh from server so domainBranding entries reflect the upload.
-      await fetchConfig();
-      void data;
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || t('upload_failed') });
+
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('uploaded', { name: file.name }) });
+        setEdits(prev => {
+          const next = { ...prev };
+          delete next[slot];
+          return next;
+        });
+        // Refresh from server so domainBranding entries reflect the upload.
+        await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('upload_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('upload_failed') });
+    } finally {
+      setUploading(null);
     }
-    setUploading(null);
   }
 
   async function handleDeleteUpload(slot: string) {
@@ -381,63 +389,56 @@ export function BrandingPage() {
     const body: { slot: string; host?: string } = { slot };
     if (selectedHost) body.host = selectedHost;
 
-    const res = await apiFetch('/api/admin/branding', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    if (res.ok) {
-      setMessage({ type: 'success', text: t('upload_removed') });
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[slot];
-        return next;
+    try {
+      const res = await apiFetch('/api/admin/branding', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
-      await fetchConfig();
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || t('remove_failed') });
+
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('upload_removed') });
+        setEdits(prev => {
+          const next = { ...prev };
+          delete next[slot];
+          return next;
+        });
+        await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('remove_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('remove_failed') });
     }
   }
 
   async function handleRevert(key: string) {
-    if (selectedHost) {
-      // Domain scope: drop the field from the entry and PATCH the array.
-      const updated = buildUpdatedDomainBranding({ [key]: '' });
-      const res = await apiFetch('/api/admin/config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domainBranding: updated }),
-      });
+    // A domain drops the field from its entry and saves the list; the default
+    // scope removes the admin's value.
+    const init = selectedHost
+      ? { method: 'PATCH', body: JSON.stringify({ domainBranding: buildUpdatedDomainBranding({ [key]: '' }) }) }
+      : { method: 'DELETE', body: JSON.stringify({ key }) };
+    try {
+      const res = await apiFetch('/api/admin/config', { ...init, headers: { 'Content-Type': 'application/json' } });
       if (res.ok) {
         setEdits(prev => {
           const next = { ...prev };
           delete next[key];
           return next;
         });
+        if (!selectedHost && key === 'themeFonts') setFontDraft(null);
         await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || tAdminCommon('save_failed') });
       }
-      return;
-    }
-    // Default scope: revert via DELETE /api/admin/config
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    if (res.ok) {
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-      if (key === 'themeFonts') setFontDraft(null);
-      await fetchConfig();
+    } catch {
+      setMessage({ type: 'error', text: tAdminCommon('save_failed') });
     }
   }
 
-  async function handleAddDomain() {
+  function handleAddDomain() {
     const host = newHostInput.trim().toLowerCase().replace(/\.+$/, '');
     if (!host) {
       setNewHostError(t('host_empty'));
@@ -452,22 +453,33 @@ export function BrandingPage() {
       return;
     }
     setNewHostError(null);
-
-    const next: DomainBrandingEntry[] = [...domainEntries, { host }];
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domainBranding: next }),
-    });
-    if (res.ok) {
-      setNewHostInput('');
-      setAddingHost(false);
-      setSelectedHost(host);
+    // The page goes on to the new domain, so it asks first, as for a switch to another one.
+    requestLeave(() => {
       setEdits({});
-      await fetchConfig();
-    } else {
-      const data = await res.json();
-      setNewHostError(data.error || t('add_domain_failed'));
+      setFontDraft(null);
+      void addDomain(host);
+    }, 'branding');
+  }
+
+  async function addDomain(host: string) {
+    const next: DomainBrandingEntry[] = [...domainEntries, { host }];
+    try {
+      const res = await apiFetch('/api/admin/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domainBranding: next }),
+      });
+      if (res.ok) {
+        setNewHostInput('');
+        setAddingHost(false);
+        setSelectedHost(host);
+        await fetchConfig();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setNewHostError(data.error || t('add_domain_failed'));
+      }
+    } catch {
+      setNewHostError(t('add_domain_failed'));
     }
   }
 
@@ -482,19 +494,23 @@ export function BrandingPage() {
     });
     if (!ok) return;
     const next = domainEntries.filter(e => e.host !== selectedHost);
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domainBranding: next }),
-    });
-    if (res.ok) {
-      setSelectedHost(null);
-      setEdits({});
-      await fetchConfig();
-      setMessage({ type: 'success', text: t('domain_removed', { host: selectedHost }) });
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || t('remove_domain_failed') });
+    try {
+      const res = await apiFetch('/api/admin/config', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domainBranding: next }),
+      });
+      if (res.ok) {
+        setSelectedHost(null);
+        setEdits({});
+        await fetchConfig();
+        setMessage({ type: 'success', text: t('domain_removed', { host: selectedHost }) });
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('remove_domain_failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('remove_domain_failed') });
     }
   }
 
@@ -618,7 +634,7 @@ export function BrandingPage() {
                 autoFocus
                 value={newHostInput}
                 onChange={(e) => { setNewHostInput(e.target.value); setNewHostError(null); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') void handleAddDomain(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDomain(); }}
                 placeholder={t('host_placeholder', { exact: 'mail.example.com', wildcard: '*.example.com' })}
                 aria-label={t('hostname')}
                 autoComplete="off"

@@ -13,7 +13,7 @@ import { JmapClient } from './helpers/jmap';
 import {
   A, B, C, HA, HA_USERS, SPREAD_MS,
   adminClient, client, compose, eventually, forgetAdminSession, json, pluginZip,
-  requireHaEnv, signIn, template, testIp, uniq, valkey, vm, waitReady,
+  requireHaEnv, signIn, template, testIp, uniq, valkey, vm, vmAsync, waitReady,
 } from './helpers/ha';
 
 // One worker runs them in file order (playwright.integration.config.ts); not
@@ -138,9 +138,7 @@ test('a rolling restart of all three keeps a user reading and sending mail', asy
   };
   try {
     for (const name of ['ha-1', 'ha-2', 'ha-3']) {
-      const restart = Promise.resolve().then(() => vm(`docker restart -t 15 ${name}`));
-      await work(`during ${name}`);
-      await restart;
+      await Promise.all([vmAsync(`docker restart -t 15 ${name}`), work(`during ${name}`)]);
       await waitReady(HA.replicas);
       await work(`after ${name}`);
     }

@@ -88,7 +88,15 @@ export function PluginApprovalsPanel() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ pluginId: entry.pluginId, bundleHash: entry.bundleHash, decision }),
           });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        // The request is gone: the list no longer shows it.
+        if (res.status === 404) {
+          await load();
+          refreshBadges?.();
+        }
+        throw new Error(data.error ?? `HTTP ${res.status}`);
+      }
       await load();
       refreshBadges?.();
     } catch (e) {
@@ -222,7 +230,7 @@ export function PluginApprovalsPanel() {
           </div>
         )}
         {/* Focusable, so the keyboard can scroll the code. */}
-        <pre tabIndex={0} aria-label={t('code_label')} className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border p-4 font-mono text-[0.6875rem] leading-relaxed">
+        <pre tabIndex={0} aria-label={t('code_label')} className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border p-4 font-mono text-2xs leading-relaxed">
           {source?.error ?? source?.code ?? (<span className="inline-flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {tOrg('loading')}</span>)}
         </pre>
       </Dialog>

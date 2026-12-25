@@ -484,9 +484,19 @@
       "yesterday": "Ieri",
       "last_week": "Săptămâna trecută",
       "last_month": "Luna trecută",
-      "older": "Mai vechi"
+      "older": "Mai vechi",
+      "tagged": "Cu etichetă",
+      "untagged": "Fără etichetă",
+      "size_small": "Sub 100 KB",
+      "size_medium": "Între 100 KB și 1 MB",
+      "size_large": "Între 1 și 10 MB",
+      "size_huge": "Peste 10 MB",
+      "none": "Fără",
+      "unread": "Necitite",
+      "read": "Citiți",
+      "starred": "Cu stea",
+      "not_starred": "Fără stea"
     },
-    "group_by_date": "Grupează după dată",
     "sections": {
       "unread": "Necitite",
       "everything_else": "Toate celelalte",
@@ -722,7 +732,6 @@
     "source_load_failed": "Sursa mesajului nu a putut fi încărcată. Încearcă din nou sau exportă-l ca .eml.",
     "source_copy_failed": "Sursa nu a putut fi copiată",
     "source_truncated": "Se afișează primii {size}. Exportă mesajul pentru rest.",
-    "source_copied": "Sursă copiată în clipboard",
     "attachments": "Anexe",
     "attachments_count": "{count, plural, one {# atașament} few {# atașamente} other {# de atașamente}}",
     "attachments_show_more": "Afișează încă {count}",
@@ -1655,6 +1664,7 @@
     "left_folder": "{count, plural, one {Scos din {folder}. Rămâne în celălalt dosar.} few {# scoase din {folder}. Rămân în celelalte dosare.} other {# scoase din {folder}. Rămân în celelalte dosare.}}",
     "plugin_stopped_action": "Un plugin a oprit această acțiune.",
     "error_loading": "Nu s-au putut încărca e-mailurile",
+    "accounts_not_loaded": "Nu s-au putut încărca e-mailurile din {accounts}.",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",
     "click_to_view": "Faceți clic pentru a vizualiza",
@@ -1765,6 +1775,9 @@
     "download_blocked": "Organizația dvs. a dezactivat descărcările.",
     "export_blocked": "Organizația dvs. a dezactivat exportul e-mailurilor.",
     "print_blocked": "Organizația dvs. a dezactivat imprimarea."
+  },
+  "policy_load": {
+    "missing": "Setările organizației dvs. nu au putut fi încărcate. Până la încărcarea lor, descărcarea, exportul și imprimarea sunt dezactivate."
   },
   "third_party": {
     "push_needs_relay": "Notificările push au nevoie de un releu push administrat de organizația dvs., iar niciunul nu este configurat. E-mailurile noi apar în continuare cât timp aplicația este deschisă.",
@@ -1893,7 +1906,18 @@
       "default_badge": "Implicită",
       "admin_enforced": "Impusă de administrator",
       "show_all": "Afișează toate cele {count} teme",
-      "show_fewer": "Afișează mai puține"
+      "show_fewer": "Afișează mai puține",
+      "changes": "Schimbă și {parts}. Setările dvs. revin când alegeți altă temă.",
+      "part": {
+        "tabs": "filele",
+        "layout": "aspectul",
+        "list": "lista de mesaje",
+        "spacing": "spațierea",
+        "reading": "citirea",
+        "writing": "scrierea",
+        "keys": "comenzile rapide de la tastatură"
+      },
+      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă."
     },
     "tab_groups": {
       "apps": "Aplicații",
@@ -1955,7 +1979,7 @@
       "theme": {
         "label": "Luminos sau întunecat",
         "description": "Sistem urmează setarea dispozitivului",
-        "light": "Ușor",
+        "light": "Luminos",
         "dark": "Întunecat",
         "system": "Sistem"
       },
@@ -1983,7 +2007,9 @@
         "label": "Aspectul interfeței",
         "description": "Unde se află căutarea, navigarea și barele de instrumente",
         "default": "Implicit",
-        "mountain_view": "Căutarea sus"
+        "mountain_view": "Lățime completă",
+        "tabs": "File",
+        "tabs_narrow": "Necesită o fereastră mai lată"
       },
       "animations": {
         "label": "Activați animațiile",
@@ -2054,12 +2080,6 @@
         "label": "Căsuțe partajate compacte",
         "description": "Afișează fiecare căsuță poștală partajată ca un singur rând care îi deschide mesajele primite, cu dosarele dedesubt. Dosarele goale, precum Ciorne sau Coș de gunoi, sunt omise."
       },
-      "pro_interface": {
-        "label": "Interfață Pro (experimentală)",
-        "description": "Aspect destinat utilizatorilor avansați, disponibil doar pe desktop, cu navigare prin mesaje în mai multe file și fluxuri de lucru între conturi. Interfața standard nu este afectată; puteți reveni la aceasta în orice moment.",
-        "open_label": "Interfața Open Pro",
-        "back_to_standard": "Înapoi la standard"
-      },
       "cross_unread": {
         "label": "Toate conturile: Necitite",
         "description": "Afișează în secțiunea Toate conturile o intrare cu poșta necitită din toate conturile, în toate folderele cu excepția spam, trimise, arhivă, coș și ciorne."
@@ -2087,8 +2107,7 @@
         "layout": "Aspect",
         "sidebar": "Bară laterală",
         "accounts": "Mai multe conturi",
-        "accounts_description": "Cum apar împreună conturile și căsuțele partajate.",
-        "experimental": "Experimental"
+        "accounts_description": "Cum apar împreună conturile și căsuțele partajate."
       },
       "account_marker": {
         "label": "Deosebirea conturilor",
@@ -2409,11 +2428,12 @@
         "focus": "Listă cu elemente evidențiate",
         "focus_description": "Lista, apoi mesajul pe toată lățimea",
         "horizontal": "Panoul de citire în partea de jos",
-        "horizontal_description": "Mesajul sub listă"
+        "horizontal_description": "Mesajul sub listă",
+        "wide": "Panoul de citire jos, pe toată lățimea"
       },
       "list_columns": {
-        "label": "Afișează lista pe coloane",
-        "description": "Afișează rândurile pe o singură linie ca tabel cu coloanele De la, Subiect, Dată și Dimensiune sub un antet."
+        "label": "Afișați lista ca tabel",
+        "description": "Un rând pentru fiecare mesaj, cu coloane pe care le puteți sorta, muta și redimensiona."
       },
       "show_preview": {
         "label": "Afișați textul de previzualizare",
@@ -2672,8 +2692,8 @@
         "description": "Adaugă un buton de direcție în bara de instrumente a editorului, cu care paragrafele pot fi setate de la stânga la dreapta sau de la dreapta la stânga"
       },
       "group_by_date": {
-        "label": "Grupează după dată",
-        "description": "Afișează mesajele sub antete de dată precum Astăzi, Ieri și Săptămâna trecută. Se aplică doar când lista este sortată după dată."
+        "label": "Titluri de grup",
+        "description": "Afișează anteturi care urmează ordinea de sortare, precum Astăzi și Ieri, sau numele expeditorului."
       },
       "group_conversations": {
         "label": "Grupează mesajele pe conversații",
@@ -3294,6 +3314,25 @@
       "description": "Personalizați modul în care sunt denumite e-mailurile și atașamentele descărcate.",
       "reset": "Restabilește setările implicite",
       "preview": "Previzualizare:",
+      "tokens": {
+        "date": "Data și ora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Ora (14.05.33)",
+        "year": "Anul, 4 cifre",
+        "month": "Luna, 2 cifre",
+        "day": "Ziua, 2 cifre",
+        "from": "Numele expeditorului, altfel partea dinainte de @",
+        "from_email": "Adresa expeditorului",
+        "from_name": "Numele expeditorului",
+        "to": "Numele primului destinatar, altfel partea dinainte de @",
+        "to_email": "Adresa primului destinatar",
+        "to_name": "Numele primului destinatar",
+        "subject": "Subiect",
+        "filename": "Numele atașamentului cu extensie",
+        "name": "Numele atașamentului fără extensie",
+        "ext": "Extensia fișierului fără punct",
+        "count": "Numărul de e-mailuri"
+      },
       "email_template": {
         "label": "Numele fișierului de e-mail (.eml)",
         "description": "Șablon utilizat atunci când exportați un e-mail sau îl trageți în sistemul de fișiere. Extensia .eml se adaugă automat."
@@ -4085,7 +4124,9 @@
       "reading_pane": "panou de citire panou de previzualizare vizualizare împărțită",
       "week_start": "începutul săptămânii prima zi luni duminică",
       "empty_trash": "golire coș de gunoi coș de gunoi elemente șterse",
-      "do_not_disturb": "ore de liniște fără sunet liniște"
+      "do_not_disturb": "ore de liniște fără sunet liniște",
+      "search_bar_top": "Căutarea sus",
+      "tabs": "interfața Pro Tabs file alăturate vizualizare divizată Thunderbird"
     },
     "desktop_notifications": {
       "title": "Pe acest computer",
@@ -4110,7 +4151,8 @@
   },
   "layout_preview": {
     "default_description": "Aplicații și dosare în stânga, căutare deasupra listei",
-    "mountain_view_description": "Căutare sus, mesajele se deschid pe toată lățimea"
+    "mountain_view_description": "Lista umple fereastra, un mesaj se deschide în locul ei, iar căutarea este sus",
+    "tabs_description": "Mesajele, dosarele și aplicațiile se deschid în file, două alăturate dacă doriți. Numai pe acest dispozitiv."
   },
   "setup": {
     "title": "Configurarea Bulwark Webmail",
@@ -4524,7 +4566,8 @@
       "actions": "Acțiuni de e-mail",
       "global": "Global",
       "threads": "Subiecte",
-      "composer": "Redactare"
+      "composer": "Redactare",
+      "tabs": "File"
     },
     "navigation": {
       "next_email": "Următorul e-mail",
@@ -4569,7 +4612,16 @@
       "template_picker": "Deschide selectorul de șabloane"
     },
     "single_keys_off": "Comenzile rapide cu o singură tastă sunt dezactivate. Comenzile cu Ctrl, Alt sau ⌘ funcționează în continuare, la fel Delete, Enter, Escape și săgețile.",
-    "tip_single_keys_off": "Le puteți reactiva din Setări > Accesibilitate."
+    "tip_single_keys_off": "Le puteți reactiva din Setări > Accesibilitate.",
+    "tabs": {
+      "next": "Fila următoare",
+      "previous": "Fila anterioară",
+      "close": "Închide fila",
+      "reopen": "Redeschide fila închisă",
+      "move": "Mută fila la dreapta sau la stânga",
+      "move_side": "Mută fila în cealaltă parte",
+      "other_side": "Treci în cealaltă parte"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# mesaj în această conversație} few {# mesaje în această conversație} other {# de mesaje în această conversație}}",
@@ -4817,6 +4869,7 @@
     "delete_category": "Ștergeți categoria",
     "category_deleted": "Categoria „{name}” a fost ștearsă",
     "category_delete_failed": "Nu s-a putut șterge categoria",
+    "category_delete_partial": "Categoria „{name}” nu a putut fi eliminată de la: {contacts}",
     "undo": "Anulați",
     "category_added": "Contact adăugat la {name}",
     "category_added_plural": "{count} contacte adăugate la {name}",
@@ -4921,6 +4974,10 @@
       "gender": "Gen",
       "gender_masculine": "Bărbat",
       "gender_feminine": "Femeie",
+      "gender_neuter": "Neutru",
+      "gender_common": "Comun",
+      "gender_animate": "Animat",
+      "gender_inanimate": "Inanimat",
       "gender_other": "Altele",
       "gender_none": "Nu se aplică",
       "gender_unknown": "Necunoscut",
@@ -5683,6 +5740,7 @@
       "import_button": "Importați elementele selectate",
       "importing": "Se importă evenimente...",
       "success": "{count, plural, one {# eveniment importat} few {# evenimente importate} other {# de evenimente importate}}",
+      "refused": "{count, plural, one {# eveniment nu a putut fi importat} few {# evenimente nu au putut fi importate} other {# de evenimente nu au putut fi importate}}: {reason}",
       "error": "Importul calendarului a eșuat",
       "file_too_large": "Fișierul depășește limita de 10 MB",
       "invalid_format": "Format de fișier calendar invalid"
@@ -6774,7 +6832,9 @@
     "quota_desc": "Urmăriți aici dimensiunea căsuței dvs. de e-mail. Cercul se umple pe măsură ce utilizați mai mult spațiu.",
     "settings_section": "Primii pași",
     "email_list_desc_phone": "E-mailurile tale apar aici. Atinge unul pentru a-l citi sau ține apăsat pe el pentru mai multe acțiuni.",
-    "contacts_list_desc_phone": "Iată contactele tale. Atinge un contact pentru a vedea toate detaliile. Poți crea și contacte noi, importa fișiere vCard sau organiza contactele în grupuri."
+    "contacts_list_desc_phone": "Iată contactele tale. Atinge un contact pentru a vedea toate detaliile. Poți crea și contacte noi, importa fișiere vCard sau organiza contactele în grupuri.",
+    "tabs_title": "Filele dvs.",
+    "tabs_desc": "Faceți dublu clic pe un mesaj pentru a-l păstra deschis într-o filă. Și aplicațiile se deschid în file. Trageți o filă spre marginea stângă sau dreaptă a ferestrei pentru a vedea două deodată."
   },
   "unified_mailbox": {
     "search_unavailable": "Funcția de căutare nu este disponibilă în vizualizarea unificată"
@@ -6827,11 +6887,13 @@
     "skip_too_large": "Mai mari decât acceptă serverul: {count}",
     "skip_deleted": "Șterse în Thunderbird: {count}",
     "skip_embedded": "Mesaje atașate la alte mesaje: {count}",
+    "skip_attachment": "Atașamente care nu au putut fi citite: {count}",
     "skip_contact": "Contacte: {count}",
     "skip_calendar": "Elemente de calendar: {count}",
     "skip_other": "Alte elemente: {count}",
     "summary_failed": "Nu s-au putut importa: {count}",
     "failure_invalid": "nu este un mesaj valid",
+    "failure_unreadable_file": "fișierul este deteriorat sau comprimat într-un mod pe care Bulwark nu îl poate citi",
     "untitled": "(fără subiect)",
     "cancelled_hint": "Pentru a continua mai târziu, importați din nou aceleași fișiere în același dosar.",
     "close": "Închide",
@@ -7764,7 +7826,6 @@
     "recent_searches": "Căutări recente",
     "recurring": "Recurent",
     "no_subject": "(no subject)",
-    "empty_hint": "Caută mail, contacte, evenimente și fișiere în toate conturile. Încearcă from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plat după dată",
     "grouped": "Grupat",
     "load_more": "Încarcă mai multe",
@@ -7856,11 +7917,8 @@
   "command_palette": {
     "title": "Paleta de comenzi",
     "open": "Deschide paleta de comenzi",
-    "placeholder": "Tastați o comandă",
-    "placeholder_folders": "Tastați o comandă sau un dosar",
     "group_general": "General",
     "in_place": "în {name}",
-    "no_results": "Nicio comandă potrivită",
     "go_to": "Mergi la {name}",
     "go_to_settings_page": "Mergi la setări: {name}",
     "compose": "Compune",
@@ -7872,7 +7930,8 @@
     "group_actions": "Acțiuni",
     "group_plugins": "Pluginuri",
     "group_account": "Cont",
-    "switch_to": "Comută la {account}"
+    "switch_to": "Comută la {account}",
+    "placeholder_search": "Căutați sau scrieți o comandă"
   },
   "menuAudit": {
     "offline_header": "Sunteți offline. Unele acțiuni au nevoie de conexiune.",
@@ -10802,6 +10861,12 @@
       "action_telemetry_set_errors_consent": "Numărul de erori modificat",
       "action_telemetry_set_endpoint": "Adresa statisticilor de utilizare modificată",
       "action_telemetry_send_now": "Trimiterea statisticilor de utilizare",
+      "action_updater_settings": "Setări de actualizare modificate",
+      "action_updater_check": "Căutarea actualizărilor solicitată",
+      "action_updater_update": "Actualizare solicitată",
+      "action_updater_rollback": "Revenirea la versiunea anterioară solicitată",
+      "action_updater_restart": "Repornire solicitată",
+      "action_updater_reboot": "Repornirea gazdei solicitată",
       "action_device_wipe_request": "Ștergerea dispozitivului solicitată",
       "action_device_wipe_confirm": "Ștergerea dispozitivului confirmată",
       "action_device_wipe_cancel": "Ștergerea dispozitivului anulată",
@@ -11342,7 +11407,6 @@
       },
       "delegates": {
         "description": "Utilizatorii pot oferi unui coleg acces la e-mailurile, calendarele și agendele lor într-un singur pas.",
-        "none_ticked": "Dacă niciuna nu este bifată, nimic nu este limitat, deci utilizatorii le pot acorda pe amândouă. Bifați „{option}” pentru a permite doar acces de citire.",
         "note": "Ambele limitează doar ce oferă Bulwark: alte aplicații pot în continuare să partajeze."
       },
       "value_on": "activat",
@@ -11363,6 +11427,7 @@
         "domains": "Alte domenii ale organizației",
         "domains_help": "Domeniile proprii ale utilizatorilor dvs. contează întotdeauna ca interne. Adăugați aici domeniile partenerilor sau ale companiilor surori, câte unul pe linie sau separate prin virgule. Un domeniu include subdomeniile sale: {example} include și {subdomain}.",
         "domains_rejected": "Omise, nu sunt domenii: {list}",
+        "domains_over_limit": "Omise, numărul maxim de domenii permise este {max}: {list}",
         "import": "Importă din plugin",
         "plugin_outdated_title": "Actualizați sau eliminați pluginul External Mail Warning",
         "plugin_title": "Puteți elimina pluginul External Mail Warning",
@@ -11822,5 +11887,199 @@
     "date_of": "{field}: data",
     "time_of": "{field}: ora",
     "invalid": "Introduceți o dată precum {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "S-au deschis {opened} din {total} mesaje. Trageți mai puține odată pentru a le deschide pe celelalte.",
+    "open_in_tab": "Deschide într-o filă nouă",
+    "open_to_side": "Deschide alături",
+    "strip": "File deschise",
+    "strip_left": "File deschise, partea stângă",
+    "strip_right": "File deschise, partea dreaptă",
+    "close_tab": "Închide {title}",
+    "close": "Închide",
+    "close_others": "Închide celelalte",
+    "recently_closed": "Închise recent",
+    "move_to_side": "Mută în cealaltă parte",
+    "move_to_window": "Mută într-o fereastră nouă",
+    "all_tabs": "Toate filele",
+    "divider": "Împarte spațiul între cele două părți",
+    "opened": "S-a deschis într-o filă: {title}",
+    "opened_behind": "S-a deschis într-o filă în fundal: {title}",
+    "closed": "Fila a fost închisă. Acum în față: {title}",
+    "draft_elsewhere_title": "Această ciornă este deschisă în altă fereastră",
+    "draft_elsewhere_body": "Continuați să scrieți acolo sau închideți-o mai întâi acolo.",
+    "open_in_browser_tab": "Deschide într-o filă nouă a browserului"
+  },
+  "documents": {
+    "setting_title": "Documente",
+    "open_in": {
+      "label": "Deschide documentele",
+      "here": "În vizualizarea curentă",
+      "tab": "Într-o filă",
+      "browser_tab": "Într-o filă nouă a browserului",
+      "window": "Într-o fereastră nouă"
+    },
+    "edit_in_browser_tab": "Editează într-o filă nouă a browserului",
+    "view_in_browser_tab": "Vizualizează într-o filă nouă a browserului",
+    "edit_in_window": "Editează într-o fereastră nouă",
+    "view_in_window": "Vizualizează într-o fereastră nouă",
+    "blocked_here": "Browserul a blocat fereastra nouă, așa că s-a deschis aici.",
+    "elsewhere_title": "„{name}” este deschis în altă fereastră",
+    "elsewhere_body": "Continuă acolo sau închide-l mai întâi acolo.",
+    "access_ends": "Editarea se încheie la {time}. Salvează și redeschide documentul pentru a continua.",
+    "access_over": "Sesiunea de editare s-a încheiat. Redeschide documentul pentru a continua.",
+    "save_reopen": "Salvează și redeschide",
+    "reopen": "Redeschide",
+    "close_title": "Închizi „{name}”?",
+    "unsaved_failed": "Ultimele tale modificări nu au putut fi salvate.",
+    "unsaved_unknown": "Acest editor nu indică dacă ultimele tale modificări sunt salvate.",
+    "close_anyway": "Închide oricum",
+    "keep_open": "Păstrează deschis",
+    "try_again": "Încearcă din nou",
+    "not_loaded": "Acest document nu poate fi deschis acum",
+    "gone": "Acest document nu mai există",
+    "not_confirmed": "Salvare neconfirmată: {names}",
+    "locked_unconfirmed": "Aplicația s-a blocat înainte să fie confirmată salvarea unui document deschis. Verifică ultimele modificări."
+  },
+  "mail_list": {
+    "columns": "Coloane",
+    "choose_columns": "Alegeți coloanele",
+    "reset_columns": "Resetați coloanele",
+    "move_earlier": "Mutați spre început",
+    "move_later": "Mutați spre sfârșit",
+    "sorted": {
+      "asc": "{column}, sortare crescătoare",
+      "desc": "{column}, sortare descrescătoare"
+    },
+    "column": {
+      "select": "Selecție",
+      "thread": "Conversații",
+      "star": "Stea",
+      "correspondent": "Corespondenți",
+      "unreadCount": "Necitite în conversație",
+      "total": "Mesaje în conversație",
+      "attachment": "Atașament",
+      "subject": "Subiect",
+      "unread": "Necitite",
+      "sender": "De la",
+      "recipient": "Către",
+      "junk": "Spam",
+      "date": "Dată",
+      "received": "Primit",
+      "status": "Stare",
+      "size": "Dimensiune",
+      "tags": "Etichete",
+      "account": "Cont",
+      "priority": "Prioritate",
+      "folder": "Dosar",
+      "delete": "Șterge"
+    },
+    "selected": "{count, plural, one {# selectat} few {# selectate} other {# de selectate}}",
+    "replies": "{count, plural, one {# răspuns} few {# răspunsuri} other {# de răspunsuri}}",
+    "display": "Opțiuni de afișare",
+    "group_by_sort": "Titluri de grup",
+    "view": {
+      "cards": "Carduri",
+      "right": "În dreapta",
+      "wide": "Jos, pe toată lățimea",
+      "conversations": "Grupați conversațiile",
+      "table": "Tabel",
+      "pane": "Panou de citire",
+      "below": "Sub listă",
+      "off": "Oprit"
+    },
+    "quick_filter": {
+      "label": "Filtru rapid",
+      "pin": "Păstrați filtrul la deschiderea altui dosar",
+      "placeholder": "Filtrați aceste mesaje",
+      "where": "Căutați în:",
+      "tags_match": "Potrivirea etichetelor",
+      "match": {
+        "any": "Oricare dintre acestea",
+        "all": "Toate acestea",
+        "none": "Niciuna dintre acestea"
+      },
+      "unread": "Necitite",
+      "starred": "Cu stea",
+      "contact": "De la contactele mele",
+      "tags": "Etichete",
+      "attachment": "Atașament",
+      "count": "{count, plural, one {# mesaj} few {# mesaje} other {# de mesaje}}",
+      "field": {
+        "sender": "Expeditor",
+        "recipients": "Destinatari",
+        "subject": "Subiect",
+        "body": "Corpul mesajului"
+      },
+      "more": "Filtrare după…"
+    },
+    "status": {
+      "read": "Citiți",
+      "unread": "Necitite",
+      "replied": "Răspuns",
+      "forwarded": "Redirecționat"
+    },
+    "mark_read": "Marcați ca citit",
+    "mark_unread": "Marcați ca necitit",
+    "junk": "Marchează ca spam",
+    "not_junk": "Nu este spam",
+    "delete": "Șterge",
+    "messages": "{count, plural, one {# mesaj} few {# mesaje} other {# de mesaje}}"
+  },
+  "mail_parts": {
+    "get_messages": "Preluați mesajele",
+    "get_messages_for": "Preluați mesajele pentru…",
+    "folder_options": "Opțiuni pentru panoul de dosare",
+    "total_messages": "Numărul total de mesaje",
+    "hide_folder_header": "Ascundeți această bară",
+    "show_folder_header": "Afișați bara de deasupra dosarelor",
+    "selection_more": "{count, plural, one {încă #} few {încă #} other {încă #}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Tastele Bulwark sunt active.",
+    "thunderbird_on": "Tastele Thunderbird sunt active.",
+    "use_bulwark": "Folosiți tastele Bulwark",
+    "use_thunderbird": "Folosiți tastele Thunderbird",
+    "previous_unread": "E-mailul necitit anterior",
+    "no_unread_above": "Nu există e-mailuri necitite mai sus în listă",
+    "next_unread_conversation": "Următoarea conversație necitită",
+    "scroll": "Derulați, apoi mergeți la e-mailul necitit",
+    "panes": "Panoul următor / anterior",
+    "reading_pane": "Afișați sau ascundeți panoul de citire",
+    "side_panel": "Afișați sau ascundeți panoul lateral",
+    "toggle_read": "Marcați ca citit sau necitit",
+    "tag": "Setați sau eliminați eticheta 1–9",
+    "remove_tags": "Eliminați toate etichetele",
+    "quick_filter": "Filtru rapid",
+    "search_filters": "Căutare cu filtre",
+    "select_conversation": "Selectați conversația",
+    "rename_folder": "Redenumiți dosarul",
+    "expand_all": "Extindeți toate conversațiile",
+    "collapse_all": "Restrângeți toate conversațiile",
+    "select_tab": "Mergeți la fila 1–8 sau la ultima",
+    "find": "Găsiți în mesaj",
+    "find_place": "{at} din {of}",
+    "find_none": "Negăsit",
+    "find_next": "Următoarea potrivire",
+    "find_previous": "Potrivirea anterioară",
+    "conversation_read": "Marcați conversația ca citită",
+    "find_close": "Închide căutarea"
+  },
+  "shell_bars": {
+    "app_menu": "Meniul aplicației",
+    "new": "Nou",
+    "go_to": "Mergeți la",
+    "status_bar": "Bara de stare",
+    "online": "Conectat",
+    "reconnecting": "Se reconectează…",
+    "hide_rail": "Ascundeți bara de navigare",
+    "show_rail": "Afișați bara de navigare",
+    "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Alegeți un aspect",
+    "change_later": "Puteți schimba asta mai târziu în Setări > Aspect.",
+    "skip": "Omite",
+    "continue": "Continuați"
   }
 }

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next-intl', () => {
   const t = Object.assign((key: string) => key, { raw: (key: string) => key });
-  return { useTranslations: () => t, useLocale: () => 'en' };
+  return { useTranslations: () => t, useLocale: () => 'en', useFormatter: () => ({ dateTime: String }) };
 });
 
 vi.mock('@/hooks/use-config', () => ({
@@ -66,6 +66,18 @@ describe('AccountSecuritySettings sign-in section', () => {
     render(<AccountSecuritySettings />);
     expect(screen.getByText('password.title')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'totp.label' })).toBeInTheDocument();
+  });
+
+  it('drops the two-step setup when the switch goes off before the code was confirmed', () => {
+    signIn('basic', false);
+    render(<AccountSecuritySettings />);
+    const twoStep = screen.getByRole('switch', { name: 'totp.label' });
+    fireEvent.click(twoStep);
+    expect(screen.getByText('totp.setup_instructions')).toBeInTheDocument();
+    fireEvent.click(twoStep);
+    expect(twoStep).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText('totp.setup_instructions')).toBeNull();
+    expect(screen.queryByText('totp.disable_confirm_prompt')).toBeNull();
   });
 
   it.each([

@@ -7,6 +7,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { announce } from "@/lib/announce";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /** A folder or search that loads in steps is read out once, after the last. */
 const LIST_STATUS_DEBOUNCE_MS = 600;
@@ -22,6 +23,7 @@ const LIST_STATUS_DEBOUNCE_MS = 600;
  *   and the rate-limit banner.
  */
 export function useMailStatusAnnouncements(): void {
+  const emailStore = useEmailStoreApi();
   const tStatus = useTranslations("email_list.status");
   const tSidebar = useTranslations("sidebar");
   const tCommon = useTranslations("common");
@@ -39,7 +41,7 @@ export function useMailStatusAnnouncements(): void {
       return mailbox ? localizeMailboxName(mailbox.role, mailbox.name, (k) => tSidebar(`mailboxes.${k}`)) : null;
     };
 
-    return useEmailStore.subscribe((s, prev) => {
+    return emailStore.subscribe((s, prev) => {
       // Only when a load has just finished, and finished well.
       if (s.isLoading || !prev.isLoading || s.error) return;
       const view = [s.viewingAccountId ?? "", s.selectedMailbox, s.isUnifiedView ? s.unifiedRole ?? "" : "", s.selectedKeyword ?? ""].join("\u0000");
@@ -58,7 +60,7 @@ export function useMailStatusAnnouncements(): void {
       if (!folder) return;
       announce(tStatus("folder_loaded", { folder, count: s.totalEmails }), { key: "list-status", debounceMs: LIST_STATUS_DEBOUNCE_MS });
     });
-  }, [tStatus, tSidebar]);
+  }, [emailStore, tStatus, tSidebar]);
 
   useEffect(() => useAuthStore.subscribe((s, prev) => {
     if (s.connectionLost && !prev.connectionLost) {

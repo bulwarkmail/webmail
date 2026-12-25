@@ -198,14 +198,16 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
   };
 }
 
+/** Only the parts that are known: 2010-06-05, 2010-06, 2010, --06-05 or --06. */
 function anniversaryDate(value: unknown): string {
   if (typeof value === 'string') return value;
   if (value && typeof value === 'object') {
     const v = value as { year?: number; month?: number; day?: number; utc?: string };
     if (typeof v.utc === 'string') return v.utc.slice(0, 10);
-    const mm = String(v.month ?? 0).padStart(2, '0');
-    const dd = String(v.day ?? 0).padStart(2, '0');
-    return v.year ? `${String(v.year).padStart(4, '0')}-${mm}-${dd}` : `--${mm}-${dd}`;
+    // A day says nothing without its month.
+    const parts = v.month ? [v.month, ...(v.day ? [v.day] : [])].map((part) => String(part).padStart(2, '0')) : [];
+    if (v.year) return [String(v.year).padStart(4, '0'), ...parts].join('-');
+    return parts.length > 0 ? `--${parts.join('-')}` : '';
   }
   return '';
 }

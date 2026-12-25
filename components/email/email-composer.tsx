@@ -13,6 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
+import { useIsTabInFront, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { Input } from "@/components/ui/input";
@@ -39,10 +40,11 @@ import {
   Lock,
   CloudOff,
   UserPlus,
-  Tag, WindowMinimize, Folder, Signature,
+  Tag, WindowMinimize, AppWindow, Folder, Signature,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
 import { TagPicker } from "./tag-picker";
+import { useActivity } from "@/lib/activity";
 import { getEmailTagIds } from "@/lib/thread-utils";
 import { tagScopeOf } from "@/hooks/use-account-tags";
 import { ComposerPluginFormatButtons, useFormatToolbarActions } from "@/components/email/composer-toolbar-menu";
@@ -132,7 +134,7 @@ import { FilePickerDialog } from "@/components/files/file-picker-dialog";
 import { DirectoryPickerDialog } from "@/components/contacts/directory-picker-dialog";
 import type { DirectoryEntry } from "@/stores/contact-store";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { offlineActive, offlineAllowed } from "@/lib/offline/availability";
+import { keptCopyUsable, offlineAllowed } from "@/lib/offline/availability";
 import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { appPath, buildSettingsPath } from "@/lib/deep-links";
 import type { FileNode, Identity, Mailbox } from "@/lib/jmap/types";
@@ -216,8 +218,10 @@ import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
 import { toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
+import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -277,6 +281,11 @@ export interface ComposerDraftData {
    * login it went through.
    */
   draftLocalAccountId?: string;
+  /**
+   * The login the composer was opened in. A message that is brought back (another
+   * window, a tab or page drawn again) stays there, whichever login is active by then.
+   */
+  composerLogin?: string;
   /**
    * Server-side attachments of a re-opened draft (blobId references, no local
    * File). Without these the composer starts with zero attachments and the
@@ -397,7 +406,11 @@ export interface EmailComposerProps {
    * takes the draft, or null when no window opened. The composer then saves,
    * hands the draft over under the same draft id, and closes here.
    */
-  popOut?: () => ComposerPopOut | null;
+  popOut?: (login: string | null) => ComposerPopOut | null;
+  /** Moves the message to a tab of its own (a reply docked in Pro's Mail tab), as `popOut` does to a window. */
+  openInTab?: () => ComposerPopOut | null;
+  /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
+  popOutRef?: React.MutableRefObject<(() => void) | null>;
   /** The move goes back to the main window: the button says that, and shows at any width. */
   popOutToMainLabel?: string;
   /**
@@ -440,6 +453,14 @@ export interface EmailComposerProps {
      */
     onDraftDiscarded?: (draftId: string | null, where: { accountId?: string; localAccountId?: string }, state: ComposerDraftData) => void;
   };
+  /**
+   * The draft this composer was opened on or saved as, each time it changes. A host that
+   * takes it brings the composer back itself after a reload or a restart (a Pro tab), so
+   * the desktop app doesn't open a window on the same draft as well.
+   */
+  onOpenDraft?: (draft: OpenDraft) => void;
+  /** The login the message is saved and sent through, first and whenever another From changes it. */
+  onLogin?: (login: string | null) => void;
   /** The subject as typed, for a host that shows it (a Pro compose tab's title). */
   onSubjectChange?: (subject: string) => void;
   className?: string;
@@ -575,9 +596,13 @@ export function EmailComposer({
   requestCloseRef,
   onDiscardDraft,
   onSaveState,
+  onOpenDraft,
+  onLogin,
   onRestoreDiscarded,
   onDiscardStarted,
   popOut,
+  openInTab,
+  popOutRef,
   popOutToMainLabel,
   docked = false,
   onSwitchToForward,
@@ -595,11 +620,13 @@ export function EmailComposer({
   composeFromAccountEmail,
   replyTo
 }: EmailComposerProps) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations('email_composer');
   const tMenu = useTranslations('menuAudit');
   const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
   const tWindows = useTranslations('pwaWindows');
+  const tTabs = useTranslations('pro_tabs');
   const tQuote = useTranslations('quote_header');
   const tViewer = useTranslations('email_viewer');
   const uploadRateLimitText = useUploadRateLimitText();
@@ -607,6 +634,7 @@ export function EmailComposer({
   const tOfflineDrafts = useTranslations('offlineDrafts');
   const tOffline = useTranslations('offline');
   const tRecent = useTranslations('desktopAttachRecent');
+  const tDeviceStorage = useTranslations('offlineStorage');
   const tOfflineNotes = useTranslations('offlineConflicts');
   const tSendGuards = useTranslations('send_guards');
   const tWords = useTranslations('compose_words');
@@ -686,17 +714,32 @@ export function EmailComposer({
   // account's message with the same id. So the identities (and, below, the
   // client) stop following the active account once it changes.
   const activeAccountIdNow = useAuthStore((s) => s.activeAccountId);
-  const composerAccountIdRef = useRef(activeAccountIdNow);
+  // A message that is brought back keeps its login, unless that one was signed out.
+  const [openedIn] = useState(() => {
+    const login = initialData?.composerLogin;
+    return login && useAccountStore.getState().getAccountById(login) ? login : null;
+  });
+  const composerAccountIdRef = useRef(openedIn ?? activeAccountIdNow);
   if (composerAccountIdRef.current === null) composerAccountIdRef.current = activeAccountIdNow;
   const onComposerAccount = activeAccountIdNow === composerAccountIdRef.current;
-  const liveIdentities = useIdentityStore((s) => s.identities);
-  const composerIdentitiesRef = useRef(liveIdentities);
-  if (onComposerAccount) composerIdentitiesRef.current = liveIdentities;
-  const activeIdentities = composerIdentitiesRef.current;
   // More than one connected account: surface identities from every one,
   // grouped for the From dropdown's <optgroup>s. With a single account this
   // collapses to the active account's identities only.
   const multiAccountIdentities = useProMultiAccountIdentities();
+  const liveIdentities = useIdentityStore((s) => s.identities);
+  const composerIdentitiesRef = useRef(onComposerAccount ? liveIdentities : []);
+  if (onComposerAccount) {
+    composerIdentitiesRef.current = liveIdentities;
+  } else if (composerIdentitiesRef.current.length === 0) {
+    // Brought back while another login is active: its own identities, once they are read.
+    const own = multiAccountIdentities.groups.find((group) => group.localAccountId === composerAccountIdRef.current)?.identities;
+    if (own) composerIdentitiesRef.current = own.map((identity) => ({ ...identity, id: stripCrossAccountIdentityPrefix(identity.id).rawId }));
+  }
+  const activeIdentities = composerIdentitiesRef.current;
+  // The mailbox on screen says where a message was started only while its login is the active one.
+  const startedFromRef = useRef(onComposerAccount ? composeFromAccountEmail : undefined);
+  if (onComposerAccount) startedFromRef.current = composeFromAccountEmail;
+  const startedFromEmail = startedFromRef.current;
   const identities = multiAccountIdentities.enabled
     ? multiAccountIdentities.allIdentities
     : activeIdentities;
@@ -1146,8 +1189,12 @@ export function EmailComposer({
   };
 
   const { client: activeClient } = useAuthStore();
-  const composerOwnClientRef = useRef(activeClient);
-  if (onComposerAccount && activeClient) composerOwnClientRef.current = activeClient;
+  const composerOwnClientRef = useRef(onComposerAccount ? activeClient : null);
+  if (onComposerAccount) {
+    if (activeClient) composerOwnClientRef.current = activeClient;
+  } else if (!composerOwnClientRef.current && composerAccountIdRef.current) {
+    composerOwnClientRef.current = useAuthStore.getState().getClientForAccount(composerAccountIdRef.current) ?? null;
+  }
   const client = composerOwnClientRef.current;
   // The identity the chosen From stands for (resolveComposerFrom). One of
   // another login that left the list (that login was signed out) stays the
@@ -1238,12 +1285,12 @@ export function EmailComposer({
   const tagScope = useMemo(
     () =>
       replyTo?.sourceAccountId
-        ? tagScopeOf({
+        ? tagScopeOf(emailStore.getState, {
             sourceAccountId: replyTo.sourceAccountId,
             sourceClientAccountId: replyTo.sourceClientAccountId,
           })
         : null,
-    [replyTo?.sourceAccountId, replyTo?.sourceClientAccountId],
+    [emailStore, replyTo?.sourceAccountId, replyTo?.sourceClientAccountId],
   );
 
   // The login a save or send for an identity of `localAccountId` goes
@@ -1267,6 +1314,11 @@ export function EmailComposer({
   };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
+  const onLoginRef = useRef(onLogin);
+  onLoginRef.current = onLogin;
+  useEffect(() => {
+    onLoginRef.current?.(composerAccountId ?? null);
+  }, [composerAccountId]);
 
   // Forwarded parts and quoted inline images still on the account that holds
   // the original are copied to the sending one before Email/set
@@ -1506,7 +1558,7 @@ export function EmailComposer({
       mode,
       composeIdentities: identities.filter(offeredForNewMail),
       sourceIdentities: sourceAccountIdentities,
-      composeFromAccountEmail,
+      composeFromAccountEmail: startedFromEmail,
       composerLoginEmail: loginEmailOf(activeAccountId),
       sourceLoginEmail: sourceAccountId && sourceAccountId !== activeAccountId ? loginEmailOf(sourceAccountId) : undefined,
       fromOtherAccount: Boolean(sourceAccountId) && sourceAccountId !== activeAccountId,
@@ -1538,7 +1590,7 @@ export function EmailComposer({
     autoSelectReplyIdentity,
     replyIdentityMatch,
     customFromEnabled,
-    composeFromAccountEmail,
+    startedFromEmail,
     sharedMailboxEmail,
     fromOverrideEnabled,
     identities,
@@ -1974,6 +2026,7 @@ export function EmailComposer({
     draftId: draftIdRef.current,
     draftAccountId: draftAccountIdRef.current,
     draftLocalAccountId: draftLocalAccountIdRef.current,
+    composerLogin: composerAccountIdRef.current ?? undefined,
     mode,
     replyTo,
     priority: priorityRef.current,
@@ -2000,7 +2053,7 @@ export function EmailComposer({
   }, [onSubjectChange, subject]);
 
   const draftSession = useDraftSession(draftVersion, {
-    effectiveSessionKey, ownWindow, onSaveState, initialData, explicitCloseRef, hasEditsRef,
+    effectiveSessionKey, ownWindow, onSaveState, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef,
   });
   const { ownWindowRef } = draftSession;
@@ -2386,7 +2439,9 @@ export function EmailComposer({
     notifyTemplateApplied(template);
   }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, markSenderEdited, identities]);
 
+  const ownsKeyboard = useOwnsKeyboard();
   useEffect(() => {
+    if (!ownsKeyboard) return;
     const handleTemplateKey = (e: KeyboardEvent) => {
       // composedPath-based check so editing inside the QuotedHtml shadow
       // island doesn't trigger the picker (#654).
@@ -2400,7 +2455,7 @@ export function EmailComposer({
     };
     window.addEventListener('keydown', handleTemplateKey);
     return () => window.removeEventListener('keydown', handleTemplateKey);
-  }, [templatesEnabled, openTemplatePicker]);
+  }, [ownsKeyboard, templatesEnabled, openTemplatePicker]);
 
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
@@ -2564,8 +2619,10 @@ export function EmailComposer({
         if (controller?.signal.aborted) continue;
         debug.error(`Failed to upload ${file.name}:`, error);
         // The error toast reads itself out (components/ui/toast.tsx).
-        // Too many uploads says so, with when to try again.
-        const reason = uploadRateLimitText(error);
+        // Too many uploads says so, with when to try again; so does a disk
+        // too full for the copy kept for plugins.
+        const reason = uploadRateLimitText(error)
+          ?? ((error as { name?: unknown } | null)?.name === 'QuotaExceededError' ? tDeviceStorage('storage_full_title') : null);
         if (reason) toast.error(t('upload_failed', { filename: file.name }), reason);
         else toast.error(t('upload_failed', { filename: file.name }));
 
@@ -2578,7 +2635,7 @@ export function EmailComposer({
         );
       }
     }
-  }, [client, t, tNotifications, uploadRateLimitText]);
+  }, [client, t, tNotifications, tDeviceStorage, uploadRateLimitText]);
 
   useEffect(() => {
     if (!client || !initialFiles || initialFiles.length === 0 || attachedInitialFiles.has(initialFiles)) return;
@@ -2772,6 +2829,7 @@ export function EmailComposer({
         editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, cancelable: true }));
       },
     },
+    () => composerRootEl,
   ), [addFiles, composerRootEl]);
   // The id plugins know this composer by (registered below, with the handle).
   const [pluginComposerId, setPluginComposerId] = useState<string | null>(null);
@@ -3157,6 +3215,8 @@ export function EmailComposer({
   // a synchronous re-entry guard - state updates are async and wouldn't block a
   // second click in the same tick - and isSending drives button disabling.
   const [isSending, setIsSending] = useState(false);
+  useActivity("sending", isSending);
+  useActivity("saving", saveStatus === "saving");
   // A pre-send check is waiting for the user (send-pipeline).
   const preSendCheckingRef = useRef(false);
 
@@ -3194,8 +3254,9 @@ export function EmailComposer({
 
   // Toasts and the install/push cards sit in the bottom corner, right over
   // the composer's Send button. Toasts lift clear while a composer is open
-  // (see toast.tsx), the cards hide.
-  useComposingSurface();
+  // (see toast.tsx), the cards hide. A composer behind another Pro tab is not on
+  // screen, and doesn't hold Alt+1 to 9 back either (#2021).
+  useComposingSurface(useIsTabInFront());
 
   // "Back to editing" from the placeholder warning selects the first
   // placeholder, so the user can type over it.
@@ -3853,9 +3914,9 @@ export function EmailComposer({
   // gives it the draft under the same id, and closes the composer here.
   const [isPoppingOut, setIsPoppingOut] = useState(false);
   const poppingOutRef = useRef(false);
-  const handlePopOut = async () => {
-    if (!popOut || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
-    const target = popOut();
+  const handlePopOut = async (open = popOut) => {
+    if (!open || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
+    const target = open(composerAccountId ?? null);
     if (!target) {
       toast.error(tWindows('popup_blocked'));
       return;
@@ -3899,6 +3960,12 @@ export function EmailComposer({
     }
   };
 
+  useEffect(() => {
+    if (!popOutRef) return;
+    popOutRef.current = popOut ? () => void handlePopOut() : null;
+    return () => { popOutRef.current = null; };
+  });
+
   // Close at the top end (R4). On a phone it moves to the start, as the phone's
   // mail apps have it, with Send at the end. Beside the window's own close it
   // goes to the start too.
@@ -3914,8 +3981,21 @@ export function EmailComposer({
     </IconButton>
   );
 
-  const popOutButton = (className: string, iconClassName: string) => popOut && (
-    <button
+  const popOutButton = (className: string, iconClassName: string) => (<>
+    {openInTab && (
+      <button
+        type="button"
+        onClick={(event) => { event.stopPropagation(); void handlePopOut(openInTab); }}
+        disabled={isPoppingOut || isSending}
+        className={className}
+        aria-label={tTabs('open_in_tab')}
+        title={tTabs('open_in_tab')}
+        data-testid="composer-open-in-tab"
+      >
+        <AppWindow className={iconClassName} />
+      </button>
+    )}
+    {popOut && (<button
       type="button"
       onClick={(event) => { event.stopPropagation(); void handlePopOut(); }}
       disabled={isPoppingOut || isSending}
@@ -3926,8 +4006,8 @@ export function EmailComposer({
     >
       {/* Into the main window: an arrow going in, not the inward arrows of leaving full screen. */}
       {popOutToMainLabel ? <WindowMinimize className={iconClassName} /> : <ExternalLink className={iconClassName} />}
-    </button>
-  );
+    </button>)}
+  </>);
 
   // The window buttons, before Discard and Send in the header row. With the right
   // panel open they end its head instead, at the far end of the composer.
@@ -4097,7 +4177,7 @@ export function EmailComposer({
   const browserOnline = useBrowserOnline();
   const [offlineSendNotice, setOfflineSendNotice] = useState<'saved' | 'unsaved' | null>(null);
   const sendOrSayOffline = () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false && !offlineActive(composingAccountId ?? null)) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && !keptCopyUsable(composingAccountId ?? null)) {
       const saved = !!draftIdRef.current && changeVersionRef.current === savedVersionRef.current && !saveFailedRef.current;
       setOfflineSendNotice(saved ? 'saved' : 'unsaved');
       announceStatus(tComposeWindows(saved ? 'offline_send_saved' : 'offline_send_unsaved'));
@@ -4117,7 +4197,7 @@ export function EmailComposer({
     void saveDraftRef.current({ auto: true });
   }, [browserOnline, isSendingRef, saveCloseAttemptRef, saveDraftRef, saveFailedRef]);
   // Only asked while offline: it reads the organisation's policy and the store's support.
-  const offlineHint = browserOnline ? '' : tComposeWindows(offlineActive(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
+  const offlineHint = browserOnline ? '' : tComposeWindows(keptCopyUsable(composingAccountId ?? null) ? 'offline_hint_outbox' : 'offline_hint');
 
   // "Edit sender…": From becomes a name and an address to type, starting
   // from the identity's.
@@ -4242,7 +4322,7 @@ export function EmailComposer({
   // The desktop app's Message menu while this composer is open: the same handlers as
   // its buttons and keys (lib/desktop/commands.ts). Nothing in a browser.
   useDesktopCommands({
-    'compose.send': () => { if (!isSavingAndClosing) void handleSend(); },
+    'compose.send': () => { if (!isSavingAndClosing) sendOrSayOffline(); },
     'compose.saveDraft': () => { void saveDraft({ announce: true }); },
     'compose.attach': () => fileInputRef.current?.click(),
   }, {
@@ -5162,6 +5242,7 @@ export function EmailComposer({
           onClose={() => { setShowTemplatePicker(false); setTemplateAnchor(null); }}
           onSelect={handleTemplateSelect}
           accountId={composingAccountId}
+          senderName={sender.fromName}
           anchorRect={templateAnchor}
           anchorRef={templateButtonRef}
         />

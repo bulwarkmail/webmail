@@ -276,6 +276,7 @@ async function sendPatches(account: string, client: JMAPClient, deps: FlushDeps,
   if (pending.length === 0) return true;
   const io: PatchIo = {
     request: (calls: MethodCall[], using: string[]) => client.requestNetworkOnly(calls, using),
+    maxObjects: Math.min(client.getMaxObjectsInGet(), client.getMaxObjectsInSet()),
   };
   return flushPatches(io, pending, async (outcomes: PatchOutcome[]) => {
     const conflicts = await getStore().area<number>(account, 'outbox.patchResults', { outcomes });
@@ -331,6 +332,7 @@ async function settleUncertain(account: string, client: JMAPClient, deps: FlushD
     } catch (error) {
       // The lookup failed: it stays uncertain, for this time.
       if (isNetworkFailure(error)) return false;
+      if (waitsForNextTry(error) || mayHaveArrived(error)) deps.retryLater?.();
       continue;
     }
     switch (decision.action) {
@@ -360,24 +362,31 @@ async function settleUncertain(account: string, client: JMAPClient, deps: FlushD
 async function flushLocked(account: string, client: JMAPClient, deps: FlushDeps, locked: boolean): Promise<void> {
   if (flushing.has(account) || !deps.allowed()) return;
   flushing.add(account);
+  // Nothing else starts it again if the server only stumbled.
+  const tryLater = () => { if (!stillOffline()) deps.retryLater?.(); };
   try {
     await settleStaleSends(account);
     // A draft goes before the changes that may be waiting: what it replaces
     // only starts to go once it's there.
     if (!(await sendDrafts(account, client, deps, locked))) {
-      // Nothing else starts it again if the server only stumbled.
-      if (!stillOffline()) deps.retryLater?.();
+      tryLater();
       return;
     }
     await removeVersionsElsewhere(account);
-    if (!(await settleUncertain(account, client, deps))) return;
+    if (!(await settleUncertain(account, client, deps))) {
+      tryLater();
+      return;
+    }
     // In the order they were made: a reply's $answered, queued after the
     // reply, goes after it.
     const { outbox } = await readQueue(account);
     for (const entry of outbox) {
       if (entry.status !== 'waiting') continue;
       if (stillOffline() || !deps.allowed()) return;
-      if (!(await sendPatches(account, client, deps, entry.seq))) return;
+      if (!(await sendPatches(account, client, deps, entry.seq))) {
+        tryLater();
+        return;
+      }
       if (deps.stricterNow?.(entry)) {
         await updateOutboxEntry(entry, { status: 'held' });
         deps.notify({ kind: 'held', subject: entry.summary.subject });
@@ -394,6 +403,7 @@ async function flushLocked(account: string, client: JMAPClient, deps: FlushDeps,
         if (notStarted(error)) {
           // Nothing left: it waits for the next try.
           await updateOutboxEntry(entry, { status: 'waiting' });
+          tryLater();
           return;
         }
         if (error instanceof Error && error.name === 'OutboxPrepError') {
@@ -426,7 +436,7 @@ async function flushLocked(account: string, client: JMAPClient, deps: FlushDeps,
       delivered(entry, deps);
     }
     if (stillOffline() || !deps.allowed()) return;
-    await sendPatches(account, client, deps, null);
+    if (!(await sendPatches(account, client, deps, null))) tryLater();
     await dropOrphanFiles(account);
   } finally {
     flushing.delete(account);

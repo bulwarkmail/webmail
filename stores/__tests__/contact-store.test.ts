@@ -924,6 +924,14 @@ describe('contact-store', () => {
     });
   });
 
+  it('sends the card\'s other links along when an edit changes the one the form shows', async () => {
+    const calendars = { k1: { kind: 'calendar' as const, uri: 'https://x.test/a' }, k2: { kind: 'calendar' as const, uri: 'https://x.test/b' } };
+    useContactStore.setState({ contacts: [makeContact({ id: 'c-1', calendars, calendarUri: 'https://x.test/a' })] });
+    const client = { updateContact: vi.fn().mockResolvedValue(undefined) };
+    await useContactStore.getState().updateContact(client as unknown as IJMAPClient, 'c-1', { calendarUri: 'https://x.test/new', freeBusyUri: undefined });
+    expect(client.updateContact).toHaveBeenCalledWith('c-1', { calendarUri: 'https://x.test/new', freeBusyUri: undefined, calendars }, undefined);
+  });
+
   describe('saving a new photo (P0-3)', () => {
     const NEW_PHOTO = 'data:image/jpeg;base64,/9j/4AAQ';
 

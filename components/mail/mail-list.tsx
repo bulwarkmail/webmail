@@ -2,9 +2,8 @@
 
 import { ErrorBoundary, EmailListErrorFallback } from "@/components/error";
 import { EmailList } from "@/components/email/email-list";
-import { useEmailStore } from "@/stores/email-store";
 import { emailKeyFor } from "@/lib/thread-utils";
-import { useProTabStore, type ProPaneId } from "@/stores/pro-tab-store";
+import { useProTabStore, type ProEmailTabData, type ProPaneId } from "@/stores/pro-tab-store";
 import { listRowSource, type DraftSource } from "@/lib/draft-source";
 import { resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
@@ -14,19 +13,24 @@ import { type OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
 import { type ContactSuggestion } from "@/lib/search-suggestions";
 import { type ContactSearchField } from "@/components/search/search-box";
 import { type LoadListAttachments } from "@/lib/list-attachments";
-import { type ComposerMode } from "@/components/mail/use-composer-session";
-import { type ComposerDraftData } from "@/components/email/email-composer";
 import { type useTranslations } from "next-intl";
+import type { StoreGet } from "@/stores/email/types";
+import { emailStoreOf } from "@/stores/email/store-handle";
+import { noteListOfTab } from "@/stores/email/tab-lists";
 
 export interface MailListProps {
   activeAccountId: string | null;
   /** Loads the open list again after it failed to load. */
   onRetry: () => void;
+  showSource: (email: Email) => void;
+  /** A double click opened the row in a tab or a window of its own. */
+  onOpenedElsewhere: (email: Email) => void;
   activeEmails: Email[];
   activeHasMore: boolean;
   activeIsLoading: boolean;
   archiveActionEnabled: boolean;
   cancelScheduledForEdit: (email: Email) => Promise<Email | null | undefined>;
+  composeAgain: () => Promise<void>;
   client: IJMAPClient | null;
   cursorOnly: boolean;
   emptyPaneBesideList: boolean;
@@ -45,6 +49,8 @@ export interface MailListProps {
   handleMarkAsSpam: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, conversation?: Email[]) => Promise<void>;
   handleOpenConversation: (thread: ThreadGroup) => Promise<void>;
+  /** The list's own menu, for the space below its rows. */
+  spaceMenu?: (close: () => void) => React.ReactNode;
   handleOpenListAttachment: (email: Email, attachment: Attachment) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
@@ -62,21 +68,20 @@ export interface MailListProps {
   markReadWithUndo: (target: Email | Email[], read: boolean) => Promise<void>;
   mvShell: boolean;
   openEmailInWindow: ((email: Email) => void) | null;
+  openInTabRef: React.RefObject<((email: Email, where: "front") => void) | null>;
   paneConversationView: boolean;
   proPaneId: ProPaneId | null;
   reportDraftOpenFailure: (error: unknown) => void;
   reportEditAsNewFailure: (error: unknown) => void;
-  revealComposer: (mode?: ComposerMode | undefined) => void;
   searchFilters: SearchFilters;
   searchMailboxId: string;
   searchQuery: string;
   selectEmail: (email: Email | null) => void;
+  /** The marked row's message: the one on its way to the reader, else the open one. */
   selectedEmail: Email | null;
   selectedMailbox: string;
   selectionPaneHost: HTMLDivElement | null;
-  setComposerMode: React.Dispatch<React.SetStateAction<ComposerMode>>;
   setCursorOnly: (next: React.SetStateAction<boolean>) => void;
-  setPendingDraft: React.Dispatch<React.SetStateAction<ComposerDraftData | null>>;
   setRescheduleTarget: React.Dispatch<React.SetStateAction<Email | null>>;
   t: ReturnType<typeof useTranslations>;
   toastUpdateFailure: (error: unknown) => void;
@@ -90,23 +95,54 @@ export interface MailListProps {
  * The message list with what the page hands it: the rows, the selection, the
  * row actions and the reading pane's place.
  */
-export function renderMailList({
-  activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit,
+export function renderMailList(get: StoreGet, {
+  activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit, composeAgain,
   client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
   handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
   handleEmailPrefetch, handleEmailSelect, handleForward, handleForwardAsAttachment, handleMarkAsSpam,
   handleMoveToMailbox, handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll, handleReplyWithAttachments,
   handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam, initialMailLoadDone,
   isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments, loadMoreScheduledEmails,
-  markReadWithUndo, mvShell, openEmailInWindow, paneConversationView, proPaneId, reportDraftOpenFailure,
-  reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
-  selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
+  markReadWithUndo, mvShell, openEmailInWindow, openInTabRef, paneConversationView, proPaneId, reportDraftOpenFailure,
+  reportEditAsNewFailure, searchFilters, searchMailboxId, searchQuery, selectEmail,
+  selectedEmail, selectedMailbox, selectionPaneHost, setCursorOnly,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
-  windowDoubleClick, onRetry,
+  windowDoubleClick, onRetry, spaceMenu, onOpenedElsewhere, showSource,
 }: MailListProps) {
+  // Tabs: a message in a tab of its own, or the tab it has already. A draft is written on
+  // in the composer. "side" is the pane beside this list, made when there is only one.
+  const openInTab = (email: Email, where: "background" | "front" | "side") => {
+    if (email.keywords?.$draft) {
+      void handleEditDraft(email).catch(reportDraftOpenFailure);
+      return;
+    }
+    // The tab reads the row again through the login and account it was listed from.
+    const accountId = resolveUnstampedEmailAccountId({
+      mailboxes: viewMailboxes,
+      selectedMailbox,
+      searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
+      searchMailboxId,
+    });
+    const toTab = (row: Email): ProEmailTabData => {
+      const source = listRowSource(row, { isScheduledView, viewingAccountId, activeAccountId, accountId });
+      return {
+        accountId: source.accountId ?? "",
+        clientAccountId: source.localAccountId,
+        emailId: row.id,
+        mailboxId: selectedMailbox,
+        title: row.subject?.trim() || t("email_composer.new_message"),
+      };
+    };
+    const here = proPaneId ?? "main";
+    const tabId = useProTabStore.getState().openEmailTab(toTab(email), { pane: where === "side" ? (here === "main" ? "split" : "main") : here, background: where === "background" });
+    const view = emailStoreOf(get);
+    if (view) noteListOfTab(tabId, view, paneConversationView, toTab);
+  };
+  openInTabRef.current = isEmbedded ? openInTab : null;
   return (
     <ErrorBoundary fallback={EmailListErrorFallback}>
       <EmailList
+        spaceMenu={spaceMenu}
         onFindFromSender={(sender) => void handleSelectContactSuggestion(sender, 'from')}
         hideBatchToolbar={mvShell}
         selectionPaneHost={emptyPaneBesideList ? selectionPaneHost : null}
@@ -115,7 +151,7 @@ export function renderMailList({
         // does, so j / k go on from there (#1701). Not while a message
         // is open: ticking a row beside it doesn't close it.
         onRowTick={mvShell ? (email) => {
-          const open = useEmailStore.getState().selectedEmail;
+          const open = get().selectedEmail;
           if (open && (!cursorOnly || emailKeyFor(open) === emailKeyFor(email))) return;
           void handleEmailSelect(email, { cursor: true });
           setCursorOnly(true);
@@ -136,15 +172,14 @@ export function renderMailList({
           const restored = await cancelScheduledForEdit(email);
           if (restored === undefined) return;
           if (email.isSmimeScheduled) {
-            setComposerMode('compose');
-            setPendingDraft(null);
+            await composeAgain();
           } else if (restored) {
             // Restored through the active login's client, the one
             // Scheduled lists - not a login browsed before.
             await handleEditDraft(restored, { accountId: email.scheduledAccountId, localAccountId: activeAccountId ?? undefined }).catch(reportDraftOpenFailure);
-            return;
+          } else {
+            reportDraftOpenFailure(new Error('The cancelled message could not be loaded'));
           }
-          revealComposer();
         }}
         onRescheduleScheduled={(email) => setRescheduleTarget(email)}
         onCancelScheduledSend={handleCancelScheduledSend}
@@ -156,43 +191,18 @@ export function renderMailList({
           else void handleEmailSelect(email);
         } : handleEmailSelect}
         onOpenSearchResult={handleEmailSelect}
+        onViewSource={showSource}
         onEmailPrefetch={handleEmailPrefetch}
-        onEmailDoubleClick={!isEmbedded ? (windowDoubleClick ? (email) => {
+        onEmailDoubleClick={isEmbedded ? (email) => {
+          openInTab(email, "front");
+          onOpenedElsewhere(email);
+        } : (windowDoubleClick ? (email) => {
           // A draft goes back in the composer, as it does from a single click.
-          if (email.keywords?.$draft) void handleEditDraft(email);
+          if (email.keywords?.$draft) void handleEditDraft(email).catch(reportDraftOpenFailure);
           else openEmailInWindow?.(email);
-        } : undefined) : ((email) => {
-          const store = useProTabStore.getState();
-          const hasSplit = store.tabs.some((tab) => tab.paneId === 'split');
-          // In a split, open on the *other* side so this list stays
-          // visible; the shared reader tab keeps repeated
-          // double-clicks driving a single tab instead of piling up.
-          const sourcePane = proPaneId ?? 'main';
-          const targetPane = hasSplit
-            ? (sourcePane === 'main' ? 'split' : 'main')
-            : sourcePane;
-          // The tab reads the row again through the login and account
-          // it was listed from, and a draft reopened there is saved
-          // over and removed through them.
-          const source = listRowSource(email, {
-            isScheduledView,
-            viewingAccountId,
-            activeAccountId,
-            accountId: resolveUnstampedEmailAccountId({
-              mailboxes: viewMailboxes,
-              selectedMailbox,
-              searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-              searchMailboxId,
-            }),
-          });
-          store.openEmailTab({
-            accountId: source.accountId ?? '',
-            clientAccountId: source.localAccountId,
-            emailId: email.id,
-            mailboxId: selectedMailbox,
-            title: email.subject?.trim() || t('email_composer.new_message'),
-          }, { pane: targetPane, reuseReader: hasSplit });
-        })}
+          onOpenedElsewhere(email);
+        } : undefined)}
+        onOpenInTab={isEmbedded ? openInTab : undefined}
         onOpenConversation={handleOpenConversation}
         conversationInReader={paneConversationView}
         // Context menu handlers
@@ -240,7 +250,7 @@ export function renderMailList({
         onOpenAttachment={handleOpenListAttachment}
         loadAttachments={loadListAttachments}
         onEditDraft={(email) => {
-          handleEditDraft(email);
+          void handleEditDraft(email).catch(reportDraftOpenFailure);
         }}
         onEditAsNew={(email) => { void handleEditAsNew(email).catch(reportEditAsNewFailure); }}
         className="flex-1 min-h-0"

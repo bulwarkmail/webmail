@@ -140,7 +140,9 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
 
   const [mode, setMode] = useState<"icon" | "image">("icon");
   const [selectedIcon, setSelectedIcon] = useState(DEFAULT_ICON);
-  const [backgroundColor, setBackgroundColor] = useState(defaultBgColor);
+  // Null until one is picked: the default follows the address, which can come later.
+  const [pickedColor, setBackgroundColor] = useState<string | null>(null);
+  const backgroundColor = pickedColor ?? defaultBgColor;
   const [uploadedImage, setUploadedImage] = useState<{ uri: string; mediaType: string } | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -337,7 +339,7 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
         <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
           {renderBadge("md", true)}
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">
               {t("preview_sidebar")}
             </p>
             <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">

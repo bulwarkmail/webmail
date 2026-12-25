@@ -4,6 +4,7 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, Plus, Tag } from "@/components/icons";
 import { Input } from "@/components/ui/input";
+import { isComposingKey } from "@/lib/composing-key";
 
 export function CategoryComboBox({
   keywordsStr,
@@ -64,6 +65,7 @@ export function CategoryComboBox({
 
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       if (inputValue.trim()) {

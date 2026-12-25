@@ -90,6 +90,15 @@ describe('a plugin\'s settings page', () => {
     expect(stored().rating).toBe('pg');
   });
 
+  it('adds the valid entries of a pasted list and leaves the refused one in the field', () => {
+    render(<PluginSettingsPage pluginId="demo" />);
+    const input = screen.getByLabelText('Safe domains');
+    fireEvent.paste(input, { clipboardData: { getData: () => 'a.example, bad entry, b.example' } });
+    expect(stored().domains).toEqual(['a.example', 'b.example']);
+    expect(input).toHaveValue('bad entry');
+    expect(within(rowOf('Safe domains')).getByRole('alert')).toHaveTextContent('error_domain');
+  });
+
   it('takes list entries as tags, tidied, and refuses one that is not a domain', () => {
     render(<PluginSettingsPage pluginId="demo" />);
     const input = screen.getByLabelText('Safe domains');

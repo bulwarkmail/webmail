@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { X, UsersGroup, Loader2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { looksLikeEmailAddress } from "@/lib/validation";
+import { isComposingKey } from "@/lib/composing-key";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
@@ -119,10 +120,12 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
     setQuery("");
     setSuggestions([]);
     setShowSuggestions(false);
+    clearTimeout(debounceRef.current);
     inputRef.current?.focus();
   }, [participants, onAdd]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === "ArrowDown" && showSuggestions) {
       e.preventDefault();
       setActiveIndex(i => Math.min(i + 1, suggestions.length - 1));
@@ -160,6 +163,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       setQuery("");
       setSuggestions([]);
       setShowSuggestions(false);
+      clearTimeout(debounceRef.current);
       return p;
     },
   }), [query, participants, onAdd]);
@@ -214,7 +218,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
                     <UsersGroup className="w-4 h-4 text-primary" aria-hidden />
                   </span>
                 ) : (
-                  <Avatar name={s.name} email={s.email} size="sm" className="shrink-0 w-7 h-7 text-[0.625rem]" />
+                  <Avatar name={s.name} email={s.email} size="sm" className="shrink-0 w-7 h-7 text-3xs" />
                 )}
                 <div className="min-w-0">
                   <div className="font-medium truncate" title={s.name || s.email}>{s.name || s.email}</div>
@@ -239,7 +243,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
             const status = statusOf?.(p) ?? null;
             return (
               <li key={`${p.email}-${i}`} className="flex min-h-10 items-center gap-2.5">
-                <Avatar name={p.name} email={p.email} size="sm" className="h-7 w-7 shrink-0 text-[0.625rem]" />
+                <Avatar name={p.name} email={p.email} size="sm" className="h-7 w-7 shrink-0 text-3xs" />
                 <div className="min-w-0 flex-1">
                   {!disabled ? (
                     <button

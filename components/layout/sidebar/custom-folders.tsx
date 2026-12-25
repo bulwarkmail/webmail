@@ -32,20 +32,24 @@ export function renderCustomFolders(
     onSelect,
     active = true,
     dragAccountId,
+    baseDepth,
   }: {
     sub?: boolean;
     selected: string;
     onSelect?: (mailboxId: string) => void;
     active?: boolean;
     dragAccountId?: string | null;
+    /** Set where the account is a row and its folders one tree under it: no heading of their own, this deep. */
+    baseDepth?: number;
   },
 ) {
   if (tree.length === 0) return null;
-  const expanded = !collapsedCustomFolders.has(key);
+  const headed = baseDepth === undefined;
+  const expanded = !headed || !collapsedCustomFolders.has(key);
   return (
     // A Pro account group already carries the folders menu for the whole group.
     <div data-testid="section-your-folders" onContextMenu={active && !sub ? handleFoldersHeaderContextMenu : undefined}>
-      <SidebarSectionHeader
+      {headed && <SidebarSectionHeader
         label={t("your_folders")}
         expanded={expanded}
         onToggle={() => toggleCustomFolders(key)}
@@ -55,7 +59,7 @@ export function renderCustomFolders(
         isCollapsed={isCollapsed}
         sub={sub}
         testId={`section-your-folders-header-${key}`}
-      />
+      />}
       {((expanded && !isCollapsed) || isCollapsed) && (
         <MailboxTreeRows
           nodes={tree}
@@ -68,6 +72,7 @@ export function renderCustomFolders(
           onContextMenu={active ? treeHandlers.onMailboxContextMenu : undefined}
           dragAccountId={dragAccountId}
           initials={tree.length > 1}
+          baseDepth={baseDepth}
         />
       )}
     </div>

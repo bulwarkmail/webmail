@@ -84,9 +84,9 @@ export function generateSessionSecret(): string {
 }
 
 
-/** The branding fields that have a value. Empty ones would shadow the bundled defaults. */
+/** The branding fields, the empty ones too: the step route drops their saved value, so the bundled default applies. */
 export function brandingValues(config: WizardConfig): Record<string, string> {
-  const fields = {
+  const fields: Record<string, string> = {
     faviconUrl: config.faviconUrl,
     appLogoLightUrl: config.appLogoLightUrl,
     appLogoDarkUrl: config.appLogoDarkUrl,
@@ -97,11 +97,7 @@ export function brandingValues(config: WizardConfig): Record<string, string> {
     loginPrivacyPolicyUrl: config.loginPrivacyPolicyUrl,
     loginWebsiteUrl: config.loginWebsiteUrl,
   };
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(fields)) {
-    if (value.trim() !== '') values[key] = value.trim();
-  }
-  return values;
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]));
 }
 
 

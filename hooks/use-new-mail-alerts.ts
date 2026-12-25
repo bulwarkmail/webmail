@@ -29,10 +29,11 @@ export const NEW_MAIL_BATCH_MS = 3000;
  *
  * Do not disturb silences all of it until it is turned off.
  */
-export function useNewMailAlerts(): void {
+export function useNewMailAlerts(enabled = true): void {
   const t = useTranslations("notifications");
 
   useEffect(() => {
+    if (!enabled) return;
     let batch = 0;
     let batchTimer: ReturnType<typeof setTimeout> | null = null;
     // Messages the title alert counts: since the tab was last in front.
@@ -81,5 +82,5 @@ export function useNewMailAlerts(): void {
       window.removeEventListener("focus", resetUnseen);
       if (batchTimer) clearTimeout(batchTimer);
     };
-  }, [t]);
+  }, [t, enabled]);
 }

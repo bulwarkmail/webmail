@@ -64,10 +64,11 @@ function SidebarSkeleton({ text }: { text?: TasksSkeletonText }) {
   const pad = { paddingBlock: "var(--density-sidebar-py, 4px)" };
   return (
     <div
+      data-side-pane=""
       className="hidden lg:flex lg:boot-cal-collapsed:hidden flex-col border-e border-border bg-secondary overflow-hidden flex-shrink-0"
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >
-      <div className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
+      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
         {text?.title ? <span className="text-sm font-semibold truncate">{text.title}</span> : <Bar className="h-3" w="4rem" />}
         <span className="flex items-center justify-center h-8 w-8 shrink-0">
           <Plus className="w-4 h-4" />
@@ -104,7 +105,7 @@ function SidebarSkeleton({ text }: { text?: TasksSkeletonText }) {
 function ToolbarSkeleton({ text }: { text?: TasksSkeletonText }) {
   return (
     <>
-      <div data-window-row-right="" className="hidden desk:flex items-center gap-1 px-3 h-14 box-content border-b border-border flex-shrink-0">
+      <div data-app-bar="" data-window-row-right="" className="hidden desk:flex items-center gap-1 px-3 h-14 box-content border-b border-border flex-shrink-0">
         <ToolbarIcon className="me-1">
           <Menu />
         </ToolbarIcon>

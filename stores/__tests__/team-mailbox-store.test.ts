@@ -20,7 +20,9 @@ import {
   baseSubject,
   deleteNote,
   ensureTeamLoaded,
+  flushSeen,
   loadConversation,
+  markConversationSeen,
   notesOf,
   onNotesArrived,
   pendingOf,
@@ -249,6 +251,24 @@ describe('live updates', () => {
     bobNote(server, target.key, 'after the visit', {}, serverNow + 5_000);
     await applyChanges(ref.key);
     expect(rowNotesInfo(team(), 't1')).toEqual({ count: 2, unseen: true });
+  });
+
+  it('keeps what was seen just before an account switch', async () => {
+    const server = new FakeTeamServer();
+    server.addNotesFolder();
+    localStorage.removeItem(`bulwark-team-seen:${ref.loginId}`);
+    const client = server.client();
+    await ensureTeamLoaded(ref, client);
+    // The first write is due at once, the next ones wait a minute.
+    await flushSeen(ref.loginId);
+    bobNote(server, target.key, 'new', {}, Date.now() + 5_000);
+    await applyChanges(ref.key);
+    expect(rowNotesInfo(team(), 't1').unseen).toBe(true);
+    markConversationSeen(ref.key, ['t1']);
+
+    resetTeamMailboxStore();
+    await ensureTeamLoaded(ref, client);
+    expect(rowNotesInfo(team(), 't1')).toEqual({ count: 1, unseen: false });
   });
 
   it('ignores pushes for other accounts and other clients', async () => {

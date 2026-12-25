@@ -251,7 +251,7 @@ function replyMarker(
   );
   const markerClass = cn(
     "absolute z-[1] inline-flex items-center justify-center h-5 min-w-5 max-w-20 px-1 rounded-xs",
-    "text-[0.625rem] font-semibold leading-none truncate",
+    "text-3xs font-semibold leading-none truncate",
     // A block's title runs along its top: the marker sits at the bottom.
     variant === "block" ? (continuesAfter ? "bottom-0.5 end-4" : "bottom-0.5 end-0.5") : "top-1/2 -translate-y-1/2 end-0.5",
   );

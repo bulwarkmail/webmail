@@ -58,9 +58,10 @@ export function ProtocolAccountPicker({
   // Tab stays inside, Escape cancels unless a switch is under way, and the
   // focus goes back to where it was.
   const titleId = useId();
+  const cancel = () => { if (!isSwitching) onCancel(); };
   const panelRef = useFocusTrap({
     isActive: true,
-    onEscape: () => { if (!isSwitching) onCancel(); },
+    onEscape: cancel,
     restoreFocus: true,
     initialFocus: () =>
       panelRef.current?.querySelector<HTMLElement>('[data-active-account="true"]')
@@ -68,9 +69,9 @@ export function ProtocolAccountPicker({
   });
 
   return (
-    <ModalWindow title={t("select_account_title")} onClose={() => { if (!isSwitching) onCancel(); }}>
+    <ModalWindow title={t("select_account_title")} onClose={cancel}>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div data-modal-backdrop="" className="absolute inset-0 bg-black/50 backdrop-blur-[1px]" onClick={onCancel} aria-hidden="true" />
+        <div data-modal-backdrop="" className="absolute inset-0 bg-black/50 backdrop-blur-[1px]" onClick={cancel} aria-hidden="true" />
         <div
           ref={panelRef}
           role="dialog"
@@ -87,8 +88,9 @@ export function ProtocolAccountPicker({
             </div>
             <button
               type="button"
-              onClick={onCancel}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              onClick={cancel}
+              disabled={isSwitching}
+              className="disabled:opacity-50 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label={tCommon("close")}
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -149,13 +151,13 @@ export function ProtocolAccountPicker({
                         {text.title}
                       </span>
                       {isActive && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.625rem] font-medium text-primary">
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-3xs font-medium text-primary">
                           {t("active_account")}
                         </span>
                       )}
                     </div>
                     {text.subtitle && <p className="truncate text-xs text-muted-foreground">{text.subtitle}</p>}
-                    <p className="truncate text-[0.625rem] text-muted-foreground">{host}</p>
+                    <p className="truncate text-3xs text-muted-foreground">{host}</p>
                   </div>
                 </button>
               );

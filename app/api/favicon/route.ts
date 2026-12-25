@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
-import { getRootDomain } from '@/lib/root-domain';
+import { registrableDomain } from '@/lib/public-suffixes';
 import { readBodyCapped } from '@/lib/security/capped-body';
-import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-access';
+import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess } from '@/lib/sender-icon-access';
 
 // In-memory LRU cache: domain -> { data, contentType, fetchedAt }
 const CACHE_MAX_SIZE = 1000;
@@ -47,6 +47,10 @@ const MISSING_FAVICON_HEADERS = {
   'Cache-Control': 'private, max-age=86400', // 1 day
   'X-Bulwark-Favicon': 'missing',
 };
+// The icon service is out of reach or refuses for now: asked again soon.
+const OUTAGE_HEADERS = { ...MISSING_FAVICON_HEADERS, 'Cache-Control': 'private, max-age=300' }; // 5 min
+/** Answers of the icon service that say there is no icon; any other error is an outage. */
+const NO_ICON_STATUSES = new Set([400, 404, 410]);
 // Nothing was fetched yet (busy, or this caller's budget or running fetches
 // are used up): the next request asks again.
 const NOT_YET_HEADERS = { ...MISSING_FAVICON_HEADERS, ...NO_STORE };
@@ -101,7 +105,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Resolve to root domain so subdomains share the same favicon lookup
-  const normalizedDomain = getRootDomain(domain.toLowerCase());
+  const normalizedDomain = registrableDomain(domain.toLowerCase());
   const refreshAfter = parseRefreshAfter(request.nextUrl.searchParams.get('v'));
 
   // Check negative cache (domains known to have no favicon)
@@ -123,15 +127,15 @@ export async function GET(request: NextRequest) {
   // instance open one connection per made-up domain name. Over any of them
   // the icon is simply missing for now; the browser asks again later.
   if (upstreamInFlight >= MAX_UPSTREAM_IN_FLIGHT) {
-    return new NextResponse(TRANSPARENT_PNG, { headers: NOT_YET_HEADERS });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: NOT_YET_HEADERS });
   }
   const lease = lookupLease(access.caller, 'favicon');
   if (!(await lease.take())) {
-    return new NextResponse(TRANSPARENT_PNG, { headers: NOT_YET_HEADERS });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: NOT_YET_HEADERS });
   }
   if (upstreamInFlight >= MAX_UPSTREAM_IN_FLIGHT) {
     await lease.release();
-    return new NextResponse(TRANSPARENT_PNG, { headers: NOT_YET_HEADERS });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: NOT_YET_HEADERS });
   }
   upstreamInFlight++;
   try {
@@ -142,6 +146,7 @@ export async function GET(request: NextRequest) {
       { signal: AbortSignal.timeout(5000), redirect: 'error' }
     );
 
+    if (!upstream.ok && !NO_ICON_STATUSES.has(upstream.status)) throw new Error(`HTTP ${upstream.status}`);
     if (!upstream.ok) {
       evictNegativeOldest();
       negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
@@ -176,14 +181,11 @@ export async function GET(request: NextRequest) {
       headers: faviconHeaders(contentType),
     });
   } catch {
-    // A refresh that can't reach upstream keeps showing the icon we have.
+    // A refresh the icon service doesn't answer keeps showing the icon we have.
     if (cached) {
       return new NextResponse(cached.data, { headers: faviconHeaders(cached.contentType) });
     }
-    return new NextResponse(null, {
-      status: 502,
-      headers: { 'Cache-Control': 'private, max-age=300' }, // 5 min
-    });
+    return new NextResponse(new Uint8Array(NOT_NOW_PNG), { headers: OUTAGE_HEADERS });
   } finally {
     upstreamInFlight--;
     await lease.release();

@@ -74,8 +74,8 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
     return activeSenders.filter((email) => email.toLowerCase().includes(query));
   }, [activeSenders, searchQuery]);
 
-  // Show search only when 5+ senders
-  const showSearch = activeSenders.length >= 5;
+  // Show search only when 5+ senders, or while it filters the list
+  const showSearch = activeSenders.length >= 5 || searchQuery !== "";
 
   // Focus input when adding mode is enabled
   useEffect(() => {
@@ -212,7 +212,6 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
         ? <div className="w-full pt-4"><OrgLockedNote /><p className="mt-1 text-xs text-muted-foreground">{tLock("trusted_senders_note")}</p></div>
         : !isLoading && (!isEmpty || isAdding) ? <div className="w-full pt-4">{addRow}</div> : undefined}
     >
-      {/* Search (only when 5+ senders) */}
       {showSearch && (
         <div className="px-6 py-3 border-b border-border">
           <div className="relative">

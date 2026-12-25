@@ -16,6 +16,9 @@ import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator, isContextMenuOpen } from "@/components/ui/context-menu";
+import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import {
   selectUnreadCount,
   useNotificationCenterStore,
@@ -46,6 +49,7 @@ function EntryIcon({ entry }: { entry: CenterEntry }) {
  */
 export function NotificationPanel({ onClose, className, sheet = false }: { onClose: () => void; className?: string; sheet?: boolean }) {
   const t = useTranslations("notification_center");
+  const tCommon = useTranslations("files");
   const format = useFormatter();
   const router = useRouter();
   const { appName } = useConfig();
@@ -55,7 +59,16 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
   const markAllRead = useNotificationCenterStore((s) => s.markAllRead);
   const dismiss = useNotificationCenterStore((s) => s.dismiss);
   const clear = useNotificationCenterStore((s) => s.clear);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [entries]);
+  const entryMenu = useContextMenu<CenterEntry>();
+  const target = useMenuTarget(entryMenu);
+  const menuEntry = entryMenu.contextMenu.data;
+  const pick = (run: () => void) => () => { entryMenu.closeContextMenu(); run(); };
 
   // The router adds the locale and the mount prefix itself, so it gets the
   // bare path. A mail link goes to the mail page as the mention's Show does:
@@ -118,12 +131,12 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
                   <span className="flex items-baseline gap-2">
                     {/* The whole text, wrapped: an entry has nothing that shows more (#1834). */}
                     <span className={cn("flex-1 min-w-0 wrap-anywhere text-sm", !entry.read && "font-semibold")}>{entry.title}</span>
-                    <time dateTime={new Date(entry.time).toISOString()} className="flex-shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">
-                      {format.relativeTime(new Date(entry.time), now)}
+                    <time dateTime={new Date(entry.time).toISOString()} className="flex-shrink-0 text-2xs text-muted-foreground tabular-nums">
+                      {format.relativeTime(new Date(Math.min(entry.time, now)), now)}
                     </time>
                   </span>
                   {entry.body && <span className="block text-xs text-muted-foreground wrap-anywhere">{entry.body}</span>}
-                  <span className="block text-[0.6875rem] text-muted-foreground truncate">
+                  <span className="block text-2xs text-muted-foreground truncate">
                     {entry.level !== "info" && <span className="sr-only">{t(entry.level === "error" ? "level_error" : "level_warning")}: </span>}
                     {source}
                   </span>
@@ -134,7 +147,7 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
               </>
             );
             return (
-              <li key={entry.id} data-entry-source={entry.pluginId ?? "app"} data-entry-path={entry.path}>
+              <li key={entry.id} data-menu-row="" {...target(entry)} data-entry-source={entry.pluginId ?? "app"} data-entry-path={entry.path}>
                 <div className="flex items-start">
                   <button
                     type="button"
@@ -173,6 +186,18 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
           })}
         </ul>
       )}
+      {/* Over the panel, which is a dialog of its own kind. */}
+      <ContextMenu ref={entryMenu.menuRef} isOpen={entryMenu.contextMenu.isOpen} position={entryMenu.contextMenu.position} onClose={entryMenu.closeContextMenu} overDialog>
+        {menuEntry && (
+          <>
+            {(menuEntry.path || menuEntry.pluginId) && <ContextMenuItem icon={ExternalLink} label={tCommon("open")} onClick={pick(() => openEntry(menuEntry))} />}
+            <ContextMenuItem icon={X} label={t("dismiss")} onClick={pick(() => dismiss(menuEntry.id))} />
+            <ContextMenuSeparator />
+            <ContextMenuItem icon={CheckCheck} label={t("mark_all_read")} disabled={unread === 0} onClick={pick(markAllRead)} />
+            <ContextMenuItem icon={ClearAll} label={t("clear")} onClick={pick(clear)} />
+          </>
+        )}
+      </ContextMenu>
     </div>
   );
 }
@@ -246,7 +271,8 @@ export function NotificationBell({ placement, className }: { placement: "side" |
     window.addEventListener("resize", position);
     return () => window.removeEventListener("resize", position);
   }, [open, position]);
-  useOutsidePress(open, [buttonRef, panelRef], () => setOpen(false));
+  // A press on or beside the menu of an entry is the menu's.
+  useOutsidePress(open, [buttonRef, panelRef], () => { if (!isContextMenuOpen()) setOpen(false); });
   useEscapeKey(open, () => {
     setOpen(false);
     buttonRef.current?.focus();
@@ -270,12 +296,14 @@ export function NotificationBell({ placement, className }: { placement: "side" |
         aria-haspopup="dialog"
         aria-expanded={open}
         data-notification-bell=""
+        data-rail-button={placement === "side" ? "" : undefined}
       >
         <Bell className={placement === "side" ? "w-[18px] h-[18px]" : "w-5 h-5"} />
         {unread > 0 && (
           <span
+            data-rail-badge=""
             className={cn(
-              "absolute flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[0.625rem] font-bold",
+              "absolute flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-3xs font-bold",
               placement === "side" ? "-top-0.5 -end-0.5" : "top-1.5 end-1.5",
             )}
             aria-hidden="true"

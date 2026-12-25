@@ -290,7 +290,7 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
   ],
   interfaceLayout: [
     { value: 'default', label: 'Default', labelKey: `${AP}.interface_layout.default` },
-    { value: 'mountain-view', label: 'Search bar on top', labelKey: `${AP}.interface_layout.mountain_view` },
+    { value: 'mountain-view', label: 'Full width', labelKey: `${AP}.interface_layout.mountain_view` },
   ],
   messageDoubleClick: [
     { value: 'reading-pane', label: 'Open in reading pane', labelKey: `${EB}.message_double_click.reading_pane` },
@@ -305,6 +305,7 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
     { value: 'split', label: 'Split pane', labelKey: `${EB}.mail_layout.split` },
     { value: 'focus', label: 'Focused list', labelKey: `${EB}.mail_layout.focus` },
     { value: 'horizontal', label: 'Reading pane at bottom', labelKey: `${EB}.mail_layout.horizontal` },
+    { value: 'wide', label: 'Reading pane at bottom, full width', labelKey: `${EB}.mail_layout.wide` },
   ],
   externalContentPolicy: [
     { value: 'allow', label: 'Always allow', labelKey: `${EB}.external_content.allow` },

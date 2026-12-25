@@ -108,6 +108,9 @@ export function useConfigEditor({ savedText, revertedText }: { savedText: string
       });
       await reload();
       if (revertedText) setMessage({ type: 'success', text: revertedText(key) });
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setMessage({ type: 'error', text: data.error || t('save_failed') });
     }
   }
 

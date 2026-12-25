@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, Select, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { FONT_SIZES, type FontSize } from '@/lib/accessibility-settings';
+import { FONT_SIZES, withinToastMinimum, type FontSize } from '@/lib/accessibility-settings';
 import { ACCESSIBILITY_PRESET_IDS, presetChanges, type AccessibilityPresetId, type PresetChange } from '@/lib/accessibility-presets';
 import { noteSignedOutChoice } from '@/lib/signed-out-choices';
 
@@ -19,7 +19,7 @@ export function QuickPanel({ isOpen, onClose, signedIn }: { isOpen: boolean; onC
   const t = useTranslations('accessibility_panel');
   const tA = useTranslations('settings.accessibility');
   const settings = useSettingsStore();
-  const { isSettingLocked, isSettingHidden } = usePolicyStore();
+  const { isSettingLocked, isSettingHidden, getRestriction } = usePolicyStore();
   const [applied, setApplied] = useState<{ id: AccessibilityPresetId; changes: PresetChange[] } | null>(null);
   const set = (key: string, value: unknown) => {
     settings.updateSetting(key as SettingKey, value as never);
@@ -39,7 +39,8 @@ export function QuickPanel({ isOpen, onClose, signedIn }: { isOpen: boolean; onC
   );
 
   const applyPreset = (id: AccessibilityPresetId) => {
-    const changes = presetChanges(id, useSettingsStore.getState() as unknown as Record<string, unknown>, isSettingLocked);
+    const changes = presetChanges(id, useSettingsStore.getState() as unknown as Record<string, unknown>, isSettingLocked,
+      (key, value) => withinToastMinimum(key, value, getRestriction('toastDuration')?.min));
     for (const change of changes) set(change.key, change.to);
     setApplied({ id, changes });
   };

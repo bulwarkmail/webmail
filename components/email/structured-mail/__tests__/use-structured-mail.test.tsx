@@ -72,4 +72,14 @@ describe('useStructuredMail', () => {
     renderHook(() => useStructuredMail(mail('f', ld(ORDER), null)));
     expect(asked).toBe(1);
   });
+
+  it('never shows the cards of another account\'s message with the same id', async () => {
+    gate(true);
+    const card = (orderNumber: string) => ({ kind: 'shipment' as const, key: `shipment|order:${orderNumber}`, orderNumber, merchant: 'Shop', items: [], parcels: [], source: 'pkpass' as const });
+    CARD_SOURCES.push(async ({ email }) => (email.sourceClientAccountId === 'one' ? [card('SO-ONE')] : new Promise(() => {})));
+    const { result, rerender } = renderHook(({ account }) => useStructuredMail({ ...mail('same', ld(ORDER)), sourceClientAccountId: account }), { initialProps: { account: 'one' } });
+    await waitFor(() => expect(result.current).toHaveLength(2));
+    rerender({ account: 'two' });
+    expect(result.current).toMatchObject([{ orderNumber: 'SO-1' }]);
+  });
 });

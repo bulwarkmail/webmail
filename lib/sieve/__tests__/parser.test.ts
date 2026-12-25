@@ -242,6 +242,18 @@ describe('parseScript', () => {
       expect(result.rules).toEqual([]);
     });
 
+    it('reads "starts with" and "ends with" back as typed without the metadata, and leaves other patterns alone', () => {
+      const conditions: FilterRule['conditions'] = [
+        { field: 'subject', comparator: 'ends_with', value: '?' },
+        { field: 'subject', comparator: 'starts_with', value: ['a*b\\c', 'why?'] },
+        { field: 'subject', comparator: 'matches', value: 'a?b*' },
+      ];
+      const script = generateScript([{ id: '1', name: 'Q', enabled: true, matchType: 'all', conditions, actions: [{ type: 'mark_read' }], stopProcessing: false }]);
+      expect(script).toContain('"*\\\\?"');
+      const external = parseScript(script.slice(script.indexOf('# Rule: Q')));
+      expect(external.rules[0].conditions).toEqual(conditions);
+    });
+
     it('preserves all comparator types through round-trip', () => {
       const comparators = ['contains', 'not_contains', 'is', 'not_is', 'starts_with', 'ends_with', 'matches'] as const;
       const rules = comparators.map((comparator, i) => makeRule({

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Lock, Plus, RotateCcw } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/ui/number-input';
 import { Badge } from '@/components/admin/badge';
 import { AdminLink } from '@/components/admin/admin-link';
 import { inputClass, RevertButton } from '@/components/admin/config-items';
@@ -151,11 +152,11 @@ export function SettingValueInput({ setting, value, onChange, ariaLabel }: {
   }
   if (setting.type === 'number') {
     return (
-      <input
-        type="number"
+      <NumberInput
+        integer={false}
         aria-label={ariaLabel}
-        value={typeof value === 'number' ? value : ''}
-        onChange={(e) => { if (e.target.value !== '' && Number.isFinite(Number(e.target.value))) onChange(Number(e.target.value)); }}
+        value={typeof value === 'number' ? value : undefined}
+        onChange={onChange}
         className={cn(inputClass, 'w-28')}
       />
     );
@@ -378,12 +379,12 @@ function OtherDefaults({ policy, scopeId, onChange }: { policy: SettingsPolicy; 
       })}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="block">
-          <span className="mb-1 block text-[0.6875rem] font-medium text-muted-foreground">{t('other_key')}</span>
+          <span className="mb-1 block text-2xs font-medium text-muted-foreground">{t('other_key')}</span>
           <input type="text" value={key} onChange={(e) => setKey(e.target.value)} placeholder="dateFormat" autoComplete="off" spellCheck={false}
             className={cn(inputClass, 'w-48 font-mono')} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[0.6875rem] font-medium text-muted-foreground">{t('other_value')}</span>
+          <span className="mb-1 block text-2xs font-medium text-muted-foreground">{t('other_value')}</span>
           <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="iso" autoComplete="off" spellCheck={false}
             className={cn(inputClass, 'w-40')} />
         </label>

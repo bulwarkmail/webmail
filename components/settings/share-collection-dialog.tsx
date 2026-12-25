@@ -303,7 +303,7 @@ export function ShareCollectionDialog({
                         <div className="text-sm font-medium truncate flex items-center gap-2">
                           {p.name}
                           {p.type === "group" && (
-                            <span className="text-[0.6875rem] font-normal text-muted-foreground bg-muted rounded px-1 py-0.5">
+                            <span className="text-2xs font-normal text-muted-foreground bg-muted rounded px-1 py-0.5">
                               {t("group")}
                             </span>
                           )}

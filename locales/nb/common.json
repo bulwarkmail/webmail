@@ -484,9 +484,19 @@
       "yesterday": "I går",
       "last_week": "Forrige uke",
       "last_month": "Forrige måned",
-      "older": "Eldre"
+      "older": "Eldre",
+      "tagged": "Med etikett",
+      "untagged": "Uten etikett",
+      "size_small": "Under 100 KB",
+      "size_medium": "100 KB til 1 MB",
+      "size_large": "1 til 10 MB",
+      "size_huge": "Over 10 MB",
+      "none": "Ingen",
+      "unread": "Uleste",
+      "read": "Lest",
+      "starred": "Stjernemerket",
+      "not_starred": "Uten stjerne"
     },
-    "group_by_date": "Grupper etter dato",
     "sections": {
       "unread": "Uleste",
       "everything_else": "Alt annet",
@@ -722,7 +732,6 @@
     "source_load_failed": "Kunne ikke laste inn meldingskilden. Prøv igjen, eller eksporter den som .eml.",
     "source_copy_failed": "Kunne ikke kopiere kilden",
     "source_truncated": "Viser de første {size}. Eksporter meldingen for resten.",
-    "source_copied": "Meldingskilden er kopiert til utklippstavlen",
     "attachments": "Vedlegg",
     "attachments_count": "{count, plural, one {# vedlegg} other {# vedlegg}}",
     "attachments_show_more": "Vis {count} til",
@@ -1652,6 +1661,7 @@
     "left_folder": "{count, plural, one {Fjernet fra {folder}. Den blir i den andre mappen sin.} other {# fjernet fra {folder}. De blir i de andre mappene sine.}}",
     "plugin_stopped_action": "Et tillegg stoppet dette.",
     "error_loading": "Kunne ikke laste inn e-poster",
+    "accounts_not_loaded": "Kunne ikke laste inn e-post fra {accounts}.",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",
     "click_to_view": "Klikk for å se",
@@ -1762,6 +1772,9 @@
     "download_blocked": "Organisasjonen din har slått av nedlasting.",
     "export_blocked": "Organisasjonen din har slått av eksport av e-post.",
     "print_blocked": "Organisasjonen din har slått av utskrift."
+  },
+  "policy_load": {
+    "missing": "Innstillingene til organisasjonen din kunne ikke lastes inn. Nedlasting, eksport og utskrift er slått av til de er lastet inn."
   },
   "third_party": {
     "push_needs_relay": "Push-varsler trenger et push-relé som organisasjonen din driver, og det er ikke satt opp noe. Ny e-post vises fortsatt mens appen er åpen.",
@@ -1890,7 +1903,18 @@
       "default_badge": "Standard",
       "admin_enforced": "Påtvunget av administrator",
       "show_all": "Vis alle {count} temaer",
-      "show_fewer": "Vis færre"
+      "show_fewer": "Vis færre",
+      "changes": "Endrer også {parts}. Dine egne innstillinger kommer tilbake når du velger et annet tema.",
+      "part": {
+        "tabs": "faner",
+        "layout": "oppsettet",
+        "list": "meldingslisten",
+        "spacing": "avstanden",
+        "reading": "lesingen",
+        "writing": "skrivingen",
+        "keys": "tastatursnarveiene"
+      },
+      "changes_much": "Endrer også oppsettet av vinduet, meldingslisten og tastatursnarveiene. Dine egne innstillinger kommer tilbake når du velger et annet tema."
     },
     "tab_groups": {
       "apps": "Apper",
@@ -1980,7 +2004,9 @@
         "label": "Grensesnittoppsett",
         "description": "Hvor søk, navigasjon og verktøylinjer ligger",
         "default": "Standard",
-        "mountain_view": "Søkefelt øverst"
+        "mountain_view": "Full bredde",
+        "tabs": "Faner",
+        "tabs_narrow": "Krever et bredere vindu"
       },
       "animations": {
         "label": "Aktiver animasjoner",
@@ -2051,12 +2077,6 @@
         "label": "Kompakte delte postbokser",
         "description": "Vis hver delte postboks som én rad som åpner innboksen, med mappene under. Tomme mapper som Utkast eller Papirkurv utelates."
       },
-      "pro_interface": {
-        "label": "Pro-grensesnitt (eksperimentelt)",
-        "description": "Skrivebordsoppsett for erfarne brukere, med meldinger i flere faner og arbeidsflyter på tvers av kontoer. Standardgrensesnittet påvirkes ikke, og du kan bytte tilbake når som helst.",
-        "open_label": "Åpne Pro-grensesnittet",
-        "back_to_standard": "Tilbake til standardgrensesnittet"
-      },
       "cross_unread": {
         "label": "Ulest",
         "description": "Vis Ulest i den samlede postkassen, med ulest e-post fra de valgte mappene."
@@ -2084,8 +2104,7 @@
         "layout": "Oppsett",
         "sidebar": "Sidepanel",
         "accounts": "Flere kontoer",
-        "accounts_description": "Hvordan kontoene og de delte postkassene dine vises sammen.",
-        "experimental": "Eksperimentelt"
+        "accounts_description": "Hvordan kontoene og de delte postkassene dine vises sammen."
       },
       "account_marker": {
         "label": "Skill kontoene fra hverandre",
@@ -2406,11 +2425,12 @@
         "focus": "Fokusert liste",
         "focus_description": "Listen, så meldingen i full bredde",
         "horizontal": "Leseruten nederst",
-        "horizontal_description": "Meldingen under listen"
+        "horizontal_description": "Meldingen under listen",
+        "wide": "Leseruten nederst, full bredde"
       },
       "list_columns": {
-        "label": "Vis listen som kolonner",
-        "description": "Vis enlinjesrader som en tabell med kolonnene Fra, Emne, Dato og Størrelse under en overskrift."
+        "label": "Vis listen som tabell",
+        "description": "Én linje per melding, med kolonner du kan sortere, flytte og endre størrelse på."
       },
       "show_preview": {
         "label": "Vis forhåndsvisningstekst",
@@ -2669,8 +2689,8 @@
         "description": "Legger til en retningsknapp på verktøylinjen for å angi avsnitt fra venstre mot høyre eller høyre mot venstre"
       },
       "group_by_date": {
-        "label": "Grupper etter dato",
-        "description": "Vis meldinger under datooverskrifter som I dag, I går og Forrige uke. Gjelder bare når listen er sortert etter dato."
+        "label": "Gruppeoverskrifter",
+        "description": "Vis overskrifter som følger sorteringen, for eksempel I dag og I går, eller avsenderens navn."
       },
       "group_conversations": {
         "label": "Grupper meldinger etter samtale",
@@ -3291,6 +3311,25 @@
       "description": "Tilpass hvordan nedlastede e-poster og vedlegg navngis.",
       "reset": "Gjenopprett standardinnstillinger",
       "preview": "Forhåndsvisning:",
+      "tokens": {
+        "date": "Dato og klokkeslett (2026-05-22 14.05.33)",
+        "date_short": "Dato (2026-05-22)",
+        "time": "Klokkeslett (14.05.33)",
+        "year": "År, 4 sifre",
+        "month": "Måned, 2 sifre",
+        "day": "Dag, 2 sifre",
+        "from": "Avsenderens navn, ellers delen før @",
+        "from_email": "Avsenderens adresse",
+        "from_name": "Avsenderens navn",
+        "to": "Den første mottakerens navn, ellers delen før @",
+        "to_email": "Den første mottakerens adresse",
+        "to_name": "Den første mottakerens navn",
+        "subject": "Emne",
+        "filename": "Vedleggets navn med filtype",
+        "name": "Vedleggets navn uten filtype",
+        "ext": "Filtype uten punktum",
+        "count": "Antall e-poster"
+      },
       "email_template": {
         "label": "Filnavn for e-post (.eml)",
         "description": "Malen som brukes når du eksporterer en e-post eller drar den ut til filsystemet. Filtypen .eml legges til automatisk."
@@ -4082,7 +4121,9 @@
       "reading_pane": "leserute forhåndsvisningsrute delt visning",
       "week_start": "ukestart første ukedag mandag søndag",
       "empty_trash": "tøm papirkurven papirkurv slettede elementer",
-      "do_not_disturb": "stille timer lydløs stillhet"
+      "do_not_disturb": "stille timer lydløs stillhet",
+      "search_bar_top": "Søkefelt øverst",
+      "tabs": "Pro-grensesnitt Tabs faner side om side delt visning Thunderbird"
     },
     "desktop_notifications": {
       "title": "På denne datamaskinen",
@@ -4107,7 +4148,8 @@
   },
   "layout_preview": {
     "default_description": "Apper og mapper til venstre, søk over listen",
-    "mountain_view_description": "Søk over hele toppen, meldinger åpnes i full bredde"
+    "mountain_view_description": "Listen fyller vinduet, en melding åpnes på samme plass, og søket er øverst",
+    "tabs_description": "Meldinger, mapper og apper åpnes i faner, to side om side om du vil. Bare på denne enheten."
   },
   "setup": {
     "title": "Oppsett av Bulwark Webmail",
@@ -4521,7 +4563,8 @@
       "actions": "E-posthandlinger",
       "global": "Generelt",
       "threads": "Tråder",
-      "composer": "Skriving"
+      "composer": "Skriving",
+      "tabs": "Faner"
     },
     "navigation": {
       "next_email": "Neste e-post",
@@ -4566,7 +4609,16 @@
       "template_picker": "Åpne malvelgeren"
     },
     "single_keys_off": "Hurtigtaster med én tast er slått av. Hurtigtaster med Ctrl, Alt eller ⌘ virker fortsatt, og det gjør også Delete, Enter, Escape og piltastene.",
-    "tip_single_keys_off": "Du kan slå dem på igjen under Innstillinger > Tilgjengelighet."
+    "tip_single_keys_off": "Du kan slå dem på igjen under Innstillinger > Tilgjengelighet.",
+    "tabs": {
+      "next": "Neste fane",
+      "previous": "Forrige fane",
+      "close": "Lukk fane",
+      "reopen": "Gjenåpne lukket fane",
+      "move": "Flytt fanen til høyre eller venstre",
+      "move_side": "Flytt fanen til den andre siden",
+      "other_side": "Gå til den andre siden"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# melding i denne samtalen} other {# meldinger i denne samtalen}}",
@@ -4814,6 +4866,7 @@
     "delete_category": "Slett kategori",
     "category_deleted": "Kategorien «{name}» er slettet",
     "category_delete_failed": "Kunne ikke slette kategorien",
+    "category_delete_partial": "Kunne ikke fjerne kategorien «{name}» fra: {contacts}",
     "undo": "Angre",
     "category_added": "Kontakt lagt til i {name}",
     "category_added_plural": "{count} kontakter lagt til i {name}",
@@ -4918,6 +4971,10 @@
       "gender": "Kjønn",
       "gender_masculine": "Mann",
       "gender_feminine": "Kvinne",
+      "gender_neuter": "Intetkjønn",
+      "gender_common": "Felleskjønn",
+      "gender_animate": "Levende",
+      "gender_inanimate": "Ikke-levende",
       "gender_other": "Annet",
       "gender_none": "Ikke aktuelt",
       "gender_unknown": "Ukjent",
@@ -5680,6 +5737,7 @@
       "import_button": "Importer valgte hendelser",
       "importing": "Importerer hendelser...",
       "success": "{count, plural, one {# hendelse importert} other {# hendelser importert}}",
+      "refused": "{count, plural, one {# hendelse kunne ikke importeres} other {# hendelser kunne ikke importeres}}: {reason}",
       "error": "Kunne ikke importere kalenderen",
       "file_too_large": "Filen er større enn grensen på 10 MB",
       "invalid_format": "Ugyldig kalenderfilformat"
@@ -6771,7 +6829,9 @@
     "quota_desc": "Følg med på størrelsen på postkassen her. Sirkelen fylles opp etter hvert som du bruker mer plass.",
     "settings_section": "Kom i gang",
     "email_list_desc_phone": "E-postene dine vises her. Trykk på en for å lese den, eller hold fingeren på den for flere handlinger.",
-    "contacts_list_desc_phone": "Her er kontaktene dine. Trykk på en kontakt for å se alle detaljene. Du kan også opprette nye kontakter, importere vCard-filer eller ordne kontakter i grupper."
+    "contacts_list_desc_phone": "Her er kontaktene dine. Trykk på en kontakt for å se alle detaljene. Du kan også opprette nye kontakter, importere vCard-filer eller ordne kontakter i grupper.",
+    "tabs_title": "Fanene dine",
+    "tabs_desc": "Dobbeltklikk på en melding for å holde den åpen i en fane. Apper åpnes også i faner. Dra en fane til venstre eller høyre kant av vinduet for å se to samtidig."
   },
   "unified_mailbox": {
     "search_unavailable": "Søk er ikke tilgjengelig i den samlede visningen"
@@ -6824,11 +6884,13 @@
     "skip_too_large": "Større enn serveren tillater: {count}",
     "skip_deleted": "Slettet i Thunderbird: {count}",
     "skip_embedded": "Meldinger lagt ved andre meldinger: {count}",
+    "skip_attachment": "Vedlegg som ikke kunne leses: {count}",
     "skip_contact": "Kontakter: {count}",
     "skip_calendar": "Kalenderelementer: {count}",
     "skip_other": "Andre elementer: {count}",
     "summary_failed": "Kunne ikke importeres: {count}",
     "failure_invalid": "ikke en gyldig melding",
+    "failure_unreadable_file": "filen er skadet eller pakket på en måte Bulwark ikke kan lese",
     "untitled": "(uten emne)",
     "cancelled_hint": "Importer de samme filene til samme mappe igjen for å fortsette senere.",
     "close": "Lukk",
@@ -7761,7 +7823,6 @@
     "recent_searches": "Nylige søk",
     "recurring": "Gjentakende",
     "no_subject": "(uten emne)",
-    "empty_hint": "Søk i e-post, kontakter, hendelser og filer på alle kontoer. Prøv from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Flatt etter dato",
     "grouped": "Gruppert",
     "load_more": "Last inn flere",
@@ -7853,11 +7914,8 @@
   "command_palette": {
     "title": "Kommandopalett",
     "open": "Åpne kommandopaletten",
-    "placeholder": "Skriv en kommando",
-    "placeholder_folders": "Skriv en kommando eller en mappe",
     "group_general": "Generelt",
     "in_place": "i {name}",
-    "no_results": "Ingen samsvarende kommandoer",
     "go_to": "Gå til {name}",
     "go_to_settings_page": "Gå til innstillinger for {name}",
     "compose": "Skriv",
@@ -7869,7 +7927,8 @@
     "group_actions": "Handlinger",
     "group_plugins": "Tillegg",
     "group_account": "Konto",
-    "switch_to": "Bytt til {account}"
+    "switch_to": "Bytt til {account}",
+    "placeholder_search": "Søk eller skriv en kommando"
   },
   "menuAudit": {
     "offline_header": "Du er frakoblet. Noen handlinger trenger tilkobling.",
@@ -10799,6 +10858,12 @@
       "action_telemetry_set_errors_consent": "Feiltall endret",
       "action_telemetry_set_endpoint": "Adresse for bruksstatistikk endret",
       "action_telemetry_send_now": "Innsending av bruksstatistikk",
+      "action_updater_settings": "Oppdateringsinnstillinger endret",
+      "action_updater_check": "Søk etter oppdateringer forespurt",
+      "action_updater_update": "Oppdatering forespurt",
+      "action_updater_rollback": "Tilbakerulling forespurt",
+      "action_updater_restart": "Omstart forespurt",
+      "action_updater_reboot": "Omstart av verten forespurt",
       "action_device_wipe_request": "Sletting av enhet forespurt",
       "action_device_wipe_confirm": "Sletting av enhet bekreftet",
       "action_device_wipe_cancel": "Sletting av enhet avbrutt",
@@ -11339,7 +11404,6 @@
       },
       "delegates": {
         "description": "Brukerne kan gi en kollega tilgang til e-post, kalendere og adressebøker i ett steg.",
-        "none_ticked": "Når ingen er krysset av, er ingenting begrenset, så brukerne kan gi begge. Kryss av for «{option}» for å bare tillate lesetilgang.",
         "note": "Begge begrenser bare det Bulwark tilbyr: andre apper kan fortsatt dele."
       },
       "value_on": "på",
@@ -11360,6 +11424,7 @@
         "domains": "Flere organisasjonsdomener",
         "domains_help": "Brukernes egne domener regnes alltid som interne. Legg til domener for partnere eller søsterselskaper her, ett per linje eller skilt med komma. Et domene omfatter underdomenene sine: {example} omfatter også {subdomain}.",
         "domains_rejected": "Utelatt, ikke et domene: {list}",
+        "domains_over_limit": "Utelatt, høyst {max} domener er tillatt: {list}",
         "import": "Importer fra programtillegget",
         "plugin_outdated_title": "Oppdater eller fjern programtillegget External Mail Warning",
         "plugin_title": "Du kan fjerne programtillegget External Mail Warning",
@@ -11819,5 +11884,199 @@
     "date_of": "{field}: dato",
     "time_of": "{field}: klokkeslett",
     "invalid": "Skriv inn en dato som {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Åpnet {opened} av {total} meldinger. Dra færre om gangen for å åpne resten.",
+    "open_in_tab": "Åpne i ny fane",
+    "open_to_side": "Åpne ved siden av",
+    "strip": "Åpne faner",
+    "strip_left": "Åpne faner, venstre side",
+    "strip_right": "Åpne faner, høyre side",
+    "close_tab": "Lukk {title}",
+    "close": "Lukk",
+    "close_others": "Lukk de andre",
+    "recently_closed": "Nylig lukket",
+    "move_to_side": "Flytt til den andre siden",
+    "move_to_window": "Flytt til et nytt vindu",
+    "all_tabs": "Alle faner",
+    "divider": "Fordel plassen mellom de to sidene",
+    "opened": "Åpnet i en fane: {title}",
+    "opened_behind": "Åpnet i en fane i bakgrunnen: {title}",
+    "closed": "Fanen ble lukket. Nå fremst: {title}",
+    "draft_elsewhere_title": "Dette utkastet er åpent i et annet vindu",
+    "draft_elsewhere_body": "Skriv videre der, eller lukk det der først.",
+    "open_in_browser_tab": "Åpne i ny nettleserfane"
+  },
+  "documents": {
+    "setting_title": "Dokumenter",
+    "open_in": {
+      "label": "Åpne dokumenter",
+      "here": "I gjeldende visning",
+      "tab": "I en fane",
+      "browser_tab": "I en ny nettleserfane",
+      "window": "I et nytt vindu"
+    },
+    "edit_in_browser_tab": "Rediger i ny nettleserfane",
+    "view_in_browser_tab": "Vis i ny nettleserfane",
+    "edit_in_window": "Rediger i nytt vindu",
+    "view_in_window": "Vis i nytt vindu",
+    "blocked_here": "Nettleseren blokkerte det nye vinduet, så det ble åpnet her.",
+    "elsewhere_title": "«{name}» er åpent i et annet vindu",
+    "elsewhere_body": "Fortsett der, eller lukk det der først.",
+    "access_ends": "Redigeringen avsluttes kl. {time}. Lagre og åpne dokumentet på nytt for å fortsette.",
+    "access_over": "Redigeringsøkten er avsluttet. Åpne dokumentet på nytt for å fortsette.",
+    "save_reopen": "Lagre og åpne på nytt",
+    "reopen": "Åpne på nytt",
+    "close_title": "Vil du lukke «{name}»?",
+    "unsaved_failed": "De siste endringene dine kunne ikke lagres.",
+    "unsaved_unknown": "Dette redigeringsprogrammet oppgir ikke om de siste endringene dine er lagret.",
+    "close_anyway": "Lukk likevel",
+    "keep_open": "Hold åpent",
+    "try_again": "Prøv igjen",
+    "not_loaded": "Dette dokumentet kan ikke åpnes akkurat nå",
+    "gone": "Dette dokumentet finnes ikke lenger",
+    "not_confirmed": "Ikke bekreftet lagret: {names}",
+    "locked_unconfirmed": "Appen ble låst før et åpent dokument var bekreftet lagret. Kontroller de siste endringene dine."
+  },
+  "mail_list": {
+    "columns": "Kolonner",
+    "choose_columns": "Velg kolonner",
+    "reset_columns": "Tilbakestill kolonner",
+    "move_earlier": "Flytt mot starten",
+    "move_later": "Flytt mot slutten",
+    "sorted": {
+      "asc": "{column}, sortert stigende",
+      "desc": "{column}, sortert synkende"
+    },
+    "column": {
+      "select": "Utvalg",
+      "thread": "Samtaler",
+      "star": "Stjerne",
+      "correspondent": "Korrespondenter",
+      "unreadCount": "Uleste i samtalen",
+      "total": "Meldinger i samtalen",
+      "attachment": "Vedlegg",
+      "subject": "Emne",
+      "unread": "Uleste",
+      "sender": "Fra",
+      "recipient": "Til",
+      "junk": "Søppelpost",
+      "date": "Dato",
+      "received": "Mottatt",
+      "status": "Status",
+      "size": "Størrelse",
+      "tags": "Etiketter",
+      "account": "Konto",
+      "priority": "Prioritet",
+      "folder": "Mappe",
+      "delete": "Slett"
+    },
+    "selected": "{count, plural, one {# valgt} other {# valgt}}",
+    "replies": "{count, plural, one {# svar} other {# svar}}",
+    "display": "Visningsvalg",
+    "group_by_sort": "Gruppeoverskrifter",
+    "view": {
+      "cards": "Kort",
+      "right": "Til høyre",
+      "wide": "Under, full bredde",
+      "conversations": "Grupper samtaler",
+      "table": "Tabell",
+      "pane": "Leserute",
+      "below": "Under listen",
+      "off": "Av"
+    },
+    "quick_filter": {
+      "label": "Hurtigfilter",
+      "pin": "Behold filteret når en annen mappe åpnes",
+      "placeholder": "Filtrer disse meldingene",
+      "where": "Søk i:",
+      "tags_match": "Samsvar for etiketter",
+      "match": {
+        "any": "En av disse",
+        "all": "Alle disse",
+        "none": "Ingen av disse"
+      },
+      "unread": "Uleste",
+      "starred": "Stjernemerket",
+      "contact": "Fra mine kontakter",
+      "tags": "Etiketter",
+      "attachment": "Vedlegg",
+      "count": "{count, plural, one {# melding} other {# meldinger}}",
+      "field": {
+        "sender": "Avsender",
+        "recipients": "Mottakere",
+        "subject": "Emne",
+        "body": "Meldingstekst"
+      },
+      "more": "Filtrer etter …"
+    },
+    "status": {
+      "read": "Lest",
+      "unread": "Uleste",
+      "replied": "Besvart",
+      "forwarded": "Videresendt"
+    },
+    "mark_read": "Merk som lest",
+    "mark_unread": "Merk som ulest",
+    "junk": "Merk som søppelpost",
+    "not_junk": "Ikke søppelpost",
+    "delete": "Slett",
+    "messages": "{count, plural, one {# melding} other {# meldinger}}"
+  },
+  "mail_parts": {
+    "get_messages": "Hent meldinger",
+    "get_messages_for": "Hent meldinger for …",
+    "folder_options": "Valg for mappefeltet",
+    "total_messages": "Totalt antall meldinger",
+    "hide_folder_header": "Skjul denne linjen",
+    "show_folder_header": "Vis linjen over mappene",
+    "selection_more": "{count, plural, one {# til} other {# til}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwarks hurtigtaster er på.",
+    "thunderbird_on": "Thunderbirds hurtigtaster er på.",
+    "use_bulwark": "Bruk Bulwarks hurtigtaster",
+    "use_thunderbird": "Bruk Thunderbirds hurtigtaster",
+    "previous_unread": "Forrige uleste e-post",
+    "no_unread_above": "Det er ingen uleste e-poster lenger opp i listen",
+    "next_unread_conversation": "Neste uleste samtale",
+    "scroll": "Rull, og gå så til ulest e-post",
+    "panes": "Neste / forrige felt",
+    "reading_pane": "Vis eller skjul leseruten",
+    "side_panel": "Vis eller skjul sidepanelet",
+    "toggle_read": "Merk som lest eller ulest",
+    "tag": "Legg til eller fjern etikett 1 til 9",
+    "remove_tags": "Fjern alle etiketter",
+    "quick_filter": "Hurtigfilter",
+    "search_filters": "Søk med filtre",
+    "select_conversation": "Velg samtalen",
+    "rename_folder": "Gi mappen nytt navn",
+    "expand_all": "Utvid alle samtaler",
+    "collapse_all": "Fold sammen alle samtaler",
+    "select_tab": "Gå til fane 1 til 8, eller den siste",
+    "find": "Finn i meldingen",
+    "find_place": "{at} av {of}",
+    "find_none": "Ikke funnet",
+    "find_next": "Neste treff",
+    "find_previous": "Forrige treff",
+    "conversation_read": "Merk samtalen som lest",
+    "find_close": "Lukk søket"
+  },
+  "shell_bars": {
+    "app_menu": "Appmeny",
+    "new": "Ny",
+    "go_to": "Gå til",
+    "status_bar": "Statuslinje",
+    "online": "Tilkoblet",
+    "reconnecting": "Kobler til på nytt …",
+    "hide_rail": "Skjul navigasjonsfeltet",
+    "show_rail": "Vis navigasjonsfeltet",
+    "offline": "Frakoblet"
+  },
+  "first_run": {
+    "layout_title": "Velg et oppsett",
+    "change_later": "Du kan endre dette senere under Innstillinger > Utseende.",
+    "skip": "Hopp over",
+    "continue": "Fortsett"
   }
 }

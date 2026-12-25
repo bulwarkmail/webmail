@@ -6,7 +6,7 @@ import { Info, Upload } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { AdminLink } from '@/components/admin/admin-link';
-import { parseDomainList } from '@/lib/admin/organisation-policy';
+import { MAX_DOMAINS, parseDomainList } from '@/lib/admin/organisation-policy';
 import { toUnicodeDomain } from '@/lib/idn';
 import { apiFetch } from '@/lib/browser-navigation';
 import { EXTERNAL_MAIL_WARNING_PLUGIN_ID } from '@/lib/plugin-sandbox/host-features';
@@ -70,6 +70,7 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
   const joined = domains.value.map(toUnicodeDomain).join('\n');
   const [text, setText] = useState(joined);
   const [rejected, setRejected] = useState<string[]>([]);
+  const [overLimit, setOverLimit] = useState<string[]>([]);
   // A list changed elsewhere (import, Discard, another scope) replaces the
   // text. Adjusted while rendering: an effect does it a commit late, and
   // then writes the old list over what was typed in between.
@@ -79,8 +80,9 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
     setText(joined);
   }
   const commitDomains = (raw: string) => {
-    const parsed = parseDomainList(raw) ?? { domains: [], rejected: [] };
+    const parsed = parseDomainList(raw) ?? { domains: [], rejected: [], overLimit: [] };
     setRejected(parsed.rejected);
+    setOverLimit(parsed.overLimit);
     if (parsed.domains.join('\n') !== stored) draft.setOrgValue('externalMail', 'domains', parsed.domains);
     else setText(joined);
   };
@@ -92,10 +94,12 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
       const res = await apiFetch(`/api/admin/plugins/${EXTERNAL_MAIL_WARNING_PLUGIN_ID}/config`);
       if (!res.ok) throw new Error(String(res.status));
       const config = (await res.json()) as Record<string, unknown>;
-      const parsed = parseDomainList(config.safeDomains) ?? { domains: [], rejected: [] };
+      const parsed = parseDomainList(config.safeDomains) ?? { domains: [], rejected: [], overLimit: [] };
       const fromPlugin = parsed.domains;
       setRejected(parsed.rejected);
-      const added = fromPlugin.filter((d) => !domains.value.includes(d));
+      const missing = fromPlugin.filter((d) => !domains.value.includes(d));
+      const added = missing.slice(0, Math.max(0, MAX_DOMAINS - domains.value.length));
+      setOverLimit([...missing.slice(added.length), ...parsed.overLimit]);
       if (added.length > 0) draft.setOrgValue('externalMail', 'domains', [...domains.value, ...added]);
       draft.setMessage({
         type: 'success',
@@ -158,6 +162,11 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
         {rejected.length > 0 && (
           <p className="text-xs text-destructive" role="status" data-testid="org-external-domains-rejected">
             {t('domains_rejected', { list: rejected.join(', ') })}
+          </p>
+        )}
+        {overLimit.length > 0 && (
+          <p className="max-h-40 overflow-y-auto break-words text-xs text-destructive" role="status" data-testid="org-external-domains-over-limit">
+            {t('domains_over_limit', { max: MAX_DOMAINS, list: overLimit.map(toUnicodeDomain).join(', ') })}
           </p>
         )}
         <InheritNote

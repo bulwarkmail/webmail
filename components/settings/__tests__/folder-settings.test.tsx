@@ -47,6 +47,16 @@ describe('FolderSettings action columns', () => {
     } as never);
   });
 
+  it('closes the icon menu on a second click on the folder icon', () => {
+    render(<FolderSettings />);
+    const icon = screen.getAllByTitle('change_icon')[0];
+    const click = () => { fireEvent.mouseDown(icon); fireEvent.mouseUp(icon); fireEvent.click(icon); };
+    click();
+    expect(screen.getByTitle('Archive')).toBeInTheDocument();
+    click();
+    expect(screen.queryByTitle('Archive')).toBeNull();
+  });
+
   it('gives every row the same number of slots after the counter', () => {
     render(<FolderSettings />);
     const selects = screen.getAllByRole('combobox', { name: /count_mode/ });

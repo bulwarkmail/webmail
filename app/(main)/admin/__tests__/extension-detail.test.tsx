@@ -17,10 +17,12 @@ vi.mock('next-intl', async () => {
 
 const calls: Array<{ url: string; method: string; body: Record<string, unknown> }> = [];
 const routes: Record<string, unknown> = {};
+const failing = new Set<string>();
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ url, method, body: JSON.parse(String(init?.body ?? '{}')) });
+    if (failing.has(url)) return new Response('{"error":"Internal server error"}', { status: 500 });
     const data = method === 'GET' ? routes[url.split('?')[0]] ?? {} : { ok: true };
     return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
   }),
@@ -37,6 +39,7 @@ const saves = () => calls.filter((c) => c.method !== 'GET');
 
 beforeEach(() => {
   calls.length = 0;
+  failing.clear();
   for (const key of Object.keys(routes)) delete routes[key];
 });
 afterEach(() => {
@@ -95,6 +98,52 @@ describe('a plugin\'s config in the admin dashboard', () => {
       expect.objectContaining({ body: { key: 'lookup', value: 'endpoint' } }),
       expect.objectContaining({ body: { key: 'endpointUrl', value: 'https://check.example' } }),
     ])));
+  });
+});
+
+describe('plugin settings with defaults', () => {
+  const show = (stored: Record<string, unknown>) => {
+    routes['/api/admin/plugins'] = [{
+      id: 'parcels', name: 'Parcels', version: '1.0.0', enabled: true, author: 'x', description: '', permissions: [],
+      configSchema: {
+        note: { type: 'string', label: 'Note' },
+        folder: { type: 'string', label: 'Folder', default: 'Parcels' },
+        dhlUrl: { type: 'string', label: 'DHL address', default: 'https://dhl.example/track' },
+        dhlKey: { type: 'secret', label: 'DHL key' },
+      },
+      credentials: { dhl: { scope: 'admin', originKey: 'dhlUrl', secretKey: 'dhlKey' } },
+    }];
+    routes['/api/admin/plugins/parcels/config'] = stored;
+    render(<ExtensionDetailPage kind="plugin" id="parcels" />);
+  };
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  it('stores the changed setting, not the defaults of the others, so a later version can change them', async () => {
+    show({ dhlUrl: 'https://dhl.example/track' });
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note' }), { target: { value: 'Hello' } });
+    save();
+    await waitFor(() => expect(screen.queryByTestId('admin-save-bar')).toBeNull());
+    expect(saves().map((c) => c.body)).toEqual([{ key: 'note', value: 'Hello' }]);
+  });
+
+  it('stores the default address a key is sent to, which the server reads from the stored settings', async () => {
+    show({});
+    fireEvent.change(await screen.findByLabelText('DHL key'), { target: { value: 'k-123' } });
+    save();
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves().map((c) => c.body)).toEqual([
+      { key: 'dhlUrl', value: 'https://dhl.example/track' }, { key: 'dhlKey', value: 'k-123' },
+    ]);
+  });
+
+  it('shows the default again at once when it is cleared', async () => {
+    show({ dhlUrl: 'https://dhl.example/track' });
+    const folder = await screen.findByRole('textbox', { name: 'Folder' });
+    await waitFor(() => expect(folder).toHaveValue('Parcels'));
+    fireEvent.change(folder, { target: { value: '' } });
+    save();
+    await waitFor(() => expect(folder).toHaveValue('Parcels'));
+    expect(screen.queryByTestId('admin-save-bar')).toBeNull();
   });
 });
 
@@ -268,4 +317,18 @@ it('keeps saved required secrets blank through edits and replacement', async () 
   await waitFor(() => expect(token).toHaveValue(''));
   expect(saves().at(-1)?.body).toEqual({ key: 'token', value: 'replacement' });
   expect(token).toHaveAttribute('placeholder', 'Saved. Type to replace');
+});
+
+describe('a plugin that could not be loaded', () => {
+  it.each(['/api/admin/plugins', '/api/admin/plugins/notes/config'])('is not called missing when %s fails, and can be tried again', async (url) => {
+    routes['/api/admin/plugins'] = [{ id: 'notes', name: 'Notes', version: '1.0.0', enabled: true, author: 'x', description: '', permissions: [] }];
+    failing.add(url);
+    render(<ExtensionDetailPage kind="plugin" id="notes" />);
+    expect(await screen.findByText('Could not load the extension')).toBeInTheDocument();
+    expect(screen.queryByText('Plugin not found')).toBeNull();
+
+    failing.clear();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Notes')).toBeInTheDocument();
+  });
 });

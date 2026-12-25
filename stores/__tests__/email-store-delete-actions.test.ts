@@ -169,6 +169,23 @@ describe('delete by message folder', () => {
       expect(sets.some((s) => s.update?.opened?.mailboxIds?.trash)).toBe(true);
     });
 
+    it('Shift+Delete destroys what is in the Inbox: one message, or the ticked ones after the question for all of them', async () => {
+      view('inbox', [message('one', 'inbox'), message('b', 'inbox'), message('c', 'work')]);
+      await useEmailStore.getState().deleteEmail(client, 'one', 'anywhere');
+      useEmailStore.setState({ selectedEmailKeys: new Set(['b', 'c']) });
+      const confirm = vi.fn().mockResolvedValue(false);
+      const ask = () => deleteMessages(useEmailStore.getState, useEmailStore.setState, {
+        client, confirm, t: (key) => key, tRemove: (key) => key, disableThreading: true, forGood: true, undo: {} as never,
+      });
+      await ask();
+      expect(destroyed()).toEqual(['one']);
+      confirm.mockResolvedValue(true);
+      await ask();
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ confirmText: 'reader_actions.delete_forever' }));
+      expect(destroyed()).toEqual(['b', 'c', 'one']);
+      expect(trashed()).toEqual([]);
+    });
+
     it('never takes a shared account\'s Trash in the sidebar for the own account\'s', async () => {
       // A group's Trash shown among the own folders, whose server id is the
       // own "work" folder's.
@@ -290,7 +307,7 @@ describe('delete by message folder', () => {
 
     it('the batch delete moves it as the question said, never destroys it', async () => {
       view('inbox', [message('moved-meanwhile', 'inbox')]);
-      await deleteMessages({
+      await deleteMessages(useEmailStore.getState, useEmailStore.setState, {
         client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never,
         t: ((key: string) => key) as never, tRemove: ((key: string) => key) as never,
         confirm: async () => { intoTrash(); return true; },
@@ -309,7 +326,7 @@ describe('delete by message folder', () => {
 
     it('destroys what the question said it would', async () => {
       view('trash', [message('in-trash', 'trash')]);
-      await deleteMessages({
+      await deleteMessages(useEmailStore.getState, useEmailStore.setState, {
         client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never,
         t: ((key: string) => key) as never, tRemove: ((key: string) => key) as never,
         confirm: async () => true,
@@ -409,7 +426,7 @@ describe('delete by message folder', () => {
         getMessageFallback: ({ namespace: ns, key }) => (ns ? `${ns}.${key}` : key),
       }) as unknown as (key: string, values?: Record<string, unknown>) => string;
       const asked: { title: string; message: string; confirmText?: string }[] = [];
-      await deleteMessages({
+      await deleteMessages(useEmailStore.getState, useEmailStore.setState, {
         client, disableThreading, oneConversation, undo: { undo: 'undo', done: 'done', undone: 'undone', failed: 'failed' } as never, t: make() as never, tRemove: make('remove_questions') as never,
         confirm: async (question) => { asked.push(question as never); return true; },
       });
@@ -2082,7 +2099,7 @@ describe('trash origin', () => {
     it('one message', async () => {
       openFolder('custom', [makeEmail('e1', { mailboxIds: { custom: true } })]);
       expect(await useEmailStore.getState().deleteEmail(client, 'e1')).toBe(true);
-      expect(restoreTarget({ id: 'e1', mailboxIds: { trash: true } }, mailboxes, 'trash')).toBe('custom');
+      expect(restoreTarget(useEmailStore.getState, { id: 'e1', mailboxIds: { trash: true } }, mailboxes, 'trash')).toBe('custom');
     });
 
     it('a selection', async () => {
@@ -2091,7 +2108,7 @@ describe('trash origin', () => {
       openFolder('custom', [a, b]);
       useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(a), emailKeyFor(b)]) });
       await useEmailStore.getState().batchDelete(client);
-      expect(restoreTarget({ id: 'b', mailboxIds: { trash: true } }, mailboxes, 'trash')).toBe('custom');
+      expect(restoreTarget(useEmailStore.getState, { id: 'b', mailboxIds: { trash: true } }, mailboxes, 'trash')).toBe('custom');
     });
   });
 });
@@ -2523,7 +2540,7 @@ describe('undo spam reload', () => {
         selectedEmailKeys: new Set([emailKeyFor(msg1), emailKeyFor(msg2)]),
       } as never);
 
-      await deleteMessages({
+      await deleteMessages(useEmailStore.getState, useEmailStore.setState, {
         client: client1,
         disableThreading: true,
         confirm: async () => true,

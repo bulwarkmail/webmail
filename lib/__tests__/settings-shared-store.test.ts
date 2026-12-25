@@ -19,11 +19,12 @@ vi.mock('@/lib/auth/session-secret', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
 }));
+const policy = vi.hoisted(() => ({ restrictions: {} as Record<string, unknown> }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
     ensureLoaded: async () => {},
     get: (key: string, fallback: unknown) => (key === 'settingsSyncEnabled' ? true : fallback),
-    getPolicy: () => ({ restrictions: {} }),
+    getPolicy: () => policy,
   },
 }));
 
@@ -110,6 +111,18 @@ describe('settings with a shared store', () => {
     const res = await fetchSettings();
     expect(res.status).toBe(200);
     expect((await res.json()).settings).toEqual({ theme: 'dark' });
+  });
+
+  it('keeps notifications "until closed" under an admin minimum, and drops a shorter time', async () => {
+    policy.restrictions = { toastDuration: { min: 20 } };
+    try {
+      await push({ toastDuration: 0 });
+      expect((await (await fetchSettings()).json()).settings).toEqual({ toastDuration: 0 });
+      await push({ toastDuration: 10 });
+      expect((await (await fetchSettings()).json()).settings).not.toMatchObject({ toastDuration: 10 });
+    } finally {
+      policy.restrictions = {};
+    }
   });
 
   it('deletes them for every replica', async () => {

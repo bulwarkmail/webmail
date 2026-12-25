@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { EventModal } from '../event-modal';
 import { calendarFormHooks, removeAllPluginHooks } from '@/lib/plugin-hooks';
-import type { Calendar } from '@/lib/jmap/types';
+import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
 // The form-save hook runs before the event is saved. A plugin handler can take
 // a while (minting a meeting room), and the save must count as in flight for
@@ -49,5 +49,22 @@ describe('EventModal form-save hook', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     const data = onSave.mock.calls[0][0];
     expect(Object.values(data.virtualLocations)[0]).toMatchObject({ uri: 'https://meet.example.com/room-1' });
+  });
+});
+
+describe('Ctrl+Enter', () => {
+  it('saves nothing while an event is only shown', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const event = {
+      id: 'e1', uid: 'u1', title: 'Sync', start: '2026-10-12T10:00:00', duration: 'PT1H', calendarIds: { 'cal-1': true }, isOrigin: true,
+    } as unknown as CalendarEvent;
+    render(<EventModal event={event} calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
+
+    await act(async () => { fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true }); });
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('events.edit'));
+    await act(async () => { fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true }); });
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
   });
 });

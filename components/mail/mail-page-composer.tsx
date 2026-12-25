@@ -3,11 +3,6 @@
 import { ErrorBoundary, ComposerErrorFallback } from "@/components/error";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useAccountStore } from "@/stores/account-store";
-import { useSettingsStore } from "@/stores/settings-store";
-import { atLeast, PHONE_BELOW } from "@/hooks/use-media-query";
-import { useProTabStore } from "@/stores/pro-tab-store";
-import { useEmailStore } from "@/stores/email-store";
-import { type EmailWriteSource } from "@/stores/email/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Mailbox, type Email, type Attachment, type EmailAddress } from "@/lib/jmap/types";
 import { type ComposerMode } from "@/components/mail/use-composer-session";
@@ -16,8 +11,8 @@ import { type ComposePrefill } from "@/lib/plugin-compose-gate";
 import { type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { type ActiveView } from "@/stores/ui-store";
 import { type QuoteHeader } from "@/lib/plugin-types";
-import { type useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
+import type { StoreGet } from "@/stores/email/types";
 
 // The composer (the entire TipTap/ProseMirror stack) stays out of the route's
 // critical chunk as the viewer does, and is preloaded with it.
@@ -29,7 +24,6 @@ const EmailComposer = dynamic(
 export interface MailComposerProps {
   activeAccountId: string | null;
   answeredEmailId: string | undefined;
-  answeredEmailSource: EmailWriteSource | undefined;
   clearComposer: () => void;
   client: IJMAPClient | null;
   closeOpenComposer: () => Promise<void>;
@@ -39,7 +33,7 @@ export interface MailComposerProps {
   composerHostRef: React.RefObject<string>;
   composerInitialFiles: File[] | null;
   composerMode: ComposerMode;
-  composerPopOut: () => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
+  composerPopOut: (login: string | null) => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
   composerPrefill: ComposePrefill | null;
   composerRemount: number;
   composerRemountRef: React.RefObject<number>;
@@ -75,8 +69,10 @@ export interface MailComposerProps {
   setShowComposer: React.Dispatch<React.SetStateAction<boolean>>;
   showComposerRef: React.RefObject<boolean>;
   suppressComposerStateSaveSessionRef: React.RefObject<number | null>;
-  t: ReturnType<typeof useTranslations>;
   viewingAccountId: string | null;
+  /** The page is going away: the message goes on in a Pro tab. False when it stays here. */
+  carryToTab: (state: ComposerDraftData) => boolean;
+  openInTab: () => { cancel: () => void; handOver: (state: ComposerDraftData) => Promise<boolean>; } | null;
 }
 
 /**
@@ -84,8 +80,8 @@ export interface MailComposerProps {
  * the message it answers, inline in a Mountain View conversation or in its
  * compose window.
  */
-export function renderMailComposer({
-  activeAccountId, answeredEmailId, answeredEmailSource, clearComposer, client, closeOpenComposer,
+export function renderMailComposer(get: StoreGet, {
+  activeAccountId, answeredEmailId, clearComposer, client, closeOpenComposer,
   composerDraftText, composerFileTargets, composerHost, composerHostRef, composerInitialFiles, composerMode,
   composerPopOut, composerPrefill, composerRemount, composerRemountRef, composerRequestCloseRef,
   composerSessionId, composerSessionRef, composerSourceEmail, fetchScheduledEmails, forgetDiscardingDraft,
@@ -93,7 +89,7 @@ export function renderMailComposer({
   isScheduledView, mailboxes, noteDiscardingDraft, openFreshComposer, pendingDraft, popoutsOn,
   refreshScheduledMetadata, revealComposer, scanReplyDrafts, selectedEmail, selectedMailbox, setActiveView,
   setComposerMode, setComposerPrefill, setComposerQuoteHeader, setComposerRemount, setPendingDraft,
-  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, t, viewingAccountId,
+  setShowComposer, showComposerRef, suppressComposerStateSaveSessionRef, viewingAccountId, carryToTab, openInTab,
 }: MailComposerProps) {
   return (
     <ErrorBoundary
@@ -145,20 +141,7 @@ export function renderMailComposer({
           // Closed before anything was written, by a window taking the message
           // over ("Always write messages in a new window"): nothing to continue.
           if (data.unedited && !data.draftId && !showComposerRef.current) return;
-          // The window widened into Pro's width, which takes this page over:
-          // the draft goes on in a compose tab.
-          if (!isEmbedded && useSettingsStore.getState().proInterface && window.matchMedia(atLeast(PHONE_BELOW)).matches) {
-            useProTabStore.getState().openComposeTab({
-              sessionId: composerSessionId + 1,
-              mode: data.mode,
-              replyTo: data.replyTo,
-              initialData: data,
-              sourceEmailId: answeredEmailId ?? null,
-              sourceEmailSource: answeredEmailSource ?? null,
-              title: data.subject?.trim() || t('email_composer.new_message'),
-            });
-            return;
-          }
+          if (carryToTab(data)) return;
           // Still open in another host: the one mounted there started before
           // these edits arrived. The composer calls the handler of its first
           // render, so composerHost is the host this instance lived in.
@@ -190,7 +173,7 @@ export function renderMailComposer({
           }
           setShowComposer(false);
           setPendingDraft(null);
-          if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
+          if (isMobile && !get().selectedEmail) setActiveView('list');
         }}
         onClose={() => {
           clearComposer();
@@ -214,7 +197,8 @@ export function renderMailComposer({
             openFreshComposer(data.mode, { draft: data });
           });
         }}
-        popOut={popoutsOn && !isEmbedded ? composerPopOut : undefined}
+        popOut={popoutsOn ? composerPopOut : undefined}
+        openInTab={isEmbedded ? openInTab : undefined}
       />
     </ErrorBoundary>
   );

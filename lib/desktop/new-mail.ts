@@ -118,8 +118,9 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
       state = delta.newState;
       if (!delta.hasMoreChanges) break;
     }
-    map.set(accountId, state);
+    // Told first: when the messages can't be read, the next check asks for them again.
     await report(client, accountId, created);
+    map.set(accountId, state);
   };
 
   const stopPush = subscribePushStateChanges((change, client) => {

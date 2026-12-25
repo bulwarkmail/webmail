@@ -242,17 +242,15 @@ export class AddressBookSteps {
       }
     }
 
-    const contactData = contactToWire(contact, 'create');
+    const card = {
+      ...contactToWire(contact, 'create'),
+      //  Stalwart stores the card without one if omitted (#644)
+      uid: contact.uid || `urn:uuid:${generateUUID()}`,
+      addressBookIds,
+    };
 
     const result = await contacts.setContactCards(this.c.transport, accountId, {
-      create: {
-        "new-contact": {
-          ...contactData,
-          //  Stalwart stores the card without one if omitted (#644)
-          uid: contact.uid || `urn:uuid:${generateUUID()}`,
-          addressBookIds,
-        }
-      }
+      create: { "new-contact": card },
     }, { onError: 'throw', message: "Failed to create contact" });
 
     if (result.notCreated?.["new-contact"]) {
@@ -262,8 +260,10 @@ export class AddressBookSteps {
 
     const createdId = result.created?.["new-contact"]?.id;
     if (createdId) {
-      const created = await this.getContact(createdId, accountId);
-      if (created) return created;
+      // The card exists from here on: when it can't be read back, the sent one
+      // stands in, or trying again would create it twice.
+      return await this.getContact(createdId, accountId)
+        ?? contactFromWire({ ...card, ...result.created?.["new-contact"], id: createdId } as unknown as ContactCard);
     }
     throw new Error("Failed to create contact");
   }

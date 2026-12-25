@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { X } from '@/components/icons';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { isComposingKey } from '@/lib/composing-key';
 
 interface TagInputProps {
   value: string[];
@@ -33,7 +34,7 @@ interface TagInputProps {
  * A list of short entries (addresses, domains, words) in one field: each
  * entry is a tag with a remove button, typed text becomes a tag on Enter, a
  * comma, a semicolon or when the field loses focus, and a pasted list is
- * split. Backspace in the empty field takes the last tag off.
+ * split, with the refused entries left in the field. Backspace in the empty field takes the last tag off.
  */
 export function TagInput({
   value, onChange, placeholder, validate, normalize, onError, removeLabel, id, invalid, disabled, max, className,
@@ -61,6 +62,27 @@ export function TagInput({
     onError?.(null);
     if (next.length !== value.length) onChange(next);
     return true;
+  };
+
+  /** Adds the entries of a pasted list that can be added and leaves the refused ones in the field. */
+  const addPasted = (raw: string) => {
+    const next = [...value];
+    const refused: string[] = [];
+    let firstProblem: string | null = null;
+    for (const part of raw.split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean)) {
+      const entry = normalize ? normalize(part) : part;
+      if (!entry) continue;
+      const problem = validate?.(entry);
+      if (problem) {
+        firstProblem ??= problem;
+        refused.push(part);
+      } else if ((max === undefined || next.length < max) && !next.includes(entry)) {
+        next.push(entry);
+      }
+    }
+    if (next.length !== value.length) onChange(next);
+    onError?.(firstProblem);
+    setDraft(refused.join(', '));
   };
 
   const remove = (entry: string) => {
@@ -122,9 +144,10 @@ export function TagInput({
           const text = e.clipboardData.getData('text');
           if (!/[,;\n]/.test(text)) return;
           e.preventDefault();
-          if (add(draft + text)) setDraft('');
+          addPasted(draft + text);
         }}
         onKeyDown={(e) => {
+          if (isComposingKey(e)) return;
           if (e.key === 'Enter') {
             e.preventDefault();
             if (add(draft)) setDraft('');

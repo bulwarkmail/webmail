@@ -484,9 +484,19 @@
       "yesterday": "I går",
       "last_week": "Förra veckan",
       "last_month": "Förra månaden",
-      "older": "Äldre"
+      "older": "Äldre",
+      "tagged": "Med etikett",
+      "untagged": "Utan etikett",
+      "size_small": "Under 100 KB",
+      "size_medium": "100 KB till 1 MB",
+      "size_large": "1 till 10 MB",
+      "size_huge": "Över 10 MB",
+      "none": "Ingen",
+      "unread": "Olästa",
+      "read": "Läst",
+      "starred": "Stjärnmärkt",
+      "not_starred": "Inte stjärnmärkt"
     },
-    "group_by_date": "Gruppera efter datum",
     "sections": {
       "unread": "Olästa",
       "everything_else": "Allt annat",
@@ -722,7 +732,6 @@
     "source_load_failed": "Det gick inte att läsa in meddelandets källa. Försök igen eller exportera det som .eml.",
     "source_copy_failed": "Det gick inte att kopiera källan",
     "source_truncated": "Visar de första {size}. Exportera meddelandet för resten.",
-    "source_copied": "Källan kopierades till urklipp",
     "attachments": "Bilagor",
     "attachments_count": "{count, plural, one {# bilaga} other {# bilagor}}",
     "attachments_show_more": "Visa {count} till",
@@ -1660,6 +1669,7 @@
     "left_folder": "{count, plural, one {Borttaget från {folder}. Det stannar i sin andra mapp.} other {# borttagna från {folder}. De stannar i sina andra mappar.}}",
     "plugin_stopped_action": "Ett tillägg stoppade detta.",
     "error_loading": "Det gick inte att läsa in e-postmeddelandena",
+    "accounts_not_loaded": "Det gick inte att läsa in e-post från {accounts}.",
     "new_email": "Nytt e-postmeddelande",
     "new_email_from": "Från {sender}",
     "click_to_view": "Klicka för att visa",
@@ -1770,6 +1780,9 @@
     "download_blocked": "Din organisation stängde av nedladdningar.",
     "export_blocked": "Din organisation stängde av export av e-post.",
     "print_blocked": "Utskrift är avstängd av din organisation."
+  },
+  "policy_load": {
+    "missing": "Din organisations inställningar kunde inte läsas in. Nedladdning, export och utskrift är avstängda tills de har lästs in."
   },
   "third_party": {
     "push_needs_relay": "Push-aviseringar kräver en push-relä som drivs av din organisation, och ingen är konfigurerad. Ny e-post visas fortfarande medan appen är öppen.",
@@ -1898,7 +1911,18 @@
       "default_badge": "Standard",
       "admin_enforced": "Påtvingat av administratören",
       "show_all": "Visa alla {count} teman",
-      "show_fewer": "Visa färre"
+      "show_fewer": "Visa färre",
+      "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
+      "part": {
+        "tabs": "flikarna",
+        "layout": "layouten",
+        "list": "meddelandelistan",
+        "spacing": "avstånden",
+        "reading": "läsningen",
+        "writing": "skrivandet",
+        "keys": "tangentbordsgenvägarna"
+      },
+      "changes_much": "Arrangerar även om fönstret, meddelandelistan och tangentbordsgenvägarna. Dina egna inställningar kommer tillbaka när du väljer ett annat tema."
     },
     "tab_groups": {
       "apps": "Appar",
@@ -1988,7 +2012,9 @@
         "label": "Gränssnittslayout",
         "description": "Var sökfältet, navigeringen och verktygsfälten ligger",
         "default": "Standard",
-        "mountain_view": "Sökfält högst upp"
+        "mountain_view": "Full bredd",
+        "tabs": "Flikar",
+        "tabs_narrow": "Kräver ett bredare fönster"
       },
       "animations": {
         "label": "Aktivera animeringar",
@@ -2059,12 +2085,6 @@
         "label": "Kompakta delade brevlådor",
         "description": "Visa varje delad brevlåda som en rad som öppnar dess inkorg, med mapparna under. Tomma mappar som Utkast eller Papperskorg utelämnas."
       },
-      "pro_interface": {
-        "label": "Pro-gränssnitt (experimentellt)",
-        "description": "Layout för avancerade användare, endast på dator, med flikbaserad meddelandeläsning och arbetsflöden över konton. Standardgränssnittet påverkas inte; du kan växla tillbaka när som helst.",
-        "open_label": "Öppna Pro-gränssnittet",
-        "back_to_standard": "Tillbaka till standard"
-      },
       "cross_unread": {
         "label": "Oläst",
         "description": "Visa en Oläst-post i den enhetliga brevlådan som listar oläst e-post i de valda mapparna."
@@ -2092,8 +2112,7 @@
         "layout": "Layout",
         "sidebar": "Sidofält",
         "accounts": "Flera konton",
-        "accounts_description": "Hur dina konton och delade brevlådor visas tillsammans.",
-        "experimental": "Experimentellt"
+        "accounts_description": "Hur dina konton och delade brevlådor visas tillsammans."
       },
       "account_marker": {
         "label": "Skilj konton åt",
@@ -2414,11 +2433,12 @@
         "focus": "Fokuserad lista",
         "focus_description": "Lista, sedan meddelandet i full bredd",
         "horizontal": "Läsruta längst ner",
-        "horizontal_description": "Meddelande under listan"
+        "horizontal_description": "Meddelande under listan",
+        "wide": "Läsruta längst ner, full bredd"
       },
       "list_columns": {
-        "label": "Visa listan som kolumner",
-        "description": "Rita enradiga rader som en tabell med kolumnerna Från, Ämne, Datum och Storlek under en rubrik."
+        "label": "Visa listan som tabell",
+        "description": "En rad per meddelande, med kolumner som du kan sortera, flytta och ändra storlek på."
       },
       "show_preview": {
         "label": "Visa förhandsgranskningstext",
@@ -2677,8 +2697,8 @@
         "description": "Lägger till en riktningsknapp i skrivfönstrets verktygsfält så att du kan ställa in stycken från vänster till höger eller höger till vänster"
       },
       "group_by_date": {
-        "label": "Gruppera efter datum",
-        "description": "Visa meddelanden under datumrubriker som I dag, I går och Förra veckan. Gäller bara medan listan är sorterad efter datum."
+        "label": "Grupprubriker",
+        "description": "Visa rubriker som följer sorteringen, till exempel I dag och I går, eller avsändarens namn."
       },
       "group_conversations": {
         "label": "Gruppera meddelanden efter konversation",
@@ -3299,6 +3319,25 @@
       "description": "Anpassa hur nedladdade e-postmeddelanden och bilagor namnges.",
       "reset": "Återställ standard",
       "preview": "Förhandsgranskning:",
+      "tokens": {
+        "date": "Datum och tid (2026-05-22 14.05.33)",
+        "date_short": "Datum (2026-05-22)",
+        "time": "Tid (14.05.33)",
+        "year": "År, 4 siffror",
+        "month": "Månad, 2 siffror",
+        "day": "Dag, 2 siffror",
+        "from": "Avsändarens namn, annars delen före @",
+        "from_email": "Avsändarens adress",
+        "from_name": "Avsändarens namn",
+        "to": "Första mottagarens namn, annars delen före @",
+        "to_email": "Första mottagarens adress",
+        "to_name": "Första mottagarens namn",
+        "subject": "Ämne",
+        "filename": "Bilagans namn med filändelse",
+        "name": "Bilagans namn utan filändelse",
+        "ext": "Filändelse utan punkt",
+        "count": "Antal e-postmeddelanden"
+      },
       "email_template": {
         "label": "Filnamn för e-post (.eml)",
         "description": "Mall som används när du exporterar ett e-postmeddelande eller drar ut det till filsystemet. Tillägget .eml läggs till automatiskt."
@@ -4090,7 +4129,9 @@
       "reading_pane": "läsfönster förhandsgranskningsfönster delad vy",
       "week_start": "veckostart veckans början måndag söndag",
       "empty_trash": "töm papperskorgen papperskorg raderade objekt",
-      "do_not_disturb": "tysta timmar tyst ljudlös"
+      "do_not_disturb": "tysta timmar tyst ljudlös",
+      "search_bar_top": "Sökfält högst upp",
+      "tabs": "Pro-gränssnitt Tabs flikar sida vid sida delad vy Thunderbird"
     },
     "desktop_notifications": {
       "title": "På den här datorn",
@@ -4115,7 +4156,8 @@
   },
   "layout_preview": {
     "default_description": "Appar och mappar till vänster, sökning ovanför listan",
-    "mountain_view_description": "Sökning överst, meddelanden öppnas i full bredd"
+    "mountain_view_description": "Listan fyller fönstret, ett meddelande öppnas på dess plats och sökningen är överst",
+    "tabs_description": "Meddelanden, mappar och appar öppnas i flikar, två sida vid sida om du vill. Endast på den här enheten."
   },
   "setup": {
     "title": "Installation av Bulwark Webmail",
@@ -4529,7 +4571,8 @@
       "actions": "E-poståtgärder",
       "global": "Globala",
       "threads": "Trådar",
-      "composer": "Skrivfönster"
+      "composer": "Skrivfönster",
+      "tabs": "Flikar"
     },
     "navigation": {
       "next_email": "Nästa e-postmeddelande",
@@ -4574,7 +4617,16 @@
       "template_picker": "Öppna mallväljaren"
     },
     "single_keys_off": "Enkelknappsgenvägar är av. Genvägar med Ctrl, Alt eller ⌘ fungerar fortfarande, och det gör även Delete, Enter, Escape och piltangenterna.",
-    "tip_single_keys_off": "Du kan slå på enkelknappsgenvägar igen i Inställningar > Tillgänglighet."
+    "tip_single_keys_off": "Du kan slå på enkelknappsgenvägar igen i Inställningar > Tillgänglighet.",
+    "tabs": {
+      "next": "Nästa flik",
+      "previous": "Föregående flik",
+      "close": "Stäng flik",
+      "reopen": "Öppna stängd flik igen",
+      "move": "Flytta fliken åt höger eller vänster",
+      "move_side": "Flytta fliken till andra sidan",
+      "other_side": "Gå till andra sidan"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# meddelande i den här konversationen} other {# meddelanden i den här konversationen}}",
@@ -4822,6 +4874,7 @@
     "delete_category": "Ta bort kategori",
     "category_deleted": "Kategorin ”{name}” togs bort",
     "category_delete_failed": "Det gick inte att ta bort kategorin",
+    "category_delete_partial": "Det gick inte att ta bort kategorin ”{name}” från: {contacts}",
     "undo": "Ångra",
     "category_added": "Kontakten lades till i {name}",
     "category_added_plural": "{count} kontakter lades till i {name}",
@@ -4926,6 +4979,10 @@
       "gender": "Kön",
       "gender_masculine": "Man",
       "gender_feminine": "Kvinna",
+      "gender_neuter": "Neutrum",
+      "gender_common": "Utrum",
+      "gender_animate": "Animat",
+      "gender_inanimate": "Inanimat",
       "gender_other": "Annat",
       "gender_none": "Ej tillämpligt",
       "gender_unknown": "Okänt",
@@ -5688,6 +5745,7 @@
       "import_button": "Importera markerade",
       "importing": "Importerar händelser…",
       "success": "{count, plural, one {# händelse importerad} other {# händelser importerade}}",
+      "refused": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}: {reason}",
       "error": "Det gick inte att importera kalendern",
       "file_too_large": "Filen överskrider gränsen på 10 MB",
       "invalid_format": "Ogiltigt kalenderfilformat"
@@ -6779,7 +6837,9 @@
     "quota_desc": "Följ din brevlådas storlek här. Cirkeln fylls när du använder mer plats.",
     "settings_section": "Kom igång",
     "email_list_desc_phone": "E-post visas här. Tryck på ett för att läsa det, eller håll kvar på det för fler åtgärder.",
-    "contacts_list_desc_phone": "Här är dina kontakter. Tryck på en kontakt för att se alla uppgifter. Du kan också skapa nya kontakter, importera vCard-filer eller organisera kontakter i grupper."
+    "contacts_list_desc_phone": "Här är dina kontakter. Tryck på en kontakt för att se alla uppgifter. Du kan också skapa nya kontakter, importera vCard-filer eller organisera kontakter i grupper.",
+    "tabs_title": "Dina flikar",
+    "tabs_desc": "Dubbelklicka på ett meddelande för att hålla det öppet i en flik. Appar öppnas också i flikar. Dra en flik till fönstrets vänstra eller högra kant för att se två samtidigt."
   },
   "unified_mailbox": {
     "search_unavailable": "Sökning är inte tillgänglig i den enhetliga vyn"
@@ -6832,11 +6892,13 @@
     "skip_too_large": "Större än servern tar emot: {count}",
     "skip_deleted": "Borttaget i Thunderbird: {count}",
     "skip_embedded": "Meddelanden som bilagor till andra meddelanden: {count}",
+    "skip_attachment": "Bilagor som inte kunde läsas: {count}",
     "skip_contact": "Kontakter: {count}",
     "skip_calendar": "Kalenderposter: {count}",
     "skip_other": "Övriga poster: {count}",
     "summary_failed": "Kunde inte importeras: {count}",
     "failure_invalid": "inte ett giltigt meddelande",
+    "failure_unreadable_file": "filen är skadad eller packad på ett sätt som Bulwark inte kan läsa",
     "untitled": "(inget ämne)",
     "cancelled_hint": "För att fortsätta senare, importera samma filer till samma mapp igen.",
     "close": "Stäng",
@@ -7769,7 +7831,6 @@
     "recent_searches": "Senaste sökningar",
     "recurring": "Återkommande",
     "no_subject": "(inget ämne)",
-    "empty_hint": "Sök e-post, kontakter, händelser och filer i alla konton. Prova from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Platt efter datum",
     "grouped": "Grupperat",
     "load_more": "Läs in fler",
@@ -7861,11 +7922,8 @@
   "command_palette": {
     "title": "Kommandopalett",
     "open": "Öppna kommandopaletten",
-    "placeholder": "Skriv ett kommando",
-    "placeholder_folders": "Skriv ett kommando eller en mapp",
     "group_general": "Allmänt",
     "in_place": "i {name}",
-    "no_results": "Inga matchande kommandon",
     "go_to": "Gå till {name}",
     "go_to_settings_page": "Gå till inställningarna för {name}",
     "compose": "Skriv",
@@ -7877,7 +7935,8 @@
     "group_actions": "Åtgärder",
     "group_plugins": "Insticksprogram",
     "group_account": "Konto",
-    "switch_to": "Byt till {account}"
+    "switch_to": "Byt till {account}",
+    "placeholder_search": "Sök eller skriv ett kommando"
   },
   "menuAudit": {
     "offline_header": "Du är offline. Vissa åtgärder kräver en anslutning.",
@@ -10807,6 +10866,12 @@
       "action_telemetry_set_errors_consent": "Felantal ändrade",
       "action_telemetry_set_endpoint": "Adress för användningsstatistik ändrad",
       "action_telemetry_send_now": "Inskickning av användningsstatistik",
+      "action_updater_settings": "Uppdateringsinställningar ändrade",
+      "action_updater_check": "Sökning efter uppdateringar begärd",
+      "action_updater_update": "Uppdatering begärd",
+      "action_updater_rollback": "Återställning begärd",
+      "action_updater_restart": "Omstart begärd",
+      "action_updater_reboot": "Omstart av värden begärd",
       "action_device_wipe_request": "Rensning av enhet begärd",
       "action_device_wipe_confirm": "Rensning av enhet bekräftad",
       "action_device_wipe_cancel": "Rensning av enhet avbruten",
@@ -11347,7 +11412,6 @@
       },
       "delegates": {
         "description": "Användarna kan ge en kollega åtkomst till sin e-post, sina kalendrar och adressböcker i ett steg.",
-        "none_ticked": "Om ingen är markerad begränsas ingenting, så användarna kan ge båda. Markera ”{option}” för att bara tillåta läsåtkomst.",
         "note": "Båda begränsar bara vad Bulwark erbjuder: andra appar kan fortfarande dela."
       },
       "value_on": "på",
@@ -11368,6 +11432,7 @@
         "domains": "Fler organisationsdomäner",
         "domains_help": "Användarnas egna domäner räknas alltid som interna. Lägg till domäner för partner eller systerbolag här, en per rad eller avgränsade med kommatecken. En domän omfattar sina underdomäner: {example} omfattar även {subdomain}.",
         "domains_rejected": "Utelämnat, inte en domän: {list}",
+        "domains_over_limit": "Utelämnat, högst {max} domäner är tillåtna: {list}",
         "import": "Importera från insticksprogrammet",
         "plugin_outdated_title": "Uppdatera eller ta bort insticksprogrammet External Mail Warning",
         "plugin_title": "Du kan ta bort insticksprogrammet External Mail Warning",
@@ -11827,5 +11892,199 @@
     "date_of": "{field}: datum",
     "time_of": "{field}: tid",
     "invalid": "Ange ett datum som {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "{opened} av {total} meddelanden öppnades. Dra färre åt gången för att öppna resten.",
+    "open_in_tab": "Öppna i ny flik",
+    "open_to_side": "Öppna bredvid",
+    "strip": "Öppna flikar",
+    "strip_left": "Öppna flikar, vänster sida",
+    "strip_right": "Öppna flikar, höger sida",
+    "close_tab": "Stäng {title}",
+    "close": "Stäng",
+    "close_others": "Stäng övriga",
+    "recently_closed": "Nyligen stängda",
+    "move_to_side": "Flytta till andra sidan",
+    "move_to_window": "Flytta till ett nytt fönster",
+    "all_tabs": "Alla flikar",
+    "divider": "Fördela utrymmet mellan de två sidorna",
+    "opened": "Öppnades i en flik: {title}",
+    "opened_behind": "Öppnades i en flik i bakgrunden: {title}",
+    "closed": "Fliken stängdes. Nu längst fram: {title}",
+    "draft_elsewhere_title": "Det här utkastet är öppet i ett annat fönster",
+    "draft_elsewhere_body": "Fortsätt skriva där eller stäng det där först.",
+    "open_in_browser_tab": "Öppna i ny webbläsarflik"
+  },
+  "documents": {
+    "setting_title": "Dokument",
+    "open_in": {
+      "label": "Öppna dokument",
+      "here": "I den aktuella vyn",
+      "tab": "I en flik",
+      "browser_tab": "I en ny webbläsarflik",
+      "window": "I ett nytt fönster"
+    },
+    "edit_in_browser_tab": "Redigera i ny webbläsarflik",
+    "view_in_browser_tab": "Visa i ny webbläsarflik",
+    "edit_in_window": "Redigera i nytt fönster",
+    "view_in_window": "Visa i nytt fönster",
+    "blocked_here": "Webbläsaren blockerade det nya fönstret, så det öppnades här.",
+    "elsewhere_title": "”{name}” är öppet i ett annat fönster",
+    "elsewhere_body": "Fortsätt där, eller stäng det där först.",
+    "access_ends": "Redigeringen avslutas kl. {time}. Spara och öppna dokumentet igen för att fortsätta.",
+    "access_over": "Redigeringssessionen har avslutats. Öppna dokumentet igen för att fortsätta.",
+    "save_reopen": "Spara och öppna igen",
+    "reopen": "Öppna igen",
+    "close_title": "Stäng ”{name}”?",
+    "unsaved_failed": "Dina senaste ändringar kunde inte sparas.",
+    "unsaved_unknown": "Den här redigeraren anger inte om dina senaste ändringar har sparats.",
+    "close_anyway": "Stäng ändå",
+    "keep_open": "Behåll öppet",
+    "try_again": "Försök igen",
+    "not_loaded": "Det här dokumentet kan inte öppnas just nu",
+    "gone": "Det här dokumentet finns inte längre",
+    "not_confirmed": "Inte bekräftade som sparade: {names}",
+    "locked_unconfirmed": "Appen låstes innan ett öppet dokument hade bekräftats som sparat. Kontrollera dina senaste ändringar."
+  },
+  "mail_list": {
+    "columns": "Kolumner",
+    "choose_columns": "Välj kolumner",
+    "reset_columns": "Återställ kolumner",
+    "move_earlier": "Flytta mot början",
+    "move_later": "Flytta mot slutet",
+    "sorted": {
+      "asc": "{column}, stigande sortering",
+      "desc": "{column}, fallande sortering"
+    },
+    "column": {
+      "select": "Markering",
+      "thread": "Konversationer",
+      "star": "Stjärna",
+      "correspondent": "Korrespondenter",
+      "unreadCount": "Olästa i konversationen",
+      "total": "Meddelanden i konversationen",
+      "attachment": "Bilaga",
+      "subject": "Ämne",
+      "unread": "Olästa",
+      "sender": "Från",
+      "recipient": "Till",
+      "junk": "Skräppost",
+      "date": "Datum",
+      "received": "Mottaget",
+      "status": "Status",
+      "size": "Storlek",
+      "tags": "Etiketter",
+      "account": "Konto",
+      "priority": "Prioritet",
+      "folder": "Mapp",
+      "delete": "Ta bort"
+    },
+    "selected": "{count, plural, one {# markerat} other {# markerade}}",
+    "replies": "{count, plural, one {# svar} other {# svar}}",
+    "display": "Visningsalternativ",
+    "group_by_sort": "Grupprubriker",
+    "view": {
+      "cards": "Kort",
+      "right": "Till höger",
+      "wide": "Nedanför, full bredd",
+      "conversations": "Gruppera konversationer",
+      "table": "Tabell",
+      "pane": "Läsfönster",
+      "below": "Under listan",
+      "off": "Av"
+    },
+    "quick_filter": {
+      "label": "Snabbfilter",
+      "pin": "Behåll filtret när en annan mapp öppnas",
+      "placeholder": "Filtrera dessa meddelanden",
+      "where": "Sök i:",
+      "tags_match": "Matcha etiketter",
+      "match": {
+        "any": "Någon av dessa",
+        "all": "Alla dessa",
+        "none": "Ingen av dessa"
+      },
+      "unread": "Olästa",
+      "starred": "Stjärnmärkt",
+      "contact": "Från mina kontakter",
+      "tags": "Etiketter",
+      "attachment": "Bilaga",
+      "count": "{count, plural, one {# meddelande} other {# meddelanden}}",
+      "field": {
+        "sender": "Avsändare",
+        "recipients": "Mottagare",
+        "subject": "Ämne",
+        "body": "Brödtext"
+      },
+      "more": "Filtrera efter…"
+    },
+    "status": {
+      "read": "Läst",
+      "unread": "Olästa",
+      "replied": "Besvarat",
+      "forwarded": "Vidarebefordrat"
+    },
+    "mark_read": "Markera som läst",
+    "mark_unread": "Markera som oläst",
+    "junk": "Markera som skräppost",
+    "not_junk": "Inte skräppost",
+    "delete": "Ta bort",
+    "messages": "{count, plural, one {# meddelande} other {# meddelanden}}"
+  },
+  "mail_parts": {
+    "get_messages": "Hämta meddelanden",
+    "get_messages_for": "Hämta meddelanden för…",
+    "folder_options": "Alternativ för mapprutan",
+    "total_messages": "Totalt antal meddelanden",
+    "hide_folder_header": "Dölj det här fältet",
+    "show_folder_header": "Visa fältet ovanför mapparna",
+    "selection_more": "{count, plural, one {# till} other {# till}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwarks tangenter är på.",
+    "thunderbird_on": "Thunderbirds tangenter är på.",
+    "use_bulwark": "Använd Bulwarks tangenter",
+    "use_thunderbird": "Använd Thunderbirds tangenter",
+    "previous_unread": "Föregående olästa e-postmeddelande",
+    "no_unread_above": "Inget oläst e-postmeddelande längre upp i listan",
+    "next_unread_conversation": "Nästa olästa konversation",
+    "scroll": "Bläddra, gå sedan till oläst e-postmeddelande",
+    "panes": "Nästa / föregående ruta",
+    "reading_pane": "Visa eller dölj läsrutan",
+    "side_panel": "Visa eller dölj sidopanelen",
+    "toggle_read": "Markera som läst eller oläst",
+    "tag": "Ange eller ta bort etikett 1 till 9",
+    "remove_tags": "Ta bort alla etiketter",
+    "quick_filter": "Snabbfilter",
+    "search_filters": "Sök med filter",
+    "select_conversation": "Markera konversationen",
+    "rename_folder": "Byt namn på mapp",
+    "expand_all": "Expandera alla konversationer",
+    "collapse_all": "Fäll ihop alla konversationer",
+    "select_tab": "Gå till flik 1 till 8 eller den sista",
+    "find": "Sök i meddelandet",
+    "find_place": "{at} av {of}",
+    "find_none": "Hittades inte",
+    "find_next": "Nästa träff",
+    "find_previous": "Föregående träff",
+    "conversation_read": "Markera konversationen som läst",
+    "find_close": "Stäng sökning"
+  },
+  "shell_bars": {
+    "app_menu": "Appmeny",
+    "new": "Nytt",
+    "go_to": "Gå till",
+    "status_bar": "Statusfält",
+    "online": "Ansluten",
+    "reconnecting": "Återansluter…",
+    "hide_rail": "Dölj navigeringsfältet",
+    "show_rail": "Visa navigeringsfältet",
+    "offline": "Offline"
+  },
+  "first_run": {
+    "layout_title": "Välj en layout",
+    "change_later": "Du kan ändra det senare i Inställningar > Utseende.",
+    "skip": "Hoppa över",
+    "continue": "Fortsätt"
   }
 }

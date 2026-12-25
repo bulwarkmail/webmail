@@ -87,6 +87,8 @@ const HTML_TAG_RE = new RegExp(
   `<\\/?(?:(${HTML_BLOCK_TAG_NAMES})|(${HTML_INLINE_TAG_NAMES}))(?=[\\s/>]|$)(?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)`,
   'gi',
 );
+/** An unclosed tag with an attribute: markup, not a "<" in a sentence ("a<b before"). */
+const TAG_WITH_ATTRIBUTE_RE = /^<[a-z0-9]+\s+[^\s=<>"'/]+\s*=/i;
 const NAMED_ENTITIES: Record<string, string> = {
   nbsp: ' ',
   amp: '&',
@@ -131,7 +133,9 @@ export function stripHtmlMarkup(text: string): string {
     hasMarkup = true;
     return ' ';
   });
-  out = out.replace(HTML_TAG_RE, (_match, blockTag: string | undefined) => {
+  out = out.replace(HTML_TAG_RE, (match, blockTag: string | undefined) => {
+    // Without a ">" it is a tag that was cut off only when it looks like one, or in a text that has others.
+    if (!match.endsWith('>') && !hasMarkup && !TAG_WITH_ATTRIBUTE_RE.test(match)) return match;
     hasMarkup = true;
     return blockTag ? ' ' : '';
   });

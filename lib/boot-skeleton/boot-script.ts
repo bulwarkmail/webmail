@@ -24,7 +24,7 @@ import { DEFAULT_DENSITY, MOUNTAIN_VIEW_DENSITY } from '@/lib/density';
 import { IS_LITE, LITE_MOUNT_GLOBAL, LITE_PENDING_PATH_KEY } from '@/lib/lite';
 import { LEGACY_TAB_MAP, MOVED_SECTIONS, SETTINGS_TAB_IDS } from '@/lib/settings-tabs';
 import { CALENDAR_VIEWS, CONNECTOR_SURFACES, PROTOCOL_SURFACES, PRO_SURFACES, SIGNED_IN_SURFACES } from './surfaces';
-import { BOOT_HINTS_KEY, THEME_CACHE_KEY } from './keys';
+import { BOOT_HINTS_KEY, LAYOUT_CACHE_KEY, THEME_CACHE_KEY } from './keys';
 import { SIDEBAR_SHAPE_ROWS } from './hints';
 import { storedWidth } from './stored-width';
 
@@ -48,6 +48,7 @@ export interface BootLayoutConfig {
   pro: string[];
   signedIn: string[];
   hintsKey: string;
+  layoutKey: string;
   /** How many lines of the folder column the skeleton has slots for. */
   sidebarRows: number;
 }
@@ -70,6 +71,7 @@ export function bootConfig(): BootLayoutConfig {
     pro: [...PRO_SURFACES],
     signedIn: [...SIGNED_IN_SURFACES],
     hintsKey: BOOT_HINTS_KEY,
+    layoutKey: LAYOUT_CACHE_KEY,
     sidebarRows: SIDEBAR_SHAPE_ROWS,
   };
 }
@@ -93,8 +95,8 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
       return v && typeof v === 'object' ? v : null;
     } catch { return null; }
   };
-  var stateOf = function (key: string): Record<string, unknown> {
-    var v = parse(readLocal(key));
+  var stateOf = function (key: string, ownWindow?: boolean): Record<string, unknown> {
+    var v = (ownWindow && parse(readSession(key))) || parse(readLocal(key));
     var s = v && v.state;
     return s && typeof s === 'object' ? (s as Record<string, unknown>) : {};
   };
@@ -166,6 +168,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
 
   // --- Settings the layout depends on ----------------------------------
   var s = stateOf('settings-storage');
+  var desktop = false;
+  // The desktop layout, compact included (PHONE_BELOW in hooks/use-media-query).
+  try { desktop = w.matchMedia('(min-width: 37.5rem)').matches; } catch { /* assume not */ }
+  // What the active theme lays over them (stores/settings-layer.ts).
+  var over = desktop ? parse(readLocal(c.layoutKey)) : null;
+  if (over) for (var name in over) s[name] = over[name];
   var layout = s.interfaceLayout === 'mountain-view' ? 'mountain-view' : 'default';
   // The same attribute and variables applyInterfaceLayout/applyDensity write
   // once JS runs (stores/settings-dom.ts), set before the first paint.
@@ -173,19 +181,18 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   var density = typeof s.density === 'string' && c.density[s.density] ? s.density : 'regular';
   var vars = (layout === 'mountain-view' ? c.mvDensity : c.density)[density];
   for (var prop in vars) root.style.setProperty(prop, vars[prop]);
+  root.setAttribute('data-density', density);
   // Which rows the mail list draws: avatars and previews depend on these.
   mark('density', density);
   mark('preview', s.showPreview === false ? 'off' : null);
 
-  var mailLayout = s.mailLayout === 'focus' || s.mailLayout === 'horizontal' ? s.mailLayout : 'split';
+  // Until a message opens, the wide layout is the one with the message below the list.
+  var mailLayout = s.mailLayout === 'focus' ? 'focus' : s.mailLayout === 'horizontal' || s.mailLayout === 'wide' ? 'horizontal' : 'split';
   if (layout === 'mountain-view' || s.simpleMode === true) mailLayout = 'focus';
   mark('mail-layout', mailLayout);
   // The folder sidebar's head without its account switcher.
   mark('sidebar-switcher', s.sidebarAccountSwitcher === false ? 'off' : null);
 
-  var desktop = false;
-  // The desktop layout, compact included (PHONE_BELOW in hooks/use-media-query).
-  try { desktop = w.matchMedia('(min-width: 37.5rem)').matches; } catch { /* assume not */ }
   var proOn = s.proInterface === true && desktop && (surface === 'pro' || has(c.pro, surface));
   mark('pro', proOn ? 'on' : null);
 
@@ -195,7 +202,8 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   // page has opened or focused that page's tab (ProInterfaceRedirect, openTab).
   var proShows: string[] = [];
   var proTabs: { id: unknown; kind: string; pane: string }[] = [];
-  var proState = proOn ? stateOf('pro-tabs') : {};
+  // This window's own list first, as the store reads it (lib/pro-tab-storage.ts).
+  var proState = proOn ? stateOf('pro-tabs', true) : {};
   var rawTabs = Array.isArray(proState.tabs) ? (proState.tabs as unknown[]) : [];
   for (var t = 0; t < rawTabs.length; t++) {
     var rt = rawTabs[t] as Record<string, unknown> | null;
@@ -227,6 +235,13 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
     else activeMain = opened.id;
     proFocus = opened.pane;
   }
+  // Mail is the first of its strip and, beside others, its icon alone; alone on its side it can be closed.
+  var mailAt = -1;
+  for (var f = 0; f < proTabs.length; f++) if (proTabs[f].kind === 'mail' && mailAt < 0) mailAt = f;
+  var mailTab = mailAt < 0 ? null : proTabs.splice(mailAt, 1)[0];
+  if (mailTab) proTabs.unshift(mailTab);
+  mark('pro-mail', proOn && mailTab ? mailTab.pane : null);
+  mark('pro-mail-icon', !proOn || !mailTab || proTabs.length < 2 ? null : inPane(mailTab.pane).length < 2 ? 'close' : 'only');
   var proPane = function (which: string, activeId: unknown): string {
     var list = inPane(which);
     if (!proOn || !list.length) {
@@ -250,6 +265,22 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   mark('pro-split', proOn && splitKind ? (proState.splitSide === 'left' ? 'left' : 'right') : null);
   mark('pro-focus', proOn ? proFocus : null);
   mark('pro-kind', proOn ? (proFocus === 'split' ? splitKind : mainKind) : null);
+
+  // What else the window has, mostly because the theme says so (app/boot-skeleton.css, "parts").
+  var shownParts: string[] = [];
+  if (proOn) {
+    if (s.topBar === true) shownParts.push('top-bar');
+    if (s.statusBar === true) shownParts.push('status-bar');
+    if (s.railFolded === true) shownParts.push('no-rail');
+    // As the page: the strip stays while no bar can hold its buttons.
+    if (s.hideSingleTab === true && proTabs.length === 1 && (s.topBar === true || s.statusBar === true)) shownParts.push('no-strip');
+    if (s.folderHeader === true) shownParts.push('folder-header');
+    if (s.listHeader === true) shownParts.push('list-header');
+    if (s.emptyPane === true) shownParts.push('empty-pane');
+    if (s.listColumns === true) shownParts.push('table');
+    else if (s.cardLines === 2 || s.cardLines === 3) shownParts.push('cards');
+  }
+  mark('parts', shownParts.join(' ') || null);
 
   // --- Which pane is open ----------------------------------------------
   var pane = '';
@@ -357,6 +388,9 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
 
   // --- Sizes the user dragged ------------------------------------------
   var widths = parse(readLocal('column-widths')) || {};
+  // A theme can have its own (hooks/use-column-widths.ts).
+  var sizes = s.paneSizes as { folders?: number; list?: number; listHeight?: number } | null | undefined;
+  if (sizes) widths = { sidebarWidth: sizes.folders || widths.sidebarWidth, emailListWidth: sizes.list || widths.emailListWidth, emailListHeight: sizes.listHeight || widths.emailListHeight };
   size('mail-sidebar-w', widths.sidebarWidth, 256, 180, 400);
   size('mail-list-w', widths.emailListWidth, 384, 240, 600);
   size('mail-list-h', widths.emailListHeight, 320, 160, 800);
@@ -365,6 +399,7 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   size('contacts-sidebar-w', readLocal('contacts-sidebar-width'), 256, 180, 400);
   size('contacts-list-w', readLocal('contacts-list-width'), 384, 220, 500);
   size('files-sidebar-w', readLocal('files-sidebar-width'), 256, 180, 400);
+  size('side-panel-w', readLocal('pluginSidePanelWidth'), 300, 200, 500);
   size('settings-nav-w', readLocal('settings-sidebar-width'), 256, 180, 400);
   mark('collapsed', readLocal('calendar-sidebar-collapsed') === '1' ? 'calendar' : null);
   var files = s.filesSettings as Record<string, unknown> | undefined;
@@ -389,6 +424,12 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   mark('rail-plugins', typeof pluginPages === 'number' && pluginPages >= 1 && Math.floor(pluginPages) === pluginPages
     ? String(Math.min(pluginPages, 12))
     : null);
+  // The strip of icons at the Pro window's end, and the panel beside it
+  // (components/layout/mv-side-panel.tsx): up to eight of its buttons.
+  var strip = proOn && hints && hints.side && typeof hints.side === 'object' ? (hints.side as Record<string, unknown>) : null;
+  var stripButtons = strip ? strip.buttons : null;
+  mark('side-strip', typeof stripButtons === 'number' && stripButtons >= 1 && Math.floor(stripButtons) === stripButtons ? String(Math.min(stripButtons, 8)) : null);
+  mark('side-panel', strip && strip.panel === true ? 'on' : null);
   // The logo above the rail's entries: its place, and the picture itself,
   // which the browser has cached. Only an address of this site or an https
   // one, in characters that cannot leave the url("…") it is put in.

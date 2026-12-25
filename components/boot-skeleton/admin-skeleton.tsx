@@ -90,10 +90,10 @@ function AboutFooterSkeleton() {
           <Block className="w-7 h-7 shrink-0" />
           <div className="min-w-0 flex-1">
             <TextLine className="text-xs font-medium" w="5rem" />
-            <TextLine className="text-[0.6875rem]" w="7rem" />
+            <TextLine className="text-2xs" w="7rem" />
           </div>
         </div>
-        <TextLine className="shrink-0 text-[0.6875rem] w-12" w="100%" />
+        <TextLine className="shrink-0 text-2xs w-12" w="100%" />
       </div>
     </div>
   );
@@ -205,7 +205,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
       <div className="hidden desk:flex flex-1 min-h-0 desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background desk:mv:overflow-hidden">
         <RailSkeleton active="admin" className="flex desk:mv:hidden" />
 
-        <div aria-hidden="true" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
+        <div aria-hidden="true" data-side-pane="" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
           <div className="border-b border-border">
             <div className="flex h-14 items-center px-2">
               <span className="flex h-9 w-full items-center rounded-md px-3 text-sm font-medium text-foreground">
@@ -223,7 +223,7 @@ export function AdminSkeleton({ label, page, backLabel, searchLabel, labels, nam
                   {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
                   {group !== "top" && (
                     <div className="px-3 pb-1 pt-2.5">
-                      <GroupHeading group={group} names={names} className="text-[0.6875rem] font-semibold text-muted-foreground" />
+                      <GroupHeading group={group} names={names} className="text-2xs font-semibold text-muted-foreground" />
                     </div>
                   )}
                   {pages.map((p) => {

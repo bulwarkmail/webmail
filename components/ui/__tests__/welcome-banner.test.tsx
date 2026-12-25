@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
@@ -53,6 +53,18 @@ describe('WelcomeBanner tips', () => {
     expect(screen.getByText('tip_compose_touch')).toBeInTheDocument();
     expect(screen.getByText(/^tip_sidebar_apps_touch/)).toBeInTheDocument();
     expect(screen.queryByText('tip_shortcuts')).toBeNull();
+  });
+});
+
+describe('WelcomeBanner and the first run of the desktop app', () => {
+  it('waits until its questions are answered', async () => {
+    const { useFirstRunStore } = await import('@/lib/desktop/first-run');
+    useSettingsStore.setState({ onboardingCompleted: false });
+    useFirstRunStore.setState({ phase: 'asking' });
+    render(<WelcomeBanner />);
+    expect(screen.queryByRole('complementary')).toBeNull();
+    act(() => useFirstRunStore.setState({ phase: 'over' }));
+    expect(screen.getByRole('complementary')).toBeInTheDocument();
   });
 });
 

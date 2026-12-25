@@ -36,6 +36,8 @@ const DESKTOP_FLUSH_MS = 3000;
 
 let nextId = 1;
 const flushes = new Map<number, ComposeFlush>();
+/** Documents open in an editor. They are saved with the messages, but no composer is open for them. */
+const documents = new Map<number, { name: () => string; flush: ComposeFlush }>();
 const waiters = new Set<(flush: ComposeFlush) => void>();
 
 let stopDesktopFlush: (() => void) | null = null;
@@ -45,7 +47,7 @@ let stopDesktopFlush: (() => void) | null = null;
  * shell only waits while a composer is here, so a window without one closes at once.
  */
 function syncDesktopFlush(): void {
-  if (flushes.size === 0) {
+  if (flushes.size + documents.size === 0) {
     stopDesktopFlush?.();
     stopDesktopFlush = null;
     return;
@@ -66,6 +68,22 @@ export function registerComposeFlush(flush: ComposeFlush): () => void {
     flushes.delete(id);
     syncDesktopFlush();
   };
+}
+
+/** Register an open document's save, which throws when the editor doesn't confirm it. */
+export function registerDocumentFlush(name: () => string, flush: ComposeFlush): () => void {
+  const id = nextId++;
+  documents.set(id, { name, flush });
+  syncDesktopFlush();
+  return () => {
+    documents.delete(id);
+    syncDesktopFlush();
+  };
+}
+
+/** Whether something here may have to save: a message or a document. */
+export function hasOpenWork(): boolean {
+  return flushes.size + documents.size > 0;
 }
 
 /**
@@ -95,11 +113,24 @@ export interface FlushResult {
   /** Flushes that reported a save the server didn't take (threw). */
   failed: number;
   timedOut: boolean;
+  /** The documents among those that failed or took too long, by name: one entry each, so a name can repeat. */
+  documents?: string[];
 }
 
-/** Run every registered flush and wait for them, but no longer than `timeoutMs`. */
-export async function flushComposers(timeoutMs: number): Promise<FlushResult> {
-  const pending = [...flushes.values()];
+/**
+ * Run every registered flush and wait for them, but no longer than `timeoutMs`. Documents
+ * can stay out of it where the page goes on: their frames live through a change of layout.
+ */
+export async function flushComposers(timeoutMs: number, { keepDocuments = false } = {}): Promise<FlushResult> {
+  const unconfirmed = new Map<number, string>();
+  const pending = [
+    ...flushes.values(),
+    ...(keepDocuments ? [] : [...documents]).map(([id, { name, flush }]) => async () => {
+      unconfirmed.set(id, name());
+      await flush();
+      unconfirmed.delete(id);
+    }),
+  ];
   if (pending.length === 0) return { total: 0, settled: 0, failed: 0, timedOut: false };
   let settled = 0;
   let failed = 0;
@@ -118,7 +149,7 @@ export async function flushComposers(timeoutMs: number): Promise<FlushResult> {
     new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(true), timeoutMs); }),
   ]);
   clearTimeout(timer);
-  return { total: pending.length, settled, failed, timedOut };
+  return { total: pending.length, settled, failed, timedOut, ...(unconfirmed.size > 0 ? { documents: [...unconfirmed.values()] } : {}) };
 }
 
 /** What an open composer holds, for the app lock: where its text is, and the text if it's nowhere else. */
@@ -148,6 +179,7 @@ export function composeSnapshots(): ComposeSnapshot[] {
 /** Test helper: forget every registration. */
 export function resetComposeFlushRegistry(): void {
   flushes.clear();
+  documents.clear();
   waiters.clear();
   snapshots.clear();
 }

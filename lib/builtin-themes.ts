@@ -484,10 +484,9 @@ body[data-theme-skin="builtin-roundcube-elastic"] button:not(.rounded-full) {
 /* In Elastic the folder list, message list and content pane all share one
    canvas (white / dark); only the narrow task rail is dark. Bulwark's folder
    sidebar uses \`bg-secondary\` (a grey panel), so repaint it with the main
-   background. The folder sidebar carries the \`border-r\` class; the dark task
-   rail uses \`bg-secondary\` WITHOUT it (inline-styled border), so this
-   qualifier leaves the rail dark. */
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r {
+   background. The side panes carry \`data-side-pane\`; the dark task rail uses
+   \`bg-secondary\` without it, so it stays dark. */
+body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] {
   background-color: var(--color-background) !important;
 }
 /* The empty "No conversation selected" pane uses a muted diagonal gradient;
@@ -571,13 +570,11 @@ body[data-theme-skin="builtin-roundcube-elastic"] button.hover\\:text-primary.ho
   color: #37beff !important;
 }
 /* The sender's email address printed under the name is muted grey; Roundcube
-   shows it link-blue too. It's the div immediately after the name row
-   (.flex.items-center.flex-wrap), which the contact-card org line is not, so
-   this sibling selector scopes it to the sender email only. */
-body[data-theme-skin="builtin-roundcube-elastic"] .flex.items-center.flex-wrap + div.text-muted-foreground.truncate {
+   shows it link-blue too. */
+body[data-theme-skin="builtin-roundcube-elastic"] :is([data-sender-address], [data-mobile-sender-address], [data-conversation-sender-address]) {
   color: var(--color-primary) !important;
 }
-.dark body[data-theme-skin="builtin-roundcube-elastic"] .flex.items-center.flex-wrap + div.text-muted-foreground.truncate {
+.dark body[data-theme-skin="builtin-roundcube-elastic"] :is([data-sender-address], [data-mobile-sender-address], [data-conversation-sender-address]) {
   color: #37beff !important;
 }
 
@@ -602,12 +599,10 @@ body[data-theme-skin="builtin-roundcube-elastic"] [role="menu"] [role="menuitem"
 /* ── Elastic folder list: unread count as a rounded pill ─────── */
 /* Roundcube shows the unread count in a small grey pill on the right, and no
    badge at all when a folder has nothing unread. Bulwark renders plain
-   "unread / total" text; the counts container is
-   span.ml-2.flex-shrink-0.gap-1.items-baseline holding an unread span
-   (.font-semibold), an optional "/" (.text-muted-foreground/60) and the total
-   (.text-muted-foreground). Reshape it into a pill, drop the total + slash,
+   "unread / total" text; the counts container ([data-folder-counts]) holds the
+   unread count ([data-folder-unread]), an optional "/" and the total. Reshape it into a pill, drop the total + slash,
    and hide the whole badge when there's no unread span. */
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline {
+body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] [data-folder-counts] {
   align-items: center !important;
   justify-content: center;
   min-width: 1.6rem;
@@ -616,28 +611,24 @@ body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml
   border-radius: 0.75rem;
   background-color: #e4e8ea;
 }
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline > span.text-muted-foreground,
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline > span.text-muted-foreground\\/60 {
+body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] [data-folder-counts] > :not([data-folder-unread]) {
   display: none !important;
 }
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline > span {
+body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] [data-folder-counts] > span {
+  padding: 0;
+  background: none;
   color: #5e6b70 !important;
   font-weight: 600 !important;
 }
 /* No unread span -> no badge (matches Sent/Drafts in Roundcube). */
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline:not(:has(span.font-semibold)) {
+body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] [data-folder-counts]:not(:has([data-folder-unread])) {
   display: none !important;
 }
-.dark body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline {
+.dark body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] [data-folder-counts] {
   background-color: #3f4e55;
 }
-.dark body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r span.ml-2.flex-shrink-0.gap-1.items-baseline > span {
+.dark body[data-theme-skin="builtin-roundcube-elastic"] [data-side-pane] [data-folder-counts] > span {
   color: #c9d3d5 !important;
-}
-
-/* A slightly bolder accent bar on the selected folder, like Elastic. */
-body[data-theme-skin="builtin-roundcube-elastic"] .bg-secondary.border-r .border-l-2.border-primary {
-  border-left-width: 3px !important;
 }`;
 
 // "Aurora Glass" - an ultra-modern glassmorphism skin. Vibrant indigo→cyan
@@ -778,14 +769,14 @@ body[data-theme-skin="builtin-aurora-glass"] .rounded-2xl {
    menus all share one frosted treatment - translucent fill + heavy backdrop
    blur + saturation so the mesh and neighbours bleed through softly. */
 body[data-theme-skin="builtin-aurora-glass"] .w-14.bg-secondary,
-body[data-theme-skin="builtin-aurora-glass"] .bg-secondary.border-r {
+body[data-theme-skin="builtin-aurora-glass"] [data-side-pane] {
   background-color: rgba(255, 255, 255, 0.55) !important;
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
   border-color: rgba(13, 18, 45, 0.08) !important;
 }
 .dark body[data-theme-skin="builtin-aurora-glass"] .w-14.bg-secondary,
-.dark body[data-theme-skin="builtin-aurora-glass"] .bg-secondary.border-r {
+.dark body[data-theme-skin="builtin-aurora-glass"] [data-side-pane] {
   background-color: rgba(8, 9, 22, 0.82) !important;
   border-color: rgba(255, 255, 255, 0.07) !important;
 }
@@ -849,11 +840,6 @@ body[data-theme-skin="builtin-aurora-glass"] .bg-primary.text-primary-foreground
 .dark body[data-theme-skin="builtin-aurora-glass"] .bg-primary.text-primary-foreground {
   background-image: linear-gradient(135deg, #8b7bff 0%, #6d5cff 50%, #22d3ee 130%) !important;
   box-shadow: 0 6px 24px -4px rgba(139, 123, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
-}
-
-/* ── Selected folder / row: soft tinted glass + accent bar ────── */
-body[data-theme-skin="builtin-aurora-glass"] .bg-secondary.border-r .border-l-2.border-primary {
-  border-left-width: 3px !important;
 }
 
 /* ── On/off switch: gradient when active ──────────────────────── */

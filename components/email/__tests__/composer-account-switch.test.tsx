@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { EmailComposer } from '../email-composer';
+import { EmailComposer, type ComposerDraftData } from '../email-composer';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 
 // A draft belongs to the account the composer was opened in. The composer
@@ -240,5 +241,32 @@ describe('composer across an account switch', () => {
     await waitFor(() => expect(clientA.createDraft).toHaveBeenCalled());
     expect(clientB.createDraft).not.toHaveBeenCalled();
     useAuthStore.setState({ client: null, activeAccountId: null });
+  });
+
+  // The page it was on was drawn again, or it moved to another window, while the
+  // other account was active: it then took that one's client and wrote there.
+  it('goes on saving there when it is drawn again under another account', async () => {
+    const clientA = client('draft-8');
+    const clientB = client('draft-9');
+    const known = (id: string) => ({ id, email: `${id}@example.com` });
+    useAccountStore.setState({ getAccountById: known as never });
+    useAuthStore.setState({ client: clientA as never, activeAccountId: 'acct-A' as never, getClientForAccount: ((id: string) => (id === 'acct-A' ? clientA : clientB)) as never });
+    const handed: ComposerDraftData[] = [];
+    const first = render(<EmailComposer initialData={{ ...DRAFT, draftId: null }} onClose={vi.fn()} onSaveState={(state) => handed.push(state)} />);
+    fireEvent.change(screen.getByDisplayValue('Half-written'), { target: { value: 'Half-written more' } });
+
+    useAuthStore.setState({ client: clientB as never, activeAccountId: 'acct-B' as never });
+    first.unmount();
+
+    const onLogin = vi.fn();
+    const requestCloseRef = { current: null } as React.MutableRefObject<((afterClose?: () => void) => void) | null>;
+    render(<EmailComposer initialData={handed[0]} requestCloseRef={requestCloseRef} onClose={vi.fn()} onLogin={onLogin} />);
+    expect(onLogin).toHaveBeenLastCalledWith('acct-A');
+    act(() => requestCloseRef.current!(vi.fn()));
+
+    await waitFor(() => expect(clientA.createDraft).toHaveBeenCalled());
+    expect(clientB.createDraft).not.toHaveBeenCalled();
+    useAuthStore.setState({ client: null, activeAccountId: null, getClientForAccount: (() => undefined) as never });
+    useAccountStore.setState({ getAccountById: (() => undefined) as never });
   });
 });

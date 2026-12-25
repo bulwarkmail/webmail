@@ -172,9 +172,6 @@
       "show_shared_mail_accounts": {
         "description": "Show the folders of mailboxes that others share with you, under Shared in the folder list. Turn this off to hide them all, or hide single accounts below. Their calendars and contacts stay."
       },
-      "pro_interface": {
-        "description": "A layout for large screens with many tabs and several accounts at once. You can go back to the normal layout at any time."
-      },
       "account_marker": {
         "description": "In the combined folders, mark each message with the colour of its account."
       }
@@ -280,7 +277,7 @@
         "description": "Ask before several selected messages go to the Trash. Deleting for good always asks."
       },
       "list_columns": {
-        "description": "Show the list as a table with the columns From, Subject, Date and Size."
+        "description": "Show the list as a table. You can sort the columns and change their width."
       },
       "show_verification_codes": {
         "description": "When a message contains a sign-in or confirmation code, show a button to copy it. In the list, the button stays for one day."

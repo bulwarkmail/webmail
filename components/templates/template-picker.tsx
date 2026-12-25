@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from '@/components/ui/anchored-popover';
 import { useTemplateStore } from '@/stores/template-store';
-import { useAuthStore } from '@/stores/auth-store';
 import { useTemplateSources } from '@/hooks/use-template-sources';
 import {
   filterTemplates,
@@ -33,12 +32,14 @@ interface TemplatePickerProps {
    * left out.
    */
   accountId?: string | null;
+  /** The name the message goes out under, for {{sender_name}}. */
+  senderName?: string;
   /** When set (desktop), renders as a compact searchable popover anchored to the Templates button. */
   anchorRect?: PopoverAnchorRect | null;
   anchorRef?: RefObject<HTMLElement | null>;
 }
 
-export function TemplatePicker({ isOpen, onClose, onSelect, accountId, anchorRect, anchorRef }: TemplatePickerProps) {
+export function TemplatePicker({ isOpen, onClose, onSelect, accountId, senderName, anchorRect, anchorRef }: TemplatePickerProps) {
   const t = useTranslations('templates');
   const tOrg = useTranslations('org_templates');
   const locale = useLocale();
@@ -46,7 +47,6 @@ export function TemplatePicker({ isOpen, onClose, onSelect, accountId, anchorRec
 
   const recordUsage = useTemplateStore((s) => s.recordUsage);
   const recentTemplateIds = useTemplateStore((s) => s.recentTemplateIds);
-  const { primaryIdentity } = useAuthStore();
   const { sources } = useTemplateSources(accountId);
   // The examples that come with the app (an accessible layout), read-only.
   const examples = useMemo(() => builtInTemplates((key) => t(`builtin.${key}`)), [t]);
@@ -95,7 +95,7 @@ export function TemplatePicker({ isOpen, onClose, onSelect, accountId, anchorRec
   if (!isOpen) return null;
 
   const autoFilled = getAutoFilledPlaceholders({
-    senderName: primaryIdentity?.name,
+    senderName,
     locale,
   });
 

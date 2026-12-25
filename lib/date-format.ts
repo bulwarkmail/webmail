@@ -262,6 +262,23 @@ export function formatDateTime(
 }
 
 /**
+ * A date and time in `timeZone`, which need not be the user's own: in the
+ * app's `locale`, with the user's date order and 12h/24h clock.
+ */
+export function formatDateTimeInZone(date: Date | number, timeZone: string, locale: string): string {
+  const { dateLocale, timeFormat } = useSettingsStore.getState();
+  return cachedDateFormat(resolveDateLocale(dateLocale, locale), {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: timeFormat === '12h',
+  }).format(date);
+}
+
+/**
  * How long ago `date` was, in words ("3 minutes ago", "2 days ago"), for the
  * parenthesis Gmail puts after a message's time. Empty once it is a month
  * old, where the date alone says enough.

@@ -171,6 +171,16 @@ export const BASE_TOUR_STEPS: TourStep[] = [
   },
 ];
 
+/** Shown by itself the first time tabs are on, and as part of the tour while they are. */
+export const TABS_TOUR_STEP: TourStep = {
+  id: "tabs",
+  target: "[data-pane-strip]",
+  titleKey: "tour.tabs_title",
+  descriptionKey: "tour.tabs_desc",
+  placement: "bottom",
+  phone: false,
+};
+
 export const DEMO_TOUR_STEPS: TourStep[] = [
   {
     id: "compose-open",
@@ -272,8 +282,11 @@ export function getTourSteps(options: {
   touch?: boolean;
   /** The phone layout: no rail, the folders in a drawer. */
   phone?: boolean;
+  /** Apps and messages open in tabs. */
+  tabs?: boolean;
 }): TourStep[] {
   let steps = [...BASE_TOUR_STEPS];
+  if (options.tabs) steps.splice(steps.findIndex((s) => s.id === "nav-calendar"), 0, TABS_TOUR_STEP);
 
   if (!options.supportsCalendar) {
     steps = steps.filter((s) => s.id !== "nav-calendar");

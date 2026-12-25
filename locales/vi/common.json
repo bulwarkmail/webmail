@@ -484,9 +484,19 @@
       "yesterday": "Hôm qua",
       "last_week": "Tuần trước",
       "last_month": "Tháng trước",
-      "older": "Cũ hơn"
+      "older": "Cũ hơn",
+      "tagged": "Có gắn thẻ",
+      "untagged": "Không gắn thẻ",
+      "size_small": "Dưới 100 KB",
+      "size_medium": "100 KB đến 1 MB",
+      "size_large": "1 đến 10 MB",
+      "size_huge": "Trên 10 MB",
+      "none": "Không có",
+      "unread": "Chưa đọc",
+      "read": "Đã đọc",
+      "starred": "Đã gắn dấu sao",
+      "not_starred": "Không được gắn dấu sao"
     },
-    "group_by_date": "Nhóm theo ngày",
     "sections": {
       "unread": "Chưa đọc",
       "everything_else": "Các thư còn lại",
@@ -722,7 +732,6 @@
     "source_load_failed": "Không thể tải nguồn thư. Hãy thử lại hoặc xuất dưới dạng .eml.",
     "source_copy_failed": "Không thể sao chép nguồn",
     "source_truncated": "Đang hiển thị {size} đầu tiên. Xuất thư cho phần còn lại.",
-    "source_copied": "Đã sao chép nguồn vào bảng nhớ tạm",
     "attachments": "Tệp đính kèm",
     "attachments_count": "{count, plural, other {# tệp đính kèm}}",
     "attachments_show_more": "Hiện thêm {count}",
@@ -1657,6 +1666,7 @@
     "left_folder": "{count, plural, other {Đã gỡ # thư khỏi {folder}. Thư vẫn ở trong thư mục còn lại.}}",
     "plugin_stopped_action": "Một tiện ích mở rộng đã dừng thao tác này.",
     "error_loading": "Không tải được email",
+    "accounts_not_loaded": "Không tải được thư từ {accounts}.",
     "new_email": "Email mới",
     "new_email_from": "Từ {sender}",
     "click_to_view": "Bấm vào để xem",
@@ -1767,6 +1777,9 @@
     "download_blocked": "Tổ chức của bạn đã tắt tải xuống.",
     "export_blocked": "Tổ chức của bạn đã tắt xuất thư.",
     "print_blocked": "Tổ chức của bạn đã tắt in."
+  },
+  "policy_load": {
+    "missing": "Không tải được cài đặt của tổ chức bạn. Tải xuống, xuất và in sẽ bị tắt cho đến khi tải được cài đặt."
   },
   "third_party": {
     "push_needs_relay": "Thông báo đẩy cần có một chuyển tiếp đẩy do tổ chức của bạn điều hành và chưa có cài đặt nào. Thư mới vẫn hiển thị khi ứng dụng đang mở.",
@@ -1895,7 +1908,18 @@
       "default_badge": "Mặc định",
       "admin_enforced": "Do quản trị viên áp dụng",
       "show_all": "Hiển thị cả {count} tiêu đề",
-      "show_fewer": "Thu gọn"
+      "show_fewer": "Thu gọn",
+      "changes": "Cũng thay đổi {parts}. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
+      "part": {
+        "tabs": "tab",
+        "layout": "bố cục",
+        "list": "danh sách thư",
+        "spacing": "khoảng cách",
+        "reading": "cách đọc",
+        "writing": "cách soạn",
+        "keys": "phím tắt"
+      },
+      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác."
     },
     "tab_groups": {
       "apps": "Ứng dụng",
@@ -1985,7 +2009,9 @@
         "label": "Bố cục giao diện",
         "description": "Vị trí của tìm kiếm, điều hướng và thanh công cụ",
         "default": "Mặc định",
-        "mountain_view": "Thanh tìm kiếm ở trên"
+        "mountain_view": "Toàn chiều rộng",
+        "tabs": "Tab",
+        "tabs_narrow": "Cần cửa sổ rộng hơn"
       },
       "animations": {
         "label": "Bật hiệu ứng chuyển động",
@@ -2056,12 +2082,6 @@
         "label": "Thu gọn hộp thư được chia sẻ",
         "description": "Hiển thị mỗi hộp thư được chia sẻ thành một dòng mở hộp thư đến, các thư mục của nó nằm bên dưới. Các thư mục trống như Thư nháp hoặc Thùng rác được ẩn đi."
       },
-      "pro_interface": {
-        "label": "Giao diện Pro (thử nghiệm)",
-        "description": "Bố cục chỉ dành cho máy tính, dành cho người dùng nâng cao, hỗ trợ duyệt thư bằng nhiều tab và thao tác giữa các tài khoản. Giao diện tiêu chuẩn không bị ảnh hưởng; bạn có thể chuyển lại bất cứ lúc nào.",
-        "open_label": "Mở giao diện Pro",
-        "back_to_standard": "Quay lại giao diện tiêu chuẩn"
-      },
       "cross_unread": {
         "label": "Chưa đọc",
         "description": "Hiển thị mục Chưa đọc trong Hộp thư hợp nhất, liệt kê thư chưa đọc ở các thư mục đã chọn."
@@ -2089,8 +2109,7 @@
         "layout": "Bố cục",
         "sidebar": "Thanh bên",
         "accounts": "Nhiều tài khoản",
-        "accounts_description": "Cách hiển thị tài khoản và hộp thư được chia sẻ cùng nhau.",
-        "experimental": "Thử nghiệm"
+        "accounts_description": "Cách hiển thị tài khoản và hộp thư được chia sẻ cùng nhau."
       },
       "account_marker": {
         "label": "Phân biệt tài khoản",
@@ -2411,11 +2430,12 @@
         "focus": "Danh sách tập trung",
         "focus_description": "Danh sách, rồi thư toàn chiều rộng",
         "horizontal": "Khung đọc phía dưới",
-        "horizontal_description": "Thư bên dưới danh sách"
+        "horizontal_description": "Thư bên dưới danh sách",
+        "wide": "Khung đọc phía dưới, toàn chiều rộng"
       },
       "list_columns": {
-        "label": "Hiển thị danh sách dạng cột",
-        "description": "Hiển thị mỗi thư trên một hàng trong bảng, với các cột Người gửi, Tiêu đề, Ngày và Kích thước dưới hàng tiêu đề."
+        "label": "Hiện danh sách dạng bảng",
+        "description": "Mỗi thư một dòng, với các cột có thể sắp xếp, di chuyển và đổi kích thước."
       },
       "show_preview": {
         "label": "Hiển thị nội dung xem trước",
@@ -2674,8 +2694,8 @@
         "description": "Thêm nút chọn hướng vào thanh công cụ soạn thư để đặt hướng đoạn văn từ trái sang phải hoặc từ phải sang trái"
       },
       "group_by_date": {
-        "label": "Nhóm theo ngày",
-        "description": "Hiển thị thư dưới các tiêu đề ngày như Hôm nay, Hôm qua và Tuần trước. Chỉ áp dụng khi danh sách được sắp xếp theo ngày."
+        "label": "Tiêu đề nhóm",
+        "description": "Hiện tiêu đề theo thứ tự sắp xếp, chẳng hạn Hôm nay và Hôm qua, hoặc tên người gửi."
       },
       "group_conversations": {
         "label": "Nhóm thư theo cuộc trò chuyện",
@@ -3296,6 +3316,25 @@
       "description": "Tùy chỉnh cách đặt tên cho email và tệp đính kèm đã tải xuống.",
       "reset": "Khôi phục mặc định",
       "preview": "Xem trước:",
+      "tokens": {
+        "date": "Ngày và giờ (2026-05-22 14.05.33)",
+        "date_short": "Ngày (2026-05-22)",
+        "time": "Giờ (14.05.33)",
+        "year": "Năm, 4 chữ số",
+        "month": "Tháng, 2 chữ số",
+        "day": "Ngày trong tháng, 2 chữ số",
+        "from": "Tên người gửi, nếu không có thì phần trước @",
+        "from_email": "Địa chỉ người gửi",
+        "from_name": "Tên người gửi",
+        "to": "Tên người nhận đầu tiên, nếu không có thì phần trước @",
+        "to_email": "Địa chỉ người nhận đầu tiên",
+        "to_name": "Tên người nhận đầu tiên",
+        "subject": "Tiêu đề",
+        "filename": "Tên tệp đính kèm có phần mở rộng",
+        "name": "Tên tệp đính kèm không có phần mở rộng",
+        "ext": "Phần mở rộng của tệp, không có dấu chấm",
+        "count": "Số email"
+      },
       "email_template": {
         "label": "Tên tệp email (.eml)",
         "description": "Mẫu được sử dụng khi bạn xuất email hoặc kéo email ra hệ thống tệp. Phần mở rộng .eml được thêm tự động."
@@ -4087,7 +4126,9 @@
       "reading_pane": "ngăn đọc ngăn xem trước chia đôi màn hình",
       "week_start": "đầu tuần ngày đầu tiên thứ Hai Chủ nhật",
       "empty_trash": "dọn sạch thùng rác thùng rác mục đã xóa",
-      "do_not_disturb": "giờ yên lặng tắt tiếng im lặng"
+      "do_not_disturb": "giờ yên lặng tắt tiếng im lặng",
+      "search_bar_top": "Thanh tìm kiếm ở trên",
+      "tabs": "giao diện Pro Tabs tab cạnh nhau chế độ xem chia đôi Thunderbird"
     },
     "desktop_notifications": {
       "title": "Trên máy tính này",
@@ -4112,7 +4153,8 @@
   },
   "layout_preview": {
     "default_description": "Ứng dụng và thư mục ở bên trái, tìm kiếm phía trên danh sách",
-    "mountain_view_description": "Tìm kiếm ở trên cùng, thư mở rộng toàn màn hình"
+    "mountain_view_description": "Danh sách lấp đầy cửa sổ, thư mở ngay tại chỗ đó, ô tìm kiếm ở trên cùng",
+    "tabs_description": "Thư, thư mục và ứng dụng mở trong các tab, có thể đặt hai tab cạnh nhau. Chỉ trên thiết bị này."
   },
   "setup": {
     "title": "Thiết lập webmail Bulwark",
@@ -4526,7 +4568,8 @@
       "actions": "Tác vụ email",
       "global": "Toàn ứng dụng",
       "threads": "Cuộc trò chuyện",
-      "composer": "Khung soạn thư"
+      "composer": "Khung soạn thư",
+      "tabs": "Tab"
     },
     "navigation": {
       "next_email": "Email tiếp theo",
@@ -4571,7 +4614,16 @@
       "template_picker": "Mở bộ chọn mẫu"
     },
     "single_keys_off": "Phím tắt một phím đang tắt. Các tổ hợp có Ctrl, Alt hoặc ⌘ vẫn hoạt động, cũng như Delete, Enter, Escape và các phím mũi tên.",
-    "tip_single_keys_off": "Bạn có thể bật lại các phím tắt một phím trong Cài đặt > Hỗ trợ tiếp cận."
+    "tip_single_keys_off": "Bạn có thể bật lại các phím tắt một phím trong Cài đặt > Hỗ trợ tiếp cận.",
+    "tabs": {
+      "next": "Tab tiếp theo",
+      "previous": "Tab trước",
+      "close": "Đóng tab",
+      "reopen": "Mở lại tab đã đóng",
+      "move": "Di chuyển tab sang phải hoặc trái",
+      "move_side": "Chuyển tab sang bên kia",
+      "other_side": "Đi tới bên kia"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# thư trong cuộc trò chuyện này} other {# thư trong cuộc trò chuyện này}}",
@@ -4819,6 +4871,7 @@
     "delete_category": "Xóa danh mục",
     "category_deleted": "Danh mục \"{name}\" đã bị xóa",
     "category_delete_failed": "Không thể xóa danh mục",
+    "category_delete_partial": "Không thể gỡ danh mục \"{name}\" khỏi: {contacts}",
     "undo": "Hoàn tác",
     "category_added": "Đã thêm liên hệ vào {name}",
     "category_added_plural": "{count} liên hệ được thêm vào {name}",
@@ -4923,6 +4976,10 @@
       "gender": "Giới tính",
       "gender_masculine": "Nam",
       "gender_feminine": "Nữ",
+      "gender_neuter": "Giống trung",
+      "gender_common": "Giống chung",
+      "gender_animate": "Hữu sinh",
+      "gender_inanimate": "Vô sinh",
       "gender_other": "Khác",
       "gender_none": "Không áp dụng",
       "gender_unknown": "Không xác định",
@@ -5685,6 +5742,7 @@
       "import_button": "Nhập các mục đã chọn",
       "importing": "Đang nhập sự kiện…",
       "success": "{count, plural, one {# sự kiện đã được nhập} other {# sự kiện đã được nhập}}",
+      "refused": "{count, plural, one {Không thể nhập # sự kiện} other {Không thể nhập # sự kiện}}: {reason}",
       "error": "Không thể nhập lịch",
       "file_too_large": "Tệp vượt quá giới hạn 10MB",
       "invalid_format": "Định dạng tệp lịch không hợp lệ"
@@ -6776,7 +6834,9 @@
     "quota_desc": "Theo dõi kích thước hộp thư của bạn tại đây. Vòng tròn sẽ đầy lên khi bạn sử dụng nhiều không gian hơn.",
     "settings_section": "Bắt đầu",
     "email_list_desc_phone": "Email xuất hiện ở đây. Nhấn vào một mục để đọc hoặc chạm và giữ nút đó để thực hiện thêm hành động.",
-    "contacts_list_desc_phone": "Đây là địa chỉ liên lạc của bạn. Nhấn vào bất kỳ liên hệ nào để xem chi tiết đầy đủ của họ. Bạn cũng có thể tạo liên hệ mới, nhập vCard hoặc sắp xếp liên hệ thành nhóm."
+    "contacts_list_desc_phone": "Đây là địa chỉ liên lạc của bạn. Nhấn vào bất kỳ liên hệ nào để xem chi tiết đầy đủ của họ. Bạn cũng có thể tạo liên hệ mới, nhập vCard hoặc sắp xếp liên hệ thành nhóm.",
+    "tabs_title": "Các tab của bạn",
+    "tabs_desc": "Nhấp đúp vào một thư để giữ thư mở trong tab. Ứng dụng cũng mở trong tab. Kéo một tab sang cạnh trái hoặc phải của cửa sổ để xem hai tab cùng lúc."
   },
   "unified_mailbox": {
     "search_unavailable": "Tìm kiếm không có sẵn trong chế độ xem hợp nhất"
@@ -6829,11 +6889,13 @@
     "skip_too_large": "Lớn hơn mức máy chủ nhận: {count}",
     "skip_deleted": "Đã xóa trong Thunderbird: {count}",
     "skip_embedded": "Thư đính kèm trong thư khác: {count}",
+    "skip_attachment": "Tệp đính kèm không đọc được: {count}",
     "skip_contact": "Danh bạ: {count}",
     "skip_calendar": "Mục lịch: {count}",
     "skip_other": "Mục khác: {count}",
     "summary_failed": "Không nhập được: {count}",
     "failure_invalid": "không phải thư hợp lệ",
+    "failure_unreadable_file": "tệp bị hỏng hoặc được nén theo cách Bulwark không đọc được",
     "untitled": "(không có tiêu đề)",
     "cancelled_hint": "Để tiếp tục sau, hãy nhập lại cùng các tệp vào cùng thư mục.",
     "close": "Đóng",
@@ -7766,7 +7828,6 @@
     "recent_searches": "Tìm kiếm gần đây",
     "recurring": "Định kỳ",
     "no_subject": "(không có tiêu đề)",
-    "empty_hint": "Tìm kiếm thư, danh bạ, sự kiện và tệp trên tất cả các tài khoản. Hãy thử from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Danh sách theo ngày",
     "grouped": "Được nhóm",
     "load_more": "Tải thêm",
@@ -7858,11 +7919,8 @@
   "command_palette": {
     "title": "Bảng lệnh",
     "open": "Mở bảng lệnh",
-    "placeholder": "Nhập lệnh",
-    "placeholder_folders": "Nhập lệnh hoặc thư mục",
     "group_general": "Chung",
     "in_place": "trong {name}",
-    "no_results": "Không có lệnh phù hợp",
     "go_to": "Đi đến {name}",
     "go_to_settings_page": "Đi tới cài đặt {name}",
     "compose": "Soạn thư",
@@ -7874,7 +7932,8 @@
     "group_actions": "Thao tác",
     "group_plugins": "Plugin",
     "group_account": "Tài khoản",
-    "switch_to": "Chuyển sang {account}"
+    "switch_to": "Chuyển sang {account}",
+    "placeholder_search": "Tìm kiếm hoặc nhập lệnh"
   },
   "menuAudit": {
     "offline_header": "Bạn đang ngoại tuyến. Một số thao tác cần kết nối.",
@@ -10804,6 +10863,12 @@
       "action_telemetry_set_errors_consent": "Đã thay đổi số lượng lỗi",
       "action_telemetry_set_endpoint": "Đã thay đổi địa chỉ thống kê sử dụng",
       "action_telemetry_send_now": "Gửi thống kê sử dụng",
+      "action_updater_settings": "Đã thay đổi cài đặt cập nhật",
+      "action_updater_check": "Đã yêu cầu kiểm tra bản cập nhật",
+      "action_updater_update": "Đã yêu cầu cập nhật",
+      "action_updater_rollback": "Đã yêu cầu quay lại phiên bản trước",
+      "action_updater_restart": "Đã yêu cầu khởi động lại",
+      "action_updater_reboot": "Đã yêu cầu khởi động lại host",
       "action_device_wipe_request": "Đã yêu cầu xóa dữ liệu thiết bị",
       "action_device_wipe_confirm": "Đã xác nhận xóa dữ liệu thiết bị",
       "action_device_wipe_cancel": "Đã hủy xóa dữ liệu thiết bị",
@@ -11344,7 +11409,6 @@
       },
       "delegates": {
         "description": "Người dùng có thể cấp cho đồng nghiệp quyền truy cập thư, lịch và sổ địa chỉ của họ chỉ trong một bước.",
-        "none_ticked": "Khi không chọn ô nào, không có gì bị giới hạn, nên người dùng có thể cấp cả hai. Chọn “{option}” để chỉ cho phép quyền đọc.",
         "note": "Cả hai chỉ giới hạn những gì Bulwark cung cấp: các ứng dụng khác vẫn có thể chia sẻ."
       },
       "value_on": "bật",
@@ -11365,6 +11429,7 @@
         "domains": "Tên miền khác của tổ chức",
         "domains_help": "Tên miền riêng của người dùng luôn được tính là nội bộ. Thêm tên miền của đối tác hoặc công ty chị em tại đây, mỗi dòng một tên miền hoặc phân tách bằng dấu phẩy. Một tên miền bao gồm cả các tên miền con: {example} cũng bao gồm {subdomain}.",
         "domains_rejected": "Đã bỏ qua, không phải tên miền: {list}",
+        "domains_over_limit": "Đã bỏ qua, chỉ cho phép tối đa {max} tên miền: {list}",
         "import": "Nhập từ plugin",
         "plugin_outdated_title": "Cập nhật hoặc gỡ plugin External Mail Warning",
         "plugin_title": "Bạn có thể gỡ plugin External Mail Warning",
@@ -11824,5 +11889,199 @@
     "date_of": "{field}: ngày",
     "time_of": "{field}: giờ",
     "invalid": "Nhập ngày như {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Đã mở {opened} trên {total} thư. Kéo ít thư hơn mỗi lần để mở phần còn lại.",
+    "open_in_tab": "Mở trong tab mới",
+    "open_to_side": "Mở ở bên cạnh",
+    "strip": "Các tab đang mở",
+    "strip_left": "Các tab đang mở, bên trái",
+    "strip_right": "Các tab đang mở, bên phải",
+    "close_tab": "Đóng {title}",
+    "close": "Đóng",
+    "close_others": "Đóng các tab khác",
+    "recently_closed": "Đã đóng gần đây",
+    "move_to_side": "Chuyển sang bên kia",
+    "move_to_window": "Chuyển sang cửa sổ mới",
+    "all_tabs": "Tất cả các tab",
+    "divider": "Chia không gian giữa hai bên",
+    "opened": "Đã mở trong tab: {title}",
+    "opened_behind": "Đã mở trong tab ở nền: {title}",
+    "closed": "Đã đóng tab. Hiện đang ở phía trước: {title}",
+    "draft_elsewhere_title": "Bản nháp này đang mở trong một cửa sổ khác",
+    "draft_elsewhere_body": "Hãy viết tiếp ở đó hoặc đóng nó ở đó trước.",
+    "open_in_browser_tab": "Mở trong tab trình duyệt mới"
+  },
+  "documents": {
+    "setting_title": "Tài liệu",
+    "open_in": {
+      "label": "Mở tài liệu",
+      "here": "Trong chế độ xem hiện tại",
+      "tab": "Trong một tab",
+      "browser_tab": "Trong tab trình duyệt mới",
+      "window": "Trong cửa sổ mới"
+    },
+    "edit_in_browser_tab": "Chỉnh sửa trong tab trình duyệt mới",
+    "view_in_browser_tab": "Xem trong tab trình duyệt mới",
+    "edit_in_window": "Chỉnh sửa trong cửa sổ mới",
+    "view_in_window": "Xem trong cửa sổ mới",
+    "blocked_here": "Trình duyệt đã chặn cửa sổ mới nên tài liệu được mở tại đây.",
+    "elsewhere_title": "“{name}” đang mở trong một cửa sổ khác",
+    "elsewhere_body": "Hãy tiếp tục ở đó hoặc đóng tài liệu ở đó trước.",
+    "access_ends": "Phiên chỉnh sửa kết thúc lúc {time}. Lưu và mở lại tài liệu để tiếp tục.",
+    "access_over": "Phiên chỉnh sửa đã kết thúc. Mở lại tài liệu để tiếp tục.",
+    "save_reopen": "Lưu và mở lại",
+    "reopen": "Mở lại",
+    "close_title": "Đóng “{name}”?",
+    "unsaved_failed": "Không thể lưu các thay đổi mới nhất của bạn.",
+    "unsaved_unknown": "Trình chỉnh sửa này không cho biết các thay đổi mới nhất của bạn đã được lưu hay chưa.",
+    "close_anyway": "Vẫn đóng",
+    "keep_open": "Giữ mở",
+    "try_again": "Thử lại",
+    "not_loaded": "Hiện không thể mở tài liệu này",
+    "gone": "Tài liệu này không còn tồn tại",
+    "not_confirmed": "Chưa xác nhận đã lưu: {names}",
+    "locked_unconfirmed": "Ứng dụng đã khóa trước khi xác nhận một tài liệu đang mở được lưu. Hãy kiểm tra các thay đổi mới nhất của bạn."
+  },
+  "mail_list": {
+    "columns": "Cột",
+    "choose_columns": "Chọn cột",
+    "reset_columns": "Đặt lại cột",
+    "move_earlier": "Di chuyển về phía đầu",
+    "move_later": "Di chuyển về phía cuối",
+    "sorted": {
+      "asc": "{column}, sắp xếp tăng dần",
+      "desc": "{column}, sắp xếp giảm dần"
+    },
+    "column": {
+      "select": "Lựa chọn",
+      "thread": "Cuộc trò chuyện",
+      "star": "Dấu sao",
+      "correspondent": "Người trao đổi thư",
+      "unreadCount": "Chưa đọc trong cuộc trò chuyện",
+      "total": "Số thư trong cuộc trò chuyện",
+      "attachment": "Tệp đính kèm",
+      "subject": "Tiêu đề",
+      "unread": "Chưa đọc",
+      "sender": "Từ",
+      "recipient": "Đến",
+      "junk": "Thư rác",
+      "date": "Ngày",
+      "received": "Đã nhận",
+      "status": "Trạng thái",
+      "size": "Kích thước",
+      "tags": "Thẻ",
+      "account": "Tài khoản",
+      "priority": "Ưu tiên",
+      "folder": "Thư mục",
+      "delete": "Xóa"
+    },
+    "selected": "{count, plural, other {Đã chọn #}}",
+    "replies": "{count, plural, other {# thư trả lời}}",
+    "display": "Tùy chọn hiển thị",
+    "group_by_sort": "Tiêu đề nhóm",
+    "view": {
+      "cards": "Dạng thẻ",
+      "right": "Bên phải",
+      "wide": "Phía dưới, toàn chiều rộng",
+      "conversations": "Nhóm cuộc trò chuyện",
+      "table": "Bảng",
+      "pane": "Ô đọc thư",
+      "below": "Bên dưới danh sách",
+      "off": "Tắt"
+    },
+    "quick_filter": {
+      "label": "Lọc nhanh",
+      "pin": "Giữ bộ lọc khi mở thư mục khác",
+      "placeholder": "Lọc các thư này",
+      "where": "Tìm trong:",
+      "tags_match": "Cách khớp thẻ",
+      "match": {
+        "any": "Bất kỳ thẻ nào trong số này",
+        "all": "Tất cả các thẻ này",
+        "none": "Không thẻ nào trong số này"
+      },
+      "unread": "Chưa đọc",
+      "starred": "Đã gắn dấu sao",
+      "contact": "Từ danh bạ của tôi",
+      "tags": "Thẻ",
+      "attachment": "Tệp đính kèm",
+      "count": "{count, plural, other {# thư}}",
+      "field": {
+        "sender": "Người gửi",
+        "recipients": "Người nhận",
+        "subject": "Tiêu đề",
+        "body": "Nội dung thư"
+      },
+      "more": "Lọc theo…"
+    },
+    "status": {
+      "read": "Đã đọc",
+      "unread": "Chưa đọc",
+      "replied": "Đã trả lời",
+      "forwarded": "Đã chuyển tiếp"
+    },
+    "mark_read": "Đánh dấu là đã đọc",
+    "mark_unread": "Đánh dấu là chưa đọc",
+    "junk": "Đánh dấu là thư rác",
+    "not_junk": "Không phải thư rác",
+    "delete": "Xóa",
+    "messages": "{count, plural, other {# thư}}"
+  },
+  "mail_parts": {
+    "get_messages": "Nhận thư",
+    "get_messages_for": "Nhận thư cho…",
+    "folder_options": "Tùy chọn khung thư mục",
+    "total_messages": "Tổng số thư",
+    "hide_folder_header": "Ẩn thanh này",
+    "show_folder_header": "Hiện thanh phía trên thư mục",
+    "selection_more": "{count, plural, other {thêm # mục}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Đang dùng phím tắt của Bulwark.",
+    "thunderbird_on": "Đang dùng phím tắt của Thunderbird.",
+    "use_bulwark": "Dùng phím tắt của Bulwark",
+    "use_thunderbird": "Dùng phím tắt của Thunderbird",
+    "previous_unread": "Thư chưa đọc trước đó",
+    "no_unread_above": "Không còn thư chưa đọc nào ở phía trên trong danh sách",
+    "next_unread_conversation": "Cuộc trò chuyện chưa đọc tiếp theo",
+    "scroll": "Cuộn, rồi đến thư chưa đọc",
+    "panes": "Khung tiếp theo / trước đó",
+    "reading_pane": "Hiện hoặc ẩn khung đọc",
+    "side_panel": "Hiện hoặc ẩn bảng bên",
+    "toggle_read": "Đánh dấu là đã đọc hoặc chưa đọc",
+    "tag": "Gắn hoặc gỡ thẻ từ 1 đến 9",
+    "remove_tags": "Gỡ tất cả thẻ",
+    "quick_filter": "Lọc nhanh",
+    "search_filters": "Tìm kiếm bằng bộ lọc",
+    "select_conversation": "Chọn cuộc trò chuyện",
+    "rename_folder": "Đổi tên thư mục",
+    "expand_all": "Mở rộng tất cả cuộc trò chuyện",
+    "collapse_all": "Thu gọn tất cả cuộc trò chuyện",
+    "select_tab": "Đến tab 1 đến 8 hoặc tab cuối",
+    "find": "Tìm trong thư",
+    "find_place": "{at} trên {of}",
+    "find_none": "Không tìm thấy",
+    "find_next": "Kết quả khớp tiếp theo",
+    "find_previous": "Kết quả khớp trước đó",
+    "conversation_read": "Đánh dấu cuộc trò chuyện là đã đọc",
+    "find_close": "Đóng tìm kiếm"
+  },
+  "shell_bars": {
+    "app_menu": "Menu ứng dụng",
+    "new": "Mới",
+    "go_to": "Đi tới",
+    "status_bar": "Thanh trạng thái",
+    "online": "Đã kết nối",
+    "reconnecting": "Đang kết nối lại…",
+    "hide_rail": "Ẩn thanh điều hướng",
+    "show_rail": "Hiện thanh điều hướng",
+    "offline": "Ngoại tuyến"
+  },
+  "first_run": {
+    "layout_title": "Chọn bố cục",
+    "change_later": "Bạn có thể đổi sau trong Cài đặt > Giao diện.",
+    "skip": "Bỏ qua",
+    "continue": "Tiếp tục"
   }
 }

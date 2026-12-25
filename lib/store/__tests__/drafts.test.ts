@@ -341,6 +341,23 @@ describe('a draft from the server edited offline', () => {
     expect((await draftBox()).sort()).toEqual(['R', 'srv1'].sort());
   });
 
+  it('sees no conflict when older versions in two accounts have the same id', async () => {
+    const id = await save({ previous: 'R' });
+    const elsewhere = { id: 'R', keywords: { $draft: true, $flagged: true }, mailboxIds: { theirs: true } };
+    const [first] = JSON.parse(t.db.get<{ replaces: string }>('SELECT replaces FROM draft_pending WHERE local_id = ?', [id])!.replaces);
+    const second = { ...first, jmap: 'other', base: { keywords: elsewhere.keywords, mailboxIds: elsewhere.mailboxIds } };
+    t.db.run('UPDATE draft_pending SET replaces = ? WHERE local_id = ?', [JSON.stringify([first, second]), id]);
+    const run: Run = { refused: [], conflicted: [], sent: 0 };
+    const io = ioFor(run);
+    await flushDrafts({
+      ...io,
+      request: async (calls, using) => (calls[0][1].accountId === 'other'
+        ? { methodResponses: [['Email/get', { accountId: 'other', list: [elsewhere], notFound: [] }, calls[0][2]]], sessionState: 's' }
+        : io.request(calls, using)),
+    });
+    expect(run).toMatchObject({ sent: 1, conflicted: [] });
+  });
+
   it('keeps ours and says so when another device replaced or removed it', async () => {
     await save({ subject: 'Mine', previous: 'R' });
     t.server.destroyEmail('R');

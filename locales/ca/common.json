@@ -484,9 +484,19 @@
       "yesterday": "Ahir",
       "last_week": "La setmana passada",
       "last_month": "El mes passat",
-      "older": "Més antics"
+      "older": "Més antics",
+      "tagged": "Amb etiqueta",
+      "untagged": "Sense etiqueta",
+      "size_small": "Menys de 100 KB",
+      "size_medium": "De 100 KB a 1 MB",
+      "size_large": "D'1 a 10 MB",
+      "size_huge": "Més de 10 MB",
+      "none": "Cap",
+      "unread": "No llegits",
+      "read": "Llegit",
+      "starred": "Destacat",
+      "not_starred": "Sense destacar"
     },
-    "group_by_date": "Agrupa per data",
     "sections": {
       "unread": "No llegits",
       "everything_else": "Tota la resta",
@@ -722,7 +732,6 @@
     "source_load_failed": "No s'ha pogut carregar el codi font del missatge. Torna-ho a provar o exporta'l com a .eml.",
     "source_copy_failed": "No s'ha pogut copiar el codi font",
     "source_truncated": "Es mostren els primers {size}. Exporta el missatge per veure la resta.",
-    "source_copied": "S'ha copiat el codi font al porta-retalls",
     "attachments": "Fitxers adjunts",
     "attachments_count": "{count, plural, one {# fitxer adjunt} other {# fitxers adjunts}}",
     "attachments_show_more": "Mostra'n {count} més",
@@ -1655,6 +1664,7 @@
     "left_folder": "{count, plural, one {S'ha tret de {folder}. Es queda a l'altra carpeta.} other {S'han tret # de {folder}. Es queden a les altres carpetes.}}",
     "plugin_stopped_action": "Un connector ha aturat aquesta acció.",
     "error_loading": "No s'han pogut carregar els correus",
+    "accounts_not_loaded": "No s'ha pogut carregar el correu de {accounts}.",
     "new_email": "Correu nou",
     "new_email_from": "De {sender}",
     "click_to_view": "Feu clic per veure'l",
@@ -1765,6 +1775,9 @@
     "download_blocked": "La vostra organització ha desactivat les baixades.",
     "export_blocked": "La vostra organització ha desactivat l'exportació del correu.",
     "print_blocked": "La vostra organització ha desactivat la impressió."
+  },
+  "policy_load": {
+    "missing": "No s'ha pogut carregar la configuració de la vostra organització. Fins que es carregui, les baixades, l'exportació i la impressió estan desactivades."
   },
   "third_party": {
     "push_needs_relay": "Les notificacions push necessiten un repetidor push gestionat per la vostra organització, i no n'hi ha cap de configurat. El correu nou es continua mostrant mentre l'aplicació està oberta.",
@@ -1893,7 +1906,18 @@
       "default_badge": "Predeterminat",
       "admin_enforced": "Imposat per l'administrador",
       "show_all": "Mostra els {count} temes",
-      "show_fewer": "Mostra'n menys"
+      "show_fewer": "Mostra'n menys",
+      "changes": "També canvia {parts}. La vostra configuració torna quan trieu un altre tema.",
+      "part": {
+        "tabs": "les pestanyes",
+        "layout": "la disposició",
+        "list": "la llista de missatges",
+        "spacing": "l'espaiat",
+        "reading": "la lectura",
+        "writing": "la redacció",
+        "keys": "les dreceres de teclat"
+      },
+      "changes_much": "També reorganitza la finestra, la llista de missatges i les dreceres de teclat. La vostra configuració torna quan trieu un altre tema."
     },
     "tab_groups": {
       "apps": "Aplicacions",
@@ -1983,7 +2007,9 @@
         "label": "Disposició de la interfície",
         "description": "On se situen la cerca, la navegació i les barres d'eines",
         "default": "Predeterminat",
-        "mountain_view": "Barra de cerca a dalt"
+        "mountain_view": "Amplada completa",
+        "tabs": "Pestanyes",
+        "tabs_narrow": "Cal una finestra més ampla"
       },
       "animations": {
         "label": "Activa les animacions",
@@ -2054,12 +2080,6 @@
         "label": "Bústies compartides compactes",
         "description": "Mostra cada bústia compartida com una sola fila que obre la seva safata d'entrada, amb les seves carpetes a sota. Les buides, com Esborranys o Paperera, no es mostren."
       },
-      "pro_interface": {
-        "label": "Interfície Pro (experimental)",
-        "description": "Disposició avançada només per a escriptori amb navegació de missatges en diverses pestanyes i fluxos de treball entre comptes. La interfície estàndard no es veu afectada; podeu tornar-hi en qualsevol moment.",
-        "open_label": "Obre la interfície Pro",
-        "back_to_standard": "Torna a l'estàndard"
-      },
       "cross_unread": {
         "label": "No llegits",
         "description": "Mostra una entrada de No llegits a la bústia unificada amb el correu no llegit de les carpetes seleccionades."
@@ -2087,8 +2107,7 @@
         "layout": "Disposició",
         "sidebar": "Barra lateral",
         "accounts": "Diversos comptes",
-        "accounts_description": "Com es mostren junts els vostres comptes i bústies compartides.",
-        "experimental": "Experimental"
+        "accounts_description": "Com es mostren junts els vostres comptes i bústies compartides."
       },
       "account_marker": {
         "label": "Distingir els comptes",
@@ -2409,11 +2428,12 @@
         "focus": "Llista centrada",
         "focus_description": "La llista i després el missatge a tota amplada",
         "horizontal": "Subfinestra de lectura a baix",
-        "horizontal_description": "Missatge sota la llista"
+        "horizontal_description": "Missatge sota la llista",
+        "wide": "Subfinestra de lectura a baix, a tota l'amplada"
       },
       "list_columns": {
-        "label": "Mostra la llista en columnes",
-        "description": "Mostra les files d'una línia com una taula amb les columnes De, Assumpte, Data i Mida sota una capçalera."
+        "label": "Mostra la llista com a taula",
+        "description": "Una línia per missatge, amb columnes que podeu ordenar, moure i redimensionar."
       },
       "show_preview": {
         "label": "Mostra el text de previsualització",
@@ -2672,8 +2692,8 @@
         "description": "Afegeix un botó de direcció a la barra d'eines del redactor perquè pugueu establir els paràgrafs d'esquerra a dreta o de dreta a esquerra"
       },
       "group_by_date": {
-        "label": "Agrupa per data",
-        "description": "Mostra els missatges sota capçaleres de data com Avui, Ahir i La setmana passada. Només s'aplica quan la llista està ordenada per data."
+        "label": "Encapçalaments de grup",
+        "description": "Mostra capçaleres que segueixen l'ordenació, com ara Avui i Ahir, o el nom del remitent."
       },
       "group_conversations": {
         "label": "Agrupa els missatges per conversa",
@@ -3294,6 +3314,25 @@
       "description": "Personalitzeu com es nomenen els correus i fitxers adjunts baixats.",
       "reset": "Restaura el valor per defecte",
       "preview": "Previsualització:",
+      "tokens": {
+        "date": "Data i hora (2026-05-22 14.05.33)",
+        "date_short": "Data (2026-05-22)",
+        "time": "Hora (14.05.33)",
+        "year": "Any, 4 xifres",
+        "month": "Mes, 2 xifres",
+        "day": "Dia, 2 xifres",
+        "from": "Nom del remitent o, si no en té, la part anterior a l'@",
+        "from_email": "Adreça del remitent",
+        "from_name": "Nom del remitent",
+        "to": "Nom del primer destinatari o, si no en té, la part anterior a l'@",
+        "to_email": "Adreça del primer destinatari",
+        "to_name": "Nom del primer destinatari",
+        "subject": "Assumpte",
+        "filename": "Nom de l'adjunt amb l'extensió",
+        "name": "Nom de l'adjunt sense l'extensió",
+        "ext": "Extensió del fitxer sense el punt",
+        "count": "Nombre de correus"
+      },
       "email_template": {
         "label": "Nom del fitxer de correu (.eml)",
         "description": "Plantilla utilitzada en exportar un correu o arrossegar-lo al sistema de fitxers. L'extensió .eml s'afegeix automàticament."
@@ -4085,7 +4124,9 @@
       "reading_pane": "panell de lectura panell de previsualització vista dividida",
       "week_start": "inici de la setmana primer dia dilluns diumenge",
       "empty_trash": "buidar la paperera paperera elements suprimits",
-      "do_not_disturb": "hores de silenci silenci mut"
+      "do_not_disturb": "hores de silenci silenci mut",
+      "search_bar_top": "Barra de cerca a dalt",
+      "tabs": "interfície Pro Tabs pestanyes de costat vista dividida Thunderbird"
     },
     "desktop_notifications": {
       "title": "En aquest ordinador",
@@ -4110,7 +4151,8 @@
   },
   "layout_preview": {
     "default_description": "Aplicacions i carpetes a l'esquerra, cerca sobre la llista",
-    "mountain_view_description": "Cerca a dalt de tot, els missatges s'obren a tota l'amplada"
+    "mountain_view_description": "La llista omple la finestra, un missatge s'obre al seu lloc i la cerca és a dalt",
+    "tabs_description": "Els missatges, les carpetes i les aplicacions s'obren en pestanyes, dues de costat si voleu. Només en aquest dispositiu."
   },
   "setup": {
     "title": "Configuració de Bulwark Webmail",
@@ -4524,7 +4566,8 @@
       "actions": "Accions de correu",
       "global": "Global",
       "threads": "Fils",
-      "composer": "Redactor"
+      "composer": "Redactor",
+      "tabs": "Pestanyes"
     },
     "navigation": {
       "next_email": "Correu següent",
@@ -4569,7 +4612,16 @@
       "template_picker": "Obre el selector de plantilles"
     },
     "single_keys_off": "Les dreceres d'una sola tecla estan desactivades. Les dreceres amb Ctrl, Alt o ⌘ continuen funcionant, igual que Supr, Retorn, Esc i les fletxes.",
-    "tip_single_keys_off": "Les podeu tornar a activar a Configuració > Accessibilitat."
+    "tip_single_keys_off": "Les podeu tornar a activar a Configuració > Accessibilitat.",
+    "tabs": {
+      "next": "Pestanya següent",
+      "previous": "Pestanya anterior",
+      "close": "Tanca la pestanya",
+      "reopen": "Torna a obrir la pestanya tancada",
+      "move": "Mou la pestanya a la dreta o a l'esquerra",
+      "move_side": "Mou la pestanya a l'altre costat",
+      "other_side": "Ves a l'altre costat"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# missatge en aquesta conversa} other {# missatges en aquesta conversa}}",
@@ -4817,6 +4869,7 @@
     "delete_category": "Suprimeix la categoria",
     "category_deleted": "S'ha suprimit la categoria «{name}»",
     "category_delete_failed": "No s'ha pogut suprimir la categoria",
+    "category_delete_partial": "No s'ha pogut treure la categoria «{name}» de: {contacts}",
     "undo": "Desfés",
     "category_added": "Contacte afegit a {name}",
     "category_added_plural": "{count} contactes afegits a {name}",
@@ -4921,6 +4974,10 @@
       "gender": "Gènere",
       "gender_masculine": "Home",
       "gender_feminine": "Dona",
+      "gender_neuter": "Neutre",
+      "gender_common": "Comú",
+      "gender_animate": "Animat",
+      "gender_inanimate": "Inanimat",
       "gender_other": "Altres",
       "gender_none": "No aplicable",
       "gender_unknown": "Desconegut",
@@ -5683,6 +5740,7 @@
       "import_button": "Importa la selecció",
       "importing": "Important els esdeveniments...",
       "success": "{count, plural, one {# esdeveniment importat} other {# esdeveniments importats}}",
+      "refused": "{count, plural, one {No s'ha pogut importar # esdeveniment} other {No s'han pogut importar # esdeveniments}}: {reason}",
       "error": "No s'ha pogut importar el calendari",
       "file_too_large": "El fitxer supera el límit de 10 MB",
       "invalid_format": "Format de fitxer de calendari no vàlid"
@@ -6774,7 +6832,9 @@
     "quota_desc": "Feu un seguiment de la mida de la bústia aquí. El cercle s'omple a mesura que utilitzeu més espai.",
     "settings_section": "Primers passos",
     "email_list_desc_phone": "Els correus apareixen aquí. Toca'n un per llegir-lo, o mantén-lo premut per veure més accions.",
-    "contacts_list_desc_phone": "Aquests són els teus contactes. Toca qualsevol contacte per veure'n tots els detalls. També pots crear contactes nous, importar vCards o organitzar els contactes en grups."
+    "contacts_list_desc_phone": "Aquests són els teus contactes. Toca qualsevol contacte per veure'n tots els detalls. També pots crear contactes nous, importar vCards o organitzar els contactes en grups.",
+    "tabs_title": "Les vostres pestanyes",
+    "tabs_desc": "Feu doble clic en un missatge per mantenir-lo obert en una pestanya. Les aplicacions també s'obren en pestanyes. Arrossegueu una pestanya a la vora esquerra o dreta de la finestra per veure'n dues alhora."
   },
   "unified_mailbox": {
     "search_unavailable": "La cerca no està disponible a la vista unificada"
@@ -6827,11 +6887,13 @@
     "skip_too_large": "Més grans del que accepta el servidor: {count}",
     "skip_deleted": "Suprimits a Thunderbird: {count}",
     "skip_embedded": "Missatges adjunts a altres missatges: {count}",
+    "skip_attachment": "Fitxers adjunts que no s'han pogut llegir: {count}",
     "skip_contact": "Contactes: {count}",
     "skip_calendar": "Elements del calendari: {count}",
     "skip_other": "Altres elements: {count}",
     "summary_failed": "No s'han pogut importar: {count}",
     "failure_invalid": "no és un missatge vàlid",
+    "failure_unreadable_file": "el fitxer està malmès o comprimit d'una manera que Bulwark no pot llegir",
     "untitled": "(sense assumpte)",
     "cancelled_hint": "Per continuar més tard, torneu a importar els mateixos fitxers a la mateixa carpeta.",
     "close": "Tanca",
@@ -7764,7 +7826,6 @@
     "recent_searches": "Cerques recents",
     "recurring": "Periòdic",
     "no_subject": "(no subject)",
-    "empty_hint": "Cerca correu, contactes, esdeveniments i fitxers a tots els comptes. Prova from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Pla per data",
     "grouped": "Agrupat",
     "load_more": "Carrega'n més",
@@ -7856,11 +7917,8 @@
   "command_palette": {
     "title": "Paleta d'ordres",
     "open": "Obre la paleta d'ordres",
-    "placeholder": "Escriviu una ordre",
-    "placeholder_folders": "Escriu una ordre o una carpeta",
     "group_general": "General",
     "in_place": "a {name}",
-    "no_results": "Cap ordre coincident",
     "go_to": "Ves a {name}",
     "go_to_settings_page": "Ves a la configuració de {name}",
     "compose": "Redacta",
@@ -7872,7 +7930,8 @@
     "group_actions": "Accions",
     "group_plugins": "Connectors",
     "group_account": "Compte",
-    "switch_to": "Canvia a {account}"
+    "switch_to": "Canvia a {account}",
+    "placeholder_search": "Cerqueu o escriviu una ordre"
   },
   "menuAudit": {
     "offline_header": "No teniu connexió. Algunes accions la necessiten.",
@@ -10802,6 +10861,12 @@
       "action_telemetry_set_errors_consent": "Recomptes d'errors canviats",
       "action_telemetry_set_endpoint": "Adreça de les estadístiques d'ús canviada",
       "action_telemetry_send_now": "Enviament de les estadístiques d'ús",
+      "action_updater_settings": "Configuració de les actualitzacions canviada",
+      "action_updater_check": "Cerca d'actualitzacions sol·licitada",
+      "action_updater_update": "Actualització sol·licitada",
+      "action_updater_rollback": "Retorn a la versió anterior sol·licitat",
+      "action_updater_restart": "Reinici sol·licitat",
+      "action_updater_reboot": "Reinici de l'amfitrió sol·licitat",
       "action_device_wipe_request": "Esborrament del dispositiu sol·licitat",
       "action_device_wipe_confirm": "Esborrament del dispositiu confirmat",
       "action_device_wipe_cancel": "Esborrament del dispositiu cancel·lat",
@@ -11342,7 +11407,6 @@
       },
       "delegates": {
         "description": "Els usuaris poden donar a un company accés al seu correu, calendaris i llibretes d'adreces en un sol pas.",
-        "none_ticked": "Si no n'hi ha cap de marcada, no es limita res i els usuaris poden donar tots dos permisos. Marqueu «{option}» per permetre només l'accés de lectura.",
         "note": "Totes dues opcions només limiten el que ofereix Bulwark: altres aplicacions encara poden compartir."
       },
       "value_on": "activat",
@@ -11363,6 +11427,7 @@
         "domains": "Més dominis de l'organització",
         "domains_help": "Els dominis propis dels vostres usuaris sempre compten com a interns. Afegiu aquí dominis de socis o d'empreses germanes, un per línia o separats per comes. Un domini inclou els seus subdominis: {example} també inclou {subdomain}.",
         "domains_rejected": "S'han omès perquè no són dominis: {list}",
+        "domains_over_limit": "S'han omès perquè només es permeten {max} dominis: {list}",
         "import": "Importa des del connector",
         "plugin_outdated_title": "Actualitzeu o elimineu el connector External Mail Warning",
         "plugin_title": "Podeu eliminar el connector External Mail Warning",
@@ -11822,5 +11887,199 @@
     "date_of": "{field}: data",
     "time_of": "{field}: hora",
     "invalid": "Introduïu una data com {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "S'han obert {opened} de {total} missatges. Arrossegueu-ne menys alhora per obrir la resta.",
+    "open_in_tab": "Obre en una pestanya nova",
+    "open_to_side": "Obre al costat",
+    "strip": "Pestanyes obertes",
+    "strip_left": "Pestanyes obertes, costat esquerre",
+    "strip_right": "Pestanyes obertes, costat dret",
+    "close_tab": "Tanca {title}",
+    "close": "Tanca",
+    "close_others": "Tanca les altres",
+    "recently_closed": "Tancades recentment",
+    "move_to_side": "Mou a l'altre costat",
+    "move_to_window": "Mou a una finestra nova",
+    "all_tabs": "Totes les pestanyes",
+    "divider": "Reparteix l'espai entre els dos costats",
+    "opened": "S'ha obert en una pestanya: {title}",
+    "opened_behind": "S'ha obert en una pestanya en segon pla: {title}",
+    "closed": "Pestanya tancada. Ara al davant: {title}",
+    "draft_elsewhere_title": "Aquest esborrany és obert en una altra finestra",
+    "draft_elsewhere_body": "Continueu escrivint allà o tanqueu-lo primer allà.",
+    "open_in_browser_tab": "Obre en una pestanya nova del navegador"
+  },
+  "documents": {
+    "setting_title": "Documents",
+    "open_in": {
+      "label": "Obre els documents",
+      "here": "La vista actual",
+      "tab": "En una pestanya",
+      "browser_tab": "En una pestanya nova del navegador",
+      "window": "En una finestra nova"
+    },
+    "edit_in_browser_tab": "Edita en una pestanya nova del navegador",
+    "view_in_browser_tab": "Mostra en una pestanya nova del navegador",
+    "edit_in_window": "Edita en una finestra nova",
+    "view_in_window": "Mostra en una finestra nova",
+    "blocked_here": "El navegador ha blocat la finestra nova, per això s’ha obert aquí.",
+    "elsewhere_title": "«{name}» està obert en una altra finestra",
+    "elsewhere_body": "Continua allà, o tanca’l allà primer.",
+    "access_ends": "L’edició acaba a les {time}. Desa i torna a obrir el document per continuar.",
+    "access_over": "La sessió d’edició ha acabat. Torna a obrir el document per continuar.",
+    "save_reopen": "Desa i torna a obrir",
+    "reopen": "Torna a obrir",
+    "close_title": "Vols tancar «{name}»?",
+    "unsaved_failed": "No s’han pogut desar els darrers canvis.",
+    "unsaved_unknown": "Aquest editor no indica si els darrers canvis estan desats.",
+    "close_anyway": "Tanca igualment",
+    "keep_open": "Deixa obert",
+    "try_again": "Torna-ho a provar",
+    "not_loaded": "Aquest document no es pot obrir ara",
+    "gone": "Aquest document ja no existeix",
+    "not_confirmed": "No s’ha confirmat que s’hagin desat: {names}",
+    "locked_unconfirmed": "L’aplicació s’ha blocat abans que es confirmés que un document obert s’havia desat. Comprova els darrers canvis."
+  },
+  "mail_list": {
+    "columns": "Columnes",
+    "choose_columns": "Trieu les columnes",
+    "reset_columns": "Restableix les columnes",
+    "move_earlier": "Mou cap al principi",
+    "move_later": "Mou cap al final",
+    "sorted": {
+      "asc": "{column}, en ordre ascendent",
+      "desc": "{column}, en ordre descendent"
+    },
+    "column": {
+      "select": "Selecció",
+      "thread": "Converses",
+      "star": "Estrella",
+      "correspondent": "Corresponsals",
+      "unreadCount": "No llegits a la conversa",
+      "total": "Missatges a la conversa",
+      "attachment": "Fitxer adjunt",
+      "subject": "Assumpte",
+      "unread": "No llegits",
+      "sender": "De",
+      "recipient": "Per a",
+      "junk": "Correu brossa",
+      "date": "Data",
+      "received": "Rebut",
+      "status": "Estat",
+      "size": "Mida",
+      "tags": "Etiquetes",
+      "account": "Compte",
+      "priority": "Prioritat",
+      "folder": "Carpeta",
+      "delete": "Suprimeix"
+    },
+    "selected": "{count, plural, one {# seleccionat} other {# seleccionats}}",
+    "replies": "{count, plural, one {# resposta} other {# respostes}}",
+    "display": "Opcions de visualització",
+    "group_by_sort": "Encapçalaments de grup",
+    "view": {
+      "cards": "Targetes",
+      "right": "A la dreta",
+      "wide": "A sota, a tota l'amplada",
+      "conversations": "Agrupa les converses",
+      "table": "Taula",
+      "pane": "Tauler de lectura",
+      "below": "Sota la llista",
+      "off": "Desactivat"
+    },
+    "quick_filter": {
+      "label": "Filtre ràpid",
+      "pin": "Mantén el filtre en obrir una altra carpeta",
+      "placeholder": "Filtra aquests missatges",
+      "where": "Cerca a:",
+      "tags_match": "Coincidència d'etiquetes",
+      "match": {
+        "any": "Qualsevol d'aquestes",
+        "all": "Totes aquestes",
+        "none": "Cap d'aquestes"
+      },
+      "unread": "No llegits",
+      "starred": "Destacat",
+      "contact": "Dels meus contactes",
+      "tags": "Etiquetes",
+      "attachment": "Fitxer adjunt",
+      "count": "{count, plural, one {# missatge} other {# missatges}}",
+      "field": {
+        "sender": "Remitent",
+        "recipients": "Destinataris",
+        "subject": "Assumpte",
+        "body": "Cos"
+      },
+      "more": "Filtra per…"
+    },
+    "status": {
+      "read": "Llegit",
+      "unread": "No llegits",
+      "replied": "Respost",
+      "forwarded": "Reenviat"
+    },
+    "mark_read": "Marca com a llegit",
+    "mark_unread": "Marca com a no llegit",
+    "junk": "Marca com a brossa",
+    "not_junk": "No és brossa",
+    "delete": "Suprimeix",
+    "messages": "{count, plural, one {# missatge} other {# missatges}}"
+  },
+  "mail_parts": {
+    "get_messages": "Rep els missatges",
+    "get_messages_for": "Rep els missatges de…",
+    "folder_options": "Opcions del panell de carpetes",
+    "total_messages": "Nombre total de missatges",
+    "hide_folder_header": "Amaga aquesta barra",
+    "show_folder_header": "Mostra la barra sobre les carpetes",
+    "selection_more": "{count, plural, one {# més} other {# més}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Les tecles del Bulwark estan activades.",
+    "thunderbird_on": "Les tecles del Thunderbird estan activades.",
+    "use_bulwark": "Fes servir les tecles del Bulwark",
+    "use_thunderbird": "Fes servir les tecles del Thunderbird",
+    "previous_unread": "Correu no llegit anterior",
+    "no_unread_above": "No hi ha cap correu no llegit més amunt a la llista",
+    "next_unread_conversation": "Conversa no llegida següent",
+    "scroll": "Desplaça i després vés al correu no llegit",
+    "panes": "Panell següent / anterior",
+    "reading_pane": "Mostra o amaga la subfinestra de lectura",
+    "side_panel": "Mostra o amaga el tauler lateral",
+    "toggle_read": "Marca com a llegit o no llegit",
+    "tag": "Posa o treu l'etiqueta 1 a 9",
+    "remove_tags": "Elimina totes les etiquetes",
+    "quick_filter": "Filtre ràpid",
+    "search_filters": "Cerca amb filtres",
+    "select_conversation": "Selecciona la conversa",
+    "rename_folder": "Canvia el nom de la carpeta",
+    "expand_all": "Desplega totes les converses",
+    "collapse_all": "Replega totes les converses",
+    "select_tab": "Vés a la pestanya 1 a 8 o a l'última",
+    "find": "Cerca al missatge",
+    "find_place": "{at} de {of}",
+    "find_none": "No s'ha trobat",
+    "find_next": "Coincidència següent",
+    "find_previous": "Coincidència anterior",
+    "conversation_read": "Marca la conversa com a llegida",
+    "find_close": "Tanca la cerca"
+  },
+  "shell_bars": {
+    "app_menu": "Menú d'aplicacions",
+    "new": "Nou",
+    "go_to": "Vés a",
+    "status_bar": "Barra d'estat",
+    "online": "Connectat",
+    "reconnecting": "S'està reconnectant…",
+    "hide_rail": "Amaga la barra de navegació",
+    "show_rail": "Mostra la barra de navegació",
+    "offline": "Sense connexió"
+  },
+  "first_run": {
+    "layout_title": "Trieu una disposició",
+    "change_later": "Podeu canviar-ho més tard a Configuració > Aparença.",
+    "skip": "Omet",
+    "continue": "Continua"
   }
 }

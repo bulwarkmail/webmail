@@ -4,6 +4,7 @@ import type { Email } from '@/lib/jmap/types';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
 
 // A message window for an .eml opened from Explorer (desktop-p3-5). The reader is
 // stubbed: its saved-file look has tests of its own. The next-intl mock returns the key.
@@ -21,6 +22,7 @@ type ViewerProps = {
   onMarkAsRead?: unknown;
   onSetTag?: unknown;
   onMoveToMailbox?: (mailboxId: string) => void;
+  onDownloadAttachment?: (blobId: string, name: string, type?: string, forceDownload?: boolean) => void;
 };
 let viewer: ViewerProps | null;
 
@@ -34,6 +36,8 @@ vi.mock('../popout-shell', () => ({
   PopoutNotice: ({ title, body }: { title: string; body: string }) => <div><h1>{title}</h1><p>{body}</p></div>,
   PopoutSkeleton: () => <div data-testid="skeleton" />,
 }));
+vi.mock('@/lib/documents/open-document', () => ({ openPreview: () => false }));
+vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: ({ name }: { name: string }) => <div data-testid="preview">{name}</div> }));
 vi.mock('@/hooks/use-document-title', () => ({ useDocumentTitle: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
@@ -61,6 +65,7 @@ let client: {
   importRawEmail: ReturnType<typeof vi.fn>;
   getAccountId: () => string;
   getUsername: () => string;
+  downloadBlob?: ReturnType<typeof vi.fn>;
 };
 const openCompose = vi.fn(async (_data: { mode: string }) => true);
 const onImported = vi.fn();
@@ -90,7 +95,7 @@ beforeEach(() => {
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,
   });
   useEmailStore.setState({
-    mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-a' }, { id: 'shared-1', name: 'Team', role: null, accountId: 'acc-team' }] as never,
+    mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-a' }, { id: 'acc-team:shared-1', originalId: 'shared-1', name: 'Team', role: null, accountId: 'acc-team', isShared: true }] as never,
     fetchMailboxes: vi.fn(async () => {}) as never,
   });
 });
@@ -164,7 +169,7 @@ describe('a message from a file in its own window', () => {
   it('a folder of another account: imported there, and opened there', async () => {
     show();
     await settle();
-    await act(async () => viewer?.onMoveToMailbox?.('shared-1'));
+    await act(async () => viewer?.onMoveToMailbox?.('acc-team:shared-1'));
     await settle();
     expect(client.importRawEmail).toHaveBeenCalledWith(expect.any(Blob), { 'shared-1': true }, { $seen: true, $imported: true }, 'acc-team');
     expect(onImported).toHaveBeenCalledWith({ emailId: 'new-id', ownerAccountId: 'acc-team' });
@@ -198,5 +203,20 @@ describe('a message from a file in its own window', () => {
     expect(useEmailStore.getState().fetchMailboxes).not.toHaveBeenCalled();
     expect(viewer).toBeNull();
     expect(screen.getByText('session_ended_title')).toBeTruthy();
+  });
+
+  it('opens an attachment as the setting says, and says so when a download fails', async () => {
+    client.downloadBlob = vi.fn().mockRejectedValue(new Error('offline'));
+    const before = useSettingsStore.getState().mailAttachmentAction;
+    useSettingsStore.setState({ mailAttachmentAction: 'preview' });
+    show();
+    await settle();
+    act(() => { void viewer?.onDownloadAttachment?.('part-1', 'notes.txt', 'text/plain'); });
+    expect(await screen.findByTestId('preview')).toHaveTextContent('notes.txt');
+    expect(client.downloadBlob).not.toHaveBeenCalled();
+    act(() => { void viewer?.onDownloadAttachment?.('part-1', 'notes.txt', 'text/plain', true); });
+    await settle();
+    expect(toast.error).toHaveBeenCalledWith('files.download_error');
+    useSettingsStore.setState({ mailAttachmentAction: before });
   });
 });

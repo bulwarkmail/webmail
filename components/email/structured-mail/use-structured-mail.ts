@@ -14,10 +14,12 @@ import {
 import { getStructuredMailTrust, structuredHtmlPart } from '@/lib/structured-mail/trust';
 import { useStructuredMailEnabled } from '@/lib/structured-mail-gate';
 import { parseHtmlSafely } from '@/lib/email-text';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailBlobContext } from '@/stores/email/types';
 import { CARD_SOURCES } from './sources';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 function mailDateOf(email: Pick<Email, 'sentAt' | 'receivedAt'>): Date {
   return new Date(email.sentAt ?? email.receivedAt);
@@ -44,6 +46,7 @@ async function resolveAll(cards: StructuredCard[]): Promise<StructuredCard[]> {
  * can't revive a rejected or cancelled booking or show one booking twice.
  */
 export function useStructuredMail(email: Email | null | undefined, blobSource?: EmailBlobContext): StructuredCard[] {
+  const emailStore = useEmailStoreApi();
   const enabled = useStructuredMailEnabled();
   const client = useAuthStore((state) => state.client);
   const html = email ? structuredHtmlPart(email)?.value : undefined;
@@ -67,7 +70,9 @@ export function useStructuredMail(email: Email | null | undefined, blobSource?: 
 
   const immediate = useMemo(() => resolveCards(markup.filter((card) => card.kind !== 'flight')), [markup]);
   const [settled, setSettled] = useState<{ key: string; cards: StructuredCard[] } | null>(null);
-  const settleKey = `${email?.id ?? ''}|${trusted}|${markup.length}|${askSources}`;
+  // Ids repeat across accounts: the login and the account are part of the key.
+  const account = `${blobSource?.clientAccountId ?? ''}|${blobSource?.accountId ?? ''}`;
+  const settleKey = `${account}|${email ? emailKeyFor(email) : ''}|${trusted}|${markup.length}|${askSources}`;
 
   useEffect(() => {
     if (!trusted || !email) return;
@@ -75,7 +80,7 @@ export function useStructuredMail(email: Email | null | undefined, blobSource?: 
     const needsWork = needsAirportZones(markup) || sources.length > 0;
     if (!needsWork) return;
     const controller = new AbortController();
-    const blob = blobSource ?? resolveEmailBlobContext(email, client);
+    const blob = blobSource ?? resolveEmailBlobContext(emailStore.getState, email, client);
     (async () => {
       const fromSources = (await Promise.all(sources.map((source) =>
         source({ email, mailDate: mailDateOf(email), blob, signal: controller.signal }).catch(() => [] as StructuredCard[]),

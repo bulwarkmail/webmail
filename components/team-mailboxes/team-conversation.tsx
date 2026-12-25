@@ -51,6 +51,7 @@ import {
   useTeamState,
   type TeamContext,
 } from './use-team';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 type Message = Pick<Email, 'id' | 'messageId' | 'threadId' | 'subject' | 'receivedAt' | 'keywords'>;
 
@@ -315,6 +316,7 @@ export function NotesSummaryLine({ className }: { className?: string }) {
  * reply box's bar, which brings its own padding.
  */
 export function TeamNoteArea({ className, messages, docked = false }: { className?: string; messages: readonly Message[]; docked?: boolean }) {
+  const emailStore = useEmailStoreApi();
   const value = useContext(TeamNotesContext);
   const t = useTranslations('team_mailboxes');
   const online = useOnline();
@@ -379,7 +381,7 @@ export function TeamNoteArea({ className, messages, docked = false }: { classNam
     if (mentions.length > 0) {
       const named: Record<string, { name: string; email: string }> = {};
       for (const p of [...more, ...candidates]) if (mentions.includes(p.id.toLowerCase())) named[p.id.toLowerCase()] = { name: p.name, email: p.email };
-      void assignMentioned(value.context, target as unknown as Parameters<typeof assignMentioned>[1], mentions, named, {
+      void assignMentioned(emailStore.getState, value.context, target as unknown as Parameters<typeof assignMentioned>[2], mentions, named, {
         done: assignTexts.doneText, failed: assignTexts.failed, undo: assignTexts.undo,
       });
     }

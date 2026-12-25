@@ -184,7 +184,7 @@ describe('launches', () => {
       expect(uploadBlob).toHaveBeenCalledWith(expect.objectContaining({ name: 'letter.eml' }), { noHold: true });
       const [url, options] = open.mock.calls[0];
       expect(url).toBe('/popout/message/_?blob=blob-1&name=letter.eml&account=alice%40one');
-      expect(options).toMatchObject({ name: 'bulwark-message-file-blob_1' });
+      expect(options).toMatchObject({ name: 'bulwark-message-file-blob_1-alice_one' });
       expect(focus).not.toHaveBeenCalled();
       expect(takeHandoff('eml')).toBeNull();
     });

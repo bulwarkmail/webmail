@@ -27,7 +27,7 @@ function findServerByDomain(servers: PublicJmapServerEntry[], email: string | un
 
 /** Finding the server: looked up from the address for a server of one's own, or picked from the configured list by the address's domain. */
 export function useLoginServerLookup(page: LoginConfig & LoginServerState & LoginFormState) {
-  const { canLookUpServer, configuredServerUrl, customServerMode, formData, hasServerList, jmapEndpoint, jmapServerAutoPickByDomain, jmapServers, loginHint, lookupForAddress, selectedServerId, serverFieldOpen, serverFocusRequest, serverInputRef, serverLookup, serverLookups, serverUrl, setDomainAutoLocked, setJmapEndpoint, setSelectedServerId, setServerEditing, setServerError, setServerFocusRequest, setServerLookup, typedDomain, unsupportedMailProvider } = page;
+  const { canLookUpServer, configuredServerUrl, customServerMode, formData, hasServerList, jmapEndpoint, jmapServerAutoPickByDomain, jmapServers, loginHint, lookupForAddress, selectedServerId, serverChanging, serverFieldOpen, serverFocusRequest, serverInputRef, serverLookup, serverLookups, serverUrl, setDomainAutoLocked, setJmapEndpoint, setSelectedServerId, setServerEditing, setServerError, setServerFocusRequest, setServerLookup, typedDomain, unsupportedMailProvider } = page;
   useEffect(() => {
     if (customServerMode) return;
     if (serverUrl && !jmapEndpoint) {
@@ -38,13 +38,17 @@ export function useLoginServerLookup(page: LoginConfig & LoginServerState & Logi
   /**
    * One lookup per domain while the page is open. A domain an account here already
    * signs in at needs none: the second address there goes to the same server, and
-   * Change still picks another.
+   * Change still picks another. A lookup that couldn't be made isn't kept: the next
+   * one asks again.
    */
   const lookUpServer = useCallback((domain: string, address: string): Promise<string | null> => {
     let pending = serverLookups.current.get(domain);
     if (!pending) {
       const known = serverOfSignedInDomain(useAccountStore.getState().accounts, domain);
-      pending = known ? Promise.resolve(known) : requestServerDiscovery(address);
+      pending = known ? Promise.resolve(known) : requestServerDiscovery(address).catch(() => {
+        serverLookups.current.delete(domain);
+        return null;
+      });
       serverLookups.current.set(domain, pending);
     }
     return pending;
@@ -98,6 +102,16 @@ export function useLoginServerLookup(page: LoginConfig & LoginServerState & Logi
     } else {
       const typed = normalizeServerInput(jmapEndpoint);
       if (typed) return typed;
+      // The field opened because the lookup failed, and nothing was typed there: a
+      // lookup that couldn't be made before may work by now.
+      if (!jmapEndpoint.trim() && !serverChanging && typedDomain && !unsupportedMailProvider && lookupForAddress?.status === "failed") {
+        const url = await lookUpServer(typedDomain, typedAddress);
+        if (url) {
+          setServerLookup({ domain: typedDomain, status: "found", url });
+          setServerEditing(false);
+          return url;
+        }
+      }
     }
     setServerEditing(true);
     setServerError(serverFieldOpen && jmapEndpoint.trim() ? "invalid" : "needed");

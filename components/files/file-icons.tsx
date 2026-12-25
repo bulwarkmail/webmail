@@ -3,6 +3,7 @@ import {
   FileSpreadsheet, Presentation, FileCode, Box, PenTool,
   Terminal as TerminalIcon, Database, Type as TypeIcon, FileSymlink,
 } from "@/components/icons";
+import { isTextFileName } from "@/lib/file-preview";
 
 // File types by extension and the icon for each, shared by the Files app
 // and the composer's Files picker.
@@ -14,34 +15,20 @@ export function isImageFile(name: string): boolean {
   return IMAGE_EXTENSIONS.has(ext);
 }
 
-const TEXT_EXTENSIONS = new Set([
-  "txt", "md", "markdown", "json", "xml", "html", "htm", "css", "js", "ts",
-  "jsx", "tsx", "py", "rb", "java", "c", "cpp", "h", "hpp", "go", "rs",
-  "sh", "bash", "zsh", "yaml", "yml", "toml", "ini", "cfg", "conf", "env",
-  "log", "csv", "sql", "graphql", "vue", "svelte", "astro", "php", "pl",
-  "swift", "kt", "scala", "r", "lua", "vim",
-]);
-
-export function isTextFile(name: string): boolean {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  const baseName = name.toLowerCase();
-  return TEXT_EXTENSIONS.has(ext) || ["dockerfile", "makefile", "readme", "license", "changelog"].includes(baseName);
-}
-
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "aac", "m4a", "wma", "opus"]);
-export function isAudioFile(name: string): boolean {
+function isAudioFile(name: string): boolean {
   const ext = name.split(".").pop()?.toLowerCase() || "";
   return AUDIO_EXTENSIONS.has(ext);
 }
 
 const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "ogv", "mov", "avi", "mkv", "m4v"]);
-export function isVideoFile(name: string): boolean {
+function isVideoFile(name: string): boolean {
   const ext = name.split(".").pop()?.toLowerCase() || "";
   return VIDEO_EXTENSIONS.has(ext);
 }
 
 const PDF_EXTENSIONS = new Set(["pdf"]);
-export function isPdfFile(name: string): boolean {
+function isPdfFile(name: string): boolean {
   const ext = name.split(".").pop()?.toLowerCase() || "";
   return PDF_EXTENSIONS.has(ext);
 }
@@ -133,7 +120,7 @@ function fileIconFor(name: string): [typeof File, string] {
   if (isFontFile(name)) return [TypeIcon, "text-indigo-500"];
   if (isDatabaseFile(name)) return [Database, "text-slate-500"];
   if (isPdfFile(name)) return [FileText, "text-red-600"];
-  if (isTextFile(name)) return [FileCode, "text-yellow-600"];
+  if (isTextFileName(name)) return [FileCode, "text-yellow-600"];
   return [File, "text-muted-foreground"];
 }
 

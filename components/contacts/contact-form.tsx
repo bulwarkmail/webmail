@@ -22,7 +22,7 @@ import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywor
 import { OrganizationInput } from "./organization-input";
 import {
   PHONE_FEATURES, PHONE_LABEL, anniversaryDateToString, compact, contextOf, contextsToSave, entriesToSave,
-  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, stringToPartialDate,
+  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, shownTitleKey, stringToPartialDate, titlesToSave, unitsToSave,
   type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
   type PhoneEntry, type PhotoEdit,
 } from "./contact-form-model";
@@ -189,20 +189,9 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     return !hasPersonName && !!Object.values(contact.organizations || {})[0]?.name;
   });
 
-  const [jobTitle, setJobTitle] = useState(() => {
-    if (contact?.titles) {
-      const t = Object.values(contact.titles).find(t => t.kind !== "role");
-      return t?.name || "";
-    }
-    return "";
-  });
-  const [role, setRole] = useState(() => {
-    if (contact?.titles) {
-      const r = Object.values(contact.titles).find(t => t.kind === "role");
-      return r?.name || "";
-    }
-    return "";
-  });
+  const shownTitle = (kind: "title" | "role") => contact?.titles?.[shownTitleKey(contact.titles, kind) ?? ""]?.name || "";
+  const [jobTitle, setJobTitle] = useState(() => shownTitle("title"));
+  const [role, setRole] = useState(() => shownTitle("role"));
 
   const [addresses, setAddresses] = useState<AddressEntry[]>(() => {
     if (contact?.addresses) {
@@ -488,14 +477,11 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
       ? { components: nameComponents, isOrdered: true, full: fullName || undefined }
       : { full: orgName };
 
-    const titlesMap: Record<string, { name: string; kind?: "title" | "role" }> = {};
-    if (jobTitle.trim()) titlesMap["t0"] = { name: jobTitle.trim(), kind: "title" };
-    if (role.trim()) titlesMap["t1"] = { name: role.trim(), kind: "role" };
-
     const firstOrg = Object.values(contact?.organizations ?? {})[0];
     const orgUnits = firstOrg && department === initialRows.department
       ? firstOrg.units
-      : department.trim() ? [{ name: department.trim() }] : undefined;
+      : unitsToSave(firstOrg?.units, department.trim());
+    const pronouns = firstEntryToSave(contact?.speakToAs?.pronouns, "p0", genderIdentity.trim() ? { pronouns: genderIdentity.trim() } : null);
 
     // An address the user didn't touch goes back as the card had it. An edited
     // one is rebuilt in its country's order ("Hauptstraße" + "1", then
@@ -571,19 +557,16 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
       nicknames: firstEntryToSave(contact?.nicknames, "n0", nickname.trim() ? { name: nickname.trim() } : null),
       emails: Object.keys(emailsMap).length > 0 ? emailsMap : undefined,
       phones: Object.keys(phonesMap).length > 0 ? phonesMap : undefined,
-      titles: Object.keys(titlesMap).length > 0 ? titlesMap : undefined,
-      organizations: firstEntryToSave(contact?.organizations, "o0", orgName ? { name: orgName, units: orgUnits } : null),
+      titles: titlesToSave(contact?.titles, jobTitle.trim(), role.trim()),
+      organizations: firstEntryToSave(contact?.organizations, "o0", orgName || orgUnits?.length ? { name: orgName || undefined, units: orgUnits } : null),
       addresses: Object.keys(addressesMap).length > 0 ? addressesMap : undefined,
       onlineServices: Object.keys(onlineServicesMap).length > 0 ? onlineServicesMap : undefined,
       anniversaries: Object.keys(anniversariesMap).length > 0 ? anniversariesMap : undefined,
       personalInfo: Object.keys(personalInfoMap).length > 0 ? personalInfoMap : undefined,
       keywords: Object.keys(keywordsMap).length > 0 ? keywordsMap : undefined,
       notes: firstEntryToSave(contact?.notes, "n0", note.trim() ? { note: note.trim() } : null),
-      speakToAs: (genderSex.trim() || genderIdentity.trim())
-        ? {
-            grammaticalGender: genderSex.trim() || undefined,
-            pronouns: genderIdentity.trim() ? { p0: { pronouns: genderIdentity.trim() } } : undefined,
-          }
+      speakToAs: (genderSex.trim() || pronouns)
+        ? { ...contact?.speakToAs, grammaticalGender: genderSex.trim() || undefined, pronouns }
         : undefined,
       calendarUri: calendarUri.trim() || undefined,
       schedulingUri: schedulingUri.trim() || undefined,

@@ -58,7 +58,8 @@ export function pointAnchorRect(x: number, y: number): PopoverAnchorRect | null 
   return { top: y, bottom: y + 4, left: x, right: x + 4, width: 4, height: 4 };
 }
 
-const PHONE_QUERY = "(max-width: 599px)";
+/** narrowerThan(PHONE_BELOW) of hooks/use-media-query: in rem, so it grows with the browser's text size as the layout does. */
+const PHONE_QUERY = "(width < 37.5rem)";
 const subscribePhoneViewport = (onChange: () => void) => {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
   const mql = window.matchMedia(PHONE_QUERY);
@@ -105,6 +106,8 @@ export interface AnchoredPopoverProps {
   caretTrackKey?: string | number;
   /** Hide the small directional caret. */
   hideCaret?: boolean;
+  /** The field to start in. It gets the focus as soon as the popover has its place. */
+  initialFocus?: RefObject<HTMLElement | null>;
   /** Close when scrolling outside the popover. Default true. */
   closeOnScroll?: boolean;
   className?: string;
@@ -196,6 +199,7 @@ export function AnchoredPopover({
   caretTrackKey,
   hideCaret = false,
   closeOnScroll = true,
+  initialFocus,
   className,
   children,
 }: AnchoredPopoverProps) {
@@ -219,6 +223,12 @@ export function AnchoredPopover({
     if (rect.width === 0 && rect.height === 0) return;
     setCaret(caretForRect(rect, anchorRect.top, placement));
   }, [caretTrackKey, hideCaret, placement, anchorRef, anchorRect.top]);
+
+  const placed = placement !== null;
+  const initialFocusRef = useRef(initialFocus);
+  useLayoutEffect(() => {
+    if (placed) initialFocusRef.current?.current?.focus({ preventScroll: true });
+  }, [placed]);
 
   useOutsidePress(true, anchorRef ? [popoverRef, anchorRef] : [popoverRef], () => onCloseRef.current());
   useEscapeKey(true, (event) => {
@@ -276,7 +286,9 @@ export function AnchoredPopover({
         bottom: placement ? placement.bottom : undefined,
         left: placement?.left ?? 0,
         width: placement?.width ?? width,
-        visibility: placement ? undefined : "hidden",
+        // Not `visibility`: a field inherits it, and one with `transition-all` would go on
+        // being hidden, and refuse the focus, until its transition is over.
+        opacity: placement ? undefined : 0,
       }}
     >
       {caret.visible && (

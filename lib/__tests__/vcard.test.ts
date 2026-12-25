@@ -741,6 +741,42 @@ describe("round-trip: parse → generate → parse", () => {
   });
 });
 
+describe("a TYPE written several times", () => {
+  it("keeps every type, as Apple exports them", () => {
+    const [card] = parseVCard([
+      "BEGIN:VCARD", "VERSION:3.0", "FN:Test Person",
+      "TEL;type=CELL;type=VOICE;type=pref:+1",
+      "URL;type=WORK;type=pref:https://example.com",
+      "X-SOCIALPROFILE;type=twitter;type=pref:https://example.com/x",
+      "END:VCARD",
+    ].join("\r\n"));
+    expect(card.phones?.p0).toMatchObject({ features: { mobile: true, voice: true }, pref: 1 });
+    expect(card.onlineServices?.u0).toMatchObject({ contexts: { work: true }, pref: 1 });
+    expect(card.onlineServices?.u0.label).toBeUndefined();
+    expect(card.onlineServices?.u1).toMatchObject({ service: "twitter", pref: 1 });
+  });
+});
+
+describe("escaped separators inside a value", () => {
+  it("keeps names, company, address, categories and pronouns as they were after export and import", () => {
+    const card: ContactCard = {
+      id: "c1",
+      addressBookIds: {},
+      name: { components: [{ kind: "given", value: "A;B" }, { kind: "surname", value: "C\\" }], isOrdered: true },
+      organizations: { o0: { name: "Example; Inc", units: [{ name: "R;D" }] } },
+      addresses: { a0: { street: "Main St 1; Floor 2", locality: "Town, North" } },
+      keywords: { "a,b": true, c: true },
+      speakToAs: { pronouns: { p0: { pronouns: "they; them" } } },
+    };
+    const [read] = parseVCard(generateVCard([card]));
+    expect(read.name?.components).toEqual(card.name?.components);
+    expect(read.organizations?.o0).toEqual(card.organizations?.o0);
+    expect(read.addresses?.a0).toMatchObject({ street: "Main St 1; Floor 2", locality: "Town, North" });
+    expect(read.keywords).toEqual({ "a,b": true, c: true });
+    expect(read.speakToAs?.pronouns?.p0?.pronouns).toBe("they; them");
+  });
+});
+
 describe("vCard 4.0 parsing (issue #289)", () => {
   it("strips group prefix from property names (item1.EMAIL)", () => {
     // Evolution / Apple Contacts emit grouped properties so an X-ABLABEL line
@@ -1036,6 +1072,14 @@ describe("anniversary dates (issue #224)", () => {
     expect(Object.keys(card.anniversaries || {})).toHaveLength(2);
   });
 
+  it("keeps a birthplace without a birthday in the notes", () => {
+    const card = parseOne("ANNIVERSARY:20100601", "BIRTHPLACE:Berlin");
+    expect(Object.values(card.anniversaries || {})).toEqual([
+      { kind: "wedding", date: { year: 2010, month: 6, day: 1 } },
+    ]);
+    expect(Object.values(card.notes || {})).toEqual([{ note: "Birthplace: Berlin" }]);
+  });
+
   it("round-trips a birthday through generateVCard", () => {
     const exported = generateVCard([parseOne("BDAY:19850412")]);
     expect(exported).toContain("BDAY:19850412");
@@ -1045,11 +1089,20 @@ describe("anniversary dates (issue #224)", () => {
     });
   });
 
-  it("round-trips a day/month-only birthday", () => {
-    const exported = generateVCard([parseOne("BDAY:--0412")]);
-    expect(exported).toContain("BDAY:--0412");
-    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date)
-      .toEqual({ month: 4, day: 12 });
+  it.each([
+    ["BDAY:--0412", { month: 4, day: 12 }],
+    ["BDAY:--04", { month: 4 }],
+    ["BDAY:---12", { day: 12 }],
+  ])("round-trips a birthday without a year (%s)", (line, date) => {
+    const exported = generateVCard([parseOne(line)]);
+    expect(exported).toContain(`${line}\r\n`);
+    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date).toEqual(date);
+  });
+
+  it("leaves out a date with nothing in it", () => {
+    const card = parseOne("NOTE:x");
+    card.anniversaries = { a0: { kind: "birth", date: {} } };
+    expect(generateVCard([card])).not.toContain("BDAY");
   });
 });
 
@@ -1231,6 +1284,20 @@ describe('vCard import of less common properties', () => {
       { uri: 'https://social.example/@anna', contexts: undefined, pref: undefined, service: 'mastodon' },
     ]);
     expect(Object.values(cardWith('SOCIALPROFILE;TYPE=work:https://example.org/anna').onlineServices ?? {})[0].service).toBeUndefined();
+  });
+
+  it('joins the lines of a quoted-printable note in the short form', () => {
+    expect(Object.values(cardWith('NOTE;QUOTED-PRINTABLE:first=0D=0A=', 'second half =', 'and the end').notes ?? {}))
+      .toEqual([{ note: 'first\r\nsecond half and the end' }]);
+  });
+
+  it('keeps an inline PGP key with its type through an export', () => {
+    for (const line of ['KEY;ENCODING=b;TYPE=PGP:mQENBF+/AAA=', 'KEY;PGP;ENCODING=BASE64:mQENBF+/AAA=']) {
+      const parsed = cardWith(line);
+      const key = { uri: 'data:application/pgp-keys;base64,mQENBF+/AAA=', mediaType: 'application/pgp-keys', contexts: undefined };
+      expect(parsed.cryptoKeys).toEqual({ k0: key });
+      expect(parseVCard(generateVCard([parsed]))[0].cryptoKeys).toEqual({ k0: key });
+    }
   });
 
   it('reads keys with their media type and categories as keywords', () => {

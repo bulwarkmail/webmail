@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { pluginStorage } from '../plugin-storage';
 
@@ -24,6 +24,25 @@ describe('pluginStorage', () => {
       const code = await pluginStorage.getCode('code-del-1');
       expect(code).toBeNull();
     });
+  });
+
+  it('fails a change the browser drops, as it does on a full disk', async () => {
+    // The request itself succeeds; the transaction is aborted when it is written out.
+    const abortAfter = (request: IDBRequest) => request.addEventListener('success', () => request.transaction!.abort());
+    const { put, delete: remove } = IDBObjectStore.prototype;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (this: IDBObjectStore, ...args) {
+      const request = put.apply(this, args);
+      abortAfter(request);
+      return request;
+    });
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementationOnce(function (this: IDBObjectStore, ...args) {
+      const request = remove.apply(this, args);
+      abortAfter(request);
+      return request;
+    });
+    await expect(pluginStorage.saveCode('full-1', 'code')).rejects.toThrow();
+    await expect(pluginStorage.deleteCode('full-1')).rejects.toThrow();
+    expect(await pluginStorage.getCode('full-1')).toBeNull();
   });
 
   describe('theme CSS', () => {

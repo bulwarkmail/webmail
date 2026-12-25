@@ -154,4 +154,13 @@ describe('External mail section', () => {
     fireEvent.click(screen.getByTestId('org-external-sender-label'));
     expect(screen.getByTestId('org-external-plugin-note').textContent).toContain('You can remove the External Mail Warning plugin');
   });
+
+  it('names the domains past the limit', async () => {
+    await renderSection();
+    const field = screen.getByPlaceholderText('partner.com');
+    const many = Array.from({ length: 501 }, (_, i) => `d${i}.example`).join('\n');
+    fireEvent.change(field, { target: { value: many } });
+    fireEvent.blur(field);
+    expect(screen.getByTestId('org-external-domains-over-limit').textContent).toBe('Left out, only 500 domains are allowed: d500.example');
+  });
 });

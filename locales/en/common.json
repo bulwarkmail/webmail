@@ -484,9 +484,19 @@
       "yesterday": "Yesterday",
       "last_week": "Last week",
       "last_month": "Last month",
-      "older": "Older"
+      "older": "Older",
+      "unread": "Unread",
+      "read": "Read",
+      "starred": "Starred",
+      "not_starred": "Not starred",
+      "tagged": "Tagged",
+      "untagged": "Not tagged",
+      "size_small": "Under 100 KB",
+      "size_medium": "100 KB to 1 MB",
+      "size_large": "1 to 10 MB",
+      "size_huge": "Over 10 MB",
+      "none": "None"
     },
-    "group_by_date": "Group by date",
     "sections": {
       "unread": "Unread",
       "everything_else": "Everything else",
@@ -722,7 +732,6 @@
     "source_load_failed": "Couldn't load the message source. Try again, or export it as .eml.",
     "source_copy_failed": "Couldn't copy the source",
     "source_truncated": "Showing the first {size}. Export the message for the rest.",
-    "source_copied": "Source copied to clipboard",
     "attachments": "Attachments",
     "attachments_count": "{count, plural, one {# attachment} other {# attachments}}",
     "attachments_show_more": "Show {count} more",
@@ -1657,6 +1666,7 @@
     "left_folder": "{count, plural, one {Removed from {folder}. It stays in its other folder.} other {# removed from {folder}. They stay in their other folders.}}",
     "plugin_stopped_action": "A plugin stopped this.",
     "error_loading": "Failed to load emails",
+    "accounts_not_loaded": "Couldn't load mail from {accounts}.",
     "new_email": "New email",
     "new_email_from": "From {sender}",
     "click_to_view": "Click to view",
@@ -1767,6 +1777,9 @@
     "download_blocked": "Your organisation turned off downloads.",
     "export_blocked": "Your organisation turned off exporting mail.",
     "print_blocked": "Printing is turned off by your organisation."
+  },
+  "policy_load": {
+    "missing": "Your organisation's settings couldn't be loaded. Downloading, exporting and printing are off until they load."
   },
   "third_party": {
     "push_needs_relay": "Push notifications need a push relay run by your organisation, and none is set up. New mail still shows while the app is open.",
@@ -1895,7 +1908,18 @@
       "default_badge": "Default",
       "admin_enforced": "Admin enforced",
       "show_all": "Show all {count} themes",
-      "show_fewer": "Show fewer"
+      "show_fewer": "Show fewer",
+      "changes": "Also changes {parts}. Your own settings return when you pick another theme.",
+      "part": {
+        "tabs": "tabs",
+        "layout": "the layout",
+        "list": "the message list",
+        "spacing": "the spacing",
+        "reading": "reading",
+        "writing": "writing",
+        "keys": "the keyboard shortcuts"
+      },
+      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme."
     },
     "tab_groups": {
       "apps": "Apps",
@@ -1985,7 +2009,9 @@
         "label": "Interface layout",
         "description": "Where search, navigation and toolbars sit",
         "default": "Default",
-        "mountain_view": "Search bar on top"
+        "mountain_view": "Full width",
+        "tabs": "Tabs",
+        "tabs_narrow": "Needs a wider window"
       },
       "animations": {
         "label": "Enable animations",
@@ -2056,12 +2082,6 @@
         "label": "Compact shared mailboxes",
         "description": "Show each shared mailbox as one row that opens its inbox, with its folders below it. Empty ones such as Drafts or Trash are left out."
       },
-      "pro_interface": {
-        "label": "Pro interface (experimental)",
-        "description": "Desktop-only power-user layout with multi-tab message browsing and cross-account workflows. The standard interface is unaffected; you can switch back at any time.",
-        "open_label": "Open Pro interface",
-        "back_to_standard": "Back to standard"
-      },
       "cross_unread": {
         "label": "Unread",
         "description": "Show an Unread entry in the Unified Mailbox listing unread mail across the selected folders."
@@ -2089,8 +2109,7 @@
         "layout": "Layout",
         "sidebar": "Sidebar",
         "accounts": "Multiple accounts",
-        "accounts_description": "How your accounts and shared mailboxes appear together.",
-        "experimental": "Experimental"
+        "accounts_description": "How your accounts and shared mailboxes appear together."
       },
       "account_marker": {
         "label": "Tell accounts apart",
@@ -2411,11 +2430,12 @@
         "focus": "Focused list",
         "focus_description": "List, then the message full width",
         "horizontal": "Reading pane at bottom",
-        "horizontal_description": "Message below the list"
+        "horizontal_description": "Message below the list",
+        "wide": "Reading pane at bottom, full width"
       },
       "list_columns": {
-        "label": "Show the list as columns",
-        "description": "Draw one-line rows as a table with From, Subject, Date and Size columns under a header."
+        "label": "Show the list as a table",
+        "description": "One line per message, with columns you can sort, move and resize."
       },
       "show_preview": {
         "label": "Show preview text",
@@ -2674,8 +2694,8 @@
         "description": "Adds a direction button to the composer toolbar so you can set paragraphs left-to-right or right-to-left"
       },
       "group_by_date": {
-        "label": "Group by date",
-        "description": "Show messages under date headers such as Today, Yesterday and Last week. Only applies while the list is sorted by date."
+        "label": "Group headings",
+        "description": "Show headers that follow the sort order, such as Today and Yesterday, or the sender's name."
       },
       "group_conversations": {
         "label": "Group messages by conversation",
@@ -3296,6 +3316,25 @@
       "description": "Customize how downloaded emails and attachments are named.",
       "reset": "Restore default",
       "preview": "Preview:",
+      "tokens": {
+        "date": "Date and time (2026-05-22 14.05.33)",
+        "date_short": "Date (2026-05-22)",
+        "time": "Time (14.05.33)",
+        "year": "Year, 4 digits",
+        "month": "Month, 2 digits",
+        "day": "Day, 2 digits",
+        "from": "Sender's name, otherwise the part before the @",
+        "from_email": "Sender's address",
+        "from_name": "Sender's name",
+        "to": "First recipient's name, otherwise the part before the @",
+        "to_email": "First recipient's address",
+        "to_name": "First recipient's name",
+        "subject": "Subject",
+        "filename": "Attachment's name with extension",
+        "name": "Attachment's name without extension",
+        "ext": "File extension without the dot",
+        "count": "Number of emails"
+      },
       "email_template": {
         "label": "Email (.eml) filename",
         "description": "Template used when you export an email or drag one out to the file system. The .eml extension is added automatically."
@@ -4087,7 +4126,9 @@
       "reading_pane": "reading pane preview pane split view",
       "week_start": "week start start of week Monday Sunday",
       "empty_trash": "empty trash trash bin deleted items",
-      "do_not_disturb": "quiet hours mute silence"
+      "do_not_disturb": "quiet hours mute silence",
+      "search_bar_top": "Search bar on top",
+      "tabs": "Pro interface tabs side by side split view Thunderbird"
     },
     "desktop_notifications": {
       "title": "On this computer",
@@ -4112,7 +4153,8 @@
   },
   "layout_preview": {
     "default_description": "Apps and folders on the left, search above the list",
-    "mountain_view_description": "Search across the top, messages open full width"
+    "mountain_view_description": "The list fills the window, a mail opens in its place, search is at the top",
+    "tabs_description": "Messages, folders and apps open in tabs, two side by side if you like. On this device only."
   },
   "setup": {
     "title": "Bulwark Webmail setup",
@@ -4526,7 +4568,8 @@
       "actions": "Email actions",
       "global": "Global",
       "threads": "Threads",
-      "composer": "Composer"
+      "composer": "Composer",
+      "tabs": "Tabs"
     },
     "navigation": {
       "next_email": "Next email",
@@ -4571,7 +4614,16 @@
       "template_picker": "Open template picker"
     },
     "single_keys_off": "Single-key shortcuts are off. Shortcuts with Ctrl, Alt or ⌘ still work, and so do Delete, Enter, Escape and the arrow keys.",
-    "tip_single_keys_off": "You can turn single-key shortcuts back on in Settings > Accessibility."
+    "tip_single_keys_off": "You can turn single-key shortcuts back on in Settings > Accessibility.",
+    "tabs": {
+      "next": "Next tab",
+      "previous": "Previous tab",
+      "close": "Close tab",
+      "reopen": "Reopen closed tab",
+      "move": "Move tab right or left",
+      "move_side": "Move tab to the other side",
+      "other_side": "Go to the other side"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {# message in this conversation} other {# messages in this conversation}}",
@@ -4819,6 +4871,7 @@
     "delete_category": "Delete category",
     "category_deleted": "Category \"{name}\" deleted",
     "category_delete_failed": "Couldn't delete the category",
+    "category_delete_partial": "Couldn't remove the category \"{name}\" from: {contacts}",
     "undo": "Undo",
     "category_added": "Contact added to {name}",
     "category_added_plural": "{count} contacts added to {name}",
@@ -4923,6 +4976,10 @@
       "gender": "Gender",
       "gender_masculine": "Male",
       "gender_feminine": "Female",
+      "gender_neuter": "Neuter",
+      "gender_common": "Common",
+      "gender_animate": "Animate",
+      "gender_inanimate": "Inanimate",
       "gender_other": "Other",
       "gender_none": "Not applicable",
       "gender_unknown": "Unknown",
@@ -5685,6 +5742,7 @@
       "import_button": "Import selected",
       "importing": "Importing events…",
       "success": "{count, plural, one {# event imported} other {# events imported}}",
+      "refused": "{count, plural, one {# event} other {# events}} could not be imported: {reason}",
       "error": "Couldn't import calendar",
       "file_too_large": "File exceeds 10MB limit",
       "invalid_format": "Invalid calendar file format"
@@ -6776,7 +6834,9 @@
     "quota_desc": "Track your mailbox size here. The circle fills up as you use more space.",
     "settings_section": "Getting started",
     "email_list_desc_phone": "Emails appear here. Tap one to read it, or touch and hold it for more actions.",
-    "contacts_list_desc_phone": "Here are your contacts. Tap any contact to see their full details. You can also create new contacts, import vCards, or organize contacts into groups."
+    "contacts_list_desc_phone": "Here are your contacts. Tap any contact to see their full details. You can also create new contacts, import vCards, or organize contacts into groups.",
+    "tabs_title": "Your tabs",
+    "tabs_desc": "Double-click a message to keep it open in a tab. Apps open in tabs too. Drag a tab to the left or right edge of the window to see two at once."
   },
   "unified_mailbox": {
     "search_unavailable": "Search is not available in the unified view"
@@ -6829,11 +6889,13 @@
     "skip_too_large": "Larger than the server accepts: {count}",
     "skip_deleted": "Deleted in Thunderbird: {count}",
     "skip_embedded": "Messages attached to other messages: {count}",
+    "skip_attachment": "Attachments that couldn't be read: {count}",
     "skip_contact": "Contacts: {count}",
     "skip_calendar": "Calendar items: {count}",
     "skip_other": "Other items: {count}",
     "summary_failed": "Couldn't be imported: {count}",
     "failure_invalid": "not a valid message",
+    "failure_unreadable_file": "the file is damaged or packed in a way Bulwark can't read",
     "untitled": "(no subject)",
     "cancelled_hint": "To go on later, import the same files into the same folder again.",
     "close": "Close",
@@ -7766,7 +7828,6 @@
     "recent_searches": "Recent searches",
     "recurring": "Recurring",
     "no_subject": "(no subject)",
-    "empty_hint": "Search mail, contacts, events and files across all accounts. Try from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Flat by date",
     "grouped": "Grouped",
     "load_more": "Load more",
@@ -7858,11 +7919,8 @@
   "command_palette": {
     "title": "Command palette",
     "open": "Open the command palette",
-    "placeholder": "Type a command",
-    "placeholder_folders": "Type a command or a folder",
     "group_general": "General",
     "in_place": "in {name}",
-    "no_results": "No matching commands",
     "go_to": "Go to {name}",
     "go_to_settings_page": "Go to {name} settings",
     "compose": "Compose",
@@ -7874,7 +7932,8 @@
     "group_actions": "Actions",
     "group_plugins": "Plugins",
     "group_account": "Account",
-    "switch_to": "Switch to {account}"
+    "switch_to": "Switch to {account}",
+    "placeholder_search": "Search or type a command"
   },
   "menuAudit": {
     "offline_header": "You're offline. Some actions need a connection.",
@@ -10804,6 +10863,12 @@
       "action_telemetry_set_errors_consent": "Error counts changed",
       "action_telemetry_set_endpoint": "Usage stats address changed",
       "action_telemetry_send_now": "Usage stats submission",
+      "action_updater_settings": "Update settings changed",
+      "action_updater_check": "Update check requested",
+      "action_updater_update": "Update requested",
+      "action_updater_rollback": "Rollback requested",
+      "action_updater_restart": "Restart requested",
+      "action_updater_reboot": "Host reboot requested",
       "action_device_wipe_request": "Device wipe requested",
       "action_device_wipe_confirm": "Device wipe confirmed",
       "action_device_wipe_cancel": "Device wipe cancelled",
@@ -11344,7 +11409,6 @@
       },
       "delegates": {
         "description": "Users can give a colleague access to their mail, calendars and address books in one step.",
-        "none_ticked": "With neither ticked nothing is limited, so users can give both. Tick \"{option}\" to allow read access only.",
         "note": "Both only limit what Bulwark offers: other apps can still share."
       },
       "value_on": "on",
@@ -11365,6 +11429,7 @@
         "domains": "More organisation domains",
         "domains_help": "Your users' own domains always count as internal. Add partner or sister-company domains here, one per line or separated by commas. A domain covers its subdomains: {example} also covers {subdomain}.",
         "domains_rejected": "Left out, not a domain: {list}",
+        "domains_over_limit": "Left out, only {max} domains are allowed: {list}",
         "import": "Import from the plugin",
         "plugin_outdated_title": "Update or remove the External Mail Warning plugin",
         "plugin_title": "You can remove the External Mail Warning plugin",
@@ -11824,5 +11889,199 @@
     "date_of": "{field}: date",
     "time_of": "{field}: time",
     "invalid": "Enter a date like {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Opened {opened} of {total} messages. Drag fewer at a time to open the rest.",
+    "open_in_tab": "Open in new tab",
+    "open_to_side": "Open to the side",
+    "strip": "Open tabs",
+    "strip_left": "Open tabs, left side",
+    "strip_right": "Open tabs, right side",
+    "close_tab": "Close {title}",
+    "close": "Close",
+    "close_others": "Close others",
+    "recently_closed": "Recently closed",
+    "move_to_side": "Move to the other side",
+    "move_to_window": "Move to a new window",
+    "all_tabs": "All tabs",
+    "divider": "Divide the space between the two sides",
+    "opened": "{title} opened in a tab",
+    "opened_behind": "{title} opened in a tab in the background",
+    "closed": "Tab closed. Now in front: {title}",
+    "draft_elsewhere_title": "This draft is open in another window",
+    "draft_elsewhere_body": "Continue there, or close it there first.",
+    "open_in_browser_tab": "Open in new browser tab"
+  },
+  "documents": {
+    "setting_title": "Documents",
+    "open_in": {
+      "label": "Open documents in",
+      "here": "The current view",
+      "tab": "A tab",
+      "browser_tab": "A new browser tab",
+      "window": "A new window"
+    },
+    "edit_in_browser_tab": "Edit in new browser tab",
+    "view_in_browser_tab": "View in new browser tab",
+    "edit_in_window": "Edit in new window",
+    "view_in_window": "View in new window",
+    "blocked_here": "The browser blocked the new window, so this opened here.",
+    "elsewhere_title": "“{name}” is open in another window",
+    "elsewhere_body": "Continue there, or close it there first.",
+    "access_ends": "Editing ends at {time}. Save and reopen the document to keep editing.",
+    "access_over": "The editing session has ended. Reopen the document to keep editing.",
+    "save_reopen": "Save and reopen",
+    "reopen": "Reopen",
+    "close_title": "Close “{name}”?",
+    "unsaved_failed": "Your last changes couldn't be saved.",
+    "unsaved_unknown": "This editor doesn't say whether your last changes are saved.",
+    "close_anyway": "Close anyway",
+    "keep_open": "Keep open",
+    "try_again": "Try again",
+    "not_loaded": "This document can't be opened right now",
+    "gone": "This document no longer exists",
+    "not_confirmed": "Not confirmed as saved: {names}",
+    "locked_unconfirmed": "The app locked before an open document was confirmed as saved. Check your last changes."
+  },
+  "mail_list": {
+    "columns": "Columns",
+    "choose_columns": "Choose columns",
+    "reset_columns": "Reset columns",
+    "move_earlier": "Move towards the start",
+    "move_later": "Move towards the end",
+    "sorted": {
+      "asc": "{column}, sorted ascending",
+      "desc": "{column}, sorted descending"
+    },
+    "column": {
+      "select": "Selection",
+      "thread": "Conversations",
+      "star": "Star",
+      "attachment": "Attachment",
+      "subject": "Subject",
+      "unread": "Unread",
+      "correspondent": "Correspondents",
+      "sender": "From",
+      "recipient": "To",
+      "junk": "Spam",
+      "date": "Date",
+      "received": "Received",
+      "status": "Status",
+      "size": "Size",
+      "tags": "Tags",
+      "account": "Account",
+      "priority": "Priority",
+      "unreadCount": "Unread in conversation",
+      "total": "Messages in conversation",
+      "folder": "Folder",
+      "delete": "Delete"
+    },
+    "status": {
+      "read": "Read",
+      "unread": "Unread",
+      "replied": "Replied",
+      "forwarded": "Forwarded"
+    },
+    "mark_read": "Mark as read",
+    "mark_unread": "Mark as unread",
+    "junk": "Mark as spam",
+    "not_junk": "Not spam",
+    "delete": "Delete",
+    "messages": "{count, plural, one {# message} other {# messages}}",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "replies": "{count, plural, one {# reply} other {# replies}}",
+    "display": "Display options",
+    "group_by_sort": "Group headings",
+    "view": {
+      "cards": "Cards",
+      "table": "Table",
+      "pane": "Reading pane",
+      "right": "Right",
+      "below": "Below the list",
+      "wide": "Below, full width",
+      "off": "Off",
+      "conversations": "Group conversations"
+    },
+    "quick_filter": {
+      "label": "Quick filter",
+      "pin": "Keep the filter when opening another folder",
+      "unread": "Unread",
+      "starred": "Starred",
+      "contact": "From my contacts",
+      "tags": "Tags",
+      "attachment": "Attachment",
+      "count": "{count, plural, one {# message} other {# messages}}",
+      "placeholder": "Filter these messages",
+      "where": "Search in:",
+      "field": {
+        "sender": "Sender",
+        "recipients": "Recipients",
+        "subject": "Subject",
+        "body": "Body"
+      },
+      "tags_match": "Match tags",
+      "match": {
+        "any": "Any of these",
+        "all": "All of these",
+        "none": "None of these"
+      },
+      "more": "Filter by…"
+    }
+  },
+  "mail_parts": {
+    "get_messages": "Get messages",
+    "get_messages_for": "Get messages for…",
+    "folder_options": "Folder pane options",
+    "total_messages": "Total number of messages",
+    "hide_folder_header": "Hide this bar",
+    "show_folder_header": "Show the bar above the folders",
+    "selection_more": "{count, plural, one {# more} other {# more}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwark's keys are on.",
+    "thunderbird_on": "Thunderbird's keys are on.",
+    "use_bulwark": "Use Bulwark's keys",
+    "use_thunderbird": "Use Thunderbird's keys",
+    "previous_unread": "Previous unread email",
+    "no_unread_above": "No unread email further up the list",
+    "next_unread_conversation": "Next unread conversation",
+    "scroll": "Scroll, then go to unread email",
+    "panes": "Next / previous pane",
+    "reading_pane": "Show or hide the reading pane",
+    "side_panel": "Show or hide the side panel",
+    "toggle_read": "Mark as read or unread",
+    "conversation_read": "Mark conversation as read",
+    "tag": "Set or remove tag 1 to 9",
+    "remove_tags": "Remove all tags",
+    "quick_filter": "Quick filter",
+    "search_filters": "Search with filters",
+    "select_conversation": "Select the conversation",
+    "rename_folder": "Rename folder",
+    "expand_all": "Expand all conversations",
+    "collapse_all": "Collapse all conversations",
+    "select_tab": "Go to tab 1 to 8, or the last one",
+    "find": "Find in message",
+    "find_place": "{at} of {of}",
+    "find_none": "Not found",
+    "find_next": "Next match",
+    "find_previous": "Previous match",
+    "find_close": "Close search"
+  },
+  "shell_bars": {
+    "app_menu": "App menu",
+    "new": "New",
+    "go_to": "Go to",
+    "status_bar": "Status bar",
+    "online": "Connected",
+    "offline": "Offline",
+    "reconnecting": "Reconnecting…",
+    "hide_rail": "Hide the navigation bar",
+    "show_rail": "Show the navigation bar"
+  },
+  "first_run": {
+    "layout_title": "Choose a layout",
+    "change_later": "You can change this later in Settings > Appearance.",
+    "skip": "Skip",
+    "continue": "Continue"
   }
 }

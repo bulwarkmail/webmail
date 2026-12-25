@@ -172,7 +172,7 @@ const ENTRIES: SettingSchemaEntry[] = [
     opts(`${AP}list_density.`, ['extra-compact', 'compact', 'regular', 'regular-no-avatars', 'comfortable'], { 'extra-compact': 'extra_compact', 'regular-no-avatars': 'regular_no_avatars' })),
   choice('interfaceLayout', 'appearance', `${AP}interface_layout.label`,
     opts(`${AP}interface_layout.`, ['default', 'mountain-view'], { 'mountain-view': 'mountain_view' })),
-  choice('mailLayout', 'appearance', `${EB}mail_layout.label`, opts(`${EB}mail_layout.`, ['split', 'focus', 'horizontal'])),
+  choice('mailLayout', 'appearance', `${EB}mail_layout.label`, opts(`${EB}mail_layout.`, ['split', 'focus', 'horizontal', 'wide'])),
   choice('toolbarPosition', 'appearance', `${AP}toolbar_position.label`,
     opts(`${AP}toolbar_position.`, ['top', 'below-subject'], { 'below-subject': 'below_subject' })),
   bool('showToolbarLabels', 'appearance', `${AP}toolbar_labels.label`),
@@ -181,7 +181,7 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('hideUnsubscribedFolders', 'organize', 'settings.folders.hide_unsubscribed.label'),
   bool('sidebarAccountSwitcher', 'appearance', `${AP}sidebar_account_switcher.label`),
   bool('showRailAccountList', 'appearance', `${AP}show_rail_account_list.label`),
-  bool('proInterface', 'appearance', `${AP}pro_interface.label`),
+  bool('proInterface', 'appearance', `${AP}interface_layout.tabs`),
   bool('enableUnifiedMailbox', 'appearance', `${AP}unified_mailbox.label`),
   bool('unifiedCrossAccount', 'appearance', `${AP}unified_mailbox.cross_account.label`, { gate: 'unifiedCrossAccountEnabled' }),
   bool('includeGroupInUnified', 'appearance', `${AP}unified_mailbox.include_group.label`),
@@ -501,6 +501,11 @@ export const NOT_YET_SETTINGS: readonly string[] = [
   'writingLanguage', 'calendarNarrowWeekAllDays',
   // A plugin's print style: offered only while that plugin runs.
   'printTheme',
+  // Set where it is used: the table's header.
+  'tableColumns',
+  // Only a theme sets these, and what it lays over the settings (lib/theme-layout.ts).
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet', 'themeLayerId', 'ownLayout', 'themeOverrides',
 ];
 
 /** Line breaks, tabs and other control characters. */

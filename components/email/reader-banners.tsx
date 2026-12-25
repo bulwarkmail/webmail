@@ -71,7 +71,7 @@ export function ReaderNotice({ icon: Icon, tone = "muted", label, children, acti
 /** An action of a reader notice: plain until pointed at, at least 36 px high. */
 export const ReaderNoticeAction = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
   function ReaderNoticeAction({ className, type = "button", ...props }, ref) {
-    return <button ref={ref} type={type} className={cn(NOTICE_ACTION_CLASS, className)} {...props} />;
+    return <button ref={ref} type={type} data-button="outline" data-button-size="sm" className={cn(NOTICE_ACTION_CLASS, className)} {...props} />;
   },
 );
 
@@ -86,10 +86,10 @@ export function ScheduledBanner({ email, timeFormat, canCancel, onReschedule, on
 }) {
   const t = useTranslations('email_viewer');
   return (
-    <div className="border-b border-border bg-primary/10">
+    <div data-notice-bar="" className="border-b border-border bg-primary/10">
       <div className="px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
-        <div className="flex items-center gap-2 text-primary">
-          <CalendarClock className="w-4 h-4" />
+        <div className="flex items-center gap-2 text-foreground">
+          <CalendarClock className="w-4 h-4 text-primary" />
           <span className="text-sm font-medium">
             {t('scheduled_banner', { date: email.scheduledSendAt ? formatScheduledSendAt(email.scheduledSendAt, timeFormat) : '' })}
           </span>
@@ -129,10 +129,10 @@ export function ScheduledBanner({ email, timeFormat, canCancel, onReschedule, on
 export function DraftBanner() {
   const t = useTranslations('email_viewer');
   return (
-    <div className="border-b border-border bg-warning/10">
+    <div data-notice-bar="" className="border-b border-border bg-warning/10">
       <div className="px-6 py-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-warning">
-          <FilePen className="w-4 h-4" />
+        <div className="flex items-center gap-2 text-foreground">
+          <FilePen className="w-4 h-4 text-warning" />
           <span className="text-sm font-medium">{t('draft_banner')}</span>
         </div>
       </div>

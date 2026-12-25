@@ -36,6 +36,18 @@ function validIso(iso: string): string | null {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? iso : null;
 }
 
+/** Today in the time zone the app shows times in. */
+function todayIso(): string {
+  const now = new Date();
+  try {
+    const parts = new Intl.DateTimeFormat('en', { calendar: 'gregory', numberingSystem: 'latn', timeZone: kitRegional().timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
+    const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+    return isoOf(part('year'), part('month'), part('day'));
+  } catch {
+    return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  }
+}
+
 function dateLocaleOf(): string {
   const r = kitRegional();
   try {
@@ -75,7 +87,7 @@ function useDateFormat() {
 export interface KitDateFieldProps {
   /** "yyyy-mm-dd", or "" for no date. */
   value: string;
-  /** Called with "yyyy-mm-dd" once the text is a whole date, and when a day is picked. */
+  /** Called with "yyyy-mm-dd" once the text is a whole date and when a day is picked, and with "" when the field is left empty. */
   onChange: (value: string) => void;
   id?: string;
   placeholder?: string;
@@ -97,8 +109,12 @@ export function DateFieldImpl({ value, onChange, id, placeholder, disabled = fal
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const invalid = draft !== null && draft.trim() !== '' && parse(draft) === null;
   const shown = draft ?? (value ? format(value) : '');
+  const leaveText = () => {
+    if (draft !== null && draft.trim() === '' && value) onChange('');
+    setDraft(null);
+  };
   const openGrid = () => {
-    const base = validIso(value) ?? new Date().toISOString().slice(0, 10);
+    const base = validIso(value) ?? todayIso();
     const [y, m] = base.split('-').map(Number);
     setMonth(month ? null : { y, m });
   };
@@ -124,8 +140,8 @@ export function DateFieldImpl({ value, onChange, id, placeholder, disabled = fal
             const iso = parse(e.target.value);
             if (iso !== null && iso !== value) onChange(iso);
           }}
-          onBlur={() => setDraft(null)}
-          onKeyDown={(e) => { if (e.key === 'Enter') setDraft(null); }}
+          onBlur={leaveText}
+          onKeyDown={(e) => { if (e.key === 'Enter') leaveText(); }}
         />
         <button
           ref={buttonRef}
@@ -171,8 +187,7 @@ function MonthGrid({ id, year, month, selected, min, max, onMonth, onPick, onClo
   const r = kitRegional();
   const locale = dateLocaleOf();
   const first = r.firstDayOfWeek;
-  const today = new Date();
-  const todayIso = isoOf(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  const today = todayIso();
   const daysIn = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const lead = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - first + 7) % 7;
   const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: daysIn }, (_, i) => isoOf(year, month, i + 1))];
@@ -184,7 +199,7 @@ function MonthGrid({ id, year, month, selected, min, max, onMonth, onPick, onClo
   const title = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
   // A Sunday, then the week's days from the first day of the week.
   const heads = Array.from({ length: 7 }, (_, i) => weekday.format(new Date(Date.UTC(2026, 10, 1 + ((first + i) % 7)))));
-  const focusDay = selected && selected.startsWith(`${year}-${pad(month)}`) ? selected : todayIso.startsWith(`${year}-${pad(month)}`) ? todayIso : isoOf(year, month, 1);
+  const focusDay = selected && selected.startsWith(`${year}-${pad(month)}`) ? selected : today.startsWith(`${year}-${pad(month)}`) ? today : isoOf(year, month, 1);
   const gridRef = React.useRef<HTMLTableElement>(null);
   const pendingFocus = React.useRef<string | null>(focusDay);
   React.useEffect(() => {
@@ -198,13 +213,26 @@ function MonthGrid({ id, year, month, selected, min, max, onMonth, onPick, onClo
     const d = new Date(Date.UTC(year, month - 1 + dm, 1));
     onMonth(d.getUTCFullYear(), d.getUTCMonth() + 1);
   };
-  const moveTo = (iso: string, days: number) => {
+  /** Focus a day, in its month; past `min` or `max` it is that day, since a day that can't be picked takes no focus. */
+  const goTo = (iso: string) => {
+    const next = validIso(min && iso < min ? min : max && iso > max ? max : iso);
+    if (!next) return;
+    const [y, m] = next.split('-').map(Number);
+    if (y !== year || m !== month) {
+      pendingFocus.current = next;
+      onMonth(y, m);
+    } else gridRef.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus();
+  };
+  const moveDays = (iso: string, days: number) => {
     const [y, m, d] = iso.split('-').map(Number);
     const t = new Date(Date.UTC(y, m - 1, d + days));
-    const next = isoOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
-    pendingFocus.current = next;
-    if (t.getUTCFullYear() !== year || t.getUTCMonth() + 1 !== month) onMonth(t.getUTCFullYear(), t.getUTCMonth() + 1);
-    else gridRef.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus();
+    goTo(isoOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()));
+  };
+  /** The same day of another month, or that month's last day. */
+  const moveMonths = (iso: string, months: number) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m + months, 0));
+    goTo(isoOf(last.getUTCFullYear(), last.getUTCMonth() + 1, Math.min(d, last.getUTCDate())));
   };
   const navButton = 'inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-hidden';
   return (
@@ -227,7 +255,7 @@ function MonthGrid({ id, year, month, selected, min, max, onMonth, onPick, onClo
             <tr key={w}>
               {week.map((iso, c) => {
                 if (!iso) return <td key={c} className="p-0" />;
-                const isToday = iso === todayIso;
+                const isToday = iso === today;
                 const isSel = iso === selected;
                 const off = !!outside(iso);
                 const [y, m, d] = iso.split('-').map(Number);
@@ -244,8 +272,8 @@ function MonthGrid({ id, year, month, selected, min, max, onMonth, onPick, onClo
                       onKeyDown={(e) => {
                         const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
                         const delta = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-                        if (delta !== undefined) { e.preventDefault(); moveTo(iso, delta); }
-                        else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); pendingFocus.current = null; step(e.key === 'PageUp' ? -1 : 1); }
+                        if (delta !== undefined) { e.preventDefault(); moveDays(iso, delta); }
+                        else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); moveMonths(iso, e.key === 'PageUp' ? -1 : 1); }
                       }}
                       className="group/day inline-flex items-center justify-center w-full max-w-7 h-7 large-targets:max-w-none large-targets:h-11 text-xs disabled:opacity-40"
                     >

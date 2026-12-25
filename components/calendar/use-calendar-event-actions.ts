@@ -1,12 +1,13 @@
 "use client";
 
-import { copyWithToast } from "@/lib/clipboard";
+import { useCopyEvent } from "@/components/calendar/use-copy-event";
 import { useState, useCallback } from "react";
 import { format } from "date-fns";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
 import { downloadEventICS } from "@/lib/calendar-ics-export";
+import { loadSeries } from "@/components/calendar/load-series";
 import { useForwardInvitation } from "@/components/calendar/use-forward-invitation";
 import { answerTargetId } from "@/lib/calendar-pending-invitations";
 import { descriptionWithNote } from "@/lib/calendar-description";
@@ -16,7 +17,6 @@ import { accountAddress, buildCopyToCalendarData, copyTargetsFor } from "@/lib/c
 import type { Calendar, CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { getUserParticipantId } from "@/lib/calendar-participants";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
-import { findMeetingLink } from "@/lib/event-links";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData, useCalendarIdentity } from "@/components/calendar/use-calendar-data";
 import type { useCalendarEditors, useCalendarOpenEditors } from "@/components/calendar/use-calendar-editors";
@@ -50,16 +50,24 @@ export function useCalendarEventActions(
     handleDuplicateEvent(source);
   }, [detailEvent, closeDetail, handleDuplicateEvent]);
 
+  /** False when the note wasn't saved: the card keeps the text. */
   const handleSaveNoteFromDetail = useCallback(async (note: string) => {
-    if (!detailEvent || !client) return;
+    if (!detailEvent) return false;
+    if (!client) {
+      toast.error(t("notifications.event_error"));
+      return false;
+    }
     const timestamp = format(displayNow(), "yyyy-MM-dd HH:mm");
     const fields = descriptionWithNote(detailEvent, `--- ${timestamp} ---`, note);
     try {
-      if (!(await updateEvent(client, detailEvent.id, fields))) return;
+      // false: a plugin stopped it and said why.
+      if (!(await updateEvent(client, detailEvent.id, fields))) return false;
       setDetailEvent({ ...detailEvent, ...fields });
       toast.success(t("detail.note_saved"));
+      return true;
     } catch (error) {
       toast.error(describeError(error, t("notifications.event_error")));
+      return false;
     }
   }, [detailEvent, client, updateEvent, describeError, t, setDetailEvent]);
 
@@ -89,24 +97,16 @@ export function useCalendarEventActions(
     openEditModal(event);
   }, [jumpTo, openEditModal, setNarrowSidebarOpen]);
 
-  const handleExportICS = useCallback((event: CalendarEvent) => {
+  const handleExportICS = useCallback(async (event: CalendarEvent) => {
     try {
-      downloadEventICS(event);
+      downloadEventICS(await loadSeries(event));
       toast.success(t("notifications.event_exported"));
     } catch {
       toast.error(t("notifications.event_error"));
     }
   }, [t]);
 
-  const handleCopyTitle = useCallback(async (event: CalendarEvent) => {
-    await copyWithToast(event.title || "", { copied: t("notifications.title_copied"), failed: t("notifications.event_error") });
-  }, [t]);
-
-  const handleCopyMeetingLink = useCallback(async (event: CalendarEvent) => {
-    const uri = findMeetingLink(event)?.uri;
-    if (!uri) return;
-    await copyWithToast(uri, { copied: t("notifications.link_copied"), failed: t("notifications.event_error") });
-  }, [t]);
+  const { copyTitle: handleCopyTitle, copyMeetingLink: handleCopyMeetingLink } = useCopyEvent();
 
   const handleDeleteContextMenu = useCallback((event: CalendarEvent) => {
     if (detailEvent?.id === event.id) closeDetail();

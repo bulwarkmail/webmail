@@ -90,6 +90,9 @@ function policyValueFor(key: string, value: unknown): unknown {
   if (key === 'attachmentReminderKeywords' && Array.isArray(value)) {
     return value.map((word) => (typeof word === 'string' ? word.trim().toLowerCase() : word));
   }
+  // "Users choose" in a domain or group: its users start with the built-in
+  // value, not with Everyone's.
+  if (key === 'writingLanguage' && value === '') return builtInDefault(key);
   return value;
 }
 
@@ -292,8 +295,8 @@ export function adminPolicyReleasePatch(
   const explicit = new Set(Array.isArray(state.explicitSettings) ? (state.explicitSettings as string[]) : []);
   const imposed = (policy: typeof previous) => {
     const out = new Map<string, unknown>();
-    const defaults = isPlainRecord(policy.defaults) ? policy.defaults : {};
-    const restrictions = isPlainRecord(policy.restrictions) ? (policy.restrictions as Record<string, SettingRestriction>) : {};
+    const defaults = withLegacyPolicyKeys(isPlainRecord(policy.defaults) ? policy.defaults : {});
+    const restrictions = withLegacyPolicyKeys<SettingRestriction>(isPlainRecord(policy.restrictions) ? policy.restrictions : {});
     for (const [key, value] of Object.entries(defaults)) out.set(key, policyValueFor(key, value));
     for (const [key, restriction] of Object.entries(restrictions)) {
       if (!isPlainRecord(restriction) || restriction.locked !== true || POLICY_DEFAULT_ONLY_KEYS.has(key)) continue;

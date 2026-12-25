@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { useSettingsStore } from '@/stores/settings-store';
 import type { NoteEntry } from '@/lib/team-mailboxes/note-format';
 import { TimelineLine } from '../note-cards';
 
@@ -20,6 +21,22 @@ const text = (note: NoteEntry) => {
 };
 
 describe('timeline lines', () => {
+  it('shows the time in the time format and time zone from Settings', () => {
+    const { timeFormat, timeZone } = useSettingsStore.getState();
+    const time = () => {
+      const { container, unmount } = render(<ul><TimelineLine note={{ ...line('done', []), at: Date.parse('2020-03-05T05:02:00Z') }} nameOf={nameOf} /></ul>);
+      const out = container.querySelector('time')!;
+      const both = [out.textContent, out.title];
+      unmount();
+      return both;
+    };
+    useSettingsStore.setState({ timeFormat: '24h', timeZone: 'Asia/Tokyo' });
+    expect(time()).toEqual([expect.stringMatching(/14:02$/), expect.stringMatching(/14:02$/)]);
+    useSettingsStore.setState({ timeFormat: '12h' });
+    expect(time()).toEqual([expect.stringMatching(/0?2:02\sPM$/), expect.stringMatching(/2:02\sPM$/)]);
+    useSettingsStore.setState({ timeFormat, timeZone });
+  });
+
   it('tells taking yourself off, taking someone else off and taking everyone off apart', () => {
     expect(text(line('unassigned', ['ca']))).toBe('timeline_left');
     expect(text(line('unassigned', ['cj']))).toBe('timeline_unassigned_person');

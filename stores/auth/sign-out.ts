@@ -8,6 +8,7 @@ import {
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
 import { notifyParent } from '@/lib/iframe-bridge';
@@ -26,7 +27,7 @@ import { closingSlots, clearSlotCredentials, clearAllCredentials, shouldEndProvi
 import { clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, forgetCalendarSubscriptions } from './account-eviction';
-import { loadIdentities, resumeSettingsSync, identityFields } from './identities';
+import { resumeSettingsSync, identityFields } from './identities';
 import { finishSignOut } from './login-redirect';
 import { clearRefreshTimer, clearAllRefreshTimers } from './refresh-schedule';
 import { initializeFeatureStores, signedInState } from './session-activation';
@@ -114,6 +115,9 @@ function endPushForSignOut(signingOut: Iterable<IJMAPClient>): Promise<void> {
   ]);
 }
 
+/** For what was typed while the sign-out waited: until the login goes, it can still be saved. */
+const LAST_SAVE_MS = 1500;
+
 function beforeLogoutHooks(accountId: string, options: SignOutCleanupOptions = {}): Promise<void> {
   return Promise.race([
     Promise.all([authHooks.onBeforeLogout.emit({ accountId }), runBeforeSignOut(accountId, options)]).then(() => {}),
@@ -151,24 +155,20 @@ function letGoOfActiveLogin(
 }
 
 /** Sign-out of one account with another still connected: that one is shown instead. */
-function showNextAccount(set: AuthSet, nextAccount: AccountEntry, nextClient: JMAPClient): void {
-  const restored = restoreAccount(nextAccount.id);
+function showNextAccount(set: AuthSet, get: AuthGet, nextAccount: AccountEntry, nextClient: JMAPClient): void {
+  const restored = restoreAccount(nextAccount.id, nextClient);
   useAccountStore.getState().setActiveAccount(nextAccount.id);
 
   // Without a snapshot the stores were cleared, and they load below.
   set({ ...signedInState(nextAccount, nextClient), ...identityFields() });
 
-  if (!restored) {
-    initializeFeatureStores(nextClient);
-    nextClient.getIdentities().then((rawIds) => {
-      const { identities, primaryIdentity } = loadIdentities(rawIds, nextAccount.username);
-      set({ identities, primaryIdentity });
-    }).catch((err) => debug.error('Failed to load identities after switch:', err));
-  }
+  if (!restored) initializeFeatureStores(nextClient);
+  // A snapshot taken before the addresses had loaded holds none.
+  const identitiesLoaded = get().identities.length === 0 ? get().refreshIdentities() : undefined;
 
   // Sync was switched off for the signed-out account; the account staying
   // signed in needs it back.
-  void resumeSettingsSync(set, nextAccount);
+  void resumeSettingsSync(set, nextAccount, identitiesLoaded);
 }
 
 /**
@@ -214,6 +214,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       await beforeLogoutHooks(accountId ?? 'all', { keepLocalStore: keepLocalData, userInitiated });
       // A session that only ran out comes back with the next sign-in, push included.
       if (state.client && !wasDemoMode && !keepLocalData) await endPushForSignOut([state.client]);
+      if (userInitiated) await flushComposers(LAST_SAVE_MS);
 
       // From here on nothing may renew this slot's session; the cleanup
       // below reopens it once the credentials are gone.
@@ -249,7 +250,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
         const nextClient = clients.get(nextAccount.id);
         if (nextClient) {
-          showNextAccount(set, nextAccount, nextClient);
+          showNextAccount(set, get, nextAccount, nextClient);
           // The provider session is left alone: visiting its logout page
           // would take the user away from the accounts still signed in
           // here, which may share that session. Revoking the token ends
@@ -353,6 +354,8 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
           new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_HOOK_BUDGET_MS)),
         ]);
       }
+
+      if (userInitiated) await flushComposers(LAST_SAVE_MS);
 
       const accountStore = useAccountStore.getState();
       const allAccounts = [...accountStore.accounts];

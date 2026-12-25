@@ -60,12 +60,12 @@ export function ContactSidebarPanel({
   const handleCopy = (text: string) => copyWithToast(text, { copied: t('contact_sidebar.copied'), failed: t('contact_sidebar.copy_failed') });
 
   return (
-    <div className="w-[320px] shrink-0 border-s border-border bg-background flex flex-col h-full animate-in slide-in-from-right-5 duration-200">
+    <div data-side-panel="contact" className="w-[320px] shrink-0 border-s border-border bg-background flex flex-col h-full animate-in slide-in-from-right-5 duration-200">
       {/* Header - h-14 with the border on the wrapper so it lines up with
           the viewer toolbar and the folder sidebar header. */}
       <div className="border-b border-border shrink-0">
-        <div className="flex items-center justify-between gap-2 h-14 ps-4 pe-2">
-          <h3 className="text-sm font-semibold text-foreground truncate">{t('contact_sidebar.title')}</h3>
+        <div data-side-panel-head="" className="flex items-center justify-between gap-2 h-14 ps-4 pe-2">
+          <h3 data-side-panel-title="" className="text-sm font-semibold text-foreground truncate">{t('contact_sidebar.title')}</h3>
           <Button
             variant="ghost"
             size="icon"
@@ -81,14 +81,14 @@ export function ContactSidebarPanel({
       {/* Content */}
       <div className="flex-1 overflow-y-auto">
         {/* Profile section */}
-        <div className="px-4 pt-5 pb-4 flex flex-col items-center text-center">
+        <div data-person="" className="px-4 pt-5 pb-4 flex flex-col items-center text-center">
           <Avatar
             name={name || email}
             email={primaryEmail}
             size="lg"
           />
           <div className="mt-3 min-w-0 w-full">
-            <div className="font-semibold text-base truncate">
+            <div data-person-name="" className="font-semibold text-base truncate">
               {name || email}
             </div>
             {name && (
@@ -107,9 +107,11 @@ export function ContactSidebarPanel({
 
         {/* Quick actions - styled like the shared Button (default + outline,
             size sm) since MailtoLink renders an anchor, not a Button. */}
-        <div className="px-4 pb-5 flex flex-col gap-2">
+        <div data-person-actions="" className="px-4 pb-5 flex flex-col gap-2">
           <MailtoLink
             to={primaryEmail}
+            data-button="default"
+            data-button-size="sm"
             className="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm hover:shadow transition-all duration-200 focus-visible:outline-hidden"
             title={t('contact_sidebar.action_email_title')}
           >
@@ -192,7 +194,7 @@ export function ContactSidebarPanel({
                   <div key={i} className="text-sm">
                     {o.name}
                     {o.units && o.units.length > 0 && (
-                      <span className="text-muted-foreground"> - {o.units.map(u => u.name).join(", ")}</span>
+                      <span className="text-muted-foreground">{o.name ? " - " : ""}{o.units.map(u => u.name).join(", ")}</span>
                     )}
                   </div>
                 ))}
@@ -227,13 +229,15 @@ export function ContactSidebarPanel({
 
         {/* No contact found message */}
         {!contact && (
-          <div className="px-4 pb-4 text-center space-y-3">
+          <div data-person-note="" className="px-4 pb-4 text-center space-y-3">
             <p className="text-xs text-muted-foreground">
               {t('contact_sidebar.not_in_contacts')}
             </p>
             {onAddToContacts && (
               <button
                 onClick={() => onAddToContacts(email, senderName)}
+                data-button="outline"
+                data-button-size="xs"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 px-3 py-2 rounded-md hover:bg-muted transition-colors border border-border"
               >
                 <Mail className="w-3.5 h-3.5" />

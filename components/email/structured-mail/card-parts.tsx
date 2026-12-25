@@ -17,7 +17,7 @@ type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "t
 
 export const ACTION_CLASS =
   "inline-flex max-w-full min-w-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]";
-export const PILL_CLASS = "rounded-full px-2 py-0.5 text-[0.6875rem] font-medium whitespace-nowrap";
+export const PILL_CLASS = "rounded-full px-2 py-0.5 text-2xs font-medium whitespace-nowrap";
 /** The copy chip in an action row, as tall as the buttons beside it. */
 export const ACTION_CHIP_CLASS = "min-h-[36px] px-3 text-sm";
 
@@ -65,9 +65,9 @@ export function MetaRow({ icon: Icon, children, className }: { icon: IconType; c
 }
 
 const STATUS_TONE: Record<Exclude<ReservationStatus, "confirmed">, string> = {
-  cancelled: "bg-destructive/15 text-destructive",
-  pending: "bg-warning/15 text-warning",
-  hold: "bg-warning/15 text-warning",
+  cancelled: "bg-destructive/15 text-foreground",
+  pending: "bg-warning/15 text-foreground",
+  hold: "bg-warning/15 text-foreground",
 };
 
 /** Cancelled, Pending or On hold; nothing for a confirmed booking. */
@@ -97,15 +97,17 @@ export function cardSenderDomain(from: { email?: string | null }[] | null | unde
 /**
  * Whether `host` lies outside the sender's domain: neither the From domain
  * nor below it, and not under the same registrable domain either
- * (lib/root-domain.ts; a list of common suffixes, so that is the wider match
- * only). Without a sender domain every host is outside.
+ * (lib/public-suffixes.ts; by the common suffixes alone until that list has
+ * loaded). Without a sender domain every host is outside.
  */
 export function isOutsideSender(host: string, senderDomain: string): boolean {
   if (!senderDomain) return true;
   const target = asciiHost(host);
   if (!target) return true;
   if (target === senderDomain || target.endsWith(`.${senderDomain}`)) return false;
-  return getRootDomain(target) !== getRootDomain(senderDomain);
+  if (!registrable) loadPublicSuffixes().catch(() => {});
+  const rootOf = registrable ?? getRootDomain;
+  return rootOf(target) !== rootOf(senderDomain);
 }
 
 /*
@@ -374,7 +376,25 @@ function scriptCount(labels: readonly string[]): number {
 
 let topLevelDomains: ReadonlySet<string> | undefined;
 let topLevelDomainsLoad: Promise<void> | undefined;
-const topLevelDomainsListeners = new Set<() => void>();
+let registrable: ((host: string) => string) | undefined;
+let publicSuffixesLoad: Promise<void> | undefined;
+const listListeners = new Set<() => void>();
+const listLoaded = () => { for (const listener of listListeners) listener(); };
+
+/** Loads the whole list of public suffixes (lib/public-suffixes.ts), once, when a card first compares two domains. */
+export function loadPublicSuffixes(): Promise<void> {
+  publicSuffixesLoad ??= import("@/lib/public-suffixes").then(
+    (mod) => {
+      registrable = mod.registrableDomain;
+      listLoaded();
+    },
+    (error: unknown) => {
+      publicSuffixesLoad = undefined;
+      throw error;
+    },
+  );
+  return publicSuffixesLoad;
+}
 
 /**
  * Loads the list of top-level domains (lib/top-level-domains.ts), once. It is
@@ -385,7 +405,7 @@ export function loadTopLevelDomains(): Promise<void> {
   topLevelDomainsLoad ??= import("@/lib/top-level-domains").then(
     (mod) => {
       topLevelDomains = mod.TOP_LEVEL_DOMAINS;
-      for (const listener of topLevelDomainsListeners) listener();
+      listLoaded();
     },
     (error: unknown) => {
       topLevelDomainsLoad = undefined;
@@ -397,17 +417,17 @@ export function loadTopLevelDomains(): Promise<void> {
 // Started with the card code, so the list is there by the time a card is drawn.
 loadTopLevelDomains().catch(() => {});
 
-function subscribeTopLevelDomains(onLoad: () => void): () => void {
-  topLevelDomainsListeners.add(onLoad);
+function subscribeLists(onLoad: () => void): () => void {
+  listListeners.add(onLoad);
   return () => {
-    topLevelDomainsListeners.delete(onLoad);
+    listListeners.delete(onLoad);
   };
 }
-const topLevelDomainsLoaded = () => topLevelDomains !== undefined;
+const listsLoaded = () => (topLevelDomains ? 1 : 0) + (registrable ? 1 : 0);
 
-/** Whether the list of top-level domains has loaded; the component draws again when it does. */
-export function useTopLevelDomainsLoaded(): boolean {
-  return useSyncExternalStore(subscribeTopLevelDomains, topLevelDomainsLoaded, topLevelDomainsLoaded);
+/** How many of the lists of top-level domains and public suffixes have loaded; the component draws again with each. */
+export function useDomainListsLoaded(): number {
+  return useSyncExternalStore(subscribeLists, listsLoaded, listsLoaded);
 }
 
 /**
@@ -728,6 +748,8 @@ export function CardLink({ link, label, icon: Icon = ExternalLink, emailId, send
       target="_blank"
       rel="noopener noreferrer"
       title={outside ? tTrust("outside_link_title", { host: link.host, domain: senderDomain }) : undefined}
+      data-button="outline"
+      data-button-size="sm"
       className={cn(ACTION_CLASS, "flex-wrap gap-y-0")}
       data-testid="structured-mail-link"
       data-outside={outside || undefined}
@@ -748,7 +770,7 @@ export function CardLink({ link, label, icon: Icon = ExternalLink, emailId, send
       {/* The host is how a reader judges the link: wrapped, never cut off. */}
       <span className="max-w-full [overflow-wrap:anywhere] text-muted-foreground/80">· <bdi dir="ltr">{link.host}</bdi></span>
       {outside && (
-        <span className={cn(PILL_CLASS, "bg-warning/15 text-warning")} data-testid="structured-mail-outside-link">
+        <span className={cn(PILL_CLASS, "bg-warning/15 text-foreground")} data-testid="structured-mail-outside-link">
           {tTrust("outside_link")}
         </span>
       )}

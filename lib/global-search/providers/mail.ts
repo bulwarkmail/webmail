@@ -2,7 +2,7 @@ import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser
 import { displayText } from '@/lib/bidi';
 import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
 import type { MailHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
-import { andFilters, buildJMAPFilter } from '@/lib/jmap/search-utils';
+import { andFilters, buildJMAPFilter, endOfSearchDay, startOfSearchDay } from '@/lib/jmap/search-utils';
 import { knownTagIds } from '@/lib/known-tag-ids';
 import { getEmailTagIds } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -11,6 +11,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { accountFolders, listRowSource } from '@/stores/email/routing';
 import { buildUnifiedAccountClients } from '@/stores/email/account-clients';
 import { useSettingsStore } from '@/stores/settings-store';
+import { getEffectiveTimeZone } from '@/lib/timezone';
 
 function addressFields(addresses: Email['from']): string[] {
   const out: string[] = [];
@@ -48,9 +49,9 @@ export function emailMatchesFilters(email: Email, parsed: ParsedQuery): boolean 
   if (mail.isUnread !== null && Boolean(email.keywords?.$seen) === mail.isUnread) return false;
   if (mail.isStarred !== null && Boolean(email.keywords?.$flagged) !== mail.isStarred) return false;
   if (mail.untagged && hasKnownTag(email)) return false;
-  const day = email.receivedAt?.slice(0, 10) ?? '';
-  if (mail.dateAfter && day < mail.dateAfter) return false;
-  if (mail.dateBefore && day > mail.dateBefore) return false;
+  const received = new Date(email.receivedAt ?? '').getTime();
+  if (mail.dateAfter && !(received >= Number(startOfSearchDay(mail.dateAfter, getEffectiveTimeZone())))) return false;
+  if (mail.dateBefore && received > Number(endOfSearchDay(mail.dateBefore, getEffectiveTimeZone()))) return false;
   return true;
 }
 
@@ -84,7 +85,7 @@ type JmapFilter = Record<string, unknown>;
  * exclusion. An account without the requested role has nothing to search.
  */
 export function mailFilterFor(parsed: ParsedQuery, entry: UnifiedAccountClient): JmapFilter | null {
-  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds());
+  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds(), getEffectiveTimeZone());
   if (parsed.mailboxRole) {
     const mailbox = findMailboxByRole(entry.mailboxes, parsed.mailboxRole);
     return mailbox ? andFilters(base, { inMailbox: jmapMailboxIdOf(entry, mailbox) }) : null;
@@ -142,7 +143,7 @@ export const mailProvider: SearchProvider = {
     // parallel, and every request here pins one of the login's sockets (#702).
     for (const entry of entries) {
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      const filter = mailFilterFor(parsed, entry);
+      const filter = entry.loadError === undefined && mailFilterFor(parsed, entry);
       if (!filter) continue;
       const result = await entry.client.advancedSearchEmails(
         filter,

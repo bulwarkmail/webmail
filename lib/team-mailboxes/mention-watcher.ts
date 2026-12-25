@@ -101,9 +101,9 @@ export async function check(watch: Watch): Promise<void> {
     since = delta.newState;
     if (!delta.hasMoreChanges) break;
   }
+  // Moves on only once the notes are read: a failure there leaves them for the next check.
+  const list = created.length > 0 ? (await client.getTeamNotes(ref.accountId, created, NOTE_INDEX_PROPERTIES)).list : [];
   watch.baseline = since;
-  if (created.length === 0) return;
-  const { list } = await client.getTeamNotes(ref.accountId, created, NOTE_INDEX_PROPERTIES);
   const me = client.getAccountId().toLowerCase();
   const own = client.getUsername();
   for (const raw of list) {

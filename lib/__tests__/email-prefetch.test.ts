@@ -78,6 +78,21 @@ describe('email prefetch', () => {
     expect(c.getEmail).toHaveBeenCalledTimes(2);
   });
 
+  it('does not keep a body when the Email state moved while it was loading', async () => {
+    let state = 's1';
+    const c = {
+      getServerUrl: () => 'https://mail.example',
+      getAccountId: () => 'login',
+      isPushStreamLive: () => true,
+      getKnownState: () => state,
+      getEmail: vi.fn(async (id: string) => { state = 's2'; return { id } as Email; }),
+    } as unknown as IJMAPClient & { getEmail: ReturnType<typeof vi.fn> };
+
+    await requestEmailContent(c, 'e1');
+    await requestEmailContent(c, 'e1');
+    expect(c.getEmail).toHaveBeenCalledTimes(2);
+  });
+
   it('evicts the least-recently-used body past 30 entries', async () => {
     const c = {
       getAccountId: () => 'login',

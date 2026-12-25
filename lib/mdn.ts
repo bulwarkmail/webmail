@@ -83,13 +83,37 @@ export function headerAtom(value: string): string {
 }
 
 /**
+ * RFC 2047 encoded words for `text`, one per folded line. Each holds at most
+ * 45 bytes (60 base64 characters), split between characters, so none is
+ * longer than the 75 characters the standard allows.
+ */
+export function encodedWords(text: string): string {
+  const encoder = new TextEncoder();
+  const words: string[] = [];
+  let chunk = "";
+  let bytes = 0;
+  for (const ch of text) {
+    const size = encoder.encode(ch).length;
+    if (bytes + size > 45) {
+      words.push(chunk);
+      chunk = "";
+      bytes = 0;
+    }
+    chunk += ch;
+    bytes += size;
+  }
+  if (chunk) words.push(chunk);
+  return words.map((word) => `=?UTF-8?B?${utf8ToBase64(word)}?=`).join("\r\n ");
+}
+
+/**
  * Header value safe to place after "Name: ". Control characters are stripped
  * first; the result is RFC 2047-encoded when it contains non-ASCII.
  */
 export function encodeHeaderWord(value: string): string {
   const clean = stripHeaderControls(value);
   if (!/[^\x20-\x7E]/.test(clean)) return clean;
-  return `=?UTF-8?B?${utf8ToBase64(clean)}?=`;
+  return encodedWords(clean);
 }
 
 /** Display-name for a mailbox: encoded-word if non-ASCII, quoted if it uses specials. */

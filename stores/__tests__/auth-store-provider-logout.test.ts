@@ -6,6 +6,7 @@ import { useAuthStore } from '../auth-store';
 import { pickEndSessionSlot } from '../auth/slot-credentials';
 import { redirectToLogin, saveRedirectAfterLogin } from '../auth/login-redirect';
 import { useAccountStore, type AccountEntry } from '../account-store';
+import { usePolicyStore } from '../policy-store';
 import { consumeSignedOut } from '@/lib/auto-sso-guards';
 
 // Sign-out ordering and RP-initiated logout (#905).
@@ -62,6 +63,8 @@ function account(overrides: Partial<AccountEntry> = {}): AccountEntry {
 function signIn(accounts: AccountEntry[], activeId = accounts[0]?.id ?? null) {
   useAccountStore.setState({ accounts, activeAccountId: activeId, defaultAccountId: accounts[0]?.id ?? null });
   const active = accounts.find((a) => a.id === activeId);
+  // The organisation's policy is in: a signed-in page without one keeps asking for it.
+  usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({
     isAuthenticated: true,
     authMode: active?.authMode ?? 'oauth',

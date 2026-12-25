@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { looksLikeEmailAddress } from "@/lib/validation";
+import { isComposingKey } from "@/lib/composing-key";
 import { Avatar } from "@/components/ui/avatar";
 import { Info, Loader2, X } from "@/components/icons";
 import { OrgLockedNote } from "@/components/settings/org-locked-note";
@@ -227,7 +228,7 @@ export function DelegateDialog({
                   type="text"
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setLookup({ state: "idle" }); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void lookUp(); } }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !isComposingKey(e)) { e.preventDefault(); void lookUp(); } }}
                   placeholder={t("search_placeholder")}
                   aria-label={t("person")}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden"
@@ -249,7 +250,7 @@ export function DelegateDialog({
                         >
                           <Avatar name={p.name} email={p.email ?? undefined} size="sm" className="shrink-0" />
                           <PrincipalText principal={p} />
-                          {existingIds.has(p.id) && <span className="shrink-0 text-[0.625rem] text-muted-foreground">{t("has_access")}</span>}
+                          {existingIds.has(p.id) && <span className="shrink-0 text-3xs text-muted-foreground">{t("has_access")}</span>}
                         </button>
                       </li>
                     ))}
@@ -384,7 +385,7 @@ function PrincipalText({ principal }: { principal: Principal }) {
       <div className="flex items-center gap-2 truncate text-sm font-medium">
         <span className="truncate">{name}</span>
         {principal.type === "group" && (
-          <span className="rounded bg-muted px-1 py-0.5 text-[0.6875rem] font-normal text-muted-foreground">{t("group")}</span>
+          <span className="rounded bg-muted px-1 py-0.5 text-2xs font-normal text-muted-foreground">{t("group")}</span>
         )}
       </div>
       {detail && <div className="truncate text-xs text-muted-foreground">{detail}</div>}

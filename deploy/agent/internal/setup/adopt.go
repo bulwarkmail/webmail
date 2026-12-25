@@ -288,10 +288,20 @@ func Watchtower(w InspectContainer, target InspectContainer) bool {
 	return false
 }
 
+// flagTakesValue reports whether the value of Watchtower's flag f is the next
+// argument.
 func flagTakesValue(f string) bool {
 	switch f {
-	case "--interval", "-i", "--schedule", "-s", "--host", "-H", "--notifications", "-n", "--scope",
-		"--stop-timeout", "--http-api-token", "--log-level", "--notification-url", "--tlsverify":
+	case "--host", "-H", "--api-version", "-a", "--interval", "-i", "--schedule", "-s", "--stop-timeout", "-t",
+		"--scope", "--disable-containers", "-x", "--http-api-token", "--log-level", "--log-format", "-l", "--porcelain", "-P",
+		"--notifications", "-n", "--notifications-level", "--notifications-delay", "--notifications-hostname",
+		"--notification-url", "--notification-template", "--notification-title-tag",
+		"--notification-email-from", "--notification-email-to", "--notification-email-delay",
+		"--notification-email-server", "--notification-email-server-port", "--notification-email-server-user",
+		"--notification-email-server-password", "--notification-email-subjecttag",
+		"--notification-slack-hook-url", "--notification-slack-identifier", "--notification-slack-channel",
+		"--notification-slack-icon-emoji", "--notification-slack-icon-url",
+		"--notification-msteams-hook", "--notification-gotify-url", "--notification-gotify-token":
 		return true
 	}
 	return false

@@ -484,9 +484,19 @@
       "yesterday": "Vakar",
       "last_week": "Pagājušajā nedēļā",
       "last_month": "Pagājušajā mēnesī",
-      "older": "Vecākas"
+      "older": "Vecākas",
+      "tagged": "Ar tagu",
+      "untagged": "Bez taga",
+      "size_small": "Mazāk par 100 KB",
+      "size_medium": "No 100 KB līdz 1 MB",
+      "size_large": "No 1 līdz 10 MB",
+      "size_huge": "Vairāk par 10 MB",
+      "none": "Nav",
+      "unread": "Nelasītie",
+      "read": "Lasīts",
+      "starred": "Ar zvaigznīti",
+      "not_starred": "Bez zvaigznītes"
     },
-    "group_by_date": "Grupēt pēc datuma",
     "sections": {
       "unread": "Nelasītie",
       "everything_else": "Viss pārējais",
@@ -722,7 +732,6 @@
     "source_load_failed": "Neizdevās ielādēt vēstules avotu. Mēģiniet vēlreiz vai eksportējiet to kā .eml.",
     "source_copy_failed": "Neizdevās nokopēt avotu",
     "source_truncated": "Rāda pirmos {size}. Lai redzētu pārējo, eksportējiet vēstuli.",
-    "source_copied": "Avota kods nokopēts starpliktuvē",
     "attachments": "Pielikumi",
     "attachments_count": "{count, plural, zero {# pielikumu} one {# pielikums} other {# pielikumi}}",
     "attachments_show_more": "Rādīt vēl {count}",
@@ -1654,6 +1663,7 @@
     "left_folder": "{count, plural, zero {# noņemtas no {folder}. Tās paliek savās citās mapēs.} one {Noņemta no {folder}. Tā paliek savā otrā mapē.} other {# noņemtas no {folder}. Tās paliek savās citās mapēs.}}",
     "plugin_stopped_action": "Spraudnis apturēja šo darbību.",
     "error_loading": "Neizdevās ielādēt vēstules",
+    "accounts_not_loaded": "Neizdevās ielādēt vēstules no {accounts}.",
     "new_email": "Jauna vēstule",
     "new_email_from": "No: {sender}",
     "click_to_view": "Noklikšķiniet, lai skatītu",
@@ -1764,6 +1774,9 @@
     "download_blocked": "Jūsu organizācija izslēdza lejupielādes.",
     "export_blocked": "Jūsu organizācija izslēdza pasta eksportēšanu.",
     "print_blocked": "Jūsu organizācija ir izslēgusi drukāšanu."
+  },
+  "policy_load": {
+    "missing": "Jūsu organizācijas iestatījumus neizdevās ielādēt. Kamēr tie nav ielādēti, lejupielāde, eksportēšana un drukāšana ir izslēgta."
   },
   "third_party": {
     "push_needs_relay": "Push paziņojumiem vajadzīgs jūsu organizācijas uzturēts push relejs, un neviens nav iestatīts. Jauns pasts joprojām tiek rādīts, kamēr lietotne ir atvērta.",
@@ -1889,7 +1902,18 @@
       "default_badge": "Noklusējuma",
       "admin_enforced": "Noteicis administrators",
       "show_all": "Rādīt visas {count} tēmas",
-      "show_fewer": "Rādīt mazāk"
+      "show_fewer": "Rādīt mazāk",
+      "changes": "Maina arī: {parts}. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu.",
+      "part": {
+        "tabs": "cilnes",
+        "layout": "izkārtojums",
+        "list": "ziņojumu saraksts",
+        "spacing": "atstarpes",
+        "reading": "lasīšana",
+        "writing": "rakstīšana",
+        "keys": "īsinājumtaustiņi"
+      },
+      "changes_much": "Pārkārto arī logu, ziņojumu sarakstu un īsinājumtaustiņus. Jūsu iestatījumi atgriežas, kad izvēlaties citu tēmu."
     },
     "tab_groups": {
       "apps": "Lietotnes",
@@ -1979,7 +2003,9 @@
         "label": "Saskarnes izkārtojums",
         "description": "Kur atrodas meklēšana, navigācija un rīkjoslas",
         "default": "Noklusējuma",
-        "mountain_view": "Meklēšana augšā"
+        "mountain_view": "Pilns platums",
+        "tabs": "Cilnes",
+        "tabs_narrow": "Nepieciešams platāks logs"
       },
       "animations": {
         "label": "Iespējot animācijas",
@@ -2050,12 +2076,6 @@
         "label": "Kompaktas koplietotās pastkastes",
         "description": "Rādīt katru koplietoto pastkasti kā vienu rindu, kas atver tās iesūtni, ar tās mapēm zem tās. Tukšas mapes, piemēram, Melnraksti, netiek rādītas."
       },
-      "pro_interface": {
-        "label": "Pro saskarne (eksperimentāla)",
-        "description": "Tikai darbvirsmas pieredzējušu lietotāju izkārtojums ar ziņojumu pārlūkošanu vairākās cilnēs un kontu pārvaldību. Standarta saskarne netiek ietekmēta; varat jebkurā brīdī pārslēgties atpakaļ.",
-        "open_label": "Atvērt Pro saskarni",
-        "back_to_standard": "Atpakaļ uz standartu"
-      },
       "cross_unread": {
         "label": "Visi konti: Nelasītie",
         "description": "Rāda ierakstu sadaļā “Visi konti”, kas uzskaita nelasītās vēstules no visiem kontiem, aptverot visas mapes, izņemot mēstules, nosūtītās, arhīvu, miskasti un melnrakstus."
@@ -2083,8 +2103,7 @@
         "layout": "Izkārtojums",
         "sidebar": "Sānjosla",
         "accounts": "Vairāki konti",
-        "accounts_description": "Kā jūsu konti un koplietotās pastkastes tiek rādītas kopā.",
-        "experimental": "Eksperimentāli"
+        "accounts_description": "Kā jūsu konti un koplietotās pastkastes tiek rādītas kopā."
       },
       "account_marker": {
         "label": "Kontu atšķiršana",
@@ -2405,11 +2424,12 @@
         "focus": "Fokusa saraksts",
         "focus_description": "Saraksts, tad ziņojums visā platumā",
         "horizontal": "Lasīšanas rūts apakšā",
-        "horizontal_description": "Ziņojums zem saraksta"
+        "horizontal_description": "Ziņojums zem saraksta",
+        "wide": "Lasīšanas rūts apakšā, pilnā platumā"
       },
       "list_columns": {
-        "label": "Rādīt sarakstu kolonnās",
-        "description": "Rāda vienas rindas ierakstus kā tabulu ar kolonnām No, Temats, Datums un Izmērs zem galvenes."
+        "label": "Rādīt sarakstu kā tabulu",
+        "description": "Viena rinda katram ziņojumam ar kolonnām, ko var kārtot, pārvietot un mainīt to platumu."
       },
       "plain_text_mode": {
         "label": "Tikai parasts teksts",
@@ -2668,8 +2688,8 @@
         "description": "Pievieno redaktora rīkjoslai virziena pogu, ar kuru rindkopas var iestatīt no kreisās uz labo vai no labās uz kreiso"
       },
       "group_by_date": {
-        "label": "Grupēt pēc datuma",
-        "description": "Rādīt ziņojumus zem datuma virsrakstiem, piemēram, Šodien, Vakar un Pagājušajā nedēļā. Attiecas tikai tad, ja saraksts ir kārtots pēc datuma."
+        "label": "Grupu virsraksti",
+        "description": "Rādīt virsrakstus atbilstoši kārtošanas secībai, piemēram, Šodien un Vakar vai sūtītāja vārdu."
       },
       "group_conversations": {
         "label": "Grupēt ziņas pēc sarunas",
@@ -3286,6 +3306,25 @@
       "description": "Pielāgojiet, kā tiek nosaukti lejupielādētie e-pasti un pielikumi.",
       "reset": "Atjaunot noklusējumu",
       "preview": "Priekšskatījums:",
+      "tokens": {
+        "date": "Datums un laiks (2026-05-22 14.05.33)",
+        "date_short": "Datums (2026-05-22)",
+        "time": "Laiks (14.05.33)",
+        "year": "Gads, 4 cipari",
+        "month": "Mēnesis, 2 cipari",
+        "day": "Diena, 2 cipari",
+        "from": "Sūtītāja vārds, citādi daļa pirms @",
+        "from_email": "Sūtītāja adrese",
+        "from_name": "Sūtītāja vārds",
+        "to": "Pirmā saņēmēja vārds, citādi daļa pirms @",
+        "to_email": "Pirmā saņēmēja adrese",
+        "to_name": "Pirmā saņēmēja vārds",
+        "subject": "Temats",
+        "filename": "Pielikuma nosaukums ar paplašinājumu",
+        "name": "Pielikuma nosaukums bez paplašinājuma",
+        "ext": "Faila paplašinājums bez punkta",
+        "count": "E-pasta ziņojumu skaits"
+      },
       "email_template": {
         "label": "E-pasta faila nosaukums (.eml)",
         "description": "Veidne, ko izmanto, eksportējot e-pastu vai velkot to uz failu sistēmu. Paplašinājums .eml tiek pievienots automātiski."
@@ -4084,7 +4123,9 @@
       "reading_pane": "lasīšanas rūts priekšskatījuma rūts dalīts skats",
       "week_start": "nedēļas sākums pirmā diena pirmdiena svētdiena",
       "empty_trash": "iztukšot atkritni atkritne dzēstie vienumi",
-      "do_not_disturb": "klusuma stundas izslēgt skaņu klusums"
+      "do_not_disturb": "klusuma stundas izslēgt skaņu klusums",
+      "search_bar_top": "Meklēšana augšā",
+      "tabs": "Pro saskarne Tabs cilnes blakus dalīts skats Thunderbird"
     },
     "desktop_notifications": {
       "title": "Šajā datorā",
@@ -4109,7 +4150,8 @@
   },
   "layout_preview": {
     "default_description": "Lietotnes un mapes pa kreisi, meklēšana virs saraksta",
-    "mountain_view_description": "Meklēšana augšā visā platumā, ziņojumi atveras pilnā platumā"
+    "mountain_view_description": "Saraksts aizpilda logu, ziņojums atveras tā vietā, meklēšana ir augšā",
+    "tabs_description": "Ziņojumi, mapes un lietotnes atveras cilnēs, ja vēlaties, divas blakus. Tikai šajā ierīcē."
   },
   "setup": {
     "title": "Bulwark Webmail iestatīšana",
@@ -4523,7 +4565,8 @@
       "actions": "Vēstules darbības",
       "global": "Globālie",
       "threads": "Sarunas",
-      "composer": "Redaktors"
+      "composer": "Redaktors",
+      "tabs": "Cilnes"
     },
     "navigation": {
       "next_email": "Nākamā vēstule",
@@ -4568,7 +4611,16 @@
       "template_picker": "Atvērt veidņu izvēli"
     },
     "single_keys_off": "Īsinājumtaustiņi ar vienu taustiņu ir izslēgti. Īsinājumtaustiņi ar Ctrl, Alt vai ⌘ joprojām darbojas, tāpat Delete, Enter, Escape un bulttaustiņi.",
-    "tip_single_keys_off": "Tos var atkal ieslēgt sadaļā Iestatījumi > Pieejamība."
+    "tip_single_keys_off": "Tos var atkal ieslēgt sadaļā Iestatījumi > Pieejamība.",
+    "tabs": {
+      "next": "Nākamā cilne",
+      "previous": "Iepriekšējā cilne",
+      "close": "Aizvērt cilni",
+      "reopen": "Atvērt aizvērto cilni atkārtoti",
+      "move": "Pārvietot cilni pa labi vai pa kreisi",
+      "move_side": "Pārvietot cilni uz otru pusi",
+      "other_side": "Pāriet uz otru pusi"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, zero {# ziņojumu šajā sarunā} one {# ziņojums šajā sarunā} other {# ziņojumi šajā sarunā}}",
@@ -4910,6 +4962,10 @@
       "gender": "Dzimums",
       "gender_masculine": "Vīrietis",
       "gender_feminine": "Sieviete",
+      "gender_neuter": "Nekatrā dzimte",
+      "gender_common": "Kopdzimte",
+      "gender_animate": "Dzīvs",
+      "gender_inanimate": "Nedzīvs",
       "gender_other": "Cits",
       "gender_none": "Nav attiecināms",
       "gender_unknown": "Nezināms",
@@ -5136,6 +5192,7 @@
     "delete_category": "Dzēst kategoriju",
     "category_deleted": "Kategorija “{name}” dzēsta",
     "category_delete_failed": "Neizdevās dzēst kategoriju",
+    "category_delete_partial": "Neizdevās noņemt kategoriju “{name}” no: {contacts}",
     "undo": "Atsaukt",
     "context_menu": {
       "open": "Atvērt",
@@ -5652,6 +5709,7 @@
       "import_button": "Importēt atlasītos",
       "importing": "Importē pasākumus...",
       "success": "{count, plural, zero {Importēti # pasākumi} one {Importēts # pasākums} other {Importēti # pasākumi}}",
+      "refused": "{count, plural, zero {Neizdevās importēt # pasākumus} one {Neizdevās importēt # pasākumu} other {Neizdevās importēt # pasākumus}}: {reason}",
       "error": "Neizdevās importēt kalendāru",
       "file_too_large": "Fails pārsniedz 10 MB limitu",
       "invalid_format": "Nederīgs kalendāra faila formāts"
@@ -6415,7 +6473,9 @@
     "quota_desc": "Sekojiet līdzi savas pastkastes aizpildījumam šeit.",
     "settings_section": "Darba sākšana",
     "email_list_desc_phone": "Šeit parādās jūsu e-pasti. Pieskarieties vēstulei, lai to lasītu, vai turiet to nospiestu, lai redzētu citas darbības.",
-    "contacts_list_desc_phone": "Šeit ir jūsu kontakti. Pieskarieties kontaktam, lai redzētu visu tā informāciju. Varat arī izveidot jaunus kontaktus, importēt vCard vai sakārtot kontaktus grupās."
+    "contacts_list_desc_phone": "Šeit ir jūsu kontakti. Pieskarieties kontaktam, lai redzētu visu tā informāciju. Varat arī izveidot jaunus kontaktus, importēt vCard vai sakārtot kontaktus grupās.",
+    "tabs_title": "Jūsu cilnes",
+    "tabs_desc": "Veiciet dubultklikšķi uz ziņojuma, lai tas paliktu atvērts cilnē. Arī lietotnes atveras cilnēs. Velciet cilni uz loga kreiso vai labo malu, lai redzētu divas vienlaikus."
   },
   "unified_mailbox": {
     "search_unavailable": "Meklēšana nav pieejama apvienotajā skatā"
@@ -6468,11 +6528,13 @@
     "skip_too_large": "Lielāki, nekā serveris pieņem: {count}",
     "skip_deleted": "Dzēsti programmā Thunderbird: {count}",
     "skip_embedded": "Ziņojumi, kas pievienoti citiem ziņojumiem: {count}",
+    "skip_attachment": "Pielikumi, kurus nevarēja nolasīt: {count}",
     "skip_contact": "Kontakti: {count}",
     "skip_calendar": "Kalendāra vienumi: {count}",
     "skip_other": "Citi vienumi: {count}",
     "summary_failed": "Neizdevās importēt: {count}",
     "failure_invalid": "nav derīgs ziņojums",
+    "failure_unreadable_file": "fails ir bojāts vai saspiests veidā, ko Bulwark nevar nolasīt",
     "untitled": "(bez temata)",
     "cancelled_hint": "Lai turpinātu vēlāk, vēlreiz importējiet tos pašus failus tajā pašā mapē.",
     "close": "Aizvērt",
@@ -7763,7 +7825,6 @@
     "recent_searches": "Pēdējie meklējumi",
     "recurring": "Period isks",
     "no_subject": "(no subject)",
-    "empty_hint": "Meklējiet pastu, kontaktus, notikumus un failus visos kontos. Izmēģiniet from:, subject:, has:attachment, after:2026-01-01.",
     "flat_by_date": "Plakani pēc datuma",
     "grouped": "Grupēts",
     "load_more": "Ielādēt vairāk",
@@ -7855,11 +7916,8 @@
   "command_palette": {
     "title": "Komandu palete",
     "open": "Atvērt komandu paleti",
-    "placeholder": "Ierakstiet komandu",
-    "placeholder_folders": "Ierakstiet komandu vai mapi",
     "group_general": "Vispārīgi",
     "in_place": "mapē {name}",
-    "no_results": "Nav atbilstošu komandu",
     "go_to": "Pāriet uz: {name}",
     "go_to_settings_page": "Pāriet uz iestatījumiem: {name}",
     "compose": "Rakstīt",
@@ -7871,7 +7929,8 @@
     "group_actions": "Darbības",
     "group_plugins": "Spraudņi",
     "group_account": "Konts",
-    "switch_to": "Pārslēgties uz {account}"
+    "switch_to": "Pārslēgties uz {account}",
+    "placeholder_search": "Meklējiet vai ievadiet komandu"
   },
   "menuAudit": {
     "offline_header": "Jūs esat bezsaistē. Dažām darbībām vajag savienojumu.",
@@ -10801,6 +10860,12 @@
       "action_telemetry_set_errors_consent": "Kļūdu skaits mainīts",
       "action_telemetry_set_endpoint": "Lietošanas statistikas adrese mainīta",
       "action_telemetry_send_now": "Lietošanas statistikas nosūtīšana",
+      "action_updater_settings": "Atjaunināšanas iestatījumi mainīti",
+      "action_updater_check": "Pieprasīta atjauninājumu meklēšana",
+      "action_updater_update": "Pieprasīta atjaunināšana",
+      "action_updater_rollback": "Pieprasīta atgriešana uz iepriekšējo versiju",
+      "action_updater_restart": "Pieprasīta restartēšana",
+      "action_updater_reboot": "Pieprasīta resursdatora restartēšana",
       "action_device_wipe_request": "Pieprasīta ierīces notīrīšana",
       "action_device_wipe_confirm": "Ierīces notīrīšana apstiprināta",
       "action_device_wipe_cancel": "Ierīces notīrīšana atcelta",
@@ -11341,7 +11406,6 @@
       },
       "delegates": {
         "description": "Lietotāji vienā solī var dot kolēģim piekļuvi savam pastam, kalendāriem un adrešu grāmatām.",
-        "none_ticked": "Ja nekas nav atzīmēts, nekas nav ierobežots, tāpēc lietotāji var piešķirt abus. Atzīmējiet “{option}”, lai atļautu tikai lasīšanas piekļuvi.",
         "note": "Abi ierobežo tikai to, ko piedāvā Bulwark: citas lietotnes joprojām var kopīgot."
       },
       "value_on": "ieslēgts",
@@ -11362,6 +11426,7 @@
         "domains": "Citi organizācijas domēni",
         "domains_help": "Jūsu lietotāju pašu domēni vienmēr tiek uzskatīti par iekšējiem. Šeit pievienojiet partneru vai māsasuzņēmumu domēnus, katru savā rindā vai atdalītus ar komatiem. Domēns ietver savus apakšdomēnus: {example} ietver arī {subdomain}.",
         "domains_rejected": "Nav pievienots, tas nav domēns: {list}",
+        "domains_over_limit": "Nav pievienots, atļauti ne vairāk kā {max} domēni: {list}",
         "import": "Importēt no spraudņa",
         "plugin_outdated_title": "Atjauniniet vai noņemiet spraudni External Mail Warning",
         "plugin_title": "Spraudni External Mail Warning var noņemt",
@@ -11821,5 +11886,199 @@
     "date_of": "{field}: datums",
     "time_of": "{field}: laiks",
     "invalid": "Ievadiet datumu, piemēram, {example}."
+  },
+  "pro_tabs": {
+    "opened_some": "Atvērti {opened} no {total} ziņojumiem. Lai atvērtu pārējos, velciet mazāk vienlaikus.",
+    "open_in_tab": "Atvērt jaunā cilnē",
+    "open_to_side": "Atvērt blakus",
+    "strip": "Atvērtās cilnes",
+    "strip_left": "Atvērtās cilnes, kreisā puse",
+    "strip_right": "Atvērtās cilnes, labā puse",
+    "close_tab": "Aizvērt: {title}",
+    "close": "Aizvērt",
+    "close_others": "Aizvērt pārējās",
+    "recently_closed": "Nesen aizvērtās",
+    "move_to_side": "Pārvietot uz otru pusi",
+    "move_to_window": "Pārvietot uz jaunu logu",
+    "all_tabs": "Visas cilnes",
+    "divider": "Sadalīt vietu starp abām pusēm",
+    "opened": "Atvērts cilnē: {title}",
+    "opened_behind": "Atvērts cilnē fonā: {title}",
+    "closed": "Cilne aizvērta. Tagad priekšplānā: {title}",
+    "draft_elsewhere_title": "Šis melnraksts ir atvērts citā logā",
+    "draft_elsewhere_body": "Turpiniet rakstīt tur vai vispirms aizveriet to tur.",
+    "open_in_browser_tab": "Atvērt jaunā pārlūka cilnē"
+  },
+  "documents": {
+    "setting_title": "Dokumenti",
+    "open_in": {
+      "label": "Atvērt dokumentus",
+      "here": "Pašreizējais skats",
+      "tab": "Cilnē",
+      "browser_tab": "Jaunā pārlūka cilnē",
+      "window": "Jaunā logā"
+    },
+    "edit_in_browser_tab": "Rediģēt jaunā pārlūka cilnē",
+    "view_in_browser_tab": "Skatīt jaunā pārlūka cilnē",
+    "edit_in_window": "Rediģēt jaunā logā",
+    "view_in_window": "Skatīt jaunā logā",
+    "blocked_here": "Pārlūks bloķēja jauno logu, tāpēc tas tika atvērts šeit.",
+    "elsewhere_title": "“{name}” ir atvērts citā logā",
+    "elsewhere_body": "Turpiniet tur vai vispirms aizveriet to tur.",
+    "access_ends": "Rediģēšana beigsies plkst. {time}. Lai turpinātu, saglabājiet un atveriet dokumentu vēlreiz.",
+    "access_over": "Rediģēšanas sesija ir beigusies. Lai turpinātu, atveriet dokumentu vēlreiz.",
+    "save_reopen": "Saglabāt un atvērt vēlreiz",
+    "reopen": "Atvērt vēlreiz",
+    "close_title": "Vai aizvērt “{name}”?",
+    "unsaved_failed": "Jūsu pēdējās izmaiņas neizdevās saglabāt.",
+    "unsaved_unknown": "Šis redaktors neziņo, vai jūsu pēdējās izmaiņas ir saglabātas.",
+    "close_anyway": "Tomēr aizvērt",
+    "keep_open": "Atstāt atvērtu",
+    "try_again": "Mēģināt vēlreiz",
+    "not_loaded": "Šo dokumentu pašlaik nevar atvērt",
+    "gone": "Šī dokumenta vairs nav",
+    "not_confirmed": "Saglabāšana nav apstiprināta: {names}",
+    "locked_unconfirmed": "Lietotne tika bloķēta, pirms tika apstiprināta atvērta dokumenta saglabāšana. Pārbaudiet savas pēdējās izmaiņas."
+  },
+  "mail_list": {
+    "columns": "Kolonnas",
+    "choose_columns": "Izvēlēties kolonnas",
+    "reset_columns": "Atiestatīt kolonnas",
+    "move_earlier": "Pārvietot uz sākuma pusi",
+    "move_later": "Pārvietot uz beigu pusi",
+    "sorted": {
+      "asc": "{column}, sakārtots augošā secībā",
+      "desc": "{column}, sakārtots dilstošā secībā"
+    },
+    "column": {
+      "select": "Atlase",
+      "thread": "Sarunas",
+      "star": "Zvaigznīte",
+      "correspondent": "Korespondenti",
+      "unreadCount": "Nelasītie sarunā",
+      "total": "Ziņojumi sarunā",
+      "attachment": "Pielikums",
+      "subject": "Temats",
+      "unread": "Nelasītie",
+      "sender": "No",
+      "recipient": "Kam",
+      "junk": "Mēstules",
+      "date": "Datums",
+      "received": "Saņemts",
+      "status": "Statuss",
+      "size": "Izmērs",
+      "tags": "Tagi",
+      "account": "Konts",
+      "priority": "Prioritāte",
+      "folder": "Mape",
+      "delete": "Dzēst"
+    },
+    "selected": "{count, plural, zero {# atlasīti} one {# atlasīts} other {# atlasīti}}",
+    "replies": "{count, plural, zero {# atbilžu} one {# atbilde} other {# atbildes}}",
+    "display": "Attēlošanas opcijas",
+    "group_by_sort": "Grupu virsraksti",
+    "view": {
+      "cards": "Kartītes",
+      "right": "Pa labi",
+      "wide": "Apakšā, pilnā platumā",
+      "conversations": "Grupēt sarunās",
+      "table": "Tabula",
+      "pane": "Lasīšanas rūts",
+      "below": "Zem saraksta",
+      "off": "Izslēgts"
+    },
+    "quick_filter": {
+      "label": "Ātrais filtrs",
+      "pin": "Paturēt filtru, atverot citu mapi",
+      "placeholder": "Filtrēt šos ziņojumus",
+      "where": "Meklēt:",
+      "tags_match": "Tagu atbilstība",
+      "match": {
+        "any": "Jebkurš no šiem",
+        "all": "Visi šie",
+        "none": "Neviens no šiem"
+      },
+      "unread": "Nelasītie",
+      "starred": "Ar zvaigznīti",
+      "contact": "No manām kontaktpersonām",
+      "tags": "Tagi",
+      "attachment": "Pielikums",
+      "count": "{count, plural, zero {# ziņojumu} one {# ziņojums} other {# ziņojumi}}",
+      "field": {
+        "sender": "Sūtītājs",
+        "recipients": "Adresāti",
+        "subject": "Temats",
+        "body": "Teksts"
+      },
+      "more": "Filtrēt pēc…"
+    },
+    "status": {
+      "read": "Lasīts",
+      "unread": "Nelasītie",
+      "replied": "Atbildēts",
+      "forwarded": "Pārsūtīts"
+    },
+    "mark_read": "Atzīmēt kā izlasītu",
+    "mark_unread": "Atzīmēt kā nelasītu",
+    "junk": "Atzīmēt kā mēstuli",
+    "not_junk": "Nav mēstule",
+    "delete": "Dzēst",
+    "messages": "{count, plural, zero {# ziņojumu} one {# ziņojums} other {# ziņojumi}}"
+  },
+  "mail_parts": {
+    "get_messages": "Saņemt ziņojumus",
+    "get_messages_for": "Saņemt ziņojumus kontam…",
+    "folder_options": "Mapju rūts opcijas",
+    "total_messages": "Kopējais ziņojumu skaits",
+    "hide_folder_header": "Paslēpt šo joslu",
+    "show_folder_header": "Rādīt joslu virs mapēm",
+    "selection_more": "{count, plural, zero {vēl #} one {vēl #} other {vēl #}}"
+  },
+  "key_sets": {
+    "bulwark_on": "Bulwark taustiņi ir ieslēgti.",
+    "thunderbird_on": "Thunderbird taustiņi ir ieslēgti.",
+    "use_bulwark": "Lietot Bulwark taustiņus",
+    "use_thunderbird": "Lietot Thunderbird taustiņus",
+    "previous_unread": "Iepriekšējā nelasītā vēstule",
+    "no_unread_above": "Augstāk sarakstā nav nelasītu vēstuļu",
+    "next_unread_conversation": "Nākamā nelasītā saruna",
+    "scroll": "Ritināt, pēc tam pāriet uz nelasītu vēstuli",
+    "panes": "Nākamā / iepriekšējā rūts",
+    "reading_pane": "Rādīt vai paslēpt lasīšanas rūti",
+    "side_panel": "Rādīt vai paslēpt sānu paneli",
+    "toggle_read": "Atzīmēt kā izlasītu vai nelasītu",
+    "tag": "Pievienot vai noņemt tagu no 1 līdz 9",
+    "remove_tags": "Noņemt visus tagus",
+    "quick_filter": "Ātrais filtrs",
+    "search_filters": "Meklēšana ar filtriem",
+    "select_conversation": "Atlasīt sarunu",
+    "rename_folder": "Pārdēvēt mapi",
+    "expand_all": "Izvērst visas sarunas",
+    "collapse_all": "Sakļaut visas sarunas",
+    "select_tab": "Pāriet uz cilni no 1 līdz 8 vai pēdējo",
+    "find": "Atrast ziņojumā",
+    "find_place": "{at} no {of}",
+    "find_none": "Nav atrasts",
+    "find_next": "Nākamā atbilstība",
+    "find_previous": "Iepriekšējā atbilstība",
+    "conversation_read": "Atzīmēt sarunu kā izlasītu",
+    "find_close": "Aizvērt meklēšanu"
+  },
+  "shell_bars": {
+    "app_menu": "Lietotnes izvēlne",
+    "new": "Jauns",
+    "go_to": "Doties uz",
+    "status_bar": "Statusa josla",
+    "online": "Savienots",
+    "reconnecting": "Atjauno savienojumu…",
+    "hide_rail": "Paslēpt navigācijas joslu",
+    "show_rail": "Rādīt navigācijas joslu",
+    "offline": "Bezsaistē"
+  },
+  "first_run": {
+    "layout_title": "Izvēlieties izkārtojumu",
+    "change_later": "Vēlāk to varat mainīt sadaļā Iestatījumi > Izskats.",
+    "skip": "Izlaist",
+    "continue": "Turpināt"
   }
 }

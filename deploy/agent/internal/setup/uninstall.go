@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/units"
 )
@@ -117,9 +118,9 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 	rec, _ := LoadSetupRecord(filepath.Join(p.EtcDir(), "setup.json"))
 	plan.Record = rec
-	version := ""
-	if st, err := state.Open(p.StateFile()); err == nil && st.Get().Current != nil {
-		version = st.Get().Current.Version
+	var current *state.Deployment
+	if st, err := state.Open(p.StateFile()); err == nil {
+		current = st.Get().Current
 	}
 
 	if opts.Purge && !opts.Yes {
@@ -227,22 +228,30 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 		o.note("the old compose container %s is still there, stopped; `docker update --restart unless-stopped %s && docker start %s` runs it again on the same data", rec.Adopted.Container, rec.Adopted.Container, rec.Adopted.Container)
 	}
 	if !opts.Purge && plan.Install != nil {
-		o.note("to run the webmail again: run the installer, it picks up %s and the volumes; or by hand: %s", p.EtcDir(), RunAgainCommand(plan.Install, version))
+		o.note("to run the webmail again: run the installer, it picks up %s and the volumes; or by hand: %s", p.EtcDir(), RunAgainCommand(plan.Install, current))
 	}
 	o.note("Docker and Caddy stay installed. To remove them: apt-get purge docker-ce docker-ce-cli containerd.io caddy && rm %s %s %s %s", dockerList, dockerKeyring, caddyList, caddyKeyring)
 	return res, nil
 }
 
 // RunAgainCommand is a `docker run` that serves the kept data on
-// 127.0.0.1:3000.
-func RunAgainCommand(in *layout.Install, version string) string {
-	if version == "" {
-		version = "latest"
+// 127.0.0.1:3000 with the image of current, the newest release without one.
+func RunAgainCommand(in *layout.Install, current *state.Deployment) string {
+	image := layout.StableImage + ":latest"
+	switch {
+	case current == nil:
+	case current.Channel == settings.ChannelBeta && current.Repo != "" && current.Digest != "":
+		// Betas have no tag with their version.
+		image = current.Ref()
+	case current.Channel == settings.ChannelBeta:
+		image = layout.BetaImage + ":latest"
+	case current.Version != "":
+		image = layout.StableImage + ":" + current.Version
 	}
 	parts := []string{"docker run -d --name bulwark-webmail --restart unless-stopped -p 127.0.0.1:3000:3000 --env-file " + in.EnvFile}
 	for _, m := range in.MountOrder() {
 		parts = append(parts, "-v "+in.Volumes[m]+":"+m)
 	}
-	parts = append(parts, layout.StableImage+":"+version)
+	parts = append(parts, image)
 	return strings.Join(parts, " ")
 }

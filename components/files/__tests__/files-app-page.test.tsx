@@ -135,4 +135,20 @@ describe('the Files page', () => {
       NODES.pop();
     }
   });
+
+  it('goes from a preview to the next row of the list, past hidden files', async () => {
+    const sized = (id: string, name: string, size: number) => ({ ...node(id, name, null, id, 'text/plain'), size });
+    NODES.push(sized('s1', 'a.txt', 300), sized('s2', 'b.txt', 100), sized('s3', '.hidden.txt', 150), sized('s4', 'c.txt', 200));
+    try {
+      open();
+      expect(await screen.findAllByText('a.txt')).not.toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: /^size/ }));
+      fireEvent.doubleClick(screen.getAllByText('c.txt').find((el) => el.closest('[data-resource]'))!);
+      expect(await screen.findByRole('dialog', { name: 'c.txt' })).toBeInTheDocument();
+      fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+      expect(await screen.findByRole('dialog', { name: 'b.txt' })).toBeInTheDocument();
+    } finally {
+      NODES.splice(-4);
+    }
+  });
 });
