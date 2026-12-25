@@ -937,10 +937,15 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   const read = readMetadata(content, beginIdx);
   if (!read) return OPAQUE;
   const { metadata, afterMetadata } = read;
+  const above = readPreamble(content.slice(0, beginIdx));
   // The server rules region is the host's, kept as it is (server-rules.ts).
   // Plugin sections are kept aside as they are; the save decides on each.
   const plugin = extractPluginSections(afterMetadata);
   const server = extractServerRules(plugin.cleaned);
+  // Statements above the block run before Bulwark's rules, and a save has no
+  // place for them there. A second server rules region has none either.
+  if (above.hasStatements || (above.serverRules && server.serverRules)) return OPAQUE;
+  const serverRules = above.serverRules || server.serverRules;
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
 
@@ -973,8 +978,23 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(metadata.vacationForward ? { vacationForward: metadata.vacationForward } : {}),
     ...(metadata.vacationAudience ? { vacationAudience: metadata.vacationAudience } : {}),
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
-    ...(server.serverRules ? { serverRules: server.serverRules } : {}),
-    ...sectionsPart(plugin.sections, content.slice(0, beginIdx)),
+    ...(serverRules ? { serverRules } : {}),
+    ...sectionsPart([...above.sections, ...plugin.sections], content.slice(0, beginIdx)),
+  };
+}
+
+/**
+ * What stands above Bulwark's metadata block: the server rules region and
+ * plugin sections, which have a place of their own on a save, and whether
+ * there is any other statement. Comments and `require` lines are none.
+ */
+function readPreamble(preamble: string): { sections: PluginSection[]; serverRules: string; hasStatements: boolean } {
+  const plugin = extractPluginSections(preamble);
+  const server = extractServerRules(plugin.cleaned);
+  return {
+    sections: plugin.sections,
+    serverRules: server.serverRules,
+    hasStatements: scanTopLevel(server.cleaned).some((block) => block.kind !== 'require'),
   };
 }
 
