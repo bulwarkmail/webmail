@@ -59,7 +59,12 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
   const markAllRead = useNotificationCenterStore((s) => s.markAllRead);
   const dismiss = useNotificationCenterStore((s) => s.dismiss);
   const clear = useNotificationCenterStore((s) => s.clear);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [entries]);
   const entryMenu = useContextMenu<CenterEntry>();
   const target = useMenuTarget(entryMenu);
   const menuEntry = entryMenu.contextMenu.data;
@@ -127,7 +132,7 @@ export function NotificationPanel({ onClose, className, sheet = false }: { onClo
                     {/* The whole text, wrapped: an entry has nothing that shows more (#1834). */}
                     <span className={cn("flex-1 min-w-0 wrap-anywhere text-sm", !entry.read && "font-semibold")}>{entry.title}</span>
                     <time dateTime={new Date(entry.time).toISOString()} className="flex-shrink-0 text-2xs text-muted-foreground tabular-nums">
-                      {format.relativeTime(new Date(entry.time), now)}
+                      {format.relativeTime(new Date(Math.min(entry.time, now)), now)}
                     </time>
                   </span>
                   {entry.body && <span className="block text-xs text-muted-foreground wrap-anywhere">{entry.body}</span>}
