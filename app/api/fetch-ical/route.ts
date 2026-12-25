@@ -75,6 +75,15 @@ async function feedMinuteSpent(owner: string): Promise<number | null> {
   }
 }
 
+/** Percent-decoded, or the text as it is when a `%` in it is no escape (a password "50%off"). */
+function decodeOrAsTyped(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 function extractBasicAuth(rawUrl: string): { cleanUrl: string; authHeader: string | null } | null {
   let parsed: URL;
   try {
@@ -85,8 +94,8 @@ function extractBasicAuth(rawUrl: string): { cleanUrl: string; authHeader: strin
 
   let authHeader: string | null = null;
   if (parsed.username || parsed.password) {
-    const username = decodeURIComponent(parsed.username);
-    const password = decodeURIComponent(parsed.password);
+    const username = decodeOrAsTyped(parsed.username);
+    const password = decodeOrAsTyped(parsed.password);
     authHeader = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
     parsed.username = '';
     parsed.password = '';
