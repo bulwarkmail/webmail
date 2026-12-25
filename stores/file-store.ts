@@ -11,7 +11,7 @@ import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
-import { folderDepthError } from '@/lib/file-errors';
+import { aboutItem, folderDepthError } from '@/lib/file-errors';
 import { imageBlobUrl } from '@/lib/file-preview';
 import { fileHooks } from '@/lib/plugin-hooks';
 import { fileToView } from '@/lib/plugin-projection';
@@ -80,6 +80,21 @@ export interface UploadOptions {
   resolveConflicts?: UploadConflictResolver;
   /** A folder of the one in view, as when files are dropped on its row. Default: the folder in view. */
   into?: { id: string; name: string };
+}
+
+/** What was cut, without the items that have been moved; null when nothing is left. */
+function withoutItems(clipboard: ClipboardState, moved: ReadonlySet<string>): ClipboardState | null {
+  const left = <T>(list: T[]) => list.filter((_, i) => !moved.has(clipboard.ids[i]));
+  const ids = left(clipboard.ids);
+  if (ids.length === 0) return null;
+  return {
+    ...clipboard,
+    ids,
+    names: left(clipboard.names),
+    serverNames: left(clipboard.serverNames),
+    ...(clipboard.sourceParentIds ? { sourceParentIds: left(clipboard.sourceParentIds) } : {}),
+    files: clipboard.files.filter(f => !moved.has(f.id)),
+  };
 }
 
 /** Where an upload goes: the folder in view, or one of its folders (`into`), with what that folder holds. */
@@ -1001,7 +1016,8 @@ function nodeView(allFolders: FileResource[], resources: FileResource[], id: str
 
 /**
  * Moves listed items into folder `targetId` (null: the root), one at a time,
- * and shows the folder on screen without them. Undo takes them all back.
+ * and shows the folder on screen without them. Undo takes back what moved,
+ * also when a later item was refused; that error is passed on.
  */
 async function moveItems(
   before: Pick<FileState, 'currentAccountId' | 'allFolders' | 'refresh'>,
@@ -1014,16 +1030,23 @@ async function moveItems(
   const { currentAccountId: login, allFolders, refresh } = before;
   const entries: UndoAction['entries'] = [];
   const paths: PathChange[] = [];
-  await reportMoves(items, toPath, async (resource) => {
-    await client.updateFileNode(resource.id, { parentId: targetId });
-    entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetId } });
-    const path = pathChangeOf(allFolders, resource.id, { parentId: targetId });
-    if (path) paths.push(path);
-  });
-  followPaths(login, paths);
-  if (here()) useFileStore.setState({ selectedResources: new Set<string>() });
-  if (entries.length > 0) useFileStore.setState({ lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths } });
-  await refresh();
+  try {
+    await reportMoves(items, toPath, async (resource) => {
+      await client.updateFileNode(resource.id, { parentId: targetId }).catch((error: unknown) => {
+        throw aboutItem(error, resource.name);
+      });
+      entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetId } });
+      const path = pathChangeOf(allFolders, resource.id, { parentId: targetId });
+      if (path) paths.push(path);
+    });
+    if (here()) useFileStore.setState({ selectedResources: new Set<string>() });
+  } finally {
+    followPaths(login, paths);
+    if (entries.length > 0) {
+      useFileStore.setState({ lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths } });
+      await refresh();
+    }
+  }
 }
 
 /**
@@ -1823,7 +1846,9 @@ export const useFileStore = create<FileState>((set, get) => ({
         const displayName = clipboard.names[i];
 
         if (clipboard.mode === 'cut') {
-          await client.updateFileNode(id, { parentId: currentParentId });
+          await client.updateFileNode(id, { parentId: currentParentId }).catch((error: unknown) => {
+            throw aboutItem(error, displayName);
+          });
           const from = clipboard.sourceParentIds ? clipboard.sourceParentIds[i] : clipboard.sourceParentId;
           entries.push({ id, from: { parentId: from }, to: { parentId: currentParentId } });
           const path = pathChangeOf(allFolders, id, { parentId: currentParentId });
@@ -1831,7 +1856,9 @@ export const useFileStore = create<FileState>((set, get) => ({
           const view = viewOf(id);
           if (view) done.push({ ...view, path: currentPath });
         } else {
-          const copy = await client.copyFileNode(id, displayName, currentParentId, listings);
+          const copy = await client.copyFileNode(id, displayName, currentParentId, listings).catch((error: unknown) => {
+            throw aboutItem(error, displayName);
+          });
           done.push(fileToView(copy, currentPath));
         }
       }
@@ -1841,17 +1868,17 @@ export const useFileStore = create<FileState>((set, get) => ({
         if (clipboard.mode === 'cut') void fileHooks.onFileMove.emit({ files: done, toPath: currentPath });
         else void fileHooks.onFileCopy.emit({ files: done, toPath: currentPath });
       }
+      if (entries.length > 0) {
+        followPaths(login, paths);
+        set({
+          // Something else may have been cut or copied meanwhile.
+          ...(get().clipboard === clipboard ? { clipboard: withoutItems(clipboard, new Set(entries.map(e => e.id))) } : {}),
+          lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths },
+        });
+      }
+      // By now the folder may hold some of them, also when a later one failed.
+      if (done.length > 0 || entries.length > 0) await refresh();
     }
-
-    if (clipboard.mode === 'cut') {
-      followPaths(login, paths);
-      set({
-        // Something else may have been cut or copied meanwhile.
-        ...(get().clipboard === clipboard ? { clipboard: null } : {}),
-        lastAction: { login, client, type: 'move', entries, sourceParentId: null, paths },
-      });
-    }
-    await refresh();
     return true;
   },
 

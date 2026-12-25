@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { toast } from "@/stores/toast-store";
 import { useFileStore, deletesToTrash, type FileResource, type UndoAction } from "@/stores/file-store";
 import { isTrashLocation } from "@/lib/files-trash";
+import { failedItem } from "@/lib/file-errors";
 import { departing, namesOfNode } from "@/lib/file-list-motion";
 import { type FolderHandle, pickFolder, isPickerCancelled } from "@/lib/attachments/save-to-folder";
 import { fileExtension } from "@/hooks/use-wopi-status";
@@ -251,15 +252,25 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
     }
   }, [duplicateResource, t, failureReason]);
 
+  // One of several was refused: the message names it, and Undo takes back
+  // those that moved before it.
+  const reportStopped = useCallback((title: string, err: unknown, before: UndoAction | null) => {
+    toast.error(title, {
+      message: [failedItem(err), failureReason(err)].filter(Boolean).join(": ") || undefined,
+      action: useFileStore.getState().lastAction !== before ? undoButton() : undefined,
+    });
+  }, [failureReason, undoButton]);
+
   const handleMoveTo = useCallback(async (names: string[], targetId: string | null) => {
+    const before = useFileStore.getState().lastAction;
     try {
       if (!await departing(names, () => moveToFolderId(names, targetId))) return;
       toast.success(t("move_success", { count: names.length }), { action: undoButton() });
     } catch (err) {
       console.error("Failed to move:", err);
-      toast.error(t("move_error"), failureReason(err));
+      reportStopped(t("move_error"), err, before);
     }
-  }, [moveToFolderId, t, undoButton, failureReason]);
+  }, [moveToFolderId, t, undoButton, reportStopped]);
 
   const handleMoveNode = useCallback(async (id: string, targetId: string | null) => {
     try {
@@ -281,17 +292,17 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
     : undefined;
 
   const handlePaste = useCallback(async () => {
+    const before = useFileStore.getState().lastAction;
     try {
-      const before = useFileStore.getState().lastAction;
       if (!await pasteResources()) return;
       // A cut that was pasted can be taken back; a copy has nothing to undo.
       const moved = useFileStore.getState().lastAction !== before;
       toast.success(t("paste_success"), { action: moved ? undoButton() : undefined });
     } catch (err) {
       console.error("Failed to paste:", err);
-      toast.error(t("paste_error"), failureReason(err));
+      reportStopped(t("paste_error"), err, before);
     }
-  }, [pasteResources, t, undoButton, failureReason]);
+  }, [pasteResources, t, undoButton, reportStopped]);
 
   const handlePreviewImage = useCallback((name: string) => {
     setPreviewImage(name);

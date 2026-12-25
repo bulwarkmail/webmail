@@ -3,7 +3,7 @@ import { useFileStore, deletesToTrash, linkedPreviewResource, resourceServerRef,
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { jmapError } from '@/lib/jmap/core/errors';
-import { fileErrorKind } from '@/lib/file-errors';
+import { failedItem, fileErrorKind } from '@/lib/file-errors';
 import { TRASH_LOCATION, parseTrashBatchName, trashBatchName } from '@/lib/files-trash';
 import type { FolderHandle } from '@/lib/attachments/save-to-folder';
 import { MIGRATED_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
@@ -1039,6 +1039,34 @@ describe('file-store folder tree and moves', () => {
 
     await useFileStore.getState().undoLastAction();
     expect(client._nodes().find(n => n.id === 'f')!.parentId).toBeNull();
+  });
+
+  it.each([
+    ['moved', () => useFileStore.getState().moveToFolderId(['one.txt', 'two.txt'], 'x')],
+    ['pasted', async () => {
+      useFileStore.getState().cutResources(['one.txt', 'two.txt']);
+      await useFileStore.getState().navigate('x', 'X');
+      await useFileStore.getState().pasteResources();
+    }],
+  ])('names the item the server refused, and lets the ones %s before it be undone', async (_how, act) => {
+    const client = makeMockClient([dir('x', 'X', null), file('1', 'one.txt', null), file('2', 'two.txt', null)]);
+    const update = client.updateFileNode.bind(client);
+    client.updateFileNode = async (id, updates) => {
+      if (id === '2') throw jmapError('no', { type: 'forbidden' });
+      await update(id, updates);
+    };
+    useFileStore.setState({ clipboard: null, lastAction: null });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+
+    const error = await Promise.resolve(act()).then(() => null, (e: unknown) => e);
+    expect([failedItem(error), fileErrorKind(error)]).toEqual(['two.txt', 'forbidden']);
+    const { currentParentId, resources, clipboard } = useFileStore.getState();
+    expect(resources.map((r) => r.name)).toEqual(currentParentId === 'x' ? ['one.txt'] : ['X', 'two.txt']);
+    if (currentParentId === 'x') expect(clipboard?.names).toEqual(['two.txt']);
+
+    await useFileStore.getState().undoLastAction();
+    expect(client._nodes().find((n) => n.id === '1')!.parentId).toBeNull();
   });
 
   it('refuses to move a folder into itself or a folder below it', async () => {
