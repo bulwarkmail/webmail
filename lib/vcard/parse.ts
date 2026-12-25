@@ -6,7 +6,7 @@ import {
   parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, splitValue, stripUriScheme, unfoldLines,
 } from "./syntax";
 import {
-  X_ONLINE_SERVICES, androidEventKind, androidRelation, anniversaryKindFromLabel, relationFromLabel,
+  X_ONLINE_SERVICES, androidEventKind, androidRelation, anniversaryKindFromLabel, ownTypes, relationFromLabel,
   typeToContext, typeToPhoneFeatures, vcardSexToGrammaticalGender,
 } from "./mappings";
 import { parseVcardDate } from "./dates";
@@ -175,7 +175,8 @@ function addMedia(
   const key = nextValueKey(card.media, "m");
   if (!key) return;
   const encoding = params.ENCODING?.toUpperCase();
-  const mediaType = params.MEDIATYPE || (params.TYPE && (params.TYPE.includes("/") || formats.test(params.TYPE)) ? params.TYPE : "");
+  const type = ownTypes(params.TYPE);
+  const mediaType = params.MEDIATYPE || (type && (type.includes("/") || formats.test(type)) ? type : "");
   if (encoding === "B" || encoding === "BASE64") {
     const mime = mediaType.includes("/") ? mediaType : mediaType ? `${family}/${mediaType.toLowerCase()}` : fallbackMime;
     card.media[key] = {
@@ -246,11 +247,9 @@ function addImpp({ card }: CardDraft, { propName, val, params, pref }: PropertyV
     svc.service = params["X-SERVICE-TYPE"];
   } else if (params.SERVICE) {
     svc.service = params.SERVICE;
-  } else if ((propName === "X-SOCIALPROFILE" || propName === "SOCIALPROFILE") && params.TYPE) {
-    const typeVal = params.TYPE.toLowerCase();
-    if (typeVal !== "work" && typeVal !== "home") {
-      svc.service = params.TYPE;
-    }
+  } else if (propName === "X-SOCIALPROFILE" || propName === "SOCIALPROFILE") {
+    const service = ownTypes(params.TYPE);
+    if (service) svc.service = service;
   }
   if (params["X-USER"]) svc.user = params["X-USER"];
   if (params["X-ABLABEL"]) svc.label = params["X-ABLABEL"];
@@ -290,8 +289,7 @@ const CONTACT_PROPERTIES: Record<string, PropertyHandler> = {
     card.onlineServices[key] = {
       uri: val,
       contexts: typeToContext(params.TYPE),
-      label: params["X-ABLABEL"] ||
-        (params.TYPE?.toLowerCase() === "home" || params.TYPE?.toLowerCase() === "work" ? undefined : params.TYPE),
+      label: params["X-ABLABEL"] || ownTypes(params.TYPE),
       pref,
     };
   },
@@ -320,12 +318,13 @@ const CONTACT_PROPERTIES: Record<string, PropertyHandler> = {
     };
   },
   KEY: ({ card }, { val, params }) => {
+    const type = ownTypes(params.TYPE);
     if (!card.cryptoKeys) card.cryptoKeys = {};
     const key = nextValueKey(card.cryptoKeys, "k");
     if (!key) return;
     card.cryptoKeys[key] = {
       uri: val,
-      mediaType: params.MEDIATYPE || (params.TYPE && params.TYPE.includes("/") ? params.TYPE : undefined),
+      mediaType: params.MEDIATYPE || (type?.includes("/") ? type : undefined),
       contexts: typeToContext(params.TYPE),
     };
   },
@@ -513,7 +512,7 @@ const RELATION_PROPERTIES: Record<string, PropertyHandler> = {
     if (params.TYPE) {
       for (const t of params.TYPE.split(",")) {
         const norm = t.trim().toLowerCase();
-        if (norm) relation[norm] = true;
+        if (norm && norm !== "pref") relation[norm] = true;
       }
     }
     card.relatedTo[val] = { relation: Object.keys(relation).length > 0 ? relation : undefined };

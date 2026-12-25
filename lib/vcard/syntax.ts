@@ -211,7 +211,9 @@ export function parseParams(paramStr: string): Record<string, string> {
       // are no literal LFs in a parameter value (those arrive as "^n" via
       // RFC 6868), so we don't need the dotAll flag.
       const rawVal = part.substring(eq + 1).replace(/^"(.*)"$/, "$1");
-      params[name] = decodeParamValue(rawVal);
+      const paramVal = decodeParamValue(rawVal);
+      // "TYPE=CELL;TYPE=VOICE" is the same list as "TYPE=CELL,VOICE".
+      params[name] = name === "TYPE" && params.TYPE ? `${params.TYPE},${paramVal}` : paramVal;
     } else {
       const upper = part.toUpperCase();
       if (upper === "QUOTED-PRINTABLE" || upper === "BASE64") {
