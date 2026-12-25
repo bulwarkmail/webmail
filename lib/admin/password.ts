@@ -55,7 +55,12 @@ function verifyPassword(password: string, stored: string): Promise<boolean> {
 }
 
 function isHashed(value: string): boolean {
-  return value.startsWith('$scrypt$') || value.startsWith('$2a$') || value.startsWith('$2b$');
+  return value.startsWith('$scrypt$');
+}
+
+/** A bcrypt hash ($2a$, $2b$, $2y$), which verifyPassword can't check. */
+function isBcryptHash(value: string): boolean {
+  return /^\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value);
 }
 
 // ─── Storage ────────────────────────────────────────────────────────────────
@@ -323,6 +328,14 @@ export async function initAdminPassword(): Promise<boolean> {
     return false;
   }
 
+  if (isBcryptHash(envPassword)) {
+    if (!cache.initialized) {
+      logger.error('Admin dashboard disabled: ADMIN_PASSWORD is a bcrypt hash, which is not supported. Set it to the password itself (it is saved as a hash) or to a $scrypt$ hash from another admin.json, and restart.');
+    }
+    cache.initialized = true;
+    return false;
+  }
+
   const hash = isHashed(envPassword) ? envPassword : await hashPassword(envPassword);
   const config: AdminConfigData = { passwordHash: hash, passwordHashFile: undefined };
   if (isConfigReadOnly()) {
@@ -373,13 +386,12 @@ export async function initAdminPassword(): Promise<boolean> {
 }
 
 function verifyAgainst(config: AdminConfigData, password: string): Promise<boolean> {
-  if (config.passwordHash) {
-    return verifyPassword(password, config.passwordHash);
-  } else if (config.passwordHashFile) {
-    let passwordHash = readFileEnv(config.passwordHashFile);
-    if (passwordHash) {
-      return verifyPassword(password, passwordHash);
+  const hash = config.passwordHash || (config.passwordHashFile && readFileEnv(config.passwordHashFile));
+  if (hash) {
+    if (isBcryptHash(hash)) {
+      logger.error('Admin sign-in is not possible: the stored admin password is a bcrypt hash, which is not supported. Delete admin.json, set ADMIN_PASSWORD to the password itself and restart.');
     }
+    return verifyPassword(password, hash);
   }
   logger.error('The admin password hash could neither be retrieved from passwordHash nor from passwordHashFile in admin.json');
   return Promise.resolve(false);
