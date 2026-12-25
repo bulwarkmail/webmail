@@ -59,8 +59,6 @@ describe('labels on the plugin paths', () => {
     resetPluginRateLimits();
     resetDialogLimits();
     localStorage.clear();
-    // The forward to this address is approved already: no dialog.
-    localStorage.setItem('plugin-forward-approvals', '{}');
     client = {
       getAccountId: vi.fn(() => 'own'),
       getEmail: vi.fn(async () => original(headers, sender)),

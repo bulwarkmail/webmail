@@ -12,7 +12,7 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { PLUGIN_STORAGE_QUOTA_BYTES } from '../plugin-sandbox/host-api-storage';
 import { BLOCKED_DOWNLOAD_EXTENSIONS, safeDownloadName } from '../plugin-sandbox/host-api-ui';
-import { doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api-crypto';
+import { doGetPublicKeyFromWKD } from '../plugin-sandbox/host-api-crypto';
 
 function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
   return {
@@ -116,6 +116,7 @@ describe('admin config writes', () => {
 });
 
 describe('WKD lookup', () => {
+  // draft-koch-openpgp-webkey-service: the hash of "Joe.Doe"
   const HASH = 'iy9q119eutrkn8s1mk4r39qejnbu3n5q';
   const sent = () => fetchMock.mock.calls.map(([path, init]) => ({
     path,
@@ -182,13 +183,6 @@ describe('api.crypto reads', () => {
       useAccountSecurityStore.setState({ fetchPublicKeys, fetchCryptoInfo });
       useAccountSecurityStore.getState().clearState();
     }
-  });
-});
-
-describe('WKD hash', () => {
-  it('matches the RFC example (Joe.Doe)', async () => {
-    // draft-koch-openpgp-webkey-service: "Joe.Doe" → iy9q119eutrkn8s1mk4r39qejnbu3n5q
-    expect(await getWkdHash('Joe.Doe')).toBe('iy9q119eutrkn8s1mk4r39qejnbu3n5q');
   });
 });
 

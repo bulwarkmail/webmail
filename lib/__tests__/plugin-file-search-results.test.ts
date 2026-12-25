@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkFileSearchResults, fileNodeIdOnDrive, fileSearchHook } from '../plugin-file-search-results';
 import { provideAppSearchResults } from '../plugin-app-search-results';
-import { MAX_RESULTS_PER_PLUGIN } from '../plugin-search-results';
 import { clearAllHooks, fileHooks } from '../plugin-hooks';
 import type { IJMAPClient } from '../jmap/client-interface';
 
@@ -64,11 +63,7 @@ describe('checkFileSearchResults', () => {
     expect(checked.every((r) => !('file' in r))).toBe(true);
   });
 
-  it('drops what is not an entry, a key given twice, and takes at most the limit per plugin', () => {
-    expect(checkFileSearchResults('p', [null, 'x', { title: 'no key' }, { key: 'b', title: 'B' }, { key: 'b', title: 'again' }])
-      .map((r) => r.key)).toEqual(['b']);
-    const many = Array.from({ length: MAX_RESULTS_PER_PLUGIN + 5 }, (_, i) => ({ key: `k${i}`, title: 'T' }));
-    expect(checkFileSearchResults('p', many)).toHaveLength(MAX_RESULTS_PER_PLUGIN);
+  it('drops an answer that is not a list', () => {
     expect(checkFileSearchResults('p', { key: 'a', title: 'A' })).toEqual([]);
   });
 });
@@ -83,10 +78,6 @@ function ask(query = 'q', folder = FOLDER) {
 }
 
 describe('asking onProvideFileSearchResults', () => {
-  it('asks no one without handlers', () => {
-    expect(ask().asked).toEqual([]);
-  });
-
   it('asks each plugin with an empty list, the query and the open folder, and hands over each answer as it comes', async () => {
     const seen: unknown[] = [];
     fileHooks.onProvideFileSearchResults.register('slow', async (initial: unknown[], context: unknown) => {

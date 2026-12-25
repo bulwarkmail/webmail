@@ -28,7 +28,6 @@ describe('settings wording', () => {
       if (typeof node === 'string') {
         const last = path.split('.').pop() ?? '';
         if (!/(^|_)(label|title)$/.test(last) || node.includes('{')) return;
-        if (path.startsWith('settings.files.')) return; // moved by the Files work
         if (titleCaseWords(node).length > 0) offenders.push(`${path}: ${node}`);
         return;
       }

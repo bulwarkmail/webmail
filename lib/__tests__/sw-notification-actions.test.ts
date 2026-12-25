@@ -94,10 +94,8 @@ describe('the buttons of a notification', () => {
     return { ...loaded, click, openWindow, fetch, posts };
   }
 
-  const pushFor = (preview: Record<string, unknown>) => async (w: ReturnType<typeof worker>) => {
-    await w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
-    return preview;
-  };
+  const push = (w: ReturnType<typeof worker>) =>
+    w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
 
   const previewOf = (unreadTotal: number) => JSON.stringify({
     unreadTotal,
@@ -115,7 +113,7 @@ describe('the buttons of a notification', () => {
         fetch: async () => new Response(previewOf(opts.unreadTotal ?? 1), { status: 200 }),
         ...(opts.onScreen ? { notifications: [{ data: { ids: opts.onScreen } }] } : {}),
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(1);
       return w.shown[0].options.actions as Array<Record<string, unknown>> | undefined;
     };
@@ -159,7 +157,7 @@ describe('the buttons of a notification', () => {
         caches: await cachesWith(PREFS),
         fetch: async () => new Response(JSON.stringify({ unreadTotal: 1, slot: 2, email: { id: 'e1', threadId: 't1' } }), { status: 200 }),
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown[0].options.actions).toBeUndefined();
     });
 
@@ -178,7 +176,7 @@ describe('the buttons of a notification', () => {
           if (options.actions) throw new TypeError('bad action');
         },
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(2);
       expect(w.shown[1].options.actions).toBeUndefined();
       expect(w.shown[1].options.data).toMatchObject({ emailId: 'e1', login: 'fp' });
@@ -190,7 +188,7 @@ describe('the buttons of a notification', () => {
       const cache = await caches.open(PUSH_CACHE);
       await cache.put(`${ORIGIN}/__push-state/notified/a`, new Response(JSON.stringify({ ids: ['e1'] })));
       const w = worker({ caches, notifications: [existing] });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(1);
       expect((w.shown[0].options.actions as unknown[]).length).toBe(3);
     });

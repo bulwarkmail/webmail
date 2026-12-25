@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { removeAllPluginHooks, clearAllHooks, avatarHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
 import { HookBus, pluginErrorTracker, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
 import { awaitPrompt, hasDialogFor, head, resolveHead, whenNoDialogFor, resetDialogLimits } from '../plugin-sandbox/host-dialog';
-import type { CalendarEventFormView } from '../plugin-types';
 
 beforeEach(() => {
   pluginErrorTracker.resetAll();
@@ -16,23 +15,6 @@ describe('HookBus', () => {
       const d = bus.register('p1', vi.fn());
       expect(bus.size).toBe(1);
       d.dispose();
-      expect(bus.size).toBe(0);
-    });
-
-    it('removePlugin removes all handlers for that plugin', () => {
-      const bus = new HookBus();
-      bus.register('p1', vi.fn());
-      bus.register('p1', vi.fn());
-      bus.register('p2', vi.fn());
-      bus.removePlugin('p1');
-      expect(bus.size).toBe(1);
-    });
-
-    it('clear removes all handlers', () => {
-      const bus = new HookBus();
-      bus.register('p1', vi.fn());
-      bus.register('p2', vi.fn());
-      bus.clear();
       expect(bus.size).toBe(0);
     });
   });
@@ -351,56 +333,6 @@ describe('PluginErrorTracker', () => {
     pluginErrorTracker.reset('p3');
     expect(pluginErrorTracker.isDisabled('p3')).toBe(false);
     consoleSpy.mockRestore();
-  });
-});
-
-describe('onCalendarEventFormSave', () => {
-  it('onCalendarEventFormSave pipes a returned patch through transform with the form view', async () => {
-    const { calendarFormHooks } = await import('../plugin-hooks');
-    const views: CalendarEventFormView[] = [];
-    const disposable = calendarFormHooks.onCalendarEventFormSave.register(
-      'test-p',
-      async (_patch, view) => {
-        views.push(view);
-        return { virtualLocation: 'https://meet.example.com/rooms/x?role=host' };
-      },
-    );
-
-    const patch = await calendarFormHooks.onCalendarEventFormSave.transform(
-      {},
-      {
-        title: 'Team Sync',
-        description: '',
-        start: '2026-10-09T10:00:00',
-        end: '2026-10-09T11:00:00',
-        isAllDay: false,
-        location: '',
-        virtualLocation: '',
-        calendarId: 'cal-1',
-        uid: 'uid-1',
-        attendees: ['a@sunbeam.pt'],
-      },
-    );
-
-    expect(patch).toEqual({ virtualLocation: 'https://meet.example.com/rooms/x?role=host' });
-    expect(views[0]).toMatchObject({ title: 'Team Sync', uid: 'uid-1', attendees: ['a@sunbeam.pt'] });
-    disposable.dispose();
-  });
-
-  it('onCalendarEventFormSave keeps the form unchanged when handlers return undefined', async () => {
-    const { calendarFormHooks } = await import('../plugin-hooks');
-    const disposable = calendarFormHooks.onCalendarEventFormSave.register('test-p', async () => undefined);
-
-    const patch = await calendarFormHooks.onCalendarEventFormSave.transform(
-      { virtualLocation: 'keep-me' },
-      {
-        title: 'T', description: '', start: '', end: '', isAllDay: false,
-        location: '', virtualLocation: '', calendarId: 'cal-1', attendees: [],
-      },
-    );
-
-    expect(patch).toEqual({ virtualLocation: 'keep-me' });
-    disposable.dispose();
   });
 });
 

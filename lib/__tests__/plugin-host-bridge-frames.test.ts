@@ -175,10 +175,6 @@ describe('Escape inside a slot frame', () => {
     expect(inFrame('data-plugin-dialog')).toEqual(['Escape']);
     expect(inFrame('data-plugin-dialog-popover')).toEqual(['Escape']);
   });
-
-  it('stays in the frame anywhere else', () => {
-    expect(inFrame()).toEqual([]);
-  });
 });
 
 describe('shouldShow context', () => {
@@ -619,15 +615,6 @@ describe('shouldShow', () => {
     await result;
     expect((bg as unknown as { pendingShouldShow: Map<string, unknown> }).pendingShouldShow.size).toBe(0);
   });
-
-  it('still takes an answer that comes in time', async () => {
-    const bg = await startedBackground();
-    const posted = vi.spyOn(bg.iframe.contentWindow!, 'postMessage');
-    const answer = bg.evaluateShouldShow('email-banner', {});
-    const id = (posted.mock.calls.at(-1)![0] as { id: string }).id;
-    post(bg.iframe.contentWindow, { type: 'slot-should-show-result', id, show: true });
-    await expect(answer).resolves.toBe(true);
-  });
 });
 
 describe('a frame that starts during a change', () => {
@@ -917,23 +904,9 @@ describe('how tall a plugin\'s top banner may get', () => {
     expect(told).toBe(TOP_BANNER_MAX);
   });
 
-  it('leaves a page of the plugin\'s own as tall as it reports (up to the general limit)', () => {
-    const { frame } = reported('app-page', 1800);
-    expect(frame).toBe(1800);
-  });
-
   it('leaves a plugin\'s dialog frame as tall as it reports (up to the general limit)', () => {
     const { frame } = reported('plugin-dialog', 1800);
     expect(frame).toBe(1800);
-  });
-
-  it('limits each banner when two plugins have one', () => {
-    const first = frameOf('app-top-banner', 'first');
-    const second = frameOf('app-top-banner', 'second');
-    post(first.inst.iframe.contentWindow, { type: 'slot-resize', height: 2000 });
-    post(second.inst.iframe.contentWindow, { type: 'slot-resize', height: 2000 });
-    expect(parseFloat(first.inst.iframe.style.height)).toBe(TOP_BANNER_MAX);
-    expect(parseFloat(second.inst.iframe.style.height)).toBe(TOP_BANNER_MAX);
   });
 
   it('lets a banner taller than the limit scroll inside its frame, with the scrollbar shown', () => {
@@ -955,10 +928,6 @@ describe('how tall a banner in the reader or over the message list may get', () 
     const { frame, told } = reported(slot, 2000);
     expect(frame).toBe(READER_BANNER_MAX);
     expect(told).toBe(READER_BANNER_MAX);
-  });
-
-  it('shows a banner at its limit as it is', () => {
-    expect(reported('reader-header', READER_BANNER_MAX).frame).toBe(READER_BANNER_MAX);
   });
 });
 

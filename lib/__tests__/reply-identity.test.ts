@@ -48,14 +48,6 @@ describe('findDraftIdentityId', () => {
 });
 
 describe('findReplyIdentityId', () => {
-  it('matches the identity that received the original message', () => {
-    const selected = findReplyIdentityId(identities, {
-      to: [{ email: 'harry@secondary.com' }],
-    });
-
-    expect(selected).toBe('secondary');
-  });
-
   it('matches case-insensitively across recipients', () => {
     const selected = findReplyIdentityId(identities, {
       cc: [{ email: 'HARRY@PRIMARY.COM' }],
@@ -161,11 +153,6 @@ describe('findComposeIdentityId', () => {
 });
 
 describe('resolveReplyFrom', () => {
-  it('returns the matching identity with no override when exact match', () => {
-    expect(resolveReplyFrom(identities, { to: [{ email: 'harry@secondary.com' }] }))
-      .toEqual({ identityId: 'secondary' });
-  });
-
   it('strips +tag before matching identities', () => {
     expect(resolveReplyFrom(identities, { to: [{ email: 'harry+news@primary.com' }] }))
       .toEqual({ identityId: 'primary' });

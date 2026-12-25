@@ -18,7 +18,6 @@ import { dayLabelsByDate, resetDayLabels } from '../plugin-sandbox/day-labels';
 import { allPages, resetPages } from '../plugin-sandbox/pages';
 import { onPanelRequest, resetPanelRequests } from '../plugin-sandbox/panel-requests';
 import { onPageNavigation, resetPageNavigation } from '../plugin-sandbox/page-navigation';
-import { onOpenTask, resetOpenTask } from '../plugin-sandbox/open-task';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { StreamSink } from '../plugin-sandbox/proxy-client';
@@ -235,31 +234,6 @@ describe('day labels and pages', () => {
 
     it('answers false while nothing can move the tab', async () => {
       await expect(dispatchApiCall(paged, 'ui.openPage', ['files'])).resolves.toBe(false);
-    });
-  });
-
-  describe('ui.openTask', () => {
-    beforeEach(() => { resetOpenTask(); });
-
-    it('opens the task in the calendar\'s editor and says whether it did', async () => {
-      const seen: string[] = [];
-      onOpenTask((id) => { seen.push(id); return id === 't1'; });
-      const tasky = plugin({ id: 'ot1', permissions: ['ui:tasks'] });
-      await expect(dispatchApiCall(tasky, 'ui.openTask', ['t1'])).resolves.toBe(true);
-      await expect(dispatchApiCall(plugin({ id: 'ot1', permissions: ['tasks:read'] }), 'ui.openTask', ['gone'])).resolves.toBe(false);
-      expect(seen).toEqual(['t1', 'gone']);
-    });
-
-    it('answers false while no calendar is on screen', async () => {
-      await expect(dispatchApiCall(plugin({ id: 'ot2', permissions: ['ui:tasks'] }), 'ui.openTask', ['t1'])).resolves.toBe(false);
-    });
-
-    it('needs ui:tasks or tasks:read and a task id', async () => {
-      const seen: string[] = [];
-      onOpenTask((id) => { seen.push(id); return true; });
-      await expect(dispatchApiCall(plugin({ id: 'ot3', permissions: ['calendar:read'] }), 'ui.openTask', ['t1'])).rejects.toThrow(/lacks permission/);
-      await expect(dispatchApiCall(plugin({ id: 'ot3', permissions: ['ui:tasks'] }), 'ui.openTask', [42])).rejects.toThrow(/taskId/);
-      expect(seen).toEqual([]);
     });
   });
 

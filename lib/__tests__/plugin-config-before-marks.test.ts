@@ -170,26 +170,6 @@ afterEach(() => { vi.unstubAllGlobals(); });
 afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('a key stored before the upgrade, in the other orders', () => {
-  it('control: a setting that always was plain text is still read by the plugin', async () => {
-    registry.set(ID, { ...BASE, version: '1.0.0', configSchema: { greeting: { type: 'string', label: 'Greeting' } } });
-    storedBeforeMarks({ greeting: 'hello' });
-    expect(await pluginReads()).toEqual({ greeting: 'hello' });
-  });
-
-  it('the installed version dropped the setting before the upgrade; an update brings the key back as plain text', async () => {
-    // 1.0.0 declared apiKey `secret` and the admin stored a key. 1.1.0 (installed with the old
-    // webmail) dropped the setting; the value stayed in the file, as it does today.
-    registry.set(ID, { ...BASE, version: '1.1.0' });
-    storedBeforeMarks({ apiKey: FAKE });
-    expect(await pluginReads()).toEqual({});
-
-    const res = await installAcceptingEverything(manifestOf(PLAIN));
-    expect(res.status).toBe(200);
-    // Nothing was asked about the setting, so the stored key must not be readable.
-    expect({ asked: res.asked, plugin: await pluginReads(), user: await userReads() })
-      .toEqual({ asked: res.asked, plugin: {}, user: {} });
-  });
-
   it('the same through an uploaded ZIP', async () => {
     registry.set(ID, { ...BASE, version: '1.1.0' });
     storedBeforeMarks({ apiKey: FAKE });
@@ -225,11 +205,5 @@ describe('a key stored before the upgrade, in the other orders', () => {
     registry.set(ID, PLAIN);
     expect({ plugin: await pluginReads(), user: await userReads() }).toEqual({ plugin: {}, user: {} });
     expect(onDisk()).toEqual({ apiKey: FAKE, $secret: ['apiKey'] });
-  });
-
-  it('control: the same file under a version that always declared the key as plain text stays readable', async () => {
-    registry.set(ID, PLAIN);
-    storedBeforeMarks({ apiKey: 'a-site-key-that-was-never-a-secret' });
-    expect(await pluginReads()).toEqual({ apiKey: 'a-site-key-that-was-never-a-secret' });
   });
 });

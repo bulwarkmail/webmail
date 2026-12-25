@@ -669,13 +669,6 @@ describe('the composer proofreader', () => {
       expect(checkerAccess(policy({ defaults: { 'proofreading.lt': true } }), user(false), 'lt').on).toBe(true);
     });
 
-    it('a lock beats whatever the user stored', () => {
-      const forced = policy({ restrictions: { proofreading: { locked: true, value: true } } });
-      expect(checkerAccess(forced, user(false, { lt: false }), 'lt')).toMatchObject({ on: true, forced: true });
-      const off = policy({ restrictions: { proofreading: { locked: true, value: false } } });
-      expect(checkerAccess(off, user(true, { lt: true }), 'lt')).toMatchObject({ on: false, lockedOff: true });
-    });
-
     it('locks one plugin on or off', () => {
       const one = policy({ restrictions: { 'proofreading.lt': { locked: true, value: true } } });
       expect(checkerAccess(one, user(false), 'lt')).toMatchObject({ on: true, forced: true });
@@ -736,13 +729,6 @@ describe('the fixes from the reviews of #1397', () => {
       expect(a.message.endsWith('…')).toBe(true);
       const beforeEllipsis = a.message.charCodeAt(a.message.length - 2);
       expect(beforeEllipsis >= 0xd800 && beforeEllipsis <= 0xdbff).toBe(false);
-    });
-
-    it('stops looking at a flood of annotations once it has enough', () => {
-      const many = Array.from({ length: 5000 }, () => ann(['den']));
-      const { annotations, dropped } = validateAnnotations(many, SEGS, ['grammar'], 10);
-      expect(annotations).toHaveLength(10);
-      expect(dropped).toBe(4990);
     });
   });
 

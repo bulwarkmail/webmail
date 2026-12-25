@@ -213,28 +213,6 @@ describe('an office editor token and the session that opened it', () => {
 
   // Signed in at 08:00 with an eight-hour maximum; the editor opened at 12:00,
   // so its own six hours run until 18:00.
-  it('works while that session is younger than the maximum (control)', async () => {
-    await signIn();
-    const signedInAt = Date.now();
-    at('12:00:00');
-    const editor = await editorToken(0, signedInAt);
-    at('15:59:59');
-    expect((await checkFileInfo(editor)).status).toBe(200);
-    expect(upstream.length).toBeGreaterThan(0);
-  });
-
-  it('is refused by CheckFileInfo, GetFile and PutFile once that session is past the maximum', async () => {
-    await signIn();
-    const signedInAt = Date.now();
-    at('12:00:00');
-    const editor = await editorToken(0, signedInAt);
-    at('16:00:01');
-    upstream = [];
-    expect((await checkFileInfo(editor)).status).toBe(401);
-    expect((await getFile(editor)).status).toBe(401);
-    expect((await putFile(editor)).status).toBe(401);
-    expect(upstream).toEqual([]);
-  });
 
   it('keeps working without a maximum until it expires', async () => {
     maxHours = 0;

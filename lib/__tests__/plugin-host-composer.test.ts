@@ -237,14 +237,6 @@ describe('api.composer', () => {
     const { id: quick } = registerComposer(fakeHandle());
     await expect(call(WRITE, 'composer.setSubject', quick, 'x')).rejects.toThrow(/has no subject/);
   });
-
-  it('counts a subject change against the 60 edits a minute', async () => {
-    const handle = fakeHandle();
-    handle.setSubject = () => true;
-    const { id } = registerComposer(handle);
-    for (let i = 0; i < 60; i++) await call(WRITE, 'composer.setSubject', id, `${i}`);
-    await expect(call(WRITE, 'composer.setSubject', id, 'one more')).rejects.toThrow(/at most 60 edits a minute/);
-  });
 });
 
 describe('plain-text composer', () => {

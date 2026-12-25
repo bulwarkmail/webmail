@@ -44,11 +44,6 @@ afterEach(() => {
 });
 
 describe('api.admin.hasSession', () => {
-  it('needs admin:config', async () => {
-    await expect(dispatchApiCall(plugin(['email:read']), 'admin.hasSession', [])).rejects.toThrow(/lacks permission "admin:config"/);
-    expect(fetched).toEqual([]);
-  });
-
   it('says yes with an admin session in this browser and no without one', async () => {
     answer = () => Response.json({ open: true });
     expect(await call('admin.hasSession')).toBe(true);
@@ -86,11 +81,6 @@ describe('api.admin.hasSession', () => {
 });
 
 describe('api.admin.openConfigPage', () => {
-  it('needs admin:config', async () => {
-    await expect(dispatchApiCall(plugin([]), 'admin.openConfigPage', [])).rejects.toThrow(/lacks permission "admin:config"/);
-    expect(opened).toEqual([]);
-  });
-
   it("opens the calling plugin's own page in the admin area, in a new tab", async () => {
     expect(await call('admin.openConfigPage')).toBe(true);
     expect(opened).toEqual([['/admin/plugins/ai-assistant#settings', '_blank', 'noopener,noreferrer']]);

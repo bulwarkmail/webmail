@@ -3,7 +3,6 @@ import {
   groupEmailsByThread,
   sortThreadGroups,
   getThreadParticipants,
-  getEmailTagId,
   getEmailTagIds,
   getThreadTagIds,
   threadKeyFor,
@@ -96,11 +95,6 @@ describe('groupEmailsByThread', () => {
       makeEmail({ id: 'e2', keywords: { $seen: true, $forwarded: true } }),
     ];
     expect(groupEmailsByThread(emails)[0].hasForwarded).toBe(true);
-  });
-
-  it('returns empty array for null/undefined input', () => {
-    expect(groupEmailsByThread(null as unknown as Email[])).toEqual([]);
-    expect(groupEmailsByThread(undefined as unknown as Email[])).toEqual([]);
   });
 });
 
@@ -284,33 +278,6 @@ describe('getEmailTagIds', () => {
     expect(getEmailTagIds({ $seen: true })).toEqual([]);
     expect(getEmailTagIds(undefined)).toEqual([]);
   });
-});
-
-describe('getEmailTagId', () => {
-  it('returns label from $label: keyword', () => {
-    expect(getEmailTagId({ '$label:red': true, $seen: true })).toBe('red');
-  });
-
-  it('returns label from legacy $color: keyword', () => {
-    expect(getEmailTagId({ '$color:red': true, $seen: true })).toBe('red');
-  });
-
-  it('returns null when no color keyword', () => {
-    expect(getEmailTagId({ $seen: true, $flagged: true })).toBeNull();
-  });
-
-  it('returns null for undefined keywords', () => {
-    expect(getEmailTagId(undefined)).toBeNull();
-  });
-
-  it('ignores keywords set to false', () => {
-    expect(getEmailTagId({ '$label:red': false } as unknown as Record<string, boolean>)).toBeNull();
-  });
-
-  it('prefers $label: over $color: when both exist', () => {
-    expect(getEmailTagId({ '$label:blue': true, '$color:red': true })).toBe('blue');
-  });
-
 });
 
 describe('getThreadTagIds', () => {

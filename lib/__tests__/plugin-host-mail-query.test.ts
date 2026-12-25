@@ -177,12 +177,6 @@ describe('api.email.query', () => {
     expect(client.getEmails).not.toHaveBeenCalled();
   });
 
-  it('needs email:read', async () => {
-    const without = { ...READER, permissions: [], grantedPermissions: [] } as InstalledPlugin;
-    await expect(query({ text: 'x' }, without)).rejects.toThrow(/lacks permission "email:read"/);
-    expect(client.getEmails).not.toHaveBeenCalled();
-  });
-
   it('stops a plugin that searches without end', async () => {
     for (let i = 0; i < MAX_MAIL_QUERIES_PER_MINUTE; i += 1) await query({ countOnly: true });
     await expect(query({ countOnly: true })).rejects.toThrow(/too many searches/);

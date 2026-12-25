@@ -211,7 +211,6 @@ describe('setupQuoteCollapse', () => {
     expect(document.body.lastElementChild).toBeVisible();
     expect(checkbox().checked).toBe(true);
     expect(shownLabel()).toBe(labels.hide);
-    expect(shownLabel()).toBe(labels.hide);
   });
 
   it.each([
@@ -239,13 +238,11 @@ describe('setupQuoteCollapse', () => {
     expect(document.getElementById('after')).toBeVisible();
     expect(checkbox().checked).toBe(false);
     expect(shownLabel()).toBe(labels.show);
-    expect(shownLabel()).toBe(labels.show);
     expect(quote.innerHTML).toBe(content);
 
     button.click();
     expect(quote).toBeVisible();
     expect(checkbox().checked).toBe(true);
-    expect(shownLabel()).toBe(labels.hide);
     expect(shownLabel()).toBe(labels.hide);
     expect(quote.innerHTML).toBe(content);
   });

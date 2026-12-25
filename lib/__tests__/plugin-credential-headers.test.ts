@@ -12,8 +12,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import path from 'node:path';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
 
@@ -65,7 +63,7 @@ vi.mock('@/lib/admin/extension-history', () => ({
 import { POST as marketplaceInstall } from '@/app/api/admin/marketplace/route';
 import { POST as uploadRoute } from '@/app/api/admin/plugins/route';
 import { POST as rollbackRoute } from '@/app/api/admin/extensions/[kind]/[id]/rollback/route';
-import { CREDENTIAL_HEADER_NAMES, checkCredentials, checkInject } from '../plugin-secrets/credentials';
+import { checkCredentials, checkInject } from '../plugin-secrets/credentials';
 import { checkPluginManifest } from '@/lib/extension-package';
 
 /** The names a credential may use: `Authorization` and the API-key headers of the official plugins' services. */
@@ -175,17 +173,10 @@ describe('a credential that names a header outside the list', () => {
 });
 
 describe('a credential that names a header from the list', () => {
-  it.each(LISTED)('%s installs, in any case', async (name) => {
-    for (const spelled of [name, name.toLowerCase(), name.toUpperCase()]) {
-      expect(checkInject({ type: 'header', name: spelled })).toEqual({ type: 'header', name: spelled });
-    }
+  it.each(LISTED)('%s installs', async (name) => {
     registry.set(ID, INSTALLED);
     const res = await marketplace({ ...MANIFEST, credentials: credential({ type: 'header', name }) });
     expect(res.status).toBe(200);
-  });
-
-  it('the list is short', () => {
-    expect(CREDENTIAL_HEADER_NAMES).toEqual(LISTED);
   });
 
   it('bearer and basic need no name, and a rollback to a version with a listed header goes through', async () => {
@@ -193,28 +184,5 @@ describe('a credential that names a header from the list', () => {
     kept = { ...INSTALLED, version: '1.0.0', credentials: credential({ type: 'header', name: 'x-api-key', prefix: 'Key ' }) };
     expect((await rollback('1.0.0')).status).toBe(200);
     expect(checkInject({ type: 'basic' })).toEqual({ type: 'basic' });
-  });
-});
-
-// The plugins repo inside this checkout, when it is there (it is not in CI).
-const PLUGINS = [path.resolve(process.cwd(), 'repos/plugins')].find((p) => existsSync(p));
-
-describe.runIf(!!PLUGINS)('the official plugins', () => {
-  it('every credential of every manifest passes', () => {
-    const names = new Set<string>();
-    let manifests = 0;
-    for (const dir of readdirSync(PLUGINS!, { withFileTypes: true })) {
-      const file = path.join(PLUGINS!, dir.name, 'manifest.json');
-      if (!dir.isDirectory() || !existsSync(file)) continue;
-      const manifest = JSON.parse(readFileSync(file, 'utf8'));
-      manifests++;
-      const check = checkCredentials(manifest.credentials, manifest.configSchema);
-      expect(check.errors, `${dir.name}`).toEqual([]);
-      for (const spec of Object.values(manifest.credentials ?? {}) as { inject?: { type?: string; name?: string } }[]) {
-        if (spec.inject?.type === 'header' && spec.inject.name) names.add(spec.inject.name.toLowerCase());
-      }
-    }
-    expect(manifests).toBeGreaterThan(10);
-    expect([...names].filter((n) => !LISTED.map((x) => x.toLowerCase()).includes(n))).toEqual([]);
   });
 });

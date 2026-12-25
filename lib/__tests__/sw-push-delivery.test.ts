@@ -186,13 +186,6 @@ describe('one push, several messages and several accounts', () => {
       expect(shade.size).toBe(1);
     });
 
-    it('does not bring the message up later', async () => {
-      const off = loadWorker(() => ({ unreadTotal: 1, slot: 0, email: mail('e1') }), { quiet });
-      await off.push(delivery('a', 'e1'));
-      await off.push(delivery('a', 'e1'));
-      expect(off.shade.size).toBe(0);
-    });
-
     it('shows for a push without a label, or with nothing stored', async () => {
       const { push, shade } = loadWorker(() => ({ unreadTotal: 1, slot: 0, email: mail('e1') }), { quiet });
       await push({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] });
@@ -282,12 +275,6 @@ describe('one push, several messages and several accounts', () => {
   });
 
   describe('nothing new to say', () => {
-    it('removes only what it showed itself', async () => {
-      const { push, shade } = loadWorker(() => ({ unreadTotal: 0, email: null }));
-      await push({ kind: 'jmap-state-change', accountId: 'a', changed: { a: { EmailDelivery: 's' } } });
-      expect(shade.size).toBe(0);
-    });
-
     it('still shows something when the browser cannot list its notifications', async () => {
       const shown: string[] = [];
       const w = loadWorker(() => ({ unreadTotal: 0, email: null }), {

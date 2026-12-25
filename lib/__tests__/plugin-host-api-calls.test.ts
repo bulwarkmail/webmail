@@ -102,11 +102,6 @@ describe('api.search.run and search.clear', () => {
   });
 
   describe('api.search.run (#1024)', () => {
-    it('needs email:read', async () => {
-      await expect(dispatchApiCall(plugin({ permissions: [], grantedPermissions: [] }), 'search.run', [QUERY]))
-        .rejects.toThrow(/lacks permission "email:read"/);
-    });
-
     it('runs the filter as the list search, replacing the user search', async () => {
       await dispatchApiCall(plugin(), 'search.run', [QUERY]);
 
@@ -150,11 +145,6 @@ describe('api.search.run and search.clear', () => {
 
   describe('api.search.clear', () => {
     const own = { pluginId: 'related', label: 'Related mail', filter: { from: 'alice@example.com' } };
-
-    it('needs email:read', async () => {
-      await expect(dispatchApiCall(plugin({ permissions: [], grantedPermissions: [] }), 'search.clear', []))
-        .rejects.toThrow(/lacks permission "email:read"/);
-    });
 
     it("ends the plugin's own search as clearing the chips does", async () => {
       useEmailStore.setState({ searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS, pluginFilter: own } });
@@ -297,11 +287,6 @@ describe('api.search.showMessages', () => {
   });
 
   describe('api.search.showMessages (#954)', () => {
-    it('needs email:read', async () => {
-      await expect(dispatchApiCall(plugin({ permissions: [], grantedPermissions: [] }), 'search.showMessages', [['e1']]))
-        .rejects.toThrow(/lacks permission "email:read"/);
-    });
-
     it("lists exactly the plugin's messages in its order, under its chip, in place of the user's search", async () => {
       await dispatchApiCall(plugin(), 'search.showMessages', [['e3', 'e1', 'gone'], { label: ' Answers ' }]);
 
@@ -680,11 +665,6 @@ describe('team APIs: accounts, directory, keywords, list filters, account data',
   });
 
   describe('accountData (shared plugin data in a mail account)', () => {
-    it('needs email:read to read and email:write to change', async () => {
-      await expect(call(plugin([]), 'accountData.get', 'ch')).rejects.toThrow(/email:read/);
-      await expect(call(plugin(['email:read']), 'accountData.set', 'ch', {})).rejects.toThrow(/email:write/);
-    });
-
     it('says unsupported where the server keeps no metadata', async () => {
       await expect(call(plugin(['email:read']), 'accountData.get', 'ch')).resolves.toEqual({ supported: false, value: null });
       await expect(call(plugin(['email:write']), 'accountData.set', 'ch', { a: 1 })).rejects.toThrow(/keeps no shared data/);

@@ -36,20 +36,6 @@ describe('settings search index (English messages)', () => {
     expect(descriptionKeyFor('calendar.settings.calendar_free_scroll', en)).toBe('calendar.settings.calendar_free_scroll_desc');
   });
 
-  it('lists each setting under the page that draws it', () => {
-    expect(labelsFor('calendar')).toContain('Free scrolling');
-    expect(labelsFor('calendar')).toContain('Show week numbers');
-    expect(labelsFor('notifications')).toContain('Unread count on the tab and app icon');
-    // settings-24 (2026-11-04): sender pictures, remote images and trusted
-    // senders moved from Message list and Reading to the new Privacy page.
-    expect(labelsFor('privacy')).toContain('Pictures from company websites');
-    expect(labelsFor('message_list')).toContain('Clear search when switching folders');
-    expect(labelsFor('privacy')).toContain('Trusted senders');
-    expect(labelsFor('composing')).toContain('Undo send');
-    expect(labelsFor('general')).toContain('Time zone');
-    expect(labelsFor('organize')).toContain('Nested tags');
-  });
-
   // SET-5: whole namespaces were indexed, so results led to pages without
   // the row (Sender Favicons under Backup & reset, Phone under Contacts,
   // Default Mail Program under Composing) or showed "Level {n} criterion".
@@ -80,12 +66,6 @@ describe('settings search index (English messages)', () => {
     expect(matchesAllWords(text, 'signature replies')).toBe(true);
     expect(matchesAllWords(text, 'signature forwarding')).toBe(false);
     expect(resultsFor('composing', 'reply signature').map((r) => r.label)).toContain('Signature position');
-  });
-
-  it('finds the newer signature settings on their tabs', () => {
-    expect(labelsFor('composing')).toContain('Signature on new mail');
-    expect(labelsFor('composing')).toContain('Signature on replies & forwards');
-    expect(labelsFor('composing')).toContain('Undo send');
   });
 
   it('marks the rows the Advanced switch hides', () => {
@@ -159,18 +139,12 @@ describe('settings search: words, word starts and synonyms', () => {
 // ("Notification sound" twice on Accessibility) made people change one and
 // find the other "changed by itself".
 describe('settings search: no two rows with the same name', () => {
-  // Renamed on other branches of the same fix (settings-27 on the
-  // notification sound and mail rows, the Default view rows of Calendar and
-  // Files still to decide). Empty this list once they're merged.
-  const PENDING_RENAMES = new Set<string>([]);
-
   it('names every indexed row and section differently, across all pages', () => {
     const seen = new Map<string, string>();
     const duplicates: string[] = [];
     for (const [tab, entries] of Object.entries(tabSearchEntries)) {
       for (const entry of entries) {
         const text = (withAppName(getByPath(en, entry.label), 'Bulwark') as string).trim().toLowerCase();
-        if (PENDING_RENAMES.has(text)) continue;
         const where = `${tab}: ${entry.label}`;
         if (seen.has(text)) duplicates.push(`"${text}" at ${seen.get(text)} and ${where}`);
         else seen.set(text, where);

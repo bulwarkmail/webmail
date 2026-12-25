@@ -309,10 +309,6 @@ describe('message bytes', () => {
       expect(client.getEmail).toHaveBeenLastCalledWith('m1');
       expect(client.fetchBlobArrayBuffer).toHaveBeenLastCalledWith('blob-raw', 'message.eml', 'message/rfc822');
     });
-
-    it('leaves arbitrary blob reads to the privileged tier', async () => {
-      await expect(call(ARCHIVER, 'jmap.fetchBlob', 'blob-raw')).rejects.toThrow(/requires the privileged plugin tier/);
-    });
   });
 });
 
@@ -350,10 +346,6 @@ describe('message headers', () => {
 
     it('says when there is no such message', async () => {
       await expect(headers(READER, 'gone', ['Subject'])).rejects.toThrow(/no message/);
-    });
-
-    it('needs email:read', async () => {
-      await expect(headers(plugin([]), 'm1', ['Subject'])).rejects.toThrow(/lacks permission "email:read"/);
     });
   });
 

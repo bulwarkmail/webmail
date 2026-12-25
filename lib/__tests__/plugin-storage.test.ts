@@ -53,13 +53,4 @@ describe('pluginStorage', () => {
       expect(result).toBe(css);
     });
   });
-
-  describe('previews', () => {
-    it('saves and retrieves preview data URI', async () => {
-      const dataUri = 'data:image/png;base64,iVBORw0KGgo=';
-      await pluginStorage.savePreview('prev-save-1', dataUri);
-      const result = await pluginStorage.getPreview('prev-save-1');
-      expect(result).toBe(dataUri);
-    });
-  });
 });

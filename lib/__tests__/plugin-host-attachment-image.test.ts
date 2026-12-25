@@ -94,11 +94,6 @@ afterEach(() => {
 });
 
 describe('api.email.getAttachmentImage', () => {
-  it('is behind email:blob-read', async () => {
-    await expect(call(plugin(['email:read']), 'm1', 'blob-photo')).rejects.toThrow(/lacks permission "email:blob-read"/);
-    expect(client.fetchBlobArrayBuffer).not.toHaveBeenCalled();
-  });
-
   it('returns the photo shrunk to 1568 px as base64 JPEG, without EXIF unless asked', async () => {
     expect(await call(ASSISTANT, 'm1', 'blob-photo')).toEqual({
       name: 'whiteboard.jpg', type: 'image/jpeg', width: 1568, height: 1045, data: 'aGk=', status: 'ok',

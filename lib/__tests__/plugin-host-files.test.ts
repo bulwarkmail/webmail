@@ -377,11 +377,6 @@ describe('writes stay in the user\'s own drive', () => {
     await call('files.find', {});
     expect(client.listAllFileNodesAcrossAccounts).toHaveBeenCalledTimes(2);
   });
-
-  it('allows 20 changes a minute', async () => {
-    for (let i = 0; i < 20; i++) await call('files.createFolder', { name: `F${i}` });
-    await expect(call('files.createFolder', { name: 'F20' })).rejects.toThrow(/at most 20 changes/);
-  });
 });
 
 

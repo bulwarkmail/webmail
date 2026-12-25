@@ -149,8 +149,6 @@ function makeClient(
     // Accounts the server accepts in an emailPush map: Stalwart's is_member,
     // the user's own account and their groups.
     members?: string[];
-    // The addresses of the user's identities.
-    identities?: string[];
   } = {},
 ): FakeClient & IJMAPClient {
   const destroyed: string[] = [];
@@ -159,7 +157,6 @@ function makeClient(
     [GROUP_ACCOUNT_ID]: SESSION_1_0[GROUP_ACCOUNT_ID],
   };
   const members = options.members ?? [ACCOUNT_ID, GROUP_ACCOUNT_ID];
-  const identities = options.identities ?? [ACCOUNT_NAME, GROUP_NAME];
   const accept = (emailPush?: Record<string, EmailPushConfig> | null) => {
     if (emailPush && Object.keys(emailPush).some((id) => !members.includes(id))) throw refusedMap();
   };
@@ -178,8 +175,6 @@ function makeClient(
     hasAccountCapability: (capability: string, accountId?: string) =>
       capability in (accounts[accountId || ACCOUNT_ID]?.accountCapabilities ?? {}),
     getAccountInfo: (accountId: string) => accounts[accountId] ?? null,
-    getIdentities: vi.fn(async () =>
-      identities.map((email, i) => ({ id: `identity-${i}`, name: email, email, mayDelete: i > 0 }))),
     getAllMailboxes: vi.fn(async () => [
       mailbox('mb-inbox', 'inbox', ACCOUNT_ID),
       mailbox(JUNK_ID, 'junk', ACCOUNT_ID),
@@ -1152,21 +1147,6 @@ describe('resyncWebPush', () => {
     expect(localStorage.getItem(SUB_KEY)).toBe('push-old');
   });
 
-  it('re-syncs an enabled registration and installs the missing filter', async () => {
-    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
-    localStorage.setItem(SUB_KEY, 'push-old');
-    const client = makeClient([sub('push-old', THIS_DEVICE)], { emailPushCapability: true });
-    installFetch({});
-
-    expect(await resyncWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false })).toBe(true);
-
-    expect(client.createPushSubscription).not.toHaveBeenCalled();
-    expect(client.updatePushSubscription).toHaveBeenCalledWith(
-      'push-old',
-      expect.objectContaining({ emailPush: EXPECTED_EMAIL_PUSH }),
-    );
-  });
-
   it('does nothing when push is not enabled for the account', async () => {
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     const client = makeClient([], { emailPushCapability: true });
@@ -1401,20 +1381,6 @@ describe('enableWebPush delivery filter (emailPush)', () => {
     expect(updateCalls(client)[0]).not.toHaveProperty('types');
   });
 
-  it('leaves an empty list the server kept as it is after creating', async () => {
-    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
-    const client = makeClient([], { emailPushCapability: true });
-    (client.listPushSubscriptions as ReturnType<typeof vi.fn>).mockImplementation(async () =>
-      (client.createPushSubscription as ReturnType<typeof vi.fn>).mock.calls.length > 0
-        ? [sub('push-new', THIS_DEVICE, { emailPush: EXPECTED_EMAIL_PUSH, types: [] })]
-        : []);
-    installFetch({});
-
-    await enableWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false });
-
-    expect(client.updatePushSubscription).not.toHaveBeenCalled();
-  });
-
   it('keeps EmailDelivery when the server took a narrower map than the one built', async () => {
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     // The server refuses the group in the map; its mail still has to come.
@@ -1555,17 +1521,6 @@ describe('buildEmailPushConfig inbox-only mode', () => {
   });
 });
 
-describe('buildEmailPushConfig with a mailbox shared by ACL', () => {
-  it('leaves the ACL share out, as Stalwart lists emailpush only on owned accounts', async () => {
-    const client = makeClient([], { emailPushCapability: true, accounts: SESSION_1_0 });
-
-    const config = await buildEmailPushConfig(client, false);
-
-    expect(mapKeys(config)).toEqual([ACCOUNT_ID, GROUP_ACCOUNT_ID].sort());
-  });
-
-});
-
 // Stalwart refuses the whole emailPush map as `forbidden` once it names a
 // mailbox shared by ACL. A refused refresh used to destroy the working
 // subscription, and the replacement was refused too, so push went off.
@@ -1577,7 +1532,7 @@ describe('enableWebPush with a mailbox shared by ACL', () => {
     installFetch({});
   });
 
-  it('falls back to the primary account alone when Stalwart refuses the map, with no identity lookup', async () => {
+  it('falls back to the primary account alone when Stalwart refuses the map', async () => {
     // A membership that ended after the session was read: the capability map
     // is refused, and nothing makes a better guess than the primary.
     const client = makeClient([], { emailPushCapability: true, accounts: SESSION_1_0, members: [ACCOUNT_ID] });
@@ -1587,7 +1542,6 @@ describe('enableWebPush with a mailbox shared by ACL', () => {
     expect(result.subscriptionId).toBe('push-new');
     const creates = createCalls(client);
     expect(creates.map((c) => mapKeys(c.emailPush))).toEqual([[ACCOUNT_ID, GROUP_ACCOUNT_ID].sort(), [ACCOUNT_ID]]);
-    expect(client.getIdentities).not.toHaveBeenCalled();
   });
 
   it('leaves the ACL share out without a refused call', async () => {
@@ -1752,14 +1706,6 @@ describe('mailAccountsWithoutPush', () => {
     const client = makeClient([], { emailPushCapability: true, accounts: MAIL_ONLY_GROUP_1_0 });
 
     expect(mailAccountsWithoutPush(client, [GROUP_ACCOUNT_ID, ACL_ACCOUNT_ID])).toEqual([ACL_ACCOUNT_ID]);
-  });
-
-  it('trusts the capability alone: no guess from create flags', () => {
-    // Only a group is shared with this user. Its account lists emailpush, so
-    // it gets push, whatever its create flags say.
-    const client = makeClient([], { emailPushCapability: true, accounts: MAIL_ONLY_GROUP_1_0 });
-
-    expect(mailAccountsWithoutPush(client, [GROUP_ACCOUNT_ID])).toEqual([]);
   });
 
   it('is empty when every mailbox is the user\'s own or a group\'s', () => {

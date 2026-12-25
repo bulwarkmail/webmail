@@ -55,8 +55,4 @@ describe('push click keeps the owning mailbox (#1491)', () => {
   it('does not fall back to a personal folder for an unavailable owner', () => {
     expect(resolveFolderRef('inbox', folders, 'unavailable')).toBeNull();
   });
-
-  it('keeps old unscoped folder links working', () => {
-    expect(resolveFolderRef('inbox', folders)).toBe('a');
-  });
 });

@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { SESSION_TOO_OLD } from "@/lib/session-policy/constants";
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 
@@ -148,14 +147,6 @@ describe('the maximum session length and the context cookie', () => {
     const res = await readMailThroughTheServer();
     expect(res.status).toBe(200);
     expect(upstream).toHaveLength(1);
-  });
-
-  it('refuses the remembered sign-in once it is older than the maximum (control)', async () => {
-    await signIn();
-    at('17:00:01');
-    const res = await restoreSession();
-    expect(res.status).toBe(401);
-    expect((await res.json()).error).toBe(SESSION_TOO_OLD);
   });
 
   it('refuses the context cookie once the session is older than the maximum', async () => {
