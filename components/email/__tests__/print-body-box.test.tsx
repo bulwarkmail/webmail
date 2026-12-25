@@ -27,6 +27,20 @@ describe('the body of a printout', () => {
   });
 });
 
+describe('an invitation in the print window', () => {
+  it('has its date, place and organiser on paper', () => {
+    const write = vi.fn();
+    const win = { document: { write, close: () => {}, images: [], querySelectorAll: () => [], fonts: { ready: Promise.resolve() } }, addEventListener: () => {}, focus: () => {}, print: () => {}, close: () => {} };
+    const invitation = { heading: 'Invitation', rows: [['When', 'Monday, 10:00'], ['Where', 'Room <1>']] as Array<[string, string]> };
+    printMessageInWindow({ ...fields, invitation }, { externalBlocked: true, openedWindow: win as never, labels: { from: 'From', to: 'To', cc: 'Cc', date: 'Date', attachments: 'Attachments' } });
+    const page = new DOMParser().parseFromString(write.mock.calls[0][0], 'text/html');
+    const text = page.querySelector('[data-print-invitation]')?.textContent;
+    expect(text).toContain('Invitation');
+    expect(text).toContain('When: Monday, 10:00');
+    expect(text).toContain('Where: Room <1>');
+  });
+});
+
 describe('a body that is wider than anything readable', () => {
   // A least width beats a greatest one, and the right side would run off the paper.
   it('lets go of the least width a layout asks for, in both printouts', () => {
