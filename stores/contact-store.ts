@@ -530,8 +530,8 @@ export function principalsToDirectory(principals: Principal[]): DirectoryEntry[]
   return entries;
 }
 
-/** The Sent-folder read loadRecentRecipients has in flight, if any. */
-let recentRecipientsLoading: Promise<void> | null = null;
+/** The Sent-folder read loadRecentRecipients has in flight, per client. */
+const recentRecipientsLoads = new WeakMap<object, Promise<void>>();
 /** Shared Sent folders (`accountId:mailboxId`) read or being read this session. */
 const sharedRecentRecipientsRead = new Set<string>();
 /** The client the recent recipients in the store were last asked for with. */
@@ -1622,8 +1622,9 @@ export const useContactStore = create<ContactStore>()(
         recentRecipientsClient = client;
         // One read of the Sent folder at a time: callers retry whenever the
         // folder list changes, which it does several times while signing in.
-        if (recentRecipientsLoading) return recentRecipientsLoading;
-        recentRecipientsLoading = (async () => {
+        const running = recentRecipientsLoads.get(client);
+        if (running) return running;
+        const load = (async () => {
           try {
             // Read the Sent folder and collect the people we've written to, so
             // compose autocomplete can suggest them (OWA-style). getEmails sorts
@@ -1632,15 +1633,18 @@ export const useContactStore = create<ContactStore>()(
             const emails = client.getSentRecipients
               ? await client.getSentRecipients(sentMailboxId, undefined, 300)
               : (await client.getEmails(sentMailboxId, undefined, 300, 0)).emails;
+            // Asked for with another login's client since: that answer counts.
+            if (recentRecipientsClient !== client) return;
             const recipients = recipientsOf(emails);
             set({ recentRecipients: recipients, recentRecipientsLoaded: true });
             debug.log('contacts', 'Loaded', recipients.length, 'recent recipients from Sent');
           } catch (error) {
             debug.error('Failed to load recent recipients:', error);
-            set({ recentRecipientsLoaded: true });
+            if (recentRecipientsClient === client) set({ recentRecipientsLoaded: true });
           }
-        })().finally(() => { recentRecipientsLoading = null; });
-        return recentRecipientsLoading;
+        })().finally(() => { recentRecipientsLoads.delete(client); });
+        recentRecipientsLoads.set(client, load);
+        return load;
       },
 
       loadSharedRecentRecipients: async (client, folders) => {

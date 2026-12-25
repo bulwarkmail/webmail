@@ -200,6 +200,7 @@ describe('trusted senders and recent recipients across an account switch', () =>
 
   it.each([
     ['trusted senders', (client: never) => useContactStore.getState().loadTrustedSendersBook(client), () => held().trusted, ofB.trusted],
+    ['recent recipients', (client: never) => useContactStore.getState().loadRecentRecipients(client, 'sent'), () => held().recent, ofB.recent],
   ])('drop an answer for the previous login while the next one loads its own: %s', async (_name, loadOne, shown, expected) => {
     const gate = deferred<void>();
     const inFlight = loadOne(loginClient('a', gate.promise) as never);
