@@ -102,6 +102,15 @@ describe('HookBus', () => {
       expect(() => bus.emitSync()).not.toThrow();
       consoleSpy.mockRestore();
     });
+
+    it('counts a handler whose promise fails', async () => {
+      const bus = new HookBus<() => Promise<void>>();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      bus.register('p1', async () => { throw new Error('boom'); });
+      for (let i = 0; i < 3; i++) bus.emitSync();
+      await vi.waitFor(() => expect(pluginErrorTracker.isDisabled('p1')).toBe(true));
+      consoleSpy.mockRestore();
+    });
   });
 
   describe('intercept', () => {

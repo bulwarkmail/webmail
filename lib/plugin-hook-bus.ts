@@ -264,7 +264,9 @@ export class HookBus<T extends (...args: any[]) => any> {
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
-        handler(...args);
+        const result: unknown = handler(...args);
+        // Nobody waits for it, but its failure counts like any other.
+        if (result instanceof Promise) result.catch((err: unknown) => pluginErrorTracker.record(pluginId, err));
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
       }
