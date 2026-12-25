@@ -119,6 +119,7 @@ export function DirectoryBrowser({
   const locale = useLocale();
   const directoryEntries = useContactStore((s) => s.directoryPrincipals);
   const directoryStatus = useContactStore((s) => s.directoryStatus);
+  const incomplete = useContactStore((s) => s.directoryIncomplete);
   const entries = ownEntries ?? directoryEntries;
   const status = ownEntries ? "ready" : directoryStatus;
   const fetchDirectory = useContactStore((s) => s.fetchDirectory);
@@ -135,10 +136,13 @@ export function DirectoryBrowser({
   const [typeFilter, setTypeFilter] = useState<DirectoryTypeFilter>("all");
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // The directory loads at sign-in; fetch here only if that never ran.
+  // The directory loads at sign-in; fetch here only if that never ran, or once on opening if colleagues may be missing.
+  const opened = useRef(false);
   useEffect(() => {
-    if (!ownEntries && client && status === "idle") void fetchDirectory(client);
-  }, [ownEntries, client, status, fetchDirectory]);
+    if (ownEntries || !client) return;
+    if (status === "idle" || (incomplete && !opened.current)) void fetchDirectory(client);
+    opened.current = true;
+  }, [ownEntries, client, status, incomplete, fetchDirectory]);
 
   useEffect(() => {
     if (autoFocusSearch) searchRef.current?.focus();

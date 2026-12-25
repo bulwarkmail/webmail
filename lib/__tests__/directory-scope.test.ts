@@ -66,6 +66,14 @@ describe('the directory rules of the admin policy', () => {
     expect(client.getIdentities).toHaveBeenCalledTimes(1);
   });
 
+  it("ask for the account's identities again after a request that failed", async () => {
+    setRules({ directorySameDomainOnly: true });
+    const client = makeClient('me@example.org', ['me@example.com']);
+    client.getIdentities.mockRejectedValueOnce(new Error('offline'));
+    expect(await shown(client)).toEqual(['me@example.org', 'ana@example.org', 'NoReply@example.org']);
+    expect(await shown(client)).toEqual(['me@example.org', 'ana@example.org', 'cy@example.com', 'NoReply@example.org']);
+  });
+
   // Server routes import the contact store, which imports this module; the
   // auth store pulls modules that only run in the browser (next build fails).
   it('import no store that only runs in the browser', () => {

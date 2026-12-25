@@ -387,6 +387,8 @@ interface ContactStore {
   directoryPrincipals: DirectoryEntry[];
   directoryLoaded: boolean;
   directoryStatus: DirectoryStatus;
+  /** The last listing may lack colleagues (the account's own domains could not be read): opening the directory asks again. */
+  directoryIncomplete?: boolean;
 
   /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for. */
   fetchContacts: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
@@ -727,18 +729,29 @@ export const useContactStore = create<ContactStore>()(
           await usePolicyStore.getState().refreshIfPartial();
           // Shared with the share dialog and free/busy, narrowed by the admin
           // policy's directory rules (lib/directory-scope.ts).
-          const { principals, status } = await (options?.background
+          const { principals, status, incomplete } = await (options?.background
             ? loadScopedPrincipalDirectory(client, { background: true })
             : loadScopedPrincipalDirectory(client));
           if (currentStoreEpoch() !== epoch) return;
           if (status === 'error') throw new PrincipalsRequestError(null);
           if (status !== 'ok') debug.log('contacts', `Directory listing is ${status}; autocomplete offers ${principals.length} principals`);
+          if (incomplete) {
+            // Colleagues may be missing: keep a list that had them, and ask again on the next look.
+            set((s) => ({
+              directoryPrincipals: s.directoryPrincipals.length > 0 ? s.directoryPrincipals : principalsToDirectory(principals),
+              directoryLoaded: true,
+              directoryStatus: 'error',
+              directoryIncomplete: true,
+            }));
+            return;
+          }
           // A restricted listing (Stalwart 1.0 without directory queries) still
           // holds the principals the user knows, for autocomplete and browsing.
           set({
             directoryPrincipals: principalsToDirectory(principals),
             directoryLoaded: true,
             directoryStatus: status === 'restricted' ? 'forbidden' : 'ready',
+            directoryIncomplete: false,
           });
         } catch (error) {
           if (currentStoreEpoch() !== epoch) return;
@@ -1002,6 +1015,7 @@ export const useContactStore = create<ContactStore>()(
           directoryPrincipals: [],
           directoryLoaded: false,
           directoryStatus: 'idle',
+          directoryIncomplete: false,
           sharedRecentRecipients: {},
         });
       },

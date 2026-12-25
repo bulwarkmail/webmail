@@ -61,6 +61,13 @@ describe('JMAPClient identity methods', () => {
       expect(result).toEqual([]);
     });
 
+    it('hands on the error when the caller asks for it', async () => {
+      const client = createClient();
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
+
+      await expect(client.getIdentities({ failures: 'throw' })).rejects.toThrow();
+    });
+
     it('should return empty array for unexpected response', async () => {
       const client = createClient();
       mockFetch({

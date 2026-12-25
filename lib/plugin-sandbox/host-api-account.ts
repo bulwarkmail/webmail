@@ -154,10 +154,15 @@ async function loadDirectory(client: IJMAPClient, accountId: string): Promise<Di
     // The admin policy's directory rules apply here as in the app's own lists
     // (loadScopedPrincipalDirectory): a list they can't be applied to comes
     // back empty and incomplete, and isn't kept for the next lookup.
+    // One narrowed without all of the account's domains isn't kept either.
     let scoped = true;
     try {
       const scope = await directoryScopeFor(client, principals);
       if (scope) principals = principals.filter((p) => inDirectoryScope(principalAddress(p), scope));
+      if (scope?.incomplete) {
+        complete = false;
+        scoped = false;
+      }
     } catch {
       principals = [];
       complete = false;

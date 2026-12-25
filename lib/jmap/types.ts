@@ -422,6 +422,8 @@ export interface PrincipalListing {
    * the permission. 0.16 has no such refusal over JMAP.
    */
   directoryQueriesOff?: boolean;
+  /** The admin policy's domain rule was applied without all of the account's own domains, so entries may be missing. */
+  incomplete?: boolean;
 }
 
 /**
