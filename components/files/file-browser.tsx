@@ -139,6 +139,8 @@ interface FileBrowserProps {
   newFileFormats?: string[];
   onDuplicate: (name: string) => Promise<void>;
   getImageUrl: (name: string) => Promise<string>;
+  /** The names in the list, in the order shown, whenever that changes. */
+  onListed?: (names: string[]) => void;
   favorites: string[];
   recentFiles: { name: string; id: string; timestamp: number }[];
   onToggleFavorite: (path: string) => void;
@@ -238,6 +240,7 @@ export function FileBrowser({
   newFileFormats = NO_FORMATS,
   onDuplicate,
   getImageUrl,
+  onListed,
   favorites,
   recentFiles,
   onToggleFavorite,
@@ -450,6 +453,7 @@ export function FileBrowser({
       return sortDir === "asc" ? cmp : -cmp;
     });
   }, [resources, inTrash, settings.showHiddenFiles, searchQuery, sortKey, sortDir]);
+  useEffect(() => { onListed?.(displayResources.map((r) => r.name)); }, [displayResources, onListed]);
 
   // Folders other principals shared with the user, listed at the root next to
   // the user's own (#1181).

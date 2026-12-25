@@ -24,7 +24,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** The link of what is on screen, sharing, the accounts of the Pro shell, and dropping files on the page. */
 export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: FilesUploads) {
-  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, navigate, previewFile, previewImage, resources, setInfoFile, setPreviewFile, setPreviewImage, shareResource, supportsFiles } = shell;
+  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, listedNames, navigate, previewFile, previewImage, resources, setInfoFile, setPreviewFile, setPreviewImage, shareResource, supportsFiles } = shell;
   const { proInterfaceActive, storeClient } = links;
   const { handleUploadFiles, handleUploadFolder } = uploads;
   const isFocusedProTab = useIsFocusedProTab();
@@ -39,13 +39,15 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
 
   // The previewed file as plugins see it (file-preview-section).
   const previewedName = previewFile ?? previewImage;
-  // ←/→ in a preview go through the folder's other files that open in one:
+  // ←/→ in a preview go through the other files of the list, as shown, that open in one:
   // previews and the pane of a file with no preview (pim-p2-18). Office
   // documents open the editor, so the arrows pass them by.
   const shownName = previewedName ?? infoFile;
   const previewNeighbours = useMemo(() => {
     if (!shownName) return undefined;
-    const names = resources
+    const byName = new Map(resources.map((r) => [r.name, r]));
+    const names = listedNames
+      .flatMap((name) => byName.get(name) ?? [])
       .filter((r) => !r.isDirectory && !r.isSymlink && (isImageFile(r.name) || isFilePreviewable(r.name) || !isOfficeEditable(r.name)))
       .map((r) => r.name);
     const i = names.indexOf(shownName);
@@ -63,7 +65,7 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
         else setInfoFile(name);
       },
     };
-  }, [shownName, resources, addRecentFile, isOfficeEditable, setInfoFile, setPreviewFile, setPreviewImage]);
+  }, [shownName, resources, listedNames, addRecentFile, isOfficeEditable, setInfoFile, setPreviewFile, setPreviewImage]);
   const previewedView = useMemo(() => {
     const resource = previewedName ? resources.find((r) => r.name === previewedName) : undefined;
     return resource ? resourceToView(resource, currentPath) : null;

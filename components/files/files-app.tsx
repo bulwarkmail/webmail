@@ -27,7 +27,7 @@ import type { FilesAppProps } from "./use-files-shell";
 
 export function FilesApp(props: FilesAppProps = {}) {
   const page = useFilesPage(props);
-  const { addRecentFile, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, confirmDialogProps, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, isPushConnected, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setInfoFile, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus } = page.shell;
+  const { addRecentFile, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, confirmDialogProps, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, isPushConnected, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setInfoFile, setListedNames, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus } = page.shell;
   const { refreshIndicator, storeClient } = page.links;
   const { conflictQuestion, handleCreateFolder, handleNavigate, handleUploadFiles, handleUploadFolder } = page.uploads;
   const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo, ownClipboard, pasteBlocked } = page.actions;
@@ -150,6 +150,7 @@ export function FilesApp(props: FilesAppProps = {}) {
                   newFileFormats={wopiStatus?.newExtensions}
                   onDuplicate={handleDuplicate}
                   getImageUrl={getImageUrl}
+                  onListed={setListedNames}
                   favorites={favorites}
                   recentFiles={recentFiles}
                   onToggleFavorite={toggleFavorite}
