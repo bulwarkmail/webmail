@@ -88,7 +88,15 @@ export function PluginApprovalsPanel() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ pluginId: entry.pluginId, bundleHash: entry.bundleHash, decision }),
           });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        // The request is gone: the list no longer shows it.
+        if (res.status === 404) {
+          await load();
+          refreshBadges?.();
+        }
+        throw new Error(data.error ?? `HTTP ${res.status}`);
+      }
       await load();
       refreshBadges?.();
     } catch (e) {

@@ -322,7 +322,7 @@ export async function decideApproval(
   let decided: ApprovalEntry | null = null;
   await changeStored((file) => {
     const entry = findEntry(file, pluginId, bundleHash);
-    if (!entry) throw new Error('approval entry not found');
+    if (!entry) throw new ApprovalGoneError('This request no longer exists: another admin removed it or the user withdrew it.');
     entry.status = decision;
     entry.decidedAt = decidedAt;
     entry.decidedBy = decidedBy;
@@ -376,3 +376,6 @@ export async function withdrawApproval(pluginId: string, bundleHash: string, req
 }
 
 export class ApprovalLimitError extends Error {}
+
+/** The request to decide on was removed or withdrawn meanwhile. */
+export class ApprovalGoneError extends Error {}

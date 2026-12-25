@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { listApprovals, decideApproval, revokeApproval } from '@/lib/admin/plugin-approvals';
+import { ApprovalGoneError, listApprovals, decideApproval, revokeApproval } from '@/lib/admin/plugin-approvals';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
@@ -59,6 +59,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     const readOnly = configReadOnlyResponse(err);
     if (readOnly) return readOnly;
+    if (err instanceof ApprovalGoneError) return NextResponse.json({ error: err.message }, { status: 404 });
     return internalServerError('plugin-approvals POST', err);
   }
 }
