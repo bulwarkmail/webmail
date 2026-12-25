@@ -244,10 +244,12 @@ describe('a plugin that keeps failing and guards sending', () => {
   beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
   afterEach(() => { pluginErrorTracker.resetAll(); vi.restoreAllMocks(); });
 
-  it('is not turned off by failed sends: each one stays stopped', async () => {
+  it('is turned off by its third failed send, and each send stays stopped', async () => {
     emailHooks.onComposeSend.register('smime', failing);
-    for (let i = 0; i < 5; i++) expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    for (let i = 0; i < 2; i++) expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
     expect(pluginErrorTracker.isDisabled('smime')).toBe(false);
+    for (let i = 0; i < 3; i++) expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    expect(pluginErrorTracker.isDisabled('smime')).toBe(true);
   });
 
   it('stops the send while it is turned off for errors elsewhere', async () => {

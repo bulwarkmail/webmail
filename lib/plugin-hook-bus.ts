@@ -432,8 +432,9 @@ export class HookBus<T extends (...args: any[]) => any> {
    * Unlike `intercept`, this fails closed: a handler that throws or runs out
    * of time stops the operation instead of letting the host's default run,
    * which for a send would put an unsigned message on the wire (#1207). So
-   * does a plugin turned off for its errors, and a failure here doesn't
-   * count towards turning it off.
+   * does a plugin turned off for its errors. A failure here counts towards
+   * that, and the plugin then holds mail until the user has decided about it
+   * (lib/plugin-send-guards.ts): the caller asks that before each send.
    */
   async takeOver(...args: Parameters<T>): Promise<TakeOverOutcome> {
     for (const { pluginId, handler } of this.handlers) {
@@ -446,8 +447,7 @@ export class HookBus<T extends (...args: any[]) => any> {
         result = await withTimeout(pluginId, running, Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
       } catch (err) {
         if (err instanceof HookTimeoutError) noteGivenUp(pluginId, args[0], running);
-        // Not a strike: turning the plugin off would let the next message go without it.
-        console.error(`[plugin:${pluginId}] Hook error:`, err);
+        pluginErrorTracker.record(pluginId, err);
         return 'failed';
       } finally {
         const left = (runningTakeOvers.get(pluginId) ?? 1) - 1;

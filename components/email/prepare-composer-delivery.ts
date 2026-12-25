@@ -200,6 +200,9 @@ async function tryTakeover(
     return;
   }
   if (pluginOutcome === 'failed') {
+    // Turned off by this failure: the question what to do about it says more.
+    const held = sendHeldNow();
+    if (held !== 'allowed') return void reportGuard(held, input);
     toast.error(t('send_plugin_failed'));
     return;
   }

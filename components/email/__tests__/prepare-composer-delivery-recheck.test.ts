@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
-import { setConfirmGatherer } from '@/lib/plugin-hook-bus';
+import { pluginErrorTracker, setConfirmGatherer } from '@/lib/plugin-hook-bus';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { usePolicyStore } from '@/stores/policy-store';
 import { awaitChoice, awaitDialog, gatherConfirms, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
@@ -174,6 +174,32 @@ describe('a signing plugin turned off for its errors after the send check', () =
       expect(tellHeld).toHaveBeenCalledWith(['smime']);
     } finally {
       setSendGuardSource(null);
+    }
+  });
+
+  it('asks about the plugin at the third send it failed, and no send goes without the answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tellHeld = vi.fn();
+    const plugin = { id: 'smime', name: 'S/MIME', status: 'running', holdsSends: undefined as true | undefined };
+    setSendGuardSource({ snapshot: () => ({ plugins: [plugin as never], forced: () => false }), subscribe: () => () => {}, tellHeld });
+    pluginErrorTracker.setAutoDisableCallback((id) => {
+      emailHooks.onComposeSend.removePlugin(id);
+      Object.assign(plugin, { status: 'error', holdsSends: true });
+    });
+    emailHooks.onComposeSend.register('smime', () => { throw new Error('no key'); });
+    try {
+      expect(await send()).toBeUndefined();
+      expect(await send()).toBeUndefined();
+      expect(tellHeld).not.toHaveBeenCalled();
+      expect(await send()).toBeUndefined();
+      expect(tellHeld).toHaveBeenCalledTimes(1);
+      expect(await send()).toBeUndefined();
+      expect(tellHeld).toHaveBeenCalledTimes(2);
+    } finally {
+      setSendGuardSource(null);
+      pluginErrorTracker.setAutoDisableCallback(() => {});
+      pluginErrorTracker.resetAll();
+      vi.mocked(console.error).mockRestore();
     }
   });
 });
