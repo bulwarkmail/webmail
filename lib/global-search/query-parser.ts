@@ -1,5 +1,6 @@
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '@/lib/jmap/search-utils';
 import type { SearchKind } from '@/lib/global-search/types';
+import { isRealDay } from '@/lib/real-day';
 
 /**
  * Query syntax for global search (plan §3.3, the v1 subset of the Pro
@@ -63,15 +64,6 @@ const SCOPE_ALIASES: Record<string, SearchScope> = {
 };
 
 const OPERATORS = new Set(['in', 'account', 'from', 'to', 'subject', 'has', 'is', 'after', 'before']);
-
-/** Accepts `YYYY-MM-DD` that names a real calendar day. */
-export function isValidLinkDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const [, y, m, d] = match;
-  const date = new Date(Number(y), Number(m) - 1, Number(d));
-  return date.getMonth() === Number(m) - 1 && date.getDate() === Number(d);
-}
 
 interface Token {
   key: string | null;
@@ -181,13 +173,13 @@ export function parseSearchQuery(raw: string): ParsedQuery {
         else consumed = false;
         break;
       case 'after':
-        if (isValidLinkDate(value)) {
+        if (isRealDay(value)) {
           after = value;
           mail.dateAfter = value;
         } else consumed = false;
         break;
       case 'before':
-        if (isValidLinkDate(value)) {
+        if (isRealDay(value)) {
           before = value;
           mail.dateBefore = value;
         } else consumed = false;

@@ -1,3 +1,5 @@
+import { isRealDay } from '@/lib/real-day';
+
 /** Case records contain administrative metadata only. Preservation requests
  * cannot be activated by updating this document. */
 export interface PreservationRequest {
@@ -23,9 +25,7 @@ export interface DiscoveryCase {
 
 const valid = (value: unknown, limit: number): value is string =>
   typeof value === 'string' && value.length <= limit && !!value.trim() && !/[\r\n]/.test(value);
-const date = (value: unknown): value is string => value === '' ||
-  (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
-    new Date(value).toISOString().slice(0, 10) === value);
+const date = (value: unknown): value is string => value === '' || isRealDay(value);
 
 export function createCase(id: string, title: unknown, actor: string, issuer: string, time: string): DiscoveryCase | null {
   if (!valid(title, 160)) return null;

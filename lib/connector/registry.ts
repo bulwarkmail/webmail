@@ -31,6 +31,7 @@ import { ADMIN_PAGE_IDS, adminPath, isAdminPageId } from '@/lib/admin/admin-nav'
 import type { SettingsSearchTab } from '@/lib/settings-search';
 import { buildSettingsPath, buildFilesPath } from '@/lib/deep-links';
 import { RELEASE_VERSION } from '@/lib/release-version';
+import { isRealDay } from '@/lib/real-day';
 
 /**
  * Mirrors `SettingsSearchTab`, plus the ids of tabs that have since been
@@ -179,14 +180,6 @@ export function getTarget(name: string | null | undefined): Target | null {
 
 const MAX_PARAM_LENGTH = 512;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isRealDate(value: string): boolean {
-  if (!DATE.test(value)) return false;
-  const [y, m, d] = value.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
-}
 
 function checkParam(spec: ParamSpec, value: string): boolean {
   if (value.length > MAX_PARAM_LENGTH) return false;
@@ -196,7 +189,7 @@ function checkParam(spec: ParamSpec, value: string): boolean {
     case 'slug':
       return SLUG.test(value);
     case 'date':
-      return isRealDate(value);
+      return isRealDay(value);
     case 'version':
       return RELEASE_VERSION.test(value);
     case 'id':
