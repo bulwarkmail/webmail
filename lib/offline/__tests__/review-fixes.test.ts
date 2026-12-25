@@ -428,6 +428,7 @@ describe('a send the server couldn\'t take right now', () => {
     ['a rate limit', Object.assign(new Error('Rate limited by server'), { name: 'RateLimitError' })],
     ['a login that needs renewing', new Error('Request failed: 401 - ')],
     ['a store that went away', Object.assign(new Error('gone'), { name: 'StoreOwnerGoneError' })],
+    ['a connection lost before the send started', Object.assign(new Error('upload failed'), { name: 'SendNotStartedError' })],
     ['a full disk', Object.assign(new Error('full'), { name: 'QuotaExceededError' })],
   ])('goes back to waiting, on a timer, after %s', async (_name, error) => {
     const { row, notify, retryLater } = await statusAfter(error);
