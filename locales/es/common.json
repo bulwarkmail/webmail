@@ -4609,8 +4609,6 @@
     "insert_raw": "Insertar sin completar",
     "copy_suffix": "(copia)",
     "duplicate": "Duplicar",
-    "delete_title": "¿Eliminar la plantilla?",
-    "delete_message": "La plantilla \"{name}\" se eliminará de forma definitiva.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Nombre del destinatario",
@@ -4774,7 +4772,6 @@
     "clear_search": "Borrar búsqueda",
     "import_vcard": "Importar vCard",
     "delete_named_title": "¿Eliminar {name}?",
-    "delete_details_message": "Se eliminarán las direcciones de correo, los teléfonos, las notas y todos los demás datos. No se puede deshacer.",
     "back_to_contacts": "Volver a contactos",
     "back_to_email": "Volver al correo",
     "tabs": {
@@ -4786,7 +4783,6 @@
     },
     "address_books": {
       "create": "Nueva libreta de direcciones",
-      "create_confirm": "Crear",
       "created": "Libreta de direcciones creada",
       "create_failed": "No se pudo crear la libreta de direcciones",
       "title": "Mis Libretas de Direcciones",
@@ -4813,7 +4809,8 @@
       "delete_failed": "No se pudo eliminar la libreta de direcciones",
       "move_to": "Mover a…",
       "move_title": "Mover a una libreta de direcciones",
-      "move_here": "Mover aquí"
+      "move_here": "Mover aquí",
+      "confirm_delete_count": "¿Eliminar «{name}» y {count, plural, one {el contacto que contiene} other {los # contactos que contiene}}?"
     },
     "detail": {
       "emails": "Direcciones de correo",
@@ -5013,7 +5010,6 @@
       "edit": "Editar grupo",
       "empty": "No hay grupos",
       "delete_confirm_title": "Eliminar grupo",
-      "delete_message": "Se eliminará el grupo. Los contactos que contiene se conservan.",
       "name_label": "Nombre del grupo",
       "name_placeholder": "ej. Equipo, Familia",
       "name_required": "El nombre del grupo es obligatorio",
@@ -5028,7 +5024,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Los contactos que contiene se conservan."
     },
     "import": {
       "title": "Importar contactos",
@@ -5123,7 +5120,8 @@
       "menu": "Abrir el menú del contacto"
     },
     "open_categories": "Abrir categorías",
-    "row_actions": "Acciones para {name}"
+    "row_actions": "Acciones para {name}",
+    "category_taken": "Ya hay una categoría con este nombre."
   },
   "ux_pim_contact": {
     "context_private": "Casa",
@@ -5983,7 +5981,6 @@
     "new_folder": "Nueva carpeta",
     "new_folder_name": "Nombre de la carpeta",
     "rename": "Renombrar",
-    "rename_title": "Renombrar",
     "new_name": "Nuevo nombre",
     "name_forbidden_chars": "El servidor no permite estos caracteres en los nombres: {chars}",
     "name_reserved": "Este nombre está reservado en el servidor.",
@@ -6082,9 +6079,7 @@
     "move_here": "Mover aquí",
     "paste_success": "Pegado correctamente",
     "paste_error": "Error al pegar",
-    "new_text_file": "Nuevo archivo de texto",
     "new_file": "Nuevo archivo",
-    "file_format": "Formato",
     "format_text": "Archivo de texto",
     "format_document": "Documento",
     "format_spreadsheet": "Hoja de cálculo",
@@ -6170,7 +6165,8 @@
     "close_preview": "Cerrar",
     "previous_file": "Archivo anterior",
     "next_file": "Archivo siguiente",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "name_taken": "Este nombre ya se usa en esta carpeta."
   },
   "ux_pim_files": {
     "conflict_title": "{name} ya existe.",
@@ -6185,7 +6181,9 @@
     "shared_with": "{name} ahora está compartido con {person}.",
     "send_message": "Enviar un mensaje",
     "share_mail_subject": "He compartido {name} contigo",
-    "share_mail_body": "Hola:\n\nHe compartido «{name}» contigo. Puedes abrirlo aquí:\n{link}"
+    "share_mail_body": "Hola:\n\nHe compartido «{name}» contigo. Puedes abrirlo aquí:\n{link}",
+    "conflict_here": "{name} ya está aquí. Reemplazar mantiene sus permisos.",
+    "conflict_in": "{name} ya está en {folder}. Reemplazar mantiene sus permisos."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Añadir todo al calendario",
@@ -7734,7 +7732,6 @@
   "menuAudit": {
     "offline_header": "No tiene conexión. Algunas acciones la necesitan.",
     "files_new_folder": "Nueva carpeta…",
-    "files_new_file": "Nuevo archivo…",
     "files_new_text_file": "Nuevo archivo de texto…",
     "files_upload_files": "Subir archivos…",
     "files_upload_folder": "Subir carpeta…",

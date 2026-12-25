@@ -4608,8 +4608,6 @@
     "insert_raw": "Infoga råtext",
     "copy_suffix": "(kopia)",
     "duplicate": "Duplicera",
-    "delete_title": "Radera mallen?",
-    "delete_message": "Mallen ”{name}” raderas för gott.",
     "placeholder": "Variabel",
     "placeholders": {
       "recipient_name": "Mottagarens namn",
@@ -4773,7 +4771,6 @@
     "clear_search": "Rensa sökningen",
     "import_vcard": "Importera vCard",
     "delete_named_title": "Ta bort {name}?",
-    "delete_details_message": "E-postadresser, telefonnummer, anteckningar och alla andra uppgifter tas bort. Det går inte att ångra.",
     "back_to_contacts": "Tillbaka till kontakter",
     "back_to_email": "Tillbaka till e-posten",
     "open_categories": "Öppna kategorier",
@@ -4787,7 +4784,6 @@
     },
     "address_books": {
       "create": "Ny adressbok",
-      "create_confirm": "Skapa",
       "created": "Adressboken skapades",
       "create_failed": "Det gick inte att skapa adressboken",
       "title": "Mina adressböcker",
@@ -4814,7 +4810,8 @@
       "delete_failed": "Det gick inte att ta bort adressboken",
       "move_to": "Flytta till…",
       "move_title": "Flytta till adressbok",
-      "move_here": "Flytta hit"
+      "move_here": "Flytta hit",
+      "confirm_delete_count": "Ta bort ”{name}” och {count, plural, one {kontakten i den} other {alla # kontakter i den}}?"
     },
     "detail": {
       "emails": "E-postadresser",
@@ -5014,7 +5011,6 @@
       "edit": "Redigera grupp",
       "empty": "Inga grupper än",
       "delete_confirm_title": "Ta bort grupp",
-      "delete_message": "Gruppen tas bort. Kontakterna i den behålls.",
       "name_label": "Gruppnamn",
       "name_placeholder": "t.ex. team, familj",
       "name_required": "Gruppnamn krävs",
@@ -5029,7 +5025,8 @@
       "send_email_to": "Till",
       "send_email_cc": "Kopia",
       "send_email_bcc": "Hemlig kopia",
-      "no_member_emails": "Den här gruppen har inga medlemmar med en e-postadress."
+      "no_member_emails": "Den här gruppen har inga medlemmar med en e-postadress.",
+      "contacts_kept": "Kontakterna i den behålls."
     },
     "import": {
       "title": "Importera kontakter",
@@ -5122,7 +5119,8 @@
       "move": "Nästa eller föregående kontakt",
       "open": "Öppna kontakten",
       "menu": "Öppna kontaktens meny"
-    }
+    },
+    "category_taken": "Det finns redan en kategori med det namnet."
   },
   "ux_pim_contact": {
     "context_private": "Hem",
@@ -6339,7 +6337,6 @@
     "new_folder": "Ny mapp",
     "new_folder_name": "Mappnamn",
     "rename": "Byt namn",
-    "rename_title": "Byt namn",
     "new_name": "Nytt namn",
     "name_forbidden_chars": "Servern tillåter inte de här tecknen i namn: {chars}",
     "name_reserved": "Det här namnet är reserverat på servern.",
@@ -6439,9 +6436,7 @@
     "move_here": "Flytta hit",
     "paste_success": "Inklistrat",
     "paste_error": "Det gick inte att klistra in",
-    "new_text_file": "Ny textfil",
     "new_file": "Ny fil",
-    "file_format": "Format",
     "format_text": "Textfil",
     "format_document": "Dokument",
     "format_spreadsheet": "Kalkylblad",
@@ -6526,7 +6521,8 @@
     "close_preview": "Stäng",
     "previous_file": "Föregående fil",
     "next_file": "Nästa fil",
-    "loading": "Läser in…"
+    "loading": "Läser in…",
+    "name_taken": "Namnet används redan i den här mappen."
   },
   "ux_pim_files": {
     "conflict_title": "{name} finns redan.",
@@ -6541,7 +6537,9 @@
     "shared_with": "{name} är nu delad med {person}.",
     "send_message": "Skicka ett meddelande",
     "share_mail_subject": "Jag har delat {name} med dig",
-    "share_mail_body": "Hej,\n\nJag har delat ”{name}” med dig. Du kan öppna den här:\n{link}"
+    "share_mail_body": "Hej,\n\nJag har delat ”{name}” med dig. Du kan öppna den här:\n{link}",
+    "conflict_here": "{name} finns redan här. Ersätt behåller delningarna.",
+    "conflict_in": "{name} finns redan i {folder}. Ersätt behåller delningarna."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Lägg till alla i kalendern",
@@ -7733,7 +7731,6 @@
   "menuAudit": {
     "offline_header": "Du är offline. Vissa åtgärder kräver en anslutning.",
     "files_new_folder": "Ny mapp…",
-    "files_new_file": "Ny fil…",
     "files_new_text_file": "Ny textfil…",
     "files_upload_files": "Ladda upp filer…",
     "files_upload_folder": "Ladda upp mapp…",

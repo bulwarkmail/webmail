@@ -196,6 +196,30 @@ describe('closing with something unsaved', () => {
     expect(store().documents).toHaveLength(left);
   });
 
+  it('asks in the header of the document it was closed in, and in a dialog when its tab closes', async () => {
+    await modified();
+    const failToSave = async () => {
+      await waitFor(() => expect(posted.at(-1)?.MessageId).toBe('Action_Save'));
+      editorSays({ MessageId: 'Action_Save_Resp', Values: { success: false, errorMsg: 'storage' } });
+      expect(await screen.findByText('unsaved_failed')).toBeInTheDocument();
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'office_close' }));
+    await failToSave();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'keep_open' })).toHaveFocus();
+    // Escape keeps this one document open, and doesn't close it again.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'keep_open' }), { key: 'Escape' });
+    await waitFor(() => expect(store().question).toBeNull());
+    expect(store().documents).toHaveLength(1);
+
+    posted = [];
+    void requestCloseDocument(documentKey(report));
+    await failToSave();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('close_anyway'));
+    await waitFor(() => expect(store().documents).toEqual([]));
+  });
+
   it('saves again what changed while it was saving', async () => {
     await open();
     await goInside();

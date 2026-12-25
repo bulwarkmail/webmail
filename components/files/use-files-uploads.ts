@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFileStore, type UploadReport, type FileResource } from "@/stores/file-store";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { fileErrorKind, isPartialCopy } from "@/lib/file-errors";
@@ -72,33 +72,57 @@ export function useFilesUploads(shell: FilesShell) {
     toast.error(t("upload_failed", { count: report.failed.length }), reason ? `${names}: ${reason}` : names);
   }, [t, tPc, failureReason]);
 
-  const handleCreateFolder = useCallback(async (name: string) => {
+  /** Resolves with why it couldn't be made, for the field the name was typed in. */
+  const handleCreateFolder = useCallback(async (name: string, parentId?: string | null): Promise<string | null> => {
     try {
-      await createDirectory(name);
+      await createDirectory(name, parentId);
       toast.success(t("create_folder_success"));
+      return null;
     } catch (err) {
       console.error("Failed to create folder:", err);
-      toast.error(t("create_folder_error"), failureReason(err));
+      return failureReason(err) ?? t("create_folder_error");
     }
   }, [createDirectory, t, failureReason]);
 
   const maxSizeUpload = client?.getMaxSizeUpload() || 0;
 
-  // A name that is taken in the target folder: asked one at a time (pim-10).
+  // A name that is taken in the target folder: asked one at a time (pim-10). The page stays
+  // usable meanwhile, so another upload may start: its questions wait for these.
   const [conflictQuestion, setConflictQuestion] = useState<UploadConflictQuestion | null>(null);
-  const resolveConflicts = useCallback<UploadConflictResolver>((conflicts) => resolveConflictsInTurn(
-    conflicts,
-    (conflict, index, total) => new Promise<ConflictAnswer>((resolve) => {
-      setConflictQuestion({
-        conflict,
-        remaining: total - index,
-        answer: (answer) => {
-          setConflictQuestion(null);
-          resolve(answer);
-        },
-      });
-    }),
-  ), []);
+  const asked = useRef<Promise<unknown>>(Promise.resolve());
+  const openAnswer = useRef<((answer: ConflictAnswer) => void) | null>(null);
+  const gone = useRef(false);
+  // Nobody can answer once the page is left: the upload is called off, and says so.
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      openAnswer.current?.(null);
+    };
+  }, []);
+  const conflictResolver = useCallback((into?: FileResource): UploadConflictResolver => {
+    const { currentAccountId: login, currentParentId: folderId } = useFileStore.getState();
+    return (conflicts) => {
+      const answers = asked.current.then(() => resolveConflictsInTurn(
+        conflicts,
+        (conflict, index, total) => new Promise<ConflictAnswer>((resolve) => {
+          if (gone.current) {
+            resolve(null);
+            return;
+          }
+          const answer = (given: ConflictAnswer) => {
+            openAnswer.current = null;
+            setConflictQuestion(null);
+            resolve(given);
+          };
+          openAnswer.current = answer;
+          setConflictQuestion({ conflict, remaining: total - index, answer, login, folderId, into: into?.name, placed: { current: false } });
+        }),
+      ));
+      asked.current = answers;
+      return answers;
+    };
+  }, []);
 
   const handleUploadFiles = useCallback(async (files: File[], into?: FileResource) => {
     if (maxSizeUpload > 0) {
@@ -110,12 +134,12 @@ export function useFilesUploads(shell: FilesShell) {
     }
     if (files.length === 0) return;
     try {
-      showUploadReport(await uploadFiles(files, { resolveConflicts, ...(into ? { into: { id: into.id, name: into.name } } : {}) }));
+      showUploadReport(await uploadFiles(files, { resolveConflicts: conflictResolver(into), ...(into ? { into: { id: into.id, name: into.name } } : {}) }));
     } catch (err) {
       console.error("Failed to upload files:", err);
       toast.error(t("upload_error"), failureReason(err));
     }
-  }, [uploadFiles, t, maxSizeUpload, showUploadReport, failureReason, resolveConflicts]);
+  }, [uploadFiles, t, maxSizeUpload, showUploadReport, failureReason, conflictResolver]);
 
   const handleUploadFolder = useCallback(async (files: File[], into?: FileResource) => {
     if (maxSizeUpload > 0) {
@@ -127,13 +151,13 @@ export function useFilesUploads(shell: FilesShell) {
     }
     if (files.length === 0) return;
     try {
-      showUploadReport(await uploadFolder(files, { resolveConflicts, ...(into ? { into: { id: into.id, name: into.name } } : {}) }));
+      showUploadReport(await uploadFolder(files, { resolveConflicts: conflictResolver(into), ...(into ? { into: { id: into.id, name: into.name } } : {}) }));
     } catch (err) {
       console.error("Failed to upload folder:", err);
       toast.error(t("upload_error"), failureReason(err));
     }
-  }, [uploadFolder, t, maxSizeUpload, showUploadReport, failureReason, resolveConflicts]);
-  return { handleNavigate, rateLimitText, serverReason, failureReason, showUploadReport, handleCreateFolder, maxSizeUpload, conflictQuestion, setConflictQuestion, resolveConflicts, handleUploadFiles, handleUploadFolder };
+  }, [uploadFolder, t, maxSizeUpload, showUploadReport, failureReason, conflictResolver]);
+  return { handleNavigate, rateLimitText, serverReason, failureReason, showUploadReport, handleCreateFolder, maxSizeUpload, conflictQuestion, handleUploadFiles, handleUploadFolder };
 }
 
 export type FilesUploads = ReturnType<typeof useFilesUploads>;

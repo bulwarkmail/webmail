@@ -4602,8 +4602,6 @@
     "insert_raw": "直接插入範本",
     "copy_suffix": "（複製）",
     "duplicate": "建立副本",
-    "delete_title": "刪除範本?",
-    "delete_message": "範本「{name}」將被永久刪除。",
     "placeholder": "變數",
     "placeholders": {
       "recipient_name": "收件者姓名",
@@ -4767,7 +4765,6 @@
     "clear_search": "清除搜尋",
     "import_vcard": "匯入 vCard",
     "delete_named_title": "刪除「{name}」？",
-    "delete_details_message": "電子郵件地址、電話號碼、備註及所有其他資訊都將被刪除。此動作無法復原。",
     "back_to_contacts": "回到聯絡人",
     "back_to_email": "回到郵件",
     "open_categories": "開啟類別",
@@ -4781,7 +4778,6 @@
     },
     "address_books": {
       "create": "新增通訊錄",
-      "create_confirm": "建立",
       "created": "通訊錄已建立",
       "create_failed": "建立通訊錄失敗",
       "title": "我的通訊錄",
@@ -4808,7 +4804,8 @@
       "delete_failed": "刪除通訊錄失敗",
       "move_to": "移至…",
       "move_title": "移至通訊錄",
-      "move_here": "移到這裡"
+      "move_here": "移到這裡",
+      "confirm_delete_count": "要刪除「{name}」及{count, plural, other {其中的 # 位聯絡人}}嗎？"
     },
     "detail": {
       "emails": "電子郵件地址",
@@ -5008,7 +5005,6 @@
       "edit": "編輯群組",
       "empty": "尚無群組",
       "delete_confirm_title": "刪除群組",
-      "delete_message": "此群組將被刪除。其中的聯絡人會保留。",
       "name_label": "群組名稱",
       "name_placeholder": "例如，團隊、家庭",
       "name_required": "群組名稱為必填欄位",
@@ -5023,7 +5019,8 @@
       "send_email_to": "收件者",
       "send_email_cc": "副本",
       "send_email_bcc": "密件副本",
-      "no_member_emails": "此群組沒有具有電子郵件地址的成員。"
+      "no_member_emails": "此群組沒有具有電子郵件地址的成員。",
+      "contacts_kept": "其中的聯絡人會保留。"
     },
     "import": {
       "title": "匯入聯絡人",
@@ -5116,7 +5113,8 @@
       "move": "下一個或上一個聯絡人",
       "open": "開啟聯絡人",
       "menu": "開啟聯絡人選單"
-    }
+    },
+    "category_taken": "已有同名的類別。"
   },
   "ux_pim_contact": {
     "context_private": "住家",
@@ -6333,7 +6331,6 @@
     "new_folder": "新增資料夾",
     "new_folder_name": "資料夾名稱",
     "rename": "重新命名",
-    "rename_title": "重新命名",
     "new_name": "新名稱",
     "name_forbidden_chars": "伺服器不允許名稱中包含這些字元：{chars}",
     "name_reserved": "此名稱已被伺服器保留。",
@@ -6433,9 +6430,7 @@
     "move_here": "移到這裡",
     "paste_success": "貼上成功",
     "paste_error": "貼上失敗",
-    "new_text_file": "新增文字檔案",
     "new_file": "新增檔案",
-    "file_format": "格式",
     "format_text": "文字檔案",
     "format_document": "文件",
     "format_spreadsheet": "試算表",
@@ -6520,7 +6515,8 @@
     "close_preview": "關閉",
     "previous_file": "上一個檔案",
     "next_file": "下一個檔案",
-    "loading": "載入中…"
+    "loading": "載入中…",
+    "name_taken": "此資料夾中已使用該名稱。"
   },
   "ux_pim_files": {
     "conflict_title": "{name} 已存在。",
@@ -6535,7 +6531,9 @@
     "shared_with": "{name} 已與 {person} 共用。",
     "send_message": "傳送訊息",
     "share_mail_subject": "我與你共用了 {name}",
-    "share_mail_body": "你好，\n\n我與你共用了「{name}」。可以在這裡開啟：\n{link}"
+    "share_mail_body": "你好，\n\n我與你共用了「{name}」。可以在這裡開啟：\n{link}",
+    "conflict_here": "{name} 已在這裡。取代會保留其共用設定。",
+    "conflict_in": "{name} 已在「{folder}」中。取代會保留其共用設定。"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "全部加入行事曆",
@@ -7727,7 +7725,6 @@
   "menuAudit": {
     "offline_header": "您已離線。部分操作需要連線。",
     "files_new_folder": "新增資料夾…",
-    "files_new_file": "新增檔案…",
     "files_new_text_file": "新增文字檔案…",
     "files_upload_files": "上傳檔案…",
     "files_upload_folder": "上傳資料夾…",

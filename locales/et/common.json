@@ -4600,8 +4600,6 @@
     "insert_raw": "Lisa täitmata kujul",
     "copy_suffix": "(koopia)",
     "duplicate": "Dubleeri",
-    "delete_title": "Kas kustutada mall?",
-    "delete_message": "Mall „{name}“ kustutatakse jäädavalt.",
     "placeholder": "Muutuja",
     "placeholders": {
       "recipient_name": "Saaja nimi",
@@ -4765,7 +4763,6 @@
     "clear_search": "Tühjenda otsing",
     "import_vcard": "Impordi vCard",
     "delete_named_title": "Kustutada {name}?",
-    "delete_details_message": "E-posti aadressid, telefoninumbrid, märkmed ja kõik muud andmed kustutatakse. Seda ei saa tagasi võtta.",
     "back_to_contacts": "Tagasi kontaktide juurde",
     "back_to_email": "Tagasi e-posti juurde",
     "open_categories": "Ava kategooriad",
@@ -4779,7 +4776,6 @@
     },
     "address_books": {
       "create": "Uus aadressiraamat",
-      "create_confirm": "Loo",
       "created": "Aadressiraamat loodud",
       "create_failed": "Aadressiraamatu loomine ebaõnnestus",
       "title": "Minu aadressiraamatud",
@@ -4806,7 +4802,8 @@
       "delete_failed": "Aadressiraamatu kustutamine ebaõnnestus",
       "move_to": "Teisalda…",
       "move_title": "Teisalda aadressiraamatusse",
-      "move_here": "Teisalda siia"
+      "move_here": "Teisalda siia",
+      "confirm_delete_count": "Kustutada „{name}“ ja {count, plural, one {selles olev kontakt} other {kõik selles olevad # kontakti}}?"
     },
     "detail": {
       "emails": "E-posti aadressid",
@@ -5006,7 +5003,6 @@
       "edit": "Muuda gruppi",
       "empty": "Gruppe veel pole",
       "delete_confirm_title": "Kustuta grupp",
-      "delete_message": "Grupp kustutatakse. Selles olevad kontaktid jäävad alles.",
       "name_label": "Grupi nimi",
       "name_placeholder": "nt meeskond, pere",
       "name_required": "Grupi nimi on kohustuslik",
@@ -5021,7 +5017,8 @@
       "send_email_to": "Kellele",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Selles grupis pole ühtegi e-posti aadressiga liiget."
+      "no_member_emails": "Selles grupis pole ühtegi e-posti aadressiga liiget.",
+      "contacts_kept": "Selles olevad kontaktid jäävad alles."
     },
     "import": {
       "title": "Impordi kontaktid",
@@ -5114,7 +5111,8 @@
       "move": "Järgmine või eelmine kontakt",
       "open": "Ava kontakt",
       "menu": "Ava kontakti menüü"
-    }
+    },
+    "category_taken": "Selle nimega kategooria on juba olemas."
   },
   "ux_pim_contact": {
     "context_private": "Kodu",
@@ -6331,7 +6329,6 @@
     "new_folder": "Uus kaust",
     "new_folder_name": "Kausta nimi",
     "rename": "Nimeta ümber",
-    "rename_title": "Nimeta ümber",
     "new_name": "Uus nimi",
     "name_forbidden_chars": "Server ei luba nimedes neid märke: {chars}",
     "name_reserved": "See nimi on serveris reserveeritud.",
@@ -6431,9 +6428,7 @@
     "move_here": "Teisalda siia",
     "paste_success": "Edukalt kleebitud",
     "paste_error": "Kleepimine ebaõnnestus",
-    "new_text_file": "Uus tekstifail",
     "new_file": "Uus fail",
-    "file_format": "Vorming",
     "format_text": "Tekstifail",
     "format_document": "Dokument",
     "format_spreadsheet": "Arvutustabel",
@@ -6518,7 +6513,8 @@
     "close_preview": "Sulge",
     "previous_file": "Eelmine fail",
     "next_file": "Järgmine fail",
-    "loading": "Laadimine…"
+    "loading": "Laadimine…",
+    "name_taken": "See nimi on selles kaustas juba kasutusel."
   },
   "ux_pim_files": {
     "conflict_title": "{name} on juba olemas.",
@@ -6533,7 +6529,9 @@
     "shared_with": "{name} on nüüd jagatud kasutajaga {person}.",
     "send_message": "Saada sõnum",
     "share_mail_subject": "Jagasin sinuga faili {name}",
-    "share_mail_body": "Tere\n\nJagasin sinuga „{name}“. Saad selle avada siin:\n{link}"
+    "share_mail_body": "Tere\n\nJagasin sinuga „{name}“. Saad selle avada siin:\n{link}",
+    "conflict_here": "{name} on juba siin. Asendamisel jäävad selle jagamised alles.",
+    "conflict_in": "{name} on juba kaustas {folder}. Asendamisel jäävad selle jagamised alles."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Lisa kõik kalendrisse",
@@ -7725,7 +7723,6 @@
   "menuAudit": {
     "offline_header": "Olete võrguühenduseta. Mõni toiming vajab ühendust.",
     "files_new_folder": "Uus kaust…",
-    "files_new_file": "Uus fail…",
     "files_new_text_file": "Uus tekstifail…",
     "files_upload_files": "Laadi failid üles…",
     "files_upload_folder": "Laadi kaust üles…",

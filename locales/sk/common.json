@@ -4602,8 +4602,6 @@
     "insert_raw": "Vložiť bez zmien",
     "copy_suffix": "(kópia)",
     "duplicate": "Duplikovať",
-    "delete_title": "Odstrániť šablónu?",
-    "delete_message": "Šablóna „{name}“ bude natrvalo odstránená.",
     "placeholder": "Premenná",
     "placeholders": {
       "recipient_name": "Meno príjemcu",
@@ -4767,7 +4765,6 @@
     "clear_search": "Vymazať hľadanie",
     "import_vcard": "Importovať vCard",
     "delete_named_title": "Odstrániť {name}?",
-    "delete_details_message": "Odstránia sa e-mailové adresy, telefónne čísla, poznámky a všetky ďalšie údaje. Túto akciu nie je možné vrátiť.",
     "back_to_contacts": "Späť na kontakty",
     "back_to_email": "Späť na e-mail",
     "open_categories": "Otvoriť kategórie",
@@ -4781,7 +4778,6 @@
     },
     "address_books": {
       "create": "Nový adresár",
-      "create_confirm": "Vytvoriť",
       "created": "Adresár vytvorený",
       "create_failed": "Nepodarilo sa vytvoriť adresár",
       "title": "Moje adresáre",
@@ -4808,7 +4804,8 @@
       "delete_failed": "Adresár sa nepodarilo zmazať",
       "move_to": "Presunúť do…",
       "move_title": "Presunúť do adresára",
-      "move_here": "Presunúť sem"
+      "move_here": "Presunúť sem",
+      "confirm_delete_count": "Odstrániť „{name}“ a {count, plural, one {kontakt v ňom} few {všetky # kontakty v ňom} other {všetkých # kontaktov v ňom}}?"
     },
     "detail": {
       "emails": "E-mailové adresy",
@@ -5008,7 +5005,6 @@
       "edit": "Upraviť skupinu",
       "empty": "Žiadne skupiny",
       "delete_confirm_title": "Odstrániť skupinu",
-      "delete_message": "Skupina sa odstráni. Kontakty v nej zostanú zachované.",
       "name_label": "Názov skupiny",
       "name_placeholder": "napr. Tím, Rodina",
       "name_required": "Názov skupiny je povinný",
@@ -5023,7 +5019,8 @@
       "send_email_to": "Komu",
       "send_email_cc": "Kópia",
       "send_email_bcc": "Skrytá kópia",
-      "no_member_emails": "Táto skupina nemá žiadnych členov s e-mailovou adresou."
+      "no_member_emails": "Táto skupina nemá žiadnych členov s e-mailovou adresou.",
+      "contacts_kept": "Kontakty v nej zostanú zachované."
     },
     "import": {
       "title": "Importovať kontakty",
@@ -5116,7 +5113,8 @@
       "move": "Ďalší alebo predchádzajúci kontakt",
       "open": "Otvoriť kontakt",
       "menu": "Otvoriť ponuku kontaktu"
-    }
+    },
+    "category_taken": "Kategória s týmto názvom už existuje."
   },
   "ux_pim_contact": {
     "context_private": "Domov",
@@ -6333,7 +6331,6 @@
     "new_folder": "Nový priečinok",
     "new_folder_name": "Názov priečinka",
     "rename": "Premenovať",
-    "rename_title": "Premenovať",
     "new_name": "Nový názov",
     "name_forbidden_chars": "Server nepovoľuje v názvoch tieto znaky: {chars}",
     "name_reserved": "Tento názov je na serveri vyhradený.",
@@ -6433,9 +6430,7 @@
     "move_here": "Presunúť sem",
     "paste_success": "Úspešne vložené",
     "paste_error": "Vloženie zlyhalo",
-    "new_text_file": "Nový textový súbor",
     "new_file": "Nový súbor",
-    "file_format": "Formát",
     "format_text": "Textový súbor",
     "format_document": "Dokument",
     "format_spreadsheet": "Tabuľka",
@@ -6520,7 +6515,8 @@
     "close_preview": "Zavrieť",
     "previous_file": "Predchádzajúci súbor",
     "next_file": "Nasledujúci súbor",
-    "loading": "Načítava sa…"
+    "loading": "Načítava sa…",
+    "name_taken": "Tento názov sa v tomto priečinku už používa."
   },
   "ux_pim_files": {
     "conflict_title": "{name} už existuje.",
@@ -6535,7 +6531,9 @@
     "shared_with": "{name} je teraz zdieľaný s {person}.",
     "send_message": "Poslať správu",
     "share_mail_subject": "Zdieľal som s vami {name}",
-    "share_mail_body": "Dobrý deň,\n\nzdieľal som s vami „{name}“. Otvoríte to tu:\n{link}"
+    "share_mail_body": "Dobrý deň,\n\nzdieľal som s vami „{name}“. Otvoríte to tu:\n{link}",
+    "conflict_here": "{name} už tu je. Nahradením zostane jeho zdieľanie.",
+    "conflict_in": "{name} už je v priečinku {folder}. Nahradením zostane jeho zdieľanie."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Pridať všetko do kalendára",
@@ -7727,7 +7725,6 @@
   "menuAudit": {
     "offline_header": "Ste offline. Niektoré akcie potrebujú pripojenie.",
     "files_new_folder": "Nový priečinok…",
-    "files_new_file": "Nový súbor…",
     "files_new_text_file": "Nový textový súbor…",
     "files_upload_files": "Nahrať súbory…",
     "files_upload_folder": "Nahrať priečinok…",

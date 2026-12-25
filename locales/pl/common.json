@@ -4603,8 +4603,6 @@
     "insert_raw": "Wstaw bez zmian",
     "copy_suffix": "(kopia)",
     "duplicate": "Duplikuj",
-    "delete_title": "Usunąć szablon?",
-    "delete_message": "Szablon „{name}” zostanie trwale usunięty.",
     "placeholder": "Zmienna",
     "placeholders": {
       "recipient_name": "Nazwa odbiorcy",
@@ -4768,7 +4766,6 @@
     "clear_search": "Wyczyść wyszukiwanie",
     "import_vcard": "Importuj vCard",
     "delete_named_title": "Usunąć {name}?",
-    "delete_details_message": "Adresy e-mail, numery telefonów, notatki i wszystkie inne dane zostaną usunięte. Tej operacji nie można cofnąć.",
     "back_to_contacts": "Powrót do kontaktów",
     "back_to_email": "Powrót do wiadomości",
     "tabs": {
@@ -4780,7 +4777,6 @@
     },
     "address_books": {
       "create": "Nowa książka adresowa",
-      "create_confirm": "Utwórz",
       "created": "Utworzono książkę adresową",
       "create_failed": "Nie udało się utworzyć książki adresowej",
       "title": "Moje książki adresowe",
@@ -4807,7 +4803,8 @@
       "delete_failed": "Nie udało się usunąć książki adresowej",
       "move_to": "Przenieś do…",
       "move_title": "Przenieś do książki adresowej",
-      "move_here": "Przenieś tutaj"
+      "move_here": "Przenieś tutaj",
+      "confirm_delete_count": "Usunąć „{name}” i {count, plural, one {kontakt w niej} few {wszystkie # kontakty w niej} many {wszystkie # kontaktów w niej} other {wszystkie # kontaktu w niej}}?"
     },
     "detail": {
       "emails": "Adresy e-mail",
@@ -5007,7 +5004,6 @@
       "edit": "Edytuj grupę",
       "empty": "Brak grup",
       "delete_confirm_title": "Usuń grupę",
-      "delete_message": "Grupa zostanie usunięta. Kontakty w niej pozostaną.",
       "name_label": "Nazwa grupy",
       "name_placeholder": "np. Zespół, Rodzina",
       "name_required": "Nazwa grupy jest wymagana",
@@ -5022,7 +5018,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Kontakty w niej pozostaną."
     },
     "import": {
       "title": "Importuj kontakty",
@@ -5117,7 +5114,8 @@
       "menu": "Otwórz menu kontaktu"
     },
     "open_categories": "Otwórz kategorie",
-    "row_actions": "Działania dla {name}"
+    "row_actions": "Działania dla {name}",
+    "category_taken": "Kategoria o tej nazwie już istnieje."
   },
   "ux_pim_contact": {
     "context_private": "Dom",
@@ -5977,7 +5975,6 @@
     "new_folder": "Nowy folder",
     "new_folder_name": "Nazwa folderu",
     "rename": "Zmień nazwę",
-    "rename_title": "Zmień nazwę",
     "new_name": "Nowa nazwa",
     "name_forbidden_chars": "Serwer nie zezwala na te znaki w nazwach: {chars}",
     "name_reserved": "Ta nazwa jest zarezerwowana na serwerze.",
@@ -6076,9 +6073,7 @@
     "move_here": "Przenieś tutaj",
     "paste_success": "Wklejono pomyślnie",
     "paste_error": "Nie udało się wkleić",
-    "new_text_file": "Nowy plik tekstowy",
     "new_file": "Nowy plik",
-    "file_format": "Format",
     "format_text": "Plik tekstowy",
     "format_document": "Dokument",
     "format_spreadsheet": "Arkusz kalkulacyjny",
@@ -6164,7 +6159,8 @@
     "close_preview": "Zamknij",
     "previous_file": "Poprzedni plik",
     "next_file": "Następny plik",
-    "loading": "Wczytywanie…"
+    "loading": "Wczytywanie…",
+    "name_taken": "Ta nazwa jest już zajęta w tym folderze."
   },
   "ux_pim_files": {
     "conflict_title": "{name} już istnieje.",
@@ -6179,7 +6175,9 @@
     "shared_with": "{name} jest teraz udostępniony dla {person}.",
     "send_message": "Wyślij wiadomość",
     "share_mail_subject": "Udostępniłem Ci {name}",
-    "share_mail_body": "Cześć,\n\nUdostępniłem Ci „{name}”. Możesz to otworzyć tutaj:\n{link}"
+    "share_mail_body": "Cześć,\n\nUdostępniłem Ci „{name}”. Możesz to otworzyć tutaj:\n{link}",
+    "conflict_here": "{name} już tu jest. Zastąp zachowuje udostępnienia.",
+    "conflict_in": "{name} już jest w folderze {folder}. Zastąp zachowuje udostępnienia."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Dodaj wszystko do kalendarza",
@@ -7728,7 +7726,6 @@
   "menuAudit": {
     "offline_header": "Jesteś offline. Niektóre działania wymagają połączenia.",
     "files_new_folder": "Nowy folder…",
-    "files_new_file": "Nowy plik…",
     "files_new_text_file": "Nowy plik tekstowy…",
     "files_upload_files": "Prześlij pliki…",
     "files_upload_folder": "Prześlij folder…",

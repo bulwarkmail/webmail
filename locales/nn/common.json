@@ -4601,8 +4601,6 @@
     "insert_raw": "Set inn rå",
     "copy_suffix": "(kopi)",
     "duplicate": "Dupliser",
-    "delete_title": "Slette malen?",
-    "delete_message": "Malen «{name}» vert sletta for godt.",
     "placeholder": "Variabel",
     "placeholders": {
       "recipient_name": "Namn på mottakar",
@@ -4766,7 +4764,6 @@
     "clear_search": "Tøm søket",
     "import_vcard": "Importer vCard",
     "delete_named_title": "Slette {name}?",
-    "delete_details_message": "E-postadresser, telefonnummer, notat og alle andre detaljar vert sletta. Du kan ikkje angre dette.",
     "back_to_contacts": "Tilbake til kontaktar",
     "back_to_email": "Tilbake til e-post",
     "open_categories": "Opne kategoriar",
@@ -4780,7 +4777,6 @@
     },
     "address_books": {
       "create": "Ny adressebok",
-      "create_confirm": "Opprett",
       "created": "Adresseboka er oppretta",
       "create_failed": "Klarte ikkje opprette adresseboka",
       "title": "Adressebøkene mine",
@@ -4807,7 +4803,8 @@
       "delete_failed": "Klarte ikkje slette adresseboka",
       "move_to": "Flytt til …",
       "move_title": "Flytt til adressebok",
-      "move_here": "Flytt hit"
+      "move_here": "Flytt hit",
+      "confirm_delete_count": "Slette «{name}» og {count, plural, one {kontakten i henne} other {alle # kontaktane i henne}}?"
     },
     "detail": {
       "emails": "E-postadresser",
@@ -5007,7 +5004,6 @@
       "edit": "Rediger gruppe",
       "empty": "Ingen grupper enno",
       "delete_confirm_title": "Slett gruppe",
-      "delete_message": "Gruppa vert sletta. Kontaktane i henne vert behaldne.",
       "name_label": "Gruppenamn",
       "name_placeholder": "t.d. Team, Familie",
       "name_required": "Gruppenamn er påkravd",
@@ -5022,7 +5018,8 @@
       "send_email_to": "Til",
       "send_email_cc": "Kopi",
       "send_email_bcc": "Blindkopi",
-      "no_member_emails": "Denne gruppa har ingen medlemmar med e-postadresse."
+      "no_member_emails": "Denne gruppa har ingen medlemmar med e-postadresse.",
+      "contacts_kept": "Kontaktane i henne vert behaldne."
     },
     "import": {
       "title": "Importer kontaktar",
@@ -5115,7 +5112,8 @@
       "move": "Neste eller førre kontakt",
       "open": "Opne kontakten",
       "menu": "Opne menyen til kontakten"
-    }
+    },
+    "category_taken": "Det finst alt ein kategori med dette namnet."
   },
   "ux_pim_contact": {
     "context_private": "Heime",
@@ -6332,7 +6330,6 @@
     "new_folder": "Ny mappe",
     "new_folder_name": "Mappenamn",
     "rename": "Gi nytt namn",
-    "rename_title": "Gi nytt namn",
     "new_name": "Nytt namn",
     "name_forbidden_chars": "Tenaren tillèt ikkje desse teikna i namn: {chars}",
     "name_reserved": "Dette namnet er reservert på tenaren.",
@@ -6432,9 +6429,7 @@
     "move_here": "Flytt hit",
     "paste_success": "Limt inn",
     "paste_error": "Klarte ikkje lime inn",
-    "new_text_file": "Ny tekstfil",
     "new_file": "Ny fil",
-    "file_format": "Format",
     "format_text": "Tekstfil",
     "format_document": "Dokument",
     "format_spreadsheet": "Rekneark",
@@ -6519,7 +6514,8 @@
     "close_preview": "Lukk",
     "previous_file": "Førre fil",
     "next_file": "Neste fil",
-    "loading": "Lastar …"
+    "loading": "Lastar …",
+    "name_taken": "Namnet er allereie i bruk i denne mappa."
   },
   "ux_pim_files": {
     "conflict_title": "{name} finst allereie.",
@@ -6534,7 +6530,9 @@
     "shared_with": "{name} er no delt med {person}.",
     "send_message": "Send ei melding",
     "share_mail_subject": "Eg delte {name} med deg",
-    "share_mail_body": "Hei,\n\nEg delte «{name}» med deg. Du kan opne ho her:\n{link}"
+    "share_mail_body": "Hei,\n\nEg delte «{name}» med deg. Du kan opne ho her:\n{link}",
+    "conflict_here": "{name} er her allereie. Erstatt held på delingane.",
+    "conflict_in": "{name} er allereie i {folder}. Erstatt held på delingane."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Legg alle til i kalenderen",
@@ -7726,7 +7724,6 @@
   "menuAudit": {
     "offline_header": "Du er offline. Somme handlingar krev tilkopling.",
     "files_new_folder": "Ny mappe …",
-    "files_new_file": "Ny fil …",
     "files_new_text_file": "Ny tekstfil …",
     "files_upload_files": "Lasta opp filer …",
     "files_upload_folder": "Opplast mappe …",

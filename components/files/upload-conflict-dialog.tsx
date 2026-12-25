@@ -5,12 +5,36 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { ConflictAnswer, UploadConflict, UploadConflictChoice } from "@/lib/files-upload-conflicts";
+import { useFileStore } from "@/stores/file-store";
 
 export interface UploadConflictQuestion {
   conflict: UploadConflict;
   /** How many conflicts are left, this one included. */
   remaining: number;
   answer: (answer: ConflictAnswer) => void;
+  /** Where the upload was started: the login and the folder on screen, whose list asks (UploadConflictLine). */
+  login: string | null;
+  folderId: string | null;
+  /** The folder in that list the files go into, when it isn't the open one. */
+  into?: string;
+  /** Whether a list shows the question. */
+  placed: { current: boolean };
+}
+
+/** Asks in the dialog while no file list shows the question: another folder was opened, a tab of its own is in front. */
+export function UploadConflictFallback({ question }: { question: UploadConflictQuestion | null }) {
+  const currentParentId = useFileStore((s) => s.currentParentId);
+  const login = useFileStore((s) => s.currentAccountId);
+  const [unplaced, setUnplaced] = useState<UploadConflictQuestion | null>(null);
+  useEffect(() => {
+    if (!question) {
+      setUnplaced(null);
+      return;
+    }
+    const frame = requestAnimationFrame(() => setUnplaced(question.placed.current ? null : question));
+    return () => cancelAnimationFrame(frame);
+  }, [question, currentParentId, login]);
+  return <UploadConflictDialog question={unplaced === question ? question : null} />;
 }
 
 /**

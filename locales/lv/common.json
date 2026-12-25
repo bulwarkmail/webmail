@@ -4602,8 +4602,6 @@
     "insert_raw": "Ievietot bez izmaiņām",
     "copy_suffix": "(kopija)",
     "duplicate": "Dublēt",
-    "delete_title": "Vai dzēst veidni?",
-    "delete_message": "Veidne “{name}” tiks neatgriezeniski dzēsta.",
     "placeholder": "Mainīgais",
     "placeholders": {
       "recipient_name": "Saņēmēja vārds",
@@ -4758,7 +4756,6 @@
     "clear_search": "Notīrīt meklēšanu",
     "import_vcard": "vCard imports",
     "delete_named_title": "Vai dzēst {name}?",
-    "delete_details_message": "Tiks dzēstas e-pasta adreses, tālruņa numuri, piezīmes un visa pārējā informācija. To nevar atsaukt.",
     "back_to_contacts": "Atpakaļ pie kontaktiem",
     "back_to_email": "Atpakaļ pie e-pasta",
     "tabs": {
@@ -4770,7 +4767,6 @@
     },
     "address_books": {
       "create": "Jauna adrešu grāmata",
-      "create_confirm": "Izveidot",
       "created": "Adrešu grāmata izveidota",
       "create_failed": "Neizdevās izveidot adrešu grāmatu",
       "title": "Manas adrešu grāmatas",
@@ -4797,7 +4793,8 @@
       "delete_failed": "Neizdevās dzēst adrešu grāmatu",
       "move_to": "Pārvietot uz…",
       "move_title": "Pārvietot uz adrešu grāmatu",
-      "move_here": "Pārvietot šeit"
+      "move_here": "Pārvietot šeit",
+      "confirm_delete_count": "Vai dzēst “{name}” un {count, plural, zero {visus # tajā esošos kontaktus} one {# tajā esošo kontaktu} other {visus # tajā esošos kontaktus}}?"
     },
     "detail": {
       "emails": "E-pasta adreses",
@@ -4997,7 +4994,6 @@
       "edit": "Rediģēt grupu",
       "empty": "Grupu vēl nav",
       "delete_confirm_title": "Dzēst grupu",
-      "delete_message": "Grupa tiks dzēsta. Tajā esošie kontakti tiks saglabāti.",
       "name_label": "Grupas nosaukums",
       "name_placeholder": "piem., Komanda, Ģimene",
       "name_required": "Grupas nosaukums ir obligāts",
@@ -5012,7 +5008,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Tajā esošie kontakti tiks saglabāti."
     },
     "import": {
       "title": "Kontaktu imports",
@@ -5116,7 +5113,8 @@
       "menu": "Atvērt kontaktpersonas izvēlni"
     },
     "open_categories": "Atvērt kategorijas",
-    "row_actions": "Darbības: {name}"
+    "row_actions": "Darbības: {name}",
+    "category_taken": "Kategorija ar šādu nosaukumu jau ir."
   },
   "ux_pim_contact": {
     "context_private": "Mājas",
@@ -5976,7 +5974,6 @@
     "new_folder": "Jauna mape",
     "new_folder_name": "Mapes nosaukums",
     "rename": "Pārdēvēt",
-    "rename_title": "Pārdēvēt",
     "new_name": "Jauns nosaukums",
     "name_forbidden_chars": "Serveris neatļauj šīs rakstzīmes nosaukumos: {chars}",
     "name_reserved": "Šis nosaukums serverī ir rezervēts.",
@@ -6075,9 +6072,7 @@
     "move_here": "Pārvietot šeit",
     "paste_success": "Ielīmēts sekmīgi",
     "paste_error": "Neizdevās ielīmēt",
-    "new_text_file": "Jauns teksta fails",
     "new_file": "Jauns fails",
-    "file_format": "Formāts",
     "format_text": "Teksta fails",
     "format_document": "Dokuments",
     "format_spreadsheet": "Izklājlapa",
@@ -6163,7 +6158,8 @@
     "close_preview": "Aizvērt",
     "previous_file": "Iepriekšējais fails",
     "next_file": "Nākamais fails",
-    "loading": "Ielādē…"
+    "loading": "Ielādē…",
+    "name_taken": "Šis nosaukums šajā mapē jau ir aizņemts."
   },
   "ux_pim_files": {
     "conflict_title": "{name} jau pastāv.",
@@ -6178,7 +6174,9 @@
     "shared_with": "{name} tagad ir koplietots ar {person}.",
     "send_message": "Sūtīt ziņu",
     "share_mail_subject": "Es koplietoju ar jums {name}",
-    "share_mail_body": "Sveiki!\n\nEs koplietoju ar jums “{name}”. To var atvērt šeit:\n{link}"
+    "share_mail_body": "Sveiki!\n\nEs koplietoju ar jums “{name}”. To var atvērt šeit:\n{link}",
+    "conflict_here": "{name} jau ir šeit. Aizstājot tā koplietošana paliek.",
+    "conflict_in": "{name} jau ir mapē {folder}. Aizstājot tā koplietošana paliek."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Pievienot visus kalendāram",
@@ -7727,7 +7725,6 @@
   "menuAudit": {
     "offline_header": "Jūs esat bezsaistē. Dažām darbībām vajag savienojumu.",
     "files_new_folder": "Jauna mape…",
-    "files_new_file": "Jauns fails…",
     "files_new_text_file": "Jauns teksta fails…",
     "files_upload_files": "Augšupielādēt failus…",
     "files_upload_folder": "Augšupielādēt mapi…",

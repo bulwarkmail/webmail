@@ -4605,8 +4605,6 @@
     "insert_raw": "Insert raw",
     "copy_suffix": "(copy)",
     "duplicate": "Duplicate",
-    "delete_title": "Delete template?",
-    "delete_message": "The template \"{name}\" is deleted for good.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Recipient name",
@@ -4770,7 +4768,6 @@
     "clear_search": "Clear search",
     "import_vcard": "Import vCard",
     "delete_named_title": "Delete {name}?",
-    "delete_details_message": "Email addresses, phone numbers, notes and all other details will be deleted. You can't undo this.",
     "back_to_contacts": "Back to contacts",
     "back_to_email": "Back to email",
     "open_categories": "Open categories",
@@ -4784,7 +4781,6 @@
     },
     "address_books": {
       "create": "New address book",
-      "create_confirm": "Create",
       "created": "Address book created",
       "create_failed": "Couldn't create the address book",
       "title": "My address books",
@@ -4811,7 +4807,8 @@
       "delete_failed": "Couldn't delete the address book",
       "move_to": "Move to…",
       "move_title": "Move to address book",
-      "move_here": "Move here"
+      "move_here": "Move here",
+      "confirm_delete_count": "Delete \"{name}\" and {count, plural, one {the contact in it} other {all # contacts in it}}?"
     },
     "detail": {
       "emails": "Email addresses",
@@ -5011,7 +5008,6 @@
       "edit": "Edit group",
       "empty": "No groups yet",
       "delete_confirm_title": "Delete group",
-      "delete_message": "The group will be deleted. The contacts in it are kept.",
       "name_label": "Group name",
       "name_placeholder": "e.g., Team, Family",
       "name_required": "Group name is required",
@@ -5026,7 +5022,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "The contacts in it are kept."
     },
     "import": {
       "title": "Import contacts",
@@ -5119,7 +5116,8 @@
       "move": "Next or previous contact",
       "open": "Open the contact",
       "menu": "Open the contact's menu"
-    }
+    },
+    "category_taken": "There is already a category with this name."
   },
   "ux_pim_contact": {
     "context_private": "Home",
@@ -6336,7 +6334,6 @@
     "new_folder": "New folder",
     "new_folder_name": "Folder name",
     "rename": "Rename",
-    "rename_title": "Rename",
     "new_name": "New name",
     "name_forbidden_chars": "The server does not allow these characters in names: {chars}",
     "name_reserved": "This name is reserved on the server.",
@@ -6436,9 +6433,7 @@
     "move_here": "Move here",
     "paste_success": "Pasted",
     "paste_error": "Couldn't paste",
-    "new_text_file": "New text file",
     "new_file": "New file",
-    "file_format": "Format",
     "format_text": "Text file",
     "format_document": "Document",
     "format_spreadsheet": "Spreadsheet",
@@ -6523,7 +6518,8 @@
     "close_preview": "Close",
     "previous_file": "Previous file",
     "next_file": "Next file",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "name_taken": "This name is already used in this folder."
   },
   "ux_pim_files": {
     "conflict_title": "{name} already exists.",
@@ -6538,7 +6534,9 @@
     "shared_with": "{name} is now shared with {person}.",
     "send_message": "Send a message",
     "share_mail_subject": "I shared {name} with you",
-    "share_mail_body": "Hi,\n\nI shared \"{name}\" with you. You can open it here:\n{link}"
+    "share_mail_body": "Hi,\n\nI shared \"{name}\" with you. You can open it here:\n{link}",
+    "conflict_here": "{name} is already here. Replace keeps its shares.",
+    "conflict_in": "{name} is already in {folder}. Replace keeps its shares."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Add all to calendar",
@@ -7730,7 +7728,6 @@
   "menuAudit": {
     "offline_header": "You're offline. Some actions need a connection.",
     "files_new_folder": "New folder…",
-    "files_new_file": "New file…",
     "files_new_text_file": "New text file…",
     "files_upload_files": "Upload files…",
     "files_upload_folder": "Upload folder…",

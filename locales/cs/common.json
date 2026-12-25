@@ -4603,8 +4603,6 @@
     "insert_raw": "Vložit beze změn",
     "copy_suffix": "(kopie)",
     "duplicate": "Duplikovat",
-    "delete_title": "Smazat šablonu?",
-    "delete_message": "Šablona „{name}“ bude trvale smazána.",
     "placeholder": "Proměnná",
     "placeholders": {
       "recipient_name": "Jméno příjemce",
@@ -4768,7 +4766,6 @@
     "clear_search": "Vymazat hledání",
     "import_vcard": "Importovat vCard",
     "delete_named_title": "Odstranit {name}?",
-    "delete_details_message": "Smažou se e-mailové adresy, telefonní čísla, poznámky a všechny další údaje. Tuto akci nelze vrátit.",
     "back_to_contacts": "Zpět na kontakty",
     "back_to_email": "Zpět na e-mail",
     "tabs": {
@@ -4780,7 +4777,6 @@
     },
     "address_books": {
       "create": "Nový adresář",
-      "create_confirm": "Vytvořit",
       "created": "Adresář vytvořen",
       "create_failed": "Nepodařilo se vytvořit adresář",
       "title": "Moje adresáře",
@@ -4807,7 +4803,8 @@
       "delete_failed": "Adresář se nepodařilo smazat",
       "move_to": "Přesunout do…",
       "move_title": "Přesunout do adresáře",
-      "move_here": "Přesunout sem"
+      "move_here": "Přesunout sem",
+      "confirm_delete_count": "Smazat „{name}“ a {count, plural, one {kontakt v něm} few {všechny # kontakty v něm} other {všech # kontaktů v něm}}?"
     },
     "detail": {
       "emails": "E-mailové adresy",
@@ -5007,7 +5004,6 @@
       "edit": "Upravit skupinu",
       "empty": "Žádné skupiny",
       "delete_confirm_title": "Odstranit skupinu",
-      "delete_message": "Skupina bude smazána. Kontakty v ní zůstanou zachovány.",
       "name_label": "Název skupiny",
       "name_placeholder": "např. Tým, Rodina",
       "name_required": "Název skupiny je vyžadován",
@@ -5022,7 +5018,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Tato skupina nemá žádné členy s e-mailovou adresou."
+      "no_member_emails": "Tato skupina nemá žádné členy s e-mailovou adresou.",
+      "contacts_kept": "Kontakty v ní zůstanou zachovány."
     },
     "import": {
       "title": "Importovat kontakty",
@@ -5117,7 +5114,8 @@
       "menu": "Otevřít nabídku kontaktu"
     },
     "open_categories": "Otevřít kategorie",
-    "row_actions": "Akce pro {name}"
+    "row_actions": "Akce pro {name}",
+    "category_taken": "Kategorie s tímto názvem už existuje."
   },
   "ux_pim_contact": {
     "context_private": "Domácí",
@@ -5977,7 +5975,6 @@
     "new_folder": "Nová složka",
     "new_folder_name": "Název složky",
     "rename": "Přejmenovat",
-    "rename_title": "Přejmenovat",
     "new_name": "Nový název",
     "name_forbidden_chars": "Server nepovoluje v názvech tyto znaky: {chars}",
     "name_reserved": "Tento název je na serveru vyhrazen.",
@@ -6076,9 +6073,7 @@
     "move_here": "Přesunout sem",
     "paste_success": "Úspěšně vloženo",
     "paste_error": "Vložení selhalo",
-    "new_text_file": "Nový textový soubor",
     "new_file": "Nový soubor",
-    "file_format": "Formát",
     "format_text": "Textový soubor",
     "format_document": "Dokument",
     "format_spreadsheet": "Tabulka",
@@ -6164,7 +6159,8 @@
     "close_preview": "Zavřít",
     "previous_file": "Předchozí soubor",
     "next_file": "Další soubor",
-    "loading": "Načítání…"
+    "loading": "Načítání…",
+    "name_taken": "Tento název se v této složce už používá."
   },
   "ux_pim_files": {
     "conflict_title": "{name} už existuje.",
@@ -6179,7 +6175,9 @@
     "shared_with": "{name} je teď sdílen s {person}.",
     "send_message": "Poslat zprávu",
     "share_mail_subject": "Sdílel jsem s vámi {name}",
-    "share_mail_body": "Dobrý den,\n\nsdílel jsem s vámi „{name}“. Otevřete to zde:\n{link}"
+    "share_mail_body": "Dobrý den,\n\nsdílel jsem s vámi „{name}“. Otevřete to zde:\n{link}",
+    "conflict_here": "{name} už tu je. Nahrazením zůstane jeho sdílení.",
+    "conflict_in": "{name} už je ve složce {folder}. Nahrazením zůstane jeho sdílení."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Přidat vše do kalendáře",
@@ -7728,7 +7726,6 @@
   "menuAudit": {
     "offline_header": "Jste offline. Některé akce potřebují připojení.",
     "files_new_folder": "Nová složka…",
-    "files_new_file": "Nový soubor…",
     "files_new_text_file": "Nový textový soubor…",
     "files_upload_files": "Nahrát soubory…",
     "files_upload_folder": "Nahrát složku…",

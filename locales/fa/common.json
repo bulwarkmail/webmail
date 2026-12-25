@@ -4597,8 +4597,6 @@
     "insert_raw": "درج خام",
     "copy_suffix": "(کپی)",
     "duplicate": "تکثیر",
-    "delete_title": "الگو حذف شود؟",
-    "delete_message": "الگوی «{name}» برای همیشه حذف می‌شود.",
     "placeholder": "متغیر",
     "placeholders": {
       "recipient_name": "نام گیرنده",
@@ -4762,7 +4760,6 @@
     "clear_search": "پاک کردن جستجو",
     "import_vcard": "وارد کردن vCard",
     "delete_named_title": "{name} حذف شود؟",
-    "delete_details_message": "نشانی‌های ایمیل، شماره‌تلفن‌ها، یادداشت‌ها و همهٔ جزئیات دیگر حذف می‌شوند. این کار قابل بازگشت نیست.",
     "back_to_contacts": "بازگشت به مخاطبین",
     "back_to_email": "بازگشت به ایمیل",
     "open_categories": "باز کردن دسته‌بندی‌ها",
@@ -4776,7 +4773,6 @@
     },
     "address_books": {
       "create": "دفترچه آدرس جدید",
-      "create_confirm": "ایجاد",
       "created": "دفترچه آدرس ایجاد شد",
       "create_failed": "ایجاد دفترچه آدرس ناموفق بود",
       "title": "دفترچه‌های آدرس من",
@@ -4803,7 +4799,8 @@
       "delete_failed": "حذف دفترچه آدرس ناموفق بود",
       "move_to": "انتقال به…",
       "move_title": "انتقال به دفترچه نشانی",
-      "move_here": "انتقال به اینجا"
+      "move_here": "انتقال به اینجا",
+      "confirm_delete_count": "«{name}» و {count, plural, one {مخاطب داخل آن} other {هر # مخاطب داخل آن}} حذف شود؟"
     },
     "detail": {
       "emails": "آدرس‌های ایمیل",
@@ -5003,7 +5000,6 @@
       "edit": "ویرایش گروه",
       "empty": "هنوز گروهی نیست",
       "delete_confirm_title": "حذف گروه",
-      "delete_message": "گروه حذف می‌شود. مخاطبان داخل آن باقی می‌مانند.",
       "name_label": "نام گروه",
       "name_placeholder": "مثال: تیم، خانواده",
       "name_required": "نام گروه الزامی است",
@@ -5018,7 +5014,8 @@
       "send_email_to": "به",
       "send_email_cc": "رونوشت",
       "send_email_bcc": "رونوشت مخفی",
-      "no_member_emails": "این گروه عضوی با آدرس ایمیل ندارد."
+      "no_member_emails": "این گروه عضوی با آدرس ایمیل ندارد.",
+      "contacts_kept": "مخاطبان داخل آن باقی می‌مانند."
     },
     "import": {
       "title": "وارد کردن مخاطبین",
@@ -5111,7 +5108,8 @@
       "move": "مخاطب بعدی یا قبلی",
       "open": "باز کردن مخاطب",
       "menu": "باز کردن منوی مخاطب"
-    }
+    },
+    "category_taken": "دسته‌ای با این نام از قبل وجود دارد."
   },
   "ux_pim_contact": {
     "context_private": "منزل",
@@ -6328,7 +6326,6 @@
     "new_folder": "پوشه جدید",
     "new_folder_name": "نام پوشه",
     "rename": "تغییر نام",
-    "rename_title": "تغییر نام",
     "new_name": "نام جدید",
     "name_forbidden_chars": "سرور این نویسه‌ها را در نام‌ها مجاز نمی‌داند: {chars}",
     "name_reserved": "این نام در سرور رزرو شده است.",
@@ -6428,9 +6425,7 @@
     "move_here": "انتقال به اینجا",
     "paste_success": "با موفقیت چسبانده شد",
     "paste_error": "چسباندن ناموفق بود",
-    "new_text_file": "فایل متنی جدید",
     "new_file": "فایل جدید",
-    "file_format": "قالب",
     "format_text": "فایل متنی",
     "format_document": "سند",
     "format_spreadsheet": "صفحه‌گسترده",
@@ -6515,7 +6510,8 @@
     "close_preview": "بستن",
     "previous_file": "فایل قبلی",
     "next_file": "فایل بعدی",
-    "loading": "در حال بارگیری…"
+    "loading": "در حال بارگیری…",
+    "name_taken": "این نام از قبل در این پوشه استفاده شده است."
   },
   "ux_pim_files": {
     "conflict_title": "{name} از قبل وجود دارد.",
@@ -6530,7 +6526,9 @@
     "shared_with": "{name} اکنون با {person} به اشتراک گذاشته شد.",
     "send_message": "ارسال پیام",
     "share_mail_subject": "{name} را با شما به اشتراک گذاشتم",
-    "share_mail_body": "سلام،\n\n«{name}» را با شما به اشتراک گذاشتم. می‌توانید آن را اینجا باز کنید:\n{link}"
+    "share_mail_body": "سلام،\n\n«{name}» را با شما به اشتراک گذاشتم. می‌توانید آن را اینجا باز کنید:\n{link}",
+    "conflict_here": "{name} از قبل اینجاست. جایگزینی اشتراک‌هایش را نگه می‌دارد.",
+    "conflict_in": "{name} از قبل در {folder} است. جایگزینی اشتراک‌هایش را نگه می‌دارد."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "افزودن همه به تقویم",
@@ -7722,7 +7720,6 @@
   "menuAudit": {
     "offline_header": "آفلاین هستید. برخی کارها به اتصال نیاز دارند.",
     "files_new_folder": "پوشه جدید…",
-    "files_new_file": "فایل جدید…",
     "files_new_text_file": "فایل متنی جدید…",
     "files_upload_files": "بارگذاری فایل‌ها…",
     "files_upload_folder": "بارگذاری پوشه…",

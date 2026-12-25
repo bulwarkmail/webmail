@@ -4606,8 +4606,6 @@
     "insert_raw": "Вставить без изменений",
     "copy_suffix": "(копия)",
     "duplicate": "Дублировать",
-    "delete_title": "Удалить шаблон?",
-    "delete_message": "Шаблон «{name}» будет удалён без возможности восстановления.",
     "placeholder": "Переменная",
     "placeholders": {
       "recipient_name": "Имя получателя",
@@ -4771,7 +4769,6 @@
     "clear_search": "Очистить поиск",
     "import_vcard": "Импорт vCard",
     "delete_named_title": "Удалить {name}?",
-    "delete_details_message": "Адреса электронной почты, номера телефонов, заметки и все остальные данные будут удалены. Это действие нельзя отменить.",
     "back_to_contacts": "Вернуться к контактам",
     "back_to_email": "Вернуться к письму",
     "tabs": {
@@ -4783,7 +4780,6 @@
     },
     "address_books": {
       "create": "Новая адресная книга",
-      "create_confirm": "Создать",
       "created": "Адресная книга создана",
       "create_failed": "Не удалось создать адресную книгу",
       "title": "Мои адресные книги",
@@ -4810,7 +4806,8 @@
       "delete_failed": "Не удалось удалить адресную книгу",
       "move_to": "Переместить в…",
       "move_title": "Переместить в адресную книгу",
-      "move_here": "Переместить сюда"
+      "move_here": "Переместить сюда",
+      "confirm_delete_count": "Удалить «{name}» и {count, plural, one {# контакт в ней} few {все # контакта в ней} many {все # контактов в ней} other {все # контакта в ней}}?"
     },
     "detail": {
       "emails": "Адреса электронной почты",
@@ -5010,7 +5007,6 @@
       "edit": "Редактировать группу",
       "empty": "Групп пока нет",
       "delete_confirm_title": "Удалить группу",
-      "delete_message": "Группа будет удалена. Контакты из неё сохранятся.",
       "name_label": "Название группы",
       "name_placeholder": "напр., Команда, Семья",
       "name_required": "Название группы обязательно",
@@ -5025,7 +5021,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Контакты из неё сохранятся."
     },
     "import": {
       "title": "Импорт контактов",
@@ -5120,7 +5117,8 @@
       "menu": "Открыть меню контакта"
     },
     "open_categories": "Открыть категории",
-    "row_actions": "Действия для {name}"
+    "row_actions": "Действия для {name}",
+    "category_taken": "Категория с таким именем уже есть."
   },
   "ux_pim_contact": {
     "context_private": "Домашний",
@@ -5980,7 +5978,6 @@
     "new_folder": "Новая папка",
     "new_folder_name": "Название папки",
     "rename": "Переименовать",
-    "rename_title": "Переименовать",
     "new_name": "Новое название",
     "name_forbidden_chars": "Сервер не допускает эти символы в именах: {chars}",
     "name_reserved": "Это имя зарезервировано на сервере.",
@@ -6079,9 +6076,7 @@
     "move_here": "Переместить сюда",
     "paste_success": "Вставлено успешно",
     "paste_error": "Не удалось вставить",
-    "new_text_file": "Новый текстовый файл",
     "new_file": "Новый файл",
-    "file_format": "Формат",
     "format_text": "Текстовый файл",
     "format_document": "Документ",
     "format_spreadsheet": "Таблица",
@@ -6167,7 +6162,8 @@
     "close_preview": "Закрыть",
     "previous_file": "Предыдущий файл",
     "next_file": "Следующий файл",
-    "loading": "Загрузка…"
+    "loading": "Загрузка…",
+    "name_taken": "Это имя уже занято в этой папке."
   },
   "ux_pim_files": {
     "conflict_title": "{name} уже существует.",
@@ -6182,7 +6178,9 @@
     "shared_with": "{name}: теперь есть доступ у {person}.",
     "send_message": "Отправить сообщение",
     "share_mail_subject": "Я открыл вам доступ к {name}",
-    "share_mail_body": "Здравствуйте!\n\nЯ открыл вам доступ к «{name}». Открыть можно здесь:\n{link}"
+    "share_mail_body": "Здравствуйте!\n\nЯ открыл вам доступ к «{name}». Открыть можно здесь:\n{link}",
+    "conflict_here": "{name} уже здесь. При замене общий доступ сохраняется.",
+    "conflict_in": "{name} уже в папке {folder}. При замене общий доступ сохраняется."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Добавить все в календарь",
@@ -7731,7 +7729,6 @@
   "menuAudit": {
     "offline_header": "Нет подключения. Для некоторых действий нужна сеть.",
     "files_new_folder": "Новая папка…",
-    "files_new_file": "Новый файл…",
     "files_new_text_file": "Новый текстовый файл…",
     "files_upload_files": "Загрузить файлы…",
     "files_upload_folder": "Загрузить папку…",

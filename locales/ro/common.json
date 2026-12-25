@@ -4603,8 +4603,6 @@
     "insert_raw": "Inserați Raw",
     "copy_suffix": "(copiere)",
     "duplicate": "Duplicare",
-    "delete_title": "Ștergeți șablonul?",
-    "delete_message": "Șablonul „{name}” va fi șters definitiv.",
     "placeholder": "Variabilă",
     "placeholders": {
       "recipient_name": "Numele destinatarului",
@@ -4768,7 +4766,6 @@
     "clear_search": "Șterge căutarea",
     "import_vcard": "ImportvCard",
     "delete_named_title": "Șterge {name}?",
-    "delete_details_message": "Adresele de e-mail, numerele de telefon, notițele și toate celelalte detalii vor fi șterse. Acțiunea nu poate fi anulată.",
     "back_to_contacts": "Înapoi la contacte",
     "back_to_email": "Înapoi la e-mail",
     "open_categories": "Deschideți categoriile",
@@ -4782,7 +4779,6 @@
     },
     "address_books": {
       "create": "Agendă nouă",
-      "create_confirm": "Creați",
       "created": "Agendă creată",
       "create_failed": "Nu s-a putut crea agenda",
       "title": "Agendele mele de adrese",
@@ -4809,7 +4805,8 @@
       "delete_failed": "Nu s-a putut șterge agenda de adrese",
       "move_to": "Mutați în…",
       "move_title": "Mutați în agendă",
-      "move_here": "Mutați aici"
+      "move_here": "Mutați aici",
+      "confirm_delete_count": "Ștergeți „{name}” și {count, plural, one {contactul din ea} few {toate cele # contacte din ea} other {toate cele # de contacte din ea}}?"
     },
     "detail": {
       "emails": "Adrese de e-mail",
@@ -5009,7 +5006,6 @@
       "edit": "Editare grup",
       "empty": "Nu există încă grupuri",
       "delete_confirm_title": "Șterge grupul",
-      "delete_message": "Grupul va fi șters. Contactele din el se păstrează.",
       "name_label": "Numele grupului",
       "name_placeholder": "de exemplu, Echipa, Familia",
       "name_required": "Numele grupului este obligatoriu",
@@ -5024,7 +5020,8 @@
       "send_email_to": "Către",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Acest grup nu are membri cu adresă de e-mail."
+      "no_member_emails": "Acest grup nu are membri cu adresă de e-mail.",
+      "contacts_kept": "Contactele din el se păstrează."
     },
     "import": {
       "title": "Importați contactele",
@@ -5117,7 +5114,8 @@
       "move": "Contactul următor sau anterior",
       "open": "Deschideți contactul",
       "menu": "Deschideți meniul contactului"
-    }
+    },
+    "category_taken": "Există deja o categorie cu acest nume."
   },
   "ux_pim_contact": {
     "context_private": "Acasă",
@@ -6334,7 +6332,6 @@
     "new_folder": "Dosar nou",
     "new_folder_name": "Numele folderului",
     "rename": "Redenumire",
-    "rename_title": "Redenumire",
     "new_name": "Nume nou",
     "name_forbidden_chars": "Serverul nu permite aceste caractere în nume: {chars}",
     "name_reserved": "Acest nume este rezervat pe server.",
@@ -6434,9 +6431,7 @@
     "move_here": "Mutați aici",
     "paste_success": "S-a lipit cu succes",
     "paste_error": "Nu s-a putut insera",
-    "new_text_file": "Fișier text nou",
     "new_file": "Fișier nou",
-    "file_format": "Format",
     "format_text": "Fișier text",
     "format_document": "Document",
     "format_spreadsheet": "Foaie de calcul",
@@ -6521,7 +6516,8 @@
     "close_preview": "Închide",
     "previous_file": "Fișierul anterior",
     "next_file": "Fișierul următor",
-    "loading": "Se încarcă…"
+    "loading": "Se încarcă…",
+    "name_taken": "Acest nume este deja folosit în acest dosar."
   },
   "ux_pim_files": {
     "conflict_title": "{name} există deja.",
@@ -6536,7 +6532,9 @@
     "shared_with": "{name} este acum partajat cu {person}.",
     "send_message": "Trimite un mesaj",
     "share_mail_subject": "Am partajat {name} cu tine",
-    "share_mail_body": "Salut,\n\nAm partajat „{name}” cu tine. Îl poți deschide aici:\n{link}"
+    "share_mail_body": "Salut,\n\nAm partajat „{name}” cu tine. Îl poți deschide aici:\n{link}",
+    "conflict_here": "{name} este deja aici. Înlocuiește îi păstrează partajările.",
+    "conflict_in": "{name} este deja în {folder}. Înlocuiește îi păstrează partajările."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Adăugați tot în calendar",
@@ -7728,7 +7726,6 @@
   "menuAudit": {
     "offline_header": "Sunteți offline. Unele acțiuni au nevoie de conexiune.",
     "files_new_folder": "Dosar nou…",
-    "files_new_file": "Fișier nou…",
     "files_new_text_file": "Fișier text nou…",
     "files_upload_files": "Încărcați fișiere…",
     "files_upload_folder": "Încărcare folder…",

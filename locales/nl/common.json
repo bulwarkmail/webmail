@@ -4603,8 +4603,6 @@
     "insert_raw": "Onbewerkt invoegen",
     "copy_suffix": "(kopie)",
     "duplicate": "Dupliceren",
-    "delete_title": "Sjabloon verwijderen?",
-    "delete_message": "Het sjabloon \"{name}\" wordt definitief verwijderd.",
     "placeholder": "Variabele",
     "placeholders": {
       "recipient_name": "Naam ontvanger",
@@ -4768,7 +4766,6 @@
     "clear_search": "Zoekopdracht wissen",
     "import_vcard": "vCard importeren",
     "delete_named_title": "{name} verwijderen?",
-    "delete_details_message": "E-mailadressen, telefoonnummers, notities en alle andere gegevens worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
     "back_to_contacts": "Terug naar contacten",
     "back_to_email": "Terug naar e-mail",
     "tabs": {
@@ -4780,7 +4777,6 @@
     },
     "address_books": {
       "create": "Nieuw adresboek",
-      "create_confirm": "Aanmaken",
       "created": "Adresboek aangemaakt",
       "create_failed": "Kan adresboek niet aanmaken",
       "title": "Mijn Adresboeken",
@@ -4807,7 +4803,8 @@
       "delete_failed": "Adresboek kon niet worden verwijderd",
       "move_to": "Verplaatsen naar…",
       "move_title": "Naar adresboek verplaatsen",
-      "move_here": "Hierheen verplaatsen"
+      "move_here": "Hierheen verplaatsen",
+      "confirm_delete_count": "‘{name}’ en {count, plural, one {het contact erin} other {alle # contacten erin}} verwijderen?"
     },
     "detail": {
       "emails": "E-mailadressen",
@@ -5007,7 +5004,6 @@
       "edit": "Groep bewerken",
       "empty": "Geen groepen",
       "delete_confirm_title": "Groep verwijderen",
-      "delete_message": "De groep wordt verwijderd. De contacten erin blijven bewaard.",
       "name_label": "Groepsnaam",
       "name_placeholder": "bijv. Team, Familie",
       "name_required": "Groepsnaam is vereist",
@@ -5022,7 +5018,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "De contacten erin blijven bewaard."
     },
     "import": {
       "title": "Contacten importeren",
@@ -5117,7 +5114,8 @@
       "menu": "Contactmenu openen"
     },
     "open_categories": "Categorieën openen",
-    "row_actions": "Acties voor {name}"
+    "row_actions": "Acties voor {name}",
+    "category_taken": "Er is al een categorie met deze naam."
   },
   "ux_pim_contact": {
     "context_private": "Thuis",
@@ -5977,7 +5975,6 @@
     "new_folder": "Nieuwe map",
     "new_folder_name": "Mapnaam",
     "rename": "Hernoemen",
-    "rename_title": "Hernoemen",
     "new_name": "Nieuwe naam",
     "name_forbidden_chars": "De server staat deze tekens niet toe in namen: {chars}",
     "name_reserved": "Deze naam is gereserveerd op de server.",
@@ -6076,9 +6073,7 @@
     "move_here": "Hierheen verplaatsen",
     "paste_success": "Succesvol geplakt",
     "paste_error": "Plakken mislukt",
-    "new_text_file": "Nieuw tekstbestand",
     "new_file": "Nieuw bestand",
-    "file_format": "Formaat",
     "format_text": "Tekstbestand",
     "format_document": "Document",
     "format_spreadsheet": "Spreadsheet",
@@ -6164,7 +6159,8 @@
     "close_preview": "Sluiten",
     "previous_file": "Vorig bestand",
     "next_file": "Volgend bestand",
-    "loading": "Laden…"
+    "loading": "Laden…",
+    "name_taken": "Deze naam wordt al gebruikt in deze map."
   },
   "ux_pim_files": {
     "conflict_title": "{name} bestaat al.",
@@ -6179,7 +6175,9 @@
     "shared_with": "{name} is nu gedeeld met {person}.",
     "send_message": "Bericht sturen",
     "share_mail_subject": "Ik heb {name} met je gedeeld",
-    "share_mail_body": "Hoi,\n\nIk heb \"{name}\" met je gedeeld. Je kunt het hier openen:\n{link}"
+    "share_mail_body": "Hoi,\n\nIk heb \"{name}\" met je gedeeld. Je kunt het hier openen:\n{link}",
+    "conflict_here": "{name} staat hier al. Bij Vervangen blijft het gedeeld.",
+    "conflict_in": "{name} staat al in {folder}. Bij Vervangen blijft het gedeeld."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Alles aan agenda toevoegen",
@@ -7728,7 +7726,6 @@
   "menuAudit": {
     "offline_header": "U bent offline. Sommige acties hebben een verbinding nodig.",
     "files_new_folder": "Nieuwe map…",
-    "files_new_file": "Nieuw bestand…",
     "files_new_text_file": "Nieuw tekstbestand…",
     "files_upload_files": "Bestanden uploaden…",
     "files_upload_folder": "Map uploaden…",

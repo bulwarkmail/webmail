@@ -4603,8 +4603,6 @@
     "insert_raw": "そのまま挿入",
     "copy_suffix": "(コピー)",
     "duplicate": "複製",
-    "delete_title": "テンプレートを削除しますか?",
-    "delete_message": "テンプレート「{name}」は完全に削除されます。",
     "placeholder": "変数",
     "placeholders": {
       "recipient_name": "宛先の名前",
@@ -4768,7 +4766,6 @@
     "clear_search": "検索をクリア",
     "import_vcard": "vCardをインポート",
     "delete_named_title": "「{name}」を削除しますか？",
-    "delete_details_message": "メールアドレス、電話番号、メモなど、すべての情報が削除されます。この操作は元に戻せません。",
     "back_to_contacts": "連絡先に戻る",
     "back_to_email": "メールに戻る",
     "tabs": {
@@ -4780,7 +4777,6 @@
     },
     "address_books": {
       "create": "新しいアドレス帳",
-      "create_confirm": "作成",
       "created": "アドレス帳を作成しました",
       "create_failed": "アドレス帳の作成に失敗しました",
       "title": "マイアドレス帳",
@@ -4807,7 +4803,8 @@
       "delete_failed": "アドレス帳の削除に失敗しました",
       "move_to": "移動先…",
       "move_title": "アドレス帳に移動",
-      "move_here": "ここに移動"
+      "move_here": "ここに移動",
+      "confirm_delete_count": "「{name}」と{count, plural, other {その中の連絡先#件}}を削除しますか？"
     },
     "detail": {
       "emails": "メールアドレス",
@@ -5007,7 +5004,6 @@
       "edit": "グループを編集",
       "empty": "グループがありません",
       "delete_confirm_title": "グループを削除",
-      "delete_message": "グループは削除されます。グループ内の連絡先は残ります。",
       "name_label": "グループ名",
       "name_placeholder": "例：チーム、家族",
       "name_required": "グループ名は必須です",
@@ -5022,7 +5018,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "グループ内の連絡先は残ります。"
     },
     "import": {
       "title": "連絡先をインポート",
@@ -5117,7 +5114,8 @@
       "menu": "連絡先のメニューを開く"
     },
     "open_categories": "カテゴリを開く",
-    "row_actions": "{name} の操作"
+    "row_actions": "{name} の操作",
+    "category_taken": "この名前のカテゴリは既にあります。"
   },
   "ux_pim_contact": {
     "context_private": "自宅",
@@ -5977,7 +5975,6 @@
     "new_folder": "新しいフォルダー",
     "new_folder_name": "フォルダー名",
     "rename": "名前を変更",
-    "rename_title": "名前を変更",
     "new_name": "新しい名前",
     "name_forbidden_chars": "サーバーでは名前に次の文字を使用できません: {chars}",
     "name_reserved": "この名前はサーバーで予約されています。",
@@ -6076,9 +6073,7 @@
     "move_here": "ここに移動",
     "paste_success": "正常に貼り付けました",
     "paste_error": "貼り付けに失敗しました",
-    "new_text_file": "新規テキストファイル",
     "new_file": "新規ファイル",
-    "file_format": "形式",
     "format_text": "テキストファイル",
     "format_document": "ドキュメント",
     "format_spreadsheet": "スプレッドシート",
@@ -6164,7 +6159,8 @@
     "close_preview": "閉じる",
     "previous_file": "前のファイル",
     "next_file": "次のファイル",
-    "loading": "読み込み中…"
+    "loading": "読み込み中…",
+    "name_taken": "この名前はこのフォルダーで既に使われています。"
   },
   "ux_pim_files": {
     "conflict_title": "{name} は既に存在します。",
@@ -6179,7 +6175,9 @@
     "shared_with": "{name} を {person} と共有しました。",
     "send_message": "メッセージを送信",
     "share_mail_subject": "{name} を共有しました",
-    "share_mail_body": "こんにちは。\n\n「{name}」を共有しました。こちらから開けます:\n{link}"
+    "share_mail_body": "こんにちは。\n\n「{name}」を共有しました。こちらから開けます:\n{link}",
+    "conflict_here": "{name} は既にここにあります。置き換えても共有設定は残ります。",
+    "conflict_in": "{name} は既に {folder} にあります。置き換えても共有設定は残ります。"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "すべてカレンダーに追加",
@@ -7728,7 +7726,6 @@
   "menuAudit": {
     "offline_header": "オフラインです。一部の操作には接続が必要です。",
     "files_new_folder": "新しいフォルダー…",
-    "files_new_file": "新規ファイル…",
     "files_new_text_file": "新規テキストファイル…",
     "files_upload_files": "ファイルをアップロード…",
     "files_upload_folder": "フォルダをアップロード…",

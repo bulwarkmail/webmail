@@ -108,6 +108,19 @@ async function uploadTarget(
   return { parentId: into.id, path: joinPath(state.currentPath, into.name), existing: await state.listByParentId(into.id) };
 }
 
+/**
+ * What the target folder holds once the question about taken names is answered: the page
+ * stays usable while it is asked, so files there may have gone, come or been renamed.
+ */
+async function existingNow(client: IJMAPClient, parentId: string | null, before: FileResource[]): Promise<FileResource[]> {
+  try {
+    const nodes = isCrossAccountId(parentId) ? await client.listAllFileNodesAcrossAccounts() : await client.listAllFileNodes();
+    return childrenOf(nodes, parentId).map(nodeToResource);
+  } catch {
+    return before;
+  }
+}
+
 interface ClipboardState {
   /** The login the items were picked in: their ids name other files in another one. */
   login: string | null;
@@ -185,7 +198,8 @@ interface FileState {
   navigate: (parentId: string | null, name?: string) => Promise<void>;
   navigateByPath: (path: string) => Promise<void>;
   refresh: () => Promise<void>;
-  createDirectory: (name: string) => Promise<void>;
+  /** A new folder in the open folder, or in `parentId`. */
+  createDirectory: (name: string, parentId?: string | null) => Promise<void>;
   uploadFiles: (files: File[], options?: UploadOptions) => Promise<UploadReport>;
   uploadFolder: (files: File[], options?: UploadOptions) => Promise<UploadReport>;
   cancelUpload: () => void;
@@ -211,11 +225,11 @@ interface FileState {
   getImageUrl: (name: string) => Promise<string>;
   getFileContent: (name: string) => Promise<{ blob: Blob; contentType: string }>;
   /**
-   * A new file in the open folder: empty text, or a copy of `template` (a
-   * blank document, #1393). Resolves to the name it got, which differs from
-   * `name` when the server renamed it to avoid a clash.
+   * A new file in the open folder, or in `parentId`: empty text, or a copy of
+   * `template` (a blank document, #1393). Resolves to the name it got, which
+   * differs from `name` when the server renamed it to avoid a clash.
    */
-  createFile: (name: string, template?: Blob) => Promise<string | null>;
+  createFile: (name: string, template?: Blob, parentId?: string | null) => Promise<string | null>;
   duplicateResource: (name: string) => Promise<void>;
   /** Move listed items into any folder by id (null = the root), e.g. a tree or breadcrumb drop. */
   moveToFolderId: (names: string[], targetId: string | null) => Promise<boolean>;
@@ -1319,13 +1333,14 @@ export const useFileStore = create<FileState>((set, get) => ({
     await navigate(currentParentId, currentEntry?.name);
   },
 
-  createDirectory: async (name: string) => {
-    const { client, currentParentId, currentPath, refresh } = get();
+  createDirectory: async (name: string, into?: string | null) => {
+    const { client, currentParentId, currentPath, allFolders, refresh } = get();
     if (!client) return;
-    assertCanAddTo(currentParentId);
+    const parentId = into === undefined ? currentParentId : into;
+    assertCanAddTo(parentId);
 
-    const created = await client.createFileDirectory(name, currentParentId);
-    void fileHooks.onDirectoryCreate.emit(fileToView(created, currentPath));
+    const created = await client.createFileDirectory(name, parentId);
+    void fileHooks.onDirectoryCreate.emit(fileToView(created, parentId === currentParentId ? currentPath : parentPath(allFolders, parentId)));
     await refresh();
   },
 
@@ -1334,7 +1349,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const report: UploadReport = { uploaded: 0, failed: [], canceled: false };
     if (!client) return report;
     assertCanAddTo(options?.into?.id ?? get().currentParentId);
-    const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
+    const { parentId: currentParentId, path: currentPath, existing } = await uploadTarget(get(), options?.into);
 
     // Plugins may hold back single files; the rest go up.
     const files = await uploadsPluginsAllow(allFiles, () => currentPath);
@@ -1343,13 +1358,14 @@ export const useFileStore = create<FileState>((set, get) => ({
     // A name that is taken: ask Replace, Keep both or Skip (pim-10).
     const choices = await askUploadConflicts(
       files.map(f => ({ name: f.name, kind: 'file' as const })),
-      resources,
+      existing,
       options?.resolveConflicts,
     );
     if (!choices) {
       report.canceled = true;
       return report;
     }
+    const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
     const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
     const kept = files.filter(f => choices.get(f.name) !== 'skip');
     if (kept.length < files.length) report.skipped = files.length - kept.length;
@@ -1398,7 +1414,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const report: UploadReport = { uploaded: 0, failed: [], canceled: false };
     if (!client || allFiles.length === 0) return report;
     assertCanAddTo(options?.into?.id ?? get().currentParentId);
-    const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
+    const { parentId: currentParentId, path: currentPath, existing } = await uploadTarget(get(), options?.into);
 
     // Ask plugins about every file before anything is created, so a folder
     // that only held refused files is not created either.
@@ -1406,7 +1422,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (files.length === 0) return report;
 
     // A name that is taken right in the target folder asks first (pim-10).
-    const choices = await askUploadConflicts(files.map(topOf), resources, options?.resolveConflicts);
+    const choices = await askUploadConflicts(files.map(topOf), existing, options?.resolveConflicts);
     if (!choices) {
       report.canceled = true;
       return report;
@@ -1414,6 +1430,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const kept = files.filter(f => choices.get(topOf(f).name) !== 'skip');
     if (kept.length < files.length) report.skipped = files.length - kept.length;
     if (kept.length === 0) return report;
+    const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
     const replacing = new Map(resources
       .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
       .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
@@ -1610,15 +1627,16 @@ export const useFileStore = create<FileState>((set, get) => ({
     return { blob, contentType: resource.contentType || 'application/octet-stream' };
   },
 
-  createFile: async (name: string, template?: Blob) => {
+  createFile: async (name: string, template?: Blob, into?: string | null) => {
     const { client, currentParentId, refresh } = get();
     if (!client) return null;
-    assertCanAddTo(currentParentId);
+    const parentId = into === undefined ? currentParentId : into;
+    assertCanAddTo(parentId);
 
     const type = template?.type || 'text/plain';
     const content = new File(template ? [template] : [''], name, { type });
     const { blobId } = await client.uploadBlob(content);
-    const node = await client.createFileNode(name, blobId, type, content.size, currentParentId);
+    const node = await client.createFileNode(name, blobId, type, content.size, parentId);
     await refresh();
     return node.name || name;
   },
@@ -1883,7 +1901,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const { client, currentAccountId: login, allFolders, resources, refresh } = get();
     if (!client) return false;
     const here = watchDrive();
-    const node = allFolders.find(f => f.id === id);
+    const node = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
     const file = nodeView(allFolders, resources, id);
     if (!(await fileHooks.onBeforeFileRename.intercept({ file, newName }))) return false;
     await client.updateFileNode(id, { name: newName });

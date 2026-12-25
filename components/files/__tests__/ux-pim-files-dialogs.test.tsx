@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { UploadConflictDialog } from '../upload-conflict-dialog';
+import { UploadConflictDialog, type UploadConflictQuestion } from '../upload-conflict-dialog';
+import { UploadConflictLine } from '../upload-conflict-line';
 import { FileNoPreview } from '../file-no-preview';
 import { EmptyFolder } from '../file-empty-state';
 import { FileBrowser } from '../file-browser';
@@ -24,16 +25,42 @@ afterEach(cleanup);
 
 describe('the upload conflict question (pim-10)', () => {
   const conflict = { name: 'report.txt', kind: 'file' as const };
+  const ask = (question: Partial<UploadConflictQuestion>): UploadConflictQuestion =>
+    ({ conflict, remaining: 1, answer: vi.fn(), login: null, folderId: null, placed: { current: false }, ...question });
+
+  it('stands in the list with the focus on Skip, and the cross and Escape call the upload off', () => {
+    const answer = vi.fn();
+    const question = ask({ answer, remaining: 3 });
+    const { rerender } = render(<UploadConflictLine question={question} />);
+    expect(question.placed.current).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'skip' })).toHaveFocus();
+    // The second click of a double click on whatever brought it up.
+    fireEvent.click(screen.getByRole('button', { name: 'replace' }), { detail: 2 });
+    expect(answer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'apply_to_all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'keep_both' }));
+    expect(answer).toHaveBeenLastCalledWith({ choice: 'keep', applyToAll: true });
+
+    // The next one starts unticked.
+    rerender(<UploadConflictLine question={ask({ answer, remaining: 2 })} />);
+    expect(screen.getByRole('checkbox', { name: 'apply_to_all' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    expect(answer).toHaveBeenLastCalledWith(null);
+    answer.mockClear();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'skip' }), { key: 'Escape' });
+    expect(answer).toHaveBeenCalledWith(null);
+  });
 
   it('offers Replace, Keep both, Skip and Cancel, and "for all" only with more conflicts left', () => {
     const answer = vi.fn();
-    const { rerender } = render(<UploadConflictDialog question={{ conflict, remaining: 1, answer }} />);
+    const { rerender } = render(<UploadConflictDialog question={ask({ answer })} />);
     expect(screen.getByRole('alertdialog', { name: 'conflict_title' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'keep_both' }));
     expect(answer).toHaveBeenLastCalledWith({ choice: 'keep', applyToAll: false });
 
-    rerender(<UploadConflictDialog question={{ conflict, remaining: 3, answer }} />);
+    rerender(<UploadConflictDialog question={ask({ remaining: 3, answer })} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'apply_to_all' }));
     fireEvent.click(screen.getByRole('button', { name: 'replace' }));
     expect(answer).toHaveBeenLastCalledWith({ choice: 'replace', applyToAll: true });
@@ -44,7 +71,7 @@ describe('the upload conflict question (pim-10)', () => {
   });
 
   it('explains Replace for a folder as a merge', () => {
-    render(<UploadConflictDialog question={{ conflict: { name: 'Docs', kind: 'folder' }, remaining: 1, answer: vi.fn() }} />);
+    render(<UploadConflictDialog question={ask({ conflict: { name: 'Docs', kind: 'folder' } })} />);
     expect(screen.getByText('conflict_folder_hint')).toBeInTheDocument();
   });
 });

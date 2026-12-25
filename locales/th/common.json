@@ -255,7 +255,6 @@
   "menuAudit": {
     "offline_header": "คุณออฟไลน์อยู่ บางการทำงานต้องใช้การเชื่อมต่อ",
     "files_new_folder": "โฟลเดอร์ใหม่…",
-    "files_new_file": "ไฟล์ใหม่…",
     "files_new_text_file": "ไฟล์ข้อความใหม่…",
     "files_upload_files": "อัปโหลดไฟล์…",
     "files_upload_folder": "อัปโหลดโฟลเดอร์…",
@@ -1438,8 +1437,6 @@
     "insert_raw": "แทรกข้อความต้นฉบับ",
     "copy_suffix": "(สำเนา)",
     "duplicate": "สร้างสำเนา",
-    "delete_title": "ลบเทมเพลตหรือไม่",
-    "delete_message": "เทมเพลต \"{name}\" จะถูกลบอย่างถาวร",
     "placeholder": "ตัวแปร",
     "placeholders": {
       "recipient_name": "ชื่อผู้รับ",
@@ -3026,9 +3023,7 @@
     "new_folder": "โฟลเดอร์ใหม่",
     "new_folder_name": "ชื่อโฟลเดอร์",
     "new_name": "ชื่อใหม่",
-    "new_text_file": "ไฟล์ข้อความใหม่",
     "new_file": "ไฟล์ใหม่",
-    "file_format": "รูปแบบ",
     "format_text": "ไฟล์ข้อความ",
     "format_document": "เอกสาร",
     "format_spreadsheet": "สเปรดชีต",
@@ -3061,7 +3056,6 @@
     "rename": "เปลี่ยนชื่อ",
     "rename_error": "เปลี่ยนชื่อไม่สำเร็จ",
     "rename_success": "เปลี่ยนชื่อเรียบร้อยแล้ว",
-    "rename_title": "เปลี่ยนชื่อ",
     "retry": "ลองใหม่",
     "rotate": "หมุนภาพ",
     "save": "บันทึก",
@@ -3101,7 +3095,8 @@
     "show_hidden_files": "แสดงไฟล์ที่ซ่อนอยู่",
     "zoom_in": "ซูมเข้า",
     "zoom_out": "ซูมออก",
-    "zoom_reset": "พอดีหน้าจอ"
+    "zoom_reset": "พอดีหน้าจอ",
+    "name_taken": "ชื่อนี้ถูกใช้แล้วในโฟลเดอร์นี้"
   },
   "ux_pim_files": {
     "conflict_title": "{name} มีอยู่แล้ว",
@@ -3116,7 +3111,9 @@
     "shared_with": "ตอนนี้แชร์ {name} กับ {person} แล้ว",
     "send_message": "ส่งข้อความ",
     "share_mail_subject": "ฉันแชร์ {name} กับคุณ",
-    "share_mail_body": "สวัสดี\n\nฉันแชร์ \"{name}\" กับคุณแล้ว เปิดได้ที่นี่:\n{link}"
+    "share_mail_body": "สวัสดี\n\nฉันแชร์ \"{name}\" กับคุณแล้ว เปิดได้ที่นี่:\n{link}",
+    "conflict_here": "{name} มีอยู่ที่นี่แล้ว แทนที่จะคงการแชร์ของไฟล์ไว้",
+    "conflict_in": "{name} อยู่ใน {folder} แล้ว แทนที่จะคงการแชร์ของไฟล์ไว้"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "เพิ่มทั้งหมดในปฏิทิน",
@@ -4174,7 +4171,6 @@
     "clear_search": "ล้างการค้นหา",
     "import_vcard": "นำเข้า vCard",
     "delete_named_title": "ลบ {name} หรือไม่?",
-    "delete_details_message": "ที่อยู่อีเมล หมายเลขโทรศัพท์ บันทึก และรายละเอียดอื่นทั้งหมดจะถูกลบ คุณไม่สามารถเลิกทำได้",
     "back_to_contacts": "กลับไปยังผู้ติดต่อ",
     "back_to_email": "กลับไปยังอีเมล",
     "open_categories": "เปิดหมวดหมู่",
@@ -4188,7 +4184,6 @@
     },
     "address_books": {
       "create": "สมุดที่อยู่ใหม่",
-      "create_confirm": "สร้าง",
       "created": "สร้างสมุดที่อยู่แล้ว",
       "create_failed": "สร้างสมุดที่อยู่ไม่สำเร็จ",
       "title": "สมุดที่อยู่ของฉัน",
@@ -4215,7 +4210,8 @@
       "delete_failed": "ลบสมุดที่อยู่ไม่สำเร็จ",
       "move_to": "ย้ายไปที่…",
       "move_title": "ย้ายไปยังสมุดที่อยู่",
-      "move_here": "ย้ายมาที่นี่"
+      "move_here": "ย้ายมาที่นี่",
+      "confirm_delete_count": "ลบ “{name}” และ{count, plural, other {ผู้ติดต่อทั้งหมด # รายการในนั้น}}หรือไม่?"
     },
     "detail": {
       "emails": "ที่อยู่อีเมล",
@@ -4415,7 +4411,6 @@
       "edit": "แก้ไขกลุ่ม",
       "empty": "ยังไม่มีกลุ่มผู้ติดต่อ",
       "delete_confirm_title": "ลบกลุ่ม",
-      "delete_message": "กลุ่มจะถูกลบ ผู้ติดต่อในกลุ่มจะยังคงอยู่",
       "name_label": "ชื่อกลุ่ม",
       "name_placeholder": "เช่น ทีมงาน, ครอบครัว",
       "name_required": "จำเป็นต้องระบุชื่อกลุ่ม",
@@ -4430,7 +4425,8 @@
       "send_email_to": "ถึง (To)",
       "send_email_cc": "สำเนา (Cc)",
       "send_email_bcc": "สำเนาลับ (Bcc)",
-      "no_member_emails": "กลุ่มนี้ไม่มีสมาชิกที่มีที่อยู่อีเมล"
+      "no_member_emails": "กลุ่มนี้ไม่มีสมาชิกที่มีที่อยู่อีเมล",
+      "contacts_kept": "ผู้ติดต่อในกลุ่มจะยังคงอยู่"
     },
     "import": {
       "title": "นำเข้าผู้ติดต่อ",
@@ -4523,7 +4519,8 @@
       "move": "ผู้ติดต่อถัดไปหรือก่อนหน้า",
       "open": "เปิดผู้ติดต่อ",
       "menu": "เปิดเมนูของผู้ติดต่อ"
-    }
+    },
+    "category_taken": "มีหมวดหมู่ชื่อนี้อยู่แล้ว"
   },
   "ux_pim_contact": {
     "context_private": "บ้าน",

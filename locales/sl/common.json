@@ -4607,8 +4607,6 @@
     "insert_raw": "Vstavi brez sprememb",
     "copy_suffix": "(kopija)",
     "duplicate": "Podvoji",
-    "delete_title": "Izbrišem predlogo?",
-    "delete_message": "Predloga »{name}« bo trajno izbrisana.",
     "placeholder": "Spremenljivka",
     "placeholders": {
       "recipient_name": "Ime prejemnika",
@@ -4772,7 +4770,6 @@
     "clear_search": "Počisti iskanje",
     "import_vcard": "Uvozi vCard",
     "delete_named_title": "Izbrišem {name}?",
-    "delete_details_message": "E-poštni naslovi, telefonske številke, opombe in vsi drugi podatki bodo izbrisani. Tega ni mogoče razveljaviti.",
     "back_to_contacts": "Nazaj na stike",
     "back_to_email": "Nazaj na pošto",
     "open_categories": "Odpri kategorije",
@@ -4786,7 +4783,6 @@
     },
     "address_books": {
       "create": "Nov imenik",
-      "create_confirm": "Ustvari",
       "created": "Imenik je ustvarjen",
       "create_failed": "Imenika ni bilo mogoče ustvariti",
       "title": "Moji imeniki",
@@ -4813,7 +4809,8 @@
       "delete_failed": "Imenika ni bilo mogoče izbrisati",
       "move_to": "Premakni v…",
       "move_title": "Premakni v imenik",
-      "move_here": "Premakni sem"
+      "move_here": "Premakni sem",
+      "confirm_delete_count": "Izbrišem »{name}« in {count, plural, one {# stik v njem} two {oba stika v njem (#)} few {vse # stike v njem} other {vseh # stikov v njem}}?"
     },
     "detail": {
       "emails": "E-poštni naslovi",
@@ -5013,7 +5010,6 @@
       "edit": "Uredi skupino",
       "empty": "Ni še skupin",
       "delete_confirm_title": "Izbriši skupino",
-      "delete_message": "Skupina bo izbrisana. Stiki v njej ostanejo.",
       "name_label": "Ime skupine",
       "name_placeholder": "npr. Ekipa, Družina",
       "name_required": "Ime skupine je obvezno",
@@ -5028,7 +5024,8 @@
       "send_email_to": "Za",
       "send_email_cc": "Kp",
       "send_email_bcc": "Skp",
-      "no_member_emails": "Ta skupina nima članov z e-poštnim naslovom."
+      "no_member_emails": "Ta skupina nima članov z e-poštnim naslovom.",
+      "contacts_kept": "Stiki v njej ostanejo."
     },
     "import": {
       "title": "Uvozi stike",
@@ -5121,7 +5118,8 @@
       "move": "Naslednji ali prejšnji stik",
       "open": "Odpri stik",
       "menu": "Odpri meni stika"
-    }
+    },
+    "category_taken": "Kategorija s tem imenom že obstaja."
   },
   "ux_pim_contact": {
     "context_private": "Doma",
@@ -6338,7 +6336,6 @@
     "new_folder": "Nova mapa",
     "new_folder_name": "Ime mape",
     "rename": "Preimenuj",
-    "rename_title": "Preimenuj",
     "new_name": "Novo ime",
     "name_forbidden_chars": "Strežnik v imenih ne dovoli teh znakov: {chars}",
     "name_reserved": "To ime je na strežniku rezervirano.",
@@ -6438,9 +6435,7 @@
     "move_here": "Premakni sem",
     "paste_success": "Prilepljeno",
     "paste_error": "Lepljenje ni uspelo",
-    "new_text_file": "Nova besedilna datoteka",
     "new_file": "Nova datoteka",
-    "file_format": "Oblika",
     "format_text": "Besedilna datoteka",
     "format_document": "Dokument",
     "format_spreadsheet": "Preglednica",
@@ -6525,7 +6520,8 @@
     "close_preview": "Zapri",
     "previous_file": "Prejšnja datoteka",
     "next_file": "Naslednja datoteka",
-    "loading": "Nalaganje…"
+    "loading": "Nalaganje…",
+    "name_taken": "To ime je v tej mapi že uporabljeno."
   },
   "ux_pim_files": {
     "conflict_title": "{name} že obstaja.",
@@ -6540,7 +6536,9 @@
     "shared_with": "{name} je zdaj deljeno z osebo {person}.",
     "send_message": "Pošlji sporočilo",
     "share_mail_subject": "Z vami sem delil(a) {name}",
-    "share_mail_body": "Pozdravljeni,\n\nz vami sem delil(a) »{name}«. Odprete ga lahko tukaj:\n{link}"
+    "share_mail_body": "Pozdravljeni,\n\nz vami sem delil(a) »{name}«. Odprete ga lahko tukaj:\n{link}",
+    "conflict_here": "{name} je že tukaj. Zamenjaj ohrani deljenja.",
+    "conflict_in": "{name} je že v {folder}. Zamenjaj ohrani deljenja."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Dodaj vse v koledar",
@@ -7732,7 +7730,6 @@
   "menuAudit": {
     "offline_header": "Niste povezani. Nekatera dejanja zahtevajo povezavo.",
     "files_new_folder": "Nova mapa…",
-    "files_new_file": "Nova datoteka…",
     "files_new_text_file": "Nova besedilna datoteka…",
     "files_upload_files": "Naloži datoteke…",
     "files_upload_folder": "Naloži mapo…",

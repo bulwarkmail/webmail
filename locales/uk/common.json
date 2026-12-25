@@ -4605,8 +4605,6 @@
     "insert_raw": "Вставити Raw",
     "copy_suffix": "(копія)",
     "duplicate": "Дублювати",
-    "delete_title": "Видалити шаблон?",
-    "delete_message": "Шаблон «{name}» буде видалено назавжди.",
     "placeholder": "змінна",
     "placeholders": {
       "recipient_name": "Ім'я одержувача",
@@ -4770,7 +4768,6 @@
     "clear_search": "Очистити пошук",
     "import_vcard": "Імпорт vCard",
     "delete_named_title": "Видалити {name}?",
-    "delete_details_message": "Адреси електронної пошти, номери телефонів, нотатки та всі інші дані буде видалено. Цю дію не можна скасувати.",
     "back_to_contacts": "Назад до контактів",
     "back_to_email": "Назад до листа",
     "tabs": {
@@ -4782,7 +4779,6 @@
     },
     "address_books": {
       "create": "Нова адресна книга",
-      "create_confirm": "Створити",
       "created": "Адресну книгу створено",
       "create_failed": "Не вдалося створити адресну книгу",
       "title": "Мої адресні книги",
@@ -4809,7 +4805,8 @@
       "delete_failed": "Не вдалося видалити адресну книгу",
       "move_to": "Перемістити до…",
       "move_title": "Перемістити до адресної книги",
-      "move_here": "Перемістити сюди"
+      "move_here": "Перемістити сюди",
+      "confirm_delete_count": "Видалити «{name}» і {count, plural, one {# контакт у ній} few {усі # контакти в ній} many {усі # контактів у ній} other {усі # контакту в ній}}?"
     },
     "detail": {
       "emails": "Адреси електронної пошти",
@@ -5009,7 +5006,6 @@
       "edit": "Редагувати групу",
       "empty": "Груп ще немає",
       "delete_confirm_title": "Видалити групу",
-      "delete_message": "Групу буде видалено. Контакти в ній збережуться.",
       "name_label": "Назва групи",
       "name_placeholder": "наприклад, Команда, Сім’я",
       "name_required": "Потрібно вказати назву групи",
@@ -5024,7 +5020,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Контакти в ній збережуться."
     },
     "import": {
       "title": "Імпортувати контакти",
@@ -5119,7 +5116,8 @@
       "menu": "Відкрити меню контакту"
     },
     "open_categories": "Відкрити категорії",
-    "row_actions": "Дії для {name}"
+    "row_actions": "Дії для {name}",
+    "category_taken": "Категорія з такою назвою вже є."
   },
   "ux_pim_contact": {
     "context_private": "Домашній",
@@ -5979,7 +5977,6 @@
     "new_folder": "Нова папка",
     "new_folder_name": "Назва папки",
     "rename": "Перейменувати",
-    "rename_title": "Перейменувати",
     "new_name": "Нова назва",
     "name_forbidden_chars": "Сервер не дозволяє ці символи в назвах: {chars}",
     "name_reserved": "Ця назва зарезервована на сервері.",
@@ -6078,9 +6075,7 @@
     "move_here": "Перемістити сюди",
     "paste_success": "Вставлено успішно",
     "paste_error": "Не вдалося вставити",
-    "new_text_file": "Новий текстовий файл",
     "new_file": "Новий файл",
-    "file_format": "Формат",
     "format_text": "Текстовий файл",
     "format_document": "Документ",
     "format_spreadsheet": "Таблиця",
@@ -6166,7 +6161,8 @@
     "close_preview": "Закрити",
     "previous_file": "Попередній файл",
     "next_file": "Наступний файл",
-    "loading": "Завантаження…"
+    "loading": "Завантаження…",
+    "name_taken": "Ця назва вже зайнята в цій папці."
   },
   "ux_pim_files": {
     "conflict_title": "{name} уже існує.",
@@ -6181,7 +6177,9 @@
     "shared_with": "{name}: тепер є доступ у {person}.",
     "send_message": "Надіслати повідомлення",
     "share_mail_subject": "Я надав вам доступ до {name}",
-    "share_mail_body": "Вітаю!\n\nЯ надав вам доступ до «{name}». Відкрити можна тут:\n{link}"
+    "share_mail_body": "Вітаю!\n\nЯ надав вам доступ до «{name}». Відкрити можна тут:\n{link}",
+    "conflict_here": "{name} уже тут. Під час заміни спільний доступ лишається.",
+    "conflict_in": "{name} уже в папці {folder}. Під час заміни спільний доступ лишається."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Додати все до календаря",
@@ -7730,7 +7728,6 @@
   "menuAudit": {
     "offline_header": "Немає з’єднання. Для деяких дій потрібна мережа.",
     "files_new_folder": "Нова папка…",
-    "files_new_file": "Новий файл…",
     "files_new_text_file": "Новий текстовий файл…",
     "files_upload_files": "Завантажити файли…",
     "files_upload_folder": "Завантажити папку…",

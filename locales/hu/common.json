@@ -4599,8 +4599,6 @@
     "insert_raw": "Nyers beszúrás",
     "copy_suffix": "(másolat)",
     "duplicate": "Duplikálás",
-    "delete_title": "Törli a sablont?",
-    "delete_message": "A(z) „{name}” sablon véglegesen törlődik.",
     "placeholder": "Változó",
     "placeholders": {
       "recipient_name": "Címzett neve",
@@ -4764,7 +4762,6 @@
     "clear_search": "Keresés törlése",
     "import_vcard": "vCard importálása",
     "delete_named_title": "Törlöd: {name}?",
-    "delete_details_message": "Az e-mail-címek, telefonszámok, jegyzetek és minden más adat törlődik. Ez nem vonható vissza.",
     "back_to_contacts": "Vissza a névjegyekhez",
     "back_to_email": "Vissza az e-mailekhez",
     "open_categories": "Kategóriák megnyitása",
@@ -4778,7 +4775,6 @@
     },
     "address_books": {
       "create": "Új címjegyzék",
-      "create_confirm": "Létrehozás",
       "created": "Címjegyzék létrehozva",
       "create_failed": "Nem sikerült létrehozni a címjegyzéket",
       "title": "Címjegyzékeim",
@@ -4805,7 +4801,8 @@
       "delete_failed": "Nem sikerült törölni a címjegyzéket",
       "move_to": "Áthelyezés ide…",
       "move_title": "Áthelyezés címjegyzékbe",
-      "move_here": "Áthelyezés ide"
+      "move_here": "Áthelyezés ide",
+      "confirm_delete_count": "Törlöd a(z) „{name}” címjegyzéket és {count, plural, one {a benne lévő névjegyet} other {a benne lévő # névjegyet}}?"
     },
     "detail": {
       "emails": "E-mail címek",
@@ -5005,7 +5002,6 @@
       "edit": "Csoport szerkesztése",
       "empty": "Még nincsenek csoportok",
       "delete_confirm_title": "Csoport törlése",
-      "delete_message": "A csoport törlődik. A benne lévő névjegyek megmaradnak.",
       "name_label": "Csoport neve",
       "name_placeholder": "pl. Csapat, Család",
       "name_required": "A csoport neve kötelező",
@@ -5020,7 +5016,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "A benne lévő névjegyek megmaradnak."
     },
     "import": {
       "title": "Névjegyek importálása",
@@ -5113,7 +5110,8 @@
       "move": "Következő vagy előző névjegy",
       "open": "Névjegy megnyitása",
       "menu": "Névjegy menüjének megnyitása"
-    }
+    },
+    "category_taken": "Már van ilyen nevű kategória."
   },
   "ux_pim_contact": {
     "context_private": "Otthoni",
@@ -6330,7 +6328,6 @@
     "new_folder": "Új mappa",
     "new_folder_name": "Mappa neve",
     "rename": "Átnevezés",
-    "rename_title": "Átnevezés",
     "new_name": "Új név",
     "name_forbidden_chars": "A kiszolgáló nem engedi ezeket a karaktereket a nevekben: {chars}",
     "name_reserved": "Ez a név a kiszolgálón foglalt.",
@@ -6430,9 +6427,7 @@
     "move_here": "Áthelyezés ide",
     "paste_success": "Sikeresen beillesztve",
     "paste_error": "Nem sikerült beilleszteni",
-    "new_text_file": "Új szöveges fájl",
     "new_file": "Új fájl",
-    "file_format": "Formátum",
     "format_text": "Szöveges fájl",
     "format_document": "Dokumentum",
     "format_spreadsheet": "Táblázat",
@@ -6517,7 +6512,8 @@
     "close_preview": "Bezárás",
     "previous_file": "Előző fájl",
     "next_file": "Következő fájl",
-    "loading": "Betöltés…"
+    "loading": "Betöltés…",
+    "name_taken": "Ez a név már foglalt ebben a mappában."
   },
   "ux_pim_files": {
     "conflict_title": "{name} már létezik.",
@@ -6532,7 +6528,9 @@
     "shared_with": "{name} most már meg van osztva vele: {person}.",
     "send_message": "Üzenet küldése",
     "share_mail_subject": "Megosztottam veled: {name}",
-    "share_mail_body": "Szia!\n\nMegosztottam veled ezt: „{name}”. Itt tudod megnyitni:\n{link}"
+    "share_mail_body": "Szia!\n\nMegosztottam veled ezt: „{name}”. Itt tudod megnyitni:\n{link}",
+    "conflict_here": "{name} már itt van. A Csere megtartja a megosztásait.",
+    "conflict_in": "{name} már itt van: {folder}. A Csere megtartja a megosztásait."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Összes hozzáadása a naptárhoz",
@@ -7724,7 +7722,6 @@
   "menuAudit": {
     "offline_header": "Nincs kapcsolat. Néhány művelethez kapcsolat kell.",
     "files_new_folder": "Új mappa…",
-    "files_new_file": "Új fájl…",
     "files_new_text_file": "Új szöveges fájl…",
     "files_upload_files": "Fájlok feltöltése…",
     "files_upload_folder": "Mappa feltöltése…",

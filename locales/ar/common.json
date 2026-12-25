@@ -4598,8 +4598,6 @@
     "insert_raw": "الإدراج كما هو",
     "copy_suffix": "(نسخة)",
     "duplicate": "تكرار",
-    "delete_title": "حذف القالب؟",
-    "delete_message": "سيُحذف القالب \"{name}\" نهائيًا.",
     "placeholder": "متغيّر",
     "placeholders": {
       "recipient_name": "اسم المستلم",
@@ -4763,7 +4761,6 @@
     "clear_search": "مسح البحث",
     "import_vcard": "استيراد vCard",
     "delete_named_title": "حذف {name}؟",
-    "delete_details_message": "ستُحذف عناوين البريد الإلكتروني وأرقام الهواتف والملاحظات وكل التفاصيل الأخرى. لا يمكنك التراجع عن ذلك.",
     "back_to_contacts": "العودة إلى جهات الاتصال",
     "back_to_email": "العودة إلى البريد",
     "open_categories": "فتح الفئات",
@@ -4777,7 +4774,6 @@
     },
     "address_books": {
       "create": "دفتر عناوين جديد",
-      "create_confirm": "إنشاء",
       "created": "تم إنشاء دفتر العناوين",
       "create_failed": "فشل إنشاء دفتر العناوين",
       "title": "دفاتر عناويني",
@@ -4804,7 +4800,8 @@
       "delete_failed": "فشل حذف دفتر العناوين",
       "move_to": "نقل إلى…",
       "move_title": "نقل إلى دفتر عناوين",
-      "move_here": "نقل إلى هنا"
+      "move_here": "نقل إلى هنا",
+      "confirm_delete_count": "حذف \"{name}\" و{count, plural, one {جهة الاتصال الموجودة فيه} other {جميع جهات الاتصال الموجودة فيه (#)}}؟"
     },
     "detail": {
       "emails": "عناوين البريد الإلكتروني",
@@ -5004,7 +5001,6 @@
       "edit": "تعديل المجموعة",
       "empty": "لا توجد مجموعات بعد",
       "delete_confirm_title": "حذف المجموعة",
-      "delete_message": "ستُحذف المجموعة. تبقى جهات الاتصال التي فيها.",
       "name_label": "اسم المجموعة",
       "name_placeholder": "مثال: فريق، عائلة",
       "name_required": "اسم المجموعة مطلوب",
@@ -5019,7 +5015,8 @@
       "send_email_to": "إلى",
       "send_email_cc": "نسخة",
       "send_email_bcc": "نسخة مخفية",
-      "no_member_emails": "لا يحتوي هذا الفريق على أعضاء لديهم عنوان بريد إلكتروني."
+      "no_member_emails": "لا يحتوي هذا الفريق على أعضاء لديهم عنوان بريد إلكتروني.",
+      "contacts_kept": "تبقى جهات الاتصال التي فيها."
     },
     "import": {
       "title": "استيراد جهات الاتصال",
@@ -5112,7 +5109,8 @@
       "move": "جهة الاتصال التالية أو السابقة",
       "open": "فتح جهة الاتصال",
       "menu": "فتح قائمة جهة الاتصال"
-    }
+    },
+    "category_taken": "توجد فئة بهذا الاسم بالفعل."
   },
   "ux_pim_contact": {
     "context_private": "المنزل",
@@ -6329,7 +6327,6 @@
     "new_folder": "مجلد جديد",
     "new_folder_name": "اسم المجلد",
     "rename": "إعادة تسمية",
-    "rename_title": "إعادة تسمية",
     "new_name": "الاسم الجديد",
     "name_forbidden_chars": "لا يسمح الخادم بهذه الأحرف في الأسماء: {chars}",
     "name_reserved": "هذا الاسم محجوز على الخادم.",
@@ -6429,9 +6426,7 @@
     "move_here": "نقل إلى هنا",
     "paste_success": "تم اللصق بنجاح",
     "paste_error": "فشل اللصق",
-    "new_text_file": "ملف نصي جديد",
     "new_file": "ملف جديد",
-    "file_format": "التنسيق",
     "format_text": "ملف نصي",
     "format_document": "مستند",
     "format_spreadsheet": "جدول بيانات",
@@ -6516,7 +6511,8 @@
     "close_preview": "إغلاق",
     "previous_file": "الملف السابق",
     "next_file": "الملف التالي",
-    "loading": "جارٍ التحميل…"
+    "loading": "جارٍ التحميل…",
+    "name_taken": "هذا الاسم مستخدم بالفعل في هذا المجلد."
   },
   "ux_pim_files": {
     "conflict_title": "{name} موجود بالفعل.",
@@ -6531,7 +6527,9 @@
     "shared_with": "أصبح {name} مشتركًا مع {person}.",
     "send_message": "إرسال رسالة",
     "share_mail_subject": "شاركت {name} معك",
-    "share_mail_body": "مرحبًا،\n\nشاركت «{name}» معك. يمكنك فتحه من هنا:\n{link}"
+    "share_mail_body": "مرحبًا،\n\nشاركت «{name}» معك. يمكنك فتحه من هنا:\n{link}",
+    "conflict_here": "{name} موجود هنا بالفعل. الاستبدال يُبقي مشاركاته.",
+    "conflict_in": "{name} موجود بالفعل في {folder}. الاستبدال يُبقي مشاركاته."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "إضافة الكل إلى التقويم",
@@ -7723,7 +7721,6 @@
   "menuAudit": {
     "offline_header": "أنت غير متصل. بعض الإجراءات تحتاج إلى اتصال.",
     "files_new_folder": "مجلد جديد…",
-    "files_new_file": "ملف جديد…",
     "files_new_text_file": "ملف نصي جديد…",
     "files_upload_files": "رفع الملفات…",
     "files_upload_folder": "رفع مجلد…",

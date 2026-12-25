@@ -4603,8 +4603,6 @@
     "insert_raw": "Insereix sense processar",
     "copy_suffix": "(còpia)",
     "duplicate": "Duplica",
-    "delete_title": "Voleu suprimir la plantilla?",
-    "delete_message": "La plantilla \"{name}\" se suprimirà definitivament.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Nom del destinatari",
@@ -4768,7 +4766,6 @@
     "clear_search": "Neteja la cerca",
     "import_vcard": "Importa vCard",
     "delete_named_title": "Voleu suprimir {name}?",
-    "delete_details_message": "Se suprimiran les adreces electròniques, els números de telèfon, les notes i la resta de dades. No es pot desfer.",
     "back_to_contacts": "Torna als contactes",
     "back_to_email": "Torna al correu",
     "open_categories": "Obre les categories",
@@ -4782,7 +4779,6 @@
     },
     "address_books": {
       "create": "Llibreta d'adreces nova",
-      "create_confirm": "Crea",
       "created": "Llibreta d'adreces creada",
       "create_failed": "No s'ha pogut crear la llibreta d'adreces",
       "title": "Les meves llibretes d'adreces",
@@ -4809,7 +4805,8 @@
       "delete_failed": "No s'ha pogut suprimir la llibreta d'adreces",
       "move_to": "Mou a…",
       "move_title": "Mou a una llibreta d'adreces",
-      "move_here": "Mou aquí"
+      "move_here": "Mou aquí",
+      "confirm_delete_count": "Voleu suprimir «{name}» i {count, plural, one {el contacte que conté} other {els # contactes que conté}}?"
     },
     "detail": {
       "emails": "Adreces electròniques",
@@ -5009,7 +5006,6 @@
       "edit": "Edita el grup",
       "empty": "Encara no hi ha grups",
       "delete_confirm_title": "Suprimeix el grup",
-      "delete_message": "Se suprimirà el grup. Els contactes que conté es conserven.",
       "name_label": "Nom del grup",
       "name_placeholder": "p. ex., Equip, Família",
       "name_required": "El nom del grup és obligatori",
@@ -5024,7 +5020,8 @@
       "send_email_to": "Per a",
       "send_email_cc": "CC",
       "send_email_bcc": "CCO",
-      "no_member_emails": "Aquest grup no té cap membre amb adreça electrònica."
+      "no_member_emails": "Aquest grup no té cap membre amb adreça electrònica.",
+      "contacts_kept": "Els contactes que conté es conserven."
     },
     "import": {
       "title": "Importa contactes",
@@ -5117,7 +5114,8 @@
       "move": "Contacte següent o anterior",
       "open": "Obre el contacte",
       "menu": "Obre el menú del contacte"
-    }
+    },
+    "category_taken": "Ja hi ha una categoria amb aquest nom."
   },
   "ux_pim_contact": {
     "context_private": "Casa",
@@ -6334,7 +6332,6 @@
     "new_folder": "Carpeta nova",
     "new_folder_name": "Nom de la carpeta",
     "rename": "Canvia el nom",
-    "rename_title": "Canvia el nom",
     "new_name": "Nom nou",
     "name_forbidden_chars": "El servidor no permet aquests caràcters als noms: {chars}",
     "name_reserved": "Aquest nom està reservat al servidor.",
@@ -6434,9 +6431,7 @@
     "move_here": "Mou aquí",
     "paste_success": "Enganxat correctament",
     "paste_error": "No s'ha pogut enganxar",
-    "new_text_file": "Fitxer de text nou",
     "new_file": "Fitxer nou",
-    "file_format": "Format",
     "format_text": "Fitxer de text",
     "format_document": "Document",
     "format_spreadsheet": "Full de càlcul",
@@ -6521,7 +6516,8 @@
     "close_preview": "Tanca",
     "previous_file": "Fitxer anterior",
     "next_file": "Fitxer següent",
-    "loading": "S'està carregant…"
+    "loading": "S'està carregant…",
+    "name_taken": "Aquest nom ja es fa servir en aquesta carpeta."
   },
   "ux_pim_files": {
     "conflict_title": "{name} ja existeix.",
@@ -6536,7 +6532,9 @@
     "shared_with": "{name} ara està compartit amb {person}.",
     "send_message": "Envia un missatge",
     "share_mail_subject": "He compartit {name} amb tu",
-    "share_mail_body": "Hola,\n\nHe compartit «{name}» amb tu. El pots obrir aquí:\n{link}"
+    "share_mail_body": "Hola,\n\nHe compartit «{name}» amb tu. El pots obrir aquí:\n{link}",
+    "conflict_here": "{name} ja és aquí. Substitueix en manté les comparticions.",
+    "conflict_in": "{name} ja és a {folder}. Substitueix en manté les comparticions."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Afegeix-ho tot al calendari",
@@ -7728,7 +7726,6 @@
   "menuAudit": {
     "offline_header": "No teniu connexió. Algunes accions la necessiten.",
     "files_new_folder": "Carpeta nova…",
-    "files_new_file": "Fitxer nou…",
     "files_new_text_file": "Fitxer de text nou…",
     "files_upload_files": "Puja fitxers…",
     "files_upload_folder": "Puja una carpeta…",

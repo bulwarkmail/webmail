@@ -4606,8 +4606,6 @@
     "insert_raw": "Inserir sem preencher",
     "copy_suffix": "(cópia)",
     "duplicate": "Duplicar",
-    "delete_title": "Excluir o modelo?",
-    "delete_message": "O modelo \"{name}\" será excluído definitivamente.",
     "placeholder": "Variável",
     "placeholders": {
       "recipient_name": "Nome do destinatário",
@@ -4771,7 +4769,6 @@
     "clear_search": "Limpar pesquisa",
     "import_vcard": "Importar vCard",
     "delete_named_title": "Excluir {name}?",
-    "delete_details_message": "Endereços de e-mail, telefones, notas e todos os outros dados serão excluídos. Não é possível desfazer.",
     "back_to_contacts": "Voltar aos contatos",
     "back_to_email": "Voltar ao e-mail",
     "tabs": {
@@ -4783,7 +4780,6 @@
     },
     "address_books": {
       "create": "Novo catálogo de endereços",
-      "create_confirm": "Criar",
       "created": "Catálogo de endereços criado",
       "create_failed": "Não foi possível criar o catálogo de endereços",
       "title": "Meus catálogos de endereços",
@@ -4810,7 +4806,8 @@
       "delete_failed": "Não foi possível excluir o catálogo de endereços",
       "move_to": "Mover para…",
       "move_title": "Mover para catálogo de endereços",
-      "move_here": "Mover para cá"
+      "move_here": "Mover para cá",
+      "confirm_delete_count": "Excluir \"{name}\" e {count, plural, one {o contato nele} other {todos os # contatos nele}}?"
     },
     "detail": {
       "emails": "Endereços de e-mail",
@@ -5010,7 +5007,6 @@
       "edit": "Editar grupo",
       "empty": "Nenhum grupo ainda",
       "delete_confirm_title": "Excluir grupo",
-      "delete_message": "O grupo será excluído. Os contatos nele são mantidos.",
       "name_label": "Nome do grupo",
       "name_placeholder": "ex.: Equipe, Família",
       "name_required": "O nome do grupo é obrigatório",
@@ -5025,7 +5021,8 @@
       "send_email_to": "Para",
       "send_email_cc": "Cc",
       "send_email_bcc": "Cco",
-      "no_member_emails": "Este grupo não tem membros com endereço de e-mail."
+      "no_member_emails": "Este grupo não tem membros com endereço de e-mail.",
+      "contacts_kept": "Os contatos nele são mantidos."
     },
     "import": {
       "title": "Importar contatos",
@@ -5120,7 +5117,8 @@
       "menu": "Abrir o menu do contato"
     },
     "open_categories": "Abrir categorias",
-    "row_actions": "Ações para {name}"
+    "row_actions": "Ações para {name}",
+    "category_taken": "Já existe uma categoria com este nome."
   },
   "ux_pim_contact": {
     "context_private": "Residencial",
@@ -5980,7 +5978,6 @@
     "new_folder": "Nova pasta",
     "new_folder_name": "Nome da pasta",
     "rename": "Renomear",
-    "rename_title": "Renomear",
     "new_name": "Novo nome",
     "name_forbidden_chars": "O servidor não permite estes caracteres nos nomes: {chars}",
     "name_reserved": "Este nome está reservado no servidor.",
@@ -6079,9 +6076,7 @@
     "move_here": "Mover para cá",
     "paste_success": "Colado com sucesso",
     "paste_error": "Falha ao colar",
-    "new_text_file": "Novo arquivo de texto",
     "new_file": "Novo arquivo",
-    "file_format": "Formato",
     "format_text": "Arquivo de texto",
     "format_document": "Documento",
     "format_spreadsheet": "Planilha",
@@ -6167,7 +6162,8 @@
     "close_preview": "Fechar",
     "previous_file": "Arquivo anterior",
     "next_file": "Próximo arquivo",
-    "loading": "Carregando…"
+    "loading": "Carregando…",
+    "name_taken": "Este nome já é usado nesta pasta."
   },
   "ux_pim_files": {
     "conflict_title": "{name} já existe.",
@@ -6182,7 +6178,9 @@
     "shared_with": "{name} agora está compartilhado com {person}.",
     "send_message": "Enviar uma mensagem",
     "share_mail_subject": "Compartilhei {name} com você",
-    "share_mail_body": "Olá,\n\nCompartilhei \"{name}\" com você. Você pode abrir aqui:\n{link}"
+    "share_mail_body": "Olá,\n\nCompartilhei \"{name}\" com você. Você pode abrir aqui:\n{link}",
+    "conflict_here": "{name} já está aqui. Substituir mantém os compartilhamentos.",
+    "conflict_in": "{name} já está em {folder}. Substituir mantém os compartilhamentos."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Adicionar tudo ao calendário",
@@ -7731,7 +7729,6 @@
   "menuAudit": {
     "offline_header": "Você está offline. Algumas ações precisam de conexão.",
     "files_new_folder": "Nova pasta…",
-    "files_new_file": "Novo arquivo…",
     "files_new_text_file": "Novo arquivo de texto…",
     "files_upload_files": "Enviar arquivos…",
     "files_upload_folder": "Enviar pasta…",

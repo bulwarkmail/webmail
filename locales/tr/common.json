@@ -4604,8 +4604,6 @@
     "insert_raw": "Ham Ekle",
     "copy_suffix": "(kopya)",
     "duplicate": "Çoğalt",
-    "delete_title": "Şablon silinsin mi?",
-    "delete_message": "\"{name}\" şablonu kalıcı olarak silinecek.",
     "placeholder": "Değişken",
     "placeholders": {
       "recipient_name": "Alıcı adı",
@@ -4769,7 +4767,6 @@
     "clear_search": "Aramayı temizle",
     "import_vcard": "vCard İçe Aktar",
     "delete_named_title": "{name} silinsin mi?",
-    "delete_details_message": "E-posta adresleri, telefon numaraları, notlar ve diğer tüm bilgiler silinecek. Bu işlem geri alınamaz.",
     "back_to_contacts": "Kişilere geri dön",
     "back_to_email": "E-postaya geri dön",
     "tabs": {
@@ -4781,7 +4778,6 @@
     },
     "address_books": {
       "create": "Yeni adres defteri",
-      "create_confirm": "Oluştur",
       "created": "Adres defteri oluşturuldu",
       "create_failed": "Adres defteri oluşturulamadı",
       "title": "Adres Defterlerim",
@@ -4808,7 +4804,8 @@
       "delete_failed": "Adres defteri silinemedi",
       "move_to": "Taşı…",
       "move_title": "Adres defterine taşı",
-      "move_here": "Buraya taşı"
+      "move_here": "Buraya taşı",
+      "confirm_delete_count": "\"{name}\" ve {count, plural, one {içindeki kişi} other {içindeki # kişinin tümü}} silinsin mi?"
     },
     "detail": {
       "emails": "E-posta Adresleri",
@@ -5008,7 +5005,6 @@
       "edit": "Grubu Düzenle",
       "empty": "Henüz grup yok",
       "delete_confirm_title": "Grubu sil",
-      "delete_message": "Grup silinecek. İçindeki kişiler korunur.",
       "name_label": "Grup Adı",
       "name_placeholder": "ör. Takım, Aile",
       "name_required": "Grup adı gerekli",
@@ -5023,7 +5019,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "İçindeki kişiler korunur."
     },
     "import": {
       "title": "Kişileri İçe Aktar",
@@ -5118,7 +5115,8 @@
       "menu": "Kişi menüsünü aç"
     },
     "open_categories": "Kategorileri aç",
-    "row_actions": "{name} için işlemler"
+    "row_actions": "{name} için işlemler",
+    "category_taken": "Bu adda bir kategori zaten var."
   },
   "ux_pim_contact": {
     "context_private": "Ev",
@@ -6335,7 +6333,6 @@
     "new_folder": "Yeni Klasör",
     "new_folder_name": "Klasör adı",
     "rename": "Yeniden Adlandır",
-    "rename_title": "Yeniden Adlandır",
     "new_name": "Yeni ad",
     "name_forbidden_chars": "Sunucu adlarda şu karakterlere izin vermiyor: {chars}",
     "name_reserved": "Bu ad sunucuda ayrılmış.",
@@ -6434,9 +6431,7 @@
     "move_here": "Buraya taşı",
     "paste_success": "Başarıyla yapıştırıldı",
     "paste_error": "Yapıştırılamadı",
-    "new_text_file": "Yeni Metin Dosyası",
     "new_file": "Yeni Dosya",
-    "file_format": "Biçim",
     "format_text": "Metin dosyası",
     "format_document": "Belge",
     "format_spreadsheet": "Elektronik tablo",
@@ -6522,7 +6517,8 @@
     "close_preview": "Kapat",
     "previous_file": "Önceki dosya",
     "next_file": "Sonraki dosya",
-    "loading": "Yükleniyor…"
+    "loading": "Yükleniyor…",
+    "name_taken": "Bu ad bu klasörde zaten kullanılıyor."
   },
   "ux_pim_files": {
     "conflict_title": "{name} zaten var.",
@@ -6537,7 +6533,9 @@
     "shared_with": "{name} artık {person} ile paylaşılıyor.",
     "send_message": "Mesaj gönder",
     "share_mail_subject": "{name} dosyasını seninle paylaştım",
-    "share_mail_body": "Merhaba,\n\n\"{name}\" dosyasını seninle paylaştım. Buradan açabilirsin:\n{link}"
+    "share_mail_body": "Merhaba,\n\n\"{name}\" dosyasını seninle paylaştım. Buradan açabilirsin:\n{link}",
+    "conflict_here": "{name} zaten burada. Değiştir, paylaşımlarını korur.",
+    "conflict_in": "{name} zaten {folder} içinde. Değiştir, paylaşımlarını korur."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Tümünü takvime ekle",
@@ -7729,7 +7727,6 @@
   "menuAudit": {
     "offline_header": "Çevrimdışısınız. Bazı işlemler bağlantı gerektirir.",
     "files_new_folder": "Yeni Klasör…",
-    "files_new_file": "Yeni Dosya…",
     "files_new_text_file": "Yeni Metin Dosyası…",
     "files_upload_files": "Dosya Yükle…",
     "files_upload_folder": "Klasör Yükle…",

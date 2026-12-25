@@ -4604,8 +4604,6 @@
     "insert_raw": "Unverändert einfügen",
     "copy_suffix": "(Kopie)",
     "duplicate": "Duplizieren",
-    "delete_title": "Vorlage löschen?",
-    "delete_message": "Die Vorlage „{name}“ wird endgültig gelöscht.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Name des Empfängers",
@@ -4769,7 +4767,6 @@
     "clear_search": "Suche löschen",
     "import_vcard": "vCard importieren",
     "delete_named_title": "{name} löschen?",
-    "delete_details_message": "E-Mail-Adressen, Telefonnummern, Notizen und alle weiteren Angaben werden gelöscht. Das lässt sich nicht rückgängig machen.",
     "back_to_contacts": "Zurück zu Kontakten",
     "back_to_email": "Zurück zur E-Mail",
     "tabs": {
@@ -4781,7 +4778,6 @@
     },
     "address_books": {
       "create": "Neues Adressbuch",
-      "create_confirm": "Erstellen",
       "created": "Adressbuch erstellt",
       "create_failed": "Adressbuch konnte nicht erstellt werden",
       "title": "Meine Adressbücher",
@@ -4808,7 +4804,8 @@
       "delete_failed": "Adressbuch konnte nicht gelöscht werden",
       "move_to": "Verschieben nach…",
       "move_title": "In Adressbuch verschieben",
-      "move_here": "Hierher verschieben"
+      "move_here": "Hierher verschieben",
+      "confirm_delete_count": "„{name}“ und {count, plural, one {den Kontakt darin} other {alle # Kontakte darin}} löschen?"
     },
     "detail": {
       "emails": "E-Mail-Adressen",
@@ -5008,7 +5005,6 @@
       "edit": "Gruppe bearbeiten",
       "empty": "Keine Gruppen",
       "delete_confirm_title": "Gruppe löschen",
-      "delete_message": "Die Gruppe wird gelöscht. Die Kontakte darin bleiben erhalten.",
       "name_label": "Gruppenname",
       "name_placeholder": "z.B. Team, Familie",
       "name_required": "Gruppenname ist erforderlich",
@@ -5023,7 +5019,8 @@
       "send_email_to": "An",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Diese Gruppe hat keine Mitglieder mit einer E-Mail-Adresse."
+      "no_member_emails": "Diese Gruppe hat keine Mitglieder mit einer E-Mail-Adresse.",
+      "contacts_kept": "Die Kontakte darin bleiben erhalten."
     },
     "import": {
       "title": "Kontakte importieren",
@@ -5118,7 +5115,8 @@
       "menu": "Kontaktmenü öffnen"
     },
     "open_categories": "Kategorien öffnen",
-    "row_actions": "Aktionen für {name}"
+    "row_actions": "Aktionen für {name}",
+    "category_taken": "Es gibt schon eine Kategorie mit diesem Namen."
   },
   "ux_pim_contact": {
     "context_private": "Privat",
@@ -5978,7 +5976,6 @@
     "new_folder": "Neuer Ordner",
     "new_folder_name": "Ordnername",
     "rename": "Umbenennen",
-    "rename_title": "Umbenennen",
     "new_name": "Neuer Name",
     "name_forbidden_chars": "Diese Zeichen sind in Namen auf dem Server nicht erlaubt: {chars}",
     "name_reserved": "Dieser Name ist auf dem Server reserviert.",
@@ -6077,9 +6074,7 @@
     "move_here": "Hierher verschieben",
     "paste_success": "Erfolgreich eingefügt",
     "paste_error": "Einfügen fehlgeschlagen",
-    "new_text_file": "Neue Textdatei",
     "new_file": "Neue Datei",
-    "file_format": "Format",
     "format_text": "Textdatei",
     "format_document": "Dokument",
     "format_spreadsheet": "Tabelle",
@@ -6165,7 +6160,8 @@
     "close_preview": "Schließen",
     "previous_file": "Vorherige Datei",
     "next_file": "Nächste Datei",
-    "loading": "Wird geladen…"
+    "loading": "Wird geladen…",
+    "name_taken": "Dieser Name ist in diesem Ordner schon vergeben."
   },
   "ux_pim_files": {
     "conflict_title": "{name} ist schon vorhanden.",
@@ -6180,7 +6176,9 @@
     "shared_with": "{name} ist jetzt für {person} freigegeben.",
     "send_message": "Nachricht senden",
     "share_mail_subject": "Ich habe {name} für Sie freigegeben",
-    "share_mail_body": "Hallo,\n\nich habe „{name}“ für Sie freigegeben. Sie können es hier öffnen:\n{link}"
+    "share_mail_body": "Hallo,\n\nich habe „{name}“ für Sie freigegeben. Sie können es hier öffnen:\n{link}",
+    "conflict_here": "{name} ist schon hier. Beim Ersetzen bleiben die Freigaben.",
+    "conflict_in": "{name} ist schon in {folder}. Beim Ersetzen bleiben die Freigaben."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Alle zum Kalender hinzufügen",
@@ -7729,7 +7727,6 @@
   "menuAudit": {
     "offline_header": "Sie sind offline. Manche Aktionen brauchen eine Verbindung.",
     "files_new_folder": "Neuer Ordner…",
-    "files_new_file": "Neue Datei…",
     "files_new_text_file": "Neue Textdatei…",
     "files_upload_files": "Dateien hochladen…",
     "files_upload_folder": "Ordner hochladen…",

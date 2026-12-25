@@ -4605,8 +4605,6 @@
     "insert_raw": "Chèn thô",
     "copy_suffix": "(sao chép)",
     "duplicate": "Nhân bản",
-    "delete_title": "Xóa mẫu?",
-    "delete_message": "Mẫu \"{name}\" sẽ bị xóa vĩnh viễn.",
     "placeholder": "Biến",
     "placeholders": {
       "recipient_name": "Tên người nhận",
@@ -4770,7 +4768,6 @@
     "clear_search": "Xóa tìm kiếm",
     "import_vcard": "Nhập vCard",
     "delete_named_title": "Xóa {name}?",
-    "delete_details_message": "Địa chỉ email, số điện thoại, ghi chú và tất cả các chi tiết khác sẽ bị xóa. Bạn không thể hoàn tác việc này.",
     "back_to_contacts": "Quay lại danh bạ",
     "back_to_email": "Quay lại email",
     "open_categories": "Mở danh mục",
@@ -4784,7 +4781,6 @@
     },
     "address_books": {
       "create": "Sổ địa chỉ mới",
-      "create_confirm": "Tạo",
       "created": "Sổ địa chỉ đã được tạo",
       "create_failed": "Không thể tạo sổ địa chỉ",
       "title": "Sổ địa chỉ của tôi",
@@ -4811,7 +4807,8 @@
       "delete_failed": "Không thể xóa sổ địa chỉ",
       "move_to": "Di chuyển đến…",
       "move_title": "Di chuyển đến sổ địa chỉ",
-      "move_here": "Di chuyển đến đây"
+      "move_here": "Di chuyển đến đây",
+      "confirm_delete_count": "Xóa \"{name}\" và {count, plural, other {tất cả # liên hệ trong đó}}?"
     },
     "detail": {
       "emails": "Địa chỉ email",
@@ -5011,7 +5008,6 @@
       "edit": "Chỉnh sửa nhóm",
       "empty": "Chưa có nhóm nào",
       "delete_confirm_title": "Xóa nhóm",
-      "delete_message": "Nhóm sẽ bị xóa. Các liên hệ trong đó được lưu giữ.",
       "name_label": "Tên nhóm",
       "name_placeholder": "Ví dụ: Đội, Gia đình",
       "name_required": "Tên nhóm là bắt buộc",
@@ -5026,7 +5022,8 @@
       "send_email_to": "Đến",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Nhóm này không có thành viên nào có địa chỉ email."
+      "no_member_emails": "Nhóm này không có thành viên nào có địa chỉ email.",
+      "contacts_kept": "Các liên hệ trong đó được lưu giữ."
     },
     "import": {
       "title": "Nhập danh bạ",
@@ -5119,7 +5116,8 @@
       "move": "Liên hệ tiếp theo hoặc trước đó",
       "open": "Mở liên hệ",
       "menu": "Mở menu của liên hệ"
-    }
+    },
+    "category_taken": "Đã có danh mục mang tên này."
   },
   "ux_pim_contact": {
     "context_private": "Nhà riêng",
@@ -6336,7 +6334,6 @@
     "new_folder": "Thư mục mới",
     "new_folder_name": "Tên thư mục",
     "rename": "Đổi tên",
-    "rename_title": "Đổi tên",
     "new_name": "Tên mới",
     "name_forbidden_chars": "Máy chủ không cho phép các ký tự này trong tên: {chars}",
     "name_reserved": "Tên này được bảo lưu trên máy chủ.",
@@ -6436,9 +6433,7 @@
     "move_here": "Di chuyển đến đây",
     "paste_success": "Đã dán",
     "paste_error": "Không thể dán",
-    "new_text_file": "Tệp văn bản mới",
     "new_file": "Tệp mới",
-    "file_format": "Định dạng",
     "format_text": "Tệp văn bản",
     "format_document": "Tài liệu",
     "format_spreadsheet": "Bảng tính",
@@ -6523,7 +6518,8 @@
     "close_preview": "Đóng",
     "previous_file": "Tệp trước",
     "next_file": "Tệp tiếp theo",
-    "loading": "Đang tải…"
+    "loading": "Đang tải…",
+    "name_taken": "Tên này đã được dùng trong thư mục này."
   },
   "ux_pim_files": {
     "conflict_title": "{name} đã tồn tại.",
@@ -6538,7 +6534,9 @@
     "shared_with": "{name} giờ đã được chia sẻ với {person}.",
     "send_message": "Gửi tin nhắn",
     "share_mail_subject": "Tôi đã chia sẻ {name} với bạn",
-    "share_mail_body": "Chào bạn,\n\nTôi đã chia sẻ \"{name}\" với bạn. Bạn có thể mở tại đây:\n{link}"
+    "share_mail_body": "Chào bạn,\n\nTôi đã chia sẻ \"{name}\" với bạn. Bạn có thể mở tại đây:\n{link}",
+    "conflict_here": "{name} đã có ở đây. Thay thế giữ nguyên các chia sẻ của tệp.",
+    "conflict_in": "{name} đã có trong {folder}. Thay thế giữ nguyên các chia sẻ của tệp."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Thêm tất cả vào lịch",
@@ -7730,7 +7728,6 @@
   "menuAudit": {
     "offline_header": "Bạn đang ngoại tuyến. Một số thao tác cần kết nối.",
     "files_new_folder": "Thư mục mới…",
-    "files_new_file": "Tệp mới…",
     "files_new_text_file": "Tệp văn bản mới…",
     "files_upload_files": "Tải tệp lên…",
     "files_upload_folder": "Tải lên thư mục…",

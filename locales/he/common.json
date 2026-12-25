@@ -4464,8 +4464,6 @@
     "insert_raw": "הכנס Raw",
     "copy_suffix": "(העתק)",
     "duplicate": "שכפול",
-    "delete_title": "למחוק את התבנית?",
-    "delete_message": "התבנית \"{name}\" תימחק לצמיתות.",
     "placeholder": "משתנה",
     "placeholders": {
       "recipient_name": "שם הנמען",
@@ -4627,7 +4625,6 @@
     "clear_search": "נקה חיפוש",
     "import_vcard": "ייבוא vCard",
     "delete_named_title": "למחוק את {name}?",
-    "delete_details_message": "כתובות הדוא״ל, מספרי הטלפון, ההערות וכל שאר הפרטים יימחקו. לא ניתן לבטל פעולה זו.",
     "back_to_contacts": "חזור לאנשי קשר",
     "tabs": {
       "all": "כֹּל",
@@ -4653,7 +4650,6 @@
       "set_default_failed": "נכשל בהגדרת פנקס כתובות ברירת מחדל",
       "manage": "ניהול פנקסי כתובות",
       "create": "ספר כתובות חדש",
-      "create_confirm": "צור",
       "created": "ספר כתובות נוצר",
       "create_failed": "נכשל ביצירת ספר כתובות",
       "share": "שתף ספר כתובות",
@@ -4665,7 +4661,8 @@
       "delete_failed": "נכשל במחיקת ספר כתובות",
       "move_to": "העבר אל…",
       "move_title": "העבר לפנקס כתובות",
-      "move_here": "העבר לכאן"
+      "move_here": "העבר לכאן",
+      "confirm_delete_count": "למחוק את \"{name}\" ואת {count, plural, one {איש הקשר שבו} other {כל # אנשי הקשר שבו}}?"
     },
     "detail": {
       "emails": "כתובות אימייל",
@@ -4854,7 +4851,6 @@
       "edit": "ערוך קבוצה",
       "empty": "עדיין אין קבוצות",
       "delete_confirm_title": "מחק את הקבוצה",
-      "delete_message": "הקבוצה תימחק. אנשי הקשר שבה יישמרו.",
       "name_label": "שם הקבוצה",
       "name_placeholder": "למשל, צוות, משפחה",
       "name_required": "נדרש שם הקבוצה",
@@ -4869,7 +4865,8 @@
       "send_email_to": "אל",
       "send_email_cc": "עותק",
       "send_email_bcc": "עותק נסתר",
-      "no_member_emails": "לקבוצה זו אין חברים עם כתובת דוא״ל."
+      "no_member_emails": "לקבוצה זו אין חברים עם כתובת דוא״ל.",
+      "contacts_kept": "אנשי הקשר שבה יישמרו."
     },
     "import": {
       "title": "ייבוא אנשי קשר",
@@ -4978,7 +4975,8 @@
       "move": "איש הקשר הבא או הקודם",
       "open": "פתח את איש הקשר",
       "menu": "פתח את התפריט של איש הקשר"
-    }
+    },
+    "category_taken": "כבר קיימת קטגוריה בשם הזה."
   },
   "ux_pim_contact": {
     "context_private": "בית",
@@ -5837,7 +5835,6 @@
     "new_folder": "תיקיה חדשה",
     "new_folder_name": "שם התיקיה",
     "rename": "שנה שם",
-    "rename_title": "שנה שם",
     "new_name": "שם חדש",
     "name_forbidden_chars": "השרת אינו מתיר את התווים האלה בשמות: {chars}",
     "name_reserved": "השם הזה שמור בשרת.",
@@ -5936,9 +5933,7 @@
     "move_here": "העבר לכאן",
     "paste_success": "הודבק בהצלחה",
     "paste_error": "ההדבקה נכשלה",
-    "new_text_file": "קובץ טקסט חדש",
     "new_file": "קובץ חדש",
-    "file_format": "פורמט",
     "format_text": "קובץ טקסט",
     "format_document": "מסמך",
     "format_spreadsheet": "גיליון אלקטרוני",
@@ -6025,7 +6020,8 @@
     "close_preview": "סגור",
     "previous_file": "הקובץ הקודם",
     "next_file": "הקובץ הבא",
-    "loading": "טוען…"
+    "loading": "טוען…",
+    "name_taken": "השם הזה כבר בשימוש בתיקייה הזו."
   },
   "ux_pim_files": {
     "conflict_title": "{name} כבר קיים.",
@@ -6040,7 +6036,9 @@
     "shared_with": "{name} משותף עכשיו עם {person}.",
     "send_message": "שליחת הודעה",
     "share_mail_subject": "שיתפתי איתך את {name}",
-    "share_mail_body": "שלום,\n\nשיתפתי איתך את \"{name}\". אפשר לפתוח אותו כאן:\n{link}"
+    "share_mail_body": "שלום,\n\nשיתפתי איתך את \"{name}\". אפשר לפתוח אותו כאן:\n{link}",
+    "conflict_here": "{name} כבר נמצא כאן. החלפה שומרת על השיתופים שלו.",
+    "conflict_in": "{name} כבר נמצא בתיקייה {folder}. החלפה שומרת על השיתופים שלו."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "הוספת הכול ללוח השנה",
@@ -7727,7 +7725,6 @@
   "menuAudit": {
     "offline_header": "אין חיבור. חלק מהפעולות צריכות חיבור.",
     "files_new_folder": "תיקיה חדשה…",
-    "files_new_file": "קובץ חדש…",
     "files_new_text_file": "קובץ טקסט חדש…",
     "files_upload_files": "העלה קבצים…",
     "files_upload_folder": "העלה תיקייה…",

@@ -4601,8 +4601,6 @@
     "insert_raw": "원본 삽입",
     "copy_suffix": "(복사본)",
     "duplicate": "복제",
-    "delete_title": "템플릿을 삭제할까요?",
-    "delete_message": "템플릿 \"{name}\"이(가) 영구적으로 삭제됩니다.",
     "placeholder": "변수",
     "placeholders": {
       "recipient_name": "받는 사람 이름",
@@ -4766,7 +4764,6 @@
     "clear_search": "검색 지우기",
     "import_vcard": "vCard 가져오기",
     "delete_named_title": "{name}을(를) 삭제할까요?",
-    "delete_details_message": "이메일 주소, 전화번호, 메모 등 모든 정보가 삭제됩니다. 되돌릴 수 없습니다.",
     "back_to_contacts": "연락처로 돌아가기",
     "back_to_email": "이메일로 돌아가기",
     "tabs": {
@@ -4778,7 +4775,6 @@
     },
     "address_books": {
       "create": "새 주소록",
-      "create_confirm": "만들기",
       "created": "주소록이 생성되었습니다",
       "create_failed": "주소록을 만들지 못했습니다",
       "title": "내 주소록",
@@ -4805,7 +4801,8 @@
       "delete_failed": "주소록 삭제에 실패했습니다",
       "move_to": "이동…",
       "move_title": "주소록으로 이동",
-      "move_here": "여기로 이동"
+      "move_here": "여기로 이동",
+      "confirm_delete_count": "\"{name}\" 및 {count, plural, other {그 안의 연락처 #개}}를 삭제할까요?"
     },
     "detail": {
       "emails": "이메일",
@@ -5005,7 +5002,6 @@
       "edit": "그룹 수정",
       "empty": "아직 그룹이 없어요",
       "delete_confirm_title": "그룹 삭제",
-      "delete_message": "그룹이 삭제됩니다. 그룹에 있던 연락처는 유지됩니다.",
       "name_label": "그룹 이름",
       "name_placeholder": "예: 팀, 가족",
       "name_required": "그룹 이름이 필요해요",
@@ -5020,7 +5016,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "그룹에 있던 연락처는 유지됩니다."
     },
     "import": {
       "title": "연락처 가져오기",
@@ -5115,7 +5112,8 @@
       "menu": "연락처 메뉴 열기"
     },
     "open_categories": "카테고리 열기",
-    "row_actions": "{name} 작업"
+    "row_actions": "{name} 작업",
+    "category_taken": "이 이름의 카테고리가 이미 있어요."
   },
   "ux_pim_contact": {
     "context_private": "집",
@@ -5975,7 +5973,6 @@
     "new_folder": "새 폴더",
     "new_folder_name": "폴더 이름",
     "rename": "이름 바꾸기",
-    "rename_title": "이름 바꾸기",
     "new_name": "새 이름",
     "name_forbidden_chars": "서버에서 이름에 다음 문자를 허용하지 않습니다: {chars}",
     "name_reserved": "이 이름은 서버에서 예약되어 있습니다.",
@@ -6074,9 +6071,7 @@
     "move_here": "여기로 이동",
     "paste_success": "붙여넣기 성공",
     "paste_error": "붙여넣기에 실패했어요",
-    "new_text_file": "새 텍스트 파일",
     "new_file": "새 파일",
-    "file_format": "형식",
     "format_text": "텍스트 파일",
     "format_document": "문서",
     "format_spreadsheet": "스프레드시트",
@@ -6162,7 +6157,8 @@
     "close_preview": "닫기",
     "previous_file": "이전 파일",
     "next_file": "다음 파일",
-    "loading": "불러오는 중…"
+    "loading": "불러오는 중…",
+    "name_taken": "이 폴더에서 이미 사용 중인 이름이에요."
   },
   "ux_pim_files": {
     "conflict_title": "{name}이(가) 이미 있습니다.",
@@ -6177,7 +6173,9 @@
     "shared_with": "{name}을(를) 이제 {person}님과 공유합니다.",
     "send_message": "메시지 보내기",
     "share_mail_subject": "{name}을(를) 공유했습니다",
-    "share_mail_body": "안녕하세요.\n\n\"{name}\"을(를) 공유했습니다. 여기에서 열 수 있습니다:\n{link}"
+    "share_mail_body": "안녕하세요.\n\n\"{name}\"을(를) 공유했습니다. 여기에서 열 수 있습니다:\n{link}",
+    "conflict_here": "{name}이(가) 이미 여기에 있습니다. 바꾸기를 해도 공유 설정은 유지됩니다.",
+    "conflict_in": "{name}이(가) 이미 {folder}에 있습니다. 바꾸기를 해도 공유 설정은 유지됩니다."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "모두 캘린더에 추가",
@@ -7726,7 +7724,6 @@
   "menuAudit": {
     "offline_header": "오프라인 상태입니다. 일부 작업에는 연결이 필요합니다.",
     "files_new_folder": "새 폴더…",
-    "files_new_file": "새 파일…",
     "files_new_text_file": "새 텍스트 파일…",
     "files_upload_files": "파일 업로드…",
     "files_upload_folder": "폴더 업로드…",

@@ -4600,8 +4600,6 @@
     "insert_raw": "Sett inn uten å fylle ut",
     "copy_suffix": "(kopi)",
     "duplicate": "Dupliser",
-    "delete_title": "Slette malen?",
-    "delete_message": "Malen «{name}» slettes for godt.",
     "placeholder": "Variabel",
     "placeholders": {
       "recipient_name": "Mottakerens navn",
@@ -4765,7 +4763,6 @@
     "clear_search": "Tøm søket",
     "import_vcard": "Importer vCard",
     "delete_named_title": "Vil du slette {name}?",
-    "delete_details_message": "E-postadresser, telefonnumre, notater og alle andre opplysninger blir slettet. Dette kan ikke angres.",
     "back_to_contacts": "Tilbake til kontaktene",
     "back_to_email": "Tilbake til e-post",
     "open_categories": "Åpne kategorier",
@@ -4779,7 +4776,6 @@
     },
     "address_books": {
       "create": "Ny adressebok",
-      "create_confirm": "Opprett",
       "created": "Adresseboken er opprettet",
       "create_failed": "Kunne ikke opprette adresseboken",
       "title": "Mine adressebøker",
@@ -4806,7 +4802,8 @@
       "delete_failed": "Kunne ikke slette adresseboken",
       "move_to": "Flytt til…",
       "move_title": "Flytt til adressebok",
-      "move_here": "Flytt hit"
+      "move_here": "Flytt hit",
+      "confirm_delete_count": "Vil du slette «{name}» og {count, plural, one {kontakten i den} other {alle # kontaktene i den}}?"
     },
     "detail": {
       "emails": "E-postadresser",
@@ -5006,7 +5003,6 @@
       "edit": "Rediger gruppe",
       "empty": "Ingen grupper ennå",
       "delete_confirm_title": "Slett gruppe",
-      "delete_message": "Gruppen blir slettet. Kontaktene i den beholdes.",
       "name_label": "Gruppenavn",
       "name_placeholder": "f.eks. team, familie",
       "name_required": "Gruppenavn må fylles ut",
@@ -5021,7 +5017,8 @@
       "send_email_to": "Til",
       "send_email_cc": "Kopi",
       "send_email_bcc": "Blindkopi",
-      "no_member_emails": "Denne gruppen har ingen medlemmer med en e-postadresse."
+      "no_member_emails": "Denne gruppen har ingen medlemmer med en e-postadresse.",
+      "contacts_kept": "Kontaktene i den beholdes."
     },
     "import": {
       "title": "Importer kontakter",
@@ -5114,7 +5111,8 @@
       "move": "Neste eller forrige kontakt",
       "open": "Åpne kontakten",
       "menu": "Åpne kontaktens meny"
-    }
+    },
+    "category_taken": "Det finnes allerede en kategori med dette navnet."
   },
   "ux_pim_contact": {
     "context_private": "Hjem",
@@ -6331,7 +6329,6 @@
     "new_folder": "Ny mappe",
     "new_folder_name": "Mappenavn",
     "rename": "Gi nytt navn",
-    "rename_title": "Gi nytt navn",
     "new_name": "Nytt navn",
     "name_forbidden_chars": "Serveren tillater ikke disse tegnene i navn: {chars}",
     "name_reserved": "Dette navnet er reservert på serveren.",
@@ -6431,9 +6428,7 @@
     "move_here": "Flytt hit",
     "paste_success": "Limt inn",
     "paste_error": "Kunne ikke lime inn",
-    "new_text_file": "Ny tekstfil",
     "new_file": "Ny fil",
-    "file_format": "Format",
     "format_text": "Tekstfil",
     "format_document": "Dokument",
     "format_spreadsheet": "Regneark",
@@ -6518,7 +6513,8 @@
     "close_preview": "Lukk",
     "previous_file": "Forrige fil",
     "next_file": "Neste fil",
-    "loading": "Laster inn…"
+    "loading": "Laster inn…",
+    "name_taken": "Navnet er allerede i bruk i denne mappen."
   },
   "ux_pim_files": {
     "conflict_title": "{name} finnes allerede.",
@@ -6533,7 +6529,9 @@
     "shared_with": "{name} er nå delt med {person}.",
     "send_message": "Send en melding",
     "share_mail_subject": "Jeg har delt {name} med deg",
-    "share_mail_body": "Hei,\n\nJeg har delt «{name}» med deg. Du kan åpne den her:\n{link}"
+    "share_mail_body": "Hei,\n\nJeg har delt «{name}» med deg. Du kan åpne den her:\n{link}",
+    "conflict_here": "{name} er her allerede. Erstatt beholder delingene.",
+    "conflict_in": "{name} er allerede i {folder}. Erstatt beholder delingene."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Legg alle til i kalenderen",
@@ -7725,7 +7723,6 @@
   "menuAudit": {
     "offline_header": "Du er frakoblet. Noen handlinger trenger tilkobling.",
     "files_new_folder": "Ny mappe…",
-    "files_new_file": "Ny fil…",
     "files_new_text_file": "Ny tekstfil…",
     "files_upload_files": "Last opp filer…",
     "files_upload_folder": "Last opp mappe…",
