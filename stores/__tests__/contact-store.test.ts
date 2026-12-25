@@ -547,6 +547,20 @@ describe('contact-store', () => {
   });
 
   describe('bulkDeleteContacts (local mode)', () => {
+    it('leaves groups alone whose member is another card with the same id or uid', async () => {
+      const own = makeContact({ id: 'c1', uid: 'urn:uuid:1111', accountId: 'A' });
+      const copy = makeContact({ id: 'c2', uid: 'urn:uuid:1111', accountId: 'A' });
+      const shared = makeContact({ id: 'B:c1', originalId: 'c1', uid: 'urn:uuid:2222', accountId: 'B', isShared: true });
+      const group = makeContact({ id: 'g1', kind: 'group', accountId: 'A', members: { c1: true, 'urn:uuid:1111': true } });
+      const members = () => useContactStore.getState().contacts.find((c) => c.id === 'g1')?.members;
+      useContactStore.setState({ contacts: [own, copy, shared, group] });
+
+      await useContactStore.getState().bulkDeleteContacts(null, ['B:c1']);
+      expect(members()).toEqual({ c1: true, 'urn:uuid:1111': true });
+      await useContactStore.getState().bulkDeleteContacts(null, ['c1']);
+      expect(members()).toEqual({ 'urn:uuid:1111': true });
+    });
+
     it('should remove multiple contacts', async () => {
       useContactStore.setState({
         contacts: [makeContact({ id: 'c1' }), makeContact({ id: 'c2' }), makeContact({ id: 'c3' })],

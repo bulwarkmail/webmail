@@ -662,33 +662,21 @@ export const useContactStore = create<ContactStore>()(
         }
       }
 
-      // Clean group member references when contacts are removed
+      // Takes removed cards out of the groups of their own account. A key that
+      // still names a card there (a copy with the same uid) stays.
       function cleanGroupMembers(contacts: ContactCard[], removedIds: Set<string>): ContactCard[] {
-        // Collect uid/id variants of removed contacts for matching
-        const removedKeys = new Set<string>();
-        for (const c of contacts) {
-          if (!removedIds.has(c.id)) continue;
-          removedKeys.add(c.id);
-          if (c.uid) {
-            removedKeys.add(c.uid);
-            const bare = c.uid.startsWith('urn:uuid:') ? c.uid.slice(9) : c.uid;
-            removedKeys.add(bare);
-          }
-          if (c.originalId) removedKeys.add(c.originalId);
-        }
+        const removed = contacts.filter(c => removedIds.has(c.id));
+        const remaining = contacts.filter(c => !removedIds.has(c.id));
+        const bareKeys = (cards: ContactCard[]) => new Set(cards.flatMap(memberKeys).map(bareUid));
         return contacts.map(c => {
           if (c.kind !== 'group' || !c.members) return c;
-          let changed = false;
-          const newMembers: Record<string, boolean> = {};
-          for (const [key, val] of Object.entries(c.members)) {
-            const bareKey = key.startsWith('urn:uuid:') ? key.slice(9) : key;
-            if (removedKeys.has(key) || removedKeys.has(bareKey)) {
-              changed = true;
-            } else {
-              newMembers[key] = val;
-            }
-          }
-          return changed ? { ...c, members: newMembers } : c;
+          const gone = bareKeys(membersOfGroup(c, removed));
+          if (gone.size === 0) return c;
+          const left = bareKeys(membersOfGroup(c, remaining));
+          return {
+            ...c,
+            members: Object.fromEntries(Object.entries(c.members).filter(([key]) => !gone.has(bareUid(key)) || left.has(bareUid(key)))),
+          };
         });
       }
 
