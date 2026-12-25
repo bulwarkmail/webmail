@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 // During an update the old and the new container run on one data volume
@@ -54,5 +54,22 @@ describe('admin password and state with a second process on the same volume', ()
     await revokeAdminSession('own-sid', exp);
     const written = JSON.parse(readFileSync(stateJson, 'utf8'));
     expect(Object.keys(written.revokedSessions).sort()).toEqual(['other-sid', 'own-sid']);
+  });
+});
+
+describe('a setup whose admin.json cannot be written', () => {
+  it('does not take the password it could not save', async () => {
+    rmSync(adminJson, { force: true });
+    // A folder where the temp file goes: the write fails, as on a full disk.
+    mkdirSync(`${adminJson}.tmp`);
+    try {
+      await expect(setInitialAdminPassword('unsaved-password-1')).rejects.toThrow();
+      expect(await verifyAdminPassword('unsaved-password-1')).toBe(false);
+    } finally {
+      rmSync(`${adminJson}.tmp`, { recursive: true });
+    }
+    // Running the setup again once there is room works.
+    expect(await setInitialAdminPassword('saved-password-2')).toBe(true);
+    expect(await verifyAdminPassword('saved-password-2')).toBe(true);
   });
 });
