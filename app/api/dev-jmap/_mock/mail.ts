@@ -158,6 +158,9 @@ function handleEmailQuery(args: MethodArgs, callId: string): MethodResult {
       } else if (f.operator === 'OR') {
         const ids = new Set(sub.flat().map(e => e.id));
         result = result.filter(e => ids.has(e.id));
+      } else if (f.operator === 'NOT') {
+        const ids = new Set(sub.flat().map(e => e.id));
+        result = result.filter(e => !ids.has(e.id));
       }
       return result;
     }

@@ -42,7 +42,7 @@ exports[`dev-jmap answers > answers email queries with filters, search and pagin
           ],
           "position": 2,
           "queryState": "mock-state-8",
-          "total": 42,
+          "total": 16,
         },
         "q3",
       ],
