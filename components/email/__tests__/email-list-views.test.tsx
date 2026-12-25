@@ -602,6 +602,18 @@ describe('the Unread first inbox', () => {
       expect(headers[1]).toContain('sections.everything_else');
     });
 
+    it('lists every row without sections in simple mode\'s paged list, and loads the whole inbox', () => {
+      const fetchEmails = vi.fn().mockResolvedValue(undefined);
+      useEmailStore.setState({ fetchEmails });
+      useAuthStore.setState({ client: {} as never });
+      useSettingsStore.setState({ mvUnreadSectionCollapsed: true, simpleMode: true, simpleModePagedList: true });
+      render(<EmailList emails={EMAILS} />);
+      expect(rowKeys()).toHaveLength(4);
+      // Loaded with the section, the list has only part of the unread mail.
+      expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'inbox', { background: true });
+      useAuthStore.setState({ client: null });
+    });
+
     it('folds a section away from its header', () => {
       const { container } = render(<EmailList emails={EMAILS} />);
       const unreadToggle = container.querySelector('[data-mv-list-section] button') as HTMLButtonElement;

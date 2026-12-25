@@ -88,6 +88,7 @@ import { UNIFIED_TEAM_FILTER_KEY, useTeamListFilter } from "@/lib/team-mailboxes
 import { PluginActions, PluginMenuSection, useFolderAccountKind } from "@/components/plugins/plugin-actions";
 import { useUnreadFirstSection } from "@/hooks/use-unread-first-section";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
+import { usesPagedList } from "@/lib/accessibility-settings";
 import { unreadSectionRowCount, unreadSectionSize, unreadSectionStep } from "@/lib/unread-first";
 import type { OpenableEmail } from "@/lib/plugin-sandbox/open-email";
 import { MvListSectionHeader } from "./mv-list-section-header";
@@ -512,7 +513,14 @@ export const EmailList = memo(function EmailList({
   // newest first. The "Unread first" sections, the Scheduled view and simple mode's
   // paged list keep their rows.
   const groupListByDate = useSettingsStore((state) => state.groupListByDate);
-  const paged = useSettingsStore((state) => state.simpleMode && state.simpleModePagedList);
+  const paged = useSettingsStore(usesPagedList);
+  // A list loaded with the Unread section holds only part of the unread mail:
+  // load it again without the section once the list is paged.
+  const loadedWithSection = useEmailStore((state) => !!state.unreadSection && state.unreadSection.mailboxId === state.selectedMailbox
+    && !state.searchQuery && isFilterEmpty(state.searchFilters) && !state.selectedKeyword && !state.isUnifiedView && !state.isScheduledView);
+  useEffect(() => {
+    if (paged && loadedWithSection && client) void emailStore.getState().fetchEmails(client, selectedMailbox, { background: true });
+  }, [paged, loadedWithSection, client, emailStore, selectedMailbox]);
   const timeZoneSetting = useSettingsStore((state) => state.timeZone);
   const dateLocale = useSettingsStore((state) => state.dateLocale);
   const listOrder = searchQuery || crossView || !isFilterEmpty(searchFilters) ? NO_ORDER : fetchedListOrder;

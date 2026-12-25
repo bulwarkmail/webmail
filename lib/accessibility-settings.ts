@@ -151,6 +151,11 @@ export const ACCESSIBILITY_DEFAULTS: AccessibilitySettings = {
   showAccessibilityButton: false,
 };
 
+/** Whether the message list comes in pages (simple mode), one row after the other without section headings. */
+export function usesPagedList(s: Pick<AccessibilitySettings, 'simpleMode' | 'simpleModePagedList'>): boolean {
+  return s.simpleMode && s.simpleModePagedList;
+}
+
 export const ACCESSIBILITY_KEYS = Object.keys(ACCESSIBILITY_DEFAULTS) as (keyof AccessibilitySettings)[];
 
 const SYSTEM_TOGGLE = ['system', 'on', 'off'] as const;

@@ -17,6 +17,7 @@ import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { activeListFilterCondition, activeListFilterKeywords, listFilters, type ListFilterFolder } from "@/lib/plugin-sandbox/list-filters";
 import { mailAccountKind } from "@/lib/plugin-sandbox/account-kind";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
+import { usesPagedList } from "@/lib/accessibility-settings";
 import { READ_FILTER, UNREAD_FILTER, andFilters, unreadSectionSize, isUnreadFirstView, mergeUnreadSection, clampUnreadSectionPosition } from "@/lib/unread-first";
 import { resolveActionClient, resolveActionMailboxes, viewedClient } from "@/stores/email/routing";
 import { prepareFetchedRows } from "@/stores/email/scheduled";
@@ -35,12 +36,14 @@ export function unreadFirstFor(
   mailbox: Mailbox | undefined,
   s: Pick<EmailStore, 'selectedKeyword' | 'searchQuery' | 'searchFilters' | 'isUnifiedView'>,
 ): boolean {
-  const { interfaceLayout, mvInboxType } = useSettingsStore.getState();
+  const settings = useSettingsStore.getState();
+  const { interfaceLayout, mvInboxType } = settings;
   return isUnreadFirstView({
     interfaceLayout,
     mvInboxType,
     mailboxRole: mailbox?.role,
     otherView: !!s.selectedKeyword || !!s.searchQuery || !isFilterEmpty(s.searchFilters) || s.isUnifiedView,
+    pagedList: usesPagedList(settings),
   });
 }
 
