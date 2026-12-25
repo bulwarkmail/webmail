@@ -2,6 +2,7 @@ import { hasWebLocks, holdLock } from "@/lib/mail-import/locks";
 import { saveBlobAs } from "@/lib/download-guard";
 import { useMailTransferStore } from "@/stores/mail-transfer-store";
 import { joinBytes } from "@/lib/bytes";
+import { isAbort } from "@/lib/error-message";
 
 /**
  * Where an export's bytes go, so a large mailbox never has to fit in memory:
@@ -333,7 +334,7 @@ export async function openExportSink(name: string, mime: string, extension: stri
     try {
       return await pickSaveFile(name, mime, extension);
     } catch (error) {
-      if ((error as { name?: string } | null)?.name === "AbortError") return null;
+      if (isAbort(error)) return null;
     }
   }
   await sweepPrivateExports();

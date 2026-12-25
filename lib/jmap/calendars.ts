@@ -27,8 +27,9 @@ import { CALENDAR_PRESETS } from "./share-rights";
 import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
-import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isAbortError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
+import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
+import { isAbort } from "@/lib/error-message";
 
 export class CalendarSteps {
   constructor(private readonly c: ClientHost) {}
@@ -810,7 +811,7 @@ export class CalendarSteps {
         // The user's own calendars failing fails the whole range - an empty
         // answer would read as "no events". A shared account that fails is
         // left out of the result.
-        if (isPrimary || isAbortError(error)) throw error;
+        if (isPrimary || isAbort(error)) throw error;
         console.error(`Failed to query calendar events for account ${accountId}:`, error);
         return [];
       }

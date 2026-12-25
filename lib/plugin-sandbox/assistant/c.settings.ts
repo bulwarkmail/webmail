@@ -116,12 +116,8 @@ function format(messages: Messages, key: string, params: Record<string, string> 
   return raw.replace(/\{(\w+)\}/g, (all, name: string) => params[name] ?? all);
 }
 
-function userLocale(): string {
-  return getEffectiveLocale();
-}
-
 /** A value in the user's words: the page's own label, else a formatted value. */
-export function settingValueLabel(entry: SettingSchemaEntry, value: unknown, messages: Messages, locale = userLocale()): string {
+export function settingValueLabel(entry: SettingSchemaEntry, value: unknown, messages: Messages, locale = getEffectiveLocale()): string {
   if (value === null || value === undefined) return '';
   const key = settingValueLabelKey(entry, value);
   if (key) {
@@ -170,7 +166,7 @@ export async function doDescribeSettings(arg: unknown): Promise<Record<string, S
   if (Object.keys(changes).length === 0 || Object.keys(changes).length > MAX_PLUGIN_SETTINGS) {
     throw new Error(`${method}: name 1 to ${MAX_PLUGIN_SETTINGS} settings`);
   }
-  const locale = userLocale();
+  const locale = getEffectiveLocale();
   const messages = await messagesFor(locale);
   const out: Record<string, SettingDescription> = {};
   for (const [key, next] of Object.entries(changes)) {
