@@ -902,6 +902,14 @@ export const useContactStore = create<ContactStore>()(
             const resolved = resolveRawAddressBookIds(updates.addressBookIds, get().addressBooks, contact);
             cleanedUpdates = { ...updates, addressBookIds: resolved.addressBookIds };
           }
+          // The form edits one link of each kind: the card's others go along,
+          // or the update would remove them (contactToWire).
+          if (('calendarUri' in updates || 'freeBusyUri' in updates) && !('calendars' in updates) && contact?.calendars) {
+            cleanedUpdates = { ...cleanedUpdates, calendars: contact.calendars };
+          }
+          if ('schedulingUri' in updates && !('schedulingAddresses' in updates) && contact?.schedulingAddresses) {
+            cleanedUpdates = { ...cleanedUpdates, schedulingAddresses: contact.schedulingAddresses };
+          }
 
           if (options?.photoKey) {
             await writeContactWithNewPhoto(owner, accountId, cleanedUpdates, options.photoKey,
