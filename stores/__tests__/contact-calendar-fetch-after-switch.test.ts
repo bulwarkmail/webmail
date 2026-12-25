@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useContactStore } from '@/stores/contact-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { clearAllStores } from '@/lib/account-state-manager';
+import { clearAllStores, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -119,5 +119,18 @@ describe('contact and calendar fetches that outlive an account switch', () => {
     expect(useContactStore.getState().addressBooks.map((b) => b.id)).toEqual(['ab']);
     expect(useCalendarStore.getState().calendars.map((c) => c.id)).toEqual(['cal']);
     expect(useCalendarStore.getState().events.map((e) => e.id)).toEqual(['ev']);
+  });
+});
+
+describe('switching away and back', () => {
+  it('keeps the task lists the account hid', () => {
+    useCalendarStore.setState({ hiddenTaskListIds: ['list-chores'] });
+    snapshotAccount('acct-A');
+    clearAllStores();
+    expect(useCalendarStore.getState().hiddenTaskListIds).toEqual([]);
+
+    restoreAccount('acct-A');
+
+    expect(useCalendarStore.getState().hiddenTaskListIds).toEqual(['list-chores']);
   });
 });

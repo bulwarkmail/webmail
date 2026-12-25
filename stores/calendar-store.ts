@@ -296,6 +296,7 @@ registerAccountStore('calendar', {
       selectedCalendarIds: [...s.selectedCalendarIds],
       calendarSelectionChosen: s.calendarSelectionChosen,
       knownCalendarIds: s.knownCalendarIds,
+      hiddenTaskListIds: [...s.hiddenTaskListIds],
       viewMode: s.viewMode,
       supportsCalendar: s.supportsCalendar,
     };
