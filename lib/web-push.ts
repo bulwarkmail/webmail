@@ -27,6 +27,7 @@ import {
   type NotificationMutes,
 } from '@/lib/notification-mutes';
 import { withTimeout } from '@/lib/timeout';
+import { randomHex } from '@/lib/hex';
 
 // Per-account keys: a single browser may be signed in to multiple accounts,
 // each with its own JMAP PushSubscription and its own relay record. Scoping
@@ -387,17 +388,11 @@ function expiresFromNow(days: number): string {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function randomDeviceClientId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 function getOrCreateDeviceClientId(accountId: string): string {
   const key = deviceClientIdKey(accountId);
   const existing = localStorage.getItem(key);
   if (existing) return existing;
-  const next = randomDeviceClientId();
+  const next = randomHex(16);
   localStorage.setItem(key, next);
   return next;
 }

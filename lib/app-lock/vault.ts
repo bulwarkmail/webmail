@@ -75,6 +75,7 @@ import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
 import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { promisify, transactionDone, withDb } from '@/lib/idb';
+import { toHex } from '@/lib/hex';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
@@ -174,13 +175,9 @@ interface SealingSecrets extends JsonWebKey {
 
 const SEAL_PURPOSE = 'bulwark-app-lock-seal-v2';
 
-function ivTag(iv: Uint8Array): string {
-  return Array.from(iv, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 /** Which wrap something is in: changes whenever it is wrapped again, which every PIN change does. */
 function wrapTag(wrapped: WrappedBytes | undefined): string {
-  return wrapped ? ivTag(wrapped.iv) : '';
+  return wrapped ? toHex(wrapped.iv) : '';
 }
 
 /** Which public keys a vault seals to: changes when a PIN change or an upgrade makes new keys. */

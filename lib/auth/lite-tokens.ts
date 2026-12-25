@@ -13,6 +13,7 @@ import {
 import { browserStorage, readStoredJson } from '@/lib/stored-record';
 import { promisify, transactionDone } from '@/lib/idb';
 import { withTimeout } from '@/lib/timeout';
+import { randomHex } from '@/lib/hex';
 
 /**
  * Cookie-free sessions for the static Lite build.
@@ -390,16 +391,6 @@ function forgetKeyIfUnused(): void {
   });
 }
 
-function newRecordId(): string {
-  const bytes = new Uint8Array(12);
-  try {
-    crypto.getRandomValues(bytes);
-  } catch {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 /**
  * Stores a slot's token: the record without it at once, so the slot is taken
  * and a copy from before is gone, then the sealed token once it is sealed, if
@@ -418,7 +409,7 @@ function storeSealed<T>(
   const key = `${prefix}${slot}`;
   const kind = persistent ? 'local' : 'session';
   const store = browserStorage(kind);
-  const id = newRecordId();
+  const id = randomHex(12);
   removeRecords(prefix, slot);
   if (!canSeal() || !writeJson(store, key, { ...fields, id, sealed: null })) {
     held.set(slot, { id, value, persistent, pageOnly: true });
@@ -668,7 +659,7 @@ export async function saveLiteBasicSession(slot: number, entry: StoredBasicSessi
   const { password, token, ...rest } = entry;
   const fields = { ...rest, serverUrl: withoutTrailingSlashes(entry.serverUrl) };
   const plain = { ...fields, ...(token !== undefined ? { token } : { password }) };
-  const id = newRecordId();
+  const id = randomHex(12);
   if (!canSeal() || !writeJson(store, key, { ...fields, id, sealed: null })) {
     writeJson(store, key, plain);
     return;

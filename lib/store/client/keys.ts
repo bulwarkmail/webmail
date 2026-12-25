@@ -17,6 +17,8 @@ import { promisify, withDb } from '@/lib/idb';
  * which is why those ask for a new key and file (`rekey`).
  */
 
+import { randomHex, toHex } from '@/lib/hex';
+
 /**
  * localStorage: accounts that have had a store here. Holds nothing but the
  * account's id, and it outlives what a browser may clear of the rest.
@@ -77,16 +79,12 @@ async function wrapKey(db: IDBDatabase): Promise<CryptoKey> {
   return key;
 }
 
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 function asBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 export function newStoreFileName(): string {
-  return `/a${toHex(crypto.getRandomValues(new Uint8Array(8)))}.db`;
+  return `/a${randomHex(8)}.db`;
 }
 
 /** The file of every account with a key. Any other file in the pool can't be read by anyone. */

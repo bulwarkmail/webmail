@@ -17,6 +17,7 @@
 import { getDesktopBridge } from './bridge';
 import { readDialogTheme } from './dialog-window';
 import type { DesktopPrintBridge, DesktopPrintPreviewOutcome, DesktopPrintPreviewRequest } from './types';
+import { randomHex } from '@/lib/hex';
 
 export const PRINT_WINDOW_PREFIX = 'bulwark-print-';
 
@@ -33,15 +34,9 @@ function preview(bridge: DesktopPrintBridge, request: DesktopPrintPreviewRequest
   return bridge.preview({ ...request, theme: readDialogTheme() }).catch(() => 'failed' as const);
 }
 
-function windowName(): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return PRINT_WINDOW_PREFIX + Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 /** A window to write a printout into: hidden for the preview in the desktop app, a tab elsewhere. */
 export function openPrintWindow(): Window | null {
-  return window.open('', printBridge() ? windowName() : '_blank');
+  return window.open('', printBridge() ? PRINT_WINDOW_PREFIX + randomHex(8) : '_blank');
 }
 
 function isPreviewWindow(win: Window): boolean {

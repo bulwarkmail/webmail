@@ -166,12 +166,13 @@ describe('sealed Lite tokens', () => {
   });
 
   it('keeps a session in the page only, writing nothing, when the browser cannot seal', async () => {
+    const { crypto } = globalThis;
     const cases: Array<[string, () => void]> = [
       // IndexedDB blocked or failing, as in some private windows.
       ['IndexedDB fails', () => { vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new DOMException('blocked', 'InvalidStateError'); }); }],
       ['no IndexedDB', () => { vi.stubGlobal('indexedDB', undefined); }],
       // A plain http:// address other than localhost: no WebCrypto.
-      ['no WebCrypto', () => { vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => globalThis.crypto.getRandomValues(a) }); }],
+      ['no WebCrypto', () => { vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(a) }); }],
     ];
     for (const [name, breakIt] of cases) {
       localStorage.clear();
