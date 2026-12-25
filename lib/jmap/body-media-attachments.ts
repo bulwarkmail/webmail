@@ -16,10 +16,10 @@ const INLINE_MEDIA = /^(image|audio|video)\//i;
  * order.
  *
  * A picture the body can show at its place gets a Content-ID of its own, by
- * which the joined body refers to it (joinedBody). Whether it is hidden from
- * the attachment list is then up to that reference, not to its declaration:
- * it is listed wherever the body shown leaves it out. Any other part keeps
- * its Content-ID only when the HTML body links to it.
+ * which the joined body refers to it (joinedBody), and is marked `placed`: a
+ * photo sent between text is a file, unlike a picture the sender's HTML
+ * refers to. Its `inline` goes, so nothing takes it for one of those. Any
+ * other part keeps its Content-ID only when the HTML body links to it.
  *
  * Text the body leaves out because a signature covers only one of the two
  * (partsInBody) is listed too, so it isn't missing without a word.
@@ -28,8 +28,7 @@ const INLINE_MEDIA = /^(image|audio|video)\//i;
  */
 export function addBodyMediaToAttachments<T extends BodyLists>(email: T): T {
   const lists = [...(email.textBody ?? []), ...(email.htmlBody ?? [])];
-  // A list row is read without its text: nothing is known of references there.
-  const joins = !!email.bodyValues && hasSeveralBodyParts(email);
+  const joins = hasSeveralBodyParts(email);
   const apart = new Set<EmailBodyPart>(joins ? partsInBody(email).apart : []);
   const isListed = (part: EmailBodyPart) => INLINE_MEDIA.test(part.type || '')
     || (apart.has(part) && ['html', 'text'].includes(bodyPartKind(part, 'text')));
@@ -70,6 +69,8 @@ export function addBodyMediaToAttachments<T extends BodyLists>(email: T): T {
       changed = true;
     }
     if (!joins || isLinked(part) || !/^image\//i.test(part.type || '')) continue;
+    // A list row is read without its text, which may refer to a Content-ID.
+    if (part.cid && !email.bodyValues) continue;
     const { disposition: _declared, ...listed } = attachments[at];
     if (apart.has(part) || !canStandInBody(part)) {
       attachments[at] = listed;
@@ -77,7 +78,7 @@ export function addBodyMediaToAttachments<T extends BodyLists>(email: T): T {
       countCid(listed.cid, -1);
       const cid = cidForPlacing(part, (candidate) => linked.has(candidate) || !!cidUses.get(candidate));
       countCid(cid, 1);
-      attachments[at] = { ...listed, cid };
+      attachments[at] = { ...listed, cid, placed: true };
     }
     changed = true;
   }

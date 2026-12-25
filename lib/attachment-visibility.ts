@@ -79,12 +79,15 @@ export interface AttachmentPartLike {
   type?: string | null;
   disposition?: string | null;
   size?: number | null;
+  /** Attachment.placed: a picture of the body that is a file all the same. */
+  placed?: boolean;
 }
 
 /**
  * True when the part is embedded in the rendered body and should stay out of
  * the attachment list while "hide inline images" is on.
  *
+ * - A picture the app itself placed in the body (Attachment.placed) stays listed.
  * - Declared inline images hide as before, referenced or not, unless the
  *   body is shown as plain text.
  * - An explicit `attachment` disposition keeps its chip - the sender asked
@@ -113,6 +116,7 @@ export function isEmbeddedInBody(
     return att.disposition !== 'attachment'
       && parts.some((part) => part.disposition === 'attachment' && isSameImage(att, part));
   }
+  if (att.placed) return false;
   if (att.disposition === 'attachment') return isCopyOfEmbeddedImage(att, referencedCids, parts);
   return embedsItself(att, referencedCids);
 }
@@ -128,7 +132,7 @@ export function isLikelyEmbedded(att: AttachmentPartLike, parts: readonly Attach
   if (att.disposition === 'attachment') {
     return parts.some((part) => part.disposition !== 'attachment' && isSameImage(att, part));
   }
-  return !!att.cid && isImageOrGeneric(att.type);
+  return !att.placed && !!att.cid && isImageOrGeneric(att.type);
 }
 
 /** An image, or a part whose type says nothing about it. */

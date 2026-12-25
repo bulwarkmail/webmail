@@ -246,6 +246,12 @@ export interface Attachment {
   charset?: string;
   cid?: string;
   disposition?: string;
+  /**
+   * The app shows this picture at its place between the parts of the body
+   * (joinedBody); the sender's HTML doesn't refer to it. It is a file like
+   * any other: listed, saved and sent along, whatever the body shows.
+   */
+  placed?: true;
 }
 
 export interface Mailbox extends JmapMailbox {

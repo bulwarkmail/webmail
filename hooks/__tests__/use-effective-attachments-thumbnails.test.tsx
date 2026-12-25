@@ -20,7 +20,7 @@ it('fetches a thumbnail for a photo, and leaves an SVG its file icon', async () 
   useSettingsStore.setState({ attachmentImagePreviewsEnabled: true } as never);
   const fetchBlob = vi.fn(async (_id: string) => new Blob(['x'], { type: 'image/png' }));
   const args = {
-    email, decrypted: [], decryptedHtml: null, decryptedText: null, tnefHtml: null, tnefText: null, tnefAttachments: [], embeddedAttachments: [], plainView: false,
+    email, decrypted: [], decryptedHtml: null, tnefHtml: null, tnefText: null, tnefAttachments: [], embeddedAttachments: [], plainView: false,
     blobClient: { fetchBlob }, blobAccountId: undefined,
   } as unknown as Parameters<typeof useEffectiveAttachments>[0];
   const { result } = renderHook(() => useEffectiveAttachments(args));
@@ -41,14 +41,17 @@ it("lists an attached message's files that carry a Content-ID, not its inline pi
   expect(parts.map((entry) => entry.name)).toEqual(['invoice.pdf']);
 });
 
-it('lists a picture of the body while a plugin shows text in place of that body', () => {
+it('lists a photo sent between text, which the body shows too, and not a picture the HTML refers to', () => {
   useSettingsStore.setState({ attachmentImagePreviewsEnabled: false, hideInlineImageAttachments: true } as never);
-  const parts = [{ partId: 't', blobId: 't', type: 'text/plain', size: 1 }, part('p', 'photo.png', 'image/png')];
-  const message = addBodyMediaToAttachments({ id: 'e2', textBody: parts, htmlBody: [...parts], attachments: [], bodyValues: { t: { value: 'Hello' } } } as unknown as Email);
-  const listed = (decryptedText: string | null) => renderHook(() => useEffectiveAttachments({
-    email: message, decrypted: NONE, decryptedHtml: null, decryptedText, tnefHtml: null, tnefText: null, tnefAttachments: NONE, embeddedAttachments: NONE,
-    plainView: false, blobClient: null, blobAccountId: undefined,
-  })).result.current.listedAttachments.map((att) => att.name);
-  expect(listed(null)).toEqual([]);
-  expect(listed('Bonjour')).toEqual(['photo.png']);
+  const text = (partId: string, type: string) => ({ partId, blobId: partId, type, size: 1 });
+  const listed = (parts: object[], value: string) => {
+    const message = addBodyMediaToAttachments({ id: 'e2', textBody: parts, htmlBody: [...parts], attachments: [], bodyValues: { t: { value } } } as unknown as Email);
+    return renderHook(() => useEffectiveAttachments({
+      email: message, decrypted: NONE, decryptedHtml: null, tnefHtml: null, tnefText: null, tnefAttachments: NONE, embeddedAttachments: NONE,
+      plainView: false, blobClient: null, blobAccountId: undefined,
+    })).result.current.listedAttachments.map((att) => att.name);
+  };
+  const photo = { ...part('p', 'IMG_0012.jpeg', 'image/jpeg'), disposition: 'inline' };
+  expect(listed([text('t', 'text/plain'), photo], 'Hello')).toEqual(['IMG_0012.jpeg']);
+  expect(listed([text('t', 'text/html'), { ...photo, cid: '<logo@x>' }], '<img src="cid:logo@x">')).toEqual([]);
 });

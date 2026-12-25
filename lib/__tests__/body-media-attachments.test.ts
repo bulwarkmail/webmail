@@ -29,7 +29,7 @@ describe('addBodyMediaToAttachments (#1478)', () => {
   it('lists a picture that only sits between the text parts, once', () => {
     const email = addBodyMediaToAttachments(applePlain());
     expect(email.attachments).toEqual([
-      { partId: '2', blobId: 'blob-2', size: 100, type: 'image/webp', name: 'photo.webp', disposition: 'inline' },
+      { partId: '2', blobId: 'blob-2', size: 100, type: 'image/webp', name: 'photo.webp', cid: 'body-part-2', placed: true },
     ]);
   });
 

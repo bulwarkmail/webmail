@@ -983,7 +983,6 @@ export function EmailViewer({
     email,
     decrypted: pluginRenderedAttachments,
     decryptedHtml: pluginRenderedHtml,
-    decryptedText: pluginRenderedText,
     tnefHtml,
     tnefText,
     tnefAttachments,

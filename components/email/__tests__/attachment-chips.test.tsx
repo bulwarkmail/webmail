@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, act, renderHook } from "@testing-library/react";
 import { realAttachments, ListAttachmentChips, useListHasAttachment, attachmentIcon, listRowShowsChips } from "../attachment-chips";
+import { addBodyMediaToAttachments } from "@/lib/jmap/body-media-attachments";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 
@@ -26,6 +27,13 @@ describe("realAttachments", () => {
     ]);
     expect(out).toEqual([]);
   });
+
+  it.each([['an unfolded message', { t: { value: "Hello" } }], ["a list row, read without its text", undefined]])(
+    "keeps the photos sent after the text, as an iPhone writes them, in %s", (_where, bodyValues) => {
+      const parts = [att({ partId: "t", type: "text/plain", name: undefined }), att({ partId: "2", name: "IMG_1.jpeg", type: "image/jpeg", disposition: "inline" })];
+      const email = addBodyMediaToAttachments({ textBody: parts, htmlBody: [...parts], attachments: [] as Attachment[], bodyValues });
+      expect(realAttachments(email.attachments).map((a) => a.name)).toEqual(["IMG_1.jpeg"]);
+    });
 
   it("keeps an attachment that carries a Content-ID, as Gmail writes it", () => {
     const pdf = att({ name: "invoice.pdf", disposition: "attachment", cid: "f_m1abc" });

@@ -58,12 +58,12 @@ describe('a message with several body parts', () => {
   }).result.current;
   const textOf = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent!;
 
-  it('shows text, picture and text as Apple Mail writes them, and lists the picture only as plain text', () => {
+  it('shows text, picture and text as Apple Mail writes them, and lists the picture as a file', () => {
     const message = received([part('1', 'text/plain'), photo, part('3', 'text/plain')], { 1: 'Before <1>\nsecond line', 3: 'After' });
     const { shown } = show(message);
     expect(shown.isHtml).toBe(true);
     expect(shown.html).toMatch(/Before &lt;1&gt;<br>second line[\s\S]*<img[^>]*src="blob:app\/photo"[\s\S]*After/);
-    expect(conversationVisibleAttachments(message, true, false)).toEqual([]);
+    expect(conversationVisibleAttachments(message, true, false).map((att) => att.name)).toEqual(['photo.png']);
 
     const plain = show(message, true).shown;
     expect(plain.isHtml).toBe(false);

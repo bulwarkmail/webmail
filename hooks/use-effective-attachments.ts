@@ -43,8 +43,6 @@ interface EffectiveAttachmentsInput {
   decrypted: PostalMimeAttachment[];
   /** The plugin's decrypted body, for the inline parts it references. */
   decryptedHtml: string | null;
-  /** The plugin's body when it is plain text: it embeds nothing. */
-  decryptedText: string | null;
   /** A winmail.dat's content (useDecodedEmailBody). */
   tnefHtml: string | null;
   tnefText: string | null;
@@ -106,7 +104,6 @@ export function useEffectiveAttachments({
   email,
   decrypted: pluginRenderedAttachments,
   decryptedHtml: pluginRenderedHtml,
-  decryptedText: pluginRenderedText,
   tnefHtml,
   tnefText,
   tnefAttachments,
@@ -146,11 +143,7 @@ export function useEffectiveAttachments({
     // nothing hidden), so a part only recognisable by its reference -
     // octet-stream, no disposition, no name - is caught as well (see
     // lib/attachment-visibility.ts).
-    // A plugin's or a winmail.dat's body in its place shows only what it
-    // references itself.
-    const shownHtml = () => (pluginRenderedHtml
-      ?? (pluginRenderedText || tnefHtml || tnefText || !email ? null : getRenderableHtmlBody(email)));
-    const bodyCids = collectReferencedCids(hideInlineImageAttachments && !plainView ? shownHtml() : null);
+    const bodyCids = collectReferencedCids(hideInlineImageAttachments && email && !plainView ? getRenderableHtmlBody(email) : null);
     const jmapAttachments = (email?.attachments ?? [])
       // Hide winmail.dat when we have successfully extracted TNEF content or attachments
       .filter(att => !tnefDecoded(tnefHtml, tnefText, tnefAttachments) || !isTnefAttachment(att.name, att.type))
@@ -181,7 +174,7 @@ export function useEffectiveAttachments({
     // the whole `email` object would rebuild the attachment list — and its
     // downstream layout measurement — on every email field change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.attachments, email?.htmlBody, email?.textBody, email?.bodyValues, pluginRenderedAttachments, pluginRenderedHtml, pluginRenderedText, tnefHtml, tnefText, tnefAttachments, embeddedEmailAttachments, calendarInvitationParsingEnabled, hideInlineImageAttachments, plainView]);
+  }, [email?.attachments, email?.htmlBody, email?.textBody, email?.bodyValues, pluginRenderedAttachments, pluginRenderedHtml, tnefHtml, tnefText, tnefAttachments, embeddedEmailAttachments, calendarInvitationParsingEnabled, hideInlineImageAttachments, plainView]);
 
   // Renamed attachments, for saving copies under another name. Only here:
   // the message stays as it is, and another message (or this one opened
