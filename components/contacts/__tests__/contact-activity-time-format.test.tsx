@@ -44,7 +44,20 @@ describe('contact upcoming events (#1616)', () => {
 
   afterEach(() => {
     useAuthStore.setState({ client: null });
-    useSettingsStore.setState({ timeFormat: '24h' });
+    useSettingsStore.setState({ timeFormat: '24h', timeZone: 'auto' });
+  });
+
+  it('lists each event under the day and time it has in the calendar', async () => {
+    const inNewYork = { ...event, start: '2031-01-15T10:00:00', timeZone: 'America/New_York' };
+    const allDay = { ...event, id: 'ev2', title: 'Trip', start: '2031-01-15T00:00:00', showWithoutTime: true };
+    useAuthStore.setState({ client: { getAccountId: () => 'acc', advancedSearchEmails: vi.fn(async () => ({ emails: [] })), queryAllCalendarEvents: vi.fn(async () => [inNewYork, allDay]) } as never });
+    useSettingsStore.setState({ timeZone: 'Asia/Tokyo' });
+    render(<ContactActivity contact={contact} />);
+    const trip = await screen.findByText('Wednesday, January 15, 2031');
+    expect(trip.parentElement).toHaveTextContent('Trip');
+    const planning = screen.getByText('Thursday, January 16, 2031');
+    expect(planning.parentElement).toHaveTextContent('Planning');
+    expect(screen.getByText(/^(00|24):00$/)).toBeInTheDocument();
   });
 
   it('shows the time on the 24-hour clock when that is the setting, whatever the language', async () => {
