@@ -202,7 +202,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                 {unsubscribe()}
               </div>
               {sender?.email && sender.name && sender.name !== sender.email && (
-                <div className="text-sm text-muted-foreground break-words"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
+                <div className="text-sm text-muted-foreground break-words" data-sender-address=""><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
               )}
             </div>
             {/* One group, so the star never wraps to a line of its own. */}
@@ -320,7 +320,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                   </div>
                   {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
                   {!mvViewer && !inConversation && sender?.email && sender?.name && sender.name !== sender.email && (
-                    <div className="text-sm text-muted-foreground mt-0.5 break-words"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
+                    <div className="text-sm text-muted-foreground mt-0.5 break-words" data-sender-address=""><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
                   )}
                 </div>
               </div>

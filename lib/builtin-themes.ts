@@ -570,13 +570,11 @@ body[data-theme-skin="builtin-roundcube-elastic"] button.hover\\:text-primary.ho
   color: #37beff !important;
 }
 /* The sender's email address printed under the name is muted grey; Roundcube
-   shows it link-blue too. It's the div immediately after the name row
-   (.flex.items-center.flex-wrap), which the contact-card org line is not, so
-   this sibling selector scopes it to the sender email only. */
-body[data-theme-skin="builtin-roundcube-elastic"] .flex.items-center.flex-wrap + div.text-muted-foreground.truncate {
+   shows it link-blue too. */
+body[data-theme-skin="builtin-roundcube-elastic"] :is([data-sender-address], [data-mobile-sender-address], [data-conversation-sender-address]) {
   color: var(--color-primary) !important;
 }
-.dark body[data-theme-skin="builtin-roundcube-elastic"] .flex.items-center.flex-wrap + div.text-muted-foreground.truncate {
+.dark body[data-theme-skin="builtin-roundcube-elastic"] :is([data-sender-address], [data-mobile-sender-address], [data-conversation-sender-address]) {
   color: #37beff !important;
 }
 
