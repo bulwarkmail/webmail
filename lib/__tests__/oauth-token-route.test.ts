@@ -474,6 +474,20 @@ describe('oauth token route - sign-in keeps the id token (#905)', () => {
     expect(cookieStore.get('jmap_idt')?.value).toBe('i'.repeat(1300));
   });
 
+  it('counts the remembered session it sets aside toward that limit', async () => {
+    exchangeCodeForTokens.mockResolvedValue({
+      access_token: 'a'.repeat(1500), expires_in: 300, refresh_token: 'r'.repeat(650), id_token: 'i'.repeat(500),
+    });
+    const session = 's'.repeat(1200);
+    cookieStore.set('jmap_session', session);
+
+    await callRoute('POST', {}, { code: 'c', code_verifier: 'v', redirect_uri: 'https://mail.example.com/en/auth/callback' });
+
+    expect([...cookieStore.store.values()]).toContain(session);
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+    expect(cookieStore.get('jmap_idt')?.value).toBe('i'.repeat(500));
+  });
+
   it('sends no deletions for cookies a fresh sign-in never had', async () => {
     // Each deletion is a Set-Cookie header of its own, eating into the same
     // header buffer.

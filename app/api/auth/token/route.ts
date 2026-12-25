@@ -198,7 +198,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     });
 
     const cookieStore = await cookies();
-    clearSlotSignIn(cookieStore, slot);
+    const aside = clearSlotSignIn(cookieStore, slot);
     if (tokens.refresh_token) {
       const cookieName = refreshTokenCookieName(slot);
       const options = getSignInCookieOptions(remember);
@@ -220,8 +220,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
         ...(customUpstream ? { customServer: customUpstream.serverUrl } : {}),
       }, getSignInCookieOptions(remember));
     }
-    const cachedAccessToken = cacheAccessToken(cookieStore, slot, tokens.access_token, tokens.expires_in || 3600, [tokens.refresh_token, serverId], remember);
-    storeIdToken(cookieStore, slot, tokens.id_token, request.nextUrl.basePath, [tokens.refresh_token, cachedAccessToken, serverId], remember);
+    const cachedAccessToken = cacheAccessToken(cookieStore, slot, tokens.access_token, tokens.expires_in || 3600, [tokens.refresh_token, serverId, aside], remember);
+    storeIdToken(cookieStore, slot, tokens.id_token, request.nextUrl.basePath, [tokens.refresh_token, cachedAccessToken, serverId, aside], remember);
     // Persist which server entry minted this refresh token so the PUT/DELETE
     // handlers can route the refresh/revocation calls to the right token
     // endpoint without the client having to track it across page loads.

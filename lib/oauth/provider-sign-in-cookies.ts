@@ -29,16 +29,18 @@ export interface ProviderSignIn {
  * then keeps the account it had. Every route that issues tokens to a slot
  * calls this before it writes its own cookies; a renewal never does. The id
  * token has a path of its own: the token route replaces it itself
- * (storeIdToken), the others use clearEarlierSignIn.
+ * (storeIdToken), the others use clearEarlierSignIn. Returns the session set
+ * aside: its cookie counts toward the answer's header budget (set-cookie-budget.ts).
  */
-export function clearSlotSignIn(cookieStore: CookieStore, slot: number): void {
+export function clearSlotSignIn(cookieStore: CookieStore, slot: number): string | null {
   clearSlotTokenCookies(cookieStore, slot);
   if (cookieStore.get(stalwartAuthContextCookieName(slot))) clearStalwartAuthContextInStore(cookieStore, slot);
-  if (holdsSupportSession(cookieStore, slot)) return;
+  if (holdsSupportSession(cookieStore, slot)) return null;
   const session = cookieStore.get(sessionCookieName(slot))?.value;
-  if (!session) return;
+  if (!session) return null;
   cookieStore.set(asideSessionCookieName(slot), session, rememberedOptions(session));
   cookieStore.delete(sessionCookieName(slot));
+  return session;
 }
 
 /**
@@ -84,10 +86,11 @@ function clearSlotTokenCookies(cookieStore: CookieStore, slot: number): void {
 }
 
 /** clearSlotSignIn and the id token, for a route outside /api/auth/token. */
-export function clearEarlierSignIn(cookieStore: CookieStore, slot: number, basePath: string | undefined): void {
-  clearSlotSignIn(cookieStore, slot);
+export function clearEarlierSignIn(cookieStore: CookieStore, slot: number, basePath: string | undefined): string | null {
+  const aside = clearSlotSignIn(cookieStore, slot);
   // The browser sends this one to the token route only, so whether there is one can't be seen here.
   clearIdToken(cookieStore, slot, basePath);
+  return aside;
 }
 
 /**
@@ -109,7 +112,7 @@ export function writeProviderSignInCookies(
 ): void {
   const { accessToken, refreshToken, idToken, serverId, signedInAt, remember } = signIn;
   const options = getSignInCookieOptions(remember);
-  clearEarlierSignIn(cookieStore, slot, basePath);
+  const aside = clearEarlierSignIn(cookieStore, slot, basePath);
   if (refreshToken) {
     cookieStore.set(refreshTokenCookieName(slot), refreshToken, options);
     writeSignInStamp(cookieStore, slot, { signedInAt, refreshToken, serverId }, options);
@@ -122,5 +125,5 @@ export function writeProviderSignInCookies(
   } else {
     cookieStore.delete(serverCookieName);
   }
-  storeIdToken(cookieStore, slot, idToken, basePath, [refreshToken, serverId], remember);
+  storeIdToken(cookieStore, slot, idToken, basePath, [refreshToken, serverId, aside], remember);
 }

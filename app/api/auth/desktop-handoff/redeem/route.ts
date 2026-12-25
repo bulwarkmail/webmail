@@ -94,7 +94,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
-    clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
+    const aside = clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
     // A typed server's token is only kept where it can be sealed to that
     // server: without a session secret its renewal would go to the configured one.
     const refreshToken = parked.custom && !hasSessionSecret() ? undefined : parked.refresh_token;
@@ -118,7 +118,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const serverCookie = refreshTokenServerCookieName(slot);
     if (parked.server_id) cookieStore.set(serverCookie, parked.server_id, getCookieOptions());
     else cookieStore.delete(serverCookie);
-    storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id], remember);
+    storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id, aside], remember);
 
     return NextResponse.json({
       flow: 'tokens',

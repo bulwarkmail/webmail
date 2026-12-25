@@ -544,6 +544,30 @@ describe('a sign-in on a slot that still holds the cookies of an earlier account
     expect((await renew()).status).toBe(200);
   });
 
+  it.each<[string, (idToken: string) => Promise<void>]>([
+    ['the server-side provider sign-in', async (idToken) => {
+      const { writeProviderSignInCookies } = await import('@/lib/oauth/provider-sign-in-cookies');
+      const store = await (await import('next/headers')).cookies() as never;
+      writeProviderSignInCookies(store, 0, { accessToken: 'AT', refreshToken: 'RT', idToken, serverId: null, signedInAt: Date.now(), remember: true }, '');
+    }],
+    ["the desktop app's hand-off", async (idToken) => {
+      const { stashHandoff } = await import('@/lib/auth/handoff-store');
+      const verifier = 'v'.repeat(64);
+      const code = await stashHandoff({
+        flow: 'desktop-tokens', server_url: 'https://default.example', server_id: null, custom: false,
+        access_token: 'AT', refresh_token: 'RT', id_token: idToken, expires_in: 3600, signed_in_at: Date.now(),
+      }, { challenge: createHash('sha256').update(verifier, 'ascii').digest('base64url'), state: 's' });
+      await post(await import('@/app/api/auth/desktop-handoff/redeem/route'), 'desktop-handoff/redeem', { code, code_verifier: verifier, allowed_servers: null });
+    }],
+  ])('%s keeps no id token that is too large beside the session it sets aside', async (_name, signIn) => {
+    await signIn('i'.repeat(2500));
+    expect(jar.has('jmap_idt')).toBe(true);
+    jar.set('jmap_session', 's'.repeat(1000));
+    await signIn('i'.repeat(2500));
+    expect(jar.get('jmap_aside')).toBe('s'.repeat(1000));
+    expect(jar.has('jmap_idt')).toBe(false);
+  });
+
   it('a sign-out also drops the remembered sign-in an unfinished one set aside', async () => {
     await leaveBehind(0);
     const session = jar.get('jmap_session');
