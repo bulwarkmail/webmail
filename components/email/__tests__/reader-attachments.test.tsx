@@ -163,7 +163,9 @@ describe('ReaderAttachments bar', () => {
   });
 
   it('offers Download all only for two or more files', () => {
-    renderBar([file('a', 'one.pdf')]);
+    // The folded bar has its button for a single file too.
+    renderBar([file('a', 'one.pdf')], { bar: true });
+    expect(screen.getByTitle('download')).toBeTruthy();
     expect(screen.queryByTitle('download_all')).toBeNull();
   });
 

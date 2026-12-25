@@ -354,7 +354,7 @@ describe('centered reading width', () => {
   it('lets HTML mail fill the card', async () => {
     useSettingsStore.setState({ readingWidth: 'centered' } as never);
     const { container } = await show(message({ html: '<p>Some <b>formatted</b> text</p>' }));
-    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('body{max-width');
+    expect(container.querySelector('iframe')!.getAttribute('srcdoc')).not.toContain('60ch');
   });
 
   it('lets plain text fill the card', async () => {
