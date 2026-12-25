@@ -16,7 +16,7 @@ import { isBuiltInHost, relayAllowed } from '@/lib/outgoing-hosts';
 import { noThirdPartyTraffic } from '@/lib/third-party-mode';
 import { usePolicyStore } from '@/stores/policy-store';
 import { IS_LITE } from '@/lib/lite';
-import { serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker, serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
 import { forgetRelayRegistration, keepRelayRegistration, readRelayRegistrations } from '@/lib/pwa-notify/worker-state';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import {
@@ -1036,8 +1036,7 @@ export async function dropAllWebPushRegistrations(): Promise<void> {
     localStorage.removeItem(endpointKey(accountId));
     await forgetRelayRegistration(accountId);
   }
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null);
+  const registration = await appServiceWorker();
   const sub = await registration?.pushManager.getSubscription().catch(() => null);
   await sub?.unsubscribe().catch(() => undefined);
 }
@@ -1250,7 +1249,7 @@ async function resyncDue(accountId: string): Promise<boolean> {
 // worker. A missing registration counts as lost too: enableWebPush puts it
 // back.
 async function browserSubscriptionLost(): Promise<boolean> {
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null);
+  const registration = await appServiceWorker();
   if (!registration) return true;
   const sub = await registration.pushManager.getSubscription().catch(() => null);
   return sub === null;

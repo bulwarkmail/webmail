@@ -1,5 +1,5 @@
 import { forgetAppLockAtSignOut } from '@/lib/app-lock/sign-out';
-import { SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker } from '@/lib/app-update';
 import { fileStorage } from '@/lib/plugin-storage';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import { clearAllCheckpoints } from '@/lib/mail-import/checkpoints';
@@ -271,8 +271,7 @@ function removeByPrefix(storage: Storage, prefixes: readonly string[]): void {
 
 /** Senders, subjects and event titles can sit on screen, and in the system's list, long after the sign-out. */
 export async function closeShownNotifications(): Promise<void> {
-  if (typeof navigator === 'undefined' || typeof navigator.serviceWorker?.getRegistration !== 'function') return;
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => undefined);
+  const registration = await appServiceWorker();
   if (!registration?.getNotifications) return;
   for (const notification of await shownNotifications(registration) ?? []) notification.close();
 }

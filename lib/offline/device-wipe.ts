@@ -44,7 +44,7 @@ import { fileStorage } from '@/lib/plugin-storage';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import { apiFetch } from '@/lib/browser-navigation';
 import { markSignedOut } from '@/lib/auto-sso-guards';
-import { SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker } from '@/lib/app-update';
 import { devicesForAccount, devicesForNoOne } from '@/lib/device-policy';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
@@ -271,11 +271,6 @@ function removeLocalKeys(keys: string[], prefixes: string[]): void {
   }
 }
 
-async function pushRegistration(): Promise<ServiceWorkerRegistration | null> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
-  return (await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null)) ?? null;
-}
-
 /** An entry that only waits for a sign-in keeps nothing on this device for anyone. */
 function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
   return !entry.awaitingSignIn;
@@ -284,7 +279,7 @@ function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
 /** The subscription is the browser's, shared by every account on this origin. */
 async function endWebPushIfNobodyLeft(): Promise<void> {
   if (useAccountStore.getState().accounts.some(isSignedIn)) return;
-  const registration = await pushRegistration();
+  const registration = await appServiceWorker();
   const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
   await subscription?.unsubscribe();
   removeLocalKeys([], ['bulwark.push.']);

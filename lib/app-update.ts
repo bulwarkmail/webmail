@@ -21,6 +21,15 @@ const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 /** Where the service worker is registered, with this build's id. */
 export const SW_SCOPE = `${BASE_PATH}/`;
 
+/** The app's service worker registration, null where there is none or the browser refuses to say. */
+export async function appServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  try {
+    return (await navigator.serviceWorker.getRegistration(SW_SCOPE)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function serviceWorkerUrl(): string {
   const id = currentBuildId();
   return `${BASE_PATH}/sw.js${id ? `?v=${encodeURIComponent(id)}` : ''}`;
