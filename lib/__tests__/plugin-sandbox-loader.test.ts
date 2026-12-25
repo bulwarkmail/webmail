@@ -316,6 +316,19 @@ describe('a plugin turned off during its first start, with no remembered slots',
     expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'disabled' });
   });
 
+  it('shows an error when the frame navigated away', async () => {
+    const { bg, fail } = startingFrame();
+    const load = loadSandboxedPlugin(plugin());
+    await started();
+
+    // As the host bridge does it: the start fails, then the frame is closed.
+    fail(new Error('sandbox frame navigated away'));
+    bg.closed = true;
+    await load;
+
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'sandbox frame navigated away' });
+  });
+
   it('runs after all when it is turned back on while still starting', async () => {
     const { bg, finish } = startingFrame();
     const load = loadSandboxedPlugin(plugin());

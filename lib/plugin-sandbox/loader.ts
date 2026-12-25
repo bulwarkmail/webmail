@@ -341,6 +341,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
   let background: ReturnType<typeof createBackgroundInstance> | null = null;
   let wiring: HookWiring | null = null;
+  let offeredEarly = false;
   try {
     // Decide the execution tier BEFORE creating any iframe. A refused privileged
     // request is a hard error (never silently downgraded to null-origin).
@@ -401,6 +402,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     restoreRememberedActions(plugin.id, displayName(plugin), hash);
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
+      offeredEarly = true;
       registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: wiring.disposables });
     }
 
@@ -467,8 +469,9 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
   } catch (err) {
     // The hooks wired for this start go with it.
     wiring?.disposeAll();
-    // Turned off while it was starting: unload has set the status.
-    if (background?.closed && getActive(plugin.id)?.background !== background) return;
+    // Turned off while it was starting: unload took it down and has set the
+    // status. A frame closed otherwise navigated away, which is an error.
+    if (offeredEarly && background?.closed && getActive(plugin.id)?.background !== background) return;
     if (startsCancelled.has(plugin.id)) {
       stopCancelledStart(plugin.id, background);
       return;
