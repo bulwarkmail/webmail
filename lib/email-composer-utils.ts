@@ -7,6 +7,7 @@ import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
+import { blobToDataUri } from "@/lib/data-uri";
 
 /**
  * Picks the plain-text and HTML bodies of an original message for seeding a
@@ -133,13 +134,7 @@ export async function inlineImageDataUrl(
     ? declaredType!
     : sniffImageMime(new Uint8Array(buffer));
   if (!type) return null;
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(new Blob([buffer], { type }));
-  });
-  return { dataUrl, type };
+  return { dataUrl: await blobToDataUri(new Blob([buffer], { type })), type };
 }
 
 /**

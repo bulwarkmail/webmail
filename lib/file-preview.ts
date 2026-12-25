@@ -1,4 +1,5 @@
 import { fileExtension } from './file-name-rules';
+import { blobToDataUri } from '@/lib/data-uri';
 
 export type FilePreviewKind = 'image' | 'html' | 'eml' | 'text' | 'markdown' | 'pdf' | 'audio' | 'video' | 'unsupported';
 
@@ -439,12 +440,7 @@ export function downloadNameForType(name: string, type?: string): string {
 export async function imageBlobUrl(blob: Blob, type?: string): Promise<string> {
   const declared = type || blob.type;
   if (isSvgType(declared)) {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob.slice(0, blob.size, SVG_MIME_TYPE));
-    });
+    return blobToDataUri(blob, SVG_MIME_TYPE);
   }
   const inert = inertBlobType(declared);
   return URL.createObjectURL(blob.type === inert ? blob : blob.slice(0, blob.size, inert));
@@ -457,11 +453,5 @@ export async function imageBlobUrl(blob: Blob, type?: string): Promise<string> {
  */
 export function imageDataUrl(blob: Blob, type?: string): Promise<string> {
   const declared = type || blob.type;
-  const inert = isSvgType(declared) ? SVG_MIME_TYPE : inertBlobType(declared);
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob.type === inert ? blob : blob.slice(0, blob.size, inert));
-  });
+  return blobToDataUri(blob, isSvgType(declared) ? SVG_MIME_TYPE : inertBlobType(declared));
 }

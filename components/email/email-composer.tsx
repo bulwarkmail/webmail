@@ -220,6 +220,7 @@ import { useComposerEdits } from "@/hooks/use-composer-edits";
 import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
+import { blobToDataUri } from "@/lib/data-uri";
 
 /**
  * Derives the text/plain alternative from the composer's HTML body, preserving
@@ -2304,17 +2305,7 @@ export function EmailComposer({
       return null;
     }
     try {
-      const readAsDataUrl = new Promise<string | null>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve((e.target?.result as string) ?? null);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
-      });
-      const [{ blobId }, dataUrl] = await Promise.all([
-        uploadClient.uploadBlob(file),
-        readAsDataUrl,
-      ]);
-      if (!dataUrl) throw new Error('Failed to read image as data URL');
+      const [{ blobId }, dataUrl] = await Promise.all([uploadClient.uploadBlob(file), blobToDataUri(file)]);
       const cid = `${generateUUID()}@webmail`;
       inlineImagesRef.current.push({
         cid,
