@@ -28,7 +28,7 @@ import { blobToDataUri } from "@/lib/data-uri";
  */
 export function getQuoteBodies(
   email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview"> & Partial<Pick<Email, "attachments" | "bodyStructure">>,
-  mode: "reply" | "replyAll" | "forward" = "reply",
+  mode: "reply" | "forward" = "reply",
 ): { body: string; htmlBody?: string } {
   const joined = joinedBody(email);
   if (joined) return quoteOfJoinedBody(joined, mode === "forward", email.preview);

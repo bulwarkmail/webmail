@@ -49,14 +49,16 @@ test('text, a picture and more text, as Apple Mail sends it, show in that order'
   expect(first!.y).toBeLessThan(middle!.y);
   expect(middle!.y).toBeLessThan(last!.y);
   await expect(body.locator('img')).toHaveCount(1);
+  // It is a file as well: to open, save and send on under its own name.
+  await expect(page.locator('[data-testid="attachment"][data-attachment-name="entrance.png"]').first()).toBeVisible();
   await info.attach('reader', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
 test('the footer a mailing list adds shows below an HTML message, and stays outside of it', async ({ page }, info) => {
   const subject = `IT footer ${Date.now()}`;
   const body = await open(page, subject, message(subject, 'multipart/mixed', [
-    // The bold is never closed.
-    ['Content-Type: text/html; charset=utf-8', '', '<p>The meeting moves to <b>Thursday.</p>', ''],
+    // The bold is never closed, and the style sheet would hide what follows.
+    ['Content-Type: text/html; charset=utf-8', '', '<style>body>div+div{display:none}</style><p>The meeting moves to <b>Thursday.</p>', ''],
     ['Content-Type: text/plain; charset=utf-8', '', '_______________________________________________', 'team mailing list', 'Unsubscribe: https://lists.example.org/team', ''],
   ]));
 
