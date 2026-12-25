@@ -36,6 +36,7 @@ import { answerWhenComposerOpens, onReturnedComposer, takeReturnedComposer } fro
 import { emailHooks } from "@/lib/plugin-hooks";
 import type { ReplyContext } from "@/lib/plugin-types";
 import { emailToReadView } from "@/lib/plugin-projection";
+import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill, type ComposerOpenMode } from "@/lib/plugin-compose-gate";
 import { formatMailto } from "@/lib/protocol-handlers/mailto";
 import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
@@ -482,6 +483,16 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     });
   };
 
+  // "Cancel and compose again": an empty message, never the minimised one. Text of
+  // that one the server doesn't have is offered under "Continue draft" again later.
+  const composeAgain = async () => {
+    await closeOpenComposer();
+    await withComposeGate('compose', {}, () => {
+      if (!showComposer && pendingDraft?.unsaved) keepRescuedDraft(pendingDraft);
+      openFreshComposer('compose');
+    });
+  };
+
   // The Trash of the folders on screen: a draft thrown away there keeps $draft (#1950).
   const viewTrashIds = () => trashIdsInView(emailStore.getState());
 
@@ -896,6 +907,6 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   };
 
   return {
-    handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
+    composeAgain, handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   };
 }

@@ -13,8 +13,6 @@ import { type OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
 import { type ContactSuggestion } from "@/lib/search-suggestions";
 import { type ContactSearchField } from "@/components/search/search-box";
 import { type LoadListAttachments } from "@/lib/list-attachments";
-import { type ComposerMode } from "@/components/mail/use-composer-session";
-import { type ComposerDraftData } from "@/components/email/email-composer";
 import { type useTranslations } from "next-intl";
 import type { StoreGet } from "@/stores/email/types";
 import { emailStoreOf } from "@/stores/email/store-handle";
@@ -32,6 +30,7 @@ export interface MailListProps {
   activeIsLoading: boolean;
   archiveActionEnabled: boolean;
   cancelScheduledForEdit: (email: Email) => Promise<Email | null | undefined>;
+  composeAgain: () => Promise<void>;
   client: IJMAPClient | null;
   cursorOnly: boolean;
   emptyPaneBesideList: boolean;
@@ -74,7 +73,6 @@ export interface MailListProps {
   proPaneId: ProPaneId | null;
   reportDraftOpenFailure: (error: unknown) => void;
   reportEditAsNewFailure: (error: unknown) => void;
-  revealComposer: (mode?: ComposerMode | undefined) => void;
   searchFilters: SearchFilters;
   searchMailboxId: string;
   searchQuery: string;
@@ -83,9 +81,7 @@ export interface MailListProps {
   selectedEmail: Email | null;
   selectedMailbox: string;
   selectionPaneHost: HTMLDivElement | null;
-  setComposerMode: React.Dispatch<React.SetStateAction<ComposerMode>>;
   setCursorOnly: (next: React.SetStateAction<boolean>) => void;
-  setPendingDraft: React.Dispatch<React.SetStateAction<ComposerDraftData | null>>;
   setRescheduleTarget: React.Dispatch<React.SetStateAction<Email | null>>;
   t: ReturnType<typeof useTranslations>;
   toastUpdateFailure: (error: unknown) => void;
@@ -100,7 +96,7 @@ export interface MailListProps {
  * row actions and the reading pane's place.
  */
 export function renderMailList(get: StoreGet, {
-  activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit,
+  activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled, cancelScheduledForEdit, composeAgain,
   client, cursorOnly, emptyPaneBesideList, handleArchive, handleBatchForwardAsAttachment,
   handleCancelScheduledSend, handleClearSearch, handleCompose, handleDelete, handleEditAsNew, handleEditDraft,
   handleEmailPrefetch, handleEmailSelect, handleForward, handleForwardAsAttachment, handleMarkAsSpam,
@@ -108,8 +104,8 @@ export function renderMailList(get: StoreGet, {
   handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam, initialMailLoadDone,
   isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments, loadMoreScheduledEmails,
   markReadWithUndo, mvShell, openEmailInWindow, openInTabRef, paneConversationView, proPaneId, reportDraftOpenFailure,
-  reportEditAsNewFailure, revealComposer, searchFilters, searchMailboxId, searchQuery, selectEmail,
-  selectedEmail, selectedMailbox, selectionPaneHost, setComposerMode, setCursorOnly, setPendingDraft,
+  reportEditAsNewFailure, searchFilters, searchMailboxId, searchQuery, selectEmail,
+  selectedEmail, selectedMailbox, selectionPaneHost, setCursorOnly,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
   windowDoubleClick, onRetry, spaceMenu, onOpenedElsewhere, showSource,
 }: MailListProps) {
@@ -176,15 +172,14 @@ export function renderMailList(get: StoreGet, {
           const restored = await cancelScheduledForEdit(email);
           if (restored === undefined) return;
           if (email.isSmimeScheduled) {
-            setComposerMode('compose');
-            setPendingDraft(null);
+            await composeAgain();
           } else if (restored) {
             // Restored through the active login's client, the one
             // Scheduled lists - not a login browsed before.
             await handleEditDraft(restored, { accountId: email.scheduledAccountId, localAccountId: activeAccountId ?? undefined }).catch(reportDraftOpenFailure);
-            return;
+          } else {
+            reportDraftOpenFailure(new Error('The cancelled message could not be loaded'));
           }
-          revealComposer();
         }}
         onRescheduleScheduled={(email) => setRescheduleTarget(email)}
         onCancelScheduledSend={handleCancelScheduledSend}

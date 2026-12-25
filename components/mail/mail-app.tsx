@@ -1071,7 +1071,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
 
   const {
-    handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
+    composeAgain, handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   } = useComposeEntries({
     activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, viewMailboxes, viewingAccountId,
   });
@@ -2412,7 +2412,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 />
               ),
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
-              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, handleArchive: handleArchiveRow,
+              cancelScheduledForEdit, client, composeAgain, cursorOnly, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, handleArchive: handleArchiveRow,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
               handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
               handleForward, handleForwardAsAttachment, handleMarkAsSpam: handleSpamRow, handleMoveToMailbox: handleMoveRow,
@@ -2421,9 +2421,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               handleUndoSpam: handleUndoSpamRow,
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
               loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, openInTabRef, paneConversationView,
-              proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,
+              proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, searchFilters,
               searchMailboxId, searchQuery, selectEmail, selectedEmail: picked, selectedMailbox, selectionPaneHost,
-              setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
+              setCursorOnly, setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
               onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList, showSource,
             })}
@@ -2525,7 +2525,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               <>
                 {renderMailReader(emailStore.getState, {
                   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled,
-                  cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
+                  cancelScheduledForEdit, client, composeAgain, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, fullscreenReading, isFocusedMailLayout,
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
@@ -2539,8 +2539,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   openFailure, paneConversationView, readerConversationView, readerMove, removeFromFolder,
                   reopenAfterUndo, replyDraft, reportDraftOpenFailure, reportEditAsNewFailure,
                   rescheduleScheduledEmail, returnsToList, selectedEmail, selectedEmailIndex,
-                  selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader, setComposerMode,
-                  setFullscreenReading, setSelectionPaneHost, setShowComposer, t, toastUpdateFailure, undo,
+                  selectedEmailKeys, selectedMailbox, selectedRowEmails, selectionTakesReader,
+                  setFullscreenReading, setSelectionPaneHost, t, toastUpdateFailure, undo,
                   unifiedRole,
                 })}
               </>

@@ -58,7 +58,11 @@ vi.mock('@/components/email/email-composer', async () => {
 vi.mock('@/components/search/mv-search-form', () => ({
   MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
 }));
-vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>message viewer</div> }));
+vi.mock('@/components/email/email-viewer', () => ({
+  EmailViewer: ({ onCancelScheduledForEdit }: { onCancelScheduledForEdit?: () => void }) => (
+    <button onClick={() => onCancelScheduledForEdit?.()}>message viewer</button>
+  ),
+}));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
@@ -89,6 +93,7 @@ vi.mock('@/components/email/email-list', () => ({
 
 
 const { MailApp } = await import('../mail-app');
+const { takeRescuedDraft } = await import('@/lib/popout/rescued-drafts');
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
 const drafts = { id: 'drafts', name: 'Drafts', role: 'drafts', totalEmails: 1, unreadEmails: 0 } as Mailbox;
@@ -178,6 +183,22 @@ describe('the Continue draft bar', () => {
     expect(await screen.findByText('email_composer.continue_draft')).toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(deleteEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('Cancel and compose again on a scheduled S/MIME message in the reader', () => {
+  it('opens an empty message, and keeps the text of the parked one', async () => {
+    stub.saved = { ...PARKED, body: 'Not saved yet', unsaved: true };
+    client.getEmail = vi.fn().mockResolvedValue({
+      id: 'other-mail', threadId: 't1', subject: 'Signed', mailboxIds: {}, keywords: { $seen: true }, isSmimeScheduled: true, emailSubmissionId: 'sub',
+    });
+    useEmailStore.setState({ cancelScheduledEmailForEdit: vi.fn().mockResolvedValue(null) });
+    await parkDraft();
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.isSmimeScheduled).toBe(true));
+    fireEvent.click(await screen.findByText('message viewer'));
+    await screen.findByText('stub composer');
+    expect(stub.initialData).toBeNull();
+    expect(takeRescuedDraft()).toMatchObject({ body: 'Not saved yet' });
   });
 });
 
