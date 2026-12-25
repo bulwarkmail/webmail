@@ -4,9 +4,12 @@ name: "Lite: Docker image"
 # unprivileged nginx. Every run first builds a demo image and drives it with
 # the Lite E2E suite, so the nginx routing and headers are tested, not only
 # the files. Then:
-#   - release:       ghcr.io/<repo>-lite       (semver tags, latest unless prerelease)
-#   - push to main:  ghcr.io/<repo>-lite-beta  (latest + sha)
+#   - release:       ghcr.io/<repo>-lite       (the version and 1.22)
+#   - by hand:       ghcr.io/<repo>-lite-beta  (sha)
 #   - pull request:  E2E test only
+# This is the 1.22 maintenance branch: `latest` and `1` belong to the newer
+# releases and never move from here. `latest=false` is needed for that, because
+# the metadata action adds `latest` to every stable semver tag by itself.
 # Published images get a signed build provenance attestation, pushed to GHCR
 # next to them: `gh attestation verify oci://<image>:<tag> --owner bulwarkmail`.
 
@@ -156,15 +159,14 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
           tags: |
-            type=raw,value=latest,enable=${{ github.event_name != 'release' || !github.event.release.prerelease }}
             type=sha,enable=${{ github.event_name != 'release' }}
             type=semver,pattern=v{{version}}
             type=semver,pattern={{version}}
             type=semver,pattern=v{{major}}.{{minor}}
             type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern=v{{major}}
-            type=semver,pattern={{major}}
 
       # The export is built once on this runner (Dockerfile.lite pins the
       # builder to $BUILDPLATFORM) and the final stage only COPYs, so both

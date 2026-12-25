@@ -1,8 +1,10 @@
 name: "Docker: Release image"
 
-# `latest` moves only for a published stable release, or for a manual run
-# dispatched on a stable release tag (to rebuild one). A dispatch on a
-# branch builds nothing that the demo deploy or Watchtower users follow.
+# This is the 1.22 maintenance branch. A release from it publishes its own
+# version and moves `1.22`, nothing else: `latest` and `1` belong to the newer
+# releases, which the demo deploy and Watchtower users follow. `latest=false`
+# is needed for that, because the metadata action adds `latest` to every
+# stable semver tag by itself.
 #
 # Every manifest list gets a signed build provenance attestation, pushed to
 # GHCR next to it: `gh attestation verify oci://<image>:<tag> --owner bulwarkmail`.
@@ -154,14 +156,13 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
           tags: |
-            type=raw,value=latest,enable=${{ (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')) }}
             type=semver,pattern=v{{version}}
             type=semver,pattern={{version}}
             type=semver,pattern=v{{major}}.{{minor}}
             type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern=v{{major}}
-            type=semver,pattern={{major}}
 
       - name: Create manifest list and push
         working-directory: /tmp/digests
@@ -319,15 +320,13 @@ jobs:
         with:
           images: ${{ env.IMAGE_NAME }}
           flavor: |
-            suffix=-always,onlatest=true
+            latest=false
+            suffix=-always
           tags: |
-            type=raw,value=latest,enable=${{ (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')) }}
             type=semver,pattern=v{{version}}
             type=semver,pattern={{version}}
             type=semver,pattern=v{{major}}.{{minor}}
             type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern=v{{major}}
-            type=semver,pattern={{major}}
 
       - name: Create manifest list and push
         working-directory: /tmp/digests-always
