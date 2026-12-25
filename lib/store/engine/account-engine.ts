@@ -9,7 +9,7 @@ import { isStorageFailure, migrate, type StorageAdapter } from '../storage';
 import { answerRequest, buildMethodTable } from './responder';
 import { TransportError, type JmapResponse, type JmapTransport, type MethodCall, type StoreSession } from './transport';
 import { CORE_MIGRATIONS, metaGet, metaSet } from './core-schema';
-import { unlistedAccounts } from './unlisted';
+import { accountsToForget } from './unlisted';
 import { errorMessage } from '@/lib/error-message';
 
 export interface AccountEngineOptions {
@@ -280,7 +280,7 @@ export class AccountEngine {
   /** Takes away what's kept of accounts the session no longer lists. False when the run should end. */
   private async forgetUnlisted(ctx: SyncContext): Promise<boolean> {
     try {
-      for (const jmap of unlistedAccounts(this.db, this.session)) {
+      for (const jmap of await accountsToForget(ctx)) {
         for (const area of this.areas) {
           await area.forgetAccount?.(ctx, jmap);
           if (ctx.stopped()) return false;

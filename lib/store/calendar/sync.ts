@@ -15,7 +15,7 @@ import { runChangesLoop } from '../engine/changes';
 import { metaGet, metaSet, putObject } from '../engine/core-schema';
 import { requestLimits } from '../engine/limits';
 import { JmapMethodError, responseFor, TransportError } from '../engine/transport';
-import { unlistedAccounts } from '../engine/unlisted';
+import { accountsToForget } from '../engine/unlisted';
 import type { StorageAdapter } from '../storage';
 import { sendPending, type FlushTally } from './flush';
 import {
@@ -324,7 +324,7 @@ export interface FlushResult extends FlushTally {
  */
 export function flushCalendar(ctx: SyncContext): Promise<FlushResult> {
   return oneAtATime(ctx.db, async () => {
-    for (const jmap of unlistedAccounts(ctx.db, ctx.session)) forgetCalendar(ctx, jmap);
+    for (const jmap of await accountsToForget(ctx)) forgetCalendar(ctx, jmap);
     const accounts = ctx.db.all<{ jmap: string }>('SELECT DISTINCT jmap FROM calendar_pending').map((row) => row.jmap);
     const total: FlushTally = { sent: 0, conflicts: 0 };
     for (const jmap of accounts) {

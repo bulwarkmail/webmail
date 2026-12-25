@@ -63,7 +63,7 @@ async function sharedContacts() {
   const s = engineFor(server, session);
   await s.engine.requestSync();
   expect(tablesHolding(s.db, SHARED)).toContain('contact_card');
-  return { ...s, session };
+  return { ...s, session, server };
 }
 
 describe('an account the session no longer lists', () => {
@@ -129,6 +129,42 @@ describe('a session that is not whole', () => {
     engine.setSession(broken(session) as StoreSession);
     await engine.requestSync();
     expect(db.all('SELECT * FROM contact_card ORDER BY rowid')).toEqual(before);
+  });
+
+  // Another tab, or this one before the share was made: its session is whole but old.
+  it.each<[string, (server: FakeContacts, session: StoreSession) => StoreSession]>([
+    ['it is older than the one the server has now', (server, session) => {
+      server.sessionState = 'session2';
+      return session;
+    }],
+    ['it has no state to compare', (_server, session) => ({ ...session, state: undefined })],
+    ['the server names no state', (server, session) => {
+      server.sessionState = undefined;
+      return session;
+    }],
+    ['the server is too busy to say', (server, session) => {
+      server.busyNext = 1000;
+      return session;
+    }],
+  ])('takes nothing away, unsent edits included: %s', async (_name, prepare) => {
+    const { db, engine, session, server } = await sharedContacts();
+    engine.setOnline(false);
+    await engine.answer([['ContactCard/set', { accountId: SHARED, update: { s1: { 'name/full': 'Edited here' } } }, '0']]);
+    engine.setSession(prepare(server, withoutShare(session)));
+    engine.setOnline(true);
+    await engine.requestSync();
+    expect(tablesHolding(db, SHARED)).toContain('contact_card');
+    expect(tablesHolding(db, SHARED)).not.toContain('contact_conflict');
+  });
+
+  it('is asked about only when there is something to take away', async () => {
+    const { engine, session, server } = await sharedContacts();
+    const echoes = () => server.calls.filter(([name]) => name === 'Core/echo').length;
+    expect(echoes()).toBe(0);
+    engine.setSession(withoutShare(session));
+    await engine.requestSync();
+    await engine.requestSync();
+    expect(echoes()).toBe(1);
   });
 
   it('takes nothing away while the server cannot be reached', async () => {

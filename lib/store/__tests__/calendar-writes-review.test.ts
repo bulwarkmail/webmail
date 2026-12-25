@@ -377,6 +377,20 @@ describe('flush around other accounts', () => {
     expect(pending(s).map((row) => JSON.parse(row.patch))).toEqual([{ title: 'Primary' }]);
   });
 
+  it('keeps a waiting change of an account that only an old session does not list', async () => {
+    const s = calendarStore('1.0', session);
+    s.server.addEvent({ id: 'e1', title: 'Meeting' });
+    await s.engine.requestSync();
+    s.engine.setOnline(false);
+    await setEvent(s, { accountId: 'shared', update: { e1: { title: 'Shared' } } });
+    s.engine.setSession(CALENDAR_SESSION);
+    s.server.sessionState = 'session2';
+    s.engine.setOnline(true);
+    await flush(s);
+    expect(await conflicts(s)).toEqual([]);
+    expect(s.server.events.get('e1')?.title).toBe('Shared');
+  });
+
   it('forgets an account the session no longer lists, and its reminders', async () => {
     const s = calendarStore('1.0', session);
     s.server.addEvent({

@@ -24,6 +24,8 @@ export interface StoreSession {
   primaryAccounts: Record<string, string>;
   accounts: Record<string, { name?: string; isPersonal?: boolean; accountCapabilities?: Record<string, unknown> }>;
   capabilities: Record<string, unknown>;
+  /** The server repeats it in every answer (`sessionState`): another one there means this session is out of date. */
+  state?: string;
 }
 
 export type TransportFailure = 'network' | 'auth' | 'rate' | 'http';

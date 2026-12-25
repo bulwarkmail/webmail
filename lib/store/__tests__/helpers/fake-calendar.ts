@@ -37,6 +37,7 @@ export const CALENDAR_SESSION: StoreSession = {
     [JMAP_ACCOUNT]: { name: 'a@example.org', isPersonal: true, accountCapabilities: { [CAL]: { maxExpandedQueryDuration: 'P52W1D' } } },
   },
   capabilities: { 'urn:ietf:params:jmap:core': {}, [CAL]: {} },
+  state: 'session1',
 };
 
 /** As a recurrenceRule. */
