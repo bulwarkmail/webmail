@@ -348,8 +348,8 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     hour12: timeFormat === '12h',
   });
 
-  const proposedChanges = method === 'counter' && proposalTarget && parsedEvent
-    ? buildInvitationChangeItems(t, proposalTarget, parsedEvent, formatSchedule)
+  const proposedChanges = method === 'counter' && proposalTarget
+    ? buildInvitationChangeItems(t, tCalendar('form.meeting_link'), proposalTarget, proposalPatch, formatSchedule)
     : [];
   const canApplyProposal = Boolean(
     client

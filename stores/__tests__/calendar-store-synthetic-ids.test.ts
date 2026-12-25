@@ -114,6 +114,17 @@ describe('updateEvent on an expanded occurrence', () => {
     expect(stored.utcStart).toBe('2026-09-08T09:00:00.000Z');
   });
 
+  // The distance between 10:00 in Berlin and 11:00 in UTC is three hours, not one.
+  it('moves the UTC times by the instant when the new start is in another zone', async () => {
+    useCalendarStore.setState({ events: [occurrence()] });
+
+    await useCalendarStore.getState().updateEvent(fakeClient(), 'maaaaab', { start: '2026-09-08T11:00:00', timeZone: 'Etc/UTC' });
+
+    expect(useCalendarStore.getState().events[0]).toMatchObject({
+      utcStart: '2026-09-08T11:00:00.000Z', utcEnd: '2026-09-08T12:00:00.000Z',
+    });
+  });
+
   it('falls back to a recurrence override on the base event when the server rejects synthetic ids', async () => {
     const client = fakeClient();
     client.updateCalendarEvent.mockRejectedValueOnce(new Error(UNSUPPORTED));
