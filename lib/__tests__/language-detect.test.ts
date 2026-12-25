@@ -20,6 +20,12 @@ describe('detectLanguage', () => {
     expect(detectLanguage('Pošlu to přes kurýra.')).toBe('cs');
   });
 
+  it('tells Danish, Norwegian and Swedish apart', () => {
+    expect(detectLanguage('Hej Jens, tak for hjælpen. Kan du sende mig en kopi af aftalen? Venlig hilsen Mette')).toBe('da');
+    expect(detectLanguage('Hei Jens, takk for hjelpen. Kan du sende meg en kopi av avtalen? Vennlig hilsen Mette')).toBe('no');
+    expect(detectLanguage('Här är bilden av det som har hänt med bilen.')).toBe('sv');
+  });
+
   it('names nothing without a hint', () => {
     expect(detectLanguage('OK')).toBeNull();
     expect(detectLanguage('')).toBeNull();
