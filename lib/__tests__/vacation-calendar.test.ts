@@ -165,6 +165,15 @@ describe('syncVacationBlock', () => {
     expect(useSettingsStore.getState().vacationCalendarBlocks.alice).toBeUndefined();
   });
 
+  it('follows its own event when the reply ends within a minute (23:59:59)', async () => {
+    const lateEnd = reply({ toDate: '2026-12-05T22:59:59Z' });
+    const creating = fakeClient(null);
+    expect(await syncVacationBlock(creating, undefined, lateEnd, 'load', NOW)).toBe('create');
+    const ours = { id: 'e1', ...creating.createCalendarEvent.mock.calls[0][0] };
+    expect(await syncVacationBlock(fakeClient(ours), undefined, lateEnd, 'load', NOW)).toBe('none');
+    expect(await syncVacationBlock(fakeClient({ ...ours, keywords: {} }), undefined, { ...lateEnd, isEnabled: false }, 'save', NOW)).toBe('destroy');
+  });
+
   it('never creates an event while the organisation locks the block off', async () => {
     usePolicyStore.setState({ policy: { ...usePolicyStore.getState().policy, restrictions: { vacationBlockCalendar: { locked: true, value: false } } } });
     try {

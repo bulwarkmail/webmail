@@ -86,7 +86,10 @@ export interface DecisionInput {
   trigger: 'save' | 'load';
 }
 
-const same = (a: Date, b: string | Date) => a.getTime() === (typeof b === 'string' ? Date.parse(b) : b.getTime());
+const instant = (value: string | Date) => (typeof value === 'string' ? Date.parse(value) : value.getTime());
+const same = (a: Date, b: string | Date) => a.getTime() === instant(b);
+/** The event's length is written in whole minutes, so its end is up to half a minute from the one asked for. */
+const sameEnd = (a: Date, b: string | Date) => Math.abs(a.getTime() - instant(b)) <= 30_000;
 
 /** What to do with the busy event, by the rules in the module comment. */
 export function decideBlock(input: DecisionInput): BlockDecision {
@@ -98,9 +101,9 @@ export function decideBlock(input: DecisionInput): BlockDecision {
   const ranOut = reply.isEnabled && !!to && to <= now;
 
   if (event) {
-    const matchesLast = !!last && same(event.start, last.start) && same(event.end, last.end);
+    const matchesLast = !!last && same(event.start, last.start) && sameEnd(event.end, last.end);
     const matchesPrevious = !!input.previous?.fromDate && !!input.previous.toDate
-      && same(event.start, input.previous.fromDate) && same(event.end, input.previous.toDate);
+      && same(event.start, input.previous.fromDate) && sameEnd(event.end, input.previous.toDate);
     const markedOnLoad = !last && !!input.marked && input.trigger === 'load';
     if (!matchesLast && !matchesPrevious && !markedOnLoad) {
       // Set up or changed by someone else: left alone.
@@ -108,7 +111,7 @@ export function decideBlock(input: DecisionInput): BlockDecision {
     }
     if (wanted) {
       if (ranOut) return { action: 'none' };
-      if (same(event.start, from!) && same(event.end, to!)) return { action: 'none' };
+      if (same(event.start, from!) && sameEnd(event.end, to!)) return { action: 'none' };
       return { action: 'update', start: from!, end: to! };
     }
     // A reply that ran out leaves its past event; so does any past event.
