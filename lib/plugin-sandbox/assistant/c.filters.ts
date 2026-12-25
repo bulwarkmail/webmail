@@ -8,8 +8,6 @@
 import type { FilterAction, FilterCondition, FilterRule } from '../../jmap/sieve-types';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { Mailbox } from '../../jmap/types';
-import { useAuthStore } from '@/stores/auth-store';
-import { useFilterStore } from '@/stores/filter-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
   OpaqueFiltersError, readAccountFilters, restoreAccountFilters, updateAccountFilters, FiltersChangedError,
@@ -25,6 +23,7 @@ import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';
 import type {
   FilterCreateResult, FilterRuleActionType, FilterRuleField, FilterRuleInfo, FilterRuleOp, FiltersListView,
 } from './c.types';
+import { refreshFilterStore } from '@/lib/filters/refresh-filter-store';
 
 const MAX_CONDITIONS = 10;
 const MAX_ACTIONS = 10;
@@ -190,14 +189,6 @@ export function readFilterRule(input: unknown, method: string, mailboxes: Mailbo
     actions: actions.filter((a) => a.type !== 'stop'),
     stopProcessing: stop,
   };
-}
-
-/** Let an open Settings > Filters page show the change. */
-function refreshFilterStore(client: IJMAPClient, accountId: string): void {
-  const filters = useFilterStore.getState();
-  if (useAuthStore.getState().client === client && filters.selectedAccountId === accountId) {
-    void filters.fetchFilters(client, accountId);
-  }
 }
 
 /** Add a rule at the top of the account's filters. Resolves to its id and an undo token. */
