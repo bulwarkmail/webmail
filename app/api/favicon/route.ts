@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { registrableDomain } from '@/lib/public-suffixes';
+import { publicDomain } from '@/lib/security/public-domain';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess, TRANSPARENT_PNG } from '@/lib/sender-icon-access';
 import { setBounded } from '@/lib/bounded-map';
@@ -48,25 +49,6 @@ const NO_ICON_STATUSES = new Set([400, 404, 410]);
 // are used up): the next request asks again.
 const NOT_YET_HEADERS = { ...MISSING_FAVICON_HEADERS, ...NO_STORE };
 
-// Strict domain validation to prevent SSRF
-const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i;
-
-function isValidDomain(domain: string): boolean {
-  if (domain.length > 253) return false;
-  if (!DOMAIN_RE.test(domain)) return false;
-  // Block internal/private hostnames
-  const lower = domain.toLowerCase();
-  if (
-    lower === 'localhost' ||
-    lower.endsWith('.local') ||
-    lower.endsWith('.internal') ||
-    lower.endsWith('.arpa')
-  ) {
-    return false;
-  }
-  return true;
-}
-
 export async function GET(request: NextRequest) {
   // Sender icons come from DuckDuckGo: off, before anything else, while the
   // server must not contact outside services (#903).
@@ -77,14 +59,13 @@ export async function GET(request: NextRequest) {
   const access = await senderIconAccess(request, 'favicon');
   if ('refusal' in access) return access.refusal;
 
-  const domain = request.nextUrl.searchParams.get('domain');
-
-  if (!domain || !isValidDomain(domain)) {
+  const domain = publicDomain(request.nextUrl.searchParams.get('domain'));
+  if (!domain) {
     return new NextResponse(null, { status: 400, headers: NO_STORE });
   }
 
   // Resolve to root domain so subdomains share the same favicon lookup
-  const normalizedDomain = registrableDomain(domain.toLowerCase());
+  const normalizedDomain = registrableDomain(domain);
   const refreshAfter = parseRefreshAfter(request.nextUrl.searchParams.get('v'));
 
   // Check negative cache (domains known to have no favicon)
