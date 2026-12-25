@@ -1,11 +1,15 @@
 // @vitest-environment node
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { PSTFile } from 'pst-extractor';
 import { walkPst, type PstItem } from '@/lib/mail-import/pst/items';
 import { openPstSource } from '@/lib/mail-import/pst-source';
 import { runImport } from '@/lib/mail-import/engine';
+import { LOCAL_FILE_UNAVAILABLE } from '@/lib/desktop/local-import';
+import { buildPstWorker } from '@/scripts/build-pst-worker.mjs';
 import type { IJMAPClient, UploadedEmailImport } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -123,5 +127,104 @@ describe('openPstSource', () => {
     expect(result.phase).toBe('failed');
     expect(result.error).toMatch(/^pst:encrypted:/);
     expect(FakeWorker.instances[0].terminated).toBe(true);
+  });
+});
+
+describe('a PST the desktop app reads from disk', () => {
+  const bytes = fs.readFileSync(FIXTURE);
+  let script: vm.Script;
+  /** The status a read of the file gets, by how many went before it. */
+  let answer: (read: number) => number = () => 206;
+  let reads = 0;
+
+  beforeAll(async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pst-worker-'));
+    try {
+      await buildPstWorker({ outfile: path.join(dir, 'worker.js') });
+      script = new vm.Script(fs.readFileSync(path.join(dir, 'worker.js'), 'utf8'));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  class DiskRequest {
+    status = 0;
+    response: ArrayBuffer | null = null;
+    private range = [0, 0];
+    open() {}
+    setRequestHeader(_: string, value: string) { this.range = value.replace('bytes=', '').split('-').map(Number); }
+    send() {
+      this.status = answer(reads++);
+      if (this.status === 206) this.response = new Uint8Array(bytes.subarray(this.range[0], this.range[1] + 1)).buffer;
+    }
+  }
+
+  /** The built worker in a context of its own. */
+  class BuiltWorker {
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    private alive = true;
+    private readonly scope: { onmessage?: (e: { data: unknown }) => void };
+    constructor() {
+      this.scope = vm.createContext({
+        XMLHttpRequest: DiskRequest, TextDecoder, TextEncoder, crypto, btoa, atob,
+        postMessage: (data: unknown) => queueMicrotask(() => { if (this.alive) this.onmessage?.({ data }); }),
+      });
+      script.runInContext(this.scope);
+    }
+    postMessage(data: unknown) { queueMicrotask(() => { if (this.alive) this.scope.onmessage?.({ data }); }); }
+    terminate() { this.alive = false; }
+  }
+
+  async function importFile(client: IJMAPClient, name: string, resume = false) {
+    vi.stubGlobal('Worker', BuiltWorker);
+    reads = 0;
+    const waits: number[] = [];
+    const file = { name, size: bytes.length, lastModified: 1, rangeUrl: 'bulwark-import://file' } as unknown as File;
+    const result = await runImport({
+      client, accountId: 'acc', targetMailboxId: null, keepFolders: true,
+      files: [{ file, format: 'pst' }], scope: 's', resume, signal: new AbortController().signal, onProgress: () => {},
+      openPst: (f, options) => openPstSource(f, options, { sleep: async (ms) => { waits.push(ms); } }),
+      sleep: async () => {}, reportEveryMs: 0,
+    });
+    return { result, waits };
+  }
+
+  // The boundaries differ from one worker to the next.
+  const texts = (imported: Array<{ text: string }>) => imported.map((e) => e.text.replace(/=_bulwark_\w+/g, '=_')).sort();
+
+  async function whole() {
+    answer = () => 206;
+    const { client, imported } = fakeClient();
+    const { result } = await importFile(client, 'whole.pst');
+    expect(result.phase).toBe('done');
+    expect(imported).toHaveLength(14);
+    return { all: texts(imported), pages: reads };
+  }
+
+  it('goes on by itself after a read that failed for a moment, with every message once and whole', async () => {
+    const { all, pages } = await whole();
+    for (const at of [0, Math.floor(pages / 2), pages - 1]) {
+      answer = (read) => (read === at ? 503 : 206);
+      const { client, imported } = fakeClient();
+      const { result, waits } = await importFile(client, `moment-${at}.pst`);
+      expect(result.phase).toBe('done');
+      expect(result.skipped).toEqual({ contact: 1, calendar: 1, embedded: 4 });
+      expect(waits).toEqual([1000]);
+      expect(texts(imported)).toEqual(all);
+    }
+  });
+
+  it('stops when the file stays unreadable, and the next import brings what is left', async () => {
+    const { all, pages } = await whole();
+    const { client, imported } = fakeClient();
+    answer = (read) => (read >= Math.floor(pages / 2) ? 404 : 206);
+    const first = await importFile(client, 'gone.pst');
+    expect(first.result).toMatchObject({ phase: 'failed', error: LOCAL_FILE_UNAVAILABLE });
+    expect(first.waits).toEqual([]);
+    expect(imported.length).toBeLessThan(14);
+    answer = () => 206;
+    const second = await importFile(client, 'gone.pst', true);
+    expect(second.result.phase).toBe('done');
+    expect(texts(imported)).toEqual(all);
   });
 });

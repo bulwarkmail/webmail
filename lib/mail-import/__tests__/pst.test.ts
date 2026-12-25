@@ -223,6 +223,16 @@ describe('PST safety', () => {
     expect(read.mail.attachments.map((a) => a.filename)).toEqual(['c.txt']);
   });
 
+  it('counts a message it cannot take apart as unreadable, not as an item that is no mail', () => {
+    let n = 0;
+    const folder = {
+      contentCount: 1, containerClass: 'IPF.Note', displayName: 'Inbox', hasSubfolders: false,
+      getNextChild: () => (n++ === 0 ? { messageClass: 'IPM.Note', subject: 'broken', get numberOfAttachments() { throw new Error('broken block'); } } : null),
+    };
+    const pst = { getRootFolder: () => folder, getMessageStore: () => ({ getBinaryItem: () => null }) };
+    expect([...walkPst(pst, { skipBefore: 0, maxMessageBytes: 1e9 }).items]).toEqual([{ kind: 'skipped', index: 0, reason: 'unreadable', label: 'broken' }]);
+  });
+
   it('counts what is left of a folder after a broken item as unreadable', () => {
     let n = 0;
     const folder = {
