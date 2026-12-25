@@ -9,7 +9,8 @@
  * attachments are parts of that message, and destroying it takes them along. Undo moves
  * it back to Drafts and opens quick compose with the text, the attachments and the send
  * options as they were. Kept in this page's memory only, for an hour; then, or when the
- * page goes, the draft is destroyed in Trash, as Discard did before.
+ * page goes, the draft is destroyed if it is still in Trash. One the user moved out of
+ * Trash meanwhile is kept, and so is one whose folder can't be read.
  */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';
@@ -58,11 +59,28 @@ async function mailboxWithRole(client: IJMAPClient, role: 'trash' | 'drafts', ac
   return found ? found.originalId || found.id : null;
 }
 
+/** Whether the draft lies in Trash and nowhere else. A move keeps its id, so the id alone doesn't say. */
+async function onlyInTrash(client: IJMAPClient, { draftId, accountId }: TrashedDraft): Promise<boolean> {
+  const [trash, email] = await Promise.all([
+    mailboxWithRole(client, 'trash', accountId),
+    client.getEmail(draftId, accountId, { throwOnError: true }),
+  ]);
+  if (!trash || !email) return false;
+  const folders = Object.keys(email.mailboxIds).filter((id) => email.mailboxIds[id]);
+  // A shared account's folder ids carry the account in front.
+  return folders.length > 0 && folders.every((id) => id === trash || id === `${accountId}:${trash}`);
+}
+
 /** Gone for good: the Undo ran out, or the page is going. */
-function destroy(entry: Kept): void {
-  if (!entry.trashed) return;
-  const client = clientFor(entry.login);
-  void client?.deleteEmail(entry.trashed.draftId, entry.trashed.accountId).catch((error: unknown) => console.error('Failed to discard draft:', error));
+async function destroy({ login, trashed }: Kept, check = true): Promise<void> {
+  const client = trashed && clientFor(login);
+  if (!client) return;
+  try {
+    if (check && !(await onlyInTrash(client, trashed))) return;
+    await client.deleteEmail(trashed.draftId, trashed.accountId);
+  } catch (error) {
+    console.error('Failed to discard draft:', error);
+  }
 }
 
 function forget(token: string, destroyDraft: boolean): Kept | null {
@@ -70,7 +88,7 @@ function forget(token: string, destroyDraft: boolean): Kept | null {
   if (!entry) return null;
   clearTimeout(entry.timer);
   kept.delete(token);
-  if (destroyDraft) destroy(entry);
+  if (destroyDraft) void destroy(entry);
   return entry;
 }
 
@@ -156,8 +174,9 @@ export async function reopenDiscarded(token: string): Promise<boolean> {
   }
   const window = openComposerWindow(entry.login, { quick: true });
   if (!window) {
-    // Nothing on screen to bring it back to: it stays thrown away, as asked.
-    if (trashed) destroy({ ...entry, trashed });
+    // Nothing on screen to bring it back to: it stays thrown away, as asked. It was
+    // just moved to Drafts here, so there is no Trash to check.
+    if (trashed) void destroy({ ...entry, trashed }, false);
     return false;
   }
   void window.handOver(restoredPayload(entry.payload, trashed));

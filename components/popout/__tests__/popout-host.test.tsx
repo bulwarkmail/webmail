@@ -26,7 +26,7 @@ const DRAFT: RescuedDraft = {
 const original = { auth: useAuthStore.getState(), email: useEmailStore.getState(), accounts: useAccountStore.getState() };
 let heard: PopoutMessage[];
 let popout: NonNullable<ReturnType<typeof openPopoutChannel>>;
-let client: { createDraft: ReturnType<typeof vi.fn>; deleteEmail: ReturnType<typeof vi.fn>; moveEmail: ReturnType<typeof vi.fn>; getAuthHeader: () => string; isOfflineOnly: () => boolean };
+let client: { createDraft: ReturnType<typeof vi.fn>; deleteEmail: ReturnType<typeof vi.fn>; moveEmail: ReturnType<typeof vi.fn>; getEmail: ReturnType<typeof vi.fn>; getAuthHeader: () => string; isOfflineOnly: () => boolean };
 let lockRequests: string[];
 
 // Rounds, not one long wait: a message and its answer are two hops, and a busy
@@ -72,7 +72,7 @@ beforeEach(() => {
   popout = openPopoutChannel((message) => heard.push(message))!;
   client = {
     createDraft: vi.fn(async () => 'new'), deleteEmail: vi.fn(async () => {}), getAuthHeader: () => 'Bearer main', isOfflineOnly: () => false,
-    moveEmail: vi.fn(async () => {}), getAccountId: () => 'acc',
+    moveEmail: vi.fn(async () => {}), getEmail: vi.fn(async (id: string) => ({ id, mailboxIds: { 'trash-box': true } })), getAccountId: () => 'acc',
     getAllMailboxes: vi.fn(async () => [{ id: 'trash-box', role: 'trash' }, { id: 'drafts-box', role: 'drafts' }]),
   } as never;
   useAccountStore.setState({
@@ -552,7 +552,20 @@ describe('PopoutHost', () => {
       popout.post({ type: 'draft-kept', requestId: 'k7', notice: { draftId: 'd7', localAccountId: 'alice', discarded: true, restore: RESTORE } });
       await settle();
       await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+      await settle();
       expect(client.deleteEmail).toHaveBeenCalledWith('d7', undefined);
+    });
+
+    it('keeps a draft that was moved from Trash back to Drafts by hand', async () => {
+      render(<PopoutHost />);
+      await settle();
+      popout.post({ type: 'draft-kept', requestId: 'k8', notice: { draftId: 'd8', localAccountId: 'alice', discarded: true, restore: RESTORE } });
+      await settle();
+      client.getEmail.mockResolvedValue({ id: 'd8', mailboxIds: { 'drafts-box': true } });
+      await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+      await settle();
+      expect(client.getEmail).toHaveBeenCalledWith('d8', undefined, { throwOnError: true });
+      expect(client.deleteEmail).not.toHaveBeenCalled();
     });
 
     it('offers Undo here when the OS did not show it', async () => {
