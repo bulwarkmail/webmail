@@ -69,7 +69,6 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
   const [error, setError] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>(initialUrl ? "url" : "file");
   const [urlInput, setUrlInput] = useState(initialUrl || "");
-  const [isFetchingUrl, setIsFetchingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // The dialog opens on the drop zone, or on the address field for a link.
   const dropZoneRef = useRef<HTMLButtonElement>(null);
@@ -191,7 +190,6 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     }
 
     setError(null);
-    setIsFetchingUrl(true);
     setIsParsing(true);
 
     try {
@@ -214,7 +212,6 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
 
       if (events.length === 0) {
         setError(t("no_events"));
-        setIsFetchingUrl(false);
         setIsParsing(false);
         return;
       }
@@ -225,7 +222,6 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
     } catch (err) {
       setError(err instanceof Error ? err.message : t("url_fetch_failed"));
     } finally {
-      setIsFetchingUrl(false);
       setIsParsing(false);
     }
   }, [urlInput, client, t, userZone]);
@@ -409,13 +405,9 @@ export function ICalImportModal({ calendars: allCalendars, client, onClose, init
                     />
                     <Button
                       onClick={handleUrlFetch}
-                      disabled={!urlInput.trim() || isFetchingUrl}
+                      disabled={!urlInput.trim()}
                     >
-                      {isFetchingUrl ? (
-                        <Spinner size="sm" className="text-current" />
-                      ) : (
-                        t("fetch")
-                      )}
+                      {t("fetch")}
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">{t("url_hint")}</p>

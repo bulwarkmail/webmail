@@ -63,7 +63,7 @@ describe('event attachments in the detail popover', () => {
   function renderPopover(event: CalendarEvent) {
     render(
       <EventDetailPopover event={event} calendar={calendars[0]} anchorRect={new DOMRect(100, 100, 50, 20)}
-        onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
+        onEdit={vi.fn()} onDelete={vi.fn()} onMore={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
     );
   }
 

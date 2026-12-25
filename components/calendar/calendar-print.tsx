@@ -74,7 +74,6 @@ export interface CalendarPrintProps {
   /** The task list's tasks and filter. */
   tasks: CalendarTask[];
   taskFilter: TaskViewFilter;
-  selectedCalendarIds: string[];
   timeFormat: TimeFormat;
   timeZone: string;
   currentUserEmails: string[];

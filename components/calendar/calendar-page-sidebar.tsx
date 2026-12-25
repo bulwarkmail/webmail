@@ -17,15 +17,15 @@ import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
   const { tasksSurface, shownName, appName, canSubscribe, isNarrow, setNarrowSidebarOpen, client } = page.shell;
-  const { events, selectedDate, updateCalendar, removeCalendar, clearCalendarEvents, firstDayOfWeek,
+  const { events, selectedDate, updateCalendar, removeCalendar, clearCalendarEvents,
     showWeekNumbers, updateSetting, setSharedCalendarColor, removeSharedCalendarColor,
     taskStore } = page.data;
   const { tasksAppOn, normalizedViewMode } = page.mode;
   const { userEmailsFor } = page.identity;
   const { setShowSubscriptionModal, setEditingSubscription, setSharingCalendarId,
-    setDefaultCalendarIdForCreate, setShowCreateCalendar, confirmAction, tMgmt, miniMonth } = page.editors;
+    setDefaultCalendarIdForCreate, setShowCreateCalendar, confirmAction, tMgmt, miniMonth, setMiniMonth } = page.editors;
   const { multiAccountEnabled, accountClients } = page.loading;
-  const { handleMiniCalendarSelect, handleMiniMonthChange } = page.navigation;
+  const { handleMiniCalendarSelect } = page.navigation;
   const { openCreateModal } = page.openEditors;
   const { openCreateForView, createLabel } = page.create;
   const { handlePendingRespond, handlePendingOpen } = page.actions;
@@ -54,9 +54,11 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         selectedDate={selectedDate}
         displayMonth={miniMonth}
         onSelectDate={handleMiniCalendarSelect}
-        onChangeMonth={handleMiniMonthChange}
+        // The mini calendar's arrows page only the mini calendar, as in Outlook,
+        // Google and Apple Calendar: look at next month, then pick a day there,
+        // without losing the week on screen (pim-p3-4). Picking a day moves the view.
+        onChangeMonth={setMiniMonth}
         events={events}
-        firstDayOfWeek={firstDayOfWeek}
         showWeekNumbers={showWeekNumbers}
         dayMenu={page.details.dayMenu}
       />

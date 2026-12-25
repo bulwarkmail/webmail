@@ -138,7 +138,7 @@ function PageSkeleton({ page }: { page: CalendarPage }) {
 }
 
 function PagePrint({ page }: { page: CalendarPage }) {
-  const { selectedDate, timeFormat, selectedCalendarIds, taskStore } = page.data;
+  const { selectedDate, timeFormat, taskStore } = page.data;
   const { normalizedViewMode } = page.mode;
   const { printTarget, currentUserEmails } = page.identity;
   const { searchQuery, detailEvent, detailPinned } = page.editors;
@@ -165,7 +165,6 @@ function PagePrint({ page }: { page: CalendarPage }) {
       gridTasks={calendarTasks}
       tasks={taskStore.tasks}
       taskFilter={taskStore.filter}
-      selectedCalendarIds={selectedCalendarIds}
       timeFormat={timeFormat}
       timeZone={getEffectiveTimeZone()}
       currentUserEmails={currentUserEmails}

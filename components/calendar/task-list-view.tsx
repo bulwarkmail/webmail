@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useCallback, useId, useState } from "react";
+import { useMemo, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore, isSameDay } from "date-fns";
 import {
@@ -324,11 +324,6 @@ export function TaskListView({
   // Subtasks right under their parent (#1048).
   const rows = useMemo(() => nestTasks(filteredTasks), [filteredTasks]);
 
-  const handleToggle = useCallback((e: React.MouseEvent, task: CalendarTask) => {
-    e.stopPropagation();
-    onToggleComplete(task);
-  }, [onToggleComplete]);
-
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(tasks, { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask });
 
   // Del on a task (its row has the focus) deletes it, as in Mail and Contacts.
@@ -377,7 +372,7 @@ export function TaskListView({
             >
               {/* Checkbox */}
               <button
-                onClick={(e) => handleToggle(e, task)}
+                onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
                 className={cn(
                   "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
                   isCompleted

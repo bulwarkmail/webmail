@@ -43,13 +43,6 @@ export function useCalendarEventActions(
     handleDeleteEvent(detailEvent.id, hasParticipants || undefined);
   }, [detailEvent, closeDetail, handleDeleteEvent]);
 
-  const handleDuplicateFromDetail = useCallback(() => {
-    if (!detailEvent) return;
-    const source = detailEvent;
-    closeDetail();
-    handleDuplicateEvent(source);
-  }, [detailEvent, closeDetail, handleDuplicateEvent]);
-
   /** False when the note wasn't saved: the card keeps the text. */
   const handleSaveNoteFromDetail = useCallback(async (note: string) => {
     if (!detailEvent) return false;
@@ -170,7 +163,7 @@ export function useCalendarEventActions(
   }, [detailEvent, client, userEmailsFor, closeDetail, handleRsvp]);
 
   return {
-    handleDeleteFromDetail, handleDuplicateFromDetail, handleSaveNoteFromDetail,
+    handleDeleteFromDetail, handleSaveNoteFromDetail,
     handleDuplicateContextMenu, forwardInvitation, handlePendingRespond, handlePendingOpen,
     handleExportICS, handleCopyTitle, handleCopyMeetingLink, handleDeleteContextMenu,
     copyTargetsOf, handleCopyToAccount, copyToCalendarEvent, setCopyToCalendarEvent,

@@ -28,7 +28,7 @@ function renderPopover(count: number) {
   } as unknown as CalendarEvent;
   render(
     <EventDetailPopover event={event} calendar={calendar} anchorRect={new DOMRect(100, 100, 50, 20)}
-      onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
+      onEdit={vi.fn()} onDelete={vi.fn()} onMore={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
   );
   return screen.getByTestId('event-popover-participants');
 }

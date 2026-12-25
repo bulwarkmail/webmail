@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   X, MapPin, Video, Users, Repeat, Bell, AlignLeft,
-  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
+  Pencil, Trash2, Copy, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
@@ -52,9 +52,8 @@ interface EventDetailPopoverProps {
   anchorRect: DOMRect;
   onEdit: () => void;
   onDelete: () => void;
-  onDuplicate: () => void;
   /** Opens the event's full action menu (export, copy, ...) at the click. */
-  onMore?: (e: React.MouseEvent) => void;
+  onMore: (e: React.MouseEvent) => void;
   /** Prints the event on a sheet of its own. */
   onPrint?: () => void;
   onClose: () => void;
@@ -233,7 +232,7 @@ function EventParticipantList({
   );
 }
 
-function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
+export function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
   if (!event.recurrenceRules?.length) return null;
   return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
 }
@@ -252,7 +251,6 @@ function EventDetailCard({
   anchorRect,
   onEdit,
   onDelete,
-  onDuplicate,
   onMore,
   onPrint,
   onClose,
@@ -273,7 +271,6 @@ function EventDetailCard({
   const tEvent = useTranslations("ux_pim_event");
   const locale = useLocale();
   const popoverRef = useRef<HTMLDivElement>(null);
-  const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -524,12 +521,12 @@ function EventDetailCard({
           </IconButton>
         )}
         <IconButton
-          onClick={onMore ?? onDuplicate}
+          onClick={onMore}
           className={HEADER_BUTTON}
-          label={onMore ? t("toolbar.more") : t("events.duplicate")}
-          aria-haspopup={onMore ? "menu" : undefined}
+          label={t("toolbar.more")}
+          aria-haspopup="menu"
         >
-          {onMore ? <MoreVertical className="w-4 h-4" /> : <CopyPlus className="w-4 h-4" />}
+          <MoreVertical className="w-4 h-4" />
         </IconButton>
         <IconButton
           onClick={onClose}
@@ -695,7 +692,6 @@ function EventDetailCard({
             <div className="space-y-2">
               <textarea
                 aria-label={t("detail.add_note")}
-                ref={noteInputRef}
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 onKeyDown={handleNoteKeyDown}

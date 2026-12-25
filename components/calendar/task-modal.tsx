@@ -196,10 +196,7 @@ function useTaskFields({
   const [showTime, setShowTime] = useState(initialDue.showTime);
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
-  const [calendarId, setCalendarId] = useState(() => {
-    if (task) return taskCalendarId ?? defaultCalendarId;
-    return defaultCalendarId;
-  });
+  const [calendarId, setCalendarId] = useState(taskCalendarId ?? defaultCalendarId);
   // A task already in a read-only calendar keeps it listed.
   const calendarOptions = calendars.filter((c) => c.id === calendarId || c.id === taskCalendarId || writableCalendars.includes(c));
 
