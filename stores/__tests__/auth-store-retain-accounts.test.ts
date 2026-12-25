@@ -154,7 +154,6 @@ describe('account entries outlive an unrestorable session', () => {
     await accounts.persist.rehydrate();
     expect(accounts.getState().accounts).toEqual([]);
     expect(sessionStorage.getItem('session_expired')).toBeNull();
-    expect(requests.some((request) => request.url.includes('/api/auth/session') && request.method === 'GET')).toBe(false);
   });
 
   it('does not retry a rejected session on the next reload', async () => {

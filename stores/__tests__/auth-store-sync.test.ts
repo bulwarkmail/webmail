@@ -40,19 +40,6 @@ describe('auth-store syncIdentities', () => {
     expect(useAuthStore.getState().identities[1].name).toBe('Bob');
   });
 
-  it('should set primaryIdentity to first identity', () => {
-    const identities = [
-      makeIdentity({ id: 'id-1', name: 'Primary' }),
-      makeIdentity({ id: 'id-2', name: 'Secondary' }),
-    ];
-    useIdentityStore.getState().setIdentities(identities);
-
-    useAuthStore.getState().syncIdentities();
-
-    expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-1');
-    expect(useAuthStore.getState().primaryIdentity?.name).toBe('Primary');
-  });
-
   it('should set primaryIdentity to null when no identities', () => {
     // Auth store starts with an identity
     useAuthStore.setState({

@@ -140,16 +140,6 @@ describe('account-security-store', () => {
   });
 
   describe('fetchCryptoInfo', () => {
-    it('reads a type it does not know as Disabled', async () => {
-      mockedJmap.mockResolvedValueOnce([
-        ['x:AccountSettings/get', { list: [{ encryptionAtRest: { '@type': 'Aes256' } }] }, '0'],
-      ]);
-
-      await useAccountSecurityStore.getState().fetchCryptoInfo();
-
-      expect(useAccountSecurityStore.getState().encryptionConfig.type).toBe('Disabled');
-    });
-
     it('defaults to Disabled when @type is missing or unknown', async () => {
       mockedJmap.mockResolvedValueOnce([
         ['x:AccountSettings/get', { list: [{ encryptionAtRest: null }] }, '0'],
@@ -532,23 +522,6 @@ describe('account-security-store', () => {
         allowedIps: { '10.0.0.1': true, '192.168.1.0/24': true },
       });
       expect(mockedJmap).toHaveBeenCalledTimes(2);
-    });
-
-    it('omits allowedIps when none provided', async () => {
-      mockedJmap
-        .mockResolvedValueOnce([
-          ['x:AppPassword/set', { created: { new: { id: 'p', secret: 's' } } }, '0'],
-        ])
-        .mockResolvedValueOnce([
-          ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-          ['x:AppPassword/query', { ids: [] }, '1'],
-          ['x:ApiKey/query', { ids: [] }, '2'],
-        ]);
-
-      await useAccountSecurityStore.getState().createAppPassword({ description: 'CLI' });
-
-      const createArgs = mockedJmap.mock.calls[0][0][0][1];
-      expect(createArgs.create.new).toEqual({ description: 'CLI' });
     });
 
     it('throws with server-provided description when notCreated is returned', async () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
-import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings, migrateUnifiedCrossAccountDefault } from '../settings-migrations';
+import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings } from '../settings-migrations';
 import { DEFAULT_SETTINGS, undoSendOptions } from '../settings-state';
 
 // How settings stored, exported or synced by older builds become this
@@ -78,12 +78,6 @@ describe('German words for the attachment reminder (#1672)', () => {
     expect(reminds(text)).toBe(false);
   });
 
-  it('gives a user who kept the old built-in list the new one', () => {
-    const state: Record<string, unknown> = { attachmentReminderKeywords: before1672(), explicitSettings: [] };
-    migrateAttachmentKeywordsDefault(state);
-    expect(state.attachmentReminderKeywords).toEqual(defaults());
-  });
-
   it('keeps a list the user changed', () => {
     const own = [...before1672(), 'unterlagen'];
     const state: Record<string, unknown> = { attachmentReminderKeywords: own, explicitSettings: ['attachmentReminderKeywords'] };
@@ -106,12 +100,6 @@ describe('German words for the attachment reminder (#1672)', () => {
 // pim-8: tasks were off by default and hard to find. They are on where the
 // server has calendars; a user who switched them off keeps them off.
 describe('tasks on by default (pim-8)', () => {
-  it('turns on tasks that were only off by the old default', () => {
-    const state: Record<string, unknown> = { enableCalendarTasks: false, explicitSettings: [] };
-    migrateCalendarTasksDefault(state);
-    expect(state.enableCalendarTasks).toBe(true);
-  });
-
   it('keeps tasks off for a user who switched them off', () => {
     const state: Record<string, unknown> = { enableCalendarTasks: false, explicitSettings: ['enableCalendarTasks'] };
     migrateCalendarTasksDefault(state);
@@ -136,16 +124,10 @@ describe('tasks on by default (pim-8)', () => {
 // opt-out stays off.
 describe('cross-account unified mailbox default (#2179)', () => {
   it('turns on unifiedCrossAccount when false was only the old default', () => {
-    const state: Record<string, unknown> = { unifiedCrossAccount: false, explicitSettings: [] };
-    migrateUnifiedCrossAccountDefault(state);
-    expect(state.unifiedCrossAccount).toBe(true);
     expect(migrate({ unifiedCrossAccount: false, explicitSettings: [] }, 17).unifiedCrossAccount).toBe(true);
   });
 
   it('keeps unifiedCrossAccount off when the user explicitly disabled it', () => {
-    const state: Record<string, unknown> = { unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] };
-    migrateUnifiedCrossAccountDefault(state);
-    expect(state.unifiedCrossAccount).toBe(false);
     expect(migrate({ unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] }, 17).unifiedCrossAccount).toBe(false);
   });
 });

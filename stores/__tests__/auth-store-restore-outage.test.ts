@@ -38,11 +38,8 @@ const account = {
   rememberMe: true, cookieSlot: 0, displayName: 'Bob', email: 'bob@x.test', isConnected: false, hasError: false,
   lastLoginAt: 1, avatarColor: '#000000', isDefault: true,
 };
-const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+const fetchMock = vi.fn(async (input: unknown, _init?: RequestInit) => {
   const url = String(input);
-  if (url.includes('/api/auth/session') && (!init?.method || init.method === 'GET')) {
-    return new Response(JSON.stringify({ serverUrl: account.serverUrl, username: account.username, password: 'x' }), { status: 200 });
-  }
   if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
   return new Response('{}', { status: 200 });
 });

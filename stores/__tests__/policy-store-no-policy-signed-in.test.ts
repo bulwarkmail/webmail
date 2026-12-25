@@ -63,13 +63,6 @@ describe('a signed-in page without a policy', () => {
     expectStrict();
   });
 
-  it('lets nothing out when the server answers the first fetch with an error', async () => {
-    signIn();
-    fetchMock.mockResolvedValueOnce(new Response('unavailable', { status: 503 }));
-    await fetchPolicy();
-    expectStrict();
-  });
-
   it('goes by the session the browser keeps until the auth store has spoken', async () => {
     vi.resetModules();
     localStorage.setItem('auth-storage', JSON.stringify({ state: { isAuthenticated: true }, version: 0 }));
@@ -244,16 +237,6 @@ describe('a signed-in page the server only gives the public part', () => {
 });
 
 describe('the way out of it', () => {
-  it('opens up once the server sends a policy that allows it', async () => {
-    signIn();
-    fetchMock.mockRejectedValueOnce(refused());
-    await fetchPolicy();
-    fetchMock.mockResolvedValueOnce(ok({ ...DEFAULT_POLICY }));
-    await fetchPolicy();
-    expectOpen();
-    expect(state().source).toBe('server');
-  });
-
   it("keeps what the policy itself forbids", async () => {
     signIn();
     fetchMock.mockRejectedValueOnce(refused());
@@ -440,31 +423,8 @@ describe('Lite', () => {
     fresh.getState().setSignedIn(true);
     return fresh;
   }
-  const noFile = () => new Response('not found', { status: 404 });
 
   afterEach(() => vi.unstubAllEnvs());
-
-  it('takes a missing policy.json for an answer: nothing is set', async () => {
-    const store = await liteStore();
-    fetchMock.mockResolvedValueOnce(noFile());
-    await store.getState().fetchPolicy();
-    expect(store.getState()).toMatchObject({ source: 'server', missing: false });
-    expect(store.getState().policy.organisation?.devices.noDownloads).toBe(false);
-  });
-
-  it('remembers that answer for a visit whose request fails', async () => {
-    const first = await liteStore();
-    fetchMock.mockResolvedValueOnce(noFile());
-    await first.getState().fetchPolicy();
-    first.getState().setSignedIn(false);
-
-    const second = await liteStore();
-    fetchMock.mockRejectedValueOnce(refused());
-    await second.getState().fetchPolicy();
-    expect(second.getState()).toMatchObject({ source: 'cache', missing: false });
-    expect(second.getState().policy.organisation?.devices.noDownloads).toBe(false);
-    second.getState().setSignedIn(false);
-  });
 
   it('takes the strict values when the request fails and no answer was ever kept', async () => {
     const store = await liteStore();

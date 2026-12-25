@@ -110,16 +110,6 @@ describe('Lite settings in the account metadata (#1967)', () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it('sends a change made in Lite to the account for the app', async () => {
-    signIn();
-    await settle();
-    m.settings.useSettingsStore.getState().updateSetting('showPreview', false);
-    await settle();
-
-    expect(shard('showPreview').showPreview?.v).toBe(false);
-    expect(apiFetch).not.toHaveBeenCalled();
-  });
-
   it('leaves settings the app does not have out of the account', async () => {
     signIn();
     await settle();
@@ -129,6 +119,7 @@ describe('Lite settings in the account metadata (#1967)', () => {
     await settle();
     expect(shard('showPreview').showPreview?.v).toBe(false);
     expect(JSON.stringify(entries)).not.toContain('markReadOnReply');
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 
   it('does nothing while signed out', async () => {

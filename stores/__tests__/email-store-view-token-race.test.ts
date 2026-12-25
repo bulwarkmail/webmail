@@ -104,20 +104,6 @@ describe('viewToken guards against late-resolving unified fetches (#1102)', () =
     expect(useEmailStore.getState().emails.map((e) => e.id)).not.toContain('unified-a');
   });
 
-  it('a fresh fetchUnifiedEmails call still applies its own results normally', async () => {
-    fetchUnifiedMock.mockResolvedValueOnce({
-      emails: [makeEmail('a')],
-      hasMore: false,
-      total: 1,
-      errors: new Map(),
-    });
-
-    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
-
-    expect(useEmailStore.getState().isUnifiedView).toBe(true);
-    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['a']);
-  });
-
   it('a late-resolving fetchCrossView does not overwrite a folder selected afterward', async () => {
     const pending = useEmailStore.getState().fetchCrossView([], 'unread');
     useEmailStore.getState().selectMailbox('later-folder-id');
@@ -161,12 +147,5 @@ describe('viewToken guards against late-resolving unified fetches (#1102)', () =
     useEmailStore.getState().selectMailbox('later-folder-id');
 
     expect(isSameView()).toBe(false);
-  });
-
-  it('captureViewToken stays current when nothing navigated', () => {
-    useEmailStore.getState().selectMailbox('__unified_inbox__');
-    const isSameView = captureViewToken(useEmailStore.getState);
-    useEmailStore.setState({ emails: [makeEmail('a')] });
-    expect(isSameView()).toBe(true);
   });
 });

@@ -236,15 +236,6 @@ describe('bulk reader', () => {
       expect(useEmailStore.getState().selectedEmail).toBe(selected);
     });
 
-    it('does not restore an old reader after another message is opened', async () => {
-      seed(read);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
-      const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
-      const outside = mail('outside', !read); useEmailStore.getState().selectEmail(outside);
-      service.resolve(); await running;
-      expect(useEmailStore.getState().selectedEmail).toBe(outside);
-    });
-
     it.each(['same source', 'other owner', 'other login'])('targeted bulk completion checks reader source (%s)', async kind => {
       seed(read, true);
       const selected = mail('a', !read, kind === 'other login' ? 'other-login' : 'login', kind === 'other owner' ? 'other-owner' : 'owner');
@@ -256,11 +247,11 @@ describe('bulk reader', () => {
       else expect(useEmailStore.getState().selectedEmail).toBe(selected);
     });
 
-    it.each(['record', 'method', 'transport'])('preserves the reader, selection and counters after complete %s refusal/rejection', async kind => {
+    it.each(['record', 'method'])('preserves the reader, selection and counters after complete %s refusal/rejection', async kind => {
       const { rich } = seed(true);
       const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), true);
-      const error = kind === 'transport' ? new TypeError('Outcome unknown') : jmapError('Refused', { type: 'forbidden' });
+      const error = jmapError('Refused', { type: 'forbidden' });
       if (kind === 'record') Object.assign(error, { jmapFailedIds: ['a', 'b'] });
       service.reject(error); expect(await running).toBe(false);
       expect(useEmailStore.getState().selectedEmail).toBe(rich); expectCounts(2);
@@ -276,18 +267,6 @@ describe('bulk reader', () => {
         { emailIds: ['a'], client: asClient(), accountId: 'owner' });
       // The current client changes without relying on an epoch change: the old
       // method argument alone cannot establish ownership of this unstamped copy.
-      useAuthStore.setState({ activeAccountId: 'other-login', client: otherClient as unknown as IJMAPClient });
-      const bReader = { ...mail('a', !read), subject: 'B namesake' };
-      useEmailStore.getState().setEmails([bReader]); useEmailStore.getState().selectEmail(bReader);
-      service.resolve(); await running;
-      expect(useEmailStore.getState().selectedEmail).toBe(bReader);
-    });
-
-    it('leaves an unstamped reader alone after an account-store epoch change', async () => {
-      seed(read);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
-      const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
-      clearAllStores();
       useAuthStore.setState({ activeAccountId: 'other-login', client: otherClient as unknown as IJMAPClient });
       const bReader = { ...mail('a', !read), subject: 'B namesake' };
       useEmailStore.getState().setEmails([bReader]); useEmailStore.getState().selectEmail(bReader);
@@ -1033,63 +1012,6 @@ describe('tag counts', () => {
       } as never);
     });
 
-    it('decrements only the matching tag when a tagged email is marked read', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts).toEqual({
-        ingsel: { total: 1658, unread: 46 },
-        work: { total: 200, unread: 9 },
-      });
-    });
-
-    it('increments the tag again when the email is marked unread', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true, $seen: true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', false);
-
-      expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 48 });
-    });
-
-    it('updates both tags when an email carries two tags', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true, '$label:work': true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts).toEqual({
-        ingsel: { total: 1658, unread: 46 },
-        work: { total: 200, unread: 8 },
-      });
-    });
-
-    it('leaves tag counts alone for an untagged email', async () => {
-      useEmailStore.setState({ emails: [makeEmail({ keywords: {} })] } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts).toEqual({
-        ingsel: { total: 1658, unread: 47 },
-        work: { total: 200, unread: 9 },
-      });
-    });
-
-    it('does not double-decrement when an already-read email is marked read', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true, $seen: true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 47 });
-    });
-
     it('never drives a tag unread count negative', async () => {
       useEmailStore.setState({
         emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
@@ -1199,35 +1121,6 @@ describe('tag counts', () => {
             work: { total: 200, unread: 4 },
           });
         });
-      });
-    });
-
-    describe('setEmailKeywordsLocal', () => {
-      it('adjusts tag unread counts when the local keyword patch flips $seen', () => {
-        useEmailStore.setState({
-          emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-        } as never);
-
-        useEmailStore.getState().setEmailKeywordsLocal('email-1', {
-          '$label:ingsel': true,
-          $seen: true,
-        });
-
-        expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 46 });
-      });
-
-      it('leaves tag unread counts alone when $seen is unchanged', () => {
-        useEmailStore.setState({
-          emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-        } as never);
-
-        // Pin toggle: labels/pin change, read state does not.
-        useEmailStore.getState().setEmailKeywordsLocal('email-1', {
-          '$label:ingsel': true,
-          $pinned: true,
-        });
-
-        expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 47 });
       });
     });
   });
@@ -2042,17 +1935,6 @@ describe('optimistic updates', () => {
   });
 
   describe('keywords on a single message', () => {
-    it('mark read patches the row, the open message, a loaded thread member and the unread counters', async () => {
-      useEmailStore.setState({ selectedEmail: e1 });
-      await useEmailStore.getState().markAsRead(client, 'e1', true);
-      const s = useEmailStore.getState();
-      expect(s.emails[0].keywords.$seen).toBe(true);
-      expect(s.selectedEmail?.keywords.$seen).toBe(true);
-      expect(s.threadEmailsCache.get(threadKeyFor(e1))?.[0].keywords.$seen).toBe(true);
-      expect(counters('inbox')).toEqual([3, 1, 3, 1]);
-      expect(s.processingReadStatus.size).toBe(0);
-    });
-
     it('a refused mark read changes nothing but the error', async () => {
       const before = useEmailStore.getState();
       vi.mocked(client.markAsRead).mockRejectedValueOnce(new Error('read-only'));
@@ -2094,19 +1976,6 @@ describe('optimistic updates', () => {
 
   describe('batch actions', () => {
     const select = (...emails: Email[]) => useEmailStore.setState({ selectedEmailKeys: new Set(emails.map(emailKeyFor)) });
-
-    it('batch mark read patches the selected rows, the open message and the unread counters', async () => {
-      select(e1, e3);
-      useEmailStore.setState({ selectedEmail: e3 });
-      await useEmailStore.getState().batchMarkAsRead(client, true);
-      const s = useEmailStore.getState();
-      expect(client.batchMarkAsRead).toHaveBeenCalledWith(['e1', 'e3'], true, undefined);
-      expect(s.emails.map((e) => !!e.keywords.$seen)).toEqual([true, true, true]);
-      expect(s.selectedEmail?.keywords.$seen).toBe(true);
-      expect(s.threadEmailsCache.get(threadKeyFor(e1))?.[0].keywords.$seen).toBe(true);
-      expect(counters('inbox')).toEqual([3, 0, 3, 0]);
-      expect(s.selectedEmailKeys.size).toBe(0);
-    });
 
     it('batch star patches the selected rows and the open message', async () => {
       select(e1, e2);

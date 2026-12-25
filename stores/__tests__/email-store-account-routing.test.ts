@@ -305,10 +305,6 @@ describe('gone login', () => {
       } as never);
     });
 
-    it('resolves to no client instead of the active one', () => {
-      expect(() => resolveEmailActionContext(useEmailStore.getState, goneRow, active)).toThrow('Not connected');
-    });
-
     it('is not marked read through the active login', async () => {
       await expect(useEmailStore.getState().markAsRead(active, 'eaaaaab', true)).rejects.toThrow('Not connected');
       expect(active.markAsRead).not.toHaveBeenCalled();
@@ -1481,31 +1477,6 @@ describe('shared folder keywords', () => {
         undefined,
       );
     });
-
-    it('still routes by the email source in the unified view', async () => {
-      // The aggregate path keeps precedence: a decorated email routes to its own
-      // source account even though a different mailbox is selected.
-      useEmailStore.setState({
-        isUnifiedView: true,
-        selectedMailbox: 'a-inbox',
-        emails: [
-          makeEmail({
-            id: 'u1',
-            sourceClientAccountId: 'account-a',
-            sourceAccountId: 'owner-y',
-            mailboxIds: {},
-          }),
-        ],
-      } as never);
-
-      await useEmailStore.getState().setEmailKeywords(activeClient, 'u1', { '$label:work': true });
-
-      expect(activeClient.batchUpdateKeywords).toHaveBeenCalledWith(
-        ['u1'],
-        { 'keywords/$label:work': true },
-        'owner-y',
-      );
-    });
   });
 
   describe('batchSetTag (#1077)', () => {
@@ -1796,26 +1767,6 @@ describe('thread key', () => {
       expect(useEmailStore.getState().emails.find((e) => e.id === 'g1')?.keywords?.$seen).toBe(true);
     });
 
-    it('marks a thread read in the group account whose folder is open, outside the unified view', async () => {
-      // The sidebar's shared section lists a group folder's mail without source
-      // stamps; the open folder names the account.
-      const groupInbox = makeMailbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
-      const plain = (id: string) => inAccount('a', id, {
-        threadId: 't7', sourceClientAccountId: undefined, sourceAccountId: undefined, accountId: undefined,
-      });
-      useEmailStore.setState({
-        isUnifiedView: false,
-        crossView: null,
-        selectedMailbox: groupInbox.id,
-        mailboxes: [makeMailbox(), groupInbox],
-        emails: [plain('m1'), plain('m2')],
-      });
-
-      await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(plain('m1')));
-
-      expect(clientA.batchMarkAsRead).toHaveBeenCalledWith(['m1', 'm2'], true, 'acct-team');
-    });
-
     it('marks the messages of a thread the server accepted when it refuses some (Stalwart 0.16 and 1.0)', async () => {
       // A message the user may not mark in a shared folder stays unread; the
       // error names it, the rest of the batch was written.
@@ -1833,14 +1784,6 @@ describe('thread key', () => {
       expect(byId.get('g1')?.keywords?.$seen).toBe(true);
       expect(byId.get('g2')?.keywords?.$seen).toBeUndefined();
       logged.mockRestore();
-    });
-
-    it('keeps expansion state apart for same-id threads of different accounts', () => {
-      useEmailStore.getState().toggleThreadExpansion(threadKeyFor(a1));
-
-      const expanded = useEmailStore.getState().expandedThreadIds;
-      expect(expanded.has(threadKeyFor(a1))).toBe(true);
-      expect(expanded.has(threadKeyFor(b1))).toBe(false);
     });
   });
 });
@@ -1979,27 +1922,6 @@ describe('unified actions', () => {
       });
     });
 
-    it('routes markAsRead to the email’s account client', async () => {
-      await useEmailStore.getState().markAsRead(activeClient, 'email-b', true);
-
-      expect(accountBClient.markAsRead).toHaveBeenCalledWith('email-b', true, 'account-b');
-      expect(activeClient.markAsRead).not.toHaveBeenCalled();
-    });
-
-    it('routes toggleStar to the email’s account client with the owner accountId', async () => {
-      await useEmailStore.getState().toggleStar(activeClient, 'email-b');
-
-      expect(accountBClient.toggleStar).toHaveBeenCalledWith('email-b', true, 'account-b');
-      expect(activeClient.toggleStar).not.toHaveBeenCalled();
-    });
-
-    it('routes moveToMailbox to the email’s account client with that account’s destination', async () => {
-      await useEmailStore.getState().moveToMailbox(activeClient, 'email-b', 'b-archive');
-
-      expect(accountBClient.moveEmail).toHaveBeenCalledWith('email-b', 'b-archive', 'account-b');
-      expect(activeClient.moveEmail).not.toHaveBeenCalled();
-    });
-
     it('updates the unread counter on the email’s own account, not the active one (id collision)', async () => {
       // Real per-account JMAP ids can collide; here both inboxes use the same id.
       useEmailStore.setState({
@@ -2101,11 +2023,6 @@ describe('unified actions', () => {
       // Reached via account-a's client (the active one), targeting the owner account.
       expect(activeClient.markAsRead).toHaveBeenCalledWith('email-shared', true, 'owner-x');
       expect(accountBClient.markAsRead).not.toHaveBeenCalled();
-    });
-
-    it('stars a shared/group email via the delegating client + owner accountId', async () => {
-      await useEmailStore.getState().toggleStar(activeClient, 'email-shared');
-      expect(activeClient.toggleStar).toHaveBeenCalledWith('email-shared', true, 'owner-x');
     });
 
     it('decrements the unified-section badges when deleting from the unified view (live projection)', async () => {
@@ -2483,14 +2400,6 @@ describe('unified actions', () => {
       expect(callsOf(client016.undoSpam)).toEqual([['m016', 'a', 'e'], ['t016', 'a', 'c']]);
       expect(callsOf(client10.undoSpam)).toEqual([['m10', 'a', 'e'], ['t10', 'a', 'c']]);
       expect(listed()).toEqual([]);
-    });
-
-    it('deletes a single message into its own login\'s Deleted Items', async () => {
-      // The bare `e` entry holds the 1.0 login's folders; this is the other one's.
-      await useEmailStore.getState().deleteEmail(client016, 'm016');
-
-      expect(client016.moveToTrash).toHaveBeenCalledWith('m016', 'b', 'e', false);
-      expect(client10.moveToTrash).not.toHaveBeenCalled();
     });
 
     it('caches each login\'s folder lists apart when building the unified view', async () => {

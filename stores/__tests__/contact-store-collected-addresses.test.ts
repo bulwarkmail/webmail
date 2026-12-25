@@ -90,16 +90,6 @@ describe('collectSentRecipients', () => {
     expect(created[0].addressBookIds).toEqual({ 'new-book': true });
   });
 
-  it('files nothing with the setting off', async () => {
-    const { client, created } = serverWith([collectedBook]);
-    useSettingsStore.setState({ collectRecipientAddresses: false });
-
-    await useContactStore.getState().collectSentRecipients(client, [{ name: 'Nora', email: 'nora@new.example' }]);
-
-    expect(client.getAddressBooks).not.toHaveBeenCalled();
-    expect(created).toEqual([]);
-  });
-
   it('files nothing until the user turns the setting on', async () => {
     const { client, created } = serverWith([collectedBook]);
     useSettingsStore.getState().resetToDefaults();

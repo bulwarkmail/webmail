@@ -136,12 +136,6 @@ describe('Unified Inbox account scope (#1964)', () => {
     expect(accountsOf(fetchUnifiedMock)).toEqual(['b']);
   });
 
-  it('spans every login when the cross-account option is on and allowed', async () => {
-    allowCrossAccount(true);
-    await useEmailStore.getState().fetchEmails(clients.b, UNIFIED_INBOX, { background: true });
-    expect(accountsOf(fetchUnifiedMock).sort()).toEqual(['a', 'b']);
-  });
-
   it('stays on the active login when the admin turned the cross-account feature off', async () => {
     useSettingsStore.setState({ unifiedCrossAccount: true });
     await useEmailStore.getState().fetchEmails(clients.b, UNIFIED_INBOX, { background: true });

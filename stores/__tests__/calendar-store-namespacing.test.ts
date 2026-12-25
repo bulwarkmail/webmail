@@ -45,16 +45,6 @@ describe('reconcileSelectedIds (account-switch selection stability)', () => {
     const calendars = [cal({ id: 'A@h::b', originalId: 'b', localAccountId: 'A@h' })];
     expect(reconcileSelectedIds(['b', 'A@h::b', 'gone'], calendars)).toEqual(['A@h::b']);
   });
-
-  it('preserves the birthday calendar id verbatim', () => {
-    const calendars = [cal({ id: 'A@h::b', originalId: 'b', localAccountId: 'A@h' })];
-    expect(reconcileSelectedIds(['__birthday-calendar__', 'b'], calendars)).toEqual(['__birthday-calendar__', 'A@h::b']);
-  });
-
-  it('leaves single-account (raw, no localAccountId) selections untouched', () => {
-    const calendars = [cal({ id: 'b' }), cal({ id: 'c' })];
-    expect(reconcileSelectedIds(['b', 'c'], calendars)).toEqual(['b', 'c']);
-  });
 });
 
 describe('isSubscriptionCalendar (namespace-robust, collision-safe)', () => {

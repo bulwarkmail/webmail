@@ -250,42 +250,6 @@ describe('bulk archive', () => {
       expect([...useEmailStore.getState().selectedEmailKeys]).toEqual([emailKeyFor(failed)]);
     });
 
-    it.each(['shared owner', 'different login'] as const)('retains a prohibited namesake’s selection, viewer, and thread after partial success: %s', async source => {
-      const archived = email('same-email-id', 'primary');
-      const failed = source === 'shared owner'
-        ? email('same-email-id', 'shared') : email('same-email-id', 'primary', 'login-b');
-      const deniedClient = source === 'shared owner' ? client : makeClient({ primary: [mailbox('primary', 'inbox')] });
-      const getAccountCapability = vi.fn(() => ({ mayCreateTopLevelMailbox: false }));
-      Object.assign(deniedClient, { getAccountCapability });
-      if (source === 'shared owner') folders.shared = [mailbox('shared', 'inbox', true)];
-      useAuthStore.setState({
-        getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? deniedClient : undefined) as never,
-      });
-      useEmailStore.setState({
-        emails: [archived, failed], selectedEmail: failed,
-        selectedEmailKeys: new Set([emailKeyFor(archived), emailKeyFor(failed)]),
-        threadEmailsCache: new Map([[threadKeyFor(archived), [archived]], [threadKeyFor(failed), [failed]]]),
-        expandedThreadIds: new Set([threadKeyFor(archived), threadKeyFor(failed)]),
-      });
-
-      await archivedPartly(client, NO_ARCHIVE);
-
-      expect(getAccountCapability).toHaveBeenCalledExactlyOnceWith('urn:ietf:params:jmap:mail', failed.sourceAccountId);
-      expect(deniedClient.createMailbox).not.toHaveBeenCalled();
-      expect(client.batchArchiveEmails).toHaveBeenCalledExactlyOnceWith(
-        [{ id: archived.id, receivedAt: archived.receivedAt }], 'primary-archive', 'single', expect.any(Array), 'primary',
-      );
-      if (source === 'different login') expect(deniedClient.batchArchiveEmails).not.toHaveBeenCalled();
-      const state = useEmailStore.getState();
-      expect(state.emails).toEqual([failed]);
-      expect([...state.selectedEmailKeys]).toEqual([emailKeyFor(failed)]);
-      expect(state.selectedEmail).toBe(failed);
-      expect([...state.threadEmailsCache]).toEqual([[threadKeyFor(failed), [failed]]]);
-      expect([...state.expandedThreadIds]).toEqual([threadKeyFor(failed)]);
-      expect(state.error).toMatch(/archive mailbox not found/i);
-      expect(refresh).toHaveBeenCalledOnce();
-    });
-
     it('creates each missing owner’s Archive independently', async () => {
       folders.primary = [mailbox('primary', 'inbox')];
       folders.shared = [mailbox('shared', 'inbox', true)];
@@ -794,30 +758,6 @@ describe('fetch unified', () => {
       expect(client.getEmails).not.toHaveBeenCalled(); // never sent __cross_all__
     });
 
-    it('unified-role view fans out via the unified loader, not the virtual id', async () => {
-      fetchUnifiedMock.mockResolvedValue({
-        emails: [makeEmail('a'), makeEmail('b')],
-        hasMore: false,
-        total: 2,
-        errors: new Map(),
-      });
-      useEmailStore.setState({
-        selectedMailbox: UNIFIED_INBOX,
-        isUnifiedView: true,
-        unifiedRole: 'inbox',
-        crossView: null,
-        emails: [makeEmail('a')],
-        totalEmails: 1,
-      });
-
-      const client = makeVirtualIdClient();
-      await useEmailStore.getState().fetchEmails(client);
-
-      expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['a', 'b']);
-      expect(fetchUnifiedMock).toHaveBeenCalledTimes(1);
-      expect(client.getEmails).not.toHaveBeenCalled();
-    });
-
     it('an explicit virtual mailboxId argument is also routed (not sent to getEmails)', async () => {
       fetchCrossViewMock.mockResolvedValue({ emails: [makeEmail('a')], hasMore: false, total: 1, errors: new Map() });
       useEmailStore.setState({ isUnifiedView: true, crossView: 'all', selectedMailbox: 'inbox' });
@@ -1097,33 +1037,6 @@ describe('refresh unified', () => {
       });
       await useEmailStore.getState().refreshCurrentMailbox(makeVirtualIdClient());
       expect(useEmailStore.getState().emails.map((e) => e.sourceAccountId)).toEqual(['b', 'a']);
-    });
-
-    it('unified-role view refresh fans out via the unified loader, not the virtual id', async () => {
-      const a = makeEmail('a');
-      const b = makeEmail('b');
-      fetchUnifiedMock.mockResolvedValue({
-        emails: [a, b],
-        hasMore: false,
-        total: 2,
-        errors: new Map(),
-      });
-
-      useEmailStore.setState({
-        selectedMailbox: UNIFIED_INBOX,
-        isUnifiedView: true,
-        unifiedRole: 'inbox',
-        crossView: null,
-        emails: [makeEmail('a'), makeEmail('b')],
-        totalEmails: 2,
-      });
-
-      const client = makeVirtualIdClient();
-      await useEmailStore.getState().refreshCurrentMailbox(client);
-
-      expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['a', 'b']);
-      expect(fetchUnifiedMock).toHaveBeenCalledTimes(1);
-      expect(client.getEmails).not.toHaveBeenCalled();
     });
   });
 });

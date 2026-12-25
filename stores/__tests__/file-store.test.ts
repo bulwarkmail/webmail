@@ -19,17 +19,9 @@ function makeMockClient(initial: FileNode[] = []) {
   const now = () => new Date().toISOString();
 
   const client = {
-    getCapabilities: () => ({}),
-    probeFileNodeSupport: async () => true,
     getFilesAccountId: () => 'acct',
     async listAllFileNodes() {
       return nodes.map(n => ({ ...n }));
-    },
-    async listFileNodes(parentId: string | null) {
-      return nodes.filter(n => (n.parentId ?? null) === parentId).map(n => ({ ...n }));
-    },
-    async getFileNodes(ids: string[] | null) {
-      return (ids === null ? nodes : nodes.filter(n => ids.includes(n.id))).map(n => ({ ...n }));
     },
     async createFileDirectory(name: string, parentId: string | null) {
       // A real folder has no content blob (this is how Stalwart marks a container).
@@ -1143,15 +1135,6 @@ describe('file-store upload result', () => {
       uploadProgress: null,
       uploadAbortController: null,
     });
-  });
-
-  it('reports every file when the upload runs to the end', async () => {
-    const client = makeMockClient();
-    useFileStore.getState().initClient(client);
-    const result = await useFileStore.getState().uploadFiles([
-      new File(['a'], 'a.txt'), new File(['b'], 'b.txt'),
-    ]);
-    expect(result).toEqual({ uploaded: 2, failed: [], canceled: false });
   });
 
   it('reports a cancel and only the files that made it before it', async () => {

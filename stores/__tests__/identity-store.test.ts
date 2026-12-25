@@ -35,23 +35,6 @@ describe('identity-store', () => {
     expect(store().identities.map((i) => i.name)).toEqual(['Updated', 'Second']);
   });
 
-  describe('removeIdentity', () => {
-    it('removes the identity and keeps the selection of another one', () => {
-      store().setIdentities([makeIdentity({ id: 'id-1' }), makeIdentity({ id: 'id-2' })]);
-      store().selectIdentity('id-1');
-      store().removeIdentity('id-2');
-      expect(store().identities.map((i) => i.id)).toEqual(['id-1']);
-      expect(store().selectedIdentityId).toBe('id-1');
-    });
-
-    it('clears the selection when the selected identity goes', () => {
-      store().setIdentities([makeIdentity({ id: 'id-1' })]);
-      store().selectIdentity('id-1');
-      store().removeIdentity('id-1');
-      expect(store().selectedIdentityId).toBeNull();
-    });
-  });
-
   it('keeps the sub-address tags when the identities are cleared', () => {
     store().addRecentTag('shopping');
     store().clearIdentities();

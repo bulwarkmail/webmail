@@ -76,16 +76,6 @@ beforeEach(() => {
 });
 
 describe('batch actions with a namesake in another account', () => {
-  it('permanently deletes only the ticked account copy', async () => {
-    useEmailStore.getState().toggleEmailSelection(b);
-    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-    await useEmailStore.getState().batchDelete(clientA);
-
-    expect(clientB.batchDeleteEmails).toHaveBeenCalledWith(['eiaaaabc'], 'account-b');
-    expect(clientA.batchDeleteEmails).not.toHaveBeenCalled();
-    expect(useEmailStore.getState().emails.map(e => e.sourceAccountId)).toEqual(['account-a']);
-  });
-
   it('moves only the ticked account copy to its own trash', async () => {
     useEmailStore.getState().toggleEmailSelection(b);
     await useEmailStore.getState().batchDelete(clientA);

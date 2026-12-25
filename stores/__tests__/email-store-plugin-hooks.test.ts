@@ -114,10 +114,6 @@ describe('plugin sync hooks', () => {
     it('reports each message created in the Inbox, and not drafts, other folders or moves', async () => {
       // A baseline other tests have not advanced yet.
       useEmailStore.setState({ emailListSync: { state: 's0', accountId: 'me', mailboxId: 'inbox' } });
-      vi.mocked(client.getEmailChanges!).mockResolvedValue({
-        oldState: 's0', newState: 's1', hasMoreChanges: false,
-        created: ['arrived', 'draft', 'sent'], updated: ['movedIn'], destroyed: [], updatedProperties: null,
-      });
       const received = vi.fn();
       emailHooks.onNewEmailReceived.register('t', received);
 
