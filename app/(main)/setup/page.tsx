@@ -1,27 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
 import { takeSetupTokenFromUrl } from '@/lib/setup/url-token';
 import { SetupSkeleton } from '@/components/boot-skeleton/setup-skeleton';
 import { type State, type StatusResponse, type WizardConfig, EMPTY_CONFIG, mergePartial, detectInsecureContext } from '@/lib/setup/wizard-config';
-import { STEPS, humanError, code, CenteredCard, ErrorBanner } from './_wizard-ui';
+import { STEPS, friendlyError, humanError, code, CenteredCard, ErrorBanner, Footer, Notice, PrimaryButton } from './_wizard-ui';
 import { Header, ProgressBar, CompletedScreen, InsecureContextScreen, AlreadyConfiguredScreen } from './_screens';
 import { WelcomeStep } from './_steps/welcome-step';
 import { StepContent } from './_steps/step-content';
 
 export default function SetupWizardPage() {
   const t = useTranslations('setup');
-  // For the one-time status load: a language switch must not rerun it.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const tAdminCommon = useTranslations('admin.common');
+  const tLogin = useTranslations('login.error');
   const router = useRouter();
   const [tokenFromUrl, setTokenFromUrl] = useState('');
 
   const [bootstrapping, setBootstrapping] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The status couldn't be read: the server's reason, or '' without one.
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusTry, setStatusTry] = useState(0);
   const [state, setState] = useState<State>('bootstrap');
   const [authenticated, setAuthenticated] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
@@ -45,6 +47,11 @@ export default function SetupWizardPage() {
     (async () => {
       try {
         const res = await apiFetch('/api/setup/status', { cache: 'no-store' });
+        if (!res.ok) {
+          const failure = await res.json().catch(() => ({}));
+          if (!cancelled) setStatusError(typeof failure?.error === 'string' ? failure.error : '');
+          return;
+        }
         const data = (await res.json()) as StatusResponse;
         if (cancelled) return;
 
@@ -67,8 +74,8 @@ export default function SetupWizardPage() {
             setStepIndex(1);
           }
         }
-      } catch (e) {
-        if (!cancelled) setError(humanError(e, tRef.current));
+      } catch {
+        if (!cancelled) setStatusError('');
       } finally {
         if (!cancelled) setBootstrapping(false);
       }
@@ -76,7 +83,7 @@ export default function SetupWizardPage() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, statusTry]);
 
   // ─── Token submit (welcome step) ────────────────────────────────────────
   async function submitToken(token: string) {
@@ -145,6 +152,29 @@ export default function SetupWizardPage() {
           continueLabel: t('welcome.continue'),
         }}
       />
+    );
+  }
+
+  if (statusError !== null) {
+    return (
+      <CenteredCard>
+        <h1 className="text-lg font-semibold">{t('title')}</h1>
+        <div className="mt-4">
+          <Notice tone="error" title={statusError ? friendlyError(statusError, t) : tLogin('connection_failed')} />
+        </div>
+        <Footer>
+          <PrimaryButton
+            type="button"
+            onClick={() => {
+              setStatusError(null);
+              setBootstrapping(true);
+              setStatusTry((n) => n + 1);
+            }}
+          >
+            {tAdminCommon('retry')}
+          </PrimaryButton>
+        </Footer>
+      </CenteredCard>
     );
   }
 

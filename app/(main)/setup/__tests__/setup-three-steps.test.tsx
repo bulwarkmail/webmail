@@ -10,12 +10,15 @@ import en from '@/locales/en/common.json';
 
 vi.unmock('next-intl');
 const router = vi.hoisted(() => ({ replace: () => {}, push: () => {} }));
-const calls = vi.hoisted(() => ({ list: [] as Array<{ url: string; body: unknown }>, failStep: '' }));
+const calls = vi.hoisted(() => ({ list: [] as Array<{ url: string; body: unknown }>, failStep: '', failStatus: false }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : null;
     calls.list.push({ url, body });
+    if (url === '/api/setup/status' && calls.failStatus) {
+      return Response.json({ error: "Setup is temporarily unavailable: the shared store can't be reached. Try again in a moment." }, { status: 503 });
+    }
     if (url === '/api/setup/status') {
       return Response.json({ state: 'bootstrap', authenticated: true, readOnly: false, partialConfig: { jmapServerUrl: 'https://mail.example.com' } });
     }
@@ -50,7 +53,21 @@ function typePassword() {
 const moreButton = () => screen.getByRole('button', { name: new RegExp(en.setup.more.title) });
 
 describe('setup wizard in three steps', () => {
-  beforeEach(() => { calls.list = []; calls.failStep = ''; });
+  beforeEach(() => { calls.list = []; calls.failStep = ''; calls.failStatus = false; });
+
+  it('says why the status could not be read, not that setup is complete, and tries again', async () => {
+    calls.failStatus = true;
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SetupWizardPage />
+      </NextIntlClientProvider>,
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Setup is temporarily unavailable');
+    expect(screen.queryByText(en.setup.already.title)).toBeNull();
+    calls.failStatus = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { name: en.setup.steps.auth })).toBeTruthy();
+  });
 
   it('names three steps and marks the current one', async () => {
     await toPasswordStep();
