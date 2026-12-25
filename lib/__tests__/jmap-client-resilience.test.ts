@@ -933,6 +933,26 @@ describe('JMAPClient resilience', () => {
       expect(statePollCount()).toBe(0);
       client.closePushNotifications();
     });
+
+    it('opens no stream after push was closed, when the page came back between the end of a stream and its reopening', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false });
+      const client = await createConnectedClient();
+      fetchSpy.mockImplementation(((_url: RequestInfo | URL, init?: RequestInit) =>
+        isSSE(init)
+          ? Promise.resolve(new Response(new ReadableStream<Uint8Array>({ start(c) { c.close(); } }), { status: 200 }))
+          : statePoll()) as never);
+      client.setupPushNotifications();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sseCount()).toBe(1);
+
+      // The tab was frozen: time went on, its timers didn't.
+      vi.setSystemTime(Date.now() + 91_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+      client.closePushNotifications();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(sseCount()).toBe(1);
+    });
   });
 
   describe('fetchBlobAsObjectUrl', () => {

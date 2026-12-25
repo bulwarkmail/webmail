@@ -403,7 +403,10 @@ export abstract class PushConnection extends SessionConnection {
     const delay = this.isRateLimited()
       ? Math.max(this.rateLimitedUntil - Date.now(), PushConnection.SSE_RECONNECT_DELAY)
       : PushConnection.SSE_RECONNECT_DELAY;
+    if (this.sseReconnectTimeout) clearTimeout(this.sseReconnectTimeout);
     this.sseReconnectTimeout = setTimeout(() => {
+      this.sseReconnectTimeout = null;
+      if (this.intentionallyDisconnected || !this.sseWanted) return;
       if (this.isRateLimited()) {
         this.scheduleSSEReconnect();
         return;
