@@ -276,6 +276,8 @@ export class JMAPClient extends JmapCore {
       const load = lazyLoaders[key] as () => Promise<new (host: ClientHost) => LazyDomainInstances[K]>;
       pending = load().then((Steps) => new Steps(this.host));
       this._lazyDomains.set(key, pending);
+      // A load that failed is not kept: the next call tries again.
+      pending.catch(() => this._lazyDomains.delete(key));
     }
     return pending;
   }
