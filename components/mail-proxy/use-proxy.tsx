@@ -31,6 +31,7 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   const tSetup = useTranslations('setup');
   const tCommon = useTranslations('common');
   const tAdmin = useTranslations('admin.settings');
+  const tAuth = useTranslations('admin.auth');
   const [asking, setAsking] = useState(false);
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<'route' | 'address' | 'save' | null>(null);
@@ -56,6 +57,8 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
         body: JSON.stringify({ publicUrl }),
       });
       if (res.ok) onSaved();
+      // Something answers there, but it is another mail server of the list.
+      else if ((await res.json().catch(() => null))?.code === 'address_taken') setProblem(own ? 'address' : 'route');
       else setProblem('save');
     } catch {
       setProblem('save');
@@ -67,6 +70,7 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   const turnedOff = [
     ...(replaces?.stalwartFeatures ? [tAdmin('stalwart_features')] : []),
     ...(replaces?.oauth ? ['OAuth2 / OpenID Connect'] : []),
+    ...(replaces?.oauthOnly ? [tAuth('oauth_only')] : []),
   ];
 
   const started = useRef(false);
@@ -106,7 +110,7 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
           onConfirm={() => void use(true)}
           title={label}
           message={[
-            t('use_body', { server: replaces.server }),
+            replaces.server ? t('use_body', { server: replaces.server }) : '',
             turnedOff.length > 0 ? t('use_off', { features: turnedOff.join(', ') }) : '',
           ].filter(Boolean).join(' ')}
           confirmText={label}

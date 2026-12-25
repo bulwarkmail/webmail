@@ -69,9 +69,12 @@ export type ProxyUnavailable = 'not_set_up' | 'no_answer' | 'refused' | 'too_new
 
 /** What people sign in to instead of the proxy, and what switching to it turns off. */
 export interface SignInNow {
-  server: string;
+  /** Null with a server list: the proxy joins it and replaces nothing. */
+  server: string | null;
   stalwartFeatures: boolean;
   oauth: boolean;
+  /** Only OAuth signs in now; the proxy needs passwords. */
+  oauthOnly?: boolean;
 }
 
 /** The answer to GET. */
