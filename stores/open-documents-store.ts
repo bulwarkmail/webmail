@@ -75,6 +75,17 @@ export function documentHandle(key: string): DocumentHandle | undefined {
   return handles.get(key);
 }
 
+/** Resolves once the question on screen has its answer: one document asks at a time. */
+function questionGone(): Promise<void> {
+  return new Promise((resolve) => {
+    const stop = useOpenDocumentsStore.subscribe((state) => {
+      if (state.question) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
 /** How long a close waits for the editor to say that it has saved. */
 const CLOSE_SAVE_MS = 10_000;
 
@@ -82,10 +93,12 @@ const CLOSE_SAVE_MS = 10_000;
 export async function mayCloseDocument(key: string, saveMs: number): Promise<boolean> {
   const outcome = await (handles.get(key)?.save(saveMs) ?? 'saved');
   if (outcome === 'saved') return true;
-  const name = useOpenDocumentsStore.getState().documents.find((entry) => entry.key === key)?.doc.name ?? '';
+  while (useOpenDocumentsStore.getState().question) await questionGone();
+  const entry = useOpenDocumentsStore.getState().documents.find((candidate) => candidate.key === key);
+  // Closed otherwise while another document's question was up.
+  if (!entry) return true;
   const close = await new Promise<boolean>((resolve) => {
-    useOpenDocumentsStore.getState().question?.answer(false);
-    useOpenDocumentsStore.setState({ question: { key, name, outcome, answer: resolve } });
+    useOpenDocumentsStore.setState({ question: { key, name: entry.doc.name, outcome, answer: resolve } });
   });
   useOpenDocumentsStore.setState({ question: null });
   return close;

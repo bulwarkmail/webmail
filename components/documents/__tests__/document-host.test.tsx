@@ -6,7 +6,7 @@ import { claimDocument } from '@/lib/documents/across-windows';
 import { documentKey, type OpenableDocument } from '@/lib/documents/types';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { documentHandle, requestCloseDocument, useOpenDocumentsStore } from '@/stores/open-documents-store';
+import { documentHandle, registerDocumentHandle, requestCloseDocument, useOpenDocumentsStore } from '@/stores/open-documents-store';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, string>) => (values ? `${key}(${Object.values(values).join()})` : key),
@@ -237,6 +237,21 @@ describe('closing with something unsaved', () => {
     fireEvent.click(screen.getByText('keep_open'));
     await waitFor(() => expect(store().question).toBeNull());
     expect(store().documents).toHaveLength(1);
+  });
+
+  it('asks about one document after the other when several are closed at once', async () => {
+    const docs = ['one', 'two'].map((id) => ({ ...report, id, name: `${id}.docx` }));
+    const answers = docs.map((doc) => {
+      store().open(doc, { place: 'pane' });
+      registerDocumentHandle(documentKey(doc), { save: async () => 'failed', focus: () => {} });
+      return requestCloseDocument(documentKey(doc));
+    });
+    for (const doc of docs) {
+      await waitFor(() => expect(store().question?.name).toBe(doc.name));
+      store().question!.answer(true);
+    }
+    expect(await Promise.all(answers)).toEqual([true, true]);
+    expect([store().documents, store().question]).toEqual([[], null]);
   });
 
   it('asks nothing for one nobody touched, or that is read-only', async () => {
