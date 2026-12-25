@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { removeAllPluginHooks, clearAllHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
+import { removeAllPluginHooks, clearAllHooks, avatarHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
 import { HookBus, pluginErrorTracker, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
 import { awaitPrompt, hasDialogFor, head, resolveHead, whenNoDialogFor, resetDialogLimits } from '../plugin-sandbox/host-dialog';
 import type { CalendarEventFormView } from '../plugin-types';
@@ -201,6 +201,14 @@ describe('HookBus', () => {
 
 // #1207: a send-takeover handler that failed or was cancelled let the host
 // delete the draft, and one that threw let the host send the message unsigned.
+describe('onAvatarResolve', () => {
+  it('keeps the picture of one plugin when the next has none', async () => {
+    avatarHooks.onAvatarResolve.register('a', () => 'https://a.example/1.png');
+    avatarHooks.onAvatarResolve.register('b', () => null);
+    expect(await avatarHooks.onAvatarResolve.transform(null as string | null, { email: 'x@example.org' })).toBe('https://a.example/1.png');
+  });
+});
+
 describe('onComposeSend takeOver', () => {
   it('reports a send the plugin made itself', async () => {
     emailHooks.onComposeSend.register('smime', () => false);
