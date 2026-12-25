@@ -6,7 +6,7 @@ import { locationsWithName } from "@/lib/calendar-event-normalization";
 import { parseISO } from "date-fns";
 import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
-import { addToWall, compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
+import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
 import { participantFieldsToSave } from "@/lib/calendar-participants";
 import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
@@ -20,6 +20,7 @@ import type { EventDraft } from "@/components/calendar/event-modal";
 import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/calendar-event-form-values";
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
+import { shiftWallClock } from "@/lib/calendar-event-time";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -58,7 +59,7 @@ function eventTiming(form: EventDraft) {
       && getEventEndDate(event).getTime() === getEventStartDate(event).getTime();
     const order = compareWall(endWall, startWall);
     if (order < 0 || (order === 0 && !lastedNoTime)) {
-      endWall = addToWall(startWall, eventLengthMs(defaultEventLength));
+      endWall = shiftWallClock(startWall, 0, eventLengthMs(defaultEventLength) / 1000);
     }
     // Exact time in the event's zone, not the browser's.
     duration = timedFormDuration(startWall, endWall, timeZone, event?.duration);

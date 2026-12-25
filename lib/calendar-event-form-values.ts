@@ -1,10 +1,11 @@
 import { format, addDays } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatTimedDuration, parseDurationParts } from "@/lib/calendar-duration";
-import { addToWall, compareWall, zoneWallDurationMs } from "@/lib/event-time-zone";
+import { compareWall, zoneWallDurationMs } from "@/lib/event-time-zone";
 import { fromWallClock, type WallClock } from "@/lib/timezone";
 import { endInstant } from "@/lib/calendar-zoned-time";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
+import { shiftWallClock } from "@/lib/calendar-event-time";
 
 /**
  * When an event's start is edited, the end moves with it to keep the SAME
@@ -123,7 +124,7 @@ export function timedFormDuration(
     if (endInstant(instant, original, zone).getTime() - instant.getTime() === ms) return original;
   }
   const days = Math.max(0, Math.floor(compareWall(end, start) / DAY_MS));
-  const rest = Math.max(0, Math.floor(zoneWallDurationMs(addToWall(start, days * DAY_MS), end, zone) / 60000));
+  const rest = Math.max(0, Math.floor(zoneWallDurationMs(shiftWallClock(start, days, 0), end, zone) / 60000));
   if (!days) return formatTimedDuration(rest);
   return `P${days}D${rest ? formatTimedDuration(rest).slice(1) : ""}`;
 }

@@ -74,12 +74,6 @@ export function wallFields(date: string, time: string): WallClock {
   return { year, month, day, hour: hour || 0, minute: minute || 0, second: 0 };
 }
 
-/** The clock fields `ms` later, by the clock. */
-export function addToWall(w: WallClock, ms: number): WallClock {
-  const d = new Date(Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second) + ms);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), second: d.getUTCSeconds() };
-}
-
 /** Clock fields compared as a clock reads them: negative, 0 or positive. */
 export function compareWall(a: WallClock, b: WallClock): number {
   return Date.UTC(a.year, a.month - 1, a.day, a.hour, a.minute, a.second) - Date.UTC(b.year, b.month - 1, b.day, b.hour, b.minute, b.second);
