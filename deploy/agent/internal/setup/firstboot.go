@@ -55,6 +55,8 @@ type firstboot struct {
 	answers    FirstbootAnswers
 	baked      *layout.Baked
 	sleep      func(context.Context, time.Duration) error
+	// changed is configChanged's; getAnswers makes it when it is nil.
+	changed func() bool
 
 	// The steps, replaceable in tests.
 	run map[string]func(context.Context) error
@@ -78,7 +80,8 @@ func FirstbootMain(env Env, args []string) int {
 	p := layout.Default
 	con := OpenConsoles(ActiveConsoles(), env.Stdout)
 	defer con.Close()
-	con.Interrupt = configChanged(p)
+	changed := configChanged(p)
+	con.Interrupt = changed
 	st, err := p.LoadFirstbootState()
 	if err != nil {
 		fmt.Fprintf(con, "bulwark firstboot: %v; starting over\n", err)
@@ -91,7 +94,7 @@ func FirstbootMain(env Env, args []string) int {
 	// running" spinner over the questions. SIGRTMIN+21 turns its status
 	// output off.
 	exec.Command("kill", "-s", "RTMIN+21", "1").Run()
-	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: sleepCtx}
+	fb := &firstboot{env: env, p: p, con: con, hasConsole: con.Usable(), st: st, baked: baked, sleep: sleepCtx, changed: changed}
 	if len(st.Answers) > 0 {
 		json.Unmarshal(st.Answers, &fb.answers)
 	}
@@ -303,6 +306,9 @@ func enableSSH(ctx context.Context, s sys) error {
 // getAnswers takes firstboot.json and cloud-init's answers and asks the
 // console for the rest.
 func (fb *firstboot) getAnswers(ctx context.Context) error {
+	if fb.changed == nil {
+		fb.changed = configChanged(fb.p)
+	}
 	var cfg *FirstbootConfig
 	if b, err := layout.ReadRootFile(fb.p.FirstbootFile(), 64<<10); err == nil {
 		c, err := ParseFirstbootConfig(b)
@@ -324,7 +330,7 @@ func (fb *firstboot) getAnswers(ctx context.Context) error {
 	}
 	if !fb.hasConsole {
 		fb.printf("Waiting for %s (no console to ask on).\n", fb.p.FirstbootFile())
-		for !configChanged(fb.p)() {
+		for !fb.changed() {
 			if err := fb.sleep(ctx, 5*time.Second); err != nil {
 				return err
 			}

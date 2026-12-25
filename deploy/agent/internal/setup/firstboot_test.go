@@ -344,6 +344,23 @@ func TestFirstbootPreflightSkipDNS(t *testing.T) {
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 
+// Without a console the first boot reads a firstboot.json that is written
+// while it waits.
+func TestFirstbootReadsAFileWrittenWhileItWaits(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	os.MkdirAll(p.EtcDir(), 0o755)
+	waits := 0
+	fb := &firstboot{p: p, con: &script{}, sleep: func(context.Context, time.Duration) error {
+		if waits++; waits > 3 {
+			return errors.New("still waiting")
+		}
+		return os.WriteFile(p.FirstbootFile(), []byte(`{"jmapUrl": "https://mail.example.com"}`), 0o600)
+	}}
+	if err := fb.getAnswers(context.Background()); !errors.Is(err, errAgain) {
+		t.Fatal(err)
+	}
+}
+
 // The setup link shows on the console, not in the journal, which users
 // without root rights may read.
 func TestSetupLinkStaysOutOfTheJournal(t *testing.T) {
