@@ -10,7 +10,7 @@
  * - A line whose placeholders are all empty is dropped, so a user without
  *   a mobile number gets no stray "Mobile:" line. In HTML a line is a run
  *   of content between `<br>`s or block boundaries; a table row counts as
- *   one line.
+ *   one line, unless a cell of it holds lines of its own.
  *
  * Which signature an identity gets (effectiveSignatureIdentity):
  * - no restriction: the organisation signature is the default for
@@ -227,6 +227,28 @@ function removeWithEmptyWrappers(node: Node, block: Element): void {
   }
 }
 
+/** The lines of `el` and of the blocks in it that show something. */
+function shownLinesOf(el: Element): { line: Line; block: Element }[] {
+  return [el, ...Array.from(el.querySelectorAll('*')).filter(isBlock)]
+    .flatMap((block) => linesOf(block).map((line) => ({ line, block })))
+    .filter(({ line }) => line.leaves.some((leaf) => isElement(leaf) || (leaf.textContent ?? '').trim()));
+}
+
+/**
+ * Whether a table row whose placeholders are all empty goes as a whole:
+ * "Phone: | {phone}" does. A row where a cell with placeholders also has a
+ * line without any ("ACME GmbH" above "Mobile: {mobile}"), or with an image
+ * next to several lines, is gone through line by line instead.
+ */
+function isOneLineRow(row: Element, re: RegExp): boolean {
+  const cells = Array.from(row.children).map((cell) => {
+    const placeholders = shownLinesOf(cell).map(({ line, block }) => placeholdersOfLine(line, block, re).length > 0);
+    return { lines: placeholders.length, mixed: placeholders.includes(true) && placeholders.includes(false) };
+  });
+  if (cells.some((cell) => cell.mixed)) return false;
+  return !row.querySelector('img, svg, picture, video') || cells.every((cell) => cell.lines <= 1);
+}
+
 /**
  * Removes the lines of `el` whose placeholders are all empty, deepest
  * blocks first. Text goes; an image or icon on the line stays, unless its
@@ -236,8 +258,7 @@ function removeWithEmptyWrappers(node: Node, block: Element): void {
  */
 function dropEmptyLines(el: Element, values: PlaceholderValues, isRoot: boolean, re: RegExp): void {
   if (placeholdersOfNodes([el], re).length === 0) return;
-  // A table row is one line: "Phone: | {phone}" goes as a whole.
-  if (el.tagName === 'TR' && allPlaceholdersEmpty(placeholdersOfNodes([el], re), values)) {
+  if (el.tagName === 'TR' && allPlaceholdersEmpty(placeholdersOfNodes([el], re), values) && isOneLineRow(el, re)) {
     el.remove();
     return;
   }
