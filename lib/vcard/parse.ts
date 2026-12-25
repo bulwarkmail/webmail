@@ -150,6 +150,12 @@ function addNickname(card: ContactCard, name: string): void {
   if (key) card.nicknames[key] = { name };
 }
 
+function addNote(card: ContactCard, note: string): void {
+  if (!card.notes) card.notes = {};
+  const key = nextValueKey(card.notes, "n");
+  if (key) card.notes[key] = { note };
+}
+
 /** The first address of the card, made when it has none. */
 function firstAddress(card: ContactCard): NonNullable<ContactCard["addresses"]>[string] {
   if (!card.addresses) card.addresses = {};
@@ -543,10 +549,7 @@ const CARD_PROPERTIES: Record<string, PropertyHandler> = {
     card.members[memberUri] = true;
   },
   NOTE: ({ card }, { val }) => {
-    if (!card.notes) card.notes = {};
-    const key = nextValueKey(card.notes, "n");
-    if (!key) return;
-    card.notes[key] = { note: val };
+    addNote(card, val);
   },
   CATEGORIES: ({ card }, { escaped }) => {
     if (!card.keywords) card.keywords = {};
@@ -603,19 +606,15 @@ const PROPERTY_HANDLERS = new Map<string, PropertyHandler>(Object.entries({
  * Attach BIRTHPLACE/DEATHPLACE to the matching anniversary, creating an
  * anniversary entry if no BDAY/DEATHDATE was present.
  */
+/** A place without its date goes into the notes: an anniversary needs a date, and the server refuses one without. */
 function attachPlaces(card: ContactCard, birthPlace: string | undefined, deathPlace: string | undefined): void {
-  const attach = (kind: "birth" | "death", place: string) => {
-    const anniversaries = (card.anniversaries ??= {});
-    let entry = Object.values(anniversaries).find(a => a.kind === kind);
-    if (!entry) {
-      const key = nextValueKey(anniversaries, "a");
-      if (!key) return;
-      entry = anniversaries[key] = { kind, date: "" };
-    }
-    entry.place = { fullAddress: place };
+  const attach = (kind: "birth" | "death", label: string, place: string) => {
+    const entry = Object.values(card.anniversaries ?? {}).find(a => a.kind === kind);
+    if (entry) entry.place = { fullAddress: place };
+    else addNote(card, `${label}: ${place}`);
   };
-  if (birthPlace) attach("birth", birthPlace);
-  if (deathPlace) attach("death", deathPlace);
+  if (birthPlace) attach("birth", "Birthplace", birthPlace);
+  if (deathPlace) attach("death", "Place of death", deathPlace);
 }
 
 function buildContact(raw: Map<string, string[]>): ContactCard | null {
