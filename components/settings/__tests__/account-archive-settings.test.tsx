@@ -62,6 +62,18 @@ describe('AccountArchiveSettings', () => {
     expect(useAccountStore.getState().accounts[0]).toMatchObject({ label: 'Work', avatarColor: '#2563eb' });
   });
 
+  it('says so when the list cannot be loaded, and offers no save over it until it is', async () => {
+    mocks.stored = { v: 1 };
+    mocks.apiFetch.mockImplementationOnce(async () => new Response('{"error":"storage_failed"}', { status: 500 }));
+    render(<AccountArchiveSettings />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.storage_failed');
+    expect(screen.queryByText(/^status_none/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'try_again' }));
+    expect(await screen.findByText(/^status_saved/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'restore' })).toBeInTheDocument();
+  });
+
   it('reports a wrong restore password', async () => {
     render(<AccountArchiveSettings />);
     fireEvent.click(await screen.findByRole('button', { name: 'save' }));
