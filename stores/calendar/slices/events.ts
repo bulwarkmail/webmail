@@ -2,6 +2,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { endInstant } from '@/lib/calendar-zoned-time';
+import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { participantLimitOf } from '@/lib/calendar-participants';
@@ -86,7 +87,14 @@ function projectEventUpdate(e: CalendarEvent, localUpdates: Partial<CalendarEven
   const merged = { ...e, ...localUpdates };
   // When start changes, shift utcStart/utcEnd by the same delta so the
   // event renders at the new position immediately (optimistic update).
-  if (localUpdates.start && e.start && e.utcStart) {
+  // In another zone the clock times say nothing about the distance: the
+  // new start is read in its own zone.
+  const zoneChanged = localUpdates.timeZone !== undefined && localUpdates.timeZone !== e.timeZone;
+  const rezonedStart = zoneChanged && e.utcStart ? eventStartInstant({ ...merged, utcStart: undefined }) : null;
+  if (rezonedStart) {
+    merged.utcStart = rezonedStart.toISOString();
+    merged.utcEnd = endInstant(rezonedStart, merged.duration, merged.timeZone).toISOString();
+  } else if (localUpdates.start && e.start && e.utcStart) {
     const oldStart = new Date(e.start).getTime();
     const newStart = new Date(localUpdates.start).getTime();
     const delta = newStart - oldStart;
