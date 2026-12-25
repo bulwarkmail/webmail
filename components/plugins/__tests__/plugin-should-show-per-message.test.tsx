@@ -33,7 +33,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginIframeSlot } from '../plugin-iframe-slot';
-import { forgetAnswersForMessages } from '@/lib/plugin-sandbox/should-show-memory';
+import { forgetAnswersForMessages, rememberShouldShow, SHOULD_SHOW_HISTORY } from '@/lib/plugin-sandbox/should-show-memory';
 
 const shown = (container: HTMLElement) => {
   const wrapper = container.querySelector<HTMLElement>('[data-plugin-iframe-slot="parcels:email-banner"]');
@@ -70,7 +70,8 @@ describe('a banner opened again for the same message', () => {
     const first = render(<PluginIframeSlot pluginId="parcels" slot="email-banner" extraProps={{ email: { id: 'm3' } }} />);
     await new Promise((r) => setTimeout(r, 20));
     first.unmount();
-    // Said yes for a message before (a frame would otherwise start while asking).
+    // It said yes for every message since: the banner of a new one would be there from the first render.
+    for (let i = 0; i < SHOULD_SHOW_HISTORY; i++) rememberShouldShow('parcels', 'hash-1', 'email-banner', 'desktop', true);
     answers.next = () => new Promise(() => {});
     const again = render(<PluginIframeSlot pluginId="parcels" slot="email-banner" extraProps={{ email: { id: 'm3' } }} />);
     expect(again.container.querySelector('[data-plugin-iframe-slot]')).toBeNull();

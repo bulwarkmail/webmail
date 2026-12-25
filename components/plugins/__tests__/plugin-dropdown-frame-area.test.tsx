@@ -23,7 +23,7 @@ import { PluginDialogHost } from '@/components/plugins/plugin-dialog-host';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { usePluginStore } from '@/stores/plugin-store';
 import { awaitCustomDialog, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
-import { type Box, domRect, listBox, overlaps } from './helpers/boxes';
+import { type Box, domRect } from './helpers/boxes';
 import { createSlotInstance, plugins } from './helpers/frame-rig';
 
 const VIEW = { width: 1024, height: 768 };
@@ -88,7 +88,6 @@ describe('the list of a frame in the plugin\'s own dialog', () => {
     // under it from y 140 down to near the bottom of the window.
     const source = document.querySelector('[data-plugin-dialog-source]')!;
     const menu = screen.getByRole('button', { name: /^plugin_menu / });
-    const header: Box = { left: 262, top: 40, right: 762, bottom: 110 };
     const frame: Box = { left: 262, top: 140, right: 762, bottom: 740 };
     boxOf = (el) => {
       if (el.tagName === 'IFRAME' || el.matches('[data-plugin-iframe-slot]')) return frame;
@@ -98,21 +97,17 @@ describe('the list of a frame in the plugin\'s own dialog', () => {
       return null;
     };
 
-    // The anchor covers the frame from its top to its bottom (the host keeps it inside the frame).
+    // The anchor reaches to the frame's bottom, so there is no room below it. Above it there is
+    // only when the list goes past the frame's top, over the header.
     const opts = createSlotInstance.mock.calls[0][0];
     enterFrame('plugin-dialog');
     act(() => opts.onFloatingDropdown({
       type: 'floating-dropdown-open', id: 'l1',
-      rect: { left: 0, top: 0, bottom: 600, width: 500, height: 600 },
+      rect: { left: 0, top: 60, bottom: 600, width: 500, height: 540 },
       options: OPTIONS, selectedValues: [], highlightedIndex: -1,
     }));
 
-    for (const list of lists()) {
-      const box = listBox(list, VIEW.height);
-      expect(overlaps(box, { left: 286, top: 70, right: 600, bottom: 86 }), 'list over "From the plugin"').toBe(false);
-      expect(overlaps(box, { left: 700, top: 50, right: 732, bottom: 82 }), 'list over the plugin menu').toBe(false);
-      expect(overlaps(box, header), 'list over the dialog header').toBe(false);
-    }
+    expect(lists()).toHaveLength(0);
   });
 });
 

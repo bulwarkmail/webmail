@@ -21,7 +21,7 @@ describe('mail skeleton', () => {
     expect(region.className).toContain('h-full');
     expect(region.className).not.toContain('h-dvh');
     expect(pane.querySelector('.boot-out\\:block')).toBeNull();
-    expect(pane.querySelector('.lg\\:mv\\:hidden.border-b')).toBeNull();
+    expect(pane.querySelector('.desk\\:mv\\:hidden.border-b')).toBeNull();
   });
 
   // Regular rows have a one-line preview, comfortable ones two (mail-15).

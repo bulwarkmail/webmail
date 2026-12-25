@@ -45,6 +45,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', async () => {
 });
 
 import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor } from '@/lib/plugin-sandbox/loader';
+import { get } from '@/lib/plugin-sandbox/registry';
 import { PluginSlot } from '@/components/plugins/plugin-slot';
 import { usePluginStore } from '@/stores/plugin-store';
 
@@ -102,5 +103,7 @@ describe('a top banner whose frame claims more than the host gives', () => {
     mocks.slots = Array.from({ length: 5 }, () => ({ name: 'app-top-banner', hasShouldShow: false, order: 0 }));
     const { container } = await mountBanner();
     expect(container.querySelectorAll(`[data-plugin-iframe-slot="${ID}:app-top-banner"]`)).toHaveLength(1);
+    // PluginSlot drops repeats too; the registry already has the slot once.
+    expect(get(ID)!.slotOffers).toHaveLength(1);
   });
 });

@@ -69,8 +69,9 @@ describe('a list whose frame stops showing, with no click, scroll or resize', ()
   it('goes when the panel gets the hidden attribute', async () => {
     const { panel, list } = await openList();
     frameBox = { left: 0, top: 0, right: 0, bottom: 0 };
-    act(() => { panel.hidden = true; });
-    await waitFor(() => expect(list()).toBeNull(), { timeout: 1000 });
+    // At once: the check every 250 ms would close it too, whatever changed.
+    await act(async () => { panel.hidden = true; });
+    expect(list()).toBeNull();
   });
 
   it('goes when the frame is made invisible', async () => {
