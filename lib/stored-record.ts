@@ -1,18 +1,9 @@
-/** localStorage or sessionStorage, or null when the browser refuses it or there is none. */
-export function browserStorage(kind: 'local' | 'session' = 'local'): Storage | null {
-  try {
-    // Asks for the window: newer Node has a localStorage of its own on the server.
-    if (typeof window === 'undefined') return null;
-    return kind === 'local' ? window.localStorage : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
+import { readText, writeText, type StorageArea } from './browser-storage';
 
 /** The JSON value kept under `key`; null when it is missing, damaged or blocked. Its shape is unchecked. */
-export function readStoredJson<T>(key: string, kind: 'local' | 'session' = 'local'): T | null {
+export function readStoredJson<T>(key: string, area: StorageArea = 'local'): T | null {
   try {
-    const raw = browserStorage(kind)?.getItem(key);
+    const raw = readText(key, area);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
@@ -26,7 +17,7 @@ export function readStoredJson<T>(key: string, kind: 'local' | 'session' = 'loca
  */
 export function readStoredRecord<T>(key: string, read: (value: unknown) => T | undefined): Record<string, T> {
   try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
+    const raw = readText(key);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, T> = {};
@@ -42,69 +33,37 @@ export function readStoredRecord<T>(key: string, read: (value: unknown) => T | u
 
 /** Whether a yes was kept under `key` with storeFlag, whatever it was written as. False when storage is blocked. */
 export function hasStoredFlag(key: string): boolean {
-  try {
-    return (browserStorage()?.getItem(key) ?? null) !== null;
-  } catch {
-    return false;
-  }
+  return readText(key) !== null;
 }
 
 /** Keeps a yes under `key` in localStorage, or takes it out. Blocked storage forgets it with the page. */
 export function storeFlag(key: string, on: boolean): void {
-  try {
-    if (on) browserStorage()?.setItem(key, '1');
-    else browserStorage()?.removeItem(key);
-  } catch {
-    // Full or blocked.
-  }
+  writeText(key, on ? '1' : null);
 }
 
 /**
  * Stores `value` as JSON under `key`; null takes the key out. Storage that is
  * full or blocked is no error: what was there stays, and nothing is said.
  */
-export function writeStoredJson(key: string, value: unknown, area: 'local' | 'session' = 'local'): void {
-  try {
-    if (value === null) browserStorage(area)?.removeItem(key);
-    else browserStorage(area)?.setItem(key, JSON.stringify(value));
-  } catch {
-    // The caller goes on with what it has in memory.
-  }
+export function writeStoredJson(key: string, value: unknown, area: StorageArea = 'local'): void {
+  writeText(key, value === null ? null : JSON.stringify(value), area);
 }
 
 /** Whether a one-time note is in sessionStorage; it is gone after this. */
 export function takeNotice(key: string): boolean {
-  try {
-    if (sessionStorage.getItem(key) === null) return false;
-    sessionStorage.removeItem(key);
-    return true;
-  } catch {
-    return false;
-  }
+  if (readText(key, 'session') === null) return false;
+  writeText(key, null, 'session');
+  return true;
 }
 
 export const isString = (value: unknown): value is string => typeof value === 'string';
 
 /** The entries of a list kept as JSON under `key` that `isEntry` takes; an empty list for anything else. */
-export function readStoredList<T>(key: string, isEntry: (value: unknown) => value is T, area: 'local' | 'session' = 'local'): T[] {
+export function readStoredList<T>(key: string, isEntry: (value: unknown) => value is T, area: StorageArea = 'local'): T[] {
   try {
-    const list: unknown = JSON.parse((area === 'session' ? sessionStorage : localStorage).getItem(key) ?? 'null');
+    const list: unknown = JSON.parse(readText(key, area) ?? 'null');
     return Array.isArray(list) ? list.filter(isEntry) : [];
   } catch {
     return [];
-  }
-}
-
-/**
- * Stores `value` as JSON under `key`; null takes the key out. Storage that is
- * full or blocked is no error: what was there stays, and nothing is said.
- */
-export function writeStoredJson(key: string, value: unknown, area: 'local' | 'session' = 'local'): void {
-  try {
-    const storage = area === 'session' ? sessionStorage : localStorage;
-    if (value === null) storage.removeItem(key);
-    else storage.setItem(key, JSON.stringify(value));
-  } catch {
-    // The caller goes on with what it has in memory.
   }
 }

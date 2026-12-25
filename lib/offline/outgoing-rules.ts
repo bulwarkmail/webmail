@@ -22,7 +22,6 @@ import { subjectForAccount } from '@/lib/org/account-subjects';
 import { recipientsForWarning } from '@/lib/outgoing/external-recipients';
 import type { EmailSendItem, NotedRules, SendItem } from '@/lib/store/outbox/items';
 import { usePolicyStore } from '@/stores/policy-store';
-import { isOtherAccount } from '@/lib/login-client';
 
 /** The arguments of a composer or quick reply send this looks at (EmailSendItem.args). */
 interface SentMessage {

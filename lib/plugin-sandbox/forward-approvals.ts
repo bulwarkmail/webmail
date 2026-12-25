@@ -2,10 +2,9 @@
 // per plugin and signed-in account, in a key the plugin can't write
 // (hostOnlyPluginKey). Settings > Plugins lists them and takes them back.
 
-import { isString, readStoredList } from '@/lib/stored-record';
+import { isString, readStoredList, writeStoredJson } from '@/lib/stored-record';
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from './storage-scope';
-import { writeStoredJson } from '../stored-record';
 
 const APPROVALS = 'forward-to';
 

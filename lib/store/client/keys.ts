@@ -1,4 +1,4 @@
-import { promisify, withDb } from '@/lib/idb';
+import { promisify, withDb, deleteDatabase } from '@/lib/idb';
 
 /**
  * The per-account database keys, as the page sees them.
@@ -18,9 +18,7 @@ import { promisify, withDb } from '@/lib/idb';
  */
 
 import { bytesToArrayBuffer } from '@/lib/decoded-attachment';
-
 import { randomHex, toHex } from '@/lib/hex';
-import { deleteDatabase } from '@/lib/idb';
 
 /**
  * localStorage: accounts that have had a store here. Holds nothing but the

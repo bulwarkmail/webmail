@@ -10,11 +10,11 @@ import {
   stalwartLoginBody,
   type StalwartLoginOutcome,
 } from '@/lib/auth/stalwart-login-request';
-import { browserStorage, readStoredJson } from '@/lib/stored-record';
-import { promisify, transactionDone } from '@/lib/idb';
+import { browserStorage } from '@/lib/browser-storage';
+import { readStoredJson } from '@/lib/stored-record';
+import { promisify, transactionDone, deleteDatabase } from '@/lib/idb';
 import { withTimeout } from '@/lib/timeout';
 import { randomHex } from '@/lib/hex';
-import { deleteDatabase } from '@/lib/idb';
 
 /**
  * Cookie-free sessions for the static Lite build.

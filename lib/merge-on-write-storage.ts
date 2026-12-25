@@ -1,5 +1,5 @@
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
-import { browserStorage } from '@/lib/stored-record';
+import { browserStorage } from '@/lib/browser-storage';
 import { sameJson } from '@/lib/same-json';
 
 /**

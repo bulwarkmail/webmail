@@ -13,12 +13,11 @@
 //   failed to start, stopped by the server or installed in another browser
 //   only, and a hand-written block whose id is no plugin's.
 
-import { isString, readStoredList } from '@/lib/stored-record';
+import { isString, readStoredList, writeStoredJson } from '@/lib/stored-record';
 import { filterHooks } from '@/lib/plugin-hooks';
 import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import { knownPlugins, subscribeKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
 import { dropPluginSections } from '@/lib/sieve/plugin-sections';
-import { writeStoredJson } from '@/lib/stored-record';
 
 const REMOVED_KEY = 'bulwark:sieve-removed-plugins';
 

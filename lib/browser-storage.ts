@@ -7,6 +7,15 @@ function storage(area: StorageArea): Storage {
   return area === 'session' ? sessionStorage : localStorage;
 }
 
+/** The storage itself, or null when the browser refuses it or there is none. */
+export function browserStorage(area: StorageArea = 'local'): Storage | null {
+  try {
+    return storage(area);
+  } catch {
+    return null;
+  }
+}
+
 /** The text stored under `key`; null when there is none, or when storage is blocked or missing (on the server). */
 export function readText(key: string, area: StorageArea = 'local'): string | null {
   try {

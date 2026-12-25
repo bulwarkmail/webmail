@@ -7,9 +7,8 @@
  */
 
 import { openPopoutChannel, type PopoutChannel, postToWindows } from './channel';
-import { writeStoredJson } from '@/lib/stored-record';
+import { writeStoredJson, readStoredJson } from '@/lib/stored-record';
 import type { ComposePopoutPayload } from './compose-payload';
-import { readStoredJson } from '@/lib/stored-record';
 import { generateUUID } from '@/lib/uuid';
 
 /** A handoff nobody asked for after this long is dropped. Above the time a save can take. */

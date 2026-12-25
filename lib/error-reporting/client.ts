@@ -2,7 +2,7 @@ import { processState } from '@/lib/process-state';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { scrubRoutePath } from '@/lib/route-groups';
-import { browserStorage } from '@/lib/stored-record';
+import { browserStorage } from '@/lib/browser-storage';
 import { debugIdsByPath } from './debug-ids';
 import {
   appVersion, buildEnvelope, buildEvent, envelopeUrl, isErrorCode, newEventId, parseDsn, releaseName,

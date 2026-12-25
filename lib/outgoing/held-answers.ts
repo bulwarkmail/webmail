@@ -1,7 +1,6 @@
-import { readStoredList } from '@/lib/stored-record';
+import { readStoredList, writeStoredJson } from '@/lib/stored-record';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ReplyAnswer } from './composer-send-options';
-import { writeStoredJson } from '@/lib/stored-record';
 
 /**
  * The answered flags waiting for a reply's Undo window, kept for this tab

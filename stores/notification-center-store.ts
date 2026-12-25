@@ -1,8 +1,7 @@
-import { readStoredList } from '@/lib/stored-record';
+import { readStoredList, writeStoredJson } from '@/lib/stored-record';
 import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { generateUUID } from '@/lib/uuid';
-import { writeStoredJson } from '@/lib/stored-record';
 import { parseHttpUrl } from '@/lib/http-url';
 
 // The in-app notification list behind the bell: what plugins showed with

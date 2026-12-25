@@ -32,7 +32,6 @@ import {
   receivedLabel,
   type LabelsPolicy,
 } from '@/lib/classification/labels';
-import { isOtherAccount } from '@/lib/login-client';
 
 /** A send stopped because the organisation requires a label and none was picked. */
 export class LabelRequiredError extends Error {

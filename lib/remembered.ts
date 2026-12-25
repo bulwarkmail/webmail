@@ -17,7 +17,7 @@
 
 import { setBounded } from '@/lib/bounded-map';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
-import { browserStorage } from '@/lib/stored-record';
+import { browserStorage } from '@/lib/browser-storage';
 import { sameJson } from '@/lib/same-json';
 
 export interface RememberedOptions<V> {

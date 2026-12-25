@@ -11,7 +11,6 @@ import type { Email, Mailbox } from "./jmap/types";
 import { resolveMoveOwnerAccountId } from "./move-targets";
 import { trashRestoreTarget } from "./trash-restore-target";
 import type { StoreGet } from "@/stores/email/types";
-import { writeStoredJson } from "./stored-record";
 
 export const TRASH_ORIGINS_KEY = "bulwark.trashOrigin.v2";
 const KEY = TRASH_ORIGINS_KEY;

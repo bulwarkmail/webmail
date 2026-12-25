@@ -6,14 +6,13 @@
  * turns it on here.
  */
 
-import { isString, readStoredList } from '@/lib/stored-record';
+import { isString, readStoredList, writeStoredJson } from '@/lib/stored-record';
 import { create } from 'zustand';
 import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
 import type { OutboxError } from '@/lib/store/outbox/items';
 import type { PersistState } from './storage-health';
 import type { SyncProgress } from './sync-progress';
-import { writeStoredJson } from '@/lib/stored-record';
 
 /** localStorage: the local account ids that keep mail on this device. */
 export const OFFLINE_ACCOUNTS_KEY = 'bulwark-offline-accounts';

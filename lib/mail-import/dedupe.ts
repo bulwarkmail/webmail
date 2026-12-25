@@ -1,8 +1,7 @@
 import { openDb, seenInMemory, SEEN_STORE } from "./checkpoints";
-import { hasIndexedDb } from "@/lib/idb";
+import { hasIndexedDb, promisify } from "@/lib/idb";
 import { withoutStateHeaders } from "./mbox-status";
 import type { ImportMessage } from "./sources";
-import { promisify } from "@/lib/idb";
 
 /**
  * Remembers what an import put on the server, per folder, so a second run skips it.

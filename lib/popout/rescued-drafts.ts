@@ -3,10 +3,9 @@
  * a reload, until the mail view can put it in its "Continue draft" slot.
  */
 
-import { readStoredList } from '@/lib/stored-record';
+import { readStoredList, writeStoredJson } from '@/lib/stored-record';
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { createListeners } from '../listeners';
-import { writeStoredJson } from '../stored-record';
 
 const STORAGE_KEY = 'bulwark-rescued-drafts';
 

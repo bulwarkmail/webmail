@@ -1,4 +1,4 @@
-import { promisify } from "@/lib/idb";
+import { promisify, deleteDatabase, hasIndexedDb } from "@/lib/idb";
 
 /**
  * Where an import stopped, per file, so a cancelled, crashed or paused import
@@ -9,7 +9,6 @@ import { promisify } from "@/lib/idb";
  * sign-out. Falls back to memory where IndexedDB isn't available.
  */
 
-import { deleteDatabase, hasIndexedDb } from "@/lib/idb";
 
 export interface ImportCheckpoint {
   key: string;

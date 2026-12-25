@@ -74,9 +74,8 @@ import { preloadSealing, sealingNow, waitForSealing, type Pqc } from './sealing-
 import { isVaultBusy, withVaultLock, withVaultLockIfFree } from './vault-lock';
 import { bitsFromPin, keyFromHello, keyFromPin, keyFromPinStep, keyFromPrf, mainProof, ObviousPinError, open, PBKDF2_ITERATIONS, pinIsObvious, randomBytes, seal, type WrappedBytes } from './crypto';
 import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
-import { promisify, transactionDone, withDb } from '@/lib/idb';
+import { promisify, transactionDone, withDb, deleteDatabase } from '@/lib/idb';
 import { toHex } from '@/lib/hex';
-import { deleteDatabase } from '@/lib/idb';
 
 export { VAULT_DB };
 const DB_VERSION = 1;
