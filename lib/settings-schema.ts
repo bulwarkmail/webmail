@@ -28,6 +28,7 @@ import {
 import { locales } from '@/i18n/routing';
 import { UNREAD_SECTION_SIZES } from '@/lib/unread-first';
 import { EVENT_LENGTHS } from '@/lib/calendar-event-length';
+import { COMPOSE_FONTS } from '@/lib/compose-fonts';
 import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS } from '@/lib/event-links';
 
 /** Which store holds the setting. */
@@ -430,8 +431,10 @@ const ENTRIES: SettingSchemaEntry[] = [
   // "1.25×": formatted.
   choice('readAloudRate', 'accessibility', `${A}read_aloud_rate.label`, READ_ALOUD_RATES.map((value) => ({ value, label: null }))),
   // Only the fonts and sizes the page offers: a free CSS value must not reach the composer.
-  choice('composeFontFamily', 'accessibility', `${A}compose_font.label`,
-    opts(`${A}compose_font.`, ['', 'sans-serif', 'serif', 'monospace'], { '': 'default', 'sans-serif': 'sans', monospace: 'mono' })),
+  choice('composeFontFamily', 'accessibility', `${A}compose_font.label`, [
+    ...opts(`${A}compose_font.`, ['', 'sans-serif', 'serif', 'monospace'], { '': 'default', 'sans-serif': 'sans', monospace: 'mono' }),
+    ...COMPOSE_FONTS.map(({ name, stack }) => ({ value: stack, label: null, text: name })),
+  ]),
   choice('composeFontSize', 'accessibility', `${A}compose_size.label`, [
     { value: '', label: `${A}compose_size.default` },
     ...COMPOSE_FONT_SIZE_IDS.map((size) => ({ value: size, label: null, text: size })),

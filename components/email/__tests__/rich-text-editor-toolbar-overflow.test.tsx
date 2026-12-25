@@ -166,16 +166,16 @@ describe('formattingFoldCount', () => {
     const counts = [900, 700, 561, 480, 400, 300].map((width) => formattingFoldCount(width, sizes));
     expect(counts[0]).toBe(0);
     for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThanOrEqual(counts[i - 1]);
-    expect(counts[counts.length - 1]).toBe(6);
+    expect(counts[counts.length - 1]).toBe(7);
   });
 
   it('folds the extra buttons before any group of its own', () => {
     // Room for the toolbar's own buttons with More, not for two extra ones too.
     // The old toolbar folded a group of its own here to keep both.
-    expect(formattingFold(760, { ...sizes, extraButtons: 2 })).toMatchObject({ groups: 0 });
-    expect(formattingFold(760, { ...sizes, extraButtons: 2 }).extras).toBeLessThan(2);
+    expect(formattingFold(790, { ...sizes, extraButtons: 2 })).toMatchObject({ groups: 0 });
+    expect(formattingFold(790, { ...sizes, extraButtons: 2 }).extras).toBeLessThan(2);
     // Wider, they come back.
-    const kept = [760, 790, 820, 850, 900].map((width) => formattingFold(width, { ...sizes, extraButtons: 2 }).extras);
+    const kept = [790, 820, 850, 880, 930].map((width) => formattingFold(width, { ...sizes, extraButtons: 2 }).extras);
     for (let i = 1; i < kept.length; i++) expect(kept[i]).toBeGreaterThanOrEqual(kept[i - 1]);
     expect(kept[kept.length - 1]).toBe(2);
     expect(formattingFold(1200, { ...sizes, extraButtons: 2 })).toEqual({ groups: 0, extras: 2 });
@@ -187,12 +187,12 @@ describe('formattingFoldCount', () => {
   // the rest folded, More still went onto a second row of its own.
   it('keeps More on the row of a phone', () => {
     const phone = { button: 31, gap: 2, separator: 5 };
-    expect(formattingFoldCount(366, phone)).toBe(6);
+    expect(formattingFoldCount(366, phone)).toBe(7);
   });
 
   it('makes room for the text direction button', () => {
     // A row that holds every group, but not the direction button as well.
-    expect(formattingFoldCount(760, sizes)).toBe(0);
-    expect(formattingFoldCount(760, { ...sizes, directionButton: true })).toBe(1);
+    expect(formattingFoldCount(790, sizes)).toBe(0);
+    expect(formattingFoldCount(790, { ...sizes, directionButton: true })).toBe(1);
   });
 });
