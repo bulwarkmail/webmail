@@ -133,7 +133,7 @@ import { useMinimisedComposerFlush } from "@/hooks/use-minimised-composer-flush"
 import { MailConversationSkeleton, MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 import { useMailHistory } from "@/components/mail/use-mail-history";
-import { useReplyDrafts } from "@/components/mail/use-reply-drafts";
+import { useReplyDrafts, type DraftsChanged } from "@/components/mail/use-reply-drafts";
 import { MV_CONVERSATION_WAIT_MS, useReaderConversation } from "@/components/mail/use-reader-conversation";
 import { listEmailFor, stampOpenedEmail } from "@/components/mail/opened-email";
 import { useMailLinkOnLoad } from "@/components/mail/use-mail-link-on-load";
@@ -266,7 +266,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     next.delete(draftId);
     return next;
   });
-  const conversationDraftsRef = useRef<{ threadId: string; emailId: string; drafts: Email[] } | null>(null);
+  const conversationDraftsRef = useRef<{ threadId: string; emailId: string; startedAt: number; drafts: Email[] } | null>(null);
+  const draftsChangedRef = useRef<DraftsChanged>({ at: 0, messages: new Map() });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
   const [isProtocolAccountSwitching, setIsProtocolAccountSwitching] = useState(false);
@@ -1748,14 +1749,14 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
     withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
   } = useReaderConversation({
-    client, conversationDraftsRef, cursorOnly, markAsRead, mvConversationLoadRef, mvConversationResult,
+    client, conversationDraftsRef, cursorOnly, draftsChangedRef, markAsRead, mvConversationLoadRef, mvConversationResult,
     mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
     setMvConversationResult,
   });
 
   const { scanReplyDrafts, discardReplyDraft } = useReplyDrafts({
-    activeAccountId, client, conversationDraftsRef, handleDiscardDraft, isMobile, isScheduledView,
-    mvConversationResult, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+    activeAccountId, answeredEmailId, client, composerSessionId, conversationDraftsRef, draftsChangedRef,
+    forgetDiscardingDraft, handleDiscardDraft, isMobile, isScheduledView, mvConversationResult, noteDiscardingDraft, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
     showComposer, tComposeUx, viewTrashIds,
   });
 

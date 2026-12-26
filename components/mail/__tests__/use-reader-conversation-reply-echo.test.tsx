@@ -25,6 +25,7 @@ function input(setMvConversationResult: ReaderConversationInput['setMvConversati
   return {
     client,
     conversationDraftsRef: { current: null },
+    draftsChangedRef: { current: { at: 0, messages: new Map() } },
     cursorOnly: false,
     markAsRead: vi.fn(async () => true),
     mvConversationLoadRef: { current: null },

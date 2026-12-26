@@ -58,7 +58,8 @@ export interface MailComposerProps {
   popoutsOn: boolean;
   refreshScheduledMetadata: (client: IJMAPClient) => Promise<void>;
   revealComposer: (mode?: ComposerMode | undefined) => void;
-  scanReplyDrafts: () => void;
+  /** Looks for the reply draft of a message again, now if it is open. */
+  scanReplyDrafts: (answered: string | undefined) => void;
   selectedEmail: Email | null;
   selectedMailbox: string;
   setActiveView: (view: ActiveView) => void;
@@ -166,7 +167,7 @@ export function renderMailComposer(get: StoreGet, {
           // Closed since Send, so a waiting draft may be back in its slot: that one stays.
           setPendingDraft((current) => (current?.unsaved ? current : null));
           setComposerPrefill(null);
-          scanReplyDrafts();
+          scanReplyDrafts(answeredEmailId);
           return outcome;
         }}
         onSendFailed={(state) => {
@@ -196,7 +197,7 @@ export function renderMailComposer(get: StoreGet, {
           // Once it is gone, the card under its message goes too (compose-p3-2).
           void handleDiscardDraft(draftId, draft).finally(() => {
             forgetDiscardingDraft(draftId);
-            scanReplyDrafts();
+            scanReplyDrafts(answeredEmailId);
           });
           // The bin and the toasts' Discard delete once their Undo is over,
           // when another composer may be open or another draft wait: it stays.
