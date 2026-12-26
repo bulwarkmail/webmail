@@ -545,7 +545,8 @@ html[data-window-controls] [data-mv-topbar] {
  * Pro's tab strip is the top row there: as tall as the controls, and its tabs with it. The
  * desktop app makes them as low as the strip wants to be (hooks/use-window-row-height.ts).
  */
-html[data-window-controls] [data-pane-strip] {
+html[data-window-controls] [data-tab-strips="top"] [data-pane-strip],
+html[data-window-controls]:not([data-boot-parts~="top-bar"]) [data-sk-pro-strip] {
   height: max(var(--titlebar-row-height), 2.25rem);
 }
 
@@ -554,16 +555,9 @@ html[data-window-controls] [data-tab-strips="top"] [data-tab-scroller] {
   margin-inline-end: 2.5rem;
 }
 
-/*
- * With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and
- * the strip and the side panel below it are as without the controls.
- */
+/* With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and the strip below it is as without the controls. */
 html[data-window-controls] [data-top-bar] {
   height: max(var(--titlebar-row-height), 2.75rem);
-}
-
-html[data-window-controls] [data-top-bar] ~ * [data-pane-strip] {
-  height: 2.25rem;
 }
 
 /* One line under the strips and the corner beside them, below the tab in front as well. */

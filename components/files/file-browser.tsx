@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import {
   Upload, FolderPlus, Download, Trash2, Pencil, Copy, Clipboard, Scissors, Info, Pin, PinOff,
   FilePlus, CopyPlus, AlertCircle, FolderUp, Eye, FolderOpen,
-  RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
+  RefreshCw, Star, StarOff, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
@@ -17,6 +17,7 @@ import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { useDocumentPlaces, type DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
@@ -1558,16 +1559,12 @@ export function FileBrowser({
           {detailsPanel}
 
           {isNarrow && canCreate && !selectionPane && (
-            <Button
-              size="icon-lg"
-              className="absolute bottom-4 end-4 z-20 rounded-full shadow-lg"
-              aria-label={t("new")}
+            <FloatingCreateButton
+              label={t("new")}
               aria-haspopup="menu"
               aria-expanded={menu.contextMenu.isOpen && menu.contextMenu.data?.kind === "new"}
               onClick={(e) => menu.openContextMenuFrom(e.currentTarget, { kind: "new" }, "end")}
-            >
-              <Plus className="w-5 h-5" />
-            </Button>
+            />
           )}
 
           {sidePanel.panel}
