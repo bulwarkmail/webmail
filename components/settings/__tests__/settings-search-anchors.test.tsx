@@ -57,6 +57,7 @@ const { useAccountStore } = await import('@/stores/account-store');
 const { useIdentityStore } = await import('@/stores/identity-store');
 const { useFilesSyncStore } = await import('@/stores/files-sync-store');
 const { TourProvider } = await import('@/components/tour/tour-provider');
+const { EmbeddedContext } = await import('@/hooks/use-is-embedded');
 const { SETTINGS_TAB_IDS } = await import('@/lib/settings-tabs');
 const { AdvancedSettingsProvider } = await import('../settings-section');
 const { tabSearchEntries, withAppName, settingsTabLabelKey } = await import('@/lib/settings-search');
@@ -191,6 +192,12 @@ describe('settings search index', () => {
     setUpStores();
     const out: Record<string, Record<string, { on: string[]; off: string[]; sections: string[]; error?: string }>> = {};
     const realMatchMedia = window.matchMedia;
+    const twoAccounts = () => {
+      useAccountStore.setState({ accounts: [
+        { id: 'a', label: 'A', email: 'a@example.com', username: 'a@example.com', serverUrl: 'https://x', isDefault: true },
+        { id: 'b', label: 'B', email: 'b@example.com', username: 'b@example.com', serverUrl: 'https://x', isDefault: false },
+      ] } as never);
+    };
     const variants: Record<string, () => void> = {
       base: () => {},
       // Files on this computer: the engine runs, on Windows, with the drive on offer.
@@ -201,18 +208,15 @@ describe('settings search index', () => {
       mountainView: () => { useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never); },
       messagePopouts: () => { popouts.on = true; },
       lite: () => { lite.on = true; },
-      multiAccount: () => {
-        useAccountStore.setState({ accounts: [
-          { id: 'a', label: 'A', email: 'a@example.com', username: 'a@example.com', serverUrl: 'https://x', isDefault: true },
-          { id: 'b', label: 'B', email: 'b@example.com', username: 'b@example.com', serverUrl: 'https://x', isDefault: false },
-        ] } as never);
-      },
+      multiAccount: twoAccounts,
+      // As a tab, with the accounts Files asks between.
+      filesAccounts: twoAccounts,
     };
     // A variant is read only for the entries shown in it, so it draws only their
     // pages. Mountain View is read for every row with Advanced on, and with it
     // off only for its own entries.
     const onlyPages: Record<string, Set<string>> = {
-      touch: pagesWith('touch'), messagePopouts: pagesWith('messagePopouts'), multiAccount: pagesWith('multiAccount'),
+      touch: pagesWith('touch'), messagePopouts: pagesWith('messagePopouts'), multiAccount: pagesWith('multiAccount'), filesAccounts: pagesWith('filesAccounts'),
       lite: pagesWith('lite'),
     };
     const mountainViewOff = pagesWith('mountainView');
@@ -242,7 +246,9 @@ describe('settings search index', () => {
           <NextIntlClientProvider locale="en" messages={en}>
             <TourProvider>
               <AdvancedSettingsProvider>
-                <Page supportsCalendar />
+                <EmbeddedContext.Provider value={variant === 'filesAccounts'}>
+                  <Page supportsCalendar />
+                </EmbeddedContext.Provider>
               </AdvancedSettingsProvider>
             </TourProvider>
           </NextIntlClientProvider>,

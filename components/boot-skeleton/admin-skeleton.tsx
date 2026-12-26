@@ -177,7 +177,7 @@ export interface AdminSkeletonProps {
 export function AdminSkeletonBody({ page, embedded = false, backLabel, searchLabel, names, sessionLabels }: Pick<AdminSkeletonProps, "page" | "backLabel" | "searchLabel" | "names" | "sessionLabels"> & { embedded?: boolean }) {
   return (
     <>
-      <div aria-hidden="true" data-side-pane="" className="flex shrink-0 flex-col border-e border-border bg-secondary max-lg:max-w-52" style={{ width: "var(--boot-settings-nav-w, 256px)" }}>
+      <div aria-hidden="true" data-side-pane="" className="flex shrink-0 flex-col border-e border-border bg-secondary" style={{ width: "var(--boot-settings-nav-w, 256px)" }}>
         {embedded ? null : (
           <div data-app-bar="" className={SIDEBAR_HEAD}>
             <span className="flex h-9 w-full items-center px-2 text-sm font-medium text-muted-foreground">

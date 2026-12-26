@@ -485,8 +485,8 @@
       "read": "Gelesen",
       "starred": "Markiert",
       "not_starred": "Nicht markiert",
-      "tagged": "Mit Tag",
-      "untagged": "Ohne Tag",
+      "tagged": "Mit Label",
+      "untagged": "Ohne Label",
       "size_small": "Unter 100 KB",
       "size_medium": "100 KB bis 1 MB",
       "size_large": "1 bis 10 MB",
@@ -763,9 +763,9 @@
     "remove_tag": "Label entfernen",
     "tag_filter_placeholder": "Labels filtern",
     "tag_no_matches": "Keine passenden Labels",
-    "new_tag": "Neues Schlagwort",
-    "new_tag_placeholder": "Name des Schlagworts",
-    "tag_exists": "Ein Schlagwort mit diesem Namen gibt es bereits",
+    "new_tag": "Neues Label",
+    "new_tag_placeholder": "Name des Labels",
+    "tag_exists": "Ein Label mit diesem Namen gibt es bereits",
     "tag_name_invalid": "Wählen Sie einen kürzeren Namen",
     "more_count": "+{count} weitere",
     "quick_reply_placeholder": "Eine kurze Antwort schreiben...",
@@ -2065,7 +2065,7 @@
       "color_code": "Farbcode",
       "pick_custom_color": "Eigene Farbe auswählen",
       "invalid_color": "Geben Sie einen Farbcode wie #1a73e8 ein.",
-      "name_exists": "Ein Schlagwort mit diesem Namen gibt es bereits",
+      "name_exists": "Ein Label mit diesem Namen gibt es bereits",
       "edit": "Label bearbeiten",
       "delete": "Label löschen",
       "edit_tag": "{name} bearbeiten",
@@ -9379,7 +9379,7 @@
         "org-signatures": "Die Signatur und der rechtliche Hinweis, die jede Nachricht trägt",
         "org-templates": "Vorlagen, die alle Benutzer wählen können, und was Benutzer selbst behalten dürfen",
         "org-security": "Warnungen bei Mails von und an Empfänger außerhalb der Organisation, Schutz vor Datenverlust, Phishing-Meldungen, Abmeldezeiten und Verbindungen nach außen",
-        "org-sharing": "Schlagwörter in geteilten Postfächern, Stellvertretungen und das Wiederherstellen gelöschter Elemente",
+        "org-sharing": "Labels in geteilten Postfächern, Stellvertretungen und das Wiederherstellen gelöschter Elemente",
         "org-labels": "Kennzeichnungen wie Intern oder Vertraulich, die Benutzer beim Schreiben wählen und die mit der Nachricht ankommen",
         "org-proofreading": "Rechtschreib- und Grammatikprüfung beim Schreiben: Pflicht, aus oder nach Wahl der Benutzer",
         "org-team-mailboxes": "Notizen und Zuweisungen in Postfächern, die eine Gruppe teilt",
@@ -9451,7 +9451,7 @@
           "third-party": "Verbindungen zu Drittanbietern"
         },
         "org-sharing": {
-          "shared-tags": "Geteilte Schlagwörter",
+          "shared-tags": "Geteilte Labels",
           "delegates": "Stellvertretungen",
           "recovery": "Gelöschte Elemente wiederherstellen"
         },
@@ -11199,7 +11199,7 @@
         "docs": "So funktionieren Klassifizierungen"
       },
       "shared_tags": {
-        "description": "Mitglieder eines Gruppenpostfachs sehen an dessen E-Mails dieselben Schlagwörter mit denselben Farben; Mitglieder, die das Postfach ändern dürfen, können sie bearbeiten."
+        "description": "Mitglieder eines Gruppenpostfachs sehen an dessen E-Mails dieselben Labels mit denselben Farben; Mitglieder, die das Postfach ändern dürfen, können sie bearbeiten."
       },
       "delegates": {
         "description": "Benutzer können einer anderen Person in einem Schritt Zugriff auf ihre E-Mails, Kalender und Adressbücher geben.",

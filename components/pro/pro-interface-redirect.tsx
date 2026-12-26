@@ -112,8 +112,12 @@ export function ProInterfaceRedirect() {
     // reads the link, and a link that is only a query - a shared folder is
     // named by id - would be lost on reload.
     const search = window.location.search;
-    if (match.segments.length > 0 || search) {
-      setPendingDeepLink(match.surface, match.segments, search || undefined);
+    // Settings writes its address itself while you go from page to page (hooks/use-deep-link-url.ts).
+    // The router's path is still the page it was opened on, and turning tabs on would lead back there.
+    const address = match.surface === 'settings' && !shellIsUp ? matchSurface(window.location.pathname) : null;
+    const segments = address?.surface === 'settings' ? address.segments : match.segments;
+    if (segments.length > 0 || search) {
+      setPendingDeepLink(match.surface, segments, search || undefined);
     }
     router.replace('/pro');
   }, [proInterface, isDesktop, pathname, router, shellIsUp]);

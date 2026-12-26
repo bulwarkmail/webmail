@@ -384,6 +384,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const touchScreen = useMediaQuery('(pointer: coarse)');
   const mountainViewLayout = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
   const multiAccount = useAccountStore((s) => s.accounts.length > 0);
+  const filesAccounts = useAccountStore((s) => s.accounts.length > 1) && isEmbedded;
   const messagePopouts = usePopoutsAvailable('message');
   const calendarShown = (client?.supportsCalendars?.() ?? false) && isFeatureEnabled('calendarEnabled');
   const requireTlsOffered = client?.supportsSubmissionExtension?.('REQUIRETLS') ?? false;
@@ -397,6 +398,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'mountainView') return mountainViewLayout;
       if (entry.when === 'notMountainView') return !mountainViewLayout;
       if (entry.when === 'multiAccount') return multiAccount;
+      if (entry.when === 'filesAccounts') return filesAccounts;
       // The desktop app's own rows (settings-p2-5), and the browser's that it hides.
       const desktop = getDesktopBridge();
       if (entry.when === 'desktop') return !!desktop;
@@ -478,7 +480,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown, requireTlsOffered, locale]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, requireTlsOffered, locale]);
 
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);

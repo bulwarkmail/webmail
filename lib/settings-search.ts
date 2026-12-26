@@ -46,6 +46,8 @@ export type SettingsSearchCondition =
   | 'notMountainView'
   /** More than one account signed in. */
   | 'multiAccount'
+  /** Several accounts with tabs, where Files asks whose files to open. */
+  | 'filesAccounts'
   /** In the desktop app (its bridge is there). */
   | 'desktop'
   /** In the desktop app on Windows or Linux. */
@@ -416,6 +418,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
   ],
   files: [
     { label: 'settings.files.display.title' },
+    { label: 'settings.files.account.label', when: 'filesAccounts' },
     { label: 'settings.files.default_view.label' },
     { label: 'settings.files.default_sort.label' },
     { label: 'settings.files.sort_direction.label' },
