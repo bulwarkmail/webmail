@@ -1541,6 +1541,8 @@
     "undo": "撤销",
     "discard_draft": "舍弃草稿",
     "save_failed_close": "无法保存草稿。请重试或舍弃草稿。",
+    "save_failed_close_kept": "无法保存最近的更改。请重试或舍弃这些更改。已保存的草稿会留在草稿中。",
+    "changes_discarded": "更改已舍弃。已保存的草稿会留在草稿中。",
     "try_again": "重试",
     "add_description": "添加描述",
     "attachments_summary": "附件：{count} 个，{size}",

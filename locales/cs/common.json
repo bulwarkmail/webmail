@@ -1542,6 +1542,8 @@
     "undo": "Zpět",
     "discard_draft": "Zahodit koncept",
     "save_failed_close": "Koncept se nepodařilo uložit. Zkuste to znovu, nebo ho zahoďte.",
+    "save_failed_close_kept": "Vaše poslední změny se nepodařilo uložit. Zkuste to znovu, nebo je zahoďte. Uložený koncept zůstane v Konceptech.",
+    "changes_discarded": "Změny zahozeny. Uložený koncept zůstává v Konceptech.",
     "try_again": "Zkusit znovu",
     "add_description": "Přidat popis",
     "attachments_summary": "Přílohy: {count}, {size}",

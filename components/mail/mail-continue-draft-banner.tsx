@@ -55,7 +55,8 @@ export function renderContinueDraftBanner({
             </div>
           </button>
           {/* Its own button, so the keyboard reaches it. Deletes the saved
-              draft too, with Undo instead of a question. */}
+              draft too, with Undo instead of a question. Not one older than
+              the text here: that stays in Drafts, and the notice says so. */}
           <button
             type="button"
             aria-label={tComposeUx('discard_draft')}
@@ -63,10 +64,11 @@ export function renderContinueDraftBanner({
             data-testid="continue-draft-discard"
             onClick={() => {
               const draft = pendingDraft;
+              const olderStays = !!draft.unsaved && !!draft.draftId;
               setPendingDraft(null);
               discardWithUndo(() => {
-                if (draft.draftId) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId });
-              }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => offerDraft(draft));
+                if (draft.draftId && !olderStays) void handleDiscardDraft(draft.draftId, { accountId: draft.draftAccountId, localAccountId: draft.draftLocalAccountId });
+              }, { discarded: tComposeUx(olderStays ? 'changes_discarded' : 'draft_discarded'), undo: tComposeUx('undo') }, () => offerDraft(draft));
             }}
             data-button="ghost"
             data-button-size="icon-sm"

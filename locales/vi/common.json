@@ -1544,6 +1544,8 @@
     "undo": "Hoàn tác",
     "discard_draft": "Hủy bản nháp",
     "save_failed_close": "Không lưu được bản nháp. Hãy thử lại hoặc hủy bản nháp.",
+    "save_failed_close_kept": "Không lưu được những thay đổi gần nhất của bạn. Hãy thử lại hoặc hủy các thay đổi đó. Bản nháp đã lưu vẫn ở trong Bản nháp.",
+    "changes_discarded": "Đã hủy các thay đổi. Bản nháp đã lưu vẫn ở trong Bản nháp.",
     "try_again": "Thử lại",
     "add_description": "Thêm mô tả",
     "attachments_summary": "Tệp đính kèm: {count}, {size}",

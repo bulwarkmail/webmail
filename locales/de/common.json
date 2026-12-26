@@ -1543,6 +1543,8 @@
     "undo": "Rückgängig",
     "discard_draft": "Entwurf verwerfen",
     "save_failed_close": "Der Entwurf konnte nicht gespeichert werden. Versuchen Sie es erneut oder verwerfen Sie ihn.",
+    "save_failed_close_kept": "Ihre letzten Änderungen konnten nicht gespeichert werden. Versuchen Sie es erneut oder verwerfen Sie sie. Der gespeicherte Entwurf bleibt in den Entwürfen.",
+    "changes_discarded": "Änderungen verworfen. Der gespeicherte Entwurf bleibt in den Entwürfen.",
     "try_again": "Erneut versuchen",
     "add_description": "Beschreibung hinzufügen",
     "attachments_summary": "Anhänge: {count}, {size}",

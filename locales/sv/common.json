@@ -1547,6 +1547,8 @@
     "undo": "Ångra",
     "discard_draft": "Kasta utkastet",
     "save_failed_close": "Utkastet kunde inte sparas. Försök igen, eller kasta det.",
+    "save_failed_close_kept": "Dina senaste ändringar kunde inte sparas. Försök igen, eller kasta dem. Det sparade utkastet ligger kvar i Utkast.",
+    "changes_discarded": "Ändringarna kastades. Det sparade utkastet ligger kvar i Utkast.",
     "try_again": "Försök igen",
     "add_description": "Lägg till beskrivning",
     "attachments_summary": "Bilagor: {count}, {size}",

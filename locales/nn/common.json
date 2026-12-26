@@ -1540,6 +1540,8 @@
     "undo": "Angre",
     "discard_draft": "Forkast utkast",
     "save_failed_close": "Utkastet kunne ikkje lagrast. Prøv igjen, eller forkast det.",
+    "save_failed_close_kept": "Dei siste endringane dine kunne ikkje lagrast. Prøv igjen, eller forkast dei. Det lagra utkastet vert liggjande i Utkast.",
+    "changes_discarded": "Endringar forkasta. Det lagra utkastet vert liggjande i Utkast.",
     "try_again": "Prøv igjen",
     "add_description": "Legg til skildring",
     "attachments_summary": "Vedlegg: {count}, {size}",

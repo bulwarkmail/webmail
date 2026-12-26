@@ -1542,6 +1542,8 @@
     "undo": "Anulează",
     "discard_draft": "Renunță la ciornă",
     "save_failed_close": "Ciorna nu a putut fi salvată. Încercați din nou sau renunțați la ea.",
+    "save_failed_close_kept": "Ultimele modificări nu au putut fi salvate. Încercați din nou sau renunțați la ele. Ciorna salvată rămâne în Ciorne.",
+    "changes_discarded": "S-a renunțat la modificări. Ciorna salvată rămâne în Ciorne.",
     "try_again": "Încearcă din nou",
     "add_description": "Adaugă o descriere",
     "attachments_summary": "Atașamente: {count}, {size}",

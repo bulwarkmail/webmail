@@ -1548,6 +1548,8 @@
     "undo": "Deshacer",
     "discard_draft": "Descartar borrador",
     "save_failed_close": "No se pudo guardar el borrador. Inténtelo de nuevo o descártelo.",
+    "save_failed_close_kept": "No se pudieron guardar los últimos cambios. Inténtelo de nuevo o descártelos. El borrador guardado se queda en Borradores.",
+    "changes_discarded": "Cambios descartados. El borrador guardado se queda en Borradores.",
     "try_again": "Reintentar",
     "add_description": "Añadir descripción",
     "attachments_summary": "Adjuntos: {count}, {size}",

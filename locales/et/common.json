@@ -1539,6 +1539,8 @@
     "undo": "Võta tagasi",
     "discard_draft": "Loobu mustandist",
     "save_failed_close": "Mustandit ei saanud salvestada. Proovige uuesti või loobuge sellest.",
+    "save_failed_close_kept": "Teie viimaseid muudatusi ei saanud salvestada. Proovige uuesti või loobuge neist. Salvestatud mustand jääb mustanditesse.",
+    "changes_discarded": "Muudatustest loobuti. Salvestatud mustand jääb mustanditesse.",
     "try_again": "Proovi uuesti",
     "add_description": "Lisa kirjeldus",
     "attachments_summary": "Manused: {count}, {size}",
