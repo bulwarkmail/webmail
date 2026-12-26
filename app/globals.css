@@ -233,6 +233,15 @@
   input {
     text-overflow: ellipsis;
   }
+
+  /* `duration-*` on an entrance animation also sets transition-duration, and
+     the browser's default transition-property is `all`: a popover measured
+     first and placed after would fly in from the corner. Only an explicit
+     `transition-*` utility turns transitions on. */
+  .animate-in,
+  .animate-out {
+    transition-property: none;
+  }
 }
 
 body {

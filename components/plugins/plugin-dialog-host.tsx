@@ -852,10 +852,10 @@ function usePopoverPlace(anchor: AnchorRect | undefined, side: PopoverSide | und
     const panel = panelRef.current;
     if (!anchor || !panel) return;
     const update = () => {
-      const r = panel.getBoundingClientRect();
+      // Not getBoundingClientRect: it is 5% short while the zoom-in runs.
       const next = placePopover(
         anchor,
-        { width: r.width, height: r.height },
+        { width: panel.offsetWidth, height: panel.offsetHeight },
         { width: window.innerWidth, height: window.innerHeight },
         document.documentElement.dir === 'rtl',
         side,
