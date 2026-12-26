@@ -177,7 +177,8 @@ func EnsureDirs(p layout.Paths) error {
 	dirs := []dir{
 		{p.EtcDir(), 0o755, 0, 0},
 		{p.LibDir(), 0o755, 0, 0},
-		{p.ControlDir(), 0o755, 0, 0},
+		// Root only: Docker mounts in and out into the container by themselves.
+		{p.ControlDir(), 0o700, 0, 0},
 		{p.InDir(), 0o700, layout.ContainerUID, layout.ContainerGID},
 		{p.OutDir(), 0o755, 0, 0},
 		{p.OutLogsDir(), 0o755, 0, 0},

@@ -576,3 +576,25 @@ func TestMailProxyUpdatesInTheWindow(t *testing.T) {
 		t.Fatalf("status names a mail proxy that isn't there: %+v", s)
 	}
 }
+
+// An agent that starts on an existing install closes the folder it shares
+// with the container to the host's other accounts, and leaves what the
+// container's user reads and writes in it as it is.
+func TestControlFolderIsClosedOnTheHost(t *testing.T) {
+	p := layout.Paths{Root: t.TempDir()}
+	if err := os.MkdirAll(p.OutLogsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureDirs(p); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]os.FileMode{p.ControlDir(): 0o700, p.InDir(): 0o700, p.OutDir(): 0o755, p.OutLogsDir(): 0o755} {
+		fi, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fi.Mode().Perm(); got != want {
+			t.Errorf("%s has mode %o, want %o", dir, got, want)
+		}
+	}
+}
