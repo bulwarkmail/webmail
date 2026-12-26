@@ -19,6 +19,7 @@ vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async ()
 import { useAuthStore as auth } from '../auth-store';
 import { useAccountStore as accounts } from '../account-store';
 import * as nav from '@/lib/browser-navigation';
+import { readAccountSettings, writeAccountSettings } from '@/lib/plugin-sandbox/storage-scope';
 import { clients as connectedClients, refusedAtConnect } from '../auth/connected-clients';
 let requests: Array<{ url: string; method: string }>;
 const redirect = vi.fn();
@@ -178,6 +179,35 @@ describe('account entries outlive an unrestorable session', () => {
     expect(auth.getState().isAuthenticated).toBe(false);
     expect(localStorage.getItem('email-snapshot')).toBeNull();
     expect(localStorage.getItem('auth-storage')).toBeNull();
+  });
+
+  it("keeps an account's plugin settings when its session ends, until it signs out or is removed", async () => {
+    const [alice, bob] = [entry('alice'), entry('bob', 1)];
+    const settingsOf = (account: AccountEntry) => readAccountSettings('notes', account.id);
+    for (const account of [alice, bob]) writeAccountSettings('notes', account.id, { kept: account.label });
+
+    // Alice's session ended, then Bob signs out.
+    seed([alice]);
+    await auth.getState().checkAuth();
+    expect(settingsOf(alice)).toEqual({ kept: 'alice' });
+    accounts.setState((state) => ({ accounts: [...state.accounts, bob], activeAccountId: bob.id }));
+    auth.setState({ isAuthenticated: true, activeAccountId: bob.id, authMode: 'basic' });
+    await auth.getState().logout();
+    expect(settingsOf(bob)).toBeNull();
+    expect(settingsOf(alice)).toEqual({ kept: 'alice' });
+
+    auth.getState().removeAccount(alice.id);
+    expect(settingsOf(alice)).toBeNull();
+  });
+
+  it('keeps plugin settings at a session limit for a remembered account only', async () => {
+    const remembered = entry('alice');
+    const unticked = { ...entry('bob', 1), rememberMe: false };
+    for (const account of [remembered, unticked]) writeAccountSettings('notes', account.id, { key: 'secret' });
+    seed([remembered, unticked]);
+    await auth.getState().logoutAll({ endProviderSession: false, keepLocalData: true });
+    expect(readAccountSettings('notes', remembered.id)).toEqual({ key: 'secret' });
+    expect(readAccountSettings('notes', unticked.id)).toBeNull();
   });
 
   it('forgets all entries on explicit sign-out of all accounts', async () => {
