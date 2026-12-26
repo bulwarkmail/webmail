@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, DragEvent } from "react";
 import { canDragNativeFiles, copyFilesToClipboard, startNativeFileDrag } from "@/lib/desktop/file-drag";
 import { ATTACHMENT_DRAG_MIME } from "@/lib/attachment-drag-payload";
+import { activeLogin, markDrag } from "@/lib/drag-origin";
 
 // Chromium ships the `DownloadURL` DataTransfer entry, which the OS reads on
 // drop to materialize a real file. Firefox and Safari ignore it. A blob-backed
@@ -164,6 +165,7 @@ export function useAttachmentDrag(
         : null;
       if (token) {
         e.dataTransfer.setData(ATTACHMENT_DRAG_MIME, token);
+        markDrag(e.dataTransfer, source.sourceAccountId ?? activeLogin());
         e.dataTransfer.effectAllowed = "copyMove";
       }
 

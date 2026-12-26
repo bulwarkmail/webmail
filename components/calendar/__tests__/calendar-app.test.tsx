@@ -1,3 +1,4 @@
+import { draggedData } from '@/lib/__tests__/helpers/drag-transfer';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
@@ -546,7 +547,7 @@ function dropOnMonthDay(day: RegExp, event: CalendarEvent) {
   const cell = monthCell(day);
   if (!cell) throw new Error(`no cell ${day}`);
   const json = JSON.stringify({ type: 'calendar-event', eventId: event.id, originalStart: event.start, duration: event.duration });
-  fireEvent.drop(cell, { dataTransfer: { types: ['application/x-calendar-event'], getData: () => json } });
+  fireEvent.drop(cell, { dataTransfer: draggedData({ 'application/x-calendar-event': json }) });
 }
 
 describe('CalendarApp dragging', () => {

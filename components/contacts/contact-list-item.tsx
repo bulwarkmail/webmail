@@ -1,5 +1,6 @@
 "use client";
 
+import { activeLogin, markDrag } from "@/lib/drag-origin";
 import { useCallback, useRef, type DragEvent } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useTranslations } from "next-intl";
@@ -53,6 +54,7 @@ export function ContactListItem({ contact, isSelected, isChecked, hasSelection, 
     e.dataTransfer.effectAllowed = "copyMove";
     e.dataTransfer.setData("application/x-contact-ids", JSON.stringify(ids));
     e.dataTransfer.setData("text/plain", name || email || contact.id);
+    markDrag(e.dataTransfer, activeLogin());
 
     setTextDragImage(e.dataTransfer, ids.length === 1 && name ? name : t("drag_count", { count: ids.length }));
   }, [contact.id, name, email, selectedContactIds, t]);
