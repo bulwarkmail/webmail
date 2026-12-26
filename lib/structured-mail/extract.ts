@@ -5,6 +5,7 @@
  * that renders the mail is a separate path and isn't touched.
  */
 import { parseLenientJson } from './json-repair';
+import { holdAutoDirections } from '../text-direction';
 
 export type RawItem = Record<string, unknown>;
 export interface ExtractedItem {
@@ -34,7 +35,7 @@ const SCHEMA_ITEMTYPE = /^https?:\/\/(?:www\.)?schema\.org\/([A-Za-z]+)\/?$/i;
 const QUOTED_CONTAINERS = 'blockquote, .gmail_quote, .moz-forward-container, #appendonsend, #divRplyFwdMsg';
 
 export function defaultParseHtml(html: string): Document {
-  return new DOMParser().parseFromString(html, 'text/html');
+  return new DOMParser().parseFromString(holdAutoDirections(html), 'text/html');
 }
 
 export function mayContainStructuredData(html: string): boolean {

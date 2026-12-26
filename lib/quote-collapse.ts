@@ -26,6 +26,7 @@ import { dotsSvg } from '@/components/icons/markup';
 import { escapeHtml } from './html-escape';
 import { boundNesting } from './html-nesting';
 import { parseHtmlSafely } from './email-text';
+import { holdAutoDirections, releaseAutoDirections } from './text-direction';
 import { BODY_PART_ATTR, BODY_QUOTE_ATTR, isQuoteAtEnd, ownQuote } from './own-body-parts';
 
 // Order matters only for readability - document order decides which marker
@@ -69,12 +70,14 @@ const ALL_SELECTORS = [...CONTAINER_SELECTORS, ...SEPARATOR_SELECTORS].join(',')
 export function groupNativeReplyQuote(html: string): string {
   if (typeof document === 'undefined' || !html.includes('data-reply-quote-start') || !html.includes('data-quoted-html')) return html;
 
-  // A template keeps the untrusted email inert until it goes through the reader's sanitizer.
-  const template = document.createElement('template');
-  template.innerHTML = boundNesting(html);
-  const doc = template.content.ownerDocument;
+  // A document of its own keeps the untrusted email inert until it goes through
+  // the reader's sanitizer. Not a <template>: Chromium takes quadratic time to
+  // fill one with a `dir="auto"` element.
+  const doc = document.implementation.createHTMLDocument('');
+  const holder = doc.body;
+  holder.innerHTML = boundNesting(holdAutoDirections(html));
   const range = doc.createRange();
-  for (const quote of template.content.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
+  for (const quote of holder.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
     const attribution = quote.previousElementSibling!;
     if (attribution.closest('[data-quoted-html]')) continue;
     range.setStartAfter(attribution);
@@ -85,7 +88,7 @@ export function groupNativeReplyQuote(html: string): string {
     range.setStartBefore(attribution);
     range.setEndAfter(quote);
     range.surroundContents(group);
-    return template.innerHTML;
+    return releaseAutoDirections(holder.innerHTML);
   }
   return html;
 }

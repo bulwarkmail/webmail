@@ -5,6 +5,7 @@ import { framePolicyStyle, restrictMediaControls } from './device-frame';
 import { hasFullBleedCanvas } from './email-full-bleed';
 import { namesTag } from './html-nesting';
 import { protectOwnParts } from './own-body-parts';
+import { htmlDirection } from './text-direction';
 
 /**
  * The srcdoc document a sanitized message body renders in: its CSP and
@@ -153,5 +154,5 @@ ${framePolicyStyle(frame.noPrint, frame.noDownloads)}${ownStyled.css}<style>
   pre { white-space: pre-wrap; word-wrap: break-word; }
   ${wordHtmlCSS}
   ${darkModeCSS}
-</style><style>${HELD_LINK_CSS}</style></head><body dir="auto">${holdFrameLinks(resolveColorSchemeMedia(html, recolorDark))}<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style>${frame.readingCss ? `<style>${frame.readingCss}</style>` : ''}</body></html>`;
+</style><style>${HELD_LINK_CSS}</style></head><body dir="${htmlDirection(html)}">${holdFrameLinks(resolveColorSchemeMedia(html, recolorDark))}<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style>${frame.readingCss ? `<style>${frame.readingCss}</style>` : ''}</body></html>`;
 }

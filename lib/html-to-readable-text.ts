@@ -9,6 +9,7 @@
  */
 
 import { parseHtmlSafely } from './email-text';
+import { holdAutoDirections } from './text-direction';
 import { trimEndOf } from './trim-end';
 
 const BLOCK = new Set([
@@ -52,7 +53,7 @@ function tidyLines(pieces: string[]): string {
 
 export function htmlToReadableText(html: string): string {
   if (!html) return '';
-  const doc = parseHtmlSafely(html);
+  const doc = parseHtmlSafely(holdAutoDirections(html));
   let out: string[] = [];
   // Pending line breaks, so runs of empty blocks collapse to one blank line.
   let pendingBreaks = 0;
