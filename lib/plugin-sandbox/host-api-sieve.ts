@@ -23,14 +23,13 @@ async function doSieveGetActiveScript(): Promise<{ id: string; name: string; con
  * the supported way for a plugin to install/update its managed section
  * (e.g. the inbox-category classifier) without clobbering user filters.
  */
-async function doSieveRegenerate(): Promise<void> {
+async function doSieveRegenerate(pluginId: string): Promise<void> {
   const client = requireClient();
   if (!client.supportsSieve()) throw new Error('Sieve is not supported by this server');
   // Not from the filter store: a background plugin may call this before it
   // was ever filled, or while Settings reads the filters.
   const accountId = client.getSieveAccountId();
-  await regenerateAccountFilters(client, accountId);
-  refreshFilterStore(client, accountId);
+  if (await regenerateAccountFilters(client, accountId, pluginId)) refreshFilterStore(client, accountId);
 }
 
 export const SIEVE_METHODS: ApiMethods = {
@@ -50,5 +49,5 @@ export const SIEVE_METHODS: ApiMethods = {
       return requireClient().validateSieveScript(args[0]);
     },
   },
-  'sieve.regenerate': { permission: 'filters:write', rate: WRITE_RATES.sieve, run: async () => { await doSieveRegenerate(); } },
+  'sieve.regenerate': { permission: 'filters:write', rate: WRITE_RATES.sieve, run: async (plugin) => { await doSieveRegenerate(plugin.id); } },
 };

@@ -194,6 +194,63 @@ describe('api.sieve.regenerate', () => {
     expect(srv.client.createSieveScript).toHaveBeenCalledWith('filters', expect.stringContaining(SECTION), true, 'acc1');
   });
 
+  describe('with a plugin that stops every save until it heard which filters are there', () => {
+    let heard: string[][];
+    beforeEach(() => {
+      heard = [];
+      filterHooks.onFiltersLoaded.register('tabs', (rules: { name: string }[]) => { heard.push(rules.map((r) => r.name)); });
+      filterHooks.onBeforeFiltersSave.register('tabs', () => heard.length > 0);
+    });
+
+    it('writes its section, a rule from a message and a renamed tag', async () => {
+      await regenerate();
+      expect(srv.state.content).toContain(SECTION);
+      expect(heard).toEqual([['Invoices']]);
+
+      heard = [];
+      await call(ASSISTANT, 'filters.create', { ...RULE, actions: [{ type: 'add_label', tagId: 'work' }] });
+      // As they were read, without the rule that is about to be written.
+      expect(heard).toEqual([['Invoices']]);
+
+      heard = [];
+      const outcome = await useFilterStore.getState().renameKeywordInFilters(srv.client, 'work', 'job');
+      expect(outcome.changed).toBe(1);
+      expect(heard).toEqual([['Newsletters', 'Invoices']]);
+    });
+
+    it('tells it of no filters that could not be read', async () => {
+      vi.mocked(srv.client.getSieveScriptContent).mockRejectedValueOnce(new Error('503'));
+      await expect(regenerate()).rejects.toThrow(/could not be read/);
+      expect(heard).toEqual([]);
+      expect(srv.state.content).toBe(own);
+    });
+  });
+
+  it('ends for a plugin that regenerates whenever it hears of filters, and keeps the rule being saved', async () => {
+    let calls = 0;
+    filterHooks.onFiltersLoaded.register('tabs', async () => {
+      // A plugin's call comes a moment later than the event.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (++calls < 20) await regenerate();
+    });
+    // The page holds these filters, so it reads them again after a write.
+    await useFilterStore.getState().fetchFilters(srv.client, 'acc1');
+    await vi.waitFor(() => expect(srv.state.content).toContain(SECTION));
+    await call(ASSISTANT, 'filters.create', RULE);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(calls).toBeLessThan(10);
+    expect(parseScript(srv.state.content).rules.map((r) => r.name)).toEqual(['Newsletters', 'Invoices']);
+    expect(srv.state.content).toContain(SECTION);
+  });
+
+  it('leaves a script alone that another client changed while the plugin was asked', async () => {
+    const theirs = `${own}\n# theirs\nkeep;\n`;
+    filterHooks.onBeforeFiltersSave.register('tabs', () => { srv.state.content = theirs; return true; });
+    await expect(regenerate()).rejects.toThrow(/changed since/);
+    expect(srv.state.content).toBe(theirs);
+  });
+
   it('keeps every line of a script with rules written above Bulwark\'s', async () => {
     const mixed = `require ["copy"];\n\nredirect :copy "archive@corp.example";\n\n${own}`;
     srv.state.content = mixed;

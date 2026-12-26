@@ -13,6 +13,7 @@ import {
   FiltersChangedError, FiltersNotLoadedError, OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff,
   filterRuleToView, isScriptUnchanged, isVacationAudienceIdle, type KnownScript,
   readAccountFilters, renderFiltersScript, supportsInclude, vacationScriptToInclude, writeFiltersScript,
+  writeReadFilters,
 } from '@/lib/filters/account-filters';
 import { countKeywordUses, renameKeywordInRules } from '@/lib/sieve/keyword-rename';
 import { filterHooks } from '@/lib/plugin-hooks';
@@ -527,8 +528,9 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     if (changed === 0) return { changed: 0, unhandled: countKeywordUses(filters.content, oldId) };
 
     // A plugin can veto filter saves; the caller warns when this throws.
-    await assertFiltersSaveAllowed(rules);
-    const written = await writeFiltersScript(client, accountId, renderFiltersScript(rules, filters), filters.script.id);
+    const scriptId = filters.script.id;
+    const written = await writeReadFilters(client, filters, rules, () =>
+      writeFiltersScript(client, accountId, renderFiltersScript(rules, filters), scriptId));
     // Count what still names the old tag in the script actually written,
     // after the plugin transform: a rule kept verbatim, a test comparing
     // against the keyword, or a section a plugin just grafted back on.
