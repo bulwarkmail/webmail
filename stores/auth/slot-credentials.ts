@@ -462,7 +462,7 @@ async function signInOf(res: Response): Promise<SlotSignIn & { error?: unknown }
  * client or server. The same sign-in time settles it. A later sign-in is the
  * account's own when it names the account on its server, and unknown while it
  * has no name yet. Only where the times can't be compared the stored list decides:
- * every tab writes all of it, so an old tab can put its own view there.
+ * a tab of an older version writes all of it, its own old view included.
  */
 function ownerOf(account: AccountEntry, signIn: SlotSignIn, { lite = false } = {}): 'own' | 'other' | 'unknown' {
   if (signIn.at !== undefined && signIn.at === account.signedInAt) return 'own';

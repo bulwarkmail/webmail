@@ -249,9 +249,10 @@ describe('proxy', () => {
   it('keeps the webmail login\'s cookie slot to itself', async () => {
     await connect('app-pw');
 
-    await call({ headers: new Headers({ depth: '1', 'x-jmap-cookie-slot': '1' }) });
+    await call({ headers: new Headers({ depth: '1', 'x-jmap-cookie-slot': '1', 'x-jmap-cookie-account': 'alice' }) });
 
     expect(seen[0].headers['x-jmap-cookie-slot']).toBeUndefined();
+    expect(seen[0].headers['x-jmap-cookie-account']).toBeUndefined();
     expect(seen[0].headers.depth).toBe('1');
   });
 
