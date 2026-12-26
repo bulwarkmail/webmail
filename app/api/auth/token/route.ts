@@ -34,7 +34,7 @@ import {
   storeIdToken,
 } from '@/lib/oauth/end-session';
 import { clearSlotSignIn } from '@/lib/oauth/provider-sign-in-cookies';
-import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, tokenServerUrl, type TokenServer } from '@/lib/oauth/slot-renewal';
+import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, tokenServerUrl, wasSignedOut, type TokenServer } from '@/lib/oauth/slot-renewal';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
@@ -345,7 +345,13 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     // account comes back with no sign-in if the policy does.
     const refusedByDevice = upstream ? devicePolicyServerRefusal(upstream.serverUrl) : null;
     if (refusedByDevice) return refusedByDevice;
+    // A token a sign-out dropped is not spent, and what a renewal that was
+    // under way got for it is not written back. Cookies are left as they are:
+    // a newer sign-in may hold the slot by now.
+    const signedOutAnswer = () => NextResponse.json({ error: 'signed_out' }, { status: 401 });
+    if (wasSignedOut(refreshToken)) return signedOutAnswer();
     const redemption = await redeemRefreshToken(refreshToken, serverId, upstream);
+    if (wasSignedOut(refreshToken)) return signedOutAnswer();
     if (redemption.kind === 'unreachable') {
       logger.warn('Token refresh: provider unreachable', { error: redemption.message });
       return NextResponse.json({ error: 'Token endpoint unavailable' }, { status: 503 });
