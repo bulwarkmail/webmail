@@ -442,7 +442,7 @@ function buildMetadata(
 }
 
 /** The include of the server's vacation script, narrowed to the audience if there is one. */
-function vacationIncludeLines(
+export function vacationIncludeLines(
   scriptName: string,
   audience: VacationAudience | undefined,
   audiencePeriod: string[] | null,
@@ -474,8 +474,18 @@ function vacationIncludeLines(
   return lines;
 }
 
+/** The auto-reply as a command of this script. */
+export function vacationCommandLine(vacation: VacationSieveConfig): string {
+  const parts: string[] = [];
+  if (vacation.subject) {
+    parts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
+  }
+  parts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
+  return `vacation ${parts.join(' ')};`;
+}
+
 /** Forwarding from the vacation card, within its period. */
-function vacationForwardLines(forward: VacationForward, period: string[], spamGuard: boolean): string[] {
+export function vacationForwardLines(forward: VacationForward, period: string[], spamGuard: boolean): string[] {
   // Spam is not passed on: it stays here for the server's own handling.
   const tests = [...period, ...(spamGuard ? [SPAM_GUARD] : [])];
   const condition = tests.length === 0 ? 'true' : tests.length === 1 ? tests[0] : `allof(${tests.join(', ')})`;
@@ -488,7 +498,7 @@ function vacationForwardLines(forward: VacationForward, period: string[], spamGu
 }
 
 /** The if-block of one enabled rule, or null when the rule cannot be written. */
-function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
+export function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
   if (rule.conditions.length === 0 || rule.actions.length === 0) {
     debug.warn('filters', `Skipping rule "${rule.name}": empty conditions or actions`);
     return null;
@@ -634,12 +644,7 @@ export function generateScript(
   if (vacation?.isEnabled) {
     lines.push('');
     lines.push(VACATION_COMMENT);
-    const vacationParts: string[] = [];
-    if (vacation.subject) {
-      vacationParts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
-    }
-    vacationParts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
-    lines.push(`vacation ${vacationParts.join(' ')};`);
+    lines.push(vacationCommandLine(vacation));
   }
 
   if (forward && forwardPeriod) {
