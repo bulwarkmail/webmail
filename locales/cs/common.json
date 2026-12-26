@@ -3388,7 +3388,8 @@
       "script_mode_title": "Vaše filtry jsou skript",
       "managed_by_tooltip": "Spravováno aplikací {source}. Úpravy provádějte v příslušné aplikaci nebo použijte editor zdrojového kódu Sieve.",
       "server_rules": "Pravidla serveru",
-      "server_rules_description": "Přidal je váš poskytovatel pošty. Běží před vašimi filtry a tady je změnit nelze.",
+      "also_in_script": "Také v tomto skriptu",
+      "marked_as": "Označeno jako „{name}“",
       "quick_rule_names": {
         "move_sender": "Přesunout od {sender} do {folder}",
         "move_domain": "Přesunout od @{domain} do {folder}",
@@ -8992,10 +8993,7 @@
     "remove": "Odebrat plugin"
   },
   "plugin_safety": {
-    "section_title": "Pravidla z {id}",
-    "section_description": "Přidal je plugin, který tu není nainstalovaný. Na vaši poštu se stále uplatňují.",
     "section_remove": "Odebrat",
-    "section_removed": "Pravidla z {id} odebrána",
     "notice_label": "{title}, od {plugin}",
     "uninstall_starts_once": "{name} je vypnutý. Spustí se ještě jednou s oprávněními, která jste mu dali, aby odstranil, co ve vašem účtu nastavil."
   },

@@ -3394,7 +3394,8 @@
       "script_mode_title": "你的篩選器是一段指令碼",
       "managed_by_tooltip": "由 {source} 管理。請在該應用程式中編輯，或使用原始 Sieve 編輯器。",
       "server_rules": "伺服器規則",
-      "server_rules_description": "這些規則由您的郵件服務商新增，會在您的篩選器之前執行，無法在此變更。",
+      "also_in_script": "此指令碼中的其他內容",
+      "marked_as": "標示為「{name}」",
       "quick_rule_names": {
         "move_sender": "將 {sender} 的郵件移至 {folder}",
         "move_domain": "將 @{domain} 的郵件移至 {folder}",
@@ -8991,10 +8992,7 @@
     "remove": "移除外掛"
   },
   "plugin_safety": {
-    "section_title": "來自 {id} 的規則",
-    "section_description": "由此處未安裝的外掛程式新增，仍會套用到你的郵件。",
     "section_remove": "移除",
-    "section_removed": "已移除來自 {id} 的規則",
     "notice_label": "{title}，來自 {plugin}",
     "uninstall_starts_once": "{name} 已關閉。它會以你授予的權限再啟動一次，以移除它在你帳戶中設定的內容。"
   },

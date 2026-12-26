@@ -3269,7 +3269,8 @@
       "script_mode_title": "המסננים שלך הם סקריפט",
       "managed_by_tooltip": "מנוהל על ידי {source}. ערוך אותו ביישום זה, או השתמש בעורך Sieve הגולמי.",
       "server_rules": "כללי שרת",
-      "server_rules_description": "ספק הדואר שלך הוסיף אותם. הם פועלים לפני המסננים שלך ואי אפשר לשנות אותם כאן.",
+      "also_in_script": "גם בסקריפט הזה",
+      "marked_as": "מסומן בשם “{name}”",
       "quick_rule_names": {
         "move_sender": "העבר מ-{sender} אל {folder}",
         "move_domain": "העבר מ-@{domain} אל {folder}",
@@ -8991,10 +8992,7 @@
     "remove": "הסרת התוסף"
   },
   "plugin_safety": {
-    "section_title": "כללים מ-{id}",
-    "section_description": "נוספו על ידי תוסף שאינו מותקן כאן. הם עדיין פועלים על הדואר שלך.",
     "section_remove": "הסרה",
-    "section_removed": "הכללים מ-{id} הוסרו",
     "notice_label": "{title}, מאת {plugin}",
     "uninstall_starts_once": "{name} כבוי. הוא יופעל פעם נוספת, עם ההרשאות שנתת לו, כדי להסיר את מה שהגדיר בחשבון שלך."
   },

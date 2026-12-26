@@ -3397,7 +3397,8 @@
       "script_mode_title": "Bộ lọc của bạn là một script",
       "managed_by_tooltip": "Do {source} quản lý. Hãy chỉnh sửa trong ứng dụng đó hoặc dùng trình chỉnh sửa mã Sieve.",
       "server_rules": "Quy tắc máy chủ",
-      "server_rules_description": "Nhà cung cấp thư của bạn đã thêm các quy tắc này. Chúng chạy trước bộ lọc của bạn và không thể thay đổi ở đây.",
+      "also_in_script": "Cũng có trong script này",
+      "marked_as": "Được ghi là “{name}”",
       "quick_rule_names": {
         "move_sender": "Chuyển từ {sender} tới {folder}",
         "move_domain": "Chuyển từ @{domain} sang {folder}",
@@ -8994,10 +8995,7 @@
     "remove": "Gỡ plugin"
   },
   "plugin_safety": {
-    "section_title": "Quy tắc từ {id}",
-    "section_description": "Do một plugin chưa được cài ở đây thêm vào. Chúng vẫn áp dụng cho thư của bạn.",
     "section_remove": "Gỡ bỏ",
-    "section_removed": "Đã gỡ quy tắc từ {id}",
     "notice_label": "{title}, từ {plugin}",
     "uninstall_starts_once": "{name} đang tắt. Nó sẽ chạy thêm một lần với các quyền bạn đã cấp để gỡ những gì nó đã thiết lập trong tài khoản của bạn."
   },

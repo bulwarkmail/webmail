@@ -3390,7 +3390,8 @@
       "script_mode_title": "Ваші фільтри — це скрипт",
       "managed_by_tooltip": "Керується {source}. Редагуйте в тому додатку або використовуйте редактор Sieve.",
       "server_rules": "Правила сервера",
-      "server_rules_description": "Їх додав ваш поштовий провайдер. Вони спрацьовують раніше за ваші фільтри, і змінити їх тут не можна.",
+      "also_in_script": "Також у цьому скрипті",
+      "marked_as": "Позначено як «{name}»",
       "quick_rule_names": {
         "move_sender": "Переміщувати від {sender} до {folder}",
         "move_domain": "Переміщувати від @{domain} до {folder}",
@@ -8994,10 +8995,7 @@
     "remove": "Вилучити плагін"
   },
   "plugin_safety": {
-    "section_title": "Правила з {id}",
-    "section_description": "Додані плагіном, який тут не встановлено. Вони й далі застосовуються до вашої пошти.",
     "section_remove": "Видалити",
-    "section_removed": "Правила з {id} видалено",
     "notice_label": "{title}, від {plugin}",
     "uninstall_starts_once": "{name} вимкнено. Він запуститься ще раз із наданими вами дозволами, щоб видалити те, що налаштував у вашому обліковому записі."
   },

@@ -6885,7 +6885,8 @@
       "script_mode_title": "ตัวกรองของคุณเป็นสคริปต์",
       "managed_by_tooltip": "จัดการโดย {source} แก้ไขในแอปนั้น หรือใช้ตัวแก้ไข Sieve โดยตรง",
       "server_rules": "กฎของเซิร์ฟเวอร์",
-      "server_rules_description": "ผู้ให้บริการอีเมลของคุณเพิ่มกฎเหล่านี้ไว้ กฎจะทำงานก่อนตัวกรองของคุณและแก้ไขที่นี่ไม่ได้",
+      "also_in_script": "สิ่งอื่นในสคริปต์นี้",
+      "marked_as": "ระบุว่าเป็น “{name}”",
       "quick_rule_names": {
         "move_sender": "ย้ายจาก {sender} ไปที่ {folder}",
         "move_domain": "ย้ายจาก @{domain} ไปที่ {folder}",
@@ -8990,10 +8991,7 @@
     "remove": "ลบปลั๊กอิน"
   },
   "plugin_safety": {
-    "section_title": "กฎจาก {id}",
-    "section_description": "เพิ่มโดยปลั๊กอินที่ไม่ได้ติดตั้งที่นี่ และยังคงทำงานกับอีเมลของคุณ",
     "section_remove": "ลบ",
-    "section_removed": "ลบกฎจาก {id} แล้ว",
     "notice_label": "{title} จาก {plugin}",
     "uninstall_starts_once": "{name} ปิดอยู่ จะเริ่มทำงานอีกครั้งด้วยสิทธิ์ที่คุณให้ไว้ เพื่อลบสิ่งที่ตั้งค่าไว้ในบัญชีของคุณ"
   },

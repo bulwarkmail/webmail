@@ -3397,7 +3397,8 @@
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
-      "server_rules_description": "Your mail host added these. They run before your filters and can't be changed here.",
+      "also_in_script": "Also in this script",
+      "marked_as": "Marked as “{name}”",
       "quick_rule_names": {
         "move_sender": "Move from {sender} to {folder}",
         "move_domain": "Move from @{domain} to {folder}",
@@ -8994,10 +8995,7 @@
     "remove": "Remove plugin"
   },
   "plugin_safety": {
-    "section_title": "Rules from {id}",
-    "section_description": "Added by a plugin that isn't installed here. They still run on your mail.",
     "section_remove": "Remove",
-    "section_removed": "Rules from {id} removed",
     "notice_label": "{title}, from {plugin}",
     "uninstall_starts_once": "{name} is off. It starts once more, with the permissions you gave it, to remove what it set up in your account."
   },

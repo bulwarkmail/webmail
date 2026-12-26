@@ -3387,7 +3387,8 @@
       "script_mode_title": "你的过滤器是一个脚本",
       "managed_by_tooltip": "由 {source} 管理。请在该应用中编辑，或使用原始 Sieve 编辑器。",
       "server_rules": "服务器规则",
-      "server_rules_description": "这些规则由您的邮件服务商添加，会在您的过滤器之前运行，无法在此更改。",
+      "also_in_script": "此脚本中的其他内容",
+      "marked_as": "标记为“{name}”",
       "quick_rule_names": {
         "move_sender": "将 {sender} 的邮件移至 {folder}",
         "move_domain": "将 @{domain} 的邮件移至 {folder}",
@@ -8991,10 +8992,7 @@
     "remove": "移除插件"
   },
   "plugin_safety": {
-    "section_title": "来自 {id} 的规则",
-    "section_description": "由此处未安装的插件添加，仍会作用于你的邮件。",
     "section_remove": "移除",
-    "section_removed": "已移除来自 {id} 的规则",
     "notice_label": "{title}，来自 {plugin}",
     "uninstall_starts_once": "{name} 已关闭。它会以你授予的权限再启动一次，以移除它在你账户中设置的内容。"
   },

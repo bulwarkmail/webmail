@@ -3388,7 +3388,8 @@
       "script_mode_title": "Dine filtre er et script",
       "managed_by_tooltip": "Administreres af {source}. Redigér det i den pågældende app, eller brug raw Sieve-editoren.",
       "server_rules": "Serverregler",
-      "server_rules_description": "Din mailudbyder har tilføjet dem. De kører før dine filtre og kan ikke ændres her.",
+      "also_in_script": "Også i dette script",
+      "marked_as": "Mærket som “{name}”",
       "quick_rule_names": {
         "move_sender": "Flyt fra {sender} til {folder}",
         "move_domain": "Flyt fra @{domain} til {folder}",
@@ -8989,10 +8990,7 @@
     "remove": "Fjern plugin"
   },
   "plugin_safety": {
-    "section_title": "Regler fra {id}",
-    "section_description": "Tilføjet af et plugin, der ikke er installeret her. De gælder stadig for din post.",
     "section_remove": "Fjern",
-    "section_removed": "Regler fra {id} fjernet",
     "notice_label": "{title}, fra {plugin}",
     "uninstall_starts_once": "{name} er slået fra. Det starter én gang til med de tilladelser, du gav det, for at fjerne det, det har sat op på din konto."
   },

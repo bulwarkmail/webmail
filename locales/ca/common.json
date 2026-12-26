@@ -3395,7 +3395,8 @@
       "script_mode_title": "Els teus filtres són un script",
       "managed_by_tooltip": "Gestionat per {source}. Editeu-ho en aquesta aplicació, o utilitzeu l'editor Sieve en brut.",
       "server_rules": "Regles del servidor",
-      "server_rules_description": "Les ha afegit el vostre proveïdor de correu. S'executen abans dels vostres filtres i no es poden canviar aquí.",
+      "also_in_script": "També en aquest script",
+      "marked_as": "Marcat com a «{name}»",
       "quick_rule_names": {
         "move_sender": "Mou de {sender} a {folder}",
         "move_domain": "Mou de @{domain} a {folder}",
@@ -8992,10 +8993,7 @@
     "remove": "Treu el connector"
   },
   "plugin_safety": {
-    "section_title": "Regles de {id}",
-    "section_description": "Afegides per un connector que no està instal·lat aquí. Encara s'apliquen al teu correu.",
     "section_remove": "Elimina",
-    "section_removed": "Regles de {id} eliminades",
     "notice_label": "{title}, de {plugin}",
     "uninstall_starts_once": "{name} està desactivat. S'inicia un cop més, amb els permisos que li vas donar, per treure el que va configurar al teu compte."
   },

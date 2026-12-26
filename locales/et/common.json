@@ -3392,7 +3392,8 @@
       "script_mode_title": "Sinu filtrid on skript",
       "managed_by_tooltip": "Hallatud {source} poolt. Muuda seda vastavas rakenduses või kasuta Sieve lähtekoodi redaktorit.",
       "server_rules": "Serveri reeglid",
-      "server_rules_description": "Need lisas sinu e-posti teenuse pakkuja. Need käivituvad enne sinu filtreid ja neid ei saa siin muuta.",
+      "also_in_script": "Selles skriptis on ka",
+      "marked_as": "Märgitud kui „{name}“",
       "quick_rule_names": {
         "move_sender": "Liiguta saatjalt {sender} kausta {folder}",
         "move_domain": "Liiguta domeenilt @{domain} kausta {folder}",
@@ -8989,10 +8990,7 @@
     "remove": "Eemalda pistikprogramm"
   },
   "plugin_safety": {
-    "section_title": "Reeglid: {id}",
-    "section_description": "Lisas lisandmoodul, mida siin pole paigaldatud. Need kehtivad endiselt sinu kirjadele.",
     "section_remove": "Eemalda",
-    "section_removed": "Reeglid eemaldatud: {id}",
     "notice_label": "{title}, allikas: {plugin}",
     "uninstall_starts_once": "{name} on välja lülitatud. See käivitub veel korra sinu antud õigustega, et eemaldada, mida see sinu kontol seadistas."
   },
