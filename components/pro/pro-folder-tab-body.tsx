@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { MailApp } from "@/components/mail/mail-app";
 import { useTabLogin } from "@/components/pro/pro-tab-login";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
+import { installMailMotion } from "@/lib/mail-list-motion";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -42,7 +43,11 @@ export function ProFolderTabBody({ tabId, data }: { tabId: string; data: ProFold
 
 function FolderMail({ tabId, login, mailboxId }: { tabId: string; login: string; mailboxId: string }) {
   const tFolder = useTranslations("sidebar.mailboxes");
-  const [view] = useState(() => createTabEmailStore(useEmailStore, { login, mailboxId }));
+  const [view] = useState(() => {
+    const created = createTabEmailStore(useEmailStore, { login, mailboxId });
+    installMailMotion(created.store, tabId);
+    return created;
+  });
   // Before anything in it loads.
   useLayoutEffect(() => view.follow(), [view]);
   const inFront = useIsFocusedProTab();

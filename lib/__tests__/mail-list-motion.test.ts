@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useEmailStore } from '@/stores/email-store';
+import { createTabEmailStore } from '@/stores/email/tab-store';
 import { installMailMotion } from '../mail-list-motion';
 import { renderHook } from '@testing-library/react';
 import { useListboxFocus } from '@/components/email/list-a11y';
@@ -332,6 +333,101 @@ describe('a message leaving the list', () => {
     installMailMotion();
     await useEmailStore.getState().crossAccountMoveEmails(new Map([['acc', ['e3']]]), 'other', 'mb-x', undefined, undefined, { keepOriginal: true });
     expect(animations).toHaveLength(0);
+  });
+});
+
+describe('an action that names its messages instead of the ticked ones', () => {
+  const conversation = () => {
+    document.querySelector('[role="treegrid"]')!.innerHTML = listItem(0, 'e1', 'Lunch on Friday', 'e1 e2') + listItem(1, 'e3', 'Re: plans');
+    layout();
+  };
+  const never = () => new Promise(() => {});
+
+  it('fades a conversation archived from its own row, with nothing ticked', () => {
+    conversation();
+    useEmailStore.setState({ batchArchive: never } as never);
+    installMailMotion();
+    void useEmailStore.getState().batchArchive(client, undefined, new Set(['e1', 'e2']));
+    expect(slidOut('Lunch on Friday')).toBe(true);
+  });
+
+  it('fades the archived conversation and leaves the ticked row alone', () => {
+    conversation();
+    useEmailStore.setState({ batchArchive: never, selectedEmailKeys: new Set(['e3']) } as never);
+    installMailMotion();
+    void useEmailStore.getState().batchArchive(client, undefined, new Set(['e1', 'e2']));
+    expect(slidOut('Lunch on Friday')).toBe(true);
+    expect(slidOut('Re: plans')).toBe(false);
+  });
+
+  it('fades a conversation moved from its own row', () => {
+    conversation();
+    useEmailStore.setState({ batchMoveToMailbox: never } as never);
+    installMailMotion();
+    void useEmailStore.getState().batchMoveToMailbox(client, 'mb-work', undefined, [], new Set(['e1', 'e2']));
+    expect(slidOut('Lunch on Friday')).toBe(true);
+  });
+
+  it('fades a conversation deleted from its own row', () => {
+    conversation();
+    useEmailStore.setState({ batchDelete: never } as never);
+    installMailMotion();
+    void useEmailStore.getState().batchDelete(client, new Set(['e1', 'e2']));
+    expect(slidOut('Lunch on Friday')).toBe(true);
+  });
+});
+
+describe('a folder open in its own tab', () => {
+  it('fades a message archived there, by what that tab lists', () => {
+    const { store } = createTabEmailStore(useEmailStore, { login: 'login-1', mailboxId: 'mb-work' });
+    store.setState({
+      emails: [{ id: 'e2', threadId: 't2' }],
+      moveThreadToMailbox: () => new Promise(() => {}),
+    } as never);
+    useEmailStore.setState({ emails: [], mailboxes: [{ id: 'mb-archive', role: 'archive', name: 'Archive' }], selectedMailbox: 'mb-archive' } as never);
+    installMailMotion(store);
+    void store.getState().moveThreadToMailbox(client, 'e2', 'mb-archive', 'e2');
+    expect(slidOut('Invoice')).toBe(true);
+  });
+
+  it('goes by the folders of its own login, whose ids another login can have too', () => {
+    useEmailStore.setState({
+      mailboxes: [{ id: 'mb-1', role: 'archive', name: 'Archive' }],
+      accountMailboxes: { 'login-2': [{ id: 'mb-1', role: null, name: 'Work' }] },
+    } as never);
+    const { store } = createTabEmailStore(useEmailStore, { login: 'login-2', mailboxId: 'mb-1' });
+    store.setState({ batchArchive: () => new Promise(() => {}) } as never);
+    installMailMotion(store);
+    void store.getState().batchArchive(client, undefined, new Set(['e2']));
+    expect(slidOut('Invoice')).toBe(true);
+  });
+
+  describe('beside the Mail tab', () => {
+    const pane = (tab: string) => [...document.querySelectorAll<HTMLElement>(`[data-pro-tab-body="${tab}"] [role="treegrid"] > *`)];
+    const deleting = { deleteEmail: () => new Promise(() => {}) } as never;
+    beforeEach(() => {
+      const list = (tab: string) => `<div data-pro-tab-body="${tab}"><div role="treegrid">${listItem(0, 'e1', `${tab} first`)}${listItem(1, 'e2', `${tab} second`)}</div></div>`;
+      document.body.innerHTML = list('home-mail') + list('tab-1');
+      ['home-mail', 'tab-1'].forEach((tab, x) => pane(tab).forEach((el, i) => box(el, x * 500, i * ROW_H, 450, ROW_H)));
+    });
+
+    it('leaves the Mail tab as it is when a message goes from the folder', () => {
+      const { store } = createTabEmailStore(useEmailStore, { login: 'login-1', mailboxId: 'mb-work' });
+      store.setState(deleting);
+      installMailMotion(store, 'tab-1');
+      void store.getState().deleteEmail(client, 'e1', false, 'e1');
+      expect(copies().map((c) => c.textContent)).toEqual(['tab-1 first']);
+      expect(pane('tab-1').map(settled)).toEqual([0, 0]);
+      expect(pane('home-mail').map(settled)).toEqual([0, ROW_H]);
+    });
+
+    it('leaves the folder as it is when a message goes from the Mail tab', () => {
+      useEmailStore.setState(deleting);
+      installMailMotion();
+      void useEmailStore.getState().deleteEmail(client, 'e1', false, 'e1');
+      expect(copies().map((c) => c.textContent)).toEqual(['home-mail first']);
+      expect(pane('tab-1').map(settled)).toEqual([0, ROW_H]);
+    });
   });
 });
 

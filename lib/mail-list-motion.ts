@@ -1,8 +1,13 @@
+import type { StoreApi } from "zustand";
 import { useEmailStore } from "@/stores/email-store";
+import { mailboxesInView } from "@/stores/email/routing";
+import type { EmailStore } from "@/stores/email/types";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { around, arrive, depart, NOOP, shown, type Departure, type Surface } from "./list-motion";
 
-type State = ReturnType<typeof useEmailStore.getState>;
+type State = EmailStore;
+type Store = StoreApi<EmailStore>;
+type List = { store: Store; surface: Surface };
 type Args = unknown[];
 
 const LIST_ITEMS = '[role="treegrid"] > *';
@@ -103,14 +108,22 @@ const MAIL: Surface = {
   },
 };
 
-function leavingItems(keys: Iterable<string>): HTMLElement[] {
+function surfaceIn(tabId: string): Surface {
+  const inTab = (el: HTMLElement) => {
+    const body = el.closest<HTMLElement>("[data-pro-tab-body]");
+    return !body || body.dataset.proTabBody === tabId;
+  };
+  return { ...MAIL, items: () => MAIL.items().filter(inTab) };
+}
+
+function leavingItems(keys: Iterable<string>, surface: Surface): HTMLElement[] {
   const wanted = new Set(keys);
   const gone = (row: HTMLElement) => {
     const own = keysOf(row);
     return own.length > 0 && own.every((k) => wanted.has(k) || wanted.has(idOf(k)));
   };
   const out: HTMLElement[] = [];
-  MAIL.items().forEach((item) => {
+  surface.items().forEach((item) => {
     const row = item.querySelector<HTMLElement>(ROW);
     if (!row || !shown(item)) return;
     if (gone(row)) { out.push(item); return; }
@@ -119,7 +132,7 @@ function leavingItems(keys: Iterable<string>): HTMLElement[] {
   return out;
 }
 
-const here = (s: State) => s.mailboxes.find((m) => m.id === s.selectedMailbox);
+const here = (s: State) => mailboxesInView(s).find((m) => m.id === s.selectedMailbox);
 const role = (s: State) => here(s)?.role ?? s.unifiedRole ?? null;
 
 const selection = (s: State) => [...s.selectedEmailKeys];
@@ -138,9 +151,10 @@ function threadOf(s: State, id: string, key?: string): string[] {
   return s.emails.filter((e) => e.threadId === email.threadId && scope(e) === scope(email)).map(emailKeyFor);
 }
 
-const targeted = (s: State, target: unknown) => {
+const targeted = (s: State, target: unknown, named?: unknown) => {
   const t = target as { emailIds?: string[]; accountId?: string } | undefined;
-  return t?.emailIds ? resolve(s, t.emailIds, t.accountId) : selection(s);
+  if (t?.emailIds) return resolve(s, t.emailIds, t.accountId);
+  return named ? [...(named as Set<string>)] : selection(s);
 };
 const unlessHere = (s: State, to: unknown, ids: string[]) => {
   const m = here(s);
@@ -149,14 +163,14 @@ const unlessHere = (s: State, to: unknown, ids: string[]) => {
 
 const LEAVING: Record<string, (s: State, a: Args) => string[] | null> = {
   deleteEmail: (s, [, id, , key]) => (key ? [key as string] : resolve(s, [id as string])),
-  batchDelete: (s) => selection(s),
+  batchDelete: (s, [, named]) => targeted(s, undefined, named),
   moveToMailbox: (s, [, id, to, key]) => unlessHere(s, to, key ? [key as string] : resolve(s, [id as string])),
   moveToMailboxCrossAware: (s, [, id, to, key]) => unlessHere(s, to, key ? [key as string] : resolve(s, [id as string])),
   moveEmailsToMailbox: (s, [, ids, to, , rows]) =>
     unlessHere(s, to, (rows as State["emails"] | undefined)?.map(emailKeyFor) ?? resolve(s, ids as string[])),
   moveThreadToMailbox: (s, [, id, to, key]) => unlessHere(s, to, threadOf(s, id as string, key as string | undefined)),
-  batchMoveToMailbox: (s, [, to, target]) => unlessHere(s, to, targeted(s, target)),
-  batchArchive: (s, [, target]) => (role(s) === "archive" ? null : targeted(s, target)),
+  batchMoveToMailbox: (s, [, to, target, , named]) => unlessHere(s, to, targeted(s, target, named)),
+  batchArchive: (s, [, target, named]) => (role(s) === "archive" ? null : targeted(s, target, named)),
   markAsSpam: (s, [, id, key]) => (role(s) === "junk" ? null : key ? [key as string] : resolve(s, [id as string])),
   batchMarkAsSpam: (s, [, ids]) => (role(s) === "junk" ? null : resolve(s, ids as string[])),
   undoSpam: (s, [, id, key]) => (role(s) === "junk" ? (key ? [key as string] : resolve(s, [id as string])) : null),
@@ -166,12 +180,12 @@ const LEAVING: Record<string, (s: State, a: Args) => string[] | null> = {
     (options as { keepOriginal?: boolean } | undefined)?.keepOriginal ? null : [...(bySource as Map<string, string[]>).values()].flat(),
 };
 
-function start(name: string, args: Args): Departure {
+function start({ store, surface }: List, name: string, args: Args): Departure {
   try {
     if (typeof document === "undefined") return NOOP;
-    const ids = LEAVING[name](useEmailStore.getState(), args);
+    const ids = LEAVING[name](store.getState(), args);
     if (!ids) return NOOP;
-    return depart(leavingItems(ids), MAIL);
+    return depart(leavingItems(ids, surface), surface);
   } catch {
     return NOOP;
   }
@@ -183,32 +197,32 @@ const ARRIVING: Record<string, (s: State, a: Args) => Set<string>> = {
   restoreEmails: restored,
   undoMove: restored,
 };
-type Arrival = { ids: Set<string>; arrival: Departure; pending: number; view: string };
+type Arrival = { store: Store; ids: Set<string>; arrival: Departure; pending: number; view: string };
 let active: Arrival | null = null;
 const view = (s: State) => JSON.stringify([
   s.selectedMailbox, s.selectedKeyword, s.selectedKeywordAccountId, s.searchQuery, s.searchFilters, s.searchMailboxId,
   s.isUnifiedView, s.unifiedRole, s.crossView, s.viewingAccountId,
 ]);
 
-function join(name: string, args: Args): Arrival {
-  const state = useEmailStore.getState();
+function join({ store, surface }: List, name: string, args: Args): Arrival {
+  const state = store.getState();
   const current = view(state);
   const ids = ARRIVING[name](state, args);
-  if (active && active.view === current && active.arrival.live?.()) {
+  if (active && active.store === store && active.view === current && active.arrival.live?.()) {
     ids.forEach((id) => active!.ids.add(id));
     return active;
   }
-  const mine: Arrival = { ids, arrival: NOOP, pending: 0, view: current };
-  mine.arrival = arrive(MAIL, (key) => /^(row|child):/.test(key) && mine.ids.has(idOf(key)), () => view(useEmailStore.getState()) === current);
+  const mine: Arrival = { store, ids, arrival: NOOP, pending: 0, view: current };
+  mine.arrival = arrive(surface, (key) => /^(row|child):/.test(key) && mine.ids.has(idOf(key)), () => view(store.getState()) === current);
   active = mine;
   return mine;
 }
 
-async function arriving(name: string, args: Args, action: Action): Promise<unknown> {
+async function arriving(list: List, name: string, args: Args, action: Action): Promise<unknown> {
   if (typeof document === "undefined") return action(...args);
   let mine: Arrival | null = null;
   try {
-    mine = join(name, args);
+    mine = join(list, name, args);
     mine.pending += 1;
   } catch {
     mine = null;
@@ -232,17 +246,18 @@ const WRAPPED = Symbol.for("bulwark.mailMotion");
 const TRACKING = Symbol.for("bulwark.mailMotion.touches");
 type Action = ((...args: Args) => Promise<unknown>) & { [WRAPPED]?: true };
 
-export function installMailMotion(): void {
-  const state = useEmailStore.getState() as unknown as Record<string, Action | undefined>;
+export function installMailMotion(store: Store = useEmailStore, tabId = "home-mail"): void {
+  const list: List = { store, surface: surfaceIn(tabId) };
+  const state = store.getState() as unknown as Record<string, Action | undefined>;
   const patch: Record<string, Action> = {};
   for (const name of [...Object.keys(LEAVING), ...Object.keys(ARRIVING)]) {
     const action = state[name];
     if (typeof action !== "function" || action[WRAPPED]) continue;
     const wrapped: Action = name in ARRIVING
-      ? (...args) => arriving(name, args, action)
+      ? (...args) => arriving(list, name, args, action)
       : name === "crossAccountMoveEmails"
-        ? (...args) => around(start(name, args), () => action(...args)).finally(() => movedBack(args))
-        : (...args) => around(start(name, args), () => action(...args));
+        ? (...args) => around(start(list, name, args), () => action(...args)).finally(() => movedBack(args))
+        : (...args) => around(start(list, name, args), () => action(...args));
     wrapped[WRAPPED] = true;
     patch[name] = wrapped;
   }
@@ -251,7 +266,7 @@ export function installMailMotion(): void {
     w[TRACKING] = true;
     trackTouches();
   }
-  if (Object.keys(patch).length > 0) useEmailStore.setState(patch as never);
+  if (Object.keys(patch).length > 0) store.setState(patch as never);
 }
 
 if (typeof window !== "undefined") installMailMotion();
