@@ -220,6 +220,7 @@ Most questions no longer open a window over the page. They are asked where you c
 - **Themes**: Hovering a folder, the bell or the account button is visible in every theme, and the sign-in theme set by the admin shows on the first visit as well (#2332, #2326, thanks @l4kr, @DaniilPak and @karmgate)
 - **App**: Dates, times, weekdays and calendar names follow your language, date format and time zone in more places. Arrows and panel icons point the right way in right-to-left languages, and dates in a conversation read in the right order
 - **App**: In German, tags are called "Labels" everywhere
+- **Plugins**: A plugin's popup opens next to its button at once. It used to fly in from the corner of the window
 - **Plugins**: Turning a plugin off or removing it takes its badges, buttons and sidebar section away at once, and one that keeps failing on opened messages is turned off. One for sender pictures stays on when its picture server doesn't answer
 - **Plugins**: When a plugin that signs, encrypts or checks your mail was turned off because it kept failing, nothing is sent until you choose "Turn on" or "Leave off". One your organisation requires has to run again first
 - **Plugins**: With several accounts, each one has its own plugin settings, and after a switch a plugin's page shows the files and documents of the account you switched to. After the update, every account keeps the settings used so far, and one you add later starts with the defaults
