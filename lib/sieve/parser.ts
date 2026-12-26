@@ -15,6 +15,7 @@ import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
+import { ruleStatementVariants } from '@/lib/sieve/generator';
 import { skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
 import {
   ATTACHMENT_ANY_TEST_RE,
@@ -224,7 +225,7 @@ interface TopBlock {
   statement: string;    // the statement itself (no leading comments/whitespace)
 }
 
-function scanTopLevel(content: string): TopBlock[] {
+function scanTopLevelWithTrailing(content: string): { blocks: TopBlock[]; trailing: string } {
   const blocks: TopBlock[] = [];
   let i = 0;
   let segmentStart = 0;
@@ -266,7 +267,11 @@ function scanTopLevel(content: string): TopBlock[] {
     }
   }
 
-  return blocks;
+  return { blocks, trailing: content.slice(segmentStart) };
+}
+
+function scanTopLevel(content: string): TopBlock[] {
+  return scanTopLevelWithTrailing(content).blocks;
 }
 
 /** The capabilities the top-level `require` statements of `content` name. */
@@ -806,12 +811,29 @@ function extractNextcloudRegions(content: string): {
   return { cleaned, rules, requires };
 }
 
+function makeCommentRule(raw: string, idPrefix: string, index: number): FilterRule {
+  const trimmed = raw.trim();
+  return {
+    id: `${idPrefix}-${index}`,
+    name: extractName(trimmed, `External comment ${index + 1}`),
+    enabled: true,
+    matchType: 'all',
+    conditions: [],
+    actions: [],
+    stopProcessing: false,
+    origin: 'opaque',
+    originLabel: detectOriginLabel(trimmed),
+    rawBlock: trimmed,
+  };
+}
+
 function parseExternalRules(
   content: string,
   idPrefix: string,
-): { rules: FilterRule[]; externalRequires: string[]; hasContent: boolean } {
-  const blocks = scanTopLevel(content);
+): { rules: FilterRule[]; statements: string[]; externalRequires: string[]; hasContent: boolean } {
+  const { blocks, trailing } = scanTopLevelWithTrailing(content);
   const rules: FilterRule[] = [];
+  const statements: string[] = [];
   const externalRequires: string[] = [];
   let index = 0;
 
@@ -820,22 +842,35 @@ function parseExternalRules(
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
+      const leading = block.raw.slice(0, block.raw.length - block.statement.length);
+      if (leading.trim().length > 0) {
+        rules.push(makeCommentRule(leading, idPrefix, index));
+        statements.push('');
+        index++;
+      }
       continue;
     }
 
     if (block.kind === 'if') {
       const rule = parseIfBlockToRule(block, idPrefix, index);
       rules.push(rule ?? makeOpaqueRule(block, idPrefix, index));
+      statements.push(block.statement);
       index++;
       continue;
     }
 
     // vacation/other: treat as opaque preserved block
     rules.push(makeOpaqueRule(block, idPrefix, index));
+    statements.push(block.statement);
     index++;
   }
 
-  return { rules, externalRequires, hasContent: blocks.length > 0 };
+  if (blocks.length > 0 && trailing.trim().length > 0) {
+    rules.push(makeCommentRule(trailing, idPrefix, index));
+    statements.push('');
+  }
+
+  return { rules, statements, externalRequires, hasContent: blocks.length > 0 };
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
@@ -886,7 +921,12 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
  * block may fail to round-trip cleanly (e.g. a value with literal braces) but
  * the `# Rule: <name>` marker still identifies it as ours.
  */
-function isBulwarkBlock(raw: string, metadata: FilterMetadata, bulwarkRules: FilterRule[]): boolean {
+function isBulwarkBlock(
+  raw: string,
+  statement: string,
+  metadata: FilterMetadata,
+  bulwarkRules: FilterRule[],
+): boolean {
   // The name ends with its line, and may be empty.
   const match = raw.match(RULE_COMMENT_RE);
   if (match) {
@@ -895,7 +935,15 @@ function isBulwarkBlock(raw: string, metadata: FilterMetadata, bulwarkRules: Fil
     // someone else's rule, and as one more copy on every save.
     const oneLine = (name: string) => name.replace(/\s+/g, ' ').trim();
     const name = oneLine(match[1]);
-    if (bulwarkRules.some(b => oneLine(b.name) === name)) return true;
+    const normalizedStatement = statement.replace(/\r\n/g, '\n').trim();
+    if (
+      normalizedStatement.length > 0 &&
+      bulwarkRules.some(
+        b => oneLine(b.name) === name && ruleStatementVariants(b).includes(normalizedStatement),
+      )
+    ) {
+      return true;
+    }
   }
   if (VACATION_COMMENT_RE.test(raw)) return true;
   // The generator writes the forwarding block from the metadata again.
@@ -954,7 +1002,9 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // is treated as 'bulwark' everywhere downstream.
   const bulwarkRules: FilterRule[] = metadata.rules;
 
-  const filteredExternal = external.rules.filter(r => !isBulwarkBlock(r.rawBlock || '', metadata, bulwarkRules));
+  const filteredExternal = external.rules.filter(
+    (r, i) => !isBulwarkBlock(r.rawBlock || '', external.statements[i] || '', metadata, bulwarkRules),
+  );
 
   const { vacationScriptName, vacationAudienceIdle } = findVacationInclude(external.rules, metadata);
 

@@ -563,6 +563,31 @@ function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailbo
   ];
 }
 
+/**
+ * The `if` statements the generator could have written for `rule` (with or
+ * without `:mailboxid` and with or without the spam guard, depending on the
+ * server's capabilities when the script was saved).
+ */
+export function ruleStatementVariants(rule: FilterRule): string[] {
+  if (!rule.enabled) return [];
+  const hasMailboxId = rule.actions.some(
+    (a) => (a.type === 'move' || a.type === 'copy') && Boolean(a.mailboxId),
+  );
+  const hasMoveOrCopy = rule.actions.some((a) => a.type === 'move' || a.type === 'copy');
+  const mailboxModes = hasMailboxId ? [false, true] : [false];
+  const spamModes = !rule.includeSpam && hasMoveOrCopy ? [undefined, SPAM_GUARD_REQUIRES] : [undefined];
+  const variants = new Set<string>();
+  for (const useMailboxId of mailboxModes) {
+    for (const extensions of spamModes) {
+      const lines = ruleLines(rule, extensions, useMailboxId);
+      if (lines && lines.length >= 3) {
+        variants.add(lines.slice(2).join('\n').trim());
+      }
+    }
+  }
+  return [...variants];
+}
+
 export function generateScript(
   rules: FilterRule[],
   vacation?: VacationSieveConfig,

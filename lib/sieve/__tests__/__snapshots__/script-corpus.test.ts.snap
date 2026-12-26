@@ -8997,6 +8997,18 @@ if header :contains "Subject" "invoice" {
 }",
         "stopProcessing": false,
       },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-1",
+        "matchType": "all",
+        "name": "Nextcloud Mail - end",
+        "origin": "opaque",
+        "originLabel": "Nextcloud",
+        "rawBlock": "# Nextcloud Mail - end",
+        "stopProcessing": false,
+      },
     ],
   },
   "reparsed": {
@@ -9033,6 +9045,18 @@ if header :contains "Subject" "invoice" {
 }",
         "stopProcessing": false,
       },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-1",
+        "matchType": "all",
+        "name": "Nextcloud Mail - end",
+        "origin": "opaque",
+        "originLabel": "Nextcloud",
+        "rawBlock": "# Nextcloud Mail - end",
+        "stopProcessing": false,
+      },
     ],
     "vacation": undefined,
   },
@@ -9047,6 +9071,8 @@ require ["fileinto"];
 if header :contains "Subject" "invoice" {
     fileinto "Finance";
 }
+
+# Nextcloud Mail - end
 ",
 }
 `;
@@ -9749,6 +9775,18 @@ if header :contains "Subject" "invoice" {
 }",
         "stopProcessing": false,
       },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-2",
+        "matchType": "all",
+        "name": "Nextcloud Mail - end",
+        "origin": "opaque",
+        "originLabel": "Nextcloud",
+        "rawBlock": "# Nextcloud Mail - end",
+        "stopProcessing": false,
+      },
     ],
   },
   "reparsed": {
@@ -9818,6 +9856,18 @@ if header :contains "Subject" "invoice" {
 }",
         "stopProcessing": false,
       },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "ext-2",
+        "matchType": "all",
+        "name": "Nextcloud Mail - end",
+        "origin": "opaque",
+        "originLabel": "Nextcloud",
+        "rawBlock": "# Nextcloud Mail - end",
+        "stopProcessing": false,
+      },
     ],
     "vacation": undefined,
   },
@@ -9838,6 +9888,8 @@ if header :contains "From" "boss@company.com" {
 if header :contains "Subject" "invoice" {
     fileinto "Finance";
 }
+
+# Nextcloud Mail - end
 ",
 }
 `;

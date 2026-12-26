@@ -130,3 +130,79 @@ describe('statements above the rules Bulwark wrote', () => {
     expect(parseScript(`require ["include"];\n${region('one')}${own}\n${region('two')}`).isOpaque).toBe(true);
   });
 });
+
+// Regression tests for #2511: hand-written comments and edits survive a save.
+describe('hand-written comments and edits around rules', () => {
+  it('keeps comments above require, behind require, and after the last rule', () => {
+    const script = [
+      '# Top note above require',
+      'require ["fileinto"]; # inline note behind require',
+      '',
+      'if header :contains "from" "a" {',
+      '  fileinto "A";',
+      '}',
+      '',
+      '# Trailing note after last rule',
+      '',
+    ].join('\n');
+    const once = save(script);
+    expect(once).toContain('# Top note above require');
+    expect(once).toContain('# inline note behind require');
+    expect(once).toContain('# Trailing note after last rule');
+    expect(once).toContain('fileinto "A";');
+    expect(save(once)).toBe(once);
+  });
+
+  it('keeps a comment behind require when no other statement follows', () => {
+    const script = '# Header\nrequire ["fileinto"]; # only require\n';
+    const once = save(script);
+    expect(once).toContain('# Header');
+    expect(once).toContain('# only require');
+    expect(save(once)).toBe(once);
+  });
+
+  it('keeps an action added by hand inside a Bulwark rule block', () => {
+    const own = generateScript([{
+      id: '1', name: 'One', enabled: true, matchType: 'all', stopProcessing: false,
+      conditions: [{ field: 'subject', comparator: 'contains', value: 'hello' }],
+      actions: [{ type: 'mark_read' }],
+    }], undefined, { extensions: ['fileinto', 'imap4flags'] });
+    const edited = own.replace(
+      '    addflag "\\\\Seen";\n}',
+      '    addflag "\\\\Seen";\n    fileinto "Trash";\n}',
+    );
+    const once = save(edited);
+    expect(once).toContain('fileinto "Trash";');
+    expect(save(once)).toBe(once);
+  });
+
+  it('keeps a hand-written rule sharing the name of an existing or disabled Bulwark rule', () => {
+    const own = generateScript([
+      {
+        id: '1', name: 'One', enabled: true, matchType: 'all', stopProcessing: false,
+        conditions: [{ field: 'subject', comparator: 'contains', value: 'hello' }],
+        actions: [{ type: 'mark_read' }],
+      },
+      {
+        id: '2', name: 'Off', enabled: false, matchType: 'all', stopProcessing: false,
+        conditions: [{ field: 'subject', comparator: 'contains', value: 'bye' }],
+        actions: [{ type: 'mark_read' }],
+      },
+    ], undefined, { extensions: ['fileinto', 'imap4flags'] });
+    const hand = [
+      '# Rule: One',
+      'if header :contains "from" "custom@example.com" {',
+      '    fileinto "Custom";',
+      '}',
+      '',
+      '# Rule: Off',
+      'if header :contains "from" "keep@example.com" {',
+      '    fileinto "Kept";',
+      '}',
+    ].join('\n');
+    const once = save(`${own}\n${hand}\n`);
+    expect(once).toContain('fileinto "Custom";');
+    expect(once).toContain('fileinto "Kept";');
+    expect(save(once)).toBe(once);
+  });
+});
