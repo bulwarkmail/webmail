@@ -3021,7 +3021,6 @@
       "title": "Priečinky",
       "description": "Správa priečinkov pošty a priradenie štandardných rolí",
       "folder_list": "Vaše priečinky",
-      "folder_list_description": "Kliknutím na ikonu priečinka ho upravíte",
       "standard_roles": "Štandardné roly priečinkov",
       "standard_roles_description": "Priraďte priečinky používané pre štandardné roly poštovej schránky.",
       "role_inbox": "Doručené",

@@ -3013,7 +3013,6 @@
       "title": "폴더",
       "description": "이메일 폴더를 관리하고 기본 역할을 지정해 보세요",
       "folder_list": "내 폴더",
-      "folder_list_description": "폴더 아이콘을 클릭해서 설정할 수 있어요",
       "standard_roles": "기본 폴더 역할",
       "standard_roles_description": "받은편지함, 보낸편지함, 휴지통 등 기본 역할로 사용할 폴더를 지정해요",
       "role_inbox": "받은편지함",

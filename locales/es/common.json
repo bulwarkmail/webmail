@@ -3021,7 +3021,6 @@
       "title": "Carpetas",
       "description": "Administre sus carpetas de correo y asigne roles estándar",
       "folder_list": "Sus carpetas",
-      "folder_list_description": "Haga clic en el icono de una carpeta para personalizarla",
       "standard_roles": "Roles estándar de carpetas",
       "standard_roles_description": "Asigne qué carpetas se utilizan para roles estándar como Bandeja de entrada, Enviados, Papelera, etc.",
       "role_inbox": "Bandeja de entrada",

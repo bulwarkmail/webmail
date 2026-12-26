@@ -189,17 +189,17 @@ body[data-theme-skin="builtin-flat-fields"] .rounded-full.overflow-hidden.text-w
 /* Icons take the text colour; the brand is reserved for marks. */
 /* Folder role icons take the text colour; tag icons (filled with the tag's
    own colour) are user data and keep it. */
-body[data-theme-skin="builtin-flat-fields"] [data-testid="folder-row"] svg:not([fill="currentColor"]) {
+body[data-theme-skin="builtin-flat-fields"] [data-folder-row] svg:not([fill="currentColor"]) {
   color: var(--color-muted-foreground);
 }
 
-body[data-theme-skin="builtin-flat-fields"] [data-testid="folder-row"][data-selected="true"] svg:not([fill="currentColor"]) {
+body[data-theme-skin="builtin-flat-fields"] [data-folder-row][data-selected="true"] svg:not([fill="currentColor"]) {
   color: var(--color-foreground);
 }
 
 /* Brand tints (bg-primary/5 to /20) are areas of pink: use the neutral
    selection grey. Strong fills (/40 and up) are progress and marks. */
-body[data-theme-skin="builtin-flat-fields"] :is([class~="bg-primary/5"], [class~="bg-primary/10"], [class~="bg-primary/15"], [class~="bg-primary/20"], [class~="dark:bg-primary/10"]),
+body[data-theme-skin="builtin-flat-fields"] :is([class~="bg-primary/5"], [class~="bg-primary/10"], [class~="bg-primary/12"], [class~="bg-primary/15"], [class~="bg-primary/20"], [class~="dark:bg-primary/10"]),
 body[data-theme-skin="builtin-flat-fields"] :is([class~="hover:bg-primary/5"], [class~="hover:bg-primary/10"], [class~="hover:bg-primary/15"], [class~="hover:bg-primary/20"], [class~="hover:bg-primary/30"]):hover {
   background-color: var(--color-accent);
 }
@@ -236,17 +236,15 @@ body[data-theme-skin="builtin-flat-fields"] .flex-col.h-full.bg-secondary {
   background-color: var(--color-background);
 }
 
-/* ── Selection is grey plus a 3px brand edge: the theme widens the folder
-   row's start border and colours it, the rows that aren't selected keep a
-   transparent one so the names don't shift. ── */
-body[data-theme-skin="builtin-flat-fields"] [data-tour="sidebar"] [data-testid="folder-row"] {
-  border-inline-start-color: transparent;
+/* ── Selection is grey plus a 3px brand edge, drawn inside the row so that its
+   icon and name stay in line with the others. ── */
+body[data-theme-skin="builtin-flat-fields"] [data-folder-row][data-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  font-weight: 500;
 }
 
-body[data-theme-skin="builtin-flat-fields"] [data-tour="sidebar"] [data-selected="true"] {
-  border-inline-start-width: 3px;
-  border-inline-start-color: var(--color-primary);
-  font-weight: 500;
+[dir="rtl"] body[data-theme-skin="builtin-flat-fields"] [data-folder-row][data-selected="true"] {
+  box-shadow: inset -3px 0 0 var(--color-primary);
 }
 
 /* Side panes (settings, contacts, files, calendar) mark their active item

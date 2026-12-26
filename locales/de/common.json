@@ -3016,7 +3016,6 @@
       "title": "Ordner",
       "description": "Verwalten Sie Ihre E-Mail-Ordner und weisen Sie Standardrollen zu",
       "folder_list": "Ihre Ordner",
-      "folder_list_description": "Klicken Sie auf ein Ordnersymbol, um es anzupassen",
       "standard_roles": "Standard-Ordnerrollen",
       "standard_roles_description": "Legen Sie fest, welche Ordner für Standardrollen wie Posteingang, Gesendet, Papierkorb usw. verwendet werden.",
       "role_inbox": "Posteingang",

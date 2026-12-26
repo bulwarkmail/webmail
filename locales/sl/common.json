@@ -3026,7 +3026,6 @@
       "title": "Mape",
       "description": "Upravljajte mape in jim dodelite standardne vloge",
       "folder_list": "Vaše mape",
-      "folder_list_description": "Kliknite ikono mape, da jo prilagodite",
       "standard_roles": "Standardne vloge map",
       "standard_roles_description": "Določite, katere mape se uporabljajo za standardne vloge, kot so Prejeto, Poslano, Koš itd.",
       "role_inbox": "Prejeto",

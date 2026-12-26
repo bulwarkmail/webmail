@@ -3027,7 +3027,6 @@
       "title": "Mappar",
       "description": "Hantera dina e-postmappar och tilldela standardroller",
       "folder_list": "Dina mappar",
-      "folder_list_description": "Klicka på en mappikon för att anpassa den",
       "standard_roles": "Standardroller för mappar",
       "standard_roles_description": "Ange vilka mappar som används för standardroller som Inkorg, Skickat, Papperskorg m.fl.",
       "role_inbox": "Inkorg",

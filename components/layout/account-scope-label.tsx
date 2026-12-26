@@ -20,7 +20,12 @@ const addressOf = (account: AccountEntry) => toUnicodeEmail(account.email || acc
  * showing, by its address, under the screen's title. A click lists the other
  * signed-in accounts by address and switches. Nothing with a single account.
  */
-export function AccountScopeLabel({ className }: { className?: string }) {
+export function AccountScopeLabel({ className, accountId, onSelect }: {
+  className?: string;
+  /** The account the screen shows, when that isn't the one the app is in; `onSelect` changes it. */
+  accountId?: string | null;
+  onSelect?: (accountId: string) => void;
+}) {
   const t = useTranslations("ux_p2_pim_cm");
   const storedAccounts = useAccountStore((s) => s.accounts);
   const devicePolicy = useDesktopPolicy();
@@ -28,7 +33,8 @@ export function AccountScopeLabel({ className }: { className?: string }) {
     () => sortDefaultFirst(devicePolicy.AllowedJmapServers.value ? storedAccounts.filter((account) => !accountRefusedByDesktopPolicy(account, devicePolicy)) : storedAccounts),
     [storedAccounts, devicePolicy],
   );
-  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const appAccountId = useAuthStore((s) => s.activeAccountId);
+  const activeAccountId = accountId ?? appAccountId;
   const switchAccount = useAuthStore((s) => s.switchAccount);
   const menu = useContextMenu<null>();
 
@@ -46,7 +52,6 @@ export function AccountScopeLabel({ className }: { className?: string }) {
         aria-expanded={menu.contextMenu.isOpen}
         aria-label={t("account_scope_label", { address })}
         title={t("account_scope_label", { address })}
-        onMouseDown={(e) => { if (menu.contextMenu.isOpen) e.stopPropagation(); }}
         onClick={(e) => {
           if (menu.contextMenu.isOpen) menu.closeContextMenu();
           else menu.openContextMenuFrom(e.currentTarget, null, "start");
@@ -69,7 +74,8 @@ export function AccountScopeLabel({ className }: { className?: string }) {
             disabled={account.id === active.id}
             onClick={() => {
               menu.closeContextMenu();
-              void switchAccount(account.id);
+              if (onSelect) onSelect(account.id);
+              else void switchAccount(account.id);
             }}
           />
         ))}

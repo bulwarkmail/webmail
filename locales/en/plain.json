@@ -508,7 +508,6 @@
     },
     "folders": {
       "description": "Manage your folders and choose which folder is used for what",
-      "folder_list_description": "Click the icon of a folder to change it",
       "standard_roles_description": "Choose which folder is your Inbox, Sent, Trash and so on.",
       "reorder": "Drag up or down to change the order. Drag left or right to put the folder in another folder.",
       "move_partial_error": "{count, plural, one {# folder} other {# folders}} could not be moved. Try again.",

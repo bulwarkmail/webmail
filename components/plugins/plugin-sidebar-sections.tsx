@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from '@/components/icons';
 import { NamedIcon } from '@/components/icons/use-named-icon';
 import { actionIcon } from '@/components/plugins/plugin-actions';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
@@ -14,7 +13,9 @@ import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
 import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
 import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
 import { SidebarRow, getIconClass } from '@/components/layout/sidebar/sidebar-row';
-import { SECTION_HEADER_BUTTON_CLASS, SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
+import { SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
+import { SECTION_HEADER_BUTTON_CLASS, SIDEBAR_CHEVRON_SLOT, SIDEBAR_HEADING_TEXT_SUB, sidebarRowIndent } from '@/components/layout/sidebar/sidebar-look';
+import { SidebarHeading } from '@/components/layout/sidebar/sidebar-parts';
 import { IconButton } from '@/components/ui/icon-button';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -22,16 +23,15 @@ import { useCvdColor } from '@/hooks/use-cvd-color';
 import { CALENDAR_COLORS } from '@/lib/shared-calendar-colors';
 import { sanitizeColor } from '@/lib/calendar-event-color';
 import { cn } from '@/lib/cn';
-import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 import { remembered } from '@/lib/remembered';
 
 const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
-// The empty line starts where the rows' labels do: the row's 2px start
-// border, its padding, the chevron's slot, the 16px icon and the 8px gap.
-const EMPTY_INDENT = 2 + FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT + 16 + 8;
+// The empty line starts where the rows' labels do: the row's indent, the
+// chevron's slot, the 16px icon and the 8px gap.
+const EMPTY_INDENT = sidebarRowIndent(0) + SIDEBAR_CHEVRON_SLOT + 16 + 8;
 
 function useCollapsed(pluginId: string): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState(() => hasStoredFlag(STORAGE_PREFIX + pluginId));
@@ -61,27 +61,17 @@ function PluginSidebarSection({ pluginId, extraProps }: { pluginId: string; extr
     <div data-plugin-sidebar-section={pluginId}>
       {/* A separate action slot keeps buttons aligned with the host-owned
           heading. Never put interactive controls inside the collapse button. */}
-      <div className="flex w-full items-end pb-1 pt-5 px-3 min-w-0">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={!collapsed}
-          aria-controls={bodyId}
-          className="group flex flex-1 min-w-0 items-center select-none rounded-sm hover:bg-pane-hover transition-colors"
-        >
-          {collapsed ? (
-            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          )}
-          <span className="ms-1.5 text-sm font-semibold text-foreground truncate">{name}</span>
-        </button>
-        {hasActions && !collapsed && (
+      <SidebarHeading
+        label={name}
+        expanded={!collapsed}
+        onToggle={toggle}
+        controls={bodyId}
+        actions={hasActions && !collapsed ? (
           <div data-plugin-sidebar-actions={pluginId} className="ms-auto shrink-0 ps-1 flex items-center">
             <PluginIframeSlot pluginId={pluginId} slot="sidebar-section-actions" />
           </div>
-        )}
-      </div>
+        ) : undefined}
+      />
       {/* A collapsed section has no iframe at all, so it costs nothing. */}
       <div id={bodyId} hidden={collapsed}>
         {!collapsed && <PluginIframeSlot pluginId={pluginId} slot="sidebar-section" extraProps={extraProps} />}
@@ -182,7 +172,7 @@ function SidebarRowGroup({ heading, children }: { heading?: string; children: Re
   if (!heading) return <div role="list">{children}</div>;
   return (
     <div role="group" aria-labelledby={headingId} data-plugin-sidebar-group="">
-      <p id={headingId} className="pe-3 pt-2 pb-0.5 text-xs font-medium text-muted-foreground truncate" style={{ paddingInlineStart: EMPTY_INDENT }}>
+      <p id={headingId} className={cn("pe-3 pt-2 pb-0.5", SIDEBAR_HEADING_TEXT_SUB)} style={{ paddingInlineStart: EMPTY_INDENT }}>
         <bdi>{heading}</bdi>
       </p>
       <div role="list">{children}</div>

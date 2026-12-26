@@ -3019,7 +3019,6 @@
       "title": "Dossiers",
       "description": "Gérez vos dossiers de messagerie et attribuez des rôles standard",
       "folder_list": "Vos dossiers",
-      "folder_list_description": "Cliquez sur l'icône d'un dossier pour le personnaliser",
       "standard_roles": "Rôles standard des dossiers",
       "standard_roles_description": "Définissez quels dossiers sont utilisés pour les rôles standard comme Boîte de réception, Envoyés, Corbeille, etc.",
       "role_inbox": "Boîte de réception",

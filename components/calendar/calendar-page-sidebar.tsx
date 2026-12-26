@@ -16,7 +16,7 @@ import { shownErrorText } from "@/lib/error-message";
 import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
-  const { tasksSurface, appName, canSubscribe, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, client } = page.shell;
+  const { tasksSurface, appName, canSubscribe, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, closeNarrowSidebar, client } = page.shell;
   const { events, selectedDate, updateCalendar, removeCalendar, clearCalendarEvents,
     showWeekNumbers, updateSetting, setSharedCalendarColor, removeSharedCalendarColor,
     taskStore } = page.data;
@@ -39,8 +39,9 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         createLabel={createLabel}
         tourTarget={!isNarrow}
         title={tasksSurface ? appName : undefined}
+        onClose={isNarrow ? closeNarrowSidebar : undefined}
       />
-      <div className={cn("flex-1 overflow-y-auto overflow-x-hidden", tasksSurface ? "py-1" : "py-3")} {...placeMenu.area}>
+      <div className={cn("flex-1 overflow-y-auto overflow-x-hidden pb-1", tasksSurface ? "pt-1" : "pt-2")} {...placeMenu.area}>
       {tasksSurface ? (
         <TasksSidebarFilters
           tasks={taskStore.tasks}
@@ -49,7 +50,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
           onFilterChange={(filter) => { setNarrowSidebarOpen(false); taskStore.setFilter(filter); }}
         />
       ) : (
-      <div className="px-3">
+      <div className="px-2 pb-1">
       <MiniCalendar
         selectedDate={selectedDate}
         displayMonth={miniMonth}

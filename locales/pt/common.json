@@ -3018,7 +3018,6 @@
       "title": "Pastas",
       "description": "Gerencie suas pastas de e-mail e atribua funções padrão",
       "folder_list": "Suas pastas",
-      "folder_list_description": "Clique no ícone de uma pasta para personalizá-la",
       "standard_roles": "Funções padrão de pastas",
       "standard_roles_description": "Defina quais pastas são utilizadas para funções padrão como Caixa de entrada, Enviados, Lixeira, etc.",
       "role_inbox": "Caixa de entrada",

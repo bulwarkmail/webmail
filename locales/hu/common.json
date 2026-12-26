@@ -3014,7 +3014,6 @@
       "title": "Mappák",
       "description": "E-mail mappák kezelése és szabványos szerepkörök hozzárendelése",
       "folder_list": "Mappáid",
-      "folder_list_description": "Kattints egy mappa ikonra a testreszabáshoz",
       "standard_roles": "Szabványos mappa szerepkörök",
       "standard_roles_description": "Válaszd ki, mely mappák szolgálnak szabványos postafiók szerepkörökként, mint Beérkező, Elküldött, Kuka, stb.",
       "role_inbox": "Beérkező",

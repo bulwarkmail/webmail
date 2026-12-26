@@ -58,6 +58,7 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore, useSourceRe
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
+import { ReplyDraftRow, type ReplyDraft } from "./reply-draft-row";
 import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
@@ -87,7 +88,6 @@ import { RenameAttachmentDialog } from "./rename-attachment-dialog";
 import { usePolicyStore } from "@/stores/policy-store";
 import { ScheduleSendDialog } from "./schedule-send-dialog";
 import {
-  Trash2,
   Star,
   Loader2,
   Printer,
@@ -102,8 +102,6 @@ import {
   Volume2,
   BookOpen,
   ArrowLeft,
-  Pencil,
-  FilePen,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
@@ -310,7 +308,7 @@ export interface EmailViewerProps {
    * A reply to this message saved as a draft (compose-p2-6): shown under it,
    * marked Draft, with Edit and Discard, in place of the quick reply box.
    */
-  replyDraft?: { preview?: string; onEdit: () => void; onDiscard: () => void } | null;
+  replyDraft?: ReplyDraft | null;
   onEditDraft?: () => void;
   /** In Sent: a new message filled in as this one went out (#1781). */
   onEditAsNew?: () => void;
@@ -440,7 +438,6 @@ export function EmailViewer({
   const tSidebar = useTranslations('sidebar');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
-  const tList = useTranslations('email_list');
   const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
   const tDemoWelcome = useTranslations('demo_welcome');
@@ -1296,25 +1293,6 @@ export function EmailViewer({
 
   // Mountain View on a computer shows it above Reply, until it opens in place (#1937).
   const showReplyDraft = !!email && !!replyDraft && !mvMobileViewer && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
-  const replyDraftCard = replyDraft && (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive shrink-0">
-        <FilePen className="w-4 h-4" />
-        {tList('draft')}
-      </span>
-      <span dir="auto" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{replyDraft.preview}</span>
-      <span className="flex shrink-0 gap-2">
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={replyDraft.onEdit} data-testid="reply-draft-edit">
-          <Pencil className="w-4 h-4" />
-          {t('edit_draft')}
-        </Button>
-        <Button variant="ghost" size="sm" className="gap-1.5" onClick={replyDraft.onDiscard} data-testid="reply-draft-discard">
-          <Trash2 className="w-4 h-4" />
-          {tComposer('discard')}
-        </Button>
-      </span>
-    </div>
-  );
   // Where the quick reply box will be once the body is in. The box is drawn
   // from the start, its reply row hidden until the body is ready, so neither
   // it nor the team note line docked in it moves when the body arrives.
@@ -2327,8 +2305,8 @@ export function EmailViewer({
 
           {/* Mountain View: the reply already started, above Reply (#1937). */}
           {showReplyDraft && replyDraft && mvViewer && (
-            <div data-testid="reply-draft" className="px-6 lg:ps-[80px] pt-6">
-              {replyDraftCard}
+            <div data-testid="reply-draft">
+              <ReplyDraftRow draft={replyDraft} />
             </div>
           )}
 
@@ -2345,8 +2323,8 @@ export function EmailViewer({
 
           {/* The reply already started on this message, as Gmail shows it. */}
           {showReplyDraft && replyDraft && !mvViewer && (
-            <div ref={quickReplyBoxRef} data-quick-reply-box="" data-reply-started="" data-toast-avoid="bottom" data-testid="reply-draft" className="bg-background border-t border-border px-6 mt-auto" style={{ paddingBlock: 'var(--density-header-py)' }}>
-              {replyDraftCard}
+            <div ref={quickReplyBoxRef} data-quick-reply-box="" data-reply-started="" data-toast-avoid="bottom" data-testid="reply-draft">
+              <ReplyDraftRow draft={replyDraft} />
             </div>
           )}
 

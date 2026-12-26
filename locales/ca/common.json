@@ -3022,7 +3022,6 @@
       "title": "Carpetes",
       "description": "Gestioneu les carpetes de correu i assigneu-hi rols estàndard",
       "folder_list": "Les vostres carpetes",
-      "folder_list_description": "Feu clic a la icona d'una carpeta per personalitzar-la",
       "standard_roles": "Rols estàndard de carpeta",
       "standard_roles_description": "Assigneu quines carpetes s'utilitzen per als rols estàndard de la bústia, com la safata d'entrada, els enviats, la paperera, etc.",
       "role_inbox": "Safata d'entrada",

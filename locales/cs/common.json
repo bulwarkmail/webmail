@@ -3015,7 +3015,6 @@
       "title": "Složky",
       "description": "Správa složek pošty a přiřazení standardních rolí",
       "folder_list": "Vaše složky",
-      "folder_list_description": "Kliknutím na ikonu složky ji upravíte",
       "standard_roles": "Standardní role složek",
       "standard_roles_description": "Přiřaďte složky používané pro standardní role poštovní schránky, jako jsou Doručené, Odeslané, Koš atd.",
       "role_inbox": "Doručené",

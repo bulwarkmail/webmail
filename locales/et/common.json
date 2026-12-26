@@ -3019,7 +3019,6 @@
       "title": "Kaustad",
       "description": "Halda oma e-posti kaustu ja määra neile standardrollid",
       "folder_list": "Sinu kaustad",
-      "folder_list_description": "Kaustaikooni kohandamiseks klõpsa sellel",
       "standard_roles": "Standardsed kaustarollid",
       "standard_roles_description": "Määra, milliseid kaustu kasutatakse postkasti standardrollideks, nagu Sisendkast, Saadetud, Prügikast jne.",
       "role_inbox": "Sisendkast",

@@ -110,7 +110,7 @@ export function RailSkeleton({
         <div className="hidden boot-rail-logo:flex items-center justify-center py-3 px-1">
           <span className="sk-rail-logo block w-8 h-8" />
         </div>
-        <div {...hook("list", "top")} className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
+        <div {...hook("list", "top")} className="flex flex-col flex-1 min-h-0 items-center gap-1 pt-2 pb-3 px-1">
           {/* Compose heads the rail; not on the Pro shell's rail, and only with rail hints on the admin panel's. */}
           {pro ? null : (
             <span className={cn(

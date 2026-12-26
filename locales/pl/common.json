@@ -3015,7 +3015,6 @@
       "title": "Foldery",
       "description": "Zarządzaj folderami poczty i przypisuj standardowe role",
       "folder_list": "Twoje foldery",
-      "folder_list_description": "Kliknij ikonę folderu, aby go dostosować",
       "standard_roles": "Standardowe role folderów",
       "standard_roles_description": "Przypisz foldery używane dla standardowych ról skrzynki, takich jak Odebrane, Wysłane, Kosz itp.",
       "role_inbox": "Odebrane",

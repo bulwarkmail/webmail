@@ -65,7 +65,7 @@ export function MobileHeader({
       data-mobile-mail-header=""
       data-plugin-list-avoid=""
       className={cn(
-        "flex items-center justify-between h-14 shrink-0",
+        "flex items-center justify-between h-14 box-content shrink-0",
         mountainView
           ? "mx-2 mt-2 mb-1 rounded-full border-0 bg-muted px-2 shadow-sm"
           : "border-b border-border bg-background px-4"

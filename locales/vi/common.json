@@ -3024,7 +3024,6 @@
       "title": "Thư mục",
       "description": "Quản lý thư mục email của bạn và phân công vai trò tiêu chuẩn",
       "folder_list": "Thư mục của bạn",
-      "folder_list_description": "Nhấp vào biểu tượng thư mục để tùy chỉnh nó",
       "standard_roles": "Vai trò thư mục tiêu chuẩn",
       "standard_roles_description": "Chỉ định thư mục nào được sử dụng cho các vai trò hộp thư tiêu chuẩn như Hộp thư đến, Đã gửi, Thùng rác, v.v.",
       "role_inbox": "Hộp thư đến",

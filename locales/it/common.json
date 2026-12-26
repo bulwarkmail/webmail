@@ -3017,7 +3017,6 @@
       "title": "Cartelle",
       "description": "Gestisci le cartelle e-mail e assegna ruoli standard",
       "folder_list": "Le tue cartelle",
-      "folder_list_description": "Clicca sull'icona di una cartella per personalizzarla",
       "standard_roles": "Ruoli standard delle cartelle",
       "standard_roles_description": "Assegna quali cartelle sono utilizzate per i ruoli standard come Posta in arrivo, Inviati, Cestino, ecc.",
       "role_inbox": "Posta in arrivo",

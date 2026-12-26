@@ -207,7 +207,7 @@ export function CardLines({ facts, lines }: { facts: RowFacts; lines: 2 | 3 }) {
         <span dir="auto" data-card-name="" className={cn("min-w-0 flex-1 truncate", facts.unread ? "font-semibold text-foreground" : "text-foreground/90")}>{facts.names}</span>
         <span data-card-date="" className="shrink-0 text-xs tabular-nums text-muted-foreground">{facts.date}</span>
         {facts.onMenu && (
-          <button type="button" tabIndex={-1} data-card-menu="" aria-label={tList("row_actions")} title={tList("row_actions")} onClick={(e) => { e.stopPropagation(); facts.onMenu!(e); }} className="-me-1 shrink-0 self-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+          <button type="button" tabIndex={-1} aria-haspopup="menu" data-card-menu="" aria-label={tList("row_actions")} title={tList("row_actions")} onClick={(e) => { e.stopPropagation(); facts.onMenu!(e); }} className="-me-1 shrink-0 self-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
             <MoreVertical className="h-4 w-4" />
           </button>
         )}

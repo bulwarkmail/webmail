@@ -127,16 +127,19 @@ describe('Sidebar favourite folders (#1965)', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
 
     fireEvent.contextMenu(favoriteRow('budget'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-move-favorite-up')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-move-favorite-down'));
     expect(favorites()).toEqual(['inbox', 'budget', 'team-inbox']);
 
     fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-move-favorite-down')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-move-favorite-up'));
     expect(favorites()).toEqual(['inbox', 'team-inbox', 'budget']);
 
     fireEvent.contextMenu(favoriteRow('inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.getByTestId('mailbox-favorite')).toHaveTextContent('remove_from_favorites');
     fireEvent.click(screen.getByTestId('mailbox-favorite'));
     expect(favorites()).toEqual(['team-inbox', 'budget']);
@@ -148,6 +151,7 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
 
     fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-reset-favorite-name')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
     // Typed in the favourite's own row.
@@ -163,6 +167,7 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(favoriteRow('inbox')).not.toHaveTextContent('Team');
 
     fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-reset-favorite-name'));
     expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
     expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});
@@ -172,6 +177,7 @@ describe('Sidebar favourite folders (#1965)', () => {
     useSettingsStore.setState({ favoriteFolders: { 'a@h': ['inbox'], 'b@h': ['inbox'] }, favoriteFolderNames: {} } as never);
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     fireEvent.contextMenu(favoriteRow('inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
     const favorites = within(screen.getByTestId('section-favorites'));
     fireEvent.change(favorites.getByRole('textbox'), { target: { value: 'Mine' } });
@@ -189,6 +195,7 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(favoriteRow('budget')).toHaveTextContent('Money');
 
     fireEvent.contextMenu(favoriteRow('budget'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-favorite'));
     expect(favorites()).toEqual([]);
     expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});

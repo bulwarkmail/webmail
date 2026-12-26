@@ -3020,7 +3020,6 @@
       "title": "Mapper",
       "description": "Administrer e-postmappene dine og tildel standardroller",
       "folder_list": "Mappene dine",
-      "folder_list_description": "Klikk på eit mappeikon for å tilpasse det",
       "standard_roles": "Standardroller for mapper",
       "standard_roles_description": "Vel kva for mapper som vert brukte til standardrollene for postkassar, som Innboks, Sendt, Papirkorg osv.",
       "role_inbox": "Innboks",

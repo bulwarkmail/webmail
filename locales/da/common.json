@@ -3015,7 +3015,6 @@
       "title": "Mapper",
       "description": "Administrér dine e-mail-mapper og tildel standardroller",
       "folder_list": "Dine mapper",
-      "folder_list_description": "Klik på et mappeikon for at tilpasse det",
       "standard_roles": "Standard mapproller",
       "standard_roles_description": "Tildel hvilke mapper der bruges til standard postkasseroller som Indbakke, Sendt, Papirkurv osv.",
       "role_inbox": "Indbakke",

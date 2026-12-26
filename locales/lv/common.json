@@ -3014,7 +3014,6 @@
       "title": "Mapes",
       "description": "Pārvaldiet pasta mapes un piešķiriet tām lomas",
       "folder_list": "Jūsu mapes",
-      "folder_list_description": "Noklikšķiniet uz mapes ikonas, lai to konfigurētu",
       "standard_roles": "Standarta mapju lomas",
       "standard_roles_description": "Piešķiriet mapes tādām lomām kā Iesūtne, Nosūtītie, Atkritne utt.",
       "role_inbox": "Iesūtne",

@@ -2958,7 +2958,6 @@
       "title": "תיקיות",
       "description": "נהל את תיקיות הדוא\"ל שלך והקצה תפקידים סטנדרטיים",
       "folder_list": "התיקיות שלך",
-      "folder_list_description": "לחץ על סמל תיקיה כדי להתאים אותו",
       "standard_roles": "תפקידי תיקייה סטנדרטיים",
       "standard_roles_description": "הקצה אילו תיקיות משמשות לתפקידי תיבת דואר סטנדרטיים כמו Inbox, Sent, Trash וכו׳.",
       "role_inbox": "תיבת דואר נכנס",

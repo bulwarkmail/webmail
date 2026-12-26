@@ -3022,7 +3022,6 @@
       "title": "Dosare",
       "description": "Gestionați-vă folderele de e-mail și atribuiți roluri standard",
       "folder_list": "Dosarele dvs.",
-      "folder_list_description": "Faceți clic pe pictograma unui dosar pentru a-l personaliza",
       "standard_roles": "Rolurile standard ale folderelor",
       "standard_roles_description": "Stabiliți care sunt folderele utilizate pentru rolurile standard ale căsuței poștale, cum ar fi „Inbox”, „Sent”, „Trash” etc.",
       "role_inbox": "Primite",

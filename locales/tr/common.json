@@ -3016,7 +3016,6 @@
       "title": "Klasörler",
       "description": "E-posta klasörlerinizi yönetin ve standart roller atayın",
       "folder_list": "Klasörleriniz",
-      "folder_list_description": "Özelleştirmek için klasör simgesine tıklayın",
       "standard_roles": "Standart Klasör Rolleri",
       "standard_roles_description": "Gelen Kutusu, Gönderilenler, Çöp Kutusu vb. standart posta kutusu rolleri için hangi klasörlerin kullanılacağını atayın",
       "role_inbox": "Gelen Kutusu",

@@ -3014,7 +3014,6 @@
       "title": "文件夹",
       "description": "管理邮件文件夹并分配邮箱角色",
       "folder_list": "您的文件夹",
-      "folder_list_description": "单击文件夹图标进行自定义",
       "standard_roles": "标准文件夹角色",
       "standard_roles_description": "指定哪些文件夹用于标准邮箱角色，例如收件箱、已发送、已删除等。",
       "role_inbox": "收件箱",

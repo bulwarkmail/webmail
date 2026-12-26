@@ -3015,7 +3015,6 @@
       "title": "フォルダー",
       "description": "メールフォルダーを管理し、標準の役割を割り当てます",
       "folder_list": "フォルダー一覧",
-      "folder_list_description": "フォルダーアイコンをクリックしてカスタマイズ",
       "standard_roles": "標準フォルダーの役割",
       "standard_roles_description": "受信トレイ、送信済み、ゴミ箱などの標準の役割に使用するフォルダーを設定します。",
       "role_inbox": "受信トレイ",

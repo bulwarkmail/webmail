@@ -896,6 +896,7 @@ describe('CalendarApp on touch screens', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
     const view = await screen.findByRole('dialog', { name: 'Standup' });
     fireEvent.click(within(view).getByRole('button', { name: 'toolbar.more' }));
+    fireEvent.click(await screen.findByTestId('ctx-more'));
     expect(await screen.findByRole('menuitem', { name: 'events.export_ics' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'events.copy_title' })).toBeInTheDocument();
   });
@@ -925,6 +926,7 @@ describe('CalendarApp event menu', () => {
     const moreButton = within(popup).getByRole('button', { name: 'toolbar.more' });
     fireEvent.click(moreButton);
 
+    fireEvent.click(await screen.findByTestId('ctx-more'));
     const copyTitle = await screen.findByRole('menuitem', { name: 'events.copy_title' });
     fireEvent.click(copyTitle);
 
@@ -1288,7 +1290,7 @@ describe('a webcal link opened on an account without calendars', () => {
     });
     useAccountStore.setState({
       accounts: [
-        { id: 'acc', isConnected: true }, { id: 'work', isConnected: true }, { id: 'home', isConnected: true },
+        ...['acc', 'work', 'home'].map((id) => ({ id, email: `${id}@example.com`, isConnected: true })),
       ] as never,
     });
     useCalendarStore.setState({ supportsCalendar: false, calendars: [] } as never);

@@ -3015,7 +3015,6 @@
       "title": "Mappen",
       "description": "Beheer uw e-mailmappen en wijs standaardrollen toe",
       "folder_list": "Uw mappen",
-      "folder_list_description": "Klik op een mappictogram om het aan te passen",
       "standard_roles": "Standaard maprollen",
       "standard_roles_description": "Wijs toe welke mappen worden gebruikt voor standaardrollen zoals Postvak IN, Verzonden, Prullenbak, enz.",
       "role_inbox": "Postvak IN",

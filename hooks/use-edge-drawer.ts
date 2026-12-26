@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useCornerInUse } from '@/hooks/use-corner-in-use';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 
 interface UseEdgeDrawerOptions {
@@ -19,11 +20,13 @@ interface UseEdgeDrawerOptions {
  * the focus goes to the current item in it, else the first, Tab stays inside
  * until it closes, Escape closes it, and however it closes (Escape, the scrim,
  * a close button, a pick) the focus goes back to the button that opened it,
- * unless the pick moved it somewhere else on purpose.
+ * unless the pick moved it somewhere else on purpose. The corner cards wait while
+ * it is open.
  *
  * Returns the ref for the drawer's element.
  */
 export function useEdgeDrawer({ open, onClose, returnFocus }: UseEdgeDrawerOptions) {
+  useCornerInUse(open);
   const ref = useFocusTrap({
     isActive: open,
     onEscape: onClose,

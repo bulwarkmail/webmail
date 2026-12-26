@@ -3021,7 +3021,6 @@
       "title": "信件匣",
       "description": "管理郵件信件匣並指派標準角色",
       "folder_list": "您的信件匣",
-      "folder_list_description": "點擊信件匣圖示即可自訂",
       "standard_roles": "標準信件匣角色",
       "standard_roles_description": "指派哪些信件匣作為收件匣、寄件備份、垃圾桶等標準角色。",
       "role_inbox": "收件匣",
