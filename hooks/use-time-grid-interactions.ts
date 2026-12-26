@@ -1,3 +1,4 @@
+import { isDraggedItem } from "@/lib/drag-origin";
 import { useState, useCallback, useEffect, useRef, type PointerEvent, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { format } from "date-fns";
 import { useAuthStore } from "@/stores/auth-store";
@@ -463,6 +464,11 @@ export function useTimeGridInteractions({
     setDropTarget(null);
     try {
       const data = JSON.parse(json);
+      const event = useCalendarStore.getState().events.find(ev => ev.id === data.eventId);
+      if (!isDraggedItem(e.dataTransfer, event)) {
+        toast.error(errorMessages.move);
+        return;
+      }
       const placement = dropPlacement(e, format(day, "yyyy-MM-dd"), data.eventId);
       // A nudge, or dropped where it was: nothing to save.
       if (placement.event && placement.start === null) return;
@@ -471,7 +477,6 @@ export function useTimeGridInteractions({
         newStart = new Date(day);
         newStart.setHours(Math.floor(placement.slotMinutes / 60), placement.slotMinutes % 60, 0, 0);
       }
-      const event = useCalendarStore.getState().events.find(ev => ev.id === data.eventId);
       // Emit `start` as a floating wall-clock in the event's own timeZone.
       // If we used browser-local, the server would reinterpret it in event.timeZone
       // and shift the event by the offset between the two zones.

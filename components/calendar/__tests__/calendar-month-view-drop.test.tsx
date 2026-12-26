@@ -1,3 +1,4 @@
+import { draggedData, foreignDrag } from '@/lib/__tests__/helpers/drag-transfer';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { CalendarMonthView } from '../calendar-month-view';
@@ -40,11 +41,11 @@ function renderView(events: CalendarEvent[]) {
   );
 }
 
-function dropOn(dayIndex: number, event: CalendarEvent) {
+function dropOn(dayIndex: number, event: CalendarEvent, dragged = draggedData) {
   const cell = document.querySelectorAll<HTMLElement>('[data-week="2026-09-28"] [role="gridcell"]')[dayIndex];
   const json = JSON.stringify({ type: 'calendar-event', eventId: event.id, originalStart: event.start });
   fireEvent.drop(cell, {
-    dataTransfer: { types: ['application/x-calendar-event'], getData: () => json },
+    dataTransfer: dragged({ 'application/x-calendar-event': json }),
   });
 }
 
@@ -79,6 +80,29 @@ describe('CalendarMonthView drop', () => {
     dropOn(4, event); // Friday 2 Oct
 
     expect(updateEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another account, whose event has the same id', (data: Record<string, string>) => draggedData(data, 'alice@mail.example.org')],
+    ['another page', foreignDrag],
+  ])('moves nothing dragged from %s', (_from, dragged) => {
+    const event = makeEvent('a', { start: '2026-10-02T17:30:00', duration: 'PT1H' });
+    useCalendarStore.setState({ events: [event], updateEvent });
+    renderView([event]);
+
+    dropOn(3, event, dragged);
+
+    expect(updateEvent).not.toHaveBeenCalled();
+  });
+
+  it('moves an event dragged in a window on another account when its id names its login', () => {
+    const event = makeEvent('bob@mail.example.org::a', { start: '2026-10-02T17:30:00', duration: 'PT1H', localAccountId: 'bob@mail.example.org' });
+    useCalendarStore.setState({ events: [event], updateEvent });
+    renderView([event]);
+
+    dropOn(3, event, (data) => draggedData(data, 'alice@mail.example.org'));
+
+    expect(updateEvent).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the time of day of a timed event', () => {
