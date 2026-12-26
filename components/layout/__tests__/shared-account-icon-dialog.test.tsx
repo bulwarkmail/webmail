@@ -144,6 +144,7 @@ describe('shared account icon dialog and sidebar menu', () => {
 
     const row = screen.getByTestId('compact-shared-mailbox').querySelector('[data-testid="folder-row"]')!;
     fireEvent.contextMenu(row);
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-change-shared-account-icon'));
 
     expect(screen.getByTestId('shared-account-icon-dialog')).toBeInTheDocument();
