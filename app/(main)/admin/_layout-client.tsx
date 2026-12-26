@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
 import { apiFetch } from '@/lib/browser-navigation';
+import { cn } from '@/lib/cn';
+import { isEmbedded } from '@/lib/iframe-bridge';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { AdminContentSkeleton } from '@/components/boot-skeleton/admin-skeleton';
@@ -22,6 +24,8 @@ import { toast, useToastStore } from '@/stores/toast-store';
 import dynamic from 'next/dynamic';
 
 const DelegatedConsole = dynamic(() => import('./_pages/delegated-console').then(m => m.DelegatedConsole));
+
+const noChange = () => () => {};
 
 /** The app's toasts, which the admin reports its results in (R9). */
 function AdminToasts() {
@@ -55,6 +59,7 @@ export function AdminLayoutClient({ children, onClose }: { children: React.React
   const pathname = useAdminPathname();
   const t = useTranslations('admin.shell');
   const tLogin = useTranslations('admin.login');
+  const tWindow = useTranslations('pwaWindows');
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [serverTime, setServerTime] = useState<number>();
@@ -68,7 +73,9 @@ export function AdminLayoutClient({ children, onClose }: { children: React.React
   // In a tab: what the sign-in form there offers.
   const [signIn, setSignIn] = useState<{ passwordLogin: boolean; sso: boolean } | null>(null);
   const { label: skeletonLabel } = useSkeletonLabels();
-  const takenOver = useTakenOverByTabs(!inTab && pathname !== '/admin/login', authenticated === true);
+  // A page of another site has the webmail in it: the console only opens in a window of its own.
+  const embedded = useSyncExternalStore(noChange, isEmbedded, () => false);
+  const takenOver = useTakenOverByTabs(!inTab && !embedded && pathname !== '/admin/login', authenticated === true);
 
   useEffect(() => {
     if (inTab) return;
@@ -95,7 +102,7 @@ export function AdminLayoutClient({ children, onClose }: { children: React.React
     }
     // One check per visit, not one per page: the pages switch without a
     // route change, and the session does not change with them.
-    if (authenticated === true || signIn) return;
+    if (authenticated === true || signIn || isEmbedded()) return;
     let cancelled = false;
 
     async function checkAuth() {
@@ -220,6 +227,17 @@ export function AdminLayoutClient({ children, onClose }: { children: React.React
       // The page stays, and so do its edits: leaving it asks again.
       useAdminUnsavedStore.setState((s) => ({ dirty: { ...unsaved, ...s.dirty } }));
     });
+  }
+
+  if (embedded) {
+    const { pathname: path, search, hash } = adminUrl();
+    return (
+      <div className={cn('grid place-items-center p-6', inTab ? 'h-full' : 'min-h-dvh')}>
+        <a href={`${path}${search}${hash}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-sm border border-border px-4 text-sm hover:bg-muted">
+          {tWindow('open_in_window')}
+        </a>
+      </div>
+    );
   }
 
   // Don't gate the login page
