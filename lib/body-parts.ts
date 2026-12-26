@@ -105,6 +105,18 @@ export function leavesTextOut(email: BodyLists): boolean {
 }
 
 /**
+ * Whether a signed message has a version of its text the signature doesn't
+ * cover: of text and HTML as alternatives, only one signed. There is nothing
+ * to leave out or to add then, only to say.
+ */
+export function hasUnsignedVersion(email: BodyLists): boolean {
+  if (hasSeveralBodyParts(email)) return false;
+  const { count, signatureOf } = signedParts(email.bodyStructure);
+  return count > 0 && [...(email.htmlBody ?? []), ...(email.textBody ?? [])]
+    .some((part) => hasText(part, email.bodyValues) && !signatureOf.has(part.partId));
+}
+
+/**
  * The body lists without the parts that must not run together with the rest.
  * Where a signature covers only some of the parts (a mailing list adds its
  * footer around a signed message, or a line above it), text outside it must
