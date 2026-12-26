@@ -10,12 +10,12 @@ import type {
   VacationSieveConfig,
 } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
-import { isPeriodBoundary } from '@/lib/sieve/period';
+import { isPeriodBoundary, periodTests } from '@/lib/sieve/period';
 import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
-import { ruleStatementVariants } from '@/lib/sieve/generator';
+import { SPAM_GUARD, ruleStatementVariants } from '@/lib/sieve/generator';
 import { skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
 import {
   ATTACHMENT_ANY_TEST_RE,
@@ -29,7 +29,9 @@ import {
   VACATION_COMMENT_RE,
   fieldForHeader,
   isConditionField,
+  singleLine,
   unescapeSieveString,
+  valueList,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
@@ -913,13 +915,247 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   return { metadata, afterMetadata };
 }
 
+const FLAG_ACTION_TYPES = new Set<FilterAction['type']>(['mark_read', 'star', 'add_label']);
+const ADDRESS_COMPARATORS = new Set<FilterComparator>(['address_is', 'domain_is', 'address_contains']);
+const collapseWs = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+function parseIfParts(
+  statement: string,
+): { condStr: string; actions: FilterAction[]; stopProcessing: boolean } | null {
+  const afterIf = statement.replace(/^if\s+/i, '');
+  if (afterIf === statement) return null;
+  const braceIdx = findBodyOpenBrace(afterIf);
+  if (braceIdx === -1) return null;
+  // Require a single if { ... } block (no trailing elsif/else branch).
+  if (skipBalanced(afterIf, braceIdx, '{', '}') !== afterIf.length) return null;
+
+  const condStr = afterIf.slice(0, braceIdx).trim();
+  const bodyStr = afterIf.slice(braceIdx + 1, afterIf.length - 1).trim();
+  if (!condStr) return null;
+
+  const actionStmts = splitStatements(bodyStr);
+  const actions: FilterAction[] = [];
+  for (const st of actionStmts) {
+    const a = parseAction(st);
+    if (!a) return null;
+    actions.push(a);
+  }
+  if (actions.length === 0) return null;
+
+  let stopProcessing = false;
+  if (actions[actions.length - 1].type === 'stop' && actions.some(a => a.type !== 'stop')) {
+    stopProcessing = true;
+    actions.pop();
+  }
+  return { condStr, actions, stopProcessing };
+}
+
+function unwrapAllof(condStr: string): string[] | null {
+  const m = /^allof\s*\(([\s\S]*)\)$/i.exec(condStr.trim());
+  if (!m) return null;
+  return splitTopLevelComma(m[1]);
+}
+
+function joinConditionParts(parts: string[]): string {
+  return parts.length === 1 ? parts[0] : `allof(${parts.join(', ')})`;
+}
+
+/**
+ * Removes generator-added period and spam guards from a block's condition so
+ * older variants (e.g. `keep;`, legacy single-header attachment tests, or
+ * pre-flag-reordering action order) can still be compared by meaning.
+ */
+function stripKnownGuards(condStr: string, rule: FilterRule): string | null {
+  let inner = condStr.trim();
+  const period = periodTests(rule);
+  if (period === null) return null;
+  if (period.length > 0) {
+    const parts = unwrapAllof(inner);
+    if (!parts || parts.length <= period.length) return null;
+    for (let i = 0; i < period.length; i++) {
+      if (collapseWs(parts[i]) !== collapseWs(period[i])) return null;
+    }
+    inner = joinConditionParts(parts.slice(period.length));
+  }
+  if (!rule.includeSpam) {
+    const parts = unwrapAllof(inner);
+    if (parts && parts.length > 1 && collapseWs(parts[parts.length - 1]) === collapseWs(SPAM_GUARD)) {
+      inner = joinConditionParts(parts.slice(0, -1));
+    }
+  }
+  return inner;
+}
+
+function parseRuleCondition(raw: string): { matchType: 'all' | 'any'; conditions: FilterCondition[] } | null {
+  const s = raw.trim();
+  if (!s) return null;
+  if (/^true$/i.test(s)) {
+    return { matchType: 'all', conditions: [{ field: 'all', comparator: 'any', value: '' }] };
+  }
+  const direct = parseCondition(s);
+  if (direct) return direct;
+
+  // Handle atoms the generator emits that parseAtom leaves opaque (`true`,
+  // `size :over/:under <N>[KMG]`) without changing external rule parsing.
+  const allMatch = /^allof\s*\(([\s\S]*)\)$/i.exec(s);
+  const anyMatch = /^anyof\s*\(([\s\S]*)\)$/i.exec(s);
+  let matchType: 'all' | 'any' = 'all';
+  let inner: string;
+  if (allMatch) { matchType = 'all'; inner = allMatch[1]; }
+  else if (anyMatch) { matchType = 'any'; inner = anyMatch[1]; }
+  else inner = s;
+
+  const conditions: FilterCondition[] = [];
+  for (const part of splitTopLevelComma(inner)) {
+    const t = part.trim();
+    if (/^true$/i.test(t)) {
+      conditions.push({ field: 'all', comparator: 'any', value: '' });
+      continue;
+    }
+    const sizeMatch = /^size\s+:(over|under)\s+(\d+[KMG]?)$/i.exec(t);
+    if (sizeMatch) {
+      conditions.push({
+        field: 'size',
+        comparator: sizeMatch[1].toLowerCase() === 'over' ? 'greater_than' : 'less_than',
+        value: sizeMatch[2].toUpperCase(),
+      });
+      continue;
+    }
+    const atom = parseAtom(t);
+    if (!atom) return null;
+    conditions.push(atom);
+  }
+  return conditions.length > 0 ? { matchType, conditions } : null;
+}
+
+function normalizeConditionKey(cond: FilterCondition): string {
+  let field: FilterConditionField = cond.field;
+  let headerName = '';
+  if (field === 'header') {
+    const rawHeader = singleLine(cond.headerName?.trim() || 'X-Unknown');
+    const known = !ADDRESS_COMPARATORS.has(cond.comparator) ? fieldForHeader(rawHeader) : undefined;
+    if (known) field = known;
+    else headerName = rawHeader.toLowerCase();
+  }
+  let value: string | string[];
+  if (field === 'all') {
+    value = '';
+  } else if (field === 'size') {
+    const raw = String((Array.isArray(cond.value) ? cond.value[0] : cond.value) ?? '').trim();
+    value = /^\d+[KMG]?$/i.test(raw) ? raw.toUpperCase() : '0';
+  } else if (field === 'attachment' && cond.comparator === 'has_any') {
+    value = '';
+  } else if (field === 'attachment' && cond.comparator === 'has_type') {
+    value = valueList(cond.value)
+      .map(v => singleLine(v.replace(/^[.*]+/, '').trim()))
+      .filter(Boolean)
+      .sort();
+  } else {
+    value = valueList(cond.value).map(singleLine).sort();
+  }
+  return JSON.stringify([field, headerName, cond.comparator, value]);
+}
+
+function conditionsMatch(
+  parsedMatchType: 'all' | 'any',
+  parsedConditions: FilterCondition[],
+  rule: FilterRule,
+): boolean {
+  if (rule.conditions.length === 0 || parsedConditions.length !== rule.conditions.length) return false;
+  if (rule.conditions.length > 1 && parsedMatchType !== rule.matchType) return false;
+  const expected = rule.conditions.map(normalizeConditionKey).sort();
+  const actual = parsedConditions.map(normalizeConditionKey).sort();
+  return expected.every((key, i) => key === actual[i]);
+}
+
+function actionMatches(actual: FilterAction, expected: FilterAction): boolean {
+  if (expected.type === 'keep') {
+    if (actual.type === 'keep') return true;
+    // Older generators wrote bare `keep;`, while current ones write `fileinto "INBOX";` (#1027).
+    return actual.type === 'move' && actual.value === 'INBOX' && !actual.mailboxId;
+  }
+  if (actual.type !== expected.type) return false;
+  switch (expected.type) {
+    case 'move':
+    case 'copy': {
+      const expectedPath = singleLine(expected.value || '');
+      if ((actual.value || '') !== expectedPath) return false;
+      if (!actual.mailboxId) return true;
+      return Boolean(expected.mailboxId) && actual.mailboxId === singleLine(expected.mailboxId!);
+    }
+    case 'forward':
+      return (actual.value || '') === singleLine(expected.value || '') &&
+        Boolean(actual.keepCopy) === Boolean(expected.keepCopy);
+    case 'add_label':
+      return (actual.value || '') === singleLine(expected.value || '');
+    case 'reject':
+      return (actual.value || '') === (expected.value || '');
+    case 'mark_read':
+    case 'star':
+    case 'discard':
+    case 'stop':
+      return true;
+  }
+}
+
+function matchActionsOneToOne(expected: FilterAction[], actual: FilterAction[]): boolean {
+  if (expected.length !== actual.length) return false;
+  const used = new Array<boolean>(actual.length).fill(false);
+  // Match stricter actions first (move/copy with mailboxId before flexible keep).
+  const order = [...expected.keys()].sort((a, b) => {
+    const score = (act: FilterAction) =>
+      act.type === 'keep' ? 2 : (act.type === 'move' || act.type === 'copy') && act.mailboxId ? 0 : 1;
+    return score(expected[a]) - score(expected[b]);
+  });
+  const dfs = (pos: number): boolean => {
+    if (pos === order.length) return true;
+    const exp = expected[order[pos]];
+    for (let j = 0; j < actual.length; j++) {
+      if (used[j] || !actionMatches(actual[j], exp)) continue;
+      used[j] = true;
+      if (dfs(pos + 1)) return true;
+      used[j] = false;
+    }
+    return false;
+  };
+  return dfs(0);
+}
+
+function actionsMatch(actualActions: FilterAction[], actualStop: boolean, rule: FilterRule): boolean {
+  const ordered = [
+    ...rule.actions.filter(a => FLAG_ACTION_TYPES.has(a.type)),
+    ...rule.actions.filter(a => !FLAG_ACTION_TYPES.has(a.type)),
+  ];
+  let expectedStop = rule.stopProcessing && !ordered.some(a => a.type === 'stop');
+  if (ordered.length > 0 && ordered[ordered.length - 1].type === 'stop' && ordered.some(a => a.type !== 'stop')) {
+    expectedStop = true;
+    ordered.pop();
+  }
+  return actualStop === expectedStop && matchActionsOneToOne(ordered, actualActions);
+}
+
+function statementMatchesRule(statement: string, rule: FilterRule): boolean {
+  if (!rule.enabled) return false;
+  const normalizedStatement = statement.replace(/\r\n/g, '\n').trim();
+  if (!normalizedStatement) return false;
+  if (ruleStatementVariants(rule).includes(normalizedStatement)) return true;
+
+  const parts = parseIfParts(normalizedStatement);
+  if (!parts) return false;
+  const coreCond = stripKnownGuards(parts.condStr, rule);
+  if (!coreCond) return false;
+  const cond = parseRuleCondition(coreCond);
+  if (!cond) return false;
+  return conditionsMatch(cond.matchType, cond.conditions, rule) &&
+    actionsMatch(parts.actions, parts.stopProcessing, rule);
+}
+
 /**
  * A block after the metadata that is really one of Bulwark's if-blocks or
- * its vacation block, recognizable by the leading comment "# Rule: <name>" or
- * "# Vacation auto-reply". This applies regardless of whether the block
- * parsed as a structured rule or fell back to opaque - a Bulwark-emitted
- * block may fail to round-trip cleanly (e.g. a value with literal braces) but
- * the `# Rule: <name>` marker still identifies it as ours.
+ * its vacation block, recognizable by the leading comment "# Rule: <name>"
+ * (together with matching the metadata rule's generated statement or parsed
+ * conditions and actions, so hand-edited blocks stay external while output
+ * from older generators is still recognised) or "# Vacation auto-reply".
  */
 function isBulwarkBlock(
   raw: string,
@@ -935,13 +1171,7 @@ function isBulwarkBlock(
     // someone else's rule, and as one more copy on every save.
     const oneLine = (name: string) => name.replace(/\s+/g, ' ').trim();
     const name = oneLine(match[1]);
-    const normalizedStatement = statement.replace(/\r\n/g, '\n').trim();
-    if (
-      normalizedStatement.length > 0 &&
-      bulwarkRules.some(
-        b => oneLine(b.name) === name && ruleStatementVariants(b).includes(normalizedStatement),
-      )
-    ) {
+    if (bulwarkRules.some(b => oneLine(b.name) === name && statementMatchesRule(statement, b))) {
       return true;
     }
   }

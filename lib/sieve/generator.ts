@@ -213,7 +213,7 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
 
 // Stalwart maps its spam verdict to a graded value where 50 % is the spam
 // threshold, so ">= 50" matches "is spam".
-const SPAM_GUARD = 'not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50"';
+export const SPAM_GUARD = 'not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50"';
 const SPAM_GUARD_REQUIRES = ['spamtestplus', 'relational', 'comparator-i;ascii-numeric'];
 
 export function supportsSpamGuard(extensions: string[] | undefined): boolean {

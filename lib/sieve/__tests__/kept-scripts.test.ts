@@ -205,4 +205,86 @@ describe('hand-written comments and edits around rules', () => {
     expect(once).toContain('fileinto "Kept";');
     expect(save(once)).toBe(once);
   });
+
+  it('recognises an older bare keep; rule instead of duplicating it as external', () => {
+    const own = generateScript([{
+      id: '1', name: 'Allowlist', enabled: true, matchType: 'all', stopProcessing: false,
+      conditions: [{ field: 'from', comparator: 'contains', value: 'friend@example.com' }],
+      actions: [{ type: 'keep' }],
+    }], undefined, { extensions: ['fileinto'] });
+    const legacy = own.replace('    fileinto "INBOX";', '    keep;');
+    const parsed = parseScript(legacy);
+    expect(parsed.isOpaque).toBe(false);
+    expect(parsed.rules).toHaveLength(1);
+    expect(parsed.rules.some((r) => r.origin === 'external' || r.origin === 'opaque')).toBe(false);
+    const once = save(legacy);
+    expect(once.split('# Rule: Allowlist').length).toBe(2);
+    expect(once).toContain('fileinto "INBOX";');
+    expect(once).not.toMatch(/^\s*keep;/m);
+    expect(save(once)).toBe(once);
+  });
+
+  it('recognises legacy keep; with spam guard, single-header attachment test, and reordered flags', () => {
+    const rule = {
+      id: '1', name: 'Legacy', enabled: true, matchType: 'all' as const, stopProcessing: true,
+      conditions: [
+        { field: 'attachment' as const, comparator: 'has_type' as const, value: 'pdf' },
+        { field: 'subject' as const, comparator: 'contains' as const, value: 'invoice' },
+      ],
+      actions: [
+        { type: 'keep' as const },
+        { type: 'copy' as const, value: 'Archive', mailboxId: 'mb-arch' },
+        { type: 'mark_read' as const },
+      ],
+    };
+    const meta = JSON.stringify({ version: 1, rules: [rule] });
+    const legacy = [
+      '/* @metadata:begin',
+      meta,
+      '@metadata:end */',
+      '',
+      'require ["copy", "fileinto", "imap4flags", "mime"];',
+      '',
+      '# Rule: Legacy',
+      'if allof(header :mime :anychild :matches "Content-Disposition" "*.pdf*", header :contains "Subject" "invoice", not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50") {',
+      '  keep;',
+      '  fileinto :copy "Archive";',
+      '  addflag "\\\\Seen";',
+      '  stop;',
+      '}',
+      '',
+    ].join('\n');
+    const parsed = parseScript(legacy);
+    expect(parsed.isOpaque).toBe(false);
+    expect(parsed.rules).toHaveLength(1);
+    expect(save(legacy).split('# Rule: Legacy').length).toBe(2);
+  });
+
+  it('still keeps a hand-edited keep; rule with an extra action', () => {
+    const own = generateScript([{
+      id: '1', name: 'Allowlist', enabled: true, matchType: 'all', stopProcessing: false,
+      conditions: [{ field: 'from', comparator: 'contains', value: 'friend@example.com' }],
+      actions: [{ type: 'keep' }],
+    }], undefined, { extensions: ['fileinto'] });
+    const edited = own.replace(
+      '    fileinto "INBOX";\n}',
+      '    keep;\n    fileinto "Trash";\n}',
+    );
+    const once = save(edited);
+    expect(once).toContain('fileinto "Trash";');
+    expect(save(once)).toBe(once);
+  });
+
+  it('still keeps a move to INBOX rule hand-edited down to bare keep;', () => {
+    const own = generateScript([{
+      id: '1', name: 'InboxMove', enabled: true, matchType: 'all', stopProcessing: false,
+      conditions: [{ field: 'from', comparator: 'contains', value: 'news@example.com' }],
+      actions: [{ type: 'move', value: 'INBOX' }],
+    }], undefined, { extensions: ['fileinto'] });
+    const edited = own.replace('    fileinto "INBOX";', '    keep;');
+    const once = save(edited);
+    expect(once).toMatch(/^\s*keep;/m);
+    expect(once.split('# Rule: InboxMove').length).toBe(3);
+    expect(save(once)).toBe(once);
+  });
 });
