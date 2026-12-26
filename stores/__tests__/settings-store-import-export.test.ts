@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
+import { useThemeStore } from '../theme-store';
 import { DEFAULT_SETTINGS, DEVICE_LOCAL_SETTING_KEYS, effectiveMailLayout, type SettingsState } from '../settings-state';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '../settings-keywords';
 import { DEFAULT_DENSITY, densityVarsFor, type Density } from '@/lib/density';
@@ -58,6 +59,12 @@ describe('settings export', () => {
     expect(imports({ emailDownloadTemplate: 5, filenameLowercase: 'yes', postExportAction: 'burn' })).toBe(true);
     const { emailDownloadTemplate, filenameLowercase, postExportAction } = DEFAULT_SETTINGS;
     expect(settings()).toMatchObject({ emailDownloadTemplate, filenameLowercase, postExportAction });
+  });
+
+  it('keeps the theme when the file names a mode this build does not know', () => {
+    useThemeStore.getState().setTheme('dark', { chosen: true });
+    expect(imports({ theme: 'future-mode' })).toBe(true);
+    expect(useThemeStore.getState().theme).toBe('dark');
   });
 
   it('ignores a value for deleting junk for good that is not a boolean', () => {

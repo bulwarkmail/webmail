@@ -476,7 +476,10 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       applyVisualSettings();
 
       // Apply cross-store settings
-      if (settings.theme && !keepsLocal('theme')) {
+      // A mode this build does not know (a newer build's, or a hand-edited
+      // file) leaves the theme of this browser as it is.
+      const isKnownThemeMode = settings.theme === 'light' || settings.theme === 'dark' || settings.theme === 'system';
+      if (isKnownThemeMode && !keepsLocal('theme')) {
         // A mode the user never chose leaves room for the operator's
         // default (#1280). Blobs from before themeChosen count any mode
         // but the built-in default as chosen.
