@@ -13,6 +13,11 @@ export interface FilesSettings {
   showHiddenFiles: boolean;
   showThumbnails: boolean;
   openDocumentsIn: DocumentsOpenIn;
+  /**
+   * With several logins: the one whose files open without asking, by its
+   * account id (login name and server, the same on every device). Null asks.
+   */
+  defaultAccount: string | null;
 }
 
 export const DEFAULT_FILES_SETTINGS: FilesSettings = {
@@ -24,9 +29,12 @@ export const DEFAULT_FILES_SETTINGS: FilesSettings = {
   showHiddenFiles: false,
   showThumbnails: true,
   openDocumentsIn: "here",
+  defaultAccount: null,
 };
 
-const CHOICES: { [K in keyof FilesSettings]: readonly FilesSettings[K][] } = {
+type ChoiceKey = Exclude<keyof FilesSettings, "defaultAccount">;
+
+const CHOICES: { [K in ChoiceKey]: readonly FilesSettings[K][] } = {
   defaultViewMode: ["list", "grid"],
   showIcons: [true, false],
   coloredIcons: [true, false],
@@ -42,10 +50,12 @@ export function normalizeFilesSettings(value: unknown): FilesSettings {
   const out: FilesSettings = { ...DEFAULT_FILES_SETTINGS };
   if (typeof value !== "object" || value === null || Array.isArray(value)) return out;
   const record = value as Record<string, unknown>;
-  for (const key of Object.keys(CHOICES) as (keyof FilesSettings)[]) {
+  for (const key of Object.keys(CHOICES) as ChoiceKey[]) {
     if ((CHOICES[key] as readonly unknown[]).includes(record[key])) {
       (out as unknown as Record<string, unknown>)[key] = record[key];
     }
   }
+  const account = record.defaultAccount;
+  if (typeof account === "string" && account !== "" && account.length <= 512) out.defaultAccount = account;
   return out;
 }

@@ -19,6 +19,7 @@
 # scripts/build-store-worker.mjs
 /public/store-worker.js
 /public/sqlite3mc/
+/public/pdfjs/
 
 # production
 /build

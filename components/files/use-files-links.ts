@@ -11,22 +11,26 @@ import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import type { AccountEntry } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { isFilePreviewable } from "@/lib/file-preview";
+import { getFilesSettings } from "@/components/files/files-settings";
 import type { FilesShell } from "./use-files-shell";
 
 /**
- * The login whose files the Pro tab opens without asking: the only one there is. One that
+ * The login whose files the Pro tab opens without asking: the one chosen in
+ * Settings > Files while it is signed in, else the only one there is. One that
  * waits for a new sign-in has no files to show; one still connecting counts, or a second
  * login would find the first one's files open instead of the choice.
  */
-function onlyLogin(accounts: readonly AccountEntry[], activeAccountId: string | null): string | null {
+function loginToOpen(accounts: readonly AccountEntry[], activeAccountId: string | null): string | null {
   const usable = accounts.filter((account) => account.isConnected || !(account.awaitingSignIn || account.hasError));
   if (accounts.length === 0) return activeAccountId;
+  const chosen = getFilesSettings().defaultAccount;
+  if (chosen !== null && usable.some((account) => account.id === chosen)) return chosen;
   return usable.length === 1 ? usable[0].id : null;
 }
 
 /** Starting Files for the account, refresh, and the links that open a folder, a shared item or a preview. */
 export function useFilesLinks(shell: FilesShell) {
-  const { accounts, activeAccountId, checkSupport, client, filesBootstrapRef, initClient, initedAccountRef, isAuthenticated, isEmbedded, linkSegments, migrateLegacyFlatNodes, navigate, navigateByPath, openSharedNode, refresh, resources, setPreviewFile, supportsFiles, t, tDeepLink } = shell;
+  const { accounts, activeAccountId, checkSupport, choosingLogin, client, filesBootstrapRef, initClient, initedAccountRef, isAuthenticated, isEmbedded, linkSegments, migrateLegacyFlatNodes, navigate, navigateByPath, openSharedNode, refresh, resources, setPreviewFile, supportsFiles, t, tDeepLink } = shell;
   useAuthGate();
 
   // The link still to follow, see "Deep links" below.
@@ -59,7 +63,7 @@ export function useFilesLinks(shell: FilesShell) {
       // Another login on top changes nothing here: this tab shows the login picked in it.
       const store = useFileStore.getState();
       if (switched && store.currentAccountId && useAuthStore.getState().getClientForAccount(store.currentAccountId)) return;
-      const wanted = filesLinkRef.current?.login ?? onlyLogin(accounts, activeAccountId);
+      const wanted = filesLinkRef.current?.login ?? loginToOpen(accounts, activeAccountId);
       if (!wanted || !openLogin(wanted)) store.clearClient();
     } else {
       if (switched) {
@@ -73,12 +77,12 @@ export function useFilesLinks(shell: FilesShell) {
   }, [isAuthenticated, client, initClient, activeAccountId, isEmbedded, filesBootstrapRef, initedAccountRef, openLogin, accounts]);
 
   // After a reload the logins connect one by one. The one a link is into, or the only
-  // one there is, may be the last.
+  // to open, may be the last. Not while the user went back to choose another.
   useEffect(() => {
     if (!isEmbedded || !isAuthenticated || !client) return;
-    const wanted = filesLinkRef.current?.login ?? (useFileStore.getState().currentAccountId ? undefined : onlyLogin(accounts, activeAccountId));
+    const wanted = filesLinkRef.current?.login ?? (choosingLogin || useFileStore.getState().currentAccountId ? undefined : loginToOpen(accounts, activeAccountId));
     if (wanted) openLogin(wanted);
-  }, [isEmbedded, isAuthenticated, client, accounts, activeAccountId, openLogin]);
+  }, [isEmbedded, isAuthenticated, client, accounts, activeAccountId, openLogin, choosingLogin]);
 
   // Intercept browser refresh gestures (F5, Ctrl/Cmd+R, pull-to-refresh)
   // and refresh files via JMAP instead of reloading the page.
@@ -215,7 +219,9 @@ export function useFilesLinks(shell: FilesShell) {
       toast.error(tDeepLink('file_not_found'));
     }
   }, [resources, tDeepLink, setPreviewFile]);
-  return { refreshIndicator, proInterfaceActive, storeClient };
+  // The login to open is known and still connects: no question, its files come next.
+  const loginPending = isEmbedded && !choosingLogin && !storeClient && accounts.length > 0 && loginToOpen(accounts, activeAccountId) !== null;
+  return { refreshIndicator, proInterfaceActive, storeClient, loginPending };
 }
 
 export type FilesLinks = ReturnType<typeof useFilesLinks>;

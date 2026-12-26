@@ -31,7 +31,7 @@ export function FilesApp(props: FilesAppProps = {}) {
   const { conflictQuestion, handleCreateFolder, handleNavigate, handleUploadFiles, handleUploadFolder } = page.uploads;
   const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo, ownClipboard, pasteBlocked } = page.actions;
   const { appActionFor, filesDownloadsOff, handleDeleteNode, handleDownloadNode, handleOpenRecent, handleRenameNode, handleRevealNode, importEml, setImportEml } = page.nodeActions;
-  const { accountFolders, canTakeDrops, currentAccountLabel, dropRootRef, dropUploadRef, filesAccountId, handleSelectAccount, handleShared, isAccountPicker, previewNeighbours, previewedView, sharingEnabled } = page.sharing;
+  const { accountFolders, canTakeDrops, currentAccountLabel, currentFilesAccountId, dropRootRef, dropUploadRef, filesAccountId, handleSelectAccount, handleShared, isAccountPicker, previewNeighbours, previewedView, sharingEnabled } = page.sharing;
   if (!isAuthenticated) {
     return isEmbedded
       ? <FilesSkeletonBody embedded />
@@ -41,7 +41,7 @@ export function FilesApp(props: FilesAppProps = {}) {
   return (
     <div
       ref={dropRootRef}
-      className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}
+      className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}
       // Files from outside dropped anywhere on the screen go into the folder in view,
       // as the list itself does (pim-p2-6). The list and a folder's row take theirs first.
       onDrop={(e) => {
@@ -165,6 +165,7 @@ export function FilesApp(props: FilesAppProps = {}) {
                   onSelectAccount={handleSelectAccount}
                   accountPickerMode={isAccountPicker}
                   accountLabel={currentAccountLabel}
+                  accountId={isEmbedded ? currentFilesAccountId : undefined}
                   client={storeClient}
                   ownAccountId={filesAccountId}
                   sharingEnabled={sharingEnabled}

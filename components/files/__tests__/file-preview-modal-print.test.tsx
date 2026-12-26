@@ -44,6 +44,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Print is in the bar, or in its menu next to other entries. */
+async function pressPrint() {
+  await waitFor(() => {
+    const menu = screen.queryByRole('button', { name: 'more_actions' });
+    if (menu && menu.getAttribute('aria-expanded') !== 'true') fireEvent.click(menu);
+    fireEvent.click(screen.getByTestId('preview-print'));
+  });
+}
+
 async function renderPdf(props: { autoPrint?: boolean } = {}) {
   const view = render(<FilePreviewModal name="Akte.pdf" onClose={() => {}} onDownload={() => {}} getFileContent={async () => pdf()} {...props} />);
   await screen.findByTitle('Akte.pdf');
@@ -53,7 +62,7 @@ async function renderPdf(props: { autoPrint?: boolean } = {}) {
 describe('FilePreviewModal printing a PDF', () => {
   it('offers Print, which prints the PDF itself', async () => {
     await renderPdf();
-    fireEvent.click(screen.getByTestId('preview-print'));
+    await pressPrint();
     // With the PDF's Blob: the desktop app can't fetch the blob: URL (CSP connect-src).
     expect(hoisted.printPdfUrl).toHaveBeenCalledWith('blob:test-pdf', undefined, expect.any(Blob));
   });
@@ -71,6 +80,8 @@ describe('FilePreviewModal printing a PDF', () => {
     hoisted.noPrint = true;
     render(<FilePreviewModal name="Akte.pdf" onClose={() => {}} onDownload={() => {}} getFileContent={async () => pdf()} autoPrint />);
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    const menu = screen.queryByRole('button', { name: 'more_actions' });
+    if (menu) fireEvent.click(menu);
     expect(screen.queryByTestId('preview-print')).toBeNull();
     expect(hoisted.printPdfUrl).not.toHaveBeenCalled();
   });
@@ -136,7 +147,7 @@ describe('FilePreviewModal printing other files', () => {
     ].join('');
     const html = EML.replace('text/plain', 'text/html').replace('Numbers <attached> below.', body);
     renderFile('figures.eml', file(html, 'message/rfc822'));
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     const [fields, options] = hoisted.printMessageInWindow.mock.calls[0] as [{ bodyHtml: string }, { externalBlocked: boolean }];
     expect(options.externalBlocked).toBe(policy !== 'allow');
     expect(fields.bodyHtml).toContain('Figures');
@@ -155,7 +166,7 @@ describe('FilePreviewModal printing other files', () => {
   it('prints an image by itself, as a data: URL', async () => {
     renderFile('scan.png', file(new Uint8Array([137, 80, 78, 71]), 'image/png'));
     await screen.findByAltText('scan.png');
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     await waitFor(() => expect(hoisted.printFile).toHaveBeenCalledOnce());
     const [title, printable] = hoisted.printFile.mock.calls[0] as [string, PrintableFile];
     expect(title).toBe('scan.png');
@@ -165,14 +176,14 @@ describe('FilePreviewModal printing other files', () => {
 
   it('prints an SVG as a data: picture', async () => {
     renderFile('logo.svg', file('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'image/svg+xml'));
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     await waitFor(() => expect(hoisted.printFile).toHaveBeenCalledOnce());
     expect((hoisted.printFile.mock.calls[0][1] as PrintableFile)).toMatchObject({ kind: 'image', src: expect.stringMatching(/^data:image\/svg\+xml;base64,/) });
   });
 
   it('prints a text file as escaped text', async () => {
     renderFile('notes.txt', file('a < b && <script>x()</script>', 'text/plain'));
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     await waitFor(() => expect(hoisted.printFile).toHaveBeenCalledOnce());
     const doc = printedDocument();
     expect(doc).toContain('<pre>a &lt; b &amp;&amp; &lt;script&gt;x()&lt;/script&gt;</pre>');
@@ -181,7 +192,7 @@ describe('FilePreviewModal printing other files', () => {
 
   it('prints Markdown as the preview renders it', async () => {
     renderFile('README.md', file('# Title\n- item **bold**\n> quoted', 'text/markdown'));
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     await waitFor(() => expect(hoisted.printFile).toHaveBeenCalledOnce());
     expect(hoisted.printFile.mock.calls[0][1]).toMatchObject({ kind: 'markdown' });
     const doc = printedDocument();
@@ -192,7 +203,7 @@ describe('FilePreviewModal printing other files', () => {
 
   it('prints an HTML attachment sanitised, with remote content blocked', async () => {
     renderFile('invoice.html', file('<p id="text">Invoice 4711</p><script>alert(1)</script><img src="https://evil.example/b.png">', 'text/html'));
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     await waitFor(() => expect(hoisted.printFile).toHaveBeenCalledOnce());
     expect(hoisted.printFile.mock.calls[0][1]).toMatchObject({ kind: 'html', blockRemote: true });
     const doc = printedDocument();
@@ -204,7 +215,7 @@ describe('FilePreviewModal printing other files', () => {
 
   it('prints an attached message like one from the reader', async () => {
     renderFile('figures.eml', file(EML, 'message/rfc822'));
-    fireEvent.click(await screen.findByTestId('preview-print'));
+    await pressPrint();
     expect(hoisted.printMessageInWindow).toHaveBeenCalledOnce();
     const [fields, options] = hoisted.printMessageInWindow.mock.calls[0] as [Record<string, unknown>, Record<string, unknown>];
     expect(fields).toMatchObject({

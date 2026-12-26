@@ -28,6 +28,7 @@ import { runPrepare } from "./prepare.mjs";
 import { runPostbuild } from "./postbuild.mjs";
 import { verifyExport } from "./verify.mjs";
 import { buildPstWorker } from "../build-pst-worker.mjs";
+import { copyPdfjsData } from "../copy-pdfjs-data.mjs";
 import { check as checkSourceMaps, collect as collectSourceMaps } from "../sourcemaps.mjs";
 
 const repoRoot = resolveRepoRoot(import.meta.url);
@@ -76,6 +77,7 @@ if (!argv.includes("--skip-prepare")) {
 // The Outlook PST import worker is a file in public/, which the export copies.
 const pstWorker = await buildPstWorker();
 console.log(`[lite] PST import worker ${pstWorker.bytes} bytes`);
+console.log(`[lite] pdf.js data ${copyPdfjsData()}`);
 
 const require = createRequire(import.meta.url);
 const nextBin = require.resolve("next/dist/bin/next", { paths: [repoRoot] });

@@ -6,7 +6,9 @@ export const dynamic = 'force-dynamic';
 
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 /** Files a page can load: scripts, styles, fonts and the images they name. */
-const SHELL_FILE = /\.(js|css|woff2?|svg|png|webp)$/;
+const SHELL_FILE = /\.(m?js|css|woff2?|svg|png|webp)$/;
+/** What pdf.js needs for most files. A character map is kept when a file first asks for it. */
+const PDF_FILE = /\.(wasm|pfb|ttf)$/;
 /** The local store's engine in public/. */
 const ENGINE_FILE = /\.(mjs|wasm)$/;
 
@@ -36,6 +38,7 @@ export async function GET() {
   const files: string[] = [];
   await listFiles(join(process.cwd(), '.next', 'static'), `${BASE_PATH}/_next/static/`, files);
   await listFiles(join(process.cwd(), 'public', 'sqlite3mc'), `${BASE_PATH}/sqlite3mc/`, files, ENGINE_FILE);
+  await listFiles(join(process.cwd(), 'public', 'pdfjs'), `${BASE_PATH}/pdfjs/`, files, PDF_FILE);
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? '';
   files.push(`${BASE_PATH}/store-worker.js${buildId ? `?v=${encodeURIComponent(buildId)}` : ''}`);
   return NextResponse.json(

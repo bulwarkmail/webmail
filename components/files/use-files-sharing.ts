@@ -23,7 +23,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** The link of what is on screen, sharing, the accounts of the Pro shell, and dropping files on the page. */
 export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: FilesUploads) {
-  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, listedNames, navigate, previewFile, previewImage, resources, setInfoFile, setPreviewFile, setPreviewImage, supportsFiles } = shell;
+  const { accounts, addRecentFile, currentPath, getClientForAccount, infoFile, isEmbedded, isLoading, isOfficeEditable, listedNames, navigate, previewFile, previewImage, resources, setChoosingLogin, setInfoFile, setPreviewFile, setPreviewImage, supportsFiles } = shell;
   const { proInterfaceActive, storeClient } = links;
   const { handleUploadFiles, handleUploadFolder } = uploads;
   const isFocusedProTab = useIsFocusedProTab();
@@ -119,14 +119,8 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   const accountFolders = isEmbedded
     ? accounts
         .filter((a) => a.isConnected)
-        .map((a) => ({
-          accountId: a.id,
-          label: a.label || a.email,
-          email: a.email,
-          avatarColor: a.avatarColor,
-        }))
     : [];
-  const isAccountPicker = isEmbedded && currentFilesAccountId === null;
+  const isAccountPicker = isEmbedded && currentFilesAccountId === null && !links.loginPending;
   const currentAccountLabel = isEmbedded && currentFilesAccountId
     ? (accounts.find((a) => a.id === currentFilesAccountId)?.label
         || accounts.find((a) => a.id === currentFilesAccountId)?.email
@@ -141,7 +135,8 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
     // Reset supportsFiles so the existing checkSupport effect re-runs for
     // the freshly-attached client and triggers the initial navigate(null).
     useFileStore.setState({ supportsFiles: null });
-  }, [getClientForAccount]);
+    setChoosingLogin(false);
+  }, [getClientForAccount, setChoosingLogin]);
 
   // The file drop overlay: "Upload to <folder>" while this screen is on view in a folder
   // that takes files, and what was dropped elsewhere for Files once one is listed.

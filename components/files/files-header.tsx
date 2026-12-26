@@ -331,6 +331,7 @@ export function FilesHeader({
                 className="px-1.5 py-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
                 aria-label={t("show_path")}
                 aria-haspopup="menu"
+                aria-expanded={overflowMenu.contextMenu.isOpen}
                 onClick={(e) => overflowMenu.openContextMenuFrom(e.currentTarget, hidden)}
               >
                 <MoreHorizontal className="w-4 h-4" />
@@ -388,7 +389,6 @@ export function FilesHeader({
                 title={words ? undefined : t("new")}
                 aria-haspopup="menu"
                 aria-expanded={newMenu.contextMenu.isOpen}
-                onMouseDown={(e) => { if (newMenu.contextMenu.isOpen) e.stopPropagation(); }}
                 onClick={(e) => {
                   if (newMenu.contextMenu.isOpen) newMenu.closeContextMenu();
                   else newMenu.openContextMenuFrom(e.currentTarget, null, "end");
@@ -430,7 +430,6 @@ export function FilesHeader({
             active={sortMenu.contextMenu.isOpen}
             aria-haspopup="menu"
             aria-expanded={sortMenu.contextMenu.isOpen}
-            onMouseDown={(e) => { if (sortMenu.contextMenu.isOpen) e.stopPropagation(); }}
             onClick={(e) => {
               if (sortMenu.contextMenu.isOpen) sortMenu.closeContextMenu();
               else sortMenu.openContextMenuFrom(e.currentTarget, null, "end");
