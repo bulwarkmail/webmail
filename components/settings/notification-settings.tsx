@@ -243,11 +243,11 @@ export function NotificationSettings() {
     }
   };
 
-  // Flipping "Inbox only" only writes the setting; the server-side JMAP push
-  // filter stays stale until the next app launch runs resyncWebPush. When push
-  // is already on for this device, re-run the enable flow now so the toggle
-  // takes effect immediately instead of "on next restart". The ref seeds to the
-  // mounted value so this never fires on mount or on an unrelated re-render.
+  // Flipping "Inbox only" changes the server-side JMAP push filter, which
+  // PushNotificationPrompt sends to every login a moment later. When push is
+  // already on for this device, this login's is updated here at once, so the
+  // row shows whether it worked. The ref seeds to the mounted value so this
+  // never fires on mount or on an unrelated re-render.
   const lastSyncedInboxOnly = useRef(pushNotifyInboxOnly);
   useEffect(() => {
     if (lastSyncedInboxOnly.current === pushNotifyInboxOnly) return;

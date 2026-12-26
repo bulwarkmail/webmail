@@ -136,6 +136,7 @@ describe("PushNotificationPrompt", () => {
     mocks.authState.isDemoMode = false;
     mocks.settingsState.emailNotificationsEnabled = true;
     mocks.settingsState.pushRelayUrl = "";
+    mocks.settingsState.pushNotifyInboxOnly = false;
     mocks.settingsState.notificationMutes = { accounts: [], mailboxes: {} };
     mocks.policyState.loaded = true;
     mocks.policyState.partial = false;
@@ -416,6 +417,22 @@ describe("PushNotificationPrompt", () => {
       expect(params).toMatchObject({ mutes: muted, force: true });
     }
     expect(mocks.resyncWebPush.mock.calls.map(([p]) => p.client)).toContain(bob);
+  });
+
+  it("sends a changed Inbox only to every login right away, past the daily limit", async () => {
+    const bob = { getAccountId: () => "account-2" };
+    mocks.authState.connected.set("bob@mail.example.com", bob);
+    const { rerender } = render(<PushNotificationPrompt />);
+    await advancePromptDelay();
+    mocks.resyncWebPush.mockClear();
+
+    mocks.settingsState.pushNotifyInboxOnly = true;
+    rerender(<PushNotificationPrompt />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+
+    const forced = mocks.resyncWebPush.mock.calls.map(([p]) => p).filter((p) => p.force);
+    expect(forced.map((p) => p.client)).toEqual([mocks.authState.client, bob]);
+    for (const params of forced) expect(params).toMatchObject({ inboxOnly: true });
   });
 
   it("does not touch push in demo mode", async () => {

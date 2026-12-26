@@ -32,7 +32,7 @@ import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
 
 const DISMISSED_KEY_PREFIX = "bulwark.push.onboarding.dismissed.v1.";
 export const PUSH_NOTIFICATION_PROMPT_DELAY_MS = 1_000;
-export const MUTES_RESYNC_DELAY_MS = 1_000;
+export const FILTER_RESYNC_DELAY_MS = 1_000;
 
 function dismissedKey(accountId: string): string {
   return `${DISMISSED_KEY_PREFIX}${accountId}`;
@@ -203,16 +203,17 @@ export function PushNotificationPrompt() {
     };
   }, [accountId, client, connectedAccountsRevision, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
 
-  // Muting a folder or account changes the server-side push filter, which the
-  // daily renewal above would only send tomorrow. Send it to every login with
-  // push on now, after a short pause so a few clicks in a row make one update.
-  // Compared by content: a settings sync hands back an equal but new object.
+  // Muting a folder or account, or turning "Inbox only" on or off, changes the
+  // server-side push filter, which the daily renewal above would only send
+  // tomorrow. Send it to every login with push on now, after a short pause so
+  // a few clicks in a row make one update. Compared by content: a settings
+  // sync hands back an equal but new object.
   const notificationMutes = useSettingsStore((state) => state.notificationMutes);
-  const mutesKey = JSON.stringify(notificationMutes);
-  const lastMutesKey = useRef(mutesKey);
+  const filterKey = JSON.stringify([pushNotifyInboxOnly, notificationMutes]);
+  const lastFilterKey = useRef(filterKey);
   useEffect(() => {
-    if (lastMutesKey.current === mutesKey) return;
-    lastMutesKey.current = mutesKey;
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
     if (!policyReady || !isAuthenticated || !client || isDemoMode) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -227,14 +228,14 @@ export function PushNotificationPrompt() {
           force: true,
         });
       }
-    }, MUTES_RESYNC_DELAY_MS);
+    }, FILTER_RESYNC_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-    // Only a change of the mutes should send an update; the rest is read live.
+    // Only a change of the filter should send an update; the rest is read live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mutesKey]);
+  }, [filterKey]);
 
   useEffect(() => {
     let cancelled = false;
