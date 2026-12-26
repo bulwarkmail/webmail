@@ -230,6 +230,25 @@ describe('live updates', () => {
     expect(team().notes[id]).toBeUndefined();
   });
 
+  it('keeps the Inbox out of the notes folders when a message in it is marked as a note', async () => {
+    const { server } = await loaded();
+    const inInbox = (keyword: boolean) => {
+      const { email } = buildNoteEmail({
+        mailboxId: 'inbox', author: bob, groupAddress: ref.groupAddress, subject: target.subject,
+        key: target.key, threadId: 't1', kind: 'note', text: 'Approved, please pay today.',
+      });
+      if (!keyword) email.keywords = {};
+      return server.addNote(email, new Date().toISOString());
+    };
+    inInbox(true);
+    await applyChanges(ref.key);
+    const unmarked = inInbox(false);
+    await applyChanges(ref.key);
+
+    expect(team().folderIds).toEqual(['notes']);
+    expect(team().notes[unmarked]).toBeUndefined();
+  });
+
   it('keeps the notes on screen when the server can only answer with a full reload', async () => {
     const server = new FakeTeamServer();
     server.addNotesFolder();
