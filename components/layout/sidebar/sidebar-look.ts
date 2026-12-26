@@ -5,8 +5,8 @@
 
 /** A row: Mail's text size and density, 44px for a finger. */
 export const SIDEBAR_ROW_BASE = "flex items-center tap:min-h-[44px] text-[0.8125rem] transition-colors duration-150";
-/** Its place in the pane: inset and rounded. */
-export const SIDEBAR_ROW_INSET = "mx-2 my-px rounded-lg pe-2 pointer-coarse:min-h-11";
+/** Its place in the pane: inset and rounded. Full width's pill starts at the pane's edge, with the icons where they are elsewhere. */
+export const SIDEBAR_ROW_INSET = "mx-2 full-width:ms-0 full-width:ps-2 my-px rounded-lg pe-2 pointer-coarse:min-h-11";
 /** The open one, by its tint. */
 export const SIDEBAR_ROW_OPEN = "bg-primary/12 text-foreground font-semibold";
 export const SIDEBAR_ROW_IDLE = "hover:bg-pane-hover text-foreground/85 hover:text-foreground";

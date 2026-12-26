@@ -302,6 +302,7 @@ export function SidebarItem({
               countUrgent && "font-medium text-destructive",
               // With a mouse the ⋮ takes the count's place.
               menu && "pointer-fine:group-hover:invisible pointer-fine:group-has-[:focus-visible]:invisible",
+              menu?.isOpen && "pointer-fine:invisible",
             )}
           >
             {count}

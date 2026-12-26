@@ -29,6 +29,9 @@
   }
 }
 
+/* In the Full width layout (data-interface-layout="mountain-view"). */
+@custom-variant full-width ([data-interface-layout="mountain-view"] &);
+
 @theme {
   --font-sans:
     -apple-system,
@@ -568,7 +571,7 @@ html[data-window-controls] [data-top-bar] {
   bottom: 0;
   z-index: 1;
   height: 1px;
-  background-color: rgba(128, 128, 128, 0.3);
+  background-color: var(--color-border);
   pointer-events: none;
 }
 
