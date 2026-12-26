@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 import { BlockList, isIP } from 'node:net';
 import { getStore, isSharedMode, type CounterLimit } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
-import { parseV6Groups } from '@/lib/security/ip-ranges';
+import { addressLimitKey, parseV6Groups } from '@/lib/security/ip-ranges';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const CLIENT_MAX_FAILURES = 5;
@@ -53,7 +53,8 @@ export type BudgetRefund = () => Promise<void>;
 
 export interface FailureBudget {
   /**
-   * Reserve one attempt for `client`. Resolves to null when the client or
+   * Reserve one attempt for `client`, an address counted by
+   * addressLimitKey (an IPv6 one with its whole /64). Resolves to null when the client or
    * the whole server is over budget; otherwise to a function that refunds
    * the attempt, to be called when the credentials turned out to be right.
    * Rejects with StoreUnavailableError when the shared store is down.
@@ -137,7 +138,8 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
 
   return {
     async reserve(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
-      return isSharedMode() ? reserveShared(client, now) : reserveLocal(client, now);
+      const counted = addressLimitKey(client);
+      return isSharedMode() ? reserveShared(counted, now) : reserveLocal(counted, now);
     },
   };
 }

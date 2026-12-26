@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { getStore } from '@/lib/shared-store';
 
 /**
  * Rate limiter for admin login.
- * Max 5 attempts per IP per 15 minutes, and 50 across all clients. A browser
+ * Max 5 attempts per address (an IPv6 /64) per 15 minutes, and 50 across all clients. A browser
  * with the admin device cookie (lib/admin/session.ts) gets 5 per device
  * instead and stays out of the shared ceiling, which anyone can use up.
  *
@@ -54,7 +55,7 @@ function keyPart(value: string): string {
  */
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:ip:${keyPart(ip)}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
+    { key: `admin-login:ip:${keyPart(addressLimitKey(ip))}`, max: MAX_ATTEMPTS, windowMs: WINDOW_MS },
     { key: GLOBAL_KEY, max: GLOBAL_MAX_ATTEMPTS, windowMs: WINDOW_MS },
   ], Date.now());
   if (!result.ok) return { allowed: false, remaining: 0, retryAfterMs: result.retryAfterMs };
@@ -68,7 +69,7 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
  */
 export async function claimBlockedAuditLine(client: string): Promise<boolean> {
   const result = await getStore().counters.reserve([
-    { key: `admin-login:blocked-logged:${keyPart(client)}`, max: 1, windowMs: WINDOW_MS },
+    { key: `admin-login:blocked-logged:${keyPart(addressLimitKey(client))}`, max: 1, windowMs: WINDOW_MS },
     { key: 'admin-login:blocked-logged:all', max: BLOCKED_LOG_MAX, windowMs: WINDOW_MS },
   ], Date.now());
   return result.ok;

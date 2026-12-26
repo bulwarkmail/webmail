@@ -7,6 +7,7 @@ import { scrubName } from '@/lib/error-reporting/scrub';
 import { shouldCollectErrors } from '@/lib/error-reporting/settings';
 import { sanitizeFrames } from '@/lib/error-reporting/stack';
 import { countBrowserError } from '@/lib/metrics';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   if (length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413, headers: NO_STORE });
 
   const limit = await getStore().counters.reserve([
-    { key: `error-reports:${getClientIP(request)}`, max: PER_MINUTE, windowMs: 60_000 },
+    { key: `error-reports:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
   if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
 

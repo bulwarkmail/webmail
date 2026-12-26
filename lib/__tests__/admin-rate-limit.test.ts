@@ -43,4 +43,11 @@ describe('admin login rate limit', () => {
     vi.advanceTimersByTime(15 * 60 * 1000 + 1);
     expect((await checkRateLimit('192.0.2.77')).allowed).toBe(true);
   });
+
+  it('counts an IPv6 /64 as one client', async () => {
+    const { checkRateLimit } = await load();
+    for (let i = 1; i <= 5; i++) expect((await checkRateLimit(`2001:db8:1:2::${i}`)).allowed).toBe(true);
+    expect((await checkRateLimit('2001:db8:1:2::99')).allowed).toBe(false);
+    expect((await checkRateLimit('2001:db8:1:3::1')).allowed).toBe(true);
+  });
 });

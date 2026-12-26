@@ -8,6 +8,7 @@ import { logger } from '@/lib/logger';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
+import { addressLimitKey } from '@/lib/security/ip-ranges';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 1024;
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
 
   const limit = await getStore().counters.reserve([
-    { key: `device-checkin:${getClientIP(request)}`, max: PER_MINUTE, windowMs: 60_000 },
+    { key: `device-checkin:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
   if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
 
