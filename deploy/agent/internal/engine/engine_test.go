@@ -626,3 +626,35 @@ func TestSwitchFromStableToBeta(t *testing.T) {
 		t.Fatalf("the release's own commit: %+v", run)
 	}
 }
+
+// A first install that fails copies the container's last lines into the run
+// log and its echo, without the token of the setup page.
+func TestSetupTokenStaysOutOfTheRunLog(t *testing.T) {
+	r := newRig(t)
+	token := strings.Repeat("ab", 32)
+	r.docker.logs = "[INFO]   Token: " + token + "\n" +
+		"[INFO]   \x1b[1mToken:\x1b[0m " + token + "\n" +
+		"[INFO]   Open:  http://<host>:3000/setup#token=" + token + "\n" +
+		`{"level":"info","message":"Setup required","token":"` + token + `","open":"http://<host>:3000/setup#token=` + token + `"}` + "\n" +
+		"[ERROR] could not listen\n"
+	l := r.log("setup")
+	var echo strings.Builder
+	l.Echo = func(s string) { echo.WriteString(s + "\n") }
+	run := r.e.Update(context.Background(), target("1.24.1"), l)
+	l.Close()
+	if run.Result == control.ResultOK {
+		t.Fatalf("the install did not fail: %+v", run)
+	}
+	b, err := os.ReadFile(filepath.Join(r.paths.LogDir(), l.ID+".log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"log": string(b), "echo": echo.String()} {
+		if strings.Contains(text, token[:16]) {
+			t.Errorf("the %s has the token:\n%s", name, text)
+		}
+		if !strings.Contains(text, "could not listen") || !strings.Contains(text, "Setup required") {
+			t.Errorf("the %s lost other lines:\n%s", name, text)
+		}
+	}
+}
