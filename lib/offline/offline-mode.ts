@@ -63,7 +63,7 @@ import {
   type OutboxEntry,
 } from './queue';
 import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint, type SendItem } from '@/lib/store/outbox/items';
-import { rulesGotStricter, rulesInForce } from './outgoing-rules';
+import { rulesGotStricter, rulesInForce, senderOf } from './outgoing-rules';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import {
   clearEvicted,
@@ -538,7 +538,7 @@ function requiredGuards(): string[] {
 }
 
 export function policyFingerprint(account: string, hasLabel: boolean, item?: SendItem): PolicyFingerprint {
-  const labels = labelsPolicyFor({ accountId: account });
+  const labels = labelsPolicyFor({ accountId: account, email: item && senderOf(item) });
   return {
     labelRequired: labels.required && labels.list.length > 0, hasLabel, guards: requiredGuards(),
     ...(item ? { rules: rulesInForce(account, item) } : {}),
@@ -549,7 +549,7 @@ export function policyFingerprint(account: string, hasLabel: boolean, item?: Sen
 export function stricterNow(entry: OutboxEntry): boolean {
   const then = entry.fingerprint;
   if (!then) return false;
-  const now = policyFingerprint(entry.account, then.hasLabel);
+  const now = policyFingerprint(entry.account, then.hasLabel, entry.item);
   if (now.labelRequired && !then.hasLabel) return true;
   if (now.guards.some((id) => !then.guards.includes(id))) return true;
   return rulesGotStricter(entry.account, entry.item, then.rules);
@@ -591,8 +591,8 @@ const outbox: OutboxHooks = {
     if (!account) throw new Error('No account for this send');
     if (pluginsNotRunning()) throw new OfflinePluginsDownError();
     const held = await holdFile(account, raw, 'message.eml');
-    const { summary, labelled, messageId } = await rawSummary(raw);
-    const item: SendItem = { kind: 'raw', blobId: held.blobId, ...options };
+    const { summary, sender, labelled, messageId } = await rawSummary(raw);
+    const item: SendItem = { kind: 'raw', blobId: held.blobId, ...options, ...(sender ? { sender } : {}), ...(labelled ? { labelled } : {}) };
     const id = await queueSend(account, summary, item, policyFingerprint(account, labelled, item), messageId);
     await refreshQueueState();
     notify({ kind: 'queued', subject: summary.subject });
@@ -603,8 +603,8 @@ const outbox: OutboxHooks = {
   },
 };
 
-/** Subject, recipients, label and Message-ID of a raw message, for the outbox. */
-async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled: boolean; messageId?: string }> {
+/** Subject, recipients, sender, label and Message-ID of a raw message, for the outbox. */
+async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; sender?: string; labelled: boolean; messageId?: string }> {
   const head = await raw.slice(0, 64 * 1024).text();
   const end = head.search(/\r?\n\r?\n/);
   const headers: RawHeader[] = (end >= 0 ? head.slice(0, end) : head).split(/\r?\n(?![ \t])/).map((field) => {
@@ -616,6 +616,7 @@ async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled
     .map((address) => (address.name ? `${address.name} <${address.email}>` : address.email));
   return {
     summary: { subject: text('subject'), to },
+    sender: (headerValue({ name: 'from', form: 'asAddresses', all: false }, headers) as Array<{ email: string }> | null)?.[0]?.email,
     labelled: text('sio-label') !== '',
     messageId: text('message-id').match(/<([^>\s]+)>/)?.[1],
   };

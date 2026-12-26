@@ -24,6 +24,10 @@ export interface RawSendItem {
   submitOnly?: boolean;
   /** Delivery notifications and required TLS, as the composer set them. */
   submission?: { requestDsn?: boolean; requireTls?: boolean };
+  /** The From address in the message, which picks the rules that apply to it. */
+  sender?: string;
+  /** It carries a classification label. */
+  labelled?: boolean;
 }
 
 export type SendItem = EmailSendItem | RawSendItem;
@@ -63,6 +67,11 @@ export interface NotedRules {
   recipientWarning?: boolean;
   /** The data protection rules that stop or ask. */
   protection?: string[];
+  /**
+   * Each label of the organisation, for a labelled message that can't be read
+   * back: any of them may be the one it carries.
+   */
+  labels?: string[];
 }
 
 /** What the organisation required when the message was finished. */
