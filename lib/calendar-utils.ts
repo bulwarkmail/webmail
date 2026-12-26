@@ -126,9 +126,12 @@ export function getEventDisplayEndDate(event: CalendarEvent): Date {
 }
 
 export function getEventDayBounds(event: CalendarEvent): { startDay: Date; endDay: Date } {
+  const start = getEventStartDate(event);
+  const end = getEventEndDate(event);
   return {
-    startDay: startOfDay(getEventStartDate(event)),
-    endDay: startOfDay(getEventDisplayEndDate(event)),
+    startDay: startOfDay(start),
+    // The end is exclusive: 23:00 to 00:00 is over before the next day.
+    endDay: startOfDay(end > start ? subMilliseconds(end, 1) : end),
   };
 }
 

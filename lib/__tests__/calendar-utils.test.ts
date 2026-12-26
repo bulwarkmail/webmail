@@ -100,6 +100,20 @@ describe('calendar-utils all-day handling', () => {
     expectLocalDateParts(endDay, 2026, 3, 16, 0);
   });
 
+  it('keeps a timed event that ends at midnight on its own day (#2520)', () => {
+    const timed = (duration: string, start = '2026-12-25T23:00:00') =>
+      getEventDayBounds(makeEvent({ start, duration, timeZone: null, utcStart: null, utcEnd: null, showWithoutTime: false }));
+
+    expectLocalDateParts(timed('PT1H').startDay, 2026, 12, 25, 0);
+    expectLocalDateParts(timed('PT1H').endDay, 2026, 12, 25, 0);
+    // A minute past midnight is the next day, and so is the midnight after it.
+    expectLocalDateParts(timed('PT1H1M').endDay, 2026, 12, 26, 0);
+    expectLocalDateParts(timed('PT25H').endDay, 2026, 12, 26, 0);
+    // An event without a length at midnight is on the day that starts there.
+    expectLocalDateParts(timed('PT0S', '2026-12-26T00:00:00').startDay, 2026, 12, 26, 0);
+    expectLocalDateParts(timed('PT0S', '2026-12-26T00:00:00').endDay, 2026, 12, 26, 0);
+  });
+
   it('leaves timed event display end unchanged', () => {
     const event = makeEvent({
       start: '2026-03-14T09:00:00',
