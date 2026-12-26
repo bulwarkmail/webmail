@@ -1542,6 +1542,8 @@
     "undo": "元に戻す",
     "discard_draft": "下書きを破棄",
     "save_failed_close": "下書きを保存できませんでした。もう一度試すか、破棄してください。",
+    "save_failed_close_kept": "最後の変更を保存できませんでした。もう一度試すか、変更を破棄してください。保存済みの下書きは下書きに残ります。",
+    "changes_discarded": "変更を破棄しました。保存済みの下書きは下書きに残ります。",
     "try_again": "再試行",
     "add_description": "説明を追加",
     "attachments_summary": "添付ファイル: {count} 件、{size}",

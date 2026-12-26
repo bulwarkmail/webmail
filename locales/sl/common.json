@@ -1546,6 +1546,8 @@
     "undo": "Razveljavi",
     "discard_draft": "Zavrzi osnutek",
     "save_failed_close": "Osnutka ni bilo mogoče shraniti. Poskusite znova ali ga zavrzite.",
+    "save_failed_close_kept": "Vaših zadnjih sprememb ni bilo mogoče shraniti. Poskusite znova ali jih zavrzite. Shranjeni osnutek ostane med osnutki.",
+    "changes_discarded": "Spremembe so zavržene. Shranjeni osnutek ostane med osnutki.",
     "try_again": "Poskusi znova",
     "add_description": "Dodaj opis",
     "attachments_summary": "Priponke: {count}, {size}",

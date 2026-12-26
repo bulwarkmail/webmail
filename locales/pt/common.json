@@ -1545,6 +1545,8 @@
     "undo": "Desfazer",
     "discard_draft": "Descartar rascunho",
     "save_failed_close": "Não foi possível salvar o rascunho. Tente novamente ou descarte-o.",
+    "save_failed_close_kept": "Não foi possível salvar suas últimas alterações. Tente novamente ou descarte-as. O rascunho salvo continua em Rascunhos.",
+    "changes_discarded": "Alterações descartadas. O rascunho salvo continua em Rascunhos.",
     "try_again": "Tentar novamente",
     "add_description": "Adicionar descrição",
     "attachments_summary": "Anexos: {count}, {size}",

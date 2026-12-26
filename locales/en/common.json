@@ -1544,6 +1544,8 @@
     "undo": "Undo",
     "discard_draft": "Discard draft",
     "save_failed_close": "The draft could not be saved. Try again, or discard it.",
+    "save_failed_close_kept": "Your latest changes could not be saved. Try again, or discard them. The saved draft stays in Drafts.",
+    "changes_discarded": "Changes discarded. The saved draft stays in Drafts.",
     "try_again": "Try again",
     "add_description": "Add description",
     "attachments_summary": "Attachments: {count}, {size}",

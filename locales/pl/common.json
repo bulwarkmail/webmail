@@ -1542,6 +1542,8 @@
     "undo": "Cofnij",
     "discard_draft": "Odrzuć wersję roboczą",
     "save_failed_close": "Nie udało się zapisać wersji roboczej. Spróbuj ponownie lub ją odrzuć.",
+    "save_failed_close_kept": "Nie udało się zapisać ostatnich zmian. Spróbuj ponownie lub je odrzuć. Zapisana wersja robocza zostaje w Szkicach.",
+    "changes_discarded": "Zmiany odrzucone. Zapisana wersja robocza zostaje w Szkicach.",
     "try_again": "Spróbuj ponownie",
     "add_description": "Dodaj opis",
     "attachments_summary": "Załączniki: {count}, {size}",

@@ -1543,6 +1543,8 @@
     "undo": "Geri al",
     "discard_draft": "Taslağı sil",
     "save_failed_close": "Taslak kaydedilemedi. Yeniden deneyin ya da silin.",
+    "save_failed_close_kept": "Son değişiklikleriniz kaydedilemedi. Yeniden deneyin ya da bunları silin. Kaydedilmiş taslak Taslaklar klasöründe kalır.",
+    "changes_discarded": "Değişiklikler silindi. Kaydedilmiş taslak Taslaklar klasöründe kalır.",
     "try_again": "Yeniden dene",
     "add_description": "Açıklama ekle",
     "attachments_summary": "Ekler: {count}, {size}",

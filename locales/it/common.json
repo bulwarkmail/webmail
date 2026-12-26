@@ -1544,6 +1544,8 @@
     "undo": "Annulla",
     "discard_draft": "Elimina bozza",
     "save_failed_close": "Impossibile salvare la bozza. Riprova o eliminala.",
+    "save_failed_close_kept": "Impossibile salvare le ultime modifiche. Riprova o eliminale. La bozza salvata resta nelle bozze.",
+    "changes_discarded": "Modifiche eliminate. La bozza salvata resta nelle bozze.",
     "try_again": "Riprova",
     "add_description": "Aggiungi descrizione",
     "attachments_summary": "Allegati: {count}, {size}",

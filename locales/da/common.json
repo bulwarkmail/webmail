@@ -1539,6 +1539,8 @@
     "undo": "Fortryd",
     "discard_draft": "Kassér kladde",
     "save_failed_close": "Kladden kunne ikke gemmes. Prøv igen, eller kassér den.",
+    "save_failed_close_kept": "Dine seneste ændringer kunne ikke gemmes. Prøv igen, eller kassér dem. Den gemte kladde bliver i Kladder.",
+    "changes_discarded": "Ændringer kasseret. Den gemte kladde bliver i Kladder.",
     "try_again": "Prøv igen",
     "add_description": "Tilføj beskrivelse",
     "attachments_summary": "Vedhæftede filer: {count}, {size}",

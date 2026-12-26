@@ -1541,6 +1541,8 @@
     "undo": "復原",
     "discard_draft": "捨棄草稿",
     "save_failed_close": "無法儲存草稿。請再試一次或捨棄草稿。",
+    "save_failed_close_kept": "無法儲存最近的變更。請再試一次或捨棄這些變更。已儲存的草稿會留在草稿中。",
+    "changes_discarded": "變更已捨棄。已儲存的草稿會留在草稿中。",
     "try_again": "再試一次",
     "add_description": "新增描述",
     "attachments_summary": "附件：{count} 個，{size}",
