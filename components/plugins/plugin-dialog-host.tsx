@@ -16,7 +16,8 @@
 // gives either form a fixed height the plugin's frame fills (a chat), so an
 // anchored, filled dialog is a tall popover beside the control.
 //
-// In the desktop app a confirm or alert is a window of its own instead
+// In the desktop app a confirm or alert is a window of its own instead, but for
+// the host's guarded questions
 // (lib/desktop/dialog-window.ts), with the same parts: the title, the
 // "From the plugin" line, the ⋮ menu and the buttons. A prompt is the page's
 // own card in a window of its own (dialog-surface.tsx). Custom dialogs stay
@@ -30,6 +31,8 @@ import { placePopover, POPOVER_MARGIN, trackTriggers, type AnchorRect, type Popo
 import type { DialogButtonSpec } from '@/lib/plugin-sandbox/ui-kit/dialog-buttons';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { useAnswerGuard } from '@/hooks/use-answer-guard';
+import { isOnTop } from '@/lib/on-top';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -106,7 +109,8 @@ export function PluginDialogHost(): React.JSX.Element | null {
 
 /** A confirm or alert, in the desktop app: a window of its own. */
 function inWindow(request: DialogRequest): boolean {
-  return (request.kind === 'confirm' || request.kind === 'alert') && dialogWindowsAvailable();
+  // Not a guarded question, whose keys and presses the page has to hold.
+  return (request.kind === 'confirm' || request.kind === 'alert') && !request.guarded && dialogWindowsAvailable();
 }
 
 const TURN_OFF = 'turn-off';
@@ -256,6 +260,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   useEffect(() => {
     if (!current || layer === 'below') return;
     function onKey(e: KeyboardEvent) {
+      // A guarded question behind another dialog leaves that one its keys.
+      if (current.guarded && panelRef.current && !isOnTop(panelRef.current)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         // This closes the dialog and nothing else: an event popover behind it
@@ -268,8 +274,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
         // Custom dialogs resolve only via their own onResult callback or the
         // host's X/Escape - an Enter press has no defined meaning for them.
         // On a button Enter is that button's: Cancel must not answer yes. And
-        // a destructive confirm only says yes from its own button.
-        if ((e.target as Element | null)?.closest?.('button') || current.danger) return;
+        // a destructive or guarded confirm only says yes from its own button.
+        if ((e.target as Element | null)?.closest?.('button') || current.danger || current.guarded) return;
         e.preventDefault();
         resolveThis(true);
       }
@@ -282,20 +288,23 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
 
   // Tab stays in the dialog and the focus goes back to what opened it. The
   // first field of a prompt takes the focus, a confirm's safe button (Cancel
-  // when it is destructive), else the first control. A dialog under another
+  // when it is destructive or guarded), else the first control. A dialog under another
   // one lets go. Escape is the listener above.
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useFocusTrap({
     isActive: !!current && layer !== 'below' && surface.mode !== 'pending',
+    waitUntilOnTop: current.guarded,
     restoreFocus: true,
     initialFocus: () => {
       if (current?.kind === 'prompt') return panelRef.current?.querySelector<HTMLElement>('input');
-      if (current?.kind === 'confirm' && current.danger) return cancelButtonRef.current;
+      if (current?.kind === 'confirm' && (current.danger || current.guarded)) return cancelButtonRef.current;
       if (current?.kind === 'confirm' || current?.kind === 'alert') return confirmButtonRef.current;
       return undefined;
     },
   });
+
+  useAnswerGuard(current.guarded && surface.mode !== 'pending' ? current.id : null, panelRef);
 
   const anchor = current?.kind === 'custom' ? current.anchor : undefined;
   const side = current?.kind === 'custom' ? current.anchorSide : undefined;

@@ -4,26 +4,35 @@
 // the plugin's manifest declares. Accepting persists the grant on the
 // plugin record so future enables skip the prompt.
 
-import React, { useId, useSyncExternalStore } from 'react';
+import React, { useId, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { head, resolveHead, subscribe } from '@/lib/plugin-sandbox/consent';
+import { head, resolveHead, subscribe, type ConsentRequest } from '@/lib/plugin-sandbox/consent';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { useAnswerGuard } from '@/hooks/use-answer-guard';
 import { Button } from '@/components/ui/button';
 import { PluginPermissionList } from './plugin-permission-list';
 import { ModalWindow } from '@/components/ui/dialog-surface';
 
 export function PluginConsentDialog(): React.JSX.Element | null {
   const current = useSyncExternalStore(subscribe, head, () => null);
+  // Each question is a dialog of its own, so its focus starts afresh.
+  return current && <PluginConsentQuestion key={current.id} current={current} />;
+}
+
+function PluginConsentQuestion({ current }: { current: ConsentRequest }): React.JSX.Element {
   const t = useTranslations('plugins.consent');
   const id = useId();
+  const denyRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useFocusTrap({
-    isActive: !!current,
+    isActive: true,
     onEscape: () => resolveHead(false),
     restoreFocus: true,
+    waitUntilOnTop: true,
+    initialFocus: () => denyRef.current,
   });
+  useAnswerGuard(current.id, dialogRef);
 
-  if (!current) return null;
   const risky = current.permissions.some((p) => HIGH_RISK_PERMISSIONS.has(p));
 
   return (
@@ -58,8 +67,8 @@ export function PluginConsentDialog(): React.JSX.Element | null {
           <div className="flex flex-col gap-3 p-5 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs text-muted-foreground">{t('revoke_hint')}</span>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" className="whitespace-nowrap" onClick={() => resolveHead(false)}>{t('deny')}</Button>
-              <Button autoFocus className="whitespace-nowrap" onClick={() => resolveHead(true)}>{t('allow')}</Button>
+              <Button ref={denyRef} variant="outline" className="whitespace-nowrap" onClick={() => resolveHead(false)}>{t('deny')}</Button>
+              <Button className="whitespace-nowrap" onClick={() => resolveHead(true)}>{t('allow')}</Button>
             </div>
           </div>
         </div>

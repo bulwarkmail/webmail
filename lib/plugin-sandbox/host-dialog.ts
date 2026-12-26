@@ -71,6 +71,12 @@ export interface DialogRequest {
    * (beside the calling frame, bottoms lined up), else below.
    */
   anchorSide?: PopoverSide;
+  /**
+   * A question of the host's own whose yes lasts: the focus starts on Cancel,
+   * Enter answers only from a button, and nothing counts until the question has
+   * been in view for a moment (use-answer-guard.ts).
+   */
+  guarded?: boolean;
   /** Called when the dialog closes with its typed result (see DialogResult). */
   resolve: (result: unknown) => void;
 }
@@ -281,6 +287,11 @@ export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise
 }
 // (enqueueDialog throws synchronously inside the executor, which rejects
 // the promise, so the plugin's await sees the limit error.)
+
+/** A question the host itself asks on behalf of a plugin: `guarded`, as its yes can last. */
+export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+  return awaitDialog({ ...req, guarded: true });
+}
 
 /**
  * Prompt variant of `awaitDialog`: resolves to the collected name→value map on

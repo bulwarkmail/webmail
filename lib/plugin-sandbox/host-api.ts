@@ -52,7 +52,7 @@ import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';
 import { emailKeyFor } from '../thread-utils';
 import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, normalizePluginFilter, type PluginListedEmail } from '../jmap/search-utils';
-import { awaitDialog, awaitPrompt, awaitCustomDialog, type PromptField } from './host-dialog';
+import { awaitDialog, awaitHostQuestion, awaitPrompt, awaitCustomDialog, type PromptField } from './host-dialog';
 import { frameAnchor, rectAnchor, triggerAnchor, type AnchorRect } from './dialog-anchor';
 import { fileStorage } from '../plugin-storage';
 import { generateUUID } from '../utils';
@@ -2592,7 +2592,7 @@ export async function dispatchApiCall(
     case 'email.move': return doEmailMove(plugin.id, args[0], args[1], args[2]);
     case 'email.archive': return doEmailArchive(plugin.id, args[0], args[1]);
     case 'email.forward': return doEmailForward(plugin, args[0], args[1], {
-      confirm: (input) => awaitDialog({ pluginId: plugin.id, kind: 'confirm', ...input }),
+      confirm: (input) => awaitHostQuestion({ pluginId: plugin.id, kind: 'confirm', ...input }),
       // Read too, as when the user forwards it (#1756).
       markForwarded: (emailId, accountId) => doEmailUpdateKeywords(
         emailId,
