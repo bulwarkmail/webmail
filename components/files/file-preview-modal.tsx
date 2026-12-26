@@ -240,8 +240,9 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   // The browser's own tab for it has no watermark, prints, and has its links on.
   const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark && !linksOff;
   // Through the browser's PDF viewer, from a frame of its own. Not on phones,
-  // which have none, nor where the organisation turns printing off.
-  const canPrintPdf = fileType === "pdf" && canPrintPdfs && !devices.noPrint;
+  // which have none, nor where the organisation turns printing off or asks for
+  // its watermark: that viewer prints the file as it is.
+  const canPrintPdf = fileType === "pdf" && canPrintPdfs && !devices.noPrint && !devices.watermark;
   // The other kinds print as a page of their own (lib/print-file.ts), an
   // attached message like one from the reader; on phones too. Not audio or
   // video.

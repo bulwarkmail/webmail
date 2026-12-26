@@ -4,6 +4,9 @@
  * the app around it. A PDF prints through lib/print-pdf.ts, an attached
  * message like one from the reader (printMessageInWindow).
  *
+ * With a watermark, an HTML attachment prints without its style sheets and in
+ * a box of its own, as a message does: nothing in it can reach the watermark.
+ *
  * The document is a page of its own that runs nothing: the reader's strict
  * CSP (or the HTML preview's, which follows the remote content setting), an
  * image as a data: URL, so it needs no blob: URL of the preview and an SVG
@@ -14,7 +17,8 @@
  * like a plugin's page (lib/plugin-sandbox/host-api-print.ts).
  */
 
-import { emailIframeCsp } from './email-sanitization';
+import { PRINT_BODY_BOX } from '@/components/email/message-print-fit';
+import { emailIframeCsp, sanitizeEmailHtml } from './email-sanitization';
 import { escapeHtml } from './html-escape';
 import { watermarkForPrint } from './watermark';
 import { desktopPrintPreviewAvailable, openPrintWindow, printPrintWindow } from './desktop/print';
@@ -71,6 +75,9 @@ function bodyOf(file: PrintableFile, title: string): string {
 export function fileDocument(title: string, file: PrintableFile, watermark?: string | null): string {
   const mark = watermark ? watermarkForPrint(watermark) : null;
   const csp = emailIframeCsp(file.kind === 'html' ? file.blockRemote : true);
+  const body = mark && file.kind === 'html'
+    ? `<div style="${PRINT_BODY_BOX}">${sanitizeEmailHtml(file.html)}</div>`
+    : bodyOf(file, title);
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
@@ -79,7 +86,7 @@ export function fileDocument(title: string, file: PrintableFile, watermark?: str
 <style>
   ${BASE_CSS}
   ${KIND_CSS[file.kind]}
-</style>${mark ? mark.style : ''}</head><body dir="auto">${mark ? mark.html : ''}${bodyOf(file, title)}</body></html>`;
+</style>${mark ? mark.style : ''}</head><body dir="auto">${mark ? mark.html : ''}${body}</body></html>`;
 }
 
 /** Print `file` alone; see printHtmlDocument. */
