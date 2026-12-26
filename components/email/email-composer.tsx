@@ -1319,6 +1319,8 @@ export function EmailComposer({
   };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
+  const composerLoginRef = useRef(composerAccountId);
+  composerLoginRef.current = composerAccountId;
   const onLoginRef = useRef(onLogin);
   onLoginRef.current = onLogin;
   useEffect(() => {
@@ -2487,6 +2489,7 @@ export function EmailComposer({
     // maxSizeAttachmentsPerEmail per message) is refused here instead of
     // failing late, unless a plugin puts it somewhere else (Nextcloud).
     const uploadClient = composerClientRef.current;
+    const uploadLogin = composerLoginRef.current ?? null;
     const maxUpload = uploadClient.getMaxSizeUpload?.() ?? 0;
     const maxTotal = uploadClient.getMaxSizeAttachmentsPerEmail?.() ?? 0;
     const tooLarge = new Map<File, 'file' | 'total'>();
@@ -2575,6 +2578,7 @@ export function EmailComposer({
             size: file.size,
             tooLarge: overLimit,
             limit: overLimit === 'file' ? maxUpload : overLimit === 'total' ? maxTotal : 0,
+            accountId: uploadLogin,
             batch,
           };
           const transformed = staged ? await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId, context) : fileId;

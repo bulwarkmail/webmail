@@ -86,6 +86,12 @@ export interface BlobUploadContext {
   tooLarge: 'file' | 'total' | null;
   /** The limit `tooLarge` is about, in bytes; 0 otherwise. */
   limit: number;
+  /**
+   * The signed-in account the message is written from, as in onAccountSwitch
+   * and the `id` in user.getAccounts. Not always the active one: a composer
+   * stays open when another account becomes active. null when none is known.
+   */
+  accountId: string | null;
   /** All files added in the same go, this one included, in order. */
   batch: { id: string; files: { name: string; size: number; tooLarge: 'file' | 'total' | null }[] };
 }

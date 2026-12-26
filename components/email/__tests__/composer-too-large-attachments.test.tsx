@@ -140,6 +140,16 @@ describe('composer: files the mail server is too small for', () => {
     expect(document.querySelector('textarea')!.value).toBe('See the file\n\nfilm.mp4 (1 KB)\nhttps://cloud.example/film.mp4');
   });
 
+  it("names the account the message is written from, also after a switch to another one", async () => {
+    hook.transform.mockImplementation(async (fileId, context) => offloaded(fileId, context.name));
+    useAuthStore.setState({ activeAccountId: 'alice' });
+    open(true);
+    useAuthStore.setState({ activeAccountId: 'bob' });
+    await attach(file('film.mp4', LIMIT + 1));
+    expect(hook.transform.mock.calls[0][1].accountId).toBe('alice');
+    useAuthStore.setState({ activeAccountId: null });
+  });
+
   it('refuses one the plugin leaves alone, instead of uploading it', async () => {
     hook.transform.mockImplementation(async (fileId) => fileId);
     open();
