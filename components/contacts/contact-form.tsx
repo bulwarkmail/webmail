@@ -1,5 +1,6 @@
 "use client";
 
+import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
 import { useCollectionDefaults } from '@/stores/collection-defaults';
 import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
@@ -735,9 +736,9 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     // The app checks the fields itself and says what is wrong inline; the
     // browser's own bubble covered that message.
     <form onSubmit={handleSubmit} noValidate className="flex flex-col h-full bg-background">
-      <div ref={setHeader} data-window-top-row="" className="flex items-center gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+      <div ref={setHeader} data-window-top-row="" className={PANE_HEAD_CLASS}>
         {closeFirst && close}
-        <h2 className="min-w-0 flex-1 text-lg font-semibold">
+        <h2 className={PANE_HEAD_TITLE_CLASS}>
           {isEditing ? t("edit_title") : t("create_title")}
         </h2>
         {!closeFirst && close}
