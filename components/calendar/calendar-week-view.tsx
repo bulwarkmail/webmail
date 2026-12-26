@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
+import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { format, isSameDay, eachDayOfInterval, startOfWeek } from "date-fns";
 import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -223,6 +224,7 @@ export function CalendarWeekView(props: CalendarWeekViewProps) {
 }
 
 function WeekDates({ layout }: { layout: WeekGridLayout }) {
+  const { formatDayNumber } = useCalendarLocale();
   const {
     days, allDaysWhenNarrow, columnsPerWeek, canCompact, compact, gutterClass, tCal,
     canToggleHours, showAllHours, configuredHours, toggleAllHours, columnsStyle, intlFormatter,
@@ -293,7 +295,7 @@ function WeekDates({ layout }: { layout: WeekGridLayout }) {
                       : "text-foreground hover:bg-muted",
                 )}
               >
-                {format(day, "d")}
+                {formatDayNumber(day)}
               </button>
               <PluginDayLabel surface="calendar-day-header" date={dayKey(day)} className="w-full px-1 text-center" />
             </div>
