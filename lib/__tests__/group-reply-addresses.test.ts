@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { confirmGroups, forgetRememberedGroups, resetConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { confirmGroups, forgetRememberedGroups, resetConfirmedGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import { confirmedGroupAddresses, groupReplyAddressesForClients } from '@/lib/group-reply-addresses';
 
 function makeClient(
@@ -59,5 +59,30 @@ describe('group reply addresses (#2514)', () => {
   it('ignores clients that are not objects or have no shared accounts', async () => {
     await confirmGroups(client);
     expect(groupReplyAddressesForClients([null, undefined, {}], ['team@example.com'])).toEqual([]);
+  });
+
+  it('treats a missing or non-array shared account list as no groups', async () => {
+    const partial = {
+      getAccountId: () => 'primary',
+      getSharedAccounts: () => Promise.resolve(null),
+    } as unknown as Parameters<typeof confirmGroups>[0];
+    await expect(confirmGroups(partial)).resolves.toEqual(new Set());
+    expect(groupReplyAddressesForClients([partial], ['team@example.com'])).toEqual([]);
+    const missing = { getAccountId: () => 'primary' } as unknown as Parameters<typeof confirmGroups>[0];
+    await expect(confirmGroups(missing)).resolves.toEqual(new Set());
+    expect(groupReplyAddressesForClients([missing], ['team@example.com'])).toEqual([]);
+  });
+
+  it('ignores a non-array shared account list when reading a confirmed group address', () => {
+    const partial = {
+      getAccountId: () => 'primary',
+      getAccountInfo: () => null,
+      getSharedAccounts: () => undefined,
+    } as unknown as Parameters<typeof confirmGroups>[0];
+    useConfirmedGroups.setState((state) => {
+      state.groups.set(partial, new Set(['team']));
+      return { groups: state.groups, revision: state.revision + 1 };
+    });
+    expect(confirmedGroupAddresses(partial)).toEqual([]);
   });
 });

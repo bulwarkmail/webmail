@@ -39,9 +39,10 @@ export const CONFIRM_RETRY_MS = 60_000;
 /** The non-personal accounts of a client's session. */
 function sharedAccountIds(client: KindClient): string[] {
   const own = client.getAccountId();
-  const accounts = typeof client.getSharedAccounts === 'function' ? client.getSharedAccounts() : [];
+  const shared = typeof client.getSharedAccounts === 'function' ? client.getSharedAccounts() : [];
+  const accounts = Array.isArray(shared) ? shared : [];
   return accounts
-    .filter((a) => a.id !== own && client.getAccountInfo?.(a.id)?.isPersonal !== true)
+    .filter((a) => a && a.id !== own && client.getAccountInfo?.(a.id)?.isPersonal !== true)
     .map((a) => a.id);
 }
 

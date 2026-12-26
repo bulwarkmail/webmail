@@ -456,6 +456,65 @@ describe('composer reply addressing', () => {
     });
   });
 
+  // #2514 regression: a partial session (tests, or a login still starting)
+  // has no shared-account list; the group lookup must stay a no-op.
+  describe('a session without shared accounts', () => {
+    const TEAM = 'team@example.com';
+    const replyTo = {
+      from: [{ email: 'bob@other.com', name: 'Bob' }],
+      to: [{ email: 'me@example.com', name: 'Me' }, { email: 'carol@other.com', name: 'Carol' }],
+      cc: [{ email: TEAM, name: 'Team' }],
+      subject: 'Hello team',
+    };
+
+    const identityStore = useIdentityStore as unknown as Changeable & { getState: () => { identities: { id: string; email: string; name: string }[] } };
+    let savedIdentities: { id: string; email: string; name: string }[] = [];
+
+    beforeEach(() => {
+      resetConfirmedGroups();
+      savedIdentities = identityStore.getState().identities;
+      identityStore.setState({ identities: [...savedIdentities, { id: 'id-team', email: TEAM, name: 'Team' }] });
+      authStore.setState({ client: null, activeAccountId: 'local-1', getAllConnectedClients: () => undefined });
+    });
+
+    afterEach(() => {
+      resetConfirmedGroups();
+      forgetRememberedGroups();
+      authStore.setState({ client: null, activeAccountId: null, getAllConnectedClients: () => new Map() });
+      identityStore.setState({ identities: savedIdentities });
+    });
+
+    it('renders reply-all without throwing when no connected clients are available', async () => {
+      render(<EmailComposer mode="replyAll" replyTo={replyTo} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText('cc_label')).toBeNull();
+    });
+
+    it('renders reply-all without throwing when the client has no shared accounts method', async () => {
+      authStore.setState({
+        getAllConnectedClients: () => new Map([['local-1', { getAccountId: () => 'primary' }]]),
+      });
+      render(<EmailComposer mode="replyAll" replyTo={replyTo} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText('cc_label')).toBeNull();
+    });
+
+    it('renders reply-all without throwing when shared accounts is not an array', async () => {
+      authStore.setState({
+        getAllConnectedClients: () => new Map([['local-1', {
+          getAccountId: () => 'primary',
+          getSharedAccounts: () => Promise.resolve(null),
+        }]]),
+      });
+      render(<EmailComposer mode="replyAll" replyTo={replyTo} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText('cc_label')).toBeNull();
+    });
+  });
+
   // The catch-all From REWRITE is a different behaviour and stays opt-in: it
   // puts an address the user has NOT configured into From, and on a multi-user
   // domain that address can be a colleague's.

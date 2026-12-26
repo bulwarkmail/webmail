@@ -690,11 +690,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     keepWaitingDraft();
     // Reply all on the message the draft answers: its other recipients join.
     const draftOwnEmails = ownReplyAddresses(composerIdentities.map((i) => i.email), [draftClient.getUsername?.()]);
+    const connected = useAuthStore.getState().getAllConnectedClients?.();
+    const connectedClients = connected && typeof connected.values === 'function' ? [...connected.values()] : [];
     const draftGroupEmails = replyAllTo
-      ? groupReplyAddressesForClients(
-          [client, draftClient, ...(useAuthStore.getState().getAllConnectedClients?.().values() ?? [])],
-          draftOwnEmails,
-        )
+      ? groupReplyAddressesForClients([client, draftClient, ...connectedClients], draftOwnEmails)
       : [];
     setPendingDraft(replyAllTo
       ? withReplyAllRecipients(opened, {

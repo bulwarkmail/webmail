@@ -7,17 +7,23 @@ import { useAuthStore } from '@/stores/auth-store';
 
 type GroupClient = Parameters<typeof confirmGroups>[0];
 
+/** The connected clients the auth store exposes, tolerating partial mocks. */
+function connectedClients(): Array<[string | undefined, object]> {
+  const state = useAuthStore.getState();
+  const all = typeof state.getAllConnectedClients === 'function' ? state.getAllConnectedClients() : null;
+  if (!all || typeof all !== 'object' || typeof (all as Map<unknown, unknown>).forEach !== 'function') return [];
+  const clients: Array<[string | undefined, object]> = [];
+  (all as Map<unknown, unknown>).forEach((each, id) => {
+    if (each && typeof each === 'object') clients.push([typeof id === 'string' ? id : undefined, each]);
+  });
+  return clients;
+}
+
 /** The client(s) whose sessions may hold the user's group accounts. */
 function groupClients(client: object | null | undefined): object[] {
   const clients = new Set<object>();
   if (client && typeof client === 'object') clients.add(client);
-  const state = useAuthStore.getState();
-  const all = typeof state.getAllConnectedClients === 'function' ? state.getAllConnectedClients() : null;
-  if (all) {
-    for (const each of all.values()) {
-      if (each && typeof each === 'object') clients.add(each);
-    }
-  }
+  for (const [, each] of connectedClients()) clients.add(each);
   return [...clients];
 }
 
@@ -40,20 +46,22 @@ export function useGroupReplyAddresses(
       if (!each || seen.has(each)) return;
       if (typeof (each as Partial<GroupClient>).getAccountId !== 'function') return;
       seen.add(each);
-      void confirmGroups(each as GroupClient, id ?? undefined).catch(() => {});
+      try {
+        void confirmGroups(each as GroupClient, id ?? undefined).catch(() => {});
+      } catch {
+        // A partial client (tests, or a session still starting) has no
+        // accounts to confirm; leave the group list empty.
+      }
     };
     confirm(client, loginId);
-    const state = useAuthStore.getState();
-    const all = typeof state.getAllConnectedClients === 'function' ? state.getAllConnectedClients() : null;
-    if (all) {
-      for (const [id, each] of all) confirm(each as object | null | undefined, id);
-    }
+    for (const [id, each] of connectedClients()) confirm(each, id);
   }, [client, loginId]);
 
-  const emailsKey = ownEmails.map((email) => email ?? '').join('\n');
+  const emails = Array.isArray(ownEmails) ? ownEmails : [];
+  const emailsKey = emails.map((email) => email ?? '').join('\n');
   return useMemo(() => {
     void revision;
-    return groupReplyAddressesForClients(groupClients(client), ownEmails);
+    return groupReplyAddressesForClients(groupClients(client), emails);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the joined addresses
   }, [revision, client, loginId, emailsKey]);
 }

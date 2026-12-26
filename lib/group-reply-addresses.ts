@@ -19,11 +19,11 @@ type GroupClient = Parameters<typeof confirmGroups>[0];
 /** The address the session gives an account: its account name. */
 function accountAddress(client: GroupClient, accountId: string): string {
   const info = typeof client.getAccountInfo === 'function' ? client.getAccountInfo(accountId) : null;
-  if (info?.name?.trim()) return info.name.trim();
-  const shared = typeof client.getSharedAccounts === 'function'
-    ? client.getSharedAccounts().find((account) => account.id === accountId)
-    : undefined;
-  return shared?.name?.trim() ?? '';
+  const infoName = typeof info?.name === 'string' ? info.name.trim() : '';
+  if (infoName) return infoName;
+  const sharedRaw = typeof client.getSharedAccounts === 'function' ? client.getSharedAccounts() : [];
+  const shared = Array.isArray(sharedRaw) ? sharedRaw.find((account) => account?.id === accountId) : undefined;
+  return typeof shared?.name === 'string' ? shared.name.trim() : '';
 }
 
 /** Addresses of the group accounts the server has confirmed for `client`. */
@@ -43,7 +43,7 @@ export function groupReplyAddressesForClients(
   clients: Iterable<unknown>,
   ownEmails: ReadonlyArray<string | null | undefined>,
 ): string[] {
-  const own = new Set(uniqueAddresses([...ownEmails]).map(comparableAddress));
+  const own = new Set(uniqueAddresses([...(Array.isArray(ownEmails) ? ownEmails : [])]).map(comparableAddress));
   if (own.size === 0) return [];
   const groups: string[] = [];
   for (const client of clients) {
