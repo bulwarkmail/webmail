@@ -606,10 +606,40 @@ func TestBetaAgeOfARunningBuildWithoutSigningTime(t *testing.T) {
 	if id := r.ver.asked[dNew]; id.Commit != commitB || id.Workflow != layout.BranchWorkflow {
 		t.Fatalf("the running image was checked against %+v", id)
 	}
-	// Without an answer the update goes on, as nothing says it is older.
+	// Without an answer a beta build waits: it is not skipped, --force
+	// installs it, and a release goes through.
 	r.ver.bad[dNew] = true
+	r.e.State.Update(func(s *state.State) { s.Skipped = nil })
+	if run := r.run(older); run.Reason == nil || *run.Reason != codes.AttestationUnavailable || skipped(r, older.Skip) {
+		t.Fatalf("no signing time to compare with: %+v, skipped %v", run, r.e.State.Get().Skipped)
+	}
+	r.ver.digests["ghcr.io/bulwarkmail/webmail:1.23.0"] = dDying
+	r.docker.images[dDying] = behaviour{readyAfter: 5 * time.Second}
+	if run := r.run(target("1.23.0")); run.Result != control.ResultOK {
+		t.Fatalf("a release: %+v", run)
+	}
+	r.run(newer)
+	r.ver.bad[dNew] = false
+	r.run(newer)
+	forget()
+	r.ver.bad[dNew] = true
+	older.AllowOlder = true
 	if run := r.run(older); run.Result != control.ResultOK {
-		t.Fatalf("no signing time to compare with: %+v", run)
+		t.Fatalf("with --force: %+v", run)
+	}
+}
+
+// The webmail of a machine image keeps the signing time it was verified with.
+func TestLocalTargetKeepsTheSigningTime(t *testing.T) {
+	r := newRig(t)
+	local := target("1.23.0")
+	local.Local, local.Image.Digest, local.Image.SignedAt, local.Image.Commit = true, dOld, tuesday, commitB
+	if run := r.run(local); run.Result != control.ResultOK {
+		t.Fatalf("%+v", run)
+	}
+	r.ver.bad[dOld] = true // offline
+	if run := r.run(r.beta(commitA, dNew, monday)); run.Reason == nil || *run.Reason != codes.OlderBuild {
+		t.Fatalf("an older beta build: %+v", run)
 	}
 }
 
