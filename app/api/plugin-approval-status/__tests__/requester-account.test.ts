@@ -27,6 +27,7 @@ vi.mock('@/lib/security/same-origin', () => ({ rejectCrossOriginRequest: () => n
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
     ensureLoaded: async () => {},
+    get: (key: string) => (key === 'jmapServerUrl' ? SERVER : undefined),
     getPolicy: () => ({ features: { pluginsEnabled: true, pluginsUploadEnabled: true, requirePluginApproval: true } }),
   },
 }));

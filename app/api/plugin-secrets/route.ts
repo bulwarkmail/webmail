@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials, getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { appPasswordDescription, checkAppPasswordPermissions } from '@/lib/plugin-secrets/app-password-permissions';
 import { makePluginAppPassword, revokePluginAppPassword } from '@/lib/plugin-secrets/app-password';
@@ -45,6 +46,10 @@ async function currentUser(request: NextRequest, { disconnecting = false } = {})
   }
   const creds = disconnecting ? await getStalwartCredentials(request) : await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
+  // Removing its own accounts stays open to any sign-in.
+  if (!disconnecting && !(await mayUseOrganisation(request, creds))) {
+    return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
+  }
   return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
 }
 
