@@ -79,6 +79,8 @@ function selectionAfterFetch(
  * when the default selection would hold them and the server doesn't say
  * isVisible: false; a calendar the user hid is known and stays hidden.
  * Nothing recorded yet (`known` null) counts every calendar as known.
+ * One that holds only tasks is never recorded: the grid doesn't show it, and
+ * it counts as new once it holds an event.
  * Returns the selection and the calendars known from now on.
  */
 function withNewCalendars(
@@ -89,7 +91,8 @@ function withNewCalendars(
   unloadedPrefixes?: string[],
   rawOwner?: string,
 ): { selectedCalendarIds: string[]; knownCalendarIds: string[] } {
-  const ids = calendars.map((c) => c.id);
+  const tasksOnly = new Set(calendars.filter((c) => c.isTasksOnly).map((c) => c.id));
+  const ids = calendars.map((c) => c.id).filter((id) => !tasksOnly.has(id));
   if (!known) return { selectedCalendarIds: selection, knownCalendarIds: ids };
   const seen = new Set(reconcileSelectedIds(known, calendars, unloadedPrefixes, rawOwner));
   const eligible = new Set(defaultSelected);
@@ -98,7 +101,7 @@ function withNewCalendars(
     .map((c) => c.id);
   return {
     selectedCalendarIds: added.length > 0 ? [...selection, ...added] : selection,
-    knownCalendarIds: [...new Set([...seen, ...ids])].filter((id) => id !== BIRTHDAY_CALENDAR_ID),
+    knownCalendarIds: [...new Set([...seen, ...ids])].filter((id) => id !== BIRTHDAY_CALENDAR_ID && !tasksOnly.has(id)),
   };
 }
 

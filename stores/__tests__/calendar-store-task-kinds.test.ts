@@ -145,3 +145,19 @@ it('shows a calendar on the grid once it gets its first event', async () => {
   expect(byId('own')?.isTasksOnly).toBe(false);
   expect(state().selectedCalendarIds).toEqual(['own']);
 });
+
+// Known but unticked after a reload or in another browser, it stayed off the grid with its events.
+it.each([['nothing recorded yet', null], ['recorded by an earlier version', ['own', 'team:t']]])('shows it after a reload too, with %s', async (_, known) => {
+  const own = cal({ id: 'own', isDefault: true, isTasksOnly: true });
+  const team = cal({ id: 'team:t', originalId: 't', accountId: 'team', isShared: true });
+  let listed = [own, team];
+  const client = clientFor('me@example.org', () => listed);
+  useCalendarStore.setState({ events: [], selectedCalendarIds: ['team:t'], knownCalendarIds: known });
+  await state().fetchCalendars(client);
+  expect(state().selectedCalendarIds).toEqual(['team:t']);
+
+  useCalendarStore.setState({ calendars: [], events: [] });
+  listed = [{ ...own, isTasksOnly: false }, team];
+  await state().fetchCalendars(client);
+  expect(state().selectedCalendarIds).toContain('own');
+});
