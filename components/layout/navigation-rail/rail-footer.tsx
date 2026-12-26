@@ -2,6 +2,7 @@
 
 import { RailFoldButton } from "./rail-fold";
 import { StorageQuotaCircle } from "./storage-quota-circle";
+import { onAdminLinkClick } from "@/lib/admin/open-console";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { cn } from "@/lib/cn";
 import { Shield, Accessibility, Settings, Keyboard, Check, Plus, LogOut } from "@/components/icons";
@@ -75,7 +76,10 @@ export function renderRailFooter({
             if (adminActive && activeAppId) {
               e.preventDefault();
               onCloseInlineApp?.();
-            } else handleNavClick('admin')(e);
+              return;
+            }
+            handleNavClick('admin')(e);
+            onAdminLinkClick()(e);
           }}
           className={cn(
             "flex items-center justify-center w-10 h-10 rounded-md transition-colors relative",
