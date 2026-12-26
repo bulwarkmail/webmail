@@ -31,7 +31,7 @@ import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
 import { useShallow } from "zustand/react/shallow";
-import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS, isAutomaticView, customViewName, UNIFIED_MAILBOX_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
 import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { favoriteFolderIds, favoriteFolderName, renameFavoriteFolder, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
@@ -339,10 +339,38 @@ function SidebarImpl({
   // is not read as the whole. Gone as soon as the restore finishes, whatever
   // became of the logins that did not make it.
   const unifiedScope = useEmailStore((s) => s.unifiedScope);
+  const automaticNames = useMemo(() => {
+    if (!crossAccountActive || !enableUnifiedMailbox || !allowCustom) return [];
+    const connected = new Set(accounts.filter(a => a.isConnected).map(a => a.id));
+    const names = new Set<string>();
+    for (const entry of unifiedScope) {
+      if (entry.isShared || !connected.has(entry.clientAccountId)) continue;
+      for (const folder of entry.automaticFolders ?? []) names.add(folder.name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [accounts, unifiedScope, crossAccountActive, enableUnifiedMailbox, allowCustom]);
   // An "All …" row counts as its folders are set to: hidden when each is set
   // to "No counter" (#1691).
   const folderCountModes = useSettingsStore((s) => s.folderCountModes);
   const restoringAccounts = useAuthStore((s) => s.restoringAccounts);
+  useEffect(() => {
+    if (!isAutomaticView(selectedMailbox) || selectedKeyword || restoringAccounts || !onMailboxSelect) return;
+    if (!crossAccountActive || !enableUnifiedMailbox) {
+      const inbox = mailboxes.find(m => !m.isShared && m.role === 'inbox');
+      if (inbox) onMailboxSelect(inbox.id);
+      return;
+    }
+    // A partial or failed fetch is not evidence that the folder went away.
+    if (allowCustom) {
+      const connected = accounts.filter(a => a.isConnected);
+      if (connected.length < 2 || !connected.every(a => unifiedScope.some(entry =>
+        !entry.isShared && entry.clientAccountId === a.id && entry.loadError === undefined
+        && entry.automaticFolders !== undefined))) return;
+      if (automaticNames.includes(customViewName(selectedMailbox))) return;
+    }
+    onMailboxSelect(UNIFIED_MAILBOX_IDS.inbox);
+  }, [selectedMailbox, selectedKeyword, restoringAccounts, onMailboxSelect, crossAccountActive,
+    enableUnifiedMailbox, mailboxes, allowCustom, accounts, unifiedScope, automaticNames]);
   const unifiedProgress = useMemo(() => unifiedLoadProgress({
     crossAccountActive, restoring: restoringAccounts, scope: unifiedScope, accounts,
   }), [crossAccountActive, restoringAccounts, accounts, unifiedScope]);
@@ -1095,6 +1123,7 @@ function SidebarImpl({
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
             customNames={customNames}
+            automaticNames={automaticNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />
@@ -1123,6 +1152,7 @@ function SidebarImpl({
             showCrossUnread={showCrossUnread}
             showCrossStarred={showCrossStarred}
             customNames={customNames}
+            automaticNames={automaticNames}
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
           />

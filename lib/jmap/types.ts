@@ -608,7 +608,16 @@ export function isUnifiedMailboxId(id: string): boolean {
  * accounts).
  */
 type StandardCrossView = 'unread' | 'starred' | 'all';
-export type CustomView = `__custom_unified__${string}`;
+type AutomaticView = `__automatic_unified__${string}`;
+export type CustomView = `__custom_unified__${string}` | AutomaticView;
+
+export function automaticViewId(name: string): AutomaticView {
+  return `__automatic_unified__${name}`;
+}
+
+export function isAutomaticView(id: string): id is AutomaticView {
+  return id.startsWith('__automatic_unified__') && id.length > '__automatic_unified__'.length;
+}
 export type CrossView = StandardCrossView | CustomView;
 
 export function customViewId(name: string): CustomView {
@@ -616,11 +625,11 @@ export function customViewId(name: string): CustomView {
 }
 
 export function isCustomView(id: string): id is CustomView {
-  return id.startsWith('__custom_unified__') && id.length > '__custom_unified__'.length;
+  return isAutomaticView(id) || (id.startsWith('__custom_unified__') && id.length > '__custom_unified__'.length);
 }
 
 export function customViewName(view: CustomView): string {
-  return view.slice('__custom_unified__'.length);
+  return view.slice(isAutomaticView(view) ? '__automatic_unified__'.length : '__custom_unified__'.length);
 }
 
 export function crossViewId(view: CrossView): string {

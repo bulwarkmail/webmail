@@ -4,7 +4,8 @@ import type React from "react";
 import { useTranslations } from "next-intl";
 import { Folder, Mail, Stack2, Star } from "@/components/icons";
 import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
-import { customViewId, UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
+import { usePersistedState } from "@/hooks/use-persisted-state";
+import { automaticViewId, customViewId, UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole } from "@/lib/jmap/types";
 import { unifiedRoleMailboxIds, type UnifiedAccountClient, type UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 import { commonFolderCountMode, type FolderCountMode } from "@/lib/folder-counts";
@@ -27,7 +28,7 @@ const ALL_ACCOUNTS_ORDER: UnifiedMailboxRole[] = ['inbox', 'drafts', 'sent', 'ar
 export function SidebarUnifiedSection({
   testId, plain = false, label, expanded, onToggle, isCollapsed, first, progress, counts, selectedMailbox, selectedKeyword, colorful,
   folderCountModes, unifiedScope, onMailboxSelect, onUnifiedContextMenu, showCrossUnread, showCrossStarred,
-  customNames = [], showCrossAll, crossUnreadCount,
+  customNames = [], automaticNames = [], showCrossAll, crossUnreadCount,
 }: {
   /** The wrapper's data-testid. */
   testId?: string;
@@ -52,10 +53,12 @@ export function SidebarUnifiedSection({
   showCrossUnread: boolean;
   showCrossStarred: boolean;
   customNames?: string[];
+  automaticNames?: string[];
   showCrossAll: boolean;
   crossUnreadCount: number | undefined;
 }) {
   const t = useTranslations('sidebar');
+  const [personalExpanded, setPersonalExpanded] = usePersistedState('sidebarUnifiedPersonalExpanded', true);
   const rows = plain
     ? [...counts].sort((a, b) => ALL_ACCOUNTS_ORDER.indexOf(a.role) - ALL_ACCOUNTS_ORDER.indexOf(b.role))
     : counts;
@@ -126,6 +129,34 @@ export function SidebarUnifiedSection({
               />
             );
           })}
+          {automaticNames.length > 0 && (
+            <div data-testid="unified-personal-folders">
+              <SidebarSectionHeader
+                label={t('your_folders')}
+                expanded={personalExpanded}
+                onToggle={() => setPersonalExpanded(prev => !prev)}
+                isCollapsed={isCollapsed}
+                first={false}
+              />
+              {(personalExpanded || isCollapsed) && automaticNames.map(name => {
+                const id = automaticViewId(name);
+                const selected = !selectedKeyword && selectedMailbox === id;
+                return (
+                  <SidebarRow
+                    key={id}
+                    icon={<Folder className={getIconClass(selected, false, colorful)} />}
+                    label={name}
+                    testName={id}
+                    testMailboxId={id}
+                    depth={0}
+                    isSelected={selected}
+                    onClick={() => onMailboxSelect?.(id)}
+                    isCollapsed={isCollapsed}
+                  />
+                );
+              })}
+            </div>
+          )}
         </>
       )}
     </div>

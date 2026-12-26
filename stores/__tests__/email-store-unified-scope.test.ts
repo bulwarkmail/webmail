@@ -106,6 +106,30 @@ describe('Unified Inbox account scope (#1964)', () => {
     openUnifiedInbox();
   });
 
+  it('keeps six personal folders on the background login and honors the cross-view policy', async () => {
+    allowCrossAccount(true);
+    const before = useSettingsStore.getState().enableUnifiedMailbox;
+    useSettingsStore.setState({ enableUnifiedMailbox: true });
+    const folders = Array.from({ length: 6 }, (_, index) => ({
+      ...inbox('a'), id: String(index), name: 'Folder ' + index, role: undefined,
+    } as Mailbox));
+    vi.mocked(clients.a.getMailboxes).mockResolvedValueOnce([inbox('a'), ...folders]);
+    try {
+      const both = await buildUnifiedAccountClients(unifiedScopeOptions());
+      expect(both.find(a => a.accountId === 'a')?.automaticFolders).toHaveLength(6);
+      expect(both.find(a => a.accountId === 'b')?.automaticFolders).toEqual([]);
+      usePolicyStore.setState({ isFeatureEnabled: (key: string) => key !== 'crossAllViewEnabled' } as never);
+      const denied = await buildUnifiedAccountClients(unifiedScopeOptions());
+      expect(denied.every(a => a.automaticFolders === undefined)).toBe(true);
+      allowCrossAccount(false);
+      const single = await buildUnifiedAccountClients(unifiedScopeOptions());
+      expect(single.map(a => a.accountId)).toEqual(['b']);
+      expect(single[0].automaticFolders).toBeUndefined();
+    } finally {
+      useSettingsStore.setState({ enableUnifiedMailbox: before });
+    }
+  });
+
   it.each([false, true])('reads no login without an active account when the admin gate is %s', async (gate) => {
     allowCrossAccount(gate);
     useSettingsStore.setState({ unifiedCrossAccount: !gate });

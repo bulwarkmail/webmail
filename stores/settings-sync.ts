@@ -521,12 +521,24 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
    * settings (device-only ones kept) and templates. Never pushed, since
    * sync may still point at the account the state came from.
    */
-  const resetSyncedState = (opts?: { keepCrossAccountViews?: boolean; keepSavedSearches?: boolean }) => {
+  const resetSyncedState = (opts?: {
+    keepCrossAccountViews?: boolean;
+    keepSavedSearches?: boolean;
+    keepFolderOwners?: ReadonlySet<string>;
+  }) => {
     const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
     // What this person changed under a theme isn't the next one's.
     defaults.themeOverrides = {};
     if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
+    // A login syncs only its own custom views. Keep the other logins' entries
+    // through the reset so the incoming copy can merge with them.
+    const owners = opts?.keepFolderOwners;
+    if (owners) {
+      defaults.customUnifiedFolders = Object.fromEntries(
+        Object.entries(get().customUnifiedFolders).filter(([id]) => owners.has(id)),
+      );
+    }
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
     // What the visitor set on the sign-in page stays, and counts as a
     // change made here, newer than the server copy (lib/signed-out-choices.ts).
@@ -599,21 +611,32 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         return owner !== null && owner !== accountId;
       };
       // The owner is named first: other tabs go by it when they hear of the writes.
-      const takeOver = (keepCrossAccountViews: boolean) => {
+      const takeOver = (accounts: readonly { id: string }[]) => {
         const foreign = heldByOther();
         writeSettingsOwner(accountId);
         // A new account starts from defaults, not from whatever the
         // previous account left in this browser (#1185). Importing merges
         // templates and leaves keys the blob lacks as they are, so that
         // state would carry over and be pushed to this one's server copy.
-        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
+        if (foreign) {
+          const owners = new Set(accounts.map(a => a.id));
+          const knownLogin = owners.delete(accountId);
+          resetSyncedState({
+            keepCrossAccountViews: accounts.length > 1,
+            keepSavedSearches: true,
+            keepFolderOwners: knownLogin ? owners : undefined,
+          });
+        }
       };
       // The local settings belong to another account and this one's could
       // not be read: show defaults and keep sync off, rather than showing
       // the other account's settings or pushing them under this name.
-      const failWithoutForeignState = () => {
+      const failWithoutForeignState = async () => {
         if (heldByOther()) {
-          resetSyncedState({ keepSavedSearches: true });
+          const { useAccountStore } = await import('./account-store');
+          if (superseded()) return false;
+          const owners = new Set(useAccountStore.getState().accounts.map((a) => a.id));
+          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: owners.has(accountId) ? owners : undefined });
           writeSettingsOwner(null);
           blockedSyncAccountId = accountId;
         }
@@ -634,13 +657,14 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           syncLog('Settings fetch failed:', body.error || `status ${res.status}`);
-          return superseded() ? false : failWithoutForeignState();
+          return superseded() ? false : await failWithoutForeignState();
         }
         const { settings } = await res.json();
         // With several logins on this device, the views spanning them stay
         // as the device has them (see CROSS_ACCOUNT_VIEW_KEYS).
         const { useAccountStore } = await import('./account-store');
-        const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
+        const { accounts } = useAccountStore.getState();
+        const keepCrossAccountViews = accounts.length > 1;
         if (superseded()) {
           syncLog('The settings of', username, 'came too late and are not used');
           return false;
@@ -648,13 +672,13 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         if (!settings) {
           syncLog('No server settings found yet');
           outcome = 'none';
-          takeOver(keepCrossAccountViews);
+          takeOver(accounts);
           forgetSignedOutChoices();
           pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
           return false;
         }
         if (settings && typeof settings === 'object') {
-          takeOver(keepCrossAccountViews);
+          takeOver(accounts);
           isLoadingFromServer = true;
           // Merge (not replace) per-account maps for the account being loaded,
           // so multi-account logins don't clobber each other by login order.
@@ -681,7 +705,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         syncError('Failed to load settings from server:', error);
         if (superseded()) return false;
         isLoadingFromServer = false;
-        return failWithoutForeignState();
+        return await failWithoutForeignState();
       } finally {
         if (!superseded()) settleSettingsLoad(accountId, outcome);
       }
