@@ -58,6 +58,7 @@ import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 import { waitUntil } from '@/lib/wait-until';
 import { removeKeys } from '@/lib/browser-storage';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 
 type SetPluginStore = (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void;
 
@@ -1821,32 +1822,46 @@ function settingsFor(plugin: InstalledPlugin, accountId: string): Record<string,
   return showsSettingsOf(accountId) ? plugin.settings ?? {} : settingsOnArrival(plugin, accountId);
 }
 
+/** Kept once the settings from before each account had its own have been given out. */
+const SETTINGS_GIVEN_OUT_KEY = 'plugin-settings-per-account';
+
 /**
- * The settings in the list that have no key of their own yet belong to the
- * account. Those from before they were kept per account may be another
- * account's, left by a switch: with several accounts, what this one last
- * synced goes first.
+ * Once in a browser: until then every account in it used the settings in the
+ * list, so each gets them as its own. With several accounts, what one last
+ * synced goes first. An account added later starts with the defaults, also
+ * when an older version in another tab saves such a list again.
  */
-function claimSettings(plugin: InstalledPlugin, accountId: string): Record<string, unknown> | null {
-  const shown = plugin.settings ?? {};
-  if (Object.keys(shown).length === 0) return null;
-  const mayBeAnothers = usePluginStore.getState().settingsAccount === null
-    && useAccountStore.getState().accounts.length > 1
-    && !useSettingsStore.getState().settingsSyncDisabled;
-  const synced = mayBeAnothers ? syncedPluginSettings(plugin.id, accountId) : undefined;
-  const own = synced ? takeSynced(plugin, synced, shown) : shown;
-  writeAccountSettings(plugin.id, accountId, own);
-  return own;
+function giveOutSettings(): void {
+  if (IS_LITE || hasStoredFlag(SETTINGS_GIVEN_OUT_KEY)) return;
+  const { plugins, settingsAccount } = usePluginStore.getState();
+  const { accounts, activeAccountId } = useAccountStore.getState();
+  let kept = true;
+  if (settingsAccount === null) {
+    const syncedFirst = accounts.length > 1 && !useSettingsStore.getState().settingsSyncDisabled;
+    // Someone an admin only looks in on never used them.
+    const own = accounts.filter((account) => !account.impersonated);
+    for (const { id } of own) {
+      for (const plugin of plugins) {
+        if (readAccountSettings(plugin.id, id)) continue;
+        const shown = plugin.settings ?? {};
+        const synced = syncedFirst ? syncedPluginSettings(plugin.id, id) : undefined;
+        if (!writeAccountSettings(plugin.id, id, synced ? takeSynced(plugin, synced, shown) : shown)) kept = false;
+      }
+    }
+    if (own.some((account) => account.id === activeAccountId)) usePluginStore.setState({ settingsAccount: activeAccountId });
+  }
+  if (kept) storeFlag(SETTINGS_GIVEN_OUT_KEY, true);
 }
 
 /** Another account is active: the list, and with it Settings and the running plugins, gets its settings. */
 function showSettingsOf(accountId: string | null): void {
   if (IS_LITE || !accountId) return;
   const { plugins, settingsAccount } = usePluginStore.getState();
-  const own = showsSettingsOf(accountId);
   let changed = false;
   const next = plugins.map((plugin) => {
-    const settings = readAccountSettings(plugin.id, accountId) ?? (own ? claimSettings(plugin, accountId) : null) ?? settingsOnArrival(plugin, accountId);
+    // Its own, with no key of theirs: the browser didn't store it, or the app lock has it.
+    if (settingsAccount === accountId && !readAccountSettings(plugin.id, accountId) && Object.keys(plugin.settings ?? {}).length > 0) return plugin;
+    const settings = settingsOnArrival(plugin, accountId);
     if (JSON.stringify(settings) === JSON.stringify(plugin.settings ?? {})) return plugin;
     changed = true;
     return { ...plugin, settings };
@@ -1855,6 +1870,7 @@ function showSettingsOf(accountId: string | null): void {
 }
 
 if (typeof window !== 'undefined') {
+  giveOutSettings();
   showSettingsOf(useAccountStore.getState().activeAccountId);
   // Before onAccountSwitch, which follows once the account's client is in place.
   useAccountStore.subscribe((state, prev) => {

@@ -81,7 +81,9 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   clearCalendarSubscriptions();
   useSearchHistoryStore.getState().clearRecentSearches();
   useCalendarNotificationStore.getState().clearAll();
-  clearAllPluginStorage();
+  // Plugin settings of an account whose session only ended wait for its next sign-in.
+  const waiting = [...useAccountStore.getState().accounts.map((account) => account.id), ...Object.keys(readEvicted())];
+  clearAllPluginStorage((account) => !!options.keepLocalStore || waiting.includes(account));
 
   // Remove persisted state AFTER the final set() so the persist middleware
   // doesn't re-write stale values.
@@ -151,7 +153,7 @@ function letGoOfActiveLogin(
   if (keepLocalData && !demo) useAccountStore.getState().requireSignIn(accountId);
   else useAccountStore.getState().removeAccount(accountId);
   forgetPrincipals(accountId);
-  if (!demo) clearPluginStorageForAccount(accountId);
+  if (!demo) clearPluginStorageForAccount(accountId, { keepSettings: keepLocalData });
   if (!keepLocalData) {
     forgetLoginLeftovers(accountId);
     forgetSignedOutTemplates(accountId);
@@ -333,7 +335,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       accountStore.removeAccount(accountId, reason);
       clearDesktopCertificateChoices({ account: accountId });
       forgetPrincipals(accountId);
-      clearPluginStorageForAccount(accountId);
+      clearPluginStorageForAccount(accountId, { keepSettings: reason === 'evicted' && !account.impersonated });
       if (reason !== 'evicted') {
         forgetLoginLeftovers(accountId);
         forgetSignedOutTemplates(accountId);

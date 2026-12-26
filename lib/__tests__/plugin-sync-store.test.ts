@@ -213,22 +213,73 @@ describe('several accounts', () => {
     useAccountStore.setState({ activeAccountId: ACCOUNT });
     expect(shown()).toEqual({ url: 'https://alice.example' });
   });
+});
 
-  it('give the settings from before they were kept per account to the active one alone', () => {
-    usePluginStore.setState({ plugins: [adminPlugin({ settings: { url: 'https://alice.example' } })] });
-    signedIn(ACCOUNT);
-    expect(shown()).toEqual({ url: 'https://alice.example' });
-    switchTo(OTHER_USER);
-    expect(shown()).toEqual({});
-    switchTo(USER);
-    expect(shown()).toEqual({ url: 'https://alice.example' });
+// Until 1.25.2 every account of a browser used the settings in the list.
+describe('the first start with settings per account', () => {
+  const OTHER = generateAccountId('bob@example.com', SERVER);
+  const NEW = generateAccountId('carol@example.com', SERVER);
+  const list = (settings: Record<string, unknown>) => localStorage.setItem('plugin-storage', JSON.stringify({ state: { plugins: [adminPlugin({ settings })] }, version: 0 }));
+
+  /** A page load, with what storage has. */
+  async function load(ids: string[], activeAccountId: string | null) {
+    localStorage.setItem('account-registry', JSON.stringify({ state: { accounts: ids.map((id) => ({ id })), activeAccountId, defaultAccountId: null }, version: 1 }));
+    vi.resetModules();
+    const { useAccountStore: accounts } = await import('@/stores/account-store');
+    const { usePluginStore: plugins } = await import('@/stores/plugin-store');
+    return (id: string) => {
+      accounts.setState((state) => ({ accounts: [...state.accounts.filter((a) => a.id !== id), { id }] as never, activeAccountId: id }));
+      return plugins.getState().plugins[0].settings;
+    };
+  }
+
+  it.each([['with one active', ACCOUNT], ['with nobody active yet', null]])('gives them to every account without its own, %s', async (_name, active) => {
+    list({ url: 'https://shared.example' });
+    const settingsOf = await load([ACCOUNT, OTHER], active);
+    expect(settingsOf(OTHER)).toEqual({ url: 'https://shared.example' });
+    expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://shared.example' });
   });
 
-  it("give the active one what it saved, where an older version left another account's on screen", () => {
+  it('gives an account what it last synced instead', async () => {
     localStorage.setItem(`plugin-sync:@${encodeURIComponent(ACCOUNT)}`, JSON.stringify({ 'paperless|settings': { at: 9, v: { url: 'https://alice.example' } } }));
-    usePluginStore.setState({ plugins: [adminPlugin({ settings: { url: 'https://bob.example' } })] });
-    signedIn(ACCOUNT);
-    expect(shown()).toEqual({ url: 'https://alice.example' });
+    list({ url: 'https://bob.example' });
+    const settingsOf = await load([ACCOUNT, OTHER], ACCOUNT);
+    expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://alice.example' });
+    expect(settingsOf(OTHER)).toEqual({ url: 'https://bob.example' });
+  });
+
+  it('starts an account that signs in for the first time after it with the defaults', async () => {
+    list({ url: 'https://shared.example' });
+    const settingsOf = await load([ACCOUNT], null);
+    expect(settingsOf(NEW)).toEqual({});
+    expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://shared.example' });
+  });
+
+  it("doesn't give out a list an older version saves later", async () => {
+    list({});
+    await load([ACCOUNT], ACCOUNT);
+    list({ url: 'https://old-tab.example' });
+    const settingsOf = await load([ACCOUNT, NEW], ACCOUNT);
+    expect(settingsOf(ACCOUNT)).toEqual({});
+    expect(settingsOf(NEW)).toEqual({});
+  });
+
+  it('keeps them on screen when the browser stores nothing, and says so', async () => {
+    list({ url: 'https://shared.example' });
+    const setItem = Storage.prototype.setItem;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key.startsWith('plugin:')) throw new Error('QuotaExceededError');
+      setItem.call(this, key, value);
+    });
+    try {
+      const settingsOf = await load([ACCOUNT, OTHER], ACCOUNT);
+      expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://shared.example' });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not store the settings'));
+    } finally {
+      full.mockRestore();
+      warn.mockRestore();
+    }
   });
 });
 

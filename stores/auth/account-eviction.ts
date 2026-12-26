@@ -54,7 +54,7 @@ export async function requireAccountSignIn(accountId: string, activeClient: IJMA
   const released = releaseSlots(account, { evicted: true });
   accountStore.requireSignIn(accountId);
   forgetPrincipals(accountId);
-  clearPluginStorageForAccount(accountId);
+  clearPluginStorageForAccount(accountId, { keepSettings: !account.impersonated });
   for (const slot of released) closingSlots.add(slot);
   void clearReleasedSlots(account, released);
 }
