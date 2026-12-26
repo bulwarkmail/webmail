@@ -106,6 +106,11 @@ export function cancelConnectFor(pluginId: string): void {
   if (current?.pluginId === pluginId) current.resolve({ connected: false });
 }
 
+/** Close an open request of any plugin: what is typed would be saved for the account active by then. */
+export function cancelConnect(): void {
+  current?.resolve({ connected: false });
+}
+
 export type SaveCredentialInput = {
   pluginId: string;
   credentialId: string;

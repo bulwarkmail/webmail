@@ -800,7 +800,9 @@ async function askManagedPermissions(plugin: InstalledPlugin, set: SetPluginStor
   const answered = new Set([...(plugin.grantedPermissions ?? []), ...(plugin.declinedPermissions ?? [])]);
   const missing = askedOfUser(plugin).filter((perm) => !answered.has(perm));
   if (missing.length === 0) return;
-  recordAnswer(plugin.id, missing, await requestConsent(plugin.id, displayName(plugin), missing), set);
+  const allowed = await requestConsent(plugin.id, displayName(plugin), missing);
+  // Closed by a change of account: asked again at the next start.
+  if (allowed !== null) recordAnswer(plugin.id, missing, allowed, set);
 }
 
 /** Keeps the user's answer about these permissions: allowed or declined, never both. */
