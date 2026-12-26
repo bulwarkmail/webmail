@@ -12,21 +12,17 @@ import { discoveryBase, hasSingleSignInServer } from '@/lib/oauth/sign-in-server
 import { getDiscoveryValidator } from '@/lib/oauth/token-exchange';
 import { configuredJmapServerUrl } from '@/lib/stalwart/upstream';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
-import { mailProxyUrl } from './client';
+import { isMailProxyUrl, mailProxyUrl } from './client';
 import { MAX_MAIL_PROXY_BODY, mailProxyOverview } from './handler';
 import type { MailProxyOverview, SignInNow } from './types';
 
-function isMailProxy(internalUrl: string | undefined | null): boolean {
-  const proxy = mailProxyUrl();
-  return proxy !== null && withoutTrailingSlashes((internalUrl ?? '').trim()) === proxy;
-}
 
 /** Whether the main server Bulwark signs people in to is the mail proxy. The settings have to be loaded. */
 export function mailProxyIsMainServer(): boolean {
-  return isMailProxy(configManager.get<string>('jmapInternalServerUrl', ''));
+  return isMailProxyUrl(configManager.get<string>('jmapInternalServerUrl', ''));
 }
 
-const isListedMailProxy = (server: JmapServerEntry) => isMailProxy(server.internalUrl || server.url);
+const isListedMailProxy = (server: JmapServerEntry) => isMailProxyUrl(server.internalUrl || server.url);
 
 /** The list the sign-in page offers instead of the main server; empty while it offers the main one. */
 function signInList(): JmapServerEntry[] {
@@ -67,7 +63,7 @@ function withMailProxy(servers: JmapServerEntry[], url: string, internalUrl: str
 function isOtherServersAddress(url: string): boolean {
   const main = configuredJmapServerUrl();
   const target = normalizeUrl(url);
-  return (!!main && normalizeUrl(main) === target && !isMailProxy(configManager.get<string>('jmapInternalServerUrl', '') || main))
+  return (!!main && normalizeUrl(main) === target && !isMailProxyUrl(configManager.get<string>('jmapInternalServerUrl', '') || main))
     || parseJmapServers(configManager.get('jmapServers')).some((server) => normalizeUrl(server.url) === target && !isListedMailProxy(server));
 }
 

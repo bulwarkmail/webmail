@@ -378,3 +378,17 @@ describe('settings that would shut out the admin who changes them', () => {
     expect(after).toMatchObject({ status: 401, body: { error: expect.stringContaining('admin any more') } });
   });
 });
+
+describe('the mail proxy as the main server', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('makes nobody an admin by its superuser answer, only the listed accounts', async () => {
+    vi.stubEnv('LEGACY_PROXY_URL', 'http://proxy.internal:8080');
+    rig.world.accounts.set(PASSWORD, { name: BOSS, superuser: true });
+    await rig.configure({ jmapInternalServerUrl: 'http://proxy.internal:8080' });
+    await mailLogin(jar, 0, BOSS, PASSWORD);
+    expect(await openDashboard()).toBe(403);
+    await rig.configure({ jmapInternalServerUrl: 'http://proxy.internal:8080', ...LISTED });
+    expect(await openDashboard()).toBe(200);
+  });
+});
