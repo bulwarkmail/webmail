@@ -46,9 +46,8 @@ import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { confirmMailRemoval } from '@/lib/mail-removal-confirm';
 import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { MailAskProvider, confirmAt, readerPlace, useMailAskOwner } from '@/components/email/mail-ask';
 import { takeTabReply, useNotificationTabReply } from '@/lib/pwa-notify/tab-reply';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { rescuedQuickReply, saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import { watchMainWindow } from '@/lib/popout/channel';
 import { loginClientOf } from '@/lib/login-client';
@@ -239,7 +238,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const tNotifications = useTranslations('notifications');
   const tRemove = useTranslations('remove_questions');
   const tActions = useTranslations('reader_actions');
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const { ask, fallback: askFallback } = useMailAskOwner();
+  const askConfirm = ask.confirm;
   const archiveActionEnabled = useArchiveActionEnabled();
 
   const activeClient = useAuthStore((s) => s.client);
@@ -365,7 +365,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   // A question about the message on screen is open: the next one waits until it is answered.
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
-  const asking = !!confirmDialogProps.isOpen || moveDialogOpen;
+  const asking = ask.askingAt !== null || moveDialogOpen;
   const askingRef = useRef(asking);
   askingRef.current = asking;
   const [arrived, setArrived] = useState<Shown | null>(null);
@@ -646,6 +646,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const handleDelete = useCallback(async (forGood = false) => {
     if (!client || !email) return;
     if (!actionSource) return;
+    const confirm = confirmAt(askConfirm, readerPlace(email));
     // The folder the message is in: the one browsed when it is there, else
     // its own (a message window has no list, mail-p3-1). Only a folder of
     // the message's own account.
@@ -663,14 +664,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
-      const confirmed = await confirmDialog({
+      const confirmed = await confirm({
         title: tRemove('delete_forever_title'),
         message: tRemove('delete_forever_message'),
         confirmText: tActions('delete_forever'),
         variant: 'destructive',
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirm, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
       return;
     }
     // Where it was, for Undo; a delete for good has none.
@@ -685,7 +686,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       console.error('Delete failed:', err);
       toast.error(tNotifications('error_deleting'));
     }
-  }, [client, email, actionSource, sourceFolders, restoreSource, deleteEmail, leave, shownKey, t, tNotifications, tActions, confirmDialog, tRemove]);
+  }, [client, email, actionSource, sourceFolders, restoreSource, deleteEmail, leave, shownKey, t, tNotifications, tActions, askConfirm, tRemove]);
 
   const handleArchive = useCallback(async () => {
     if (!client || !email) return;
@@ -713,7 +714,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       toast.error(t('email_viewer.archive_mailbox_not_found'));
       return;
     }
-    if (!(await confirmMailRemoval('archive', 1, confirmDialog, tRemove))) return;
+    if (!(await confirmMailRemoval('archive', 1, confirmAt(askConfirm, readerPlace(email)), tRemove))) return;
     const restore = restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       if (!(await moveToMailbox(client, email.id, archiveMb.id, emailKeyFor(email), { ...actionSource, email }))) return;
@@ -723,7 +724,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       console.error('Archive failed:', err);
       toast.error(tNotifications('move_failed'), tNotifications('move_error'));
     }
-  }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, leave, shownKey, t, tNotifications, confirmDialog, tRemove]);
+  }, [client, email, actionSource, sourceFolders, restoreSource, moveToMailbox, leave, shownKey, t, tNotifications, askConfirm, tRemove]);
 
   // To Spam, and from there back to the Inbox. The main list's own action looks the message
   // up in the list on screen, where a tab's message need not be.
@@ -1015,6 +1016,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   return (
     <div ref={viewRef} aria-busy={(isLoading && !!shown) || undefined} className={cn("relative flex h-full flex-col bg-background", className)}>
       {isLoading && shown && <SlowLoadLine />}
+      <MailAskProvider value={ask}>
       <ErrorBoundary fallback={EmailViewerErrorFallback}>
         <EmailViewer
           noAutomaticActions={noAutomaticActions}
@@ -1073,7 +1075,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           replyDocked={replying}
         />
       </ErrorBoundary>
-      <ConfirmDialog {...confirmDialogProps} />
+      </MailAskProvider>
+      {askFallback}
       {inOwnWindow && showShortcuts && <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />}
       {moveDialogOpen && (
         <MoveToDialog

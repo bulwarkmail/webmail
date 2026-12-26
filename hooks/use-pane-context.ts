@@ -16,13 +16,6 @@ export function usePaneId(): ProPaneId | null {
   return useContext(PaneIdContext);
 }
 
-/** The id of the Pro tab the current subtree is the body of. `null` outside the Pro shell. */
-export const ProTabIdContext = createContext<string | null>(null);
-
-export function useProTabId(): string | null {
-  return useContext(ProTabIdContext);
-}
-
 /**
  * True when the current subtree is the *focused* Pro tab: the active tab of
  * the focused pane. Exactly one tab body sees `true` at any time, which is

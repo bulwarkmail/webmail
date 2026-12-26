@@ -8,6 +8,7 @@ import {
   MAIL_SERVICES,
   type MailServer, type MailService, type SavedMailServer, type Suggestion, type TestResult,
 } from '@/lib/mail-proxy/types';
+import { toAsciiDomain } from '@/lib/idn';
 import { callMailProxyRoute, errorText, fieldText, MailProxyCallError, noteText, problemText, serviceName, type MailProxyRoute } from './api';
 import { defaultSecurity, ServiceList, ServiceRows, USUAL_PORT } from './service-rows';
 
@@ -111,6 +112,7 @@ export function MailServerEditor({
         <TestScreen
           route={route}
           id={initial?.id}
+          others={others}
           server={server}
           username={username}
           onUsername={setUsername}
@@ -270,6 +272,16 @@ function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, pro
   );
 }
 
+/** Which other server has which of these domains: "example.com: mail.example.com". */
+function takenDomains(domains: readonly string[], others: readonly SavedMailServer[]): string[] {
+  const key = (domain: string) => toAsciiDomain(domain) ?? domain.toLowerCase();
+  const list = domains.flatMap((domain) => {
+    const owner = others.find((s) => s.domains.some((d) => key(d) === key(domain)));
+    return owner ? [`${domain}: ${owner.imap.host}`] : [];
+  });
+  return list.length ? [list.join(', ')] : [];
+}
+
 /** One tested service: its name and what came out. */
 export function ResultRow({ service, state, children }: { service: MailService; state: 'busy' | 'ok' | 'failed' | 'skipped'; children: ReactNode }) {
   const t = useTranslations('mail_proxy');
@@ -286,9 +298,10 @@ export function ResultRow({ service, state, children }: { service: MailService; 
   );
 }
 
-function TestScreen({ route, id, server, username, onUsername, onProblems, onBack, onSaved }: {
+function TestScreen({ route, id, others, server, username, onUsername, onProblems, onBack, onSaved }: {
   route: MailProxyRoute;
   id?: string;
+  others: readonly SavedMailServer[];
   server: MailServer;
   username: string;
   onUsername: (name: string) => void;
@@ -314,15 +327,17 @@ function TestScreen({ route, id, server, username, onUsername, onProblems, onBac
   const canSave = done || (!!error && !testing);
 
   /** Settings the proxy can't use go back to their fields; anything else is said here. */
-  function failed(err: unknown) {
+  function failed(err: unknown, sent = server) {
+    // Before the fields: the proxy marks the domains as wrong with these too.
+    if (err instanceof MailProxyCallError && (err.error.code === 'everyone_taken' || err.error.code === 'domain_taken')) {
+      const taken = err.error.code === 'domain_taken' ? takenDomains(sent.domains, others) : [];
+      onProblems({ domains: [errorText(t, err), ...taken].join(' ') });
+      return;
+    }
     const fields = err instanceof MailProxyCallError ? err.error.fields ?? [] : [];
     const own = fields.filter((f) => f.field !== 'username' && f.field !== 'password');
     if (own.length) {
       onProblems(Object.fromEntries(own.map((f) => [f.field, fieldText(t, f.code)])));
-      return;
-    }
-    if (err instanceof MailProxyCallError && (err.error.code === 'everyone_taken' || err.error.code === 'domain_taken')) {
-      onProblems({ domains: errorText(t, err) });
       return;
     }
     setError(errorText(t, err));
@@ -380,7 +395,7 @@ function TestScreen({ route, id, server, username, onUsername, onProblems, onBac
       setPassword('');
       await onSaved();
     } catch (err) {
-      failed(err);
+      failed(err, server);
     } finally {
       setSaving(false);
     }

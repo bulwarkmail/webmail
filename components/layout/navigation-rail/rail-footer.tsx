@@ -3,7 +3,6 @@
 import { RailFoldButton } from "./rail-fold";
 import { StorageQuotaCircle } from "./storage-quota-circle";
 import { getPathPrefix } from "@/lib/browser-navigation";
-import { interceptLeave } from "@/lib/leave-guard";
 import { cn } from "@/lib/cn";
 import { Shield, Accessibility, Settings, Keyboard, Check, Plus, LogOut } from "@/components/icons";
 import { NotificationBell } from "@/components/notifications/notification-center";
@@ -76,9 +75,7 @@ export function renderRailFooter({
             if (adminActive && activeAppId) {
               e.preventDefault();
               onCloseInlineApp?.();
-              return;
             }
-            interceptLeave(e);
           }}
           className={cn(
             "flex items-center justify-center w-10 h-10 rounded-md transition-colors relative",

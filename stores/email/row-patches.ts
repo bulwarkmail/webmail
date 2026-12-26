@@ -2,6 +2,7 @@ import type { Email } from "@/lib/jmap/types";
 import { emailKeyFor } from "@/lib/thread-utils";
 
 type ListState = { emails: Email[]; selectedEmail: Email | null };
+type CountedListState = ListState & { totalEmails: number };
 type Keywords = Record<string, boolean>;
 
 // Nothing ticked stays the same object: a new empty set re-renders all that reads the selection.
@@ -64,10 +65,12 @@ export function withNewRows(current: Email[], page: Email[]): Email[] {
   return fresh.length === 0 ? current : [...current, ...fresh];
 }
 
-/** The list without the rows `isRemoved` matches, and the message shown next (nextSelectedAfterRemoval). */
-export function withoutRows(state: ListState, isRemoved: (email: Email) => boolean): ListState {
+/** The list without the rows `isRemoved` matches, how many it has in all by then, and the message shown next (nextSelectedAfterRemoval). */
+export function withoutRows(state: CountedListState, isRemoved: (email: Email) => boolean): CountedListState {
+  const emails = state.emails.filter(e => !isRemoved(e));
   return {
-    emails: state.emails.filter(e => !isRemoved(e)),
+    emails,
+    totalEmails: Math.max(emails.length, state.totalEmails - (state.emails.length - emails.length)),
     selectedEmail: nextSelectedAfterRemoval(state, isRemoved),
   };
 }

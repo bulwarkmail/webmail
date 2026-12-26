@@ -110,9 +110,8 @@ afterEach(() => {
 });
 
 async function confirmDeleteThisTask() {
-  fireEvent.click(await screen.findByText('this_task'));
-  const confirm = (await screen.findAllByText('delete')).find((el) => el.closest('button'));
-  await act(async () => { fireEvent.click(confirm!.closest('button')!); });
+  const choice = await screen.findByRole('button', { name: 'recurrence_scope.delete_this_task' });
+  await act(async () => { fireEvent.click(choice); });
 }
 
 async function confirmEditScope(scopeLabel: 'this_task' | 'this_and_future_tasks' | 'all_tasks') {

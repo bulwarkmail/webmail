@@ -598,8 +598,7 @@
     "moved_to_trash": "Çöp Kutusuna taşındı",
     "moved_to": "{mailbox} klasörüne taşındı",
     "moved_count_to": "{count, plural, one {# e-posta {mailbox} klasörüne taşındı} other {# e-posta {mailbox} klasörüne taşındı}}",
-    "new_folder_title": "Yeni klasör",
-    "new_subfolder_title": "Yeni alt klasör"
+    "new_folder_title": "Yeni klasör"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konuşma arşivlendi} other {# konuşma arşivlendi}}",
@@ -1543,6 +1542,8 @@
     "undo": "Geri al",
     "discard_draft": "Taslağı sil",
     "save_failed_close": "Taslak kaydedilemedi. Yeniden deneyin ya da silin.",
+    "save_failed_close_kept": "Son değişiklikleriniz kaydedilemedi. Yeniden deneyin ya da bunları silin. Kaydedilmiş taslak Taslaklar klasöründe kalır.",
+    "changes_discarded": "Değişiklikler silindi. Kaydedilmiş taslak Taslaklar klasöründe kalır.",
     "try_again": "Yeniden dene",
     "add_description": "Açıklama ekle",
     "attachments_summary": "Ekler: {count}, {size}",
@@ -1561,7 +1562,8 @@
   },
   "confirm_dialog": {
     "confirm": "Onayla",
-    "cancel": "İptal"
+    "cancel": "İptal",
+    "cannot_undo": "Bu geri alınamaz."
   },
   "common": {
     "print": "Yazdır",
@@ -3051,8 +3053,6 @@
       "count_mode_all": "Okunmamış ve toplam",
       "count_mode_none": "Sayaç yok",
       "delete": "Sil",
-      "delete_title": "Klasör silinsin mi?",
-      "confirm_delete": "\"{name}\" klasörünü silmek istediğinizden emin misiniz? Bu klasördeki e-postalar Çöp Kutusu'na taşınacak.",
       "create": "Oluştur",
       "cancel": "İptal",
       "no_folders": "Özel klasör yok",
@@ -4395,9 +4395,6 @@
     "mute_account_notifications": "Bu hesabın bildirimlerini sessize al",
     "unmute_account_notifications": "Bu hesabın bildirimlerini aç",
     "reset_folder_notifications": "Klasör bildirim ayarlarını sıfırla",
-    "mark_all_confirm_title": "Tüm klasörleri okundu olarak işaretle",
-    "mark_all_confirm_message": "Kişisel hesabınızdaki tüm okunmamış iletiler okundu olarak işaretlensin mi?",
-    "empty_all_confirm_title": "Tüm hesaplar için çöp kutusunu boşalt",
     "empty_all_confirm_message": "Tüm hesaplarınızın Çöp Kutusundaki {count, plural, one {ileti} other {# iletinin tümü}} kalıcı olarak silinsin mi? Bu geri alınamaz.",
     "empty_all_confirm_shared": "Buna paylaşılan hesaplar da dahil: {accounts}.",
     "empty_all_confirm_kept": "{accounts} hesabının çöp kutusu olduğu gibi kalır, çünkü orada silme izniniz yok.",
@@ -4406,9 +4403,7 @@
     "toast_error_empty_all": "Çöp kutusu boşaltılamadı",
     "delete_confirm_title": "Klasörü sil",
     "delete_confirm_message": "\"{name}\" klasörü kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
-    "prompt_new_subfolder": "Yeni alt klasör için bir ad girin.",
     "prompt_new_folder": "Yeni klasör için bir ad girin.",
-    "prompt_rename": "Bu klasör için yeni bir ad girin.",
     "placeholder_folder_name": "Klasör adı",
     "create": "Oluştur",
     "rename_confirm": "Yeniden Adlandır",
@@ -4424,11 +4419,14 @@
     "toast_error_rename": "Klasör yeniden adlandırılamadı",
     "toast_error_delete": "Klasör silinemedi",
     "toast_error_delete_has_children": "Klasörde alt klasörler var. Önce onları kaldırın.",
-    "delete_with_contents_title": "Klasör boş değil",
     "delete_with_contents_message": "\"{name}\" klasöründe hâlâ {count} ileti var. Klasör ve tüm iletileri silinsin mi? Bu işlem geri alınamaz.",
     "delete_with_contents_confirm": "Klasörü ve iletileri sil",
     "hide_folder": "Kenar çubuğundan gizle",
-    "change_shared_account_icon": "Simge veya görsel değiştir…"
+    "change_shared_account_icon": "Simge veya görsel değiştir…",
+    "mark_all_confirm": "Kişisel hesabınızdaki tüm okunmamış iletiler okundu olarak işaretlensin mi? Bu geri alınamaz.",
+    "name_in": "{parent} içinde yeni klasör",
+    "name_rename": "{name} için yeni ad",
+    "name_taken": "Bu adda bir klasör zaten var."
   },
   "mail_p2_folders": {
     "all_folders": "Tüm klasörler",
@@ -4608,8 +4606,6 @@
     "insert_raw": "Ham Ekle",
     "copy_suffix": "(kopya)",
     "duplicate": "Çoğalt",
-    "delete_title": "Şablon silinsin mi?",
-    "delete_message": "\"{name}\" şablonu kalıcı olarak silinecek.",
     "placeholder": "Değişken",
     "placeholders": {
       "recipient_name": "Alıcı adı",
@@ -4773,7 +4769,6 @@
     "clear_search": "Aramayı temizle",
     "import_vcard": "vCard İçe Aktar",
     "delete_named_title": "{name} silinsin mi?",
-    "delete_details_message": "E-posta adresleri, telefon numaraları, notlar ve diğer tüm bilgiler silinecek. Bu işlem geri alınamaz.",
     "back_to_contacts": "Kişilere geri dön",
     "back_to_email": "E-postaya geri dön",
     "tabs": {
@@ -4785,7 +4780,6 @@
     },
     "address_books": {
       "create": "Yeni adres defteri",
-      "create_confirm": "Oluştur",
       "created": "Adres defteri oluşturuldu",
       "create_failed": "Adres defteri oluşturulamadı",
       "title": "Adres Defterlerim",
@@ -4812,7 +4806,8 @@
       "delete_failed": "Adres defteri silinemedi",
       "move_to": "Taşı…",
       "move_title": "Adres defterine taşı",
-      "move_here": "Buraya taşı"
+      "move_here": "Buraya taşı",
+      "confirm_delete_count": "\"{name}\" ve {count, plural, one {içindeki kişi} other {içindeki # kişinin tümü}} silinsin mi?"
     },
     "detail": {
       "emails": "E-posta Adresleri",
@@ -4980,10 +4975,6 @@
       "add_phone": "Telefon ekle",
       "save": "Kaydet",
       "cancel": "İptal",
-      "discard_title": "Değişiklikler atılsın mı?",
-      "discard_message": "Değişiklikleriniz kaydedilmedi.",
-      "discard": "Değişiklikleri at",
-      "keep_editing": "Düzenlemeye devam et",
       "remove_entry": "Kaldır",
       "close": "Kapat",
       "remove_category": "{name} öğesini kaldır",
@@ -5012,7 +5003,6 @@
       "edit": "Grubu Düzenle",
       "empty": "Henüz grup yok",
       "delete_confirm_title": "Grubu sil",
-      "delete_message": "Grup silinecek. İçindeki kişiler korunur.",
       "name_label": "Grup Adı",
       "name_placeholder": "ör. Takım, Aile",
       "name_required": "Grup adı gerekli",
@@ -5027,7 +5017,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "İçindeki kişiler korunur."
     },
     "import": {
       "title": "Kişileri İçe Aktar",
@@ -5122,7 +5113,8 @@
       "menu": "Kişi menüsünü aç"
     },
     "open_categories": "Kategorileri aç",
-    "row_actions": "{name} için işlemler"
+    "row_actions": "{name} için işlemler",
+    "category_taken": "Bu adda bir kategori zaten var."
   },
   "ux_pim_contact": {
     "context_private": "Ev",
@@ -5300,7 +5292,6 @@
       "status_summary": "{accepted} kabul etti, {pending} bekliyor",
       "invited_by": "{name} tarafından davet",
       "rsvp_label": "Yanıtınız",
-      "cancel_notification": "Katılımcılar iptal hakkında bilgilendirilecek",
       "limit_warning": "Organizatör dahil {max, plural, one {# katılımcıdan} other {# katılımcıdan}} fazla: sunucu bu etkinliği kaydetmeyi reddedebilir. Bir yönetici bu sınırı yükseltebilir.",
       "count": "{count, plural, one {# katılımcı} other {# katılımcı}}",
       "optional": "İsteğe bağlı",
@@ -5347,7 +5338,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Yinelenen etkinliği düzenle",
-      "delete_title": "Yinelenen etkinliği sil",
       "delete_question": "Yinelenen etkinlik silinsin mi?",
       "delete_this_message": "\"{title}\" etkinliğinin yalnızca bu tekrarı silinecek. Bu işlem geri alınamaz.",
       "delete_following_message": "\"{title}\" etkinliğinin bu ve sonraki tüm tekrarları silinecek. Bu işlem geri alınamaz.",
@@ -5357,7 +5347,6 @@
       "this_and_future": "Bu ve sonraki etkinlikler",
       "all_events": "Tüm etkinlikler",
       "edit_task_title": "Yinelenen görevi düzenle",
-      "delete_task_question": "Yinelenen görev silinsin mi?",
       "task_description": "Bu yinelenen bir görevdir. Hangi görevleri değiştirmek istersiniz?",
       "this_task": "Yalnızca bu görev",
       "this_and_future_tasks": "Bu ve sonraki görevler",
@@ -5367,22 +5356,39 @@
       "delete": "Sil",
       "rsvp_title": "Yinelenen etkinliğe yanıt ver",
       "rsvp_description": "Bu yinelenen bir etkinlik. Yanıtınız hangi etkinlikler için geçerli?",
-      "respond": "Yanıtla"
+      "respond": "Yanıtla",
+      "applies_to": "Değişikliğin geçerli olduğu",
+      "short_this_event": "Bu etkinlik",
+      "short_this_task": "Bu görev",
+      "short_following_events": "Bu ve sonrakiler",
+      "short_following_tasks": "Bu ve sonrakiler",
+      "save_this_event": "Bu etkinliği kaydet",
+      "save_following_events": "Bunu ve sonrakileri kaydet",
+      "save_all_events": "Tüm etkinlikleri kaydet",
+      "save_this_task": "Bu görevi kaydet",
+      "save_following_tasks": "Bunu ve sonrakileri kaydet",
+      "save_all_tasks": "Tüm görevleri kaydet",
+      "event_repeats": "Bu etkinlik yineleniyor.",
+      "task_repeats": "Bu görev yineleniyor.",
+      "delete_no_undo": "Silme işlemi geri alınamaz.",
+      "delete_this_event": "Bu etkinliği sil",
+      "delete_following_events": "Bunu ve sonrakileri sil",
+      "delete_all_events": "Tüm etkinlikleri sil",
+      "delete_this_task": "Bu görevi sil",
+      "delete_following_tasks": "Bunu ve sonrakileri sil",
+      "delete_all_tasks": "Tüm görevleri sil"
     },
     "discard": {
-      "title": "Değişiklikler atılsın mı?",
-      "message": "Değişiklikleriniz kaydedilmedi.",
-      "keep": "Düzenlemeye devam et",
-      "confirm": "Değişiklikleri at"
+      "done": "Değişiklikler atıldı"
     },
     "delete_dialog": {
       "event_title": "Etkinlik silinsin mi?",
       "event_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
       "event_message_attendees": "\"{title}\" silinecek ve katılımcılara iptal bildirimi gönderilecek.",
-      "task_title": "Görev silinsin mi?",
       "task_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
       "subscription_title": "Takvim aboneliği iptal edilsin mi?",
-      "confirm": "Sil"
+      "confirm": "Sil",
+      "others_cancellation": "{count, plural, one {Diğer katılımcıya iptal bildirimi gider.} other {Diğer {count} katılımcıya iptal bildirimi gider.}}"
     },
     "attachments": {
       "title": "Ekler",
@@ -5673,7 +5679,8 @@
       "default_alerts_hint": "Bu takvimdeki yeni etkinlikler, etkinlikte değiştirilmedikçe bu hatırlatıcıları alır. Buradaki değişiklikler mevcut etkinlikleri etkilemez. E-posta hatırlatıcıları posta sunucusu tarafından gönderilir.",
       "default_alerts_timed": "Saatli etkinlikler",
       "default_alerts_all_day": "Tüm gün süren etkinlikler",
-      "default_alerts_updated": "Varsayılan hatırlatıcılar güncellendi"
+      "default_alerts_updated": "Varsayılan hatırlatıcılar güncellendi",
+      "delete_calendar": "Takvimi sil"
     },
     "subscription": {
       "title": "Bir takvime abone ol",
@@ -5807,8 +5814,6 @@
     "quick_task_due_remove": "“{words}” başlıkta kalsın",
     "rename_calendar": "Yeniden adlandır…",
     "rename_title": "Takvimi yeniden adlandır",
-    "rename_confirm": "Yeniden adlandır",
-    "rename_empty": "Bir ad girin.",
     "edit_calendar": "Düzenle…",
     "default_alerts_open": "Varsayılan hatırlatıcılar…",
     "share_open": "Paylaş…",
@@ -6322,7 +6327,6 @@
     "new_folder": "Yeni Klasör",
     "new_folder_name": "Klasör adı",
     "rename": "Yeniden Adlandır",
-    "rename_title": "Yeniden Adlandır",
     "new_name": "Yeni ad",
     "name_forbidden_chars": "Sunucu adlarda şu karakterlere izin vermiyor: {chars}",
     "name_reserved": "Bu ad sunucuda ayrılmış.",
@@ -6421,9 +6425,7 @@
     "move_here": "Buraya taşı",
     "paste_success": "Başarıyla yapıştırıldı",
     "paste_error": "Yapıştırılamadı",
-    "new_text_file": "Yeni Metin Dosyası",
     "new_file": "Yeni Dosya",
-    "file_format": "Biçim",
     "format_text": "Metin dosyası",
     "format_document": "Belge",
     "format_spreadsheet": "Elektronik tablo",
@@ -6509,7 +6511,8 @@
     "close_preview": "Kapat",
     "previous_file": "Önceki dosya",
     "next_file": "Sonraki dosya",
-    "loading": "Yükleniyor…"
+    "loading": "Yükleniyor…",
+    "name_taken": "Bu ad bu klasörde zaten kullanılıyor."
   },
   "ux_pim_files": {
     "conflict_title": "{name} zaten var.",
@@ -6524,7 +6527,9 @@
     "shared_with": "{name} artık {person} ile paylaşılıyor.",
     "send_message": "Mesaj gönder",
     "share_mail_subject": "{name} dosyasını seninle paylaştım",
-    "share_mail_body": "Merhaba,\n\n\"{name}\" dosyasını seninle paylaştım. Buradan açabilirsin:\n{link}"
+    "share_mail_body": "Merhaba,\n\n\"{name}\" dosyasını seninle paylaştım. Buradan açabilirsin:\n{link}",
+    "conflict_here": "{name} zaten burada. Değiştir, paylaşımlarını korur.",
+    "conflict_in": "{name} zaten {folder} içinde. Değiştir, paylaşımlarını korur."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Tümünü takvime ekle",
@@ -7716,7 +7721,6 @@
   "menuAudit": {
     "offline_header": "Çevrimdışısınız. Bazı işlemler bağlantı gerektirir.",
     "files_new_folder": "Yeni Klasör…",
-    "files_new_file": "Yeni Dosya…",
     "files_new_text_file": "Yeni Metin Dosyası…",
     "files_upload_files": "Dosya Yükle…",
     "files_upload_folder": "Klasör Yükle…",

@@ -54,6 +54,7 @@ import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { isModifiedClick, pickFromOpen, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
+import { AskRow, rowPlace } from "@/components/email/mail-ask";
 import { RowTranslatorsProvider, useRowTranslators } from "@/components/email/row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -1873,8 +1874,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               </div>
             ) : (
               emailsToShow.map((email, index) => (
+                // About the newest message the conversation's own row asks (EmailList).
+                <AskRow key={email.id} at={email === latestEmail || emailKeyFor(email) === emailKeyFor(latestEmail) ? "" : rowPlace(email)} className="border-b border-border">
                 <ThreadEmailItem
-                  key={email.id}
                   email={email}
                   selected={emailKeyFor(email) === selectedEmailKey}
                   isLast={index === emailsToShow.length - 1}
@@ -1887,6 +1889,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                   onToggleJunk={currentMailboxRole === 'junk' ? onUndoSpam : onMarkAsSpam}
                   inJunk={currentMailboxRole === 'junk'}
                 />
+                </AskRow>
               ))
             )}
           </div>

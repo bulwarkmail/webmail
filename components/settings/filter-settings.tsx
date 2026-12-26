@@ -9,8 +9,7 @@ import { SettingsLinkRow, goToSettings } from "./settings-link-row";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { TermInfo } from "@/components/ui/term";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { usePeriodStatus } from "@/hooks/use-period-status";
 import { RuleEditor, isAutomaticRuleName } from "@/components/filters/rule-editor";
@@ -635,14 +634,17 @@ export function FilterSettings() {
     [client, readyForDialogSave, setRawScript, saveFilters, reportSaveFailed, tNotifications]
   );
 
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const tDialog = useTranslations("confirm_dialog");
+  const ask = useAskForAccount();
+  const { confirm } = ask;
   // The script typed in the raw editor is thrown away, so it asks first (R3).
   const handleResetToVisual = useCallback(async () => {
     const isOnScreen = watchFilters();
     const { rawScript: asked } = useFilterStore.getState();
     const ok = await confirm({
+      at: "reset",
       title: t("reset_title"),
-      message: t("reset_warning"),
+      message: `${t("reset_warning")} ${tDialog("cannot_undo")}`,
       confirmText: t("confirm_reset"),
       variant: "destructive",
     });
@@ -664,7 +666,7 @@ export function FilterSettings() {
         reportSaveFailed(error);
       }
     }
-  }, [confirm, t, resetToVisualBuilder, client, saveFilters, reportSaveFailed, tNotifications]);
+  }, [confirm, t, tDialog, resetToVisualBuilder, client, saveFilters, reportSaveFailed, tNotifications]);
 
   const handleValidate = useCallback(
     async (content: string) => {
@@ -748,7 +750,8 @@ export function FilterSettings() {
       >
         {/* The whole script was written by hand: it stays a script, opened in its editor. */}
         {isOpaque && (
-          <div className="flex flex-col gap-3 py-3 border-y border-border @lg:flex-row @lg:items-start @lg:justify-between" data-testid="filters-script-mode">
+          <div className="border-y border-border" data-testid="filters-script-mode">{ask.place("reset", (
+          <div className="flex flex-col gap-3 py-3 @lg:flex-row @lg:items-start @lg:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">{t("script_mode_title")}</p>
               <p className="text-sm text-muted-foreground">{t("opaque_warning")}</p>
@@ -760,6 +763,7 @@ export function FilterSettings() {
               </Button>
             </div>
           </div>
+          ))}</div>
         )}
 
         {/* Out of office answers before the rules run, from its own page. */}
@@ -965,7 +969,7 @@ export function FilterSettings() {
           onValidate={handleValidate}
         />
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }

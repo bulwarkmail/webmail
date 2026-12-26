@@ -76,6 +76,32 @@ describe('the host', () => {
   });
 });
 
+describe('"New folder…" of a rule', () => {
+  const request = (name: string) => {
+    const createMailbox = vi.fn().mockResolvedValue(null);
+    const anchorRect = { top: 10, bottom: 30, left: 10, right: 90, width: 80, height: 20 };
+    useQuickRuleStore.getState().requestNewFolder({ target: { client: { createMailbox }, mailboxes: [] }, subject: {}, sourceMailboxId: null, preset: vi.fn(), anchorRect } as never);
+    render(<QuickRuleDialogs />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'new_folder_title' }), { target: { value: name } });
+    return createMailbox;
+  };
+
+  it('makes the folder on Enter', async () => {
+    const createMailbox = request('Receipts');
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    await waitFor(() => expect(createMailbox).toHaveBeenCalledTimes(1));
+    expect(createMailbox.mock.calls[0][0]).toBe('Receipts');
+    expect(useQuickRuleStore.getState().newFolder).toBeNull();
+  });
+
+  it('makes none on Escape', async () => {
+    const createMailbox = request('Receipts');
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    expect(createMailbox).not.toHaveBeenCalled();
+  });
+});
+
 describe('a rule made from a message, against the redirect limit', () => {
   it('counts the vacation forwarding that keeps a copy', async () => {
     const server = account([], { enabled: true, to: 'vertretung@example.com', keepCopy: true });

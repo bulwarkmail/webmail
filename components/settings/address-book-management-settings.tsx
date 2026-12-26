@@ -1,7 +1,7 @@
 "use client";
 
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Book, MoreVertical, Pencil, Star, Tag, Trash2, CursorText, Share } from "@/components/icons";
 import { useContactStore } from "@/stores/contact-store";
@@ -15,9 +15,8 @@ import { collectionDisplayName } from "@/lib/default-collection-name";
 import { IconButton } from "@/components/ui/icon-button";
 import type { AddressBook, AddressBookRights } from "@/lib/jmap/types";
 import { ShareCollectionDialog } from "./share-collection-dialog";
-import { PromptDialog } from "@/components/ui/prompt-dialog";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { InlineNameField } from "@/components/ui/inline-name-field";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { useDeleteCategory } from "@/hooks/use-delete-category";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -80,22 +79,32 @@ function AddressBookEditRow({
   );
 }
 
+/** A name typed or a book shared here belongs to one account: the next one has other books, with the same ids. */
 export function AddressBookManagementSettings() {
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  return <BooksOfAccount key={activeAccountId ?? ""} />;
+}
+
+function BooksOfAccount() {
   const t = useTranslations("contacts.address_books");
   const tContacts = useTranslations("contacts");
   const tSettings = useTranslations("settings.contacts");
   const tWording = useTranslations("uxs_wording");
   const bookName = (book: AddressBook) => collectionDisplayName(book.name, "addressBook", tWording("default_address_book"));
-  const { client } = useAuthStore();
+  const { client, activeAccountId } = useAuthStore();
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const { addressBooks, contacts, supportsSync, fetchAddressBooks, createAddressBook, renameAddressBook, shareAddressBook, setDefaultAddressBook, removeAddressBook, renameKeyword } = useContactStore();
   const bookDefaults = useCollectionDefaults('book', addressBooks);
   const deleteCategory = useDeleteCategory();
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const tDialog = useTranslations("confirm_dialog");
+  const ask = useAskForAccount();
+  const createButton = useRef<HTMLButtonElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingKeyword, setEditingKeyword] = useState<string | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // A name field saves what was typed when it goes away, also with a switch to another account.
+  const isStillFor = (login: string | null) => useAuthStore.getState().activeAccountId === login;
   const [isLoading, setIsLoading] = useState(false);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<AddressBook>();
 
@@ -105,18 +114,17 @@ export function AddressBookManagementSettings() {
     }
   }, [client, addressBooks.length, fetchAddressBooks]);
 
-  const handleCreate = async (name: string) => {
-    if (!client) return;
-    setIsLoading(true);
+  /** Resolves with why it couldn't be made, for under the field. */
+  const handleCreate = async (name: string): Promise<string | null> => {
+    if (!client || !isStillFor(activeAccountId)) return null;
     try {
       await createAddressBook(client, name);
-      await fetchAddressBooks(client);
-      toast.success(t("created"));
     } catch {
-      toast.error(t("create_failed"));
-    } finally {
-      setIsLoading(false);
+      return t("create_failed");
     }
+    toast.success(t("created"));
+    await fetchAddressBooks(client).catch(() => {});
+    return null;
   };
 
   const handleUpdate = async (book: AddressBook, newName: string) => {
@@ -150,9 +158,11 @@ export function AddressBookManagementSettings() {
   // the Contacts sidebar does.
   const handleDelete = async (book: AddressBook) => {
     if (!client) return;
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: book.id,
       title: t("delete_title"),
-      message: t("confirm_delete", { name: bookName(book) }),
+      message: `${t("confirm_delete", { name: bookName(book) })} ${tDialog("cannot_undo")}`,
+      messageOnly: true,
       confirmText: t("delete"),
       variant: "destructive",
     });
@@ -243,8 +253,8 @@ export function AddressBookManagementSettings() {
     const actions = bookActions(book);
 
     return (
+      <div key={book.id}>{ask.place(book.id, (
       <div
-        key={book.id}
         onContextMenu={actions.length > 0 ? (e) => openContextMenu(e, book) : undefined}
         className={cn(
           "flex items-center gap-3 py-2.5 px-3 rounded-md border border-border bg-background group"
@@ -300,22 +310,25 @@ export function AddressBookManagementSettings() {
           ))}
         </div>
       </div>
+      ))}</div>
     );
   };
 
   // Collect keywords with counts
   const sortedKeywords = countContactKeywords(contacts.filter((c) => c.kind !== "group"));
 
-  const handleRenameKeyword = async (oldKw: string, newKw: string) => {
+  /** Resolves with why it couldn't be renamed, for under the field. */
+  const handleRenameKeyword = async (oldKw: string, newKw: string): Promise<string | null> => {
+    if (!isStillFor(activeAccountId)) return null;
     setIsLoading(true);
     try {
       const { notRenamed } = await renameKeyword(supportsSync && client ? client : null, oldKw, newKw);
-      setEditingKeyword(null);
       // Some contacts keep the old name: both categories stay listed.
       if (notRenamed.length > 0) toast.error(tContacts("category_rename_failed"));
       else toast.success(tContacts("category_renamed"));
+      return null;
     } catch {
-      toast.error(tContacts("category_rename_failed"));
+      return tContacts("category_rename_failed");
     } finally {
       setIsLoading(false);
     }
@@ -348,8 +361,19 @@ export function AddressBookManagementSettings() {
 
         {/* Creating targets the user's own account, so hide it while scoped to a
             managed (shared) account. */}
-        {!managedAccountId && client && (
+        {!managedAccountId && client && (creating ? (
+          <InlineNameField
+            label={t("create")}
+            placeholder={t("name_label")}
+            icon={<Book className="w-4 h-4 text-muted-foreground" />}
+            indent="0.75rem"
+            onSave={handleCreate}
+            onClose={() => setCreating(false)}
+            returnFocusTo={() => createButton.current}
+          />
+        ) : (
           <button
+            ref={createButton}
             type="button"
             onClick={() => setCreating(true)}
             className="flex items-center gap-2 py-2.5 px-3 w-full rounded-md border border-dashed border-border text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -357,7 +381,7 @@ export function AddressBookManagementSettings() {
             <Book className="w-4 h-4 flex-shrink-0" />
             {t("create")}
           </button>
-        )}
+        ))}
       </div>
     </SettingsSection>
 
@@ -370,12 +394,16 @@ export function AddressBookManagementSettings() {
           {sortedKeywords.map(([keyword, count]) => {
             if (editingKeyword === keyword) {
               return (
-                <AddressBookEditRow
+                <InlineNameField
                   key={keyword}
-                  initial={keyword}
+                  label={tContacts("rename_category")}
+                  defaultValue={keyword}
+                  icon={<Tag className="w-4 h-4 text-muted-foreground" />}
+                  indent="0.75rem"
+                  // Two categories with one name would become one for good.
+                  validate={(name) => (sortedKeywords.some(([other]) => other !== keyword && other.toLowerCase() === name.toLowerCase()) ? tContacts("category_taken") : null)}
                   onSave={(name) => handleRenameKeyword(keyword, name)}
-                  onCancel={() => setEditingKeyword(null)}
-                  isLoading={isLoading}
+                  onClose={() => setEditingKeyword(null)}
                 />
               );
             }
@@ -420,16 +448,7 @@ export function AddressBookManagementSettings() {
     </div>
     )}
 
-    <PromptDialog
-      isOpen={creating}
-      onClose={() => setCreating(false)}
-      title={t("create")}
-      placeholder={t("name_label")}
-      confirmText={t("create_confirm")}
-      onSubmit={(name) => void handleCreate(name)}
-    />
-
-    <ConfirmDialog {...confirmProps} />
+    {ask.fallback}
 
     {sharingId && client && (() => {
       const book = addressBooks.find((b) => b.id === sharingId);

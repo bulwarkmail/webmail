@@ -598,8 +598,7 @@
     "moved_to_trash": "Přesunuto do koše",
     "moved_to": "Přesunuto do složky {mailbox}",
     "moved_count_to": "{count, plural, one {# zpráva přesunuta do složky {mailbox}} few {# zprávy přesunuty do složky {mailbox}} many {# zprávy přesunuto do složky {mailbox}} other {# zpráv přesunuto do složky {mailbox}}}",
-    "new_folder_title": "Nová složka",
-    "new_subfolder_title": "Nová podsložka"
+    "new_folder_title": "Nová složka"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konverzace archivována} few {# konverzace archivovány} many {# konverzace archivováno} other {# konverzací archivováno}}",
@@ -1542,6 +1541,8 @@
     "undo": "Zpět",
     "discard_draft": "Zahodit koncept",
     "save_failed_close": "Koncept se nepodařilo uložit. Zkuste to znovu, nebo ho zahoďte.",
+    "save_failed_close_kept": "Vaše poslední změny se nepodařilo uložit. Zkuste to znovu, nebo je zahoďte. Uložený koncept zůstane v Konceptech.",
+    "changes_discarded": "Změny zahozeny. Uložený koncept zůstává v Konceptech.",
     "try_again": "Zkusit znovu",
     "add_description": "Přidat popis",
     "attachments_summary": "Přílohy: {count}, {size}",
@@ -1560,7 +1561,8 @@
   },
   "confirm_dialog": {
     "confirm": "Potvrdit",
-    "cancel": "Zrušit"
+    "cancel": "Zrušit",
+    "cannot_undo": "Tuto akci nelze vrátit zpět."
   },
   "common": {
     "print": "Tisk",
@@ -3050,8 +3052,6 @@
       "count_mode_all": "Nepřečtené a celkem",
       "count_mode_none": "Bez počítadla",
       "delete": "Odstranit",
-      "delete_title": "Odstranit složku?",
-      "confirm_delete": "Opravdu chcete odstranit složku „{name}“? Zprávy v této složce budou přesunuty do Koše.",
       "create": "Vytvořit",
       "cancel": "Zrušit",
       "no_folders": "Žádné vlastní složky",
@@ -4394,9 +4394,6 @@
     "mute_account_notifications": "Ztlumit oznámení tohoto účtu",
     "unmute_account_notifications": "Zapnout oznámení tohoto účtu",
     "reset_folder_notifications": "Obnovit oznámení složek",
-    "mark_all_confirm_title": "Označit všechny složky jako přečtené",
-    "mark_all_confirm_message": "Označit všechny nepřečtené zprávy ve vašem osobním účtu jako přečtené?",
-    "empty_all_confirm_title": "Vyprázdnit koš pro všechny účty",
     "empty_all_confirm_message": "Trvale smazat {count, plural, one {zprávu} few {všechny # zprávy} many {všech # zprávy} other {všech # zpráv}} v koši všech vašich účtů? Nelze to vrátit zpět.",
     "empty_all_confirm_shared": "Týká se to i sdílených účtů {accounts}.",
     "empty_all_confirm_kept": "Koš účtu {accounts} zůstane, jak je, protože v něm nemůžete mazat.",
@@ -4405,9 +4402,7 @@
     "toast_error_empty_all": "Vyprázdnění koše se nezdařilo",
     "delete_confirm_title": "Smazat složku",
     "delete_confirm_message": "Trvale smazat složku \"{name}\"? Tuto akci nelze vrátit.",
-    "prompt_new_subfolder": "Zadejte název nové podsložky.",
     "prompt_new_folder": "Zadejte název nové složky.",
-    "prompt_rename": "Zadejte nový název této složky.",
     "placeholder_folder_name": "Název složky",
     "create": "Vytvořit",
     "rename_confirm": "Přejmenovat",
@@ -4423,11 +4418,14 @@
     "toast_error_rename": "Nepodařilo se přejmenovat složku",
     "toast_error_delete": "Nepodařilo se smazat složku",
     "toast_error_delete_has_children": "Složka obsahuje podsložky. Nejprve je odstraňte.",
-    "delete_with_contents_title": "Složka není prázdná",
     "delete_with_contents_message": "Složka „{name}“ stále obsahuje {count, plural, one {1 zprávu} few {# zprávy} other {# zpráv}}. Smazat složku i všechny její zprávy? Tuto akci nelze vrátit.",
     "delete_with_contents_confirm": "Smazat složku i zprávy",
     "hide_folder": "Skrýt z postranního panelu",
-    "change_shared_account_icon": "Změnit ikonu nebo obrázek…"
+    "change_shared_account_icon": "Změnit ikonu nebo obrázek…",
+    "mark_all_confirm": "Označit všechny nepřečtené zprávy ve vašem osobním účtu jako přečtené? Nelze to vrátit zpět.",
+    "name_in": "Nová složka v {parent}",
+    "name_rename": "Nový název pro {name}",
+    "name_taken": "Složka s tímto názvem už existuje."
   },
   "mail_p2_folders": {
     "all_folders": "Všechny složky",
@@ -4607,8 +4605,6 @@
     "insert_raw": "Vložit beze změn",
     "copy_suffix": "(kopie)",
     "duplicate": "Duplikovat",
-    "delete_title": "Smazat šablonu?",
-    "delete_message": "Šablona „{name}“ bude trvale smazána.",
     "placeholder": "Proměnná",
     "placeholders": {
       "recipient_name": "Jméno příjemce",
@@ -4772,7 +4768,6 @@
     "clear_search": "Vymazat hledání",
     "import_vcard": "Importovat vCard",
     "delete_named_title": "Odstranit {name}?",
-    "delete_details_message": "Smažou se e-mailové adresy, telefonní čísla, poznámky a všechny další údaje. Tuto akci nelze vrátit.",
     "back_to_contacts": "Zpět na kontakty",
     "back_to_email": "Zpět na e-mail",
     "tabs": {
@@ -4784,7 +4779,6 @@
     },
     "address_books": {
       "create": "Nový adresář",
-      "create_confirm": "Vytvořit",
       "created": "Adresář vytvořen",
       "create_failed": "Nepodařilo se vytvořit adresář",
       "title": "Moje adresáře",
@@ -4811,7 +4805,8 @@
       "delete_failed": "Adresář se nepodařilo smazat",
       "move_to": "Přesunout do…",
       "move_title": "Přesunout do adresáře",
-      "move_here": "Přesunout sem"
+      "move_here": "Přesunout sem",
+      "confirm_delete_count": "Smazat „{name}“ a {count, plural, one {kontakt v něm} few {všechny # kontakty v něm} other {všech # kontaktů v něm}}?"
     },
     "detail": {
       "emails": "E-mailové adresy",
@@ -4979,10 +4974,6 @@
       "add_phone": "Přidat telefon",
       "save": "Uložit",
       "cancel": "Zrušit",
-      "discard_title": "Zahodit změny?",
-      "discard_message": "Vaše změny nebyly uloženy.",
-      "discard": "Zahodit",
-      "keep_editing": "Pokračovat v úpravách",
       "remove_entry": "Odebrat",
       "close": "Zavřít",
       "remove_category": "Odebrat {name}",
@@ -5011,7 +5002,6 @@
       "edit": "Upravit skupinu",
       "empty": "Žádné skupiny",
       "delete_confirm_title": "Odstranit skupinu",
-      "delete_message": "Skupina bude smazána. Kontakty v ní zůstanou zachovány.",
       "name_label": "Název skupiny",
       "name_placeholder": "např. Tým, Rodina",
       "name_required": "Název skupiny je vyžadován",
@@ -5026,7 +5016,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Tato skupina nemá žádné členy s e-mailovou adresou."
+      "no_member_emails": "Tato skupina nemá žádné členy s e-mailovou adresou.",
+      "contacts_kept": "Kontakty v ní zůstanou zachovány."
     },
     "import": {
       "title": "Importovat kontakty",
@@ -5121,7 +5112,8 @@
       "menu": "Otevřít nabídku kontaktu"
     },
     "open_categories": "Otevřít kategorie",
-    "row_actions": "Akce pro {name}"
+    "row_actions": "Akce pro {name}",
+    "category_taken": "Kategorie s tímto názvem už existuje."
   },
   "ux_pim_contact": {
     "context_private": "Domácí",
@@ -5299,7 +5291,6 @@
       "status_summary": "{accepted} přijato, {pending} čeká",
       "invited_by": "Pozvánka od {name}",
       "rsvp_label": "Vaše odpověď",
-      "cancel_notification": "Účastníci budou upozorněni na zrušení",
       "limit_warning": "Více než {max, plural, one {# účastník} few {# účastníci} many {# účastníka} other {# účastníků}} včetně organizátora: server může uložení této události odmítnout. Správce může limit zvýšit.",
       "count": "{count, plural, one {1 účastník} few {# účastníci} other {# účastníků}}",
       "optional": "Nepovinný",
@@ -5346,7 +5337,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Upravit opakující se událost",
-      "delete_title": "Odstranit opakující se událost",
       "delete_question": "Odstranit opakující se událost?",
       "delete_this_message": "Odstraní se pouze tento výskyt události \"{title}\". Tuto akci nelze vrátit.",
       "delete_following_message": "Odstraní se tento a všechny další výskyty události \"{title}\". Tuto akci nelze vrátit.",
@@ -5356,7 +5346,6 @@
       "this_and_future": "Tuto a všechny následující události",
       "all_events": "Všechny události",
       "edit_task_title": "Upravit opakující se úkol",
-      "delete_task_question": "Odstranit opakující se úkol?",
       "task_description": "Toto je opakující se úkol. Které úkoly chcete upravit?",
       "this_task": "Pouze tento úkol",
       "this_and_future_tasks": "Tento a následující úkoly",
@@ -5366,22 +5355,39 @@
       "delete": "Odstranit",
       "rsvp_title": "Odpovědět na opakující se událost",
       "rsvp_description": "Toto je opakující se událost. Na které události se vaše odpověď vztahuje?",
-      "respond": "Odpovědět"
+      "respond": "Odpovědět",
+      "applies_to": "Změna platí pro",
+      "short_this_event": "Tuto událost",
+      "short_this_task": "Tento úkol",
+      "short_following_events": "Tuto a následující",
+      "short_following_tasks": "Tento a následující",
+      "save_this_event": "Uložit tuto událost",
+      "save_following_events": "Uložit tuto a následující",
+      "save_all_events": "Uložit všechny události",
+      "save_this_task": "Uložit tento úkol",
+      "save_following_tasks": "Uložit tento a následující",
+      "save_all_tasks": "Uložit všechny úkoly",
+      "event_repeats": "Tato událost se opakuje.",
+      "task_repeats": "Tento úkol se opakuje.",
+      "delete_no_undo": "Odstranění nelze vrátit zpět.",
+      "delete_this_event": "Odstranit tuto událost",
+      "delete_following_events": "Odstranit tuto a následující",
+      "delete_all_events": "Odstranit všechny události",
+      "delete_this_task": "Odstranit tento úkol",
+      "delete_following_tasks": "Odstranit tento a následující",
+      "delete_all_tasks": "Odstranit všechny úkoly"
     },
     "discard": {
-      "title": "Zahodit změny?",
-      "message": "Vaše změny nebyly uloženy.",
-      "keep": "Pokračovat v úpravách",
-      "confirm": "Zahodit"
+      "done": "Změny zahozeny"
     },
     "delete_dialog": {
       "event_title": "Odstranit událost?",
       "event_message": "Událost \"{title}\" bude odstraněna. Tuto akci nelze vrátit.",
       "event_message_attendees": "Událost \"{title}\" bude odstraněna a účastníci dostanou zrušení.",
-      "task_title": "Odstranit úkol?",
       "task_message": "Úkol \"{title}\" bude odstraněn. Tuto akci nelze vrátit.",
       "subscription_title": "Zrušit odběr kalendáře?",
-      "confirm": "Odstranit"
+      "confirm": "Odstranit",
+      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušení.} few {Ostatní {count} účastníci dostanou zrušení.} other {Ostatních {count} účastníků dostane zrušení.}}"
     },
     "attachments": {
       "title": "Přílohy",
@@ -5646,7 +5652,8 @@
       "default_alerts_hint": "Nové události v tomto kalendáři dostanou tato připomenutí, pokud je v události nezměníte. Změna zde neovlivní existující události. E-mailová připomenutí odesílá poštovní server.",
       "default_alerts_timed": "Události s časem",
       "default_alerts_all_day": "Celodenní události",
-      "default_alerts_updated": "Výchozí připomenutí aktualizována"
+      "default_alerts_updated": "Výchozí připomenutí aktualizována",
+      "delete_calendar": "Odstranit kalendář"
     },
     "subscription": {
       "title": "Odebírat kalendář",
@@ -5806,8 +5813,6 @@
     "quick_task_due_remove": "Ponechat „{words}“ v názvu",
     "rename_calendar": "Přejmenovat…",
     "rename_title": "Přejmenovat kalendář",
-    "rename_confirm": "Přejmenovat",
-    "rename_empty": "Zadejte název.",
     "edit_calendar": "Upravit…",
     "default_alerts_open": "Výchozí připomenutí…",
     "share_open": "Sdílet…",
@@ -5964,7 +5969,6 @@
     "new_folder": "Nová složka",
     "new_folder_name": "Název složky",
     "rename": "Přejmenovat",
-    "rename_title": "Přejmenovat",
     "new_name": "Nový název",
     "name_forbidden_chars": "Server nepovoluje v názvech tyto znaky: {chars}",
     "name_reserved": "Tento název je na serveru vyhrazen.",
@@ -6063,9 +6067,7 @@
     "move_here": "Přesunout sem",
     "paste_success": "Úspěšně vloženo",
     "paste_error": "Vložení selhalo",
-    "new_text_file": "Nový textový soubor",
     "new_file": "Nový soubor",
-    "file_format": "Formát",
     "format_text": "Textový soubor",
     "format_document": "Dokument",
     "format_spreadsheet": "Tabulka",
@@ -6151,7 +6153,8 @@
     "close_preview": "Zavřít",
     "previous_file": "Předchozí soubor",
     "next_file": "Další soubor",
-    "loading": "Načítání…"
+    "loading": "Načítání…",
+    "name_taken": "Tento název se v této složce už používá."
   },
   "ux_pim_files": {
     "conflict_title": "{name} už existuje.",
@@ -6166,7 +6169,9 @@
     "shared_with": "{name} je teď sdílen s {person}.",
     "send_message": "Poslat zprávu",
     "share_mail_subject": "Sdílel jsem s vámi {name}",
-    "share_mail_body": "Dobrý den,\n\nsdílel jsem s vámi „{name}“. Otevřete to zde:\n{link}"
+    "share_mail_body": "Dobrý den,\n\nsdílel jsem s vámi „{name}“. Otevřete to zde:\n{link}",
+    "conflict_here": "{name} už tu je. Nahrazením zůstane jeho sdílení.",
+    "conflict_in": "{name} už je ve složce {folder}. Nahrazením zůstane jeho sdílení."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Přidat vše do kalendáře",
@@ -7715,7 +7720,6 @@
   "menuAudit": {
     "offline_header": "Jste offline. Některé akce potřebují připojení.",
     "files_new_folder": "Nová složka…",
-    "files_new_file": "Nový soubor…",
     "files_new_text_file": "Nový textový soubor…",
     "files_upload_files": "Nahrát soubory…",
     "files_upload_folder": "Nahrát složku…",

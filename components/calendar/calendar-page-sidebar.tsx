@@ -16,14 +16,14 @@ import { shownErrorText } from "@/lib/error-message";
 import { CalendarPartlyClearedError } from "@/stores/calendar/event-removal";
 
 export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
-  const { tasksSurface, shownName, appName, canSubscribe, isNarrow, setNarrowSidebarOpen, client } = page.shell;
+  const { tasksSurface, appName, canSubscribe, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, client } = page.shell;
   const { events, selectedDate, updateCalendar, removeCalendar, clearCalendarEvents,
     showWeekNumbers, updateSetting, setSharedCalendarColor, removeSharedCalendarColor,
     taskStore } = page.data;
   const { tasksAppOn, normalizedViewMode } = page.mode;
   const { userEmailsFor } = page.identity;
   const { setShowSubscriptionModal, setEditingSubscription, setSharingCalendarId,
-    setDefaultCalendarIdForCreate, setShowCreateCalendar, confirmAction, tMgmt, miniMonth, setMiniMonth } = page.editors;
+    setDefaultCalendarIdForCreate, setShowCreateCalendar, tMgmt, miniMonth, setMiniMonth } = page.editors;
   const { multiAccountEnabled, accountClients } = page.loading;
   const { handleMiniCalendarSelect } = page.navigation;
   const { openCreateModal } = page.openEditors;
@@ -68,6 +68,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         <PendingInvitations userEmailsFor={userEmailsFor} onOpen={handlePendingOpen} onContextMenu={page.details.handleContextMenuEvent} onRespond={handlePendingRespond} />
       )}
       <CalendarSidebarPanel
+        outOfSight={isNarrow && !narrowSidebarOpen}
         viewMode={normalizedViewMode}
         // The rail has the Tasks app; the calendar's sidebar needs no way there.
         showTasksEntry={!tasksSurface && !tasksAppOn}
@@ -101,13 +102,6 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
           openCreateModal();
         }}
         onClearCalendar={client ? async (cal: Calendar) => {
-          const ok = await confirmAction({
-            title: tMgmt("clear_events"),
-            message: tMgmt("confirm_clear", { name: shownName.calendar(cal) }),
-            variant: "destructive",
-            confirmText: tMgmt("clear_events"),
-          });
-          if (!ok) return;
           try {
             const count = await clearCalendarEvents(client, cal.id);
             toast.success(tMgmt("events_cleared", { count }));
@@ -117,13 +111,6 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
           }
         } : undefined}
         onDeleteCalendar={client ? async (cal: Calendar) => {
-          const ok = await confirmAction({
-            title: tMgmt("delete"),
-            message: tMgmt("confirm_delete", { name: shownName.calendar(cal) }),
-            variant: "destructive",
-            confirmText: tMgmt("delete"),
-          });
-          if (!ok) return;
           try {
             await removeCalendar(client, cal.id);
             toast.success(tMgmt("calendar_deleted"));

@@ -330,7 +330,7 @@ describe('with a licence', () => {
     current = status({ license: installed() });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Remove licence/ }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Remove this licence\?/ });
     expect(dialog.textContent).toContain('Every feature keeps working');
     expect(posts).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -341,7 +341,7 @@ describe('with a licence', () => {
     current = status({ license: installed() });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Remove licence/ }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Remove this licence\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(posts).toEqual([]);

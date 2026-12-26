@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useConfig } from "@/hooks/use-config";
 import { withBasePath } from "@/lib/browser-navigation";
-import { useUIStore } from "@/stores/ui-store";
+import { useCornerCardsWait } from "@/hooks/use-corner-in-use";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
 import { readText, writeText } from "@/lib/browser-storage";
 
@@ -44,7 +44,7 @@ export function PWAInstallPrompt() {
   const t = useTranslations("pwa_install");
   // Stays "visible" for the push prompt's sake while a composer is open, so
   // that card doesn't take its place over the Send button either.
-  const composing = useUIStore((state) => state.composingCount > 0);
+  const waiting = useCornerCardsWait();
   // Organisation > Devices > No install prompt, if any account signed in
   // here has it: no card, and the browser's own install banner is held back
   // too. The browser's menu can still install Bulwark.
@@ -107,7 +107,7 @@ export function PWAInstallPrompt() {
     setShowPrompt(false);
   };
 
-  if (!visible || !deferredPrompt || composing) {
+  if (!visible || !deferredPrompt || waiting) {
     return null;
   }
 
@@ -149,10 +149,10 @@ export function PWAInstallPrompt() {
       </div>
       <div className="flex flex-col gap-2">
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={handleDismiss}>
+          <Button type="button" variant="outline" size="sm" className="h-auto min-h-9 flex-1 py-1.5" onClick={handleDismiss}>
             {t("not_now")}
           </Button>
-          <Button type="button" size="sm" className="flex-1" onClick={handleInstall}>
+          <Button type="button" size="sm" className="h-auto min-h-9 flex-1 py-1.5" onClick={handleInstall}>
             {t("install")}
           </Button>
         </div>

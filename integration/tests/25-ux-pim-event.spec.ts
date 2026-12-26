@@ -168,18 +168,16 @@ test.describe('Events keep their time zone (pim-2)', () => {
     const page = await context.newPage();
     await login(page, { email: A, password: PASSWORD });
 
-    async function edit(on: string, from: string, to: string, scope: 'This event only' | 'This and following events' | 'All events') {
+    async function edit(on: string, from: string, to: string, scope: 'This event' | 'This and following' | 'All events') {
       await page.goto(`/calendar/week/${on}`);
       await page.locator('[data-testid="calendar-item"]').first().waitFor({ timeout: 60000 });
       await expect(async () => (await cardOnScreen(page, from)).click()).toPass({ timeout: 60000 });
       await page.getByRole('dialog', { name: from }).getByRole('button', { name: 'Edit event' }).click();
       await expect(page.getByLabel('Start time', { exact: true })).toHaveValue('10:00');
       await page.getByLabel('Title', { exact: true }).fill(to);
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      const ask = page.getByRole('dialog', { name: 'Edit recurring event' });
-      await ask.getByRole('radio', { name: scope }).check();
-      await ask.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(ask).toBeHidden({ timeout: 30000 });
+      await page.getByRole('radio', { name: scope, exact: true }).check({ force: true });
+      await page.getByRole('button', { name: /^Save (this|all)/ }).click();
+      await expect(page.getByTestId('event-panel')).toBeHidden({ timeout: 30000 });
     }
 
     // All events, from the third.
@@ -190,8 +188,8 @@ test.describe('Events keep their time zone (pim-2)', () => {
     }, { timeout: 30000 }).toEqual({ title: `${prefix} series v2`, start: `${d[0]}T10:00:00`, timeZone: NY, keys: [`${d[1]}T10:00:00`] });
     expect((await series()).recurrenceOverrides![`${d[1]}T10:00:00`].title).toBe(own);
 
-    // This event only, the fourth.
-    await edit(d[3], `${prefix} series v2`, `${prefix} series v2 (fourth)`, 'This event only');
+    // This event, the fourth.
+    await edit(d[3], `${prefix} series v2`, `${prefix} series v2 (fourth)`, 'This event');
     await expect.poll(async () => {
       const e = await series();
       return { start: e.start, timeZone: e.timeZone, keys: Object.keys(e.recurrenceOverrides ?? {}).sort() };
@@ -203,7 +201,7 @@ test.describe('Events keep their time zone (pim-2)', () => {
     expect([undefined, `${d[3]}T10:00:00`]).toContain(fourth.start);
 
     // This and following, from the fifth.
-    await edit(d[4], `${prefix} series v2`, `${prefix} series v3`, 'This and following events');
+    await edit(d[4], `${prefix} series v2`, `${prefix} series v3`, 'This and following');
     await expect.poll(async () => {
       const rest = (await objects(a, `${prefix} series v3`)).find((e) => e.id !== id);
       return rest && { start: rest.start, timeZone: rest.timeZone };

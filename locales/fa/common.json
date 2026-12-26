@@ -598,8 +598,7 @@
     "moved_to_trash": "به زباله‌دان منتقل شد",
     "moved_to": "منتقل شد به {mailbox}",
     "moved_count_to": "{count, plural, one {# ایمیل به {mailbox} منتقل شد} other {# ایمیل به {mailbox} منتقل شد}}",
-    "new_folder_title": "پوشه جدید",
-    "new_subfolder_title": "زیرپوشه جدید"
+    "new_folder_title": "پوشه جدید"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# مکالمه بایگانی شد} other {# مکالمه بایگانی شد}}",
@@ -1536,6 +1535,8 @@
     "undo": "واگرد",
     "discard_draft": "دور انداختن پیش‌نویس",
     "save_failed_close": "پیش‌نویس ذخیره نشد. دوباره تلاش کنید یا آن را دور بیندازید.",
+    "save_failed_close_kept": "آخرین تغییرات شما ذخیره نشد. دوباره تلاش کنید یا آن‌ها را دور بیندازید. پیش‌نویس ذخیره‌شده در پیش‌نویس‌ها می‌ماند.",
+    "changes_discarded": "تغییرات دور انداخته شد. پیش‌نویس ذخیره‌شده در پیش‌نویس‌ها می‌ماند.",
     "try_again": "تلاش دوباره",
     "add_description": "افزودن توضیح",
     "attachments_summary": "پیوست‌ها: {count}، {size}",
@@ -1554,7 +1555,8 @@
   },
   "confirm_dialog": {
     "confirm": "تأیید",
-    "cancel": "انصراف"
+    "cancel": "انصراف",
+    "cannot_undo": "این عملیات قابل بازگشت نیست."
   },
   "common": {
     "print": "چاپ",
@@ -3051,8 +3053,6 @@
       "count_mode_all": "خوانده‌نشده و کل",
       "count_mode_none": "بدون شمارنده",
       "delete": "حذف",
-      "delete_title": "پوشه حذف شود؟",
-      "confirm_delete": "آیا از حذف \"{name}\" اطمینان دارید؟ ایمیل‌های این پوشه به زباله‌دان منتقل می‌شوند.",
       "create": "ایجاد",
       "cancel": "انصراف",
       "no_folders": "پوشه سفارشی نیست",
@@ -4388,9 +4388,6 @@
     "mute_account_notifications": "بی‌صدا کردن اعلان‌های این حساب",
     "unmute_account_notifications": "فعال کردن اعلان‌های این حساب",
     "reset_folder_notifications": "بازنشانی اعلان‌های پوشه‌ها",
-    "mark_all_confirm_title": "علامت‌گذاری همه",
-    "mark_all_confirm_message": "همه پیام‌های خوانده نشده علامت‌گذاری شوند؟",
-    "empty_all_confirm_title": "خالی کردن زباله‌دان برای همه حساب‌ها",
     "empty_all_confirm_message": "{count, plural, one {پیام} other {همه # پیام}} زباله‌دان در همه حساب‌های شما برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست.",
     "empty_all_confirm_shared": "این شامل حساب‌های اشتراکی {accounts} هم می‌شود.",
     "empty_all_confirm_kept": "سطل زباله {accounts} همان‌طور که هست می‌ماند، چون شما نمی‌توانید آنجا حذف کنید.",
@@ -4399,9 +4396,7 @@
     "toast_error_empty_all": "خالی کردن زباله‌دان ناموفق بود",
     "delete_confirm_title": "حذف پوشه",
     "delete_confirm_message": "پوشه \"{name}\" حذف شود؟",
-    "prompt_new_subfolder": "نام زیرپوشه جدید",
     "prompt_new_folder": "نام پوشه جدید",
-    "prompt_rename": "نام جدید پوشه",
     "placeholder_folder_name": "نام پوشه",
     "create": "ایجاد",
     "rename_confirm": "تغییر نام",
@@ -4417,11 +4412,14 @@
     "toast_error_rename": "خطای تغییر نام",
     "toast_error_delete": "خطای حذف",
     "toast_error_delete_has_children": "زیرپوشه دارد",
-    "delete_with_contents_title": "پوشه خالی نیست",
     "delete_with_contents_message": "پوشه «{name}» هنوز شامل {count, plural, one {۱ پیام} other {# پیام}} است. پوشه و همه پیام‌های آن حذف شود؟ این عمل قابل بازگشت نیست.",
     "delete_with_contents_confirm": "حذف پوشه و پیام‌ها",
     "hide_folder": "پنهان کردن از نوار کناری",
-    "change_shared_account_icon": "تغییر نماد یا تصویر…"
+    "change_shared_account_icon": "تغییر نماد یا تصویر…",
+    "mark_all_confirm": "همه پیام‌های خوانده نشده علامت‌گذاری شوند؟ این کار برگشت‌پذیر نیست.",
+    "name_in": "پوشه جدید در {parent}",
+    "name_rename": "نام جدید برای {name}",
+    "name_taken": "پوشه‌ای با این نام از قبل وجود دارد."
   },
   "mail_p2_folders": {
     "all_folders": "همه پوشه‌ها",
@@ -4601,8 +4599,6 @@
     "insert_raw": "درج خام",
     "copy_suffix": "(کپی)",
     "duplicate": "تکثیر",
-    "delete_title": "الگو حذف شود؟",
-    "delete_message": "الگوی «{name}» برای همیشه حذف می‌شود.",
     "placeholder": "متغیر",
     "placeholders": {
       "recipient_name": "نام گیرنده",
@@ -4766,7 +4762,6 @@
     "clear_search": "پاک کردن جستجو",
     "import_vcard": "وارد کردن vCard",
     "delete_named_title": "{name} حذف شود؟",
-    "delete_details_message": "نشانی‌های ایمیل، شماره‌تلفن‌ها، یادداشت‌ها و همهٔ جزئیات دیگر حذف می‌شوند. این کار قابل بازگشت نیست.",
     "back_to_contacts": "بازگشت به مخاطبین",
     "back_to_email": "بازگشت به ایمیل",
     "open_categories": "باز کردن دسته‌بندی‌ها",
@@ -4780,7 +4775,6 @@
     },
     "address_books": {
       "create": "دفترچه آدرس جدید",
-      "create_confirm": "ایجاد",
       "created": "دفترچه آدرس ایجاد شد",
       "create_failed": "ایجاد دفترچه آدرس ناموفق بود",
       "title": "دفترچه‌های آدرس من",
@@ -4807,7 +4801,8 @@
       "delete_failed": "حذف دفترچه آدرس ناموفق بود",
       "move_to": "انتقال به…",
       "move_title": "انتقال به دفترچه نشانی",
-      "move_here": "انتقال به اینجا"
+      "move_here": "انتقال به اینجا",
+      "confirm_delete_count": "«{name}» و {count, plural, one {مخاطب داخل آن} other {هر # مخاطب داخل آن}} حذف شود؟"
     },
     "detail": {
       "emails": "آدرس‌های ایمیل",
@@ -4975,10 +4970,6 @@
       "add_phone": "افزودن تلفن",
       "save": "ذخیره",
       "cancel": "انصراف",
-      "discard_title": "تغییرات دور انداخته شود؟",
-      "discard_message": "تغییرات شما ذخیره نشده است.",
-      "discard": "دور انداختن",
-      "keep_editing": "ادامه ویرایش",
       "remove_entry": "حذف",
       "close": "بستن",
       "remove_category": "حذف {name}",
@@ -5007,7 +4998,6 @@
       "edit": "ویرایش گروه",
       "empty": "هنوز گروهی نیست",
       "delete_confirm_title": "حذف گروه",
-      "delete_message": "گروه حذف می‌شود. مخاطبان داخل آن باقی می‌مانند.",
       "name_label": "نام گروه",
       "name_placeholder": "مثال: تیم، خانواده",
       "name_required": "نام گروه الزامی است",
@@ -5022,7 +5012,8 @@
       "send_email_to": "به",
       "send_email_cc": "رونوشت",
       "send_email_bcc": "رونوشت مخفی",
-      "no_member_emails": "این گروه عضوی با آدرس ایمیل ندارد."
+      "no_member_emails": "این گروه عضوی با آدرس ایمیل ندارد.",
+      "contacts_kept": "مخاطبان داخل آن باقی می‌مانند."
     },
     "import": {
       "title": "وارد کردن مخاطبین",
@@ -5115,7 +5106,8 @@
       "move": "مخاطب بعدی یا قبلی",
       "open": "باز کردن مخاطب",
       "menu": "باز کردن منوی مخاطب"
-    }
+    },
+    "category_taken": "دسته‌ای با این نام از قبل وجود دارد."
   },
   "ux_pim_contact": {
     "context_private": "منزل",
@@ -5293,7 +5285,6 @@
       "status_summary": "{accepted} پذیرفته، {pending} در انتظار",
       "invited_by": "دعوت از طرف {name}",
       "rsvp_label": "پاسخ شما",
-      "cancel_notification": "شرکت‌کنندگان از لغو مطلع خواهند شد",
       "limit_warning": "بیش از {max, plural, one {# شرکت‌کننده} other {# شرکت‌کننده}}، با احتساب برگزارکننده: ممکن است سرور ذخیره این رویداد را رد کند. مدیر سیستم می‌تواند این محدودیت را افزایش دهد.",
       "count": "{count, plural, one {# شرکت‌کننده} other {# شرکت‌کننده}}",
       "optional": "اختیاری",
@@ -5340,7 +5331,6 @@
     },
     "recurrence_scope": {
       "edit_title": "ویرایش رویداد تکراری",
-      "delete_title": "حذف رویداد تکراری",
       "delete_question": "رویداد تکراری حذف شود؟",
       "delete_this_message": "فقط همین تکرارِ \"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "delete_following_message": "این تکرار و همه تکرارهای بعدیِ \"{title}\" حذف خواهند شد. این کار قابل بازگشت نیست.",
@@ -5350,7 +5340,6 @@
       "this_and_future": "این رویداد و رویدادهای بعدی",
       "all_events": "همه رویدادها",
       "edit_task_title": "ویرایش وظیفه تکرارشونده",
-      "delete_task_question": "حذف وظیفه تکرارشونده؟",
       "task_description": "این یک وظیفه تکرارشونده است. کدام وظایف را می‌خواهید تغییر دهید؟",
       "this_task": "فقط این وظیفه",
       "this_and_future_tasks": "این وظیفه و وظایف بعدی",
@@ -5360,22 +5349,39 @@
       "delete": "حذف",
       "rsvp_title": "پاسخ به رویداد تکراری",
       "rsvp_description": "این یک رویداد تکراری است. پاسخ شما برای کدام رویدادها اعمال شود؟",
-      "respond": "پاسخ"
+      "respond": "پاسخ",
+      "applies_to": "تغییر اعمال شود بر",
+      "short_this_event": "این رویداد",
+      "short_this_task": "این وظیفه",
+      "short_following_events": "این و موارد بعدی",
+      "short_following_tasks": "این و موارد بعدی",
+      "save_this_event": "ذخیره این رویداد",
+      "save_following_events": "ذخیره این و موارد بعدی",
+      "save_all_events": "ذخیره همه رویدادها",
+      "save_this_task": "ذخیره این وظیفه",
+      "save_following_tasks": "ذخیره این و موارد بعدی",
+      "save_all_tasks": "ذخیره همه وظایف",
+      "event_repeats": "این رویداد تکرار می‌شود.",
+      "task_repeats": "این وظیفه تکرار می‌شود.",
+      "delete_no_undo": "حذف قابل بازگشت نیست.",
+      "delete_this_event": "حذف این رویداد",
+      "delete_following_events": "حذف این و موارد بعدی",
+      "delete_all_events": "حذف همه رویدادها",
+      "delete_this_task": "حذف این وظیفه",
+      "delete_following_tasks": "حذف این و موارد بعدی",
+      "delete_all_tasks": "حذف همه وظایف"
     },
     "discard": {
-      "title": "تغییرات دور انداخته شود؟",
-      "message": "تغییرات شما ذخیره نشده است.",
-      "keep": "ادامه ویرایش",
-      "confirm": "دور انداختن"
+      "done": "تغییرات دور انداخته شد"
     },
     "delete_dialog": {
       "event_title": "رویداد حذف شود؟",
       "event_message": "\"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "event_message_attendees": "\"{title}\" حذف خواهد شد و شرکت‌کنندگان اطلاعیه لغو دریافت می‌کنند.",
-      "task_title": "وظیفه حذف شود؟",
       "task_message": "\"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "subscription_title": "اشتراک تقویم لغو شود؟",
-      "confirm": "حذف"
+      "confirm": "حذف",
+      "others_cancellation": "{count, plural, =1 {شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کند.} one {{count} شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کنند.} other {{count} شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کنند.}}"
     },
     "attachments": {
       "title": "پیوست‌ها",
@@ -5669,7 +5675,8 @@
       "default_alerts_hint": "رویدادهای جدید این تقویم این یادآورها را دریافت می‌کنند، مگر اینکه در خود رویداد تغییر داده شوند. تغییر آن‌ها در اینجا رویدادهای موجود را تغییر نمی‌دهد. یادآورهای ایمیلی توسط سرور ایمیل ارسال می‌شوند.",
       "default_alerts_timed": "رویدادهای دارای زمان",
       "default_alerts_all_day": "رویدادهای تمام‌روز",
-      "default_alerts_updated": "یادآورهای پیش‌فرض به‌روزرسانی شد"
+      "default_alerts_updated": "یادآورهای پیش‌فرض به‌روزرسانی شد",
+      "delete_calendar": "حذف تقویم"
     },
     "subscription": {
       "title": "اشتراک در یک تقویم",
@@ -5800,8 +5807,6 @@
     "quick_task_due_remove": "«{words}» در عنوان بماند",
     "rename_calendar": "تغییر نام…",
     "rename_title": "تغییر نام تقویم",
-    "rename_confirm": "تغییر نام",
-    "rename_empty": "یک نام وارد کنید.",
     "edit_calendar": "ویرایش…",
     "default_alerts_open": "یادآورهای پیش‌فرض…",
     "share_open": "اشتراک‌گذاری…",
@@ -6315,7 +6320,6 @@
     "new_folder": "پوشه جدید",
     "new_folder_name": "نام پوشه",
     "rename": "تغییر نام",
-    "rename_title": "تغییر نام",
     "new_name": "نام جدید",
     "name_forbidden_chars": "سرور این نویسه‌ها را در نام‌ها مجاز نمی‌داند: {chars}",
     "name_reserved": "این نام در سرور رزرو شده است.",
@@ -6415,9 +6419,7 @@
     "move_here": "انتقال به اینجا",
     "paste_success": "با موفقیت چسبانده شد",
     "paste_error": "چسباندن ناموفق بود",
-    "new_text_file": "فایل متنی جدید",
     "new_file": "فایل جدید",
-    "file_format": "قالب",
     "format_text": "فایل متنی",
     "format_document": "سند",
     "format_spreadsheet": "صفحه‌گسترده",
@@ -6502,7 +6504,8 @@
     "close_preview": "بستن",
     "previous_file": "فایل قبلی",
     "next_file": "فایل بعدی",
-    "loading": "در حال بارگیری…"
+    "loading": "در حال بارگیری…",
+    "name_taken": "این نام از قبل در این پوشه استفاده شده است."
   },
   "ux_pim_files": {
     "conflict_title": "{name} از قبل وجود دارد.",
@@ -6517,7 +6520,9 @@
     "shared_with": "{name} اکنون با {person} به اشتراک گذاشته شد.",
     "send_message": "ارسال پیام",
     "share_mail_subject": "{name} را با شما به اشتراک گذاشتم",
-    "share_mail_body": "سلام،\n\n«{name}» را با شما به اشتراک گذاشتم. می‌توانید آن را اینجا باز کنید:\n{link}"
+    "share_mail_body": "سلام،\n\n«{name}» را با شما به اشتراک گذاشتم. می‌توانید آن را اینجا باز کنید:\n{link}",
+    "conflict_here": "{name} از قبل اینجاست. جایگزینی اشتراک‌هایش را نگه می‌دارد.",
+    "conflict_in": "{name} از قبل در {folder} است. جایگزینی اشتراک‌هایش را نگه می‌دارد."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "افزودن همه به تقویم",
@@ -7709,7 +7714,6 @@
   "menuAudit": {
     "offline_header": "آفلاین هستید. برخی کارها به اتصال نیاز دارند.",
     "files_new_folder": "پوشه جدید…",
-    "files_new_file": "فایل جدید…",
     "files_new_text_file": "فایل متنی جدید…",
     "files_upload_files": "بارگذاری فایل‌ها…",
     "files_upload_folder": "بارگذاری پوشه…",

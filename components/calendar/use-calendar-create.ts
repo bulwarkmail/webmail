@@ -48,29 +48,31 @@ export function useCalendarCreate(
 
   // A click or drag on empty grid space. On wide screens it opens the quick
   // editor at that spot; on phones the full editor, as before.
-  const handleGridCreate = useCallback((start: Date, end?: Date, allDay = false) => whenEditorsDiscarded(() => {
+  const handleGridCreate = useCallback((start: Date, end?: Date, allDay = false) => {
     if (isMobile) {
       openCreateModal(start, end, allDay);
       return;
     }
-    const finalEnd = end ?? (allDay ? start : endAfterEventLength(start, defaultEventLength));
-    // The account on screen's calendar, not the first account's (pim-p2-4).
-    const preferred = chosen?.isShared ? chosen : preferredTarget(writableCalendars, activeLocalAccountId, lastEventCalendarIds);
-    setShowEventModal(false);
-    setEditEvent(null);
-    setShowTaskModal(false);
-    setEditTask(null);
-    closeDetail();
-    setQuickDraft((prev) => ({
-      start,
-      end: finalEnd,
-      title: "",
-      allDay,
-      calendarId: prev && writableCalendars.some((c) => c.id === prev.calendarId)
-        ? prev.calendarId
-        : preferred?.id ?? "",
-    }));
-  }), [
+    whenEditorsDiscarded(() => {
+      const finalEnd = end ?? (allDay ? start : endAfterEventLength(start, defaultEventLength));
+      // The account on screen's calendar, not the first account's (pim-p2-4).
+      const preferred = chosen?.isShared ? chosen : preferredTarget(writableCalendars, activeLocalAccountId, lastEventCalendarIds);
+      setShowEventModal(false);
+      setEditEvent(null);
+      setShowTaskModal(false);
+      setEditTask(null);
+      closeDetail();
+      setQuickDraft((prev) => ({
+        start,
+        end: finalEnd,
+        title: "",
+        allDay,
+        calendarId: prev && writableCalendars.some((c) => c.id === prev.calendarId)
+          ? prev.calendarId
+          : preferred?.id ?? "",
+      }));
+    });
+  }, [
     isMobile, openCreateModal, writableCalendars, chosen, closeDetail, whenEditorsDiscarded,
     activeLocalAccountId, lastEventCalendarIds, defaultEventLength, setShowEventModal,
     setEditEvent, setShowTaskModal, setEditTask, setQuickDraft,

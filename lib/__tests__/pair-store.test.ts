@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,10 +68,11 @@ beforeEach(() => {
   vi.stubEnv('SESSION_SECRET', 's'.repeat(64));
   resetPairingStoreForTests();
 });
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
-  rmSync(stateDir, { recursive: true, force: true });
+  // The store may still be writing its last clean-up note.
+  await rm(stateDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
 });
 
 describe('pairing store lifecycle', () => {
