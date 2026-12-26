@@ -178,9 +178,12 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   } : {};
   const watermark = useWatermarkText(policyAccount ?? undefined, { strictest: policyAccount === undefined });
   const tPhishing = useTranslations("phishing_report");
+  const linkOffTitle = tPhishing("link_off");
+  const linkOffNote = tPhishing("link_off_note");
+  // The same object while the texts are: a new one loads the file again.
   const linksOffText = useMemo<LinksOffText | undefined>(
-    () => (linksOff ? { title: tPhishing("link_off"), note: tPhishing("link_off_note") } : undefined),
-    [linksOff, tPhishing],
+    () => (linksOff ? { title: linkOffTitle, note: linkOffNote } : undefined),
+    [linksOff, linkOffTitle, linkOffNote],
   );
   const [content, setContent] = useState<string | null>(null);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
