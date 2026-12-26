@@ -6,7 +6,9 @@
 // changes, and the host takes the other slots down and puts them back
 // without a page reload. The subset is kept per account (a setting of the
 // account's, account-records.ts), so the next page load draws only those from
-// the start, and another account signed in here draws what it chose.
+// the start, and another account signed in here draws what it chose. After a
+// switch to an account without a choice yet, a running plugin keeps what it
+// offered last until it says otherwise, so no other place flashes up.
 //
 // Narrowing only takes away: a slot the plugin didn't declare, or isn't
 // allowed, never appears through it.
@@ -20,6 +22,8 @@ export const MAX_OFFERED_SLOTS = 60;
 
 const listeners = createListeners();
 const parsed = new Map<string, { raw: string; slots: ReadonlySet<string> }>();
+/** What a running plugin offered before a switch to an account without a choice of its own. */
+const carried = new Map<string, ReadonlySet<string>>();
 
 let accountWatched = false;
 /** Another account's choice applies once it is the signed-in one. */
@@ -27,7 +31,13 @@ function watchAccount(): void {
   if (accountWatched || typeof useAccountStore.subscribe !== 'function') return;
   accountWatched = true;
   useAccountStore.subscribe((state, prev) => {
-    if (state.activeAccountId !== prev.activeAccountId) listeners.notify();
+    if (state.activeAccountId === prev.activeAccountId) return;
+    for (const pluginId of [...parsed.keys()]) {
+      const before = slotsFrom(pluginId, readAccountRecord(pluginId, 'slot-narrowing', undefined, prev.activeAccountId));
+      if (before) carried.set(pluginId, before);
+      if (before === null || readAccountRecord(pluginId, 'slot-narrowing')) carried.delete(pluginId);
+    }
+    listeners.notify();
   });
 }
 
@@ -36,10 +46,9 @@ export function subscribeSlotNarrowing(listener: () => void): () => void {
   return listeners.subscribe(listener);
 }
 
-/** The slots the plugin narrowed its offers to, or null when it offers all it declared. */
-export function offeredSlotsOf(pluginId: string): ReadonlySet<string> | null {
-  const raw = readAccountRecord(pluginId, 'slot-narrowing');
-  if (!raw) return null;
+/** The slots a record names; null when it says all of them, undefined without a record. */
+function slotsFrom(pluginId: string, raw: string | null): ReadonlySet<string> | null | undefined {
+  if (!raw) return undefined;
   const cached = parsed.get(pluginId);
   if (cached?.raw === raw) return cached.slots;
   try {
@@ -51,6 +60,18 @@ export function offeredSlotsOf(pluginId: string): ReadonlySet<string> | null {
   } catch {
     return null;
   }
+}
+
+/** The slots the plugin narrowed its offers to, or null when it offers all it declared. */
+export function offeredSlotsOf(pluginId: string): ReadonlySet<string> | null {
+  const slots = slotsFrom(pluginId, readAccountRecord(pluginId, 'slot-narrowing'));
+  return slots === undefined ? carried.get(pluginId) ?? null : slots;
+}
+
+/** The plugin stopped: at its next start only the account's own choice counts. */
+export function forgetCarriedSlots(pluginId: string): void {
+  parsed.delete(pluginId);
+  carried.delete(pluginId);
 }
 
 /** Whether the plugin offers `slot` now (it declared it; this only says whether it narrowed it away). */
@@ -72,10 +93,11 @@ export function setOfferedSlots(pluginId: string, value: unknown): void {
     }
     next = [...new Set(value as string[])].sort();
   }
-  const before = offeredSlotsOf(pluginId);
-  const same = next === null ? before === null : !!before && before.size === next.length && next.every((s) => before.has(s));
-  if (same) return;
-  writeAccountRecord(pluginId, 'slot-narrowing', next === null ? null : JSON.stringify(next));
-  parsed.delete(pluginId);
+  // "All of them" is kept too: it is a choice, unlike no record.
+  const raw = JSON.stringify(next);
+  if (readAccountRecord(pluginId, 'slot-narrowing') === raw) return;
+  writeAccountRecord(pluginId, 'slot-narrowing', raw);
+  forgetCarriedSlots(pluginId);
+  slotsFrom(pluginId, raw);
   listeners.notify();
 }
