@@ -39,6 +39,7 @@ import {
   type StoredSharedTags,
 } from '@/lib/shared-tags';
 import { subscribePushStateChanges } from '@/lib/push-events';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import type { KeywordDefinition } from '@/stores/settings-keywords';
 
 export type SharedTagsStatus = 'loading' | 'personal' | 'unsupported' | 'unavailable' | 'ready';
@@ -366,6 +367,23 @@ export async function saveSharedTags(
   startWatching();
   await writeChanges(key, accountId, client, changes);
 }
+
+/** A login that is gone: its tags leave the lists, and nothing asks for them again. */
+function forgetLogin(login: string): void {
+  const keys = [...clients.keys()].filter((key) => key.startsWith(sharedTagsKey(login, '')));
+  if (keys.length === 0) return;
+  for (const key of keys) {
+    clearTimeout(pushTimers.get(key));
+    clearTimeout(retryTimers.get(key)?.timer);
+    for (const kept of [clients, inflight, turns, accountIds, groupConfirmed, ownStates, pushTimers, retryTimers]) kept.delete(key);
+  }
+  useSharedTagsStore.setState((state) => ({
+    entries: Object.fromEntries(Object.entries(state.entries).filter(([key]) => !keys.includes(key))),
+  }));
+}
+
+// Kept by login, so a switch leaves them.
+registerAccountStore('sharedTags', { clear: () => {}, forgetLogin });
 
 /** For tests: forget every account. */
 export function resetSharedTags(): void {
