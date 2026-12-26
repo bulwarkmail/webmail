@@ -15,7 +15,7 @@ const listeners = createListeners();
 const read = () => readStoredList(STORAGE_KEY, (_draft): _draft is ComposerDraftData => true, 'session');
 
 let memory: ComposerDraftData[] | null = null;
-/** The one in the slot: off the list, so it is not offered twice, but back on it after a reload. */
+/** The one in the slot: not offered twice, but stored first in the list all the time, for a reload. */
 let shown: ComposerDraftData | null = null;
 
 /** Without storage it stays for as long as this page does, above. */
@@ -32,9 +32,32 @@ export function noteShownRescuedDraft(draft: ComposerDraftData | null): void {
   write(memory);
 }
 
-export function keepRescuedDraft(draft: ComposerDraftData): void {
-  memory = [...(memory ?? read()), { ...draft, unsaved: true }];
+/** The oldest waiting draft that is `wanted`, for the slot. Null when there is none, and while the slot has one. */
+export function showRescuedDraft(wanted: (draft: ComposerDraftData) => boolean): ComposerDraftData | null {
+  if (shown) return null;
+  const list = memory ?? read();
+  const draft = list.find(wanted);
+  if (!draft) return null;
+  memory = list.filter((other) => other !== draft);
+  shown = draft;
   write(memory);
+  return draft;
+}
+
+/** The slot goes with its page: its draft waits for the next one, first in line. */
+export function returnShownRescuedDraft(): void {
+  if (!shown) return;
+  memory = [shown, ...(memory ?? read())];
+  shown = null;
+  write(memory);
+}
+
+export function keepRescuedDraft(draft: ComposerDraftData): void {
+  if (draft === shown) returnShownRescuedDraft();
+  else {
+    memory = [...(memory ?? read()), { ...draft, unsaved: true }];
+    write(memory);
+  }
   listeners.notify();
 }
 

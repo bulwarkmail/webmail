@@ -118,7 +118,7 @@ import { onOpenEmail, type OpenEmailHandler, type OpenEmailOutcome } from "@/lib
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
-import { keepRescuedDraft, noteShownRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
+import { keepRescuedDraft, noteShownRescuedDraft, onRescuedDraft, returnShownRescuedDraft, showRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { mailPageReplyContext } from "@/components/mail/reply-context";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
@@ -1036,8 +1036,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       // What was set aside waits for the next mail page.
       const setAside = carriedTabRef.current ? null : setAsideRef.current();
       if (setAside && useAuthStore.getState().isAuthenticated && !isAppLockedNow()) keepRescuedDraft(setAside);
+      // Also before the sign-in is known, when this page only gives way to another. The
+      // lock has sealed the list by then: nothing readable is written again.
+      if (!isFolderTab && !isAppLockedNow()) returnShownRescuedDraft();
     };
-  }, [isEmbedded]);
+  }, [isEmbedded, isFolderTab]);
 
   // Without a session so far, going to the login is a client-side
   // navigation: reloading would download and start the whole app again just
@@ -1521,25 +1524,29 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     canOpenWindow: !!openEmailInWindow, isMobile, desktopApp: hasDesktopWindows(),
     desktopOpenOnDoubleClick, messageDoubleClick,
   });
+  // The text in the slot stays on the list a reload reads until it is opened or thrown
+  // away. Before the next one is taken, below.
+  const shownWaiting = !isFolderTab && !showComposer && pendingDraft?.unsaved ? pendingDraft : null;
+  const slotUsedRef = useRef(false);
+  useEffect(() => {
+    if (isFolderTab) return;
+    if (shownWaiting || slotUsedRef.current) noteShownRescuedDraft(shownWaiting);
+    // Taken, but a message was opened before it got to the slot.
+    else returnShownRescuedDraft();
+    slotUsedRef.current = !!shownWaiting;
+  }, [isFolderTab, shownWaiting, showComposer]);
   // Text that couldn't be saved: the "Continue draft" slot, once it is free. Not
   // while its login is gone, when it would go on as a message of this one.
   useEffect(() => {
     if (isFolderTab) return;
     const adopt = () => {
       if (pendingDraft || showComposerRef.current) return;
-      const draft = takeRescuedDraft(draftLoginIsHere);
+      const draft = showRescuedDraft(draftLoginIsHere);
       if (draft) setPendingDraft(draft);
     };
     adopt();
     return onRescuedDraft(adopt);
   }, [isFolderTab, pendingDraft, showComposer, showComposerRef, setPendingDraft, accounts, activeAccountId]);
-  // The slot is only in this page's memory: a reload finds its text on the list again.
-  const shownWaiting = !isFolderTab && !showComposer && pendingDraft?.unsaved ? pendingDraft : null;
-  useEffect(() => {
-    if (!shownWaiting) return;
-    noteShownRescuedDraft(shownWaiting);
-    return () => noteShownRescuedDraft(null);
-  }, [shownWaiting]);
   // The login of the text in the slot was signed out: back in line until it is here again.
   const waitingLoginGone = !showComposer && !!pendingDraft && !draftLoginIsHere(pendingDraft);
   useEffect(() => {

@@ -51,6 +51,16 @@ vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
+// Drawing the bar can wait for something, as for the texts of the language while the app starts.
+const barWaits = vi.hoisted(() => ({ for: null as Promise<void> | null }));
+vi.mock('@/components/mail/mail-continue-draft-banner', async original => {
+  const banner = await original<typeof import('@/components/mail/mail-continue-draft-banner')>();
+  const { use: waitUntil } = React;
+  return { ...banner, renderContinueDraftBanner: (props: Parameters<typeof banner.renderContinueDraftBanner>[0]) => {
+    if (props.pendingDraft && barWaits.for) waitUntil(barWaits.for);
+    return banner.renderContinueDraftBanner(props);
+  } };
+});
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }), getCachedConfig: () => ({ appName: 'Mail' }) }));
 vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
 vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }), stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }) }));
@@ -522,6 +532,44 @@ describe('text waiting under Continue draft', () => {
       expect(subject()).toHaveValue('Written in B');
       await act(async () => accounts('login-a'));
       await expectHeldFor('Written in B');
+    });
+  });
+
+  describe('over a start of the app', () => {
+    const before = useAccountStore.getState().accounts;
+    const entry = () => ({ id: 'login-a', label: 'a', email: 'a', username: 'a', serverUrl: 'https://mail.example', isConnected: true }) as never;
+    const stored = () => (JSON.parse(sessionStorage.getItem('bulwark-rescued-drafts') ?? '[]') as { subject: string }[]).map(({ subject: name }) => name);
+    afterEach(() => {
+      cleanup();
+      barWaits.for = null;
+      useAccountStore.setState({ accounts: before });
+    });
+
+    it('keeps all three when the accounts come in before the first one is drawn', async () => {
+      for (const name of ['First', 'Second', 'Third']) waiting(name);
+      let draw: () => void = () => {};
+      barWaits.for = new Promise((resolve) => { draw = resolve; });
+      render(<MailApp />);
+      await act(async () => useAccountStore.setState({ accounts: [entry()] }));
+      expect(stored()).toEqual(['First', 'Second', 'Third']);
+      await act(async () => draw());
+      expect(within(await bar()).getByText('First')).toBeInTheDocument();
+      expect(stored()).toEqual(['First', 'Second', 'Third']);
+    });
+
+    it('keeps them when the page gives way before the sign-in is known, as to the tabs', async () => {
+      waiting('First');
+      waiting('Second');
+      const standard = render(<MailApp />);
+      await bar();
+      act(() => useAuthStore.setState({ isAuthenticated: false }));
+      standard.unmount();
+      expect(stored()).toEqual(['First', 'Second']);
+
+      act(() => useAuthStore.setState({ isAuthenticated: true }));
+      render(<MailApp />);
+      expect(within(await bar()).getByText('First')).toBeInTheDocument();
+      expect(stored()).toEqual(['First', 'Second']);
     });
   });
 
