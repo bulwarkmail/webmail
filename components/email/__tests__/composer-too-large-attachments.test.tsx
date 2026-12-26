@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { BlobUploadContext } from '@/lib/plugin-hooks';
 import { reportUploadProgress } from '@/lib/upload-progress';
+import { awaitDialog, cancelAllDialogs } from '@/lib/plugin-sandbox/host-dialog';
 
 // A file the mail server won't take is refused, unless a plugin puts it
 // somewhere else (onBeforeBlobUpload) and hands back a link for the message.
@@ -83,7 +84,7 @@ const DRAFT = {
 const LIMIT = 100;
 const uploadBlob = vi.fn(async () => ({ blobId: 'blob-1' }));
 
-function open(plainText = false) {
+function open(plainText = false, onSend?: () => void) {
   useSettingsStore.setState({ plainTextMode: plainText });
   useAuthStore.setState({
     client: {
@@ -94,7 +95,7 @@ function open(plainText = false) {
       getMaxSizeAttachmentsPerEmail: () => 1.5 * LIMIT,
     } as never,
   });
-  render(<EmailComposer initialData={plainText ? { ...DRAFT, body: 'See the file' } : DRAFT} />);
+  render(<EmailComposer onSend={onSend} initialData={plainText ? { ...DRAFT, body: 'See the file' } : DRAFT} />);
 }
 
 async function attach(...files: File[]) {
@@ -175,6 +176,42 @@ describe('composer: files the mail server is too small for', () => {
     await attach(file('c.txt', LIMIT / 2));
     expect(hook.transform.mock.calls[2][1].tooLarge).toBeNull();
     await act(async () => { finish(); });
+  });
+
+  // Nextcloud asks once for all files, and takes a closed dialog as "leave them out".
+  describe('a change of account closes the dialog that asks about them', () => {
+    const leftOut = { externalAttachment: true, html: '', text: '' };
+
+    it.each([
+      ['a replacement with nothing in it', () => leftOut],
+      ['no replacement', (fileId: string) => fileId],
+    ])('keeps every file and stops a waiting send, after %s', async (_name, answer) => {
+      let asked: Promise<boolean> | null = null;
+      hook.transform.mockImplementation(async (fileId) => {
+        asked ??= awaitDialog({ pluginId: 'cloud', kind: 'confirm', title: 'Upload them?', message: '' });
+        await asked;
+        return answer(fileId);
+      });
+      const onSend = vi.fn();
+      open(false, onSend);
+      await attach(file('film.mp4', LIMIT + 1), file('second.mp4', LIMIT + 1));
+      fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+
+      await act(async () => { cancelAllDialogs(); });
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith('validation.attachment_upload_failed'));
+      expect(toastError.mock.calls.filter(([text]) => text === 'upload_failed')).toHaveLength(2);
+      expect(screen.getByText('film.mp4')).toBeInTheDocument();
+      expect(screen.getByText('second.mp4')).toBeInTheDocument();
+      expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it('still leaves out what the user left out', async () => {
+      hook.transform.mockResolvedValue(leftOut);
+      open();
+      await attach(file('film.mp4', LIMIT + 1));
+      expect(screen.queryByText('film.mp4')).toBeNull();
+      expect(toastError).not.toHaveBeenCalled();
+    });
   });
 
   it('tells the plugin to stop once the user takes the file out', async () => {

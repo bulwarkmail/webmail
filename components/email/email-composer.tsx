@@ -61,6 +61,7 @@ import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
 import { actionsForComposer, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
 import { noteUserAction } from "@/lib/plugin-sandbox/user-actions";
+import { dialogsClosedByAccount } from "@/lib/plugin-sandbox/host-dialog";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { generateUUID } from "@/lib/uuid";
@@ -2514,6 +2515,13 @@ export function EmailComposer({
       files: files.map(file => ({ name: file.name, size: file.size, tooLarge: tooLarge.get(file) ?? null })),
     };
     const unclaimed: File[] = [];
+    // A change of account closes a plugin's dialog, which plugins take as "leave the file out",
+    // for all files of the batch. The user didn't say so: the file stays, marked as failed,
+    // and a waiting Send stops.
+    const closedBefore = dialogsClosedByAccount();
+    const keepIfUnanswered = () => {
+      if (dialogsClosedByAccount() !== closedBefore) throw new Error('The question about the file was closed by a change of account');
+    };
 
     const newAttachments: ComposerAttachment[] = files.map(file => {
       const controller = new AbortController();
@@ -2593,6 +2601,7 @@ export function EmailComposer({
             // The user may have removed the attachment while the handler was
             // offloading it - don't drop a link for a file they cancelled.
             if (controller?.signal.aborted) continue;
+            if (!transformed.links?.length && !transformed.html.trim() && !transformed.text.trim()) keepIfUnanswered();
             // Before the chip goes: a Send waiting for it takes the message
             // as it is then.
             if (transformed.links && !addFileLinksRef.current(readFileBlock(transformed.links, transformed.service, 'onBeforeBlobUpload'))) {
@@ -2624,6 +2633,7 @@ export function EmailComposer({
           // No plugin took it, and the mail server won't.
           if (overLimit) {
             if (controller?.signal.aborted) continue;
+            keepIfUnanswered();
             setAttachments(prev => prev.filter(att => att.file !== file));
             unclaimed.push(file);
             continue;

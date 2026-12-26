@@ -274,6 +274,13 @@ export function cancelForPlugin(pluginId: string): void {
   if (changed) listeners.notify();
 }
 
+let accountClosings = 0;
+
+/** How often a change of account closed dialogs: another number after a wait, and an answer from then may not be the user's. */
+export function dialogsClosedByAccount(): number {
+  return accountClosings;
+}
+
 /**
  * Close every plugin's dialogs, also the confirms held during a send, each
  * answered as if the user had closed it. For a change of account: a dialog
@@ -285,6 +292,7 @@ export function cancelAllDialogs(): void {
   const open = queue.splice(0).reverse();
   const held = gathering?.held.splice(0) ?? [];
   if (open.length === 0 && held.length === 0) return;
+  accountClosings++;
   for (const entry of open) {
     try { entry.resolve(cancelledResult(entry.kind)); } catch { /* ignore */ }
   }
