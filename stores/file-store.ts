@@ -131,16 +131,16 @@ async function existingNow(client: IJMAPClient, parentId: string | null, before:
   }
 }
 
-// One upload after the other: each shows its progress and can be cancelled, and the next
-// one has to see the names this one added.
-let uploadTurn: Promise<unknown> | null = null;
+// In one login one upload after the other: each shows its progress and can be cancelled, and
+// the next one has to see the names this one added. Another login's doesn't wait for them.
+const uploadTurns = new Map<string | null, Promise<unknown>>();
 
-/** Runs an upload once those before it are through. `waited`: there was one. */
-function inUploadTurn(run: (waited: boolean) => Promise<UploadReport>): Promise<UploadReport> {
-  const before = uploadTurn;
+/** Runs an upload once those before it in this login are through. `waited`: there was one. */
+function inUploadTurn(login: string | null, run: (waited: boolean) => Promise<UploadReport>): Promise<UploadReport> {
+  const before = uploadTurns.get(login);
   const mine = before ? before.then(() => run(true)) : run(false);
-  const settled = mine.catch(() => {}).then(() => { if (uploadTurn === settled) uploadTurn = null; });
-  uploadTurn = settled;
+  const settled = mine.catch(() => {}).then(() => { if (uploadTurns.get(login) === settled) uploadTurns.delete(login); });
+  uploadTurns.set(login, settled);
   return mine;
 }
 
@@ -1374,7 +1374,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const report: UploadReport = { uploaded: 0, failed: [], canceled: false };
     if (!client) return report;
     assertCanAddTo(options?.into?.id ?? started.currentParentId);
-    return inUploadTurn(async (waited) => {
+    return inUploadTurn(started.currentAccountId, async (waited) => {
       const { parentId: currentParentId, path: currentPath, existing } = await uploadTarget(started, options?.into, waited);
 
       // Plugins may hold back single files; the rest go up.
@@ -1442,7 +1442,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const report: UploadReport = { uploaded: 0, failed: [], canceled: false };
     if (!client || allFiles.length === 0) return report;
     assertCanAddTo(options?.into?.id ?? started.currentParentId);
-    return inUploadTurn(async (waited) => {
+    return inUploadTurn(started.currentAccountId, async (waited) => {
       const { parentId: currentParentId, path: currentPath, existing } = await uploadTarget(started, options?.into, waited);
 
       // Ask plugins about every file before anything is created, so a folder
