@@ -71,6 +71,29 @@ function canSkipController(): boolean {
   );
 }
 
+/**
+ * Tells the service worker that no lock is set, in place of the controller, which says it
+ * where it runs (startAppLock). A worker that has heard nothing takes the lock for on and
+ * shows notifications without sender and subject. Asked again as the word goes out: a lock
+ * may be on by then, and from then on only the controller speaks. Stamped before that look,
+ * so a word from a tab that turned the lock on meanwhile is the later one.
+ */
+function tellServiceWorkerNoLock(): void {
+  const post = (worker: ServiceWorker | null | undefined) => {
+    const at = Date.now();
+    if (loadingController || !canSkipController()) return;
+    worker?.postMessage({ type: "app-lock", state: "off", at });
+  };
+  try {
+    const workers = navigator.serviceWorker;
+    if (!workers) return;
+    if (workers.controller) post(workers.controller);
+    else void workers.ready.then((registration) => post(registration.active)).catch(() => {});
+  } catch {
+    // No service worker, no push notifications.
+  }
+}
+
 type HeldSnapshot = AppLockPhase | "loading" | "held";
 const serverPhase = (): AppLockPhase => "open";
 const serverHeldSnapshot = (): HeldSnapshot => "open";
@@ -201,9 +224,14 @@ function LockLayer() {
       }, () => {});
     };
 
-    if (loadedController || !canSkipController()) {
+    // Also while it still loads for the first render: the head script may have answered since.
+    if (loadingController || !canSkipController()) {
       activate();
     }
+    tellServiceWorkerNoLock();
+    // A new worker that takes over has heard nothing from this tab yet.
+    const workers = typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+    workers?.addEventListener?.("controllerchange", tellServiceWorkerNoLock);
 
     const onStorage = (e: StorageEvent) => {
       if ((e.key === null || e.key === APP_LOCK_KEY) && readAppLockFile().on) activate();
@@ -236,6 +264,7 @@ function LockLayer() {
       stopController?.();
       stopAccounts?.();
       stopWatchAccounts();
+      workers?.removeEventListener?.("controllerchange", tellServiceWorkerNoLock);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(APP_LOCK_SIGNAL_EVENT, onSignal);
       channel?.close();

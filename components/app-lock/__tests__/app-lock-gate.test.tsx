@@ -37,6 +37,7 @@ const lock = vi.hoisted(() => {
     noticeShown: 0,
     toasts: [] as string[],
     onBoot: null as (() => void) | null,
+    started: 0,
   };
   return state;
 });
@@ -58,7 +59,10 @@ vi.mock("@/lib/app-lock/controller", () => ({
   },
   getAppLockPhase: () => lock.phase,
   recheckAppLockSetup: () => {},
-  startAppLock: () => () => {},
+  startAppLock: () => {
+    lock.started += 1;
+    return () => {};
+  },
   subscribeAppLockPhase: (listener: () => void) => {
     lock.listeners.add(listener);
     return () => lock.listeners.delete(listener);
@@ -147,6 +151,7 @@ beforeEach(() => {
   lock.noticeShown = 0;
   lock.toasts = [];
   lock.onBoot = null;
+  lock.started = 0;
   effects = 0;
   recoverable = [];
 });
@@ -268,6 +273,123 @@ describe("once it has hydrated", () => {
     await act(async () => lock.setPhase("locked-stay"));
     expect(container.querySelector('[data-testid="app"]')).toBeNull();
     expect(lockScreen()?.textContent).toBe("locked-stay");
+  });
+});
+
+/**
+ * What the service worker hears (public/sw.js shows push notifications by it). With no lock
+ * the controller, which tells it otherwise, never runs.
+ */
+describe("what the service worker is told about the lock", () => {
+  const NO_VAULT = "__bulwarkNoAppLockVault";
+  const page = window as unknown as Record<string, unknown>;
+  let told: unknown[] = [];
+  let workers: EventTarget & { controller: unknown; ready?: Promise<unknown> };
+  const worker = { postMessage: (message: { type: string; state: string; at: number }) => told.push([message.type, message.state, typeof message.at]) };
+  const off = ["app-lock", "off", "number"];
+
+  beforeEach(() => {
+    told = [];
+    page[NO_VAULT] = true;
+    workers = Object.assign(new EventTarget(), { controller: worker });
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: workers });
+  });
+  afterEach(() => {
+    delete page[NO_VAULT];
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    localStorage.clear();
+    vi.doUnmock("@/lib/app-lock/policy");
+  });
+
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  async function open(): Promise<void> {
+    vi.resetModules();
+    const { AppLockGate: FreshAppLockGate } = await import("../app-lock-gate");
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<FreshAppLockGate><App /></FreshAppLockGate>);
+    });
+    await settle();
+  }
+  const newWorker = () => act(async () => { workers.dispatchEvent(new Event("controllerchange")); });
+  const turnOn = () => localStorage.setItem("bulwark-app-lock", JSON.stringify({ on: true, locked: false }));
+
+  it("is off when none is set, without loading the lock's code, and says so to a new worker too", async () => {
+    await open();
+    expect(told).toEqual([off]);
+    await newWorker();
+    expect(told).toEqual([off, off]);
+    expect(lock.started).toBe(0);
+    await act(async () => root?.unmount());
+    root = null;
+    await newWorker();
+    expect(told).toHaveLength(2);
+  });
+
+  it("is off for a worker that only gets ready later, unless a lock was turned on by then", async () => {
+    for (const on of [false, true]) {
+      told = [];
+      let ready: () => void = () => {};
+      workers = Object.assign(new EventTarget(), { controller: null, ready: new Promise((resolve) => { ready = () => resolve({ active: worker }); }) });
+      Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: workers });
+      await open();
+      expect(told).toEqual([]);
+      if (on) turnOn();
+      ready();
+      await settle();
+      expect(told).toEqual(on ? [] : [off]);
+      await act(async () => root?.unmount());
+      root = null;
+    }
+  });
+
+  it("is left to the lock's code with a lock on", async () => {
+    turnOn();
+    await open();
+    await newWorker();
+    expect(told).toEqual([]);
+    expect(lock.started).toBe(1);
+  });
+
+  it("is left to the lock's code with a lock required", async () => {
+    vi.doMock("@/lib/app-lock/policy", () => ({ appLockRequired: () => true }));
+    await open();
+    await newWorker();
+    expect(told).toEqual([]);
+    expect(lock.started).toBe(1);
+  });
+
+  it("is left to the lock's code once another tab turned the lock on, also after it is off again", async () => {
+    await open();
+    told = [];
+    turnOn();
+    await newWorker();
+    expect(told).toEqual([]);
+    await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "bulwark-app-lock" })); });
+    await settle();
+    expect(lock.started).toBe(1);
+    localStorage.clear();
+    await newWorker();
+    expect(told).toEqual([]);
+  });
+
+  it("is said by the lock's code when that was loaded before the head script knew", async () => {
+    delete page[NO_VAULT];
+    vi.resetModules();
+    const { AppLockGate: FreshAppLockGate } = await import("../app-lock-gate");
+    function HeadScriptAnswers() {
+      page[NO_VAULT] = true;
+      return null;
+    }
+    await act(async () => {
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      root.render(<><FreshAppLockGate><App /></FreshAppLockGate><HeadScriptAnswers /></>);
+    });
+    await settle();
+    expect(lock.started).toBe(1);
+    expect(told).toEqual([]);
   });
 });
 
