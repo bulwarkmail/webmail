@@ -1,5 +1,7 @@
 import { FAVORITES_BY_LOGIN_KEY, MIGRATED_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
-import { forgetMailSnapshot } from '@/lib/offline/state';
+import { forgetMailSnapshot, forgetStoreOwners, useOfflineStore } from '@/lib/offline/state';
+import { forgetMailViewShape } from '@/lib/boot-skeleton/hints';
+import { forgetMailTracesOf } from '@/lib/mail-traces';
 import { TRASH_ORIGINS_KEY, forgetTrashOrigins } from '@/lib/trash-origin';
 
 /**
@@ -13,6 +15,10 @@ export function forgetLoginLeftovers(accountId: string): void {
   forgetMailSnapshot(accountId);
   forgetFileLists(accountId);
   forgetTrashOrigins(accountId);
+  forgetMailTracesOf(accountId);
+  forgetMailViewShape();
+  // As long as its mail is still on the device, the next sign-in under this address is compared with it.
+  if (!useOfflineStore.getState().enabled.includes(accountId)) forgetStoreOwners((account) => account === accountId);
 }
 
 /** A login that signs out leaves no templates its server has; unsent ones wait for its next sign-in. */
