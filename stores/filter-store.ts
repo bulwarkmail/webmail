@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
-import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
-import { parseScript } from '@/lib/sieve/parser';
+import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
+import { parseScript, type ParseResult } from '@/lib/sieve/parser';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
@@ -654,14 +654,59 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   },
 }));
 
-async function loadManagedScript(client: IJMAPClient, accountId: string, ...options: [{ fresh: true }?]) {
+/** The account's active script; null when that is the server's vacation script, none, or not known. */
+export async function readActiveFiltersId(client: IJMAPClient, accountId?: string): Promise<string | null> {
+  try {
+    const scripts = await client.getSieveScripts(accountId || client.getSieveAccountId(), { fresh: true });
+    return scripts.find(s => s.isActive && !isServerVacationScript(s.name))?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The account's scripts, and the one that holds the user's filters: the
+ * active one, else the one that was (`lastActive`), else one that shows
+ * Bulwark had it running, else the one with Bulwark's own name. `unsure`:
+ * there are several and none of that tells which one ran, so `target` may be
+ * an old script that must not be switched on.
+ */
+async function loadManagedScript(
+  client: IJMAPClient,
+  accountId: string,
+  lastActive: string | null = null,
+  ...options: [{ fresh: true }?]
+) {
   const scripts = await client.getSieveScripts(accountId, ...options);
   const vacationScript = findServerVacationScript(scripts);
   const filters = scripts.filter(s => !isServerVacationScript(s.name));
-  const target = filters.find(s => s.isActive) || filters.find(s => s.name === FILTERS_SCRIPT_NAME) || filters[0];
-  if (!target) return { scripts, vacationScript, target: undefined, parsed: undefined };
-  const parsed = parseScript(await client.getSieveScriptContent(target.blobId, accountId));
-  return { scripts, vacationScript, target, parsed: parsed.isOpaque ? undefined : parsed };
+  const read = async (script: SieveScript) => parseScript(await client.getSieveScriptContent(script.blobId, accountId));
+  const known = filters.find(s => s.isActive) || filters.find(s => s.id === lastActive);
+  const first = filters.find(s => s.name === FILTERS_SCRIPT_NAME) || filters[0];
+  let target = known || first;
+  if (!target) return { scripts, vacationScript, target: undefined, parsed: undefined, unsure: false };
+  let parsed = await read(target);
+  let unsure = false;
+  if (!known && filters.length > 1) {
+    // Stalwart 1.2 makes "managed" the active script only when the one before
+    // did not include it, so there an include says nothing.
+    const includeTells = !vacationScript || !isManagedScriptName(vacationScript.name);
+    const wasRunning = (p: ParseResult) =>
+      (includeTells && !!p.includeVacation) || !!p.vacationForward?.enabled || !!p.vacationAudience || !!p.serverRules;
+    if (!wasRunning(parsed)) {
+      // Without a sign, Bulwark's own script is still the likely one.
+      unsure = target.name !== FILTERS_SCRIPT_NAME;
+      for (const script of filters.filter(s => s !== first)) {
+        const other = await read(script);
+        if (!wasRunning(other)) continue;
+        target = script;
+        parsed = other;
+        unsure = false;
+        break;
+      }
+    }
+  }
+  return { scripts, vacationScript, target, parsed: parsed.isOpaque ? undefined : parsed, unsure };
 }
 
 /** What the vacation card needs from the account's filters script. */
@@ -815,6 +860,10 @@ function sameAudience(a: VacationAudience | null, b: VacationAudience | null): b
  * every sender. 'pending' is for a call ahead of a change to when the server
  * answers (the vacation store makes it): the audience then holds whatever
  * the period, until the call after the change brings the new one.
+ *
+ * `lastActive` is the script that was active before the change
+ * (readActiveFiltersId). Where nobody knows which of several it was, none is
+ * switched on just for its rules.
  */
 export async function syncVacationWithFilters(
   client: IJMAPClient,
@@ -823,13 +872,15 @@ export async function syncVacationWithFilters(
   forward?: VacationForward | null,
   audience?: VacationAudience | null,
   period?: { from: string | null; until: string | null } | 'pending',
+  lastActive: string | null = null,
 ): Promise<void> {
   const sieveAccountId = accountId || client.getSieveAccountId();
   const capabilities = client.getSieveCapabilities(sieveAccountId);
   const canInclude = supportsInclude(capabilities);
   if (enabled && !canInclude && forward === undefined && audience === undefined) return;
 
-  const { scripts, vacationScript, target, parsed } = await loadManagedScript(client, sieveAccountId, { fresh: true });
+  const { scripts, vacationScript, target, parsed, unsure } =
+    await loadManagedScript(client, sieveAccountId, lastActive, { fresh: true });
   const opaque = !!target && !parsed;
   const storedForward = parsed?.vacationForward ?? null;
   const storedAudience = parsed?.vacationAudience ?? null;
@@ -859,6 +910,7 @@ export async function syncVacationWithFilters(
   const forwarding = !!nextForward?.enabled;
   // The host's server rules run only from an active filters script.
   const serverRules = !!parsed?.serverRules;
+  const hasRules = rules.length > 0 && !unsure;
   // The script as it stands has its include inside the test for the stored
   // audience, or outside it, where it runs for every sender.
   const includes = !!parsed?.includeVacation;
@@ -875,7 +927,7 @@ export async function syncVacationWithFilters(
     // running, or when something changed. An auto-reply for some senders
     // only must run from the filters script: on its own it answers everyone.
     const tookOver = !!vacationScript?.isActive && !target?.isActive;
-    const needsFilters = rules.length > 0 || forwarding || !!nextAudience || serverRules;
+    const needsFilters = hasRules || forwarding || !!nextAudience || serverRules;
     // An audience is stored but the include is not under its test: it was
     // written for every sender, or dropped, while the auto-reply was off. A
     // server that keeps the filters active beside the auto-reply (and
@@ -888,7 +940,7 @@ export async function syncVacationWithFilters(
     // The filters take its place where they have something to run.
     const staleVacation = managed ? scripts.find(s => s.name === VACATION_SCRIPT_NAME && s.isActive) : undefined;
     if (staleVacation) {
-      if (target && (rules.length > 0 || forwarding || serverRules)) {
+      if (target && (hasRules || forwarding || serverRules)) {
         await client.activateSieveScript(target.id, sieveAccountId);
         target.isActive = true;
       } else {
@@ -900,7 +952,7 @@ export async function syncVacationWithFilters(
     // Where it is still the active script, something in it runs (the server
     // switches it off itself otherwise): the filters take over with one.
     managedTookOver = canInclude && !!managed?.isActive && !target?.isActive &&
-      (rules.length > 0 || forwarding || serverRules);
+      (hasRules || forwarding || serverRules);
     include = managedTookOver || (
       canInclude && !!managed && !!parsed?.includeVacation &&
       isManagedScriptName(parsed.vacationScriptName ?? VACATION_SCRIPT_NAME)
