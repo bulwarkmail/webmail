@@ -104,7 +104,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
   const { handleSelectDate, handleOpenDay } = page.navigation;
   const { openCreateModal, openEditTaskModal } = page.openEditors;
   const { handleToggleTaskComplete } = page.tasks;
-  const { handleSelectEvent, handleContextMenuEvent, handleContextMenuEmpty, handleHoverEvent,
+  const { handleClickEvent, handleContextMenuEvent, handleContextMenuEmpty, handleHoverEvent,
     handleHoverLeave } = page.details;
   const { revealAt } = page.save;
   const { handleGridCreate, handleGridCreateAllDay, canCreateEvents, handleGridCreateDays,
@@ -120,7 +120,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
         calendars={allCalendars}
         timeFormat={timeFormat}
         currentUserEmails={currentUserEmails}
-        onSelectEvent={handleSelectEvent}
+        onSelectEvent={handleClickEvent}
         onContextMenuEvent={handleContextMenuEvent}
         onClearSearch={() => { setSearchQuery(""); searchInputRef.current?.focus(); }}
       />
@@ -130,7 +130,7 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
     ...scrollViewProps,
     events: visibleEvents,
     calendars: allCalendars,
-    onSelectEvent: handleSelectEvent,
+    onSelectEvent: handleClickEvent,
     onHoverEvent: handleHoverEvent,
     onHoverLeave: handleHoverLeave,
     onContextMenuEvent: handleContextMenuEvent,

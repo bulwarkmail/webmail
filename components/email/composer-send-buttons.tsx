@@ -61,14 +61,13 @@ export function ComposerSendButton({ mvWindow, disabled, tooltip, onSend, arrow 
       </Button>
       <Button
         type="button"
-        onMouseDown={(e) => { if (arrow.open) e.stopPropagation(); }}
         onClick={arrow.onClick}
         disabled={disabled}
         title={arrow.label}
         aria-label={arrow.label}
         className="rounded-s-none px-2 max-md:h-11 max-md:min-w-11"
         aria-haspopup={arrow.schedules ? 'dialog' : 'menu'}
-        aria-expanded={arrow.schedules ? undefined : arrow.open}
+        aria-expanded={arrow.open}
       >
         <ChevronDown className="w-4 h-4" />
       </Button>

@@ -6,7 +6,7 @@ import { CalendarSearchField } from "@/components/calendar/calendar-search";
 import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { IS_LITE } from "@/lib/lite";
 import { adminPath } from "@/lib/admin/admin-nav";
-import { getPathPrefix } from "@/lib/browser-navigation";
+import { openAdminConsole } from "@/lib/admin/open-console";
 import { requestPrint } from "@/stores/print-store";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
 import { isTeamView } from "@/lib/team-availability";
@@ -29,7 +29,7 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
   const { sidePanel } = page.answers;
   const schedulingShown = !IS_DESKTOP_BUILD && !IS_LITE && !demoMode && !tasksSurface && pollSlot !== undefined;
   const openSchedulingSettings = canTurnOnScheduling
-    ? () => { window.location.assign(`${getPathPrefix()}${adminPath('settings')}#scheduling`); } : undefined;
+    ? () => openAdminConsole(`${adminPath('settings')}#scheduling`) : undefined;
   return (
     <CalendarToolbar
       selectedDate={selectedDate}

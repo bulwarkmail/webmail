@@ -2,7 +2,7 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { ModalWindow } from "@/components/ui/dialog-surface";
+import { InDialogContext, ModalWindow } from "@/components/ui/dialog-surface";
 
 type DivProps = HTMLAttributes<HTMLDivElement> & { [data: `data-${string}`]: string | undefined };
 
@@ -79,7 +79,7 @@ export function ModalShell({
           className={className}
           {...panelProps}
         >
-          {children}
+          <InDialogContext.Provider value={true}>{children}</InDialogContext.Provider>
         </div>
       </div>
     </ModalWindow>

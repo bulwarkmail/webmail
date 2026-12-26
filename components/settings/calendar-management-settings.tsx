@@ -337,6 +337,8 @@ export function CalendarManagementSettings() {
   const setCalendarSubscribed = useCalendarStore((s) => s.setCalendarSubscribed);
   const { isSettingHidden, isSettingLocked } = usePolicyStore();
   const colorPickerRef = useRef<HTMLDivElement>(null);
+  /** The colour button of the open picker. */
+  const colorButtonRef = useRef<HTMLButtonElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<Calendar>();
   // No right-click on a touch screen, so the hint about it goes there.
@@ -504,7 +506,7 @@ export function CalendarManagementSettings() {
   };
 
   // Close color picker on click outside
-  useOutsidePress(!!colorPickerId, [colorPickerRef], () => setColorPickerId(null));
+  useOutsidePress(!!colorPickerId, [colorPickerRef, colorButtonRef], () => setColorPickerId(null));
   useEscapeKey(!!colorPickerId, () => setColorPickerId(null));
 
   const handleCreate = async (data: { name: string; color: string; components?: CalendarComponentType[] }) => {
@@ -862,8 +864,11 @@ export function CalendarManagementSettings() {
               {/* Color swatch - clickable to change color */}
               <div className="relative">
                 <button
+                  ref={colorPickerId === cal.id ? colorButtonRef : undefined}
                   type="button"
                   onClick={() => setColorPickerId(colorPickerId === cal.id ? null : cal.id)}
+                  aria-haspopup="dialog"
+                  aria-expanded={colorPickerId === cal.id}
                   className={cn(
                     "block w-5 h-5 rounded-full shrink-0 transition-transform hover:scale-110 focus-visible:outline-hidden",
                     TOUCH_HIT_AREA,
@@ -953,6 +958,8 @@ export function CalendarManagementSettings() {
               <IconButton
                 label={t('row_actions', { name: calName(cal) })}
                 className="flex-shrink-0 text-muted-foreground"
+                aria-haspopup="menu"
+                aria-expanded={contextMenu.isOpen && contextMenu.data?.id === cal.id}
                 onClick={(e) => openContextMenuFrom(e.currentTarget, cal, 'end')}
               >
                 <MoreVertical />

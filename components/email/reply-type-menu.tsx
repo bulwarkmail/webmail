@@ -44,7 +44,6 @@ export function ReplyTypeMenu({ kind, kinds, onSwitch }: {
     <div className="relative shrink-0">
       <button
         type="button"
-        onMouseDown={(e) => { if (open) e.stopPropagation(); }}
         onClick={(e) => {
           if (open) close();
           else menu.openContextMenuFrom(e.currentTarget, null, "start");

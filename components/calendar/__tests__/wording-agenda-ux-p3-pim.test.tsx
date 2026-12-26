@@ -1,4 +1,4 @@
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRef } from 'react';
 import en from '@/locales/en/common.json';
@@ -72,6 +72,7 @@ describe('calendar wording (pim-p3-17)', () => {
         menuRef={createRef()}
       />,
     );
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.getByRole('menuitem', { name: 'ux_p3_pim_cal.print' })).toBeInTheDocument();
     expect((en as unknown as { ux_p3_pim_cal: { print: string } }).ux_p3_pim_cal.print).toBe('Print…');
   });

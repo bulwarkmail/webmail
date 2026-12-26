@@ -37,8 +37,6 @@ export function ComposerToolbarMenu({ icon: Icon, label, activeCount = 0, testId
       <Button
         type="button"
         variant="ghost"
-        // The press that would close an open menu as a click outside toggles it instead.
-        onMouseDown={(e) => { if (open) e.stopPropagation(); }}
         onClick={(e) => {
           if (open) close();
           else menu.openContextMenuFrom(e.currentTarget, null, "start");

@@ -430,6 +430,8 @@ function EventDetailCard({
     const target = e.target as Element | null;
     const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
     if (el?.closest?.('[role="menu"]')) return;
+    // The event it belongs to: the click that follows closes the card, or keeps the one the pointer opened.
+    if (el?.closest?.<HTMLElement>('[data-event-id]')?.dataset.eventId === event.id) return;
     onClose();
   }, { defer: true });
 
