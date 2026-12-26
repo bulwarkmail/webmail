@@ -24,7 +24,8 @@ function loginToOpen(accounts: readonly AccountEntry[], activeAccountId: string 
   const usable = accounts.filter((account) => account.isConnected || !(account.awaitingSignIn || account.hasError));
   if (accounts.length === 0) return activeAccountId;
   const chosen = getFilesSettings().defaultAccount;
-  if (chosen !== null && usable.some((account) => account.id === chosen)) return chosen;
+  // The chosen one waits for a sign-in: the choice shows it, rather than another account's files.
+  if (chosen !== null && accounts.some((account) => account.id === chosen)) return usable.some((account) => account.id === chosen) ? chosen : null;
   return usable.length === 1 ? usable[0].id : null;
 }
 
@@ -63,7 +64,7 @@ export function useFilesLinks(shell: FilesShell) {
       // Another login on top changes nothing here: this tab shows the login picked in it.
       const store = useFileStore.getState();
       if (switched && store.currentAccountId && useAuthStore.getState().getClientForAccount(store.currentAccountId)) return;
-      const wanted = filesLinkRef.current?.login ?? loginToOpen(accounts, activeAccountId);
+      const wanted = filesLinkRef.current?.login ?? (choosingLogin ? null : loginToOpen(accounts, activeAccountId));
       if (!wanted || !openLogin(wanted)) store.clearClient();
     } else {
       if (switched) {
@@ -74,7 +75,7 @@ export function useFilesLinks(shell: FilesShell) {
       }
       initClient(client, activeAccountId);
     }
-  }, [isAuthenticated, client, initClient, activeAccountId, isEmbedded, filesBootstrapRef, initedAccountRef, openLogin, accounts]);
+  }, [isAuthenticated, client, initClient, activeAccountId, isEmbedded, filesBootstrapRef, initedAccountRef, openLogin, accounts, choosingLogin]);
 
   // After a reload the logins connect one by one. The one a link is into, or the only
   // to open, may be the last. Not while the user went back to choose another.

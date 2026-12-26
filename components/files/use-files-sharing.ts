@@ -121,7 +121,8 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
         .filter((a) => a.isConnected)
     : [];
   const isAccountPicker = isEmbedded && currentFilesAccountId === null && !links.loginPending;
-  const currentAccountLabel = isEmbedded && currentFilesAccountId
+  // With one account the first crumb says enough.
+  const currentAccountLabel = isEmbedded && accounts.length > 1 && currentFilesAccountId
     ? (accounts.find((a) => a.id === currentFilesAccountId)?.label
         || accounts.find((a) => a.id === currentFilesAccountId)?.email
         || null)

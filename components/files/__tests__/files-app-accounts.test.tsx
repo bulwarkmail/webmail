@@ -162,6 +162,21 @@ describe('Files with several logins in the Pro shell', () => {
     expect(useFileStore.getState().currentAccountId).toBeNull();
   });
 
+  it('asks while the account ticked for it waits for a sign-in, instead of opening the other one', async () => {
+    act(() => {
+      useSettingsStore.setState({ filesSettings: { ...DEFAULT_FILES_SETTINGS, defaultAccount: 'b@x' } });
+      useAccountStore.setState({
+        accounts: [
+          { id: 'a@x', email: 'a@x', label: 'a@x', isConnected: true, avatarColor: '#123456', cookieSlot: 0 },
+          { id: 'b@x', email: 'b@x', label: 'b@x', isConnected: false, awaitingSignIn: true, avatarColor: '#123456', cookieSlot: 1 },
+        ] as never,
+      });
+    });
+    render(<FilesApp />);
+    expect(await screen.findByRole('button', { name: /a@x/ })).toBeInTheDocument();
+    expect(useFileStore.getState().currentAccountId).toBeNull();
+  });
+
   it('opens the drive of the login a link names, on opening the tab and while it is open', async () => {
     setPendingDeepLink('files', [], '?login=b%40x');
     render(<FilesApp />);
