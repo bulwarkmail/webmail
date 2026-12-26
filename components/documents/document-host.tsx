@@ -1,5 +1,6 @@
 "use client";
 
+import { onFrameFocus } from "@/lib/frame-focus";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Loader2, X } from "@/components/icons";
@@ -157,16 +158,11 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   useEffect(() => {
     if (!launch) return;
     const onMessage = (event: MessageEvent) => { linkRef.current?.receive(event); };
-    let check: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      check = setTimeout(() => { if (document.activeElement === frameRef.current && !frameRef.current?.inert) linkRef.current?.noteFocus(); }, 0);
-    };
+    const stopFocus = onFrameFocus((frame) => { if (frame === frameRef.current && !frame.inert) linkRef.current?.noteFocus(); });
     window.addEventListener("message", onMessage);
-    window.addEventListener("blur", onBlur);
     return () => {
-      clearTimeout(check);
+      stopFocus();
       window.removeEventListener("message", onMessage);
-      window.removeEventListener("blur", onBlur);
     };
   }, [launch]);
 
