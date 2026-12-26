@@ -28,12 +28,14 @@ function findServerByDomain(servers: PublicJmapServerEntry[], email: string | un
 /** Finding the server: looked up from the address for a server of one's own, or picked from the configured list by the address's domain. */
 export function useLoginServerLookup(page: LoginConfig & LoginServerState & LoginFormState) {
   const { canLookUpServer, configuredServerUrl, customServerMode, formData, hasServerList, jmapEndpoint, jmapServerAutoPickByDomain, jmapServers, loginHint, lookupForAddress, selectedServerId, serverChanging, serverFieldOpen, serverFocusRequest, serverInputRef, serverLookup, serverLookups, serverUrl, setDomainAutoLocked, setJmapEndpoint, setSelectedServerId, setServerEditing, setServerError, setServerFocusRequest, setServerLookup, typedDomain, unsupportedMailProvider } = page;
+  // The field starts with the configured server, unless the lookup will fill it in.
+  // Lite never looks up, so it starts with the configured server in custom-server mode too.
   useEffect(() => {
-    if (customServerMode) return;
+    if (canLookUpServer) return;
     if (serverUrl && !jmapEndpoint) {
       setJmapEndpoint(serverUrl);
     }
-  }, [serverUrl, jmapEndpoint, customServerMode, setJmapEndpoint]);
+  }, [serverUrl, jmapEndpoint, canLookUpServer, setJmapEndpoint]);
 
   /**
    * One lookup per domain while the page is open. A domain an account here already
