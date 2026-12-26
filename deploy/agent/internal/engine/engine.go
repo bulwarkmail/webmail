@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -594,6 +595,10 @@ func (e *Engine) watch(ctx context.Context, name string, port int, switchedAt ti
 	return nil
 }
 
+// setupToken is the token of the first-run setup page as the webmail prints
+// it at the start, in plain and in JSON log lines.
+var setupToken = regexp.MustCompile(`(?i)(token[\\"']*\s*[:=]\s*[\\"']*)[0-9a-f]{16,}`)
+
 func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	out, err := e.Docker.Logs(ctx, name, 60)
 	if err != nil && out == "" {
@@ -601,7 +606,7 @@ func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	}
 	rl.Printf("last lines of %s:", name)
 	for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-		rl.Printf("  | %s", l)
+		rl.Printf("  | %s", setupToken.ReplaceAllString(plain.Line(l), "${1}(left out)"))
 	}
 }
 
