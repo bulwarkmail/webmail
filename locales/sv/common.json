@@ -598,8 +598,7 @@
     "moved_to_trash": "Flyttat till papperskorgen",
     "moved_to": "Flyttat till {mailbox}",
     "moved_count_to": "{count, plural, one {# e-postmeddelande flyttat till {mailbox}} other {# e-postmeddelanden flyttade till {mailbox}}}",
-    "new_folder_title": "Ny mapp",
-    "new_subfolder_title": "Ny undermapp"
+    "new_folder_title": "Ny mapp"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konversation arkiverad} other {# konversationer arkiverade}}",
@@ -1567,7 +1566,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bekräfta",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "cannot_undo": "Det går inte att ångra."
   },
   "common": {
     "print": "Skriv ut",
@@ -3064,8 +3064,6 @@
       "count_mode_all": "Olästa och totalt",
       "count_mode_none": "Ingen räknare",
       "delete": "Ta bort",
-      "delete_title": "Ta bort mappen?",
-      "confirm_delete": "Är du säker på att du vill ta bort ”{name}”? E-post i mappen flyttas till papperskorgen.",
       "create": "Skapa",
       "cancel": "Avbryt",
       "no_folders": "Inga egna mappar",
@@ -4401,9 +4399,6 @@
     "mute_account_notifications": "Stäng av aviseringar för det här kontot",
     "unmute_account_notifications": "Slå på aviseringar för det här kontot",
     "reset_folder_notifications": "Återställ mappens aviseringsinställningar",
-    "mark_all_confirm_title": "Markera alla mappar som lästa",
-    "mark_all_confirm_message": "Markera alla olästa meddelanden i ditt personliga konto som lästa?",
-    "empty_all_confirm_title": "Töm papperskorgen för alla konton",
     "empty_all_confirm_message": "Ta bort {count, plural, one {meddelandet} other {alla # meddelanden}} i papperskorgen för alla dina konton permanent? Det går inte att ångra.",
     "empty_all_confirm_shared": "Detta omfattar de delade kontona {accounts}.",
     "empty_all_confirm_kept": "Papperskorgen för {accounts} lämnas orörd, eftersom du inte kan ta bort där.",
@@ -4412,9 +4407,7 @@
     "toast_error_empty_all": "Det gick inte att tömma papperskorgen",
     "delete_confirm_title": "Ta bort mapp",
     "delete_confirm_message": "Ta bort mappen ”{name}” permanent? Åtgärden kan inte ångras.",
-    "prompt_new_subfolder": "Ange ett namn för den nya undermappen.",
     "prompt_new_folder": "Ange ett namn för den nya mappen.",
-    "prompt_rename": "Ange ett nytt namn för mappen.",
     "placeholder_folder_name": "Mappnamn",
     "create": "Skapa",
     "rename_confirm": "Byt namn",
@@ -4430,11 +4423,14 @@
     "toast_error_rename": "Det gick inte att byta namn på mappen",
     "toast_error_delete": "Det gick inte att ta bort mappen",
     "toast_error_delete_has_children": "Mappen har undermappar. Ta bort dem först.",
-    "delete_with_contents_title": "Mappen är inte tom",
     "delete_with_contents_message": "Mappen ”{name}” innehåller fortfarande {count, plural, one {1 meddelande} other {# meddelanden}}. Ta bort mappen och alla dess meddelanden? Det går inte att ångra.",
     "delete_with_contents_confirm": "Ta bort mapp och meddelanden",
     "hide_folder": "Dölj i sidopanelen",
-    "change_shared_account_icon": "Ändra ikon eller bild…"
+    "change_shared_account_icon": "Ändra ikon eller bild…",
+    "mark_all_confirm": "Markera alla olästa meddelanden i ditt personliga konto som lästa? Det går inte att ångra.",
+    "name_in": "Ny mapp i {parent}",
+    "name_rename": "Nytt namn på {name}",
+    "name_taken": "Det finns redan en mapp med det namnet."
   },
   "mail_p2_folders": {
     "all_folders": "Alla mappar",
@@ -4614,8 +4610,6 @@
     "insert_raw": "Infoga råtext",
     "copy_suffix": "(kopia)",
     "duplicate": "Duplicera",
-    "delete_title": "Radera mallen?",
-    "delete_message": "Mallen ”{name}” raderas för gott.",
     "placeholder": "Variabel",
     "placeholders": {
       "recipient_name": "Mottagarens namn",
@@ -4779,7 +4773,6 @@
     "clear_search": "Rensa sökningen",
     "import_vcard": "Importera vCard",
     "delete_named_title": "Ta bort {name}?",
-    "delete_details_message": "E-postadresser, telefonnummer, anteckningar och alla andra uppgifter tas bort. Det går inte att ångra.",
     "back_to_contacts": "Tillbaka till kontakter",
     "back_to_email": "Tillbaka till e-posten",
     "open_categories": "Öppna kategorier",
@@ -4793,7 +4786,6 @@
     },
     "address_books": {
       "create": "Ny adressbok",
-      "create_confirm": "Skapa",
       "created": "Adressboken skapades",
       "create_failed": "Det gick inte att skapa adressboken",
       "title": "Mina adressböcker",
@@ -4820,7 +4812,8 @@
       "delete_failed": "Det gick inte att ta bort adressboken",
       "move_to": "Flytta till…",
       "move_title": "Flytta till adressbok",
-      "move_here": "Flytta hit"
+      "move_here": "Flytta hit",
+      "confirm_delete_count": "Ta bort ”{name}” och {count, plural, one {kontakten i den} other {alla # kontakter i den}}?"
     },
     "detail": {
       "emails": "E-postadresser",
@@ -4988,10 +4981,6 @@
       "add_phone": "Lägg till telefon",
       "save": "Spara",
       "cancel": "Avbryt",
-      "discard_title": "Ignorera ändringarna?",
-      "discard_message": "Dina ändringar har inte sparats.",
-      "discard": "Ignorera",
-      "keep_editing": "Fortsätt redigera",
       "remove_entry": "Ta bort",
       "close": "Stäng",
       "remove_category": "Ta bort {name}",
@@ -5020,7 +5009,6 @@
       "edit": "Redigera grupp",
       "empty": "Inga grupper än",
       "delete_confirm_title": "Ta bort grupp",
-      "delete_message": "Gruppen tas bort. Kontakterna i den behålls.",
       "name_label": "Gruppnamn",
       "name_placeholder": "t.ex. team, familj",
       "name_required": "Gruppnamn krävs",
@@ -5035,7 +5023,8 @@
       "send_email_to": "Till",
       "send_email_cc": "Kopia",
       "send_email_bcc": "Hemlig kopia",
-      "no_member_emails": "Den här gruppen har inga medlemmar med en e-postadress."
+      "no_member_emails": "Den här gruppen har inga medlemmar med en e-postadress.",
+      "contacts_kept": "Kontakterna i den behålls."
     },
     "import": {
       "title": "Importera kontakter",
@@ -5128,7 +5117,8 @@
       "move": "Nästa eller föregående kontakt",
       "open": "Öppna kontakten",
       "menu": "Öppna kontaktens meny"
-    }
+    },
+    "category_taken": "Det finns redan en kategori med det namnet."
   },
   "ux_pim_contact": {
     "context_private": "Hem",
@@ -5306,7 +5296,6 @@
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",
       "rsvp_label": "Ditt svar",
-      "cancel_notification": "Deltagarna aviseras om att händelsen ställs in",
       "limit_warning": "Fler än {max, plural, one {# deltagare} other {# deltagare}}, inklusive organisatören: servern kan vägra att spara händelsen. En administratör kan höja gränsen.",
       "count": "{count, plural, one {# deltagare} other {# deltagare}}",
       "optional": "Valfri",
@@ -5353,7 +5342,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Redigera återkommande händelse",
-      "delete_title": "Ta bort återkommande händelse",
       "delete_question": "Ta bort återkommande händelse?",
       "delete_this_message": "Endast den här förekomsten av ”{title}” tas bort. Det går inte att ångra.",
       "delete_following_message": "Den här och alla senare förekomster av ”{title}” tas bort. Det går inte att ångra.",
@@ -5363,7 +5351,6 @@
       "this_and_future": "Den här och följande händelser",
       "all_events": "Alla händelser",
       "edit_task_title": "Redigera återkommande uppgift",
-      "delete_task_question": "Ta bort återkommande uppgift?",
       "task_description": "Detta är en återkommande uppgift. Vilka uppgifter vill du ändra?",
       "this_task": "Endast denna uppgift",
       "this_and_future_tasks": "Denna och efterföljande uppgifter",
@@ -5373,22 +5360,39 @@
       "delete": "Ta bort",
       "rsvp_title": "Svara på återkommande händelse",
       "rsvp_description": "Det här är en återkommande händelse. Vilka händelser gäller ditt svar?",
-      "respond": "Svara"
+      "respond": "Svara",
+      "applies_to": "Ändringen gäller",
+      "short_this_event": "Den här händelsen",
+      "short_this_task": "Den här uppgiften",
+      "short_following_events": "Den här och följande",
+      "short_following_tasks": "Den här och följande",
+      "save_this_event": "Spara den här händelsen",
+      "save_following_events": "Spara den här och följande",
+      "save_all_events": "Spara alla händelser",
+      "save_this_task": "Spara den här uppgiften",
+      "save_following_tasks": "Spara den här och följande",
+      "save_all_tasks": "Spara alla uppgifter",
+      "event_repeats": "Den här händelsen upprepas.",
+      "task_repeats": "Den här uppgiften upprepas.",
+      "delete_no_undo": "Borttagningen går inte att ångra.",
+      "delete_this_event": "Ta bort den här händelsen",
+      "delete_following_events": "Ta bort den här och följande",
+      "delete_all_events": "Ta bort alla händelser",
+      "delete_this_task": "Ta bort den här uppgiften",
+      "delete_following_tasks": "Ta bort den här och följande",
+      "delete_all_tasks": "Ta bort alla uppgifter"
     },
     "discard": {
-      "title": "Ignorera ändringarna?",
-      "message": "Dina ändringar har inte sparats.",
-      "keep": "Fortsätt redigera",
-      "confirm": "Ignorera"
+      "done": "Ändringarna ignorerades"
     },
     "delete_dialog": {
       "event_title": "Ta bort händelse?",
       "event_message": "”{title}” tas bort. Det går inte att ångra.",
       "event_message_attendees": "”{title}” tas bort och deltagarna får en avbokning.",
-      "task_title": "Ta bort uppgift?",
       "task_message": "”{title}” tas bort. Det går inte att ångra.",
       "subscription_title": "Avsluta prenumeration på kalender?",
-      "confirm": "Ta bort"
+      "confirm": "Ta bort",
+      "others_cancellation": "{count, plural, one {Den andra deltagaren får en avbokning.} other {De {count} andra deltagarna får en avbokning.}}"
     },
     "attachments": {
       "title": "Bilagor",
@@ -5682,7 +5686,8 @@
       "default_alerts_hint": "Nya händelser i den här kalendern får dessa påminnelser om du inte ändrar dem i händelsen. Ändringar här påverkar inte befintliga händelser. E-postpåminnelser skickas av e-postservern.",
       "default_alerts_timed": "Händelser med tid",
       "default_alerts_all_day": "Heldagshändelser",
-      "default_alerts_updated": "Standardpåminnelser uppdaterade"
+      "default_alerts_updated": "Standardpåminnelser uppdaterade",
+      "delete_calendar": "Ta bort kalender"
     },
     "subscription": {
       "title": "Prenumerera på en kalender",
@@ -5813,8 +5818,6 @@
     "quick_task_due_remove": "Behåll ”{words}” i titeln",
     "rename_calendar": "Byt namn…",
     "rename_title": "Byt namn på kalender",
-    "rename_confirm": "Byt namn",
-    "rename_empty": "Ange ett namn.",
     "edit_calendar": "Redigera…",
     "default_alerts_open": "Standardpåminnelser…",
     "share_open": "Dela…",
@@ -6328,7 +6331,6 @@
     "new_folder": "Ny mapp",
     "new_folder_name": "Mappnamn",
     "rename": "Byt namn",
-    "rename_title": "Byt namn",
     "new_name": "Nytt namn",
     "name_forbidden_chars": "Servern tillåter inte de här tecknen i namn: {chars}",
     "name_reserved": "Det här namnet är reserverat på servern.",
@@ -6428,9 +6430,7 @@
     "move_here": "Flytta hit",
     "paste_success": "Inklistrat",
     "paste_error": "Det gick inte att klistra in",
-    "new_text_file": "Ny textfil",
     "new_file": "Ny fil",
-    "file_format": "Format",
     "format_text": "Textfil",
     "format_document": "Dokument",
     "format_spreadsheet": "Kalkylblad",
@@ -6515,7 +6515,8 @@
     "close_preview": "Stäng",
     "previous_file": "Föregående fil",
     "next_file": "Nästa fil",
-    "loading": "Läser in…"
+    "loading": "Läser in…",
+    "name_taken": "Namnet används redan i den här mappen."
   },
   "ux_pim_files": {
     "conflict_title": "{name} finns redan.",
@@ -6530,7 +6531,9 @@
     "shared_with": "{name} är nu delad med {person}.",
     "send_message": "Skicka ett meddelande",
     "share_mail_subject": "Jag har delat {name} med dig",
-    "share_mail_body": "Hej,\n\nJag har delat ”{name}” med dig. Du kan öppna den här:\n{link}"
+    "share_mail_body": "Hej,\n\nJag har delat ”{name}” med dig. Du kan öppna den här:\n{link}",
+    "conflict_here": "{name} finns redan här. Ersätt behåller delningarna.",
+    "conflict_in": "{name} finns redan i {folder}. Ersätt behåller delningarna."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Lägg till alla i kalendern",
@@ -7722,7 +7725,6 @@
   "menuAudit": {
     "offline_header": "Du är offline. Vissa åtgärder kräver en anslutning.",
     "files_new_folder": "Ny mapp…",
-    "files_new_file": "Ny fil…",
     "files_new_text_file": "Ny textfil…",
     "files_upload_files": "Ladda upp filer…",
     "files_upload_folder": "Ladda upp mapp…",

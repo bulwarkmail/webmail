@@ -23,7 +23,7 @@ export function useCalendarDetails(
   { isMobile }: ReturnType<typeof useCalendarShell>,
   { calendarHoverPreview }: ReturnType<typeof useCalendarData>,
   { showEventModal, editEvent, detailEvent, setDetailEvent, setDetailAnchorRect, detailPinned,
-    setDetailPinned, detailPinnedRef, quickDraft, setQuickDraft, showTaskModal }: ReturnType<typeof useCalendarEditors>,
+    setDetailPinned, detailPinnedRef, quickDraft, setQuickDraft, showTaskModal, setDeleteAsk }: ReturnType<typeof useCalendarEditors>,
   { openEditModal }: ReturnType<typeof useCalendarOpenEditors>,
 ) {
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,7 +34,9 @@ export function useCalendarDetails(
     setDetailPinned(false);
     setDetailEvent(null);
     setDetailAnchorRect(null);
-  }, [detailPinnedRef, setDetailAnchorRect, setDetailEvent, setDetailPinned]);
+    // A question the card asked goes with it.
+    setDeleteAsk((ask) => (ask?.at === "card" ? null : ask));
+  }, [detailPinnedRef, setDetailAnchorRect, setDetailEvent, setDetailPinned, setDeleteAsk]);
 
   const handleSelectEvent = useCallback((event: CalendarEvent, anchorRect: DOMRect) => {
     // Phones open the full editor; wide screens show the event's card next
@@ -51,6 +53,7 @@ export function useCalendarDetails(
     }
     if (hoverTimerRef.current) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null; }
     setQuickDraft(null);
+    setDeleteAsk((ask) => (ask?.at === "card" ? null : ask));
     detailPinnedRef.current = true;
     setDetailPinned(true);
     setDetailEvent(event);
@@ -60,7 +63,7 @@ export function useCalendarDetails(
     void calendarHooks.onCalendarEventOpen.emit(eventToView(event));
   }, [
     isMobile, closeDetail, openEditModal, showEventModal, editEvent, setQuickDraft, detailPinnedRef,
-    setDetailPinned, setDetailEvent, setDetailAnchorRect,
+    setDetailPinned, setDetailEvent, setDetailAnchorRect, setDeleteAsk,
   ]);
 
   const {

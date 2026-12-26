@@ -5,7 +5,6 @@ import { JMAPClient } from '@/lib/jmap/client';
 import type { ContactCard } from '@/lib/jmap/types';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { clearAllHooks } from '@/lib/plugin-hooks';
-import { hasUnsavedChanges } from '@/lib/leave-guard';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -109,6 +108,8 @@ async function save() {
   click(button('save'));
   await waitFor(() => expect(submitted).toHaveLength(1));
 }
+/** Whether the browser asks before a reload. */
+const leavingAsks = () => !fireEvent(window, new Event('beforeunload', { cancelable: true }));
 async function succeed(index = 0) {
   Object.assign(server, submitted[index].methodCalls[0][1].update[ID]);
   await act(async () => { service.resolve(json({ methodResponses: [['ContactCard/set', { accountId: 'account', oldState: 's0', newState: 's1', updated: { [ID]: null } }, '0']], sessionState: 'session' })); });
@@ -158,7 +159,7 @@ it('locks every rendered field and row/photo/type control while Save is pending,
   expect(useContactStore.getState().contacts[0].name).toEqual(server.name);
   expect(useContactStore.getState().selectedContactId).toBe(ID);
   expect(useToastStore.getState().toasts.map(t => [t.type, t.title])).toEqual([['success', 'toast.updated']]);
-  expect(hasUnsavedChanges()).toBe(false);
+  expect(leavingAsks()).toBe(false);
 });
 
 it('disables an already-open category menu, its keyboard input and badge removal during Save', async () => {
@@ -190,7 +191,7 @@ it.each(['method refusal', 'record refusal', 'transport rejection'] as const)('%
   expect(firstName()).toHaveValue('Value A');
   for (const el of mutations(form())) expect(el).toBeEnabled();
   expect(server).toEqual(original()); expect(useContactStore.getState().contacts[0]).toEqual(original());
-  expect(useToastStore.getState().toasts).toEqual([]); expect(hasUnsavedChanges()).toBe(true);
+  expect(useToastStore.getState().toasts).toEqual([]); expect(leavingAsks()).toBe(true);
   change(firstName(), 'Value B'); service = deferred<Response>();
   click(button('save'));
   await waitFor(() => expect(submitted).toHaveLength(2));
@@ -238,7 +239,7 @@ it('unlocks Save when a photo read fails instead of leaving a pending field upda
   expect(submitted[0].methodCalls[0][1].update[ID].media).toBeUndefined(); await succeed();
 });
 
-it('keeps validation, ordinary Cancel and the existing pending Close confirmation intact', async () => {
+it('keeps validation and ordinary Cancel, and stays where the user went when the form is closed while it saves', async () => {
   await open();
   click(button('cancel')); expect(screen.queryByRole('alertdialog')).toBeNull();
   click(button('form.edit_title'));
@@ -252,10 +253,10 @@ it('keeps validation, ordinary Cancel and the existing pending Close confirmatio
   change(screen.getAllByRole('textbox', { name: 'email' })[0] as HTMLInputElement, 'valid@example.test');
   await save();
   const close = button('close', form()); expect(close).toBeEnabled(); click(close);
-  const dialog = await screen.findByRole('alertdialog');
-  click(button('form.keep_editing', dialog));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(firstName()).toHaveValue('Value A'); expect(firstName()).toBeDisabled(); await succeed();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('discard.done');
+  // Saved after all: nothing is left to put back.
+  await succeed(); expect(useToastStore.getState().toasts.map((t) => t.title)).not.toContain('discard.done');
 });
 it('does not expose Edit for a contact in a read-only address book', async () => {
   await open(true); expect(queryButton('form.edit_title')).toBeNull();

@@ -598,8 +598,7 @@
     "moved_to_trash": "Pārvietots uz atkritni",
     "moved_to": "Pārvietots uz {mailbox}",
     "moved_count_to": "{count, plural, zero {# vēstules pārvietotas uz {mailbox}} one {# vēstule pārvietota uz {mailbox}} other {# vēstules pārvietotas uz {mailbox}}}",
-    "new_folder_title": "Jauna mape",
-    "new_subfolder_title": "Jauna apakšmape"
+    "new_folder_title": "Jauna mape"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, zero {# sarunas arhivētas} one {# saruna arhivēta} other {# sarunas arhivētas}}",
@@ -1561,7 +1560,8 @@
   },
   "confirm_dialog": {
     "confirm": "Apstiprināt",
-    "cancel": "Atcelt"
+    "cancel": "Atcelt",
+    "cannot_undo": "Šo darbību nevar atcelt."
   },
   "common": {
     "print": "Drukāt",
@@ -3051,8 +3051,6 @@
       "count_mode_all": "Nelasītie un kopā",
       "count_mode_none": "Bez skaitītāja",
       "delete": "Dzēst",
-      "delete_title": "Dzēst mapi?",
-      "confirm_delete": "Vai tiešām vēlaties dzēst \"{name}\"? Vēstules tiks pārvietotas uz atkritni.",
       "create": "Izveidot",
       "cancel": "Atcelt",
       "no_folders": "Nav pielāgotu mapju",
@@ -4395,9 +4393,6 @@
     "mute_account_notifications": "Izslēgt šī konta paziņojumus",
     "unmute_account_notifications": "Ieslēgt šī konta paziņojumus",
     "reset_folder_notifications": "Atiestatīt mapju paziņojumus",
-    "mark_all_confirm_title": "Atzīmēt visas mapes kā lasītas",
-    "mark_all_confirm_message": "Atzīmēt visas nelasītās ziņas jūsu personīgajā kontā kā lasītas?",
-    "empty_all_confirm_title": "Iztukšot atkritni visos kontos",
     "empty_all_confirm_message": "Neatgriezeniski dzēst {count, plural, =1 {vēstuli} zero {visas # vēstules} one {visas # vēstuli} other {visas # vēstules}} visu jūsu kontu miskastēs? To nevar atsaukt.",
     "empty_all_confirm_shared": "Tas attiecas arī uz kopīgotajiem kontiem {accounts}.",
     "empty_all_confirm_kept": "Konta {accounts} miskaste paliek, kā ir, jo tur jūs nevarat dzēst.",
@@ -4406,9 +4401,7 @@
     "toast_error_empty_all": "Neizdevās iztukšot atkritni",
     "delete_confirm_title": "Dzēst mapi",
     "delete_confirm_message": "Neatgriezeniski dzēst mapi \"{name}\"? Šo darbību nevar atsaukt.",
-    "prompt_new_subfolder": "Ievadiet nosaukumu jaunajai apakšmapei.",
     "prompt_new_folder": "Ievadiet nosaukumu jaunajai mapei.",
-    "prompt_rename": "Ievadiet jaunu nosaukumu šai mapei.",
     "toast_marked_read_count": "{count, plural, one {1 ziņa atzīmēta} other {# ziņas atzīmētas}} kā lasītas",
     "toast_already_read": "Nav nelasītu ziņu",
     "toast_emptied": "Mape iztukšota",
@@ -4421,14 +4414,17 @@
     "toast_error_rename": "Neizdevās pārsaukt mapi",
     "toast_error_delete": "Neizdevās dzēst mapi",
     "toast_error_delete_has_children": "Mapei ir apakšmapes. Vispirms noņemiet tās.",
-    "delete_with_contents_title": "Mape nav tukša",
     "delete_with_contents_message": "Mapē “{name}” joprojām ir {count, plural, one {1 ziņa} other {# ziņas}}. Dzēst mapi un visas tās ziņas? To nevar atsaukt.",
     "delete_with_contents_confirm": "Dzēst mapi un ziņas",
     "placeholder_folder_name": "Mapes nosaukums",
     "create": "Izveidot",
     "rename_confirm": "Pārsaukt",
     "hide_folder": "Paslēpt no sānjoslas",
-    "change_shared_account_icon": "Mainīt ikonu vai attēlu…"
+    "change_shared_account_icon": "Mainīt ikonu vai attēlu…",
+    "mark_all_confirm": "Atzīmēt visas nelasītās ziņas jūsu personīgajā kontā kā lasītas? To nevar atsaukt.",
+    "name_in": "Jauna mape šeit: {parent}",
+    "name_rename": "Jauns nosaukums mapei {name}",
+    "name_taken": "Mape ar šādu nosaukumu jau ir."
   },
   "mail_p2_folders": {
     "all_folders": "Visas mapes",
@@ -4608,8 +4604,6 @@
     "insert_raw": "Ievietot bez izmaiņām",
     "copy_suffix": "(kopija)",
     "duplicate": "Dublēt",
-    "delete_title": "Vai dzēst veidni?",
-    "delete_message": "Veidne “{name}” tiks neatgriezeniski dzēsta.",
     "placeholder": "Mainīgais",
     "placeholders": {
       "recipient_name": "Saņēmēja vārds",
@@ -4764,7 +4758,6 @@
     "clear_search": "Notīrīt meklēšanu",
     "import_vcard": "vCard imports",
     "delete_named_title": "Vai dzēst {name}?",
-    "delete_details_message": "Tiks dzēstas e-pasta adreses, tālruņa numuri, piezīmes un visa pārējā informācija. To nevar atsaukt.",
     "back_to_contacts": "Atpakaļ pie kontaktiem",
     "back_to_email": "Atpakaļ pie e-pasta",
     "tabs": {
@@ -4776,7 +4769,6 @@
     },
     "address_books": {
       "create": "Jauna adrešu grāmata",
-      "create_confirm": "Izveidot",
       "created": "Adrešu grāmata izveidota",
       "create_failed": "Neizdevās izveidot adrešu grāmatu",
       "title": "Manas adrešu grāmatas",
@@ -4803,7 +4795,8 @@
       "delete_failed": "Neizdevās dzēst adrešu grāmatu",
       "move_to": "Pārvietot uz…",
       "move_title": "Pārvietot uz adrešu grāmatu",
-      "move_here": "Pārvietot šeit"
+      "move_here": "Pārvietot šeit",
+      "confirm_delete_count": "Vai dzēst “{name}” un {count, plural, zero {visus # tajā esošos kontaktus} one {# tajā esošo kontaktu} other {visus # tajā esošos kontaktus}}?"
     },
     "detail": {
       "emails": "E-pasta adreses",
@@ -4971,10 +4964,6 @@
       "add_phone": "Pievienot tālruni",
       "save": "Saglabāt",
       "cancel": "Atcelt",
-      "discard_title": "Atmest izmaiņas?",
-      "discard_message": "Jūsu izmaiņas nav saglabātas.",
-      "discard": "Atmest",
-      "keep_editing": "Turpināt rediģēšanu",
       "remove_entry": "Noņemt",
       "close": "Aizvērt",
       "remove_category": "Noņemt {name}",
@@ -5003,7 +4992,6 @@
       "edit": "Rediģēt grupu",
       "empty": "Grupu vēl nav",
       "delete_confirm_title": "Dzēst grupu",
-      "delete_message": "Grupa tiks dzēsta. Tajā esošie kontakti tiks saglabāti.",
       "name_label": "Grupas nosaukums",
       "name_placeholder": "piem., Komanda, Ģimene",
       "name_required": "Grupas nosaukums ir obligāts",
@@ -5018,7 +5006,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Tajā esošie kontakti tiks saglabāti."
     },
     "import": {
       "title": "Kontaktu imports",
@@ -5122,7 +5111,8 @@
       "menu": "Atvērt kontaktpersonas izvēlni"
     },
     "open_categories": "Atvērt kategorijas",
-    "row_actions": "Darbības: {name}"
+    "row_actions": "Darbības: {name}",
+    "category_taken": "Kategorija ar šādu nosaukumu jau ir."
   },
   "ux_pim_contact": {
     "context_private": "Mājas",
@@ -5299,7 +5289,6 @@
       "status_summary": "{accepted} pieņēmuši, {pending} gaida",
       "invited_by": "Uzaicināja {name}",
       "rsvp_label": "Jūsu atbilde",
-      "cancel_notification": "Dalībnieki tiks informēti par atcelšanu",
       "limit_warning": "Vairāk nekā {max, plural, one {# dalībnieks} other {# dalībnieki}}, ieskaitot organizatoru: serveris var atteikties saglabāt šo pasākumu. Administrators var palielināt ierobežojumu.",
       "count": "{count, plural, one {# dalībnieks} other {# dalībnieki}}",
       "optional": "Neobligāts",
@@ -5346,7 +5335,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Rediģēt atkārtotu pasākumu",
-      "delete_title": "Dzēst atkārtotu pasākumu",
       "delete_question": "Dzēst atkārtotu notikumu?",
       "delete_this_message": "Tiks dzēsta tikai šī «{title}» reize. To nevar atsaukt.",
       "delete_following_message": "Tiks dzēsta šī un visas nākamās «{title}» reizes. To nevar atsaukt.",
@@ -5356,7 +5344,6 @@
       "this_and_future": "Šo un turpmākos",
       "all_events": "Visus pasākumus",
       "edit_task_title": "Rediģēt atkārtotu uzdevumu",
-      "delete_task_question": "Dzēst atkārtotu uzdevumu?",
       "task_description": "Šis ir atkārtots uzdevums. Kurus uzdevumus vēlaties mainīt?",
       "this_task": "Tikai šis uzdevums",
       "this_and_future_tasks": "Šis un nākamie uzdevumi",
@@ -5366,22 +5353,39 @@
       "delete": "Dzēst",
       "rsvp_title": "Atbildēt uz atkārtotu pasākumu",
       "rsvp_description": "Šis ir atkārtots pasākums. Uz kurām instancēm attiecas jūsu atbilde?",
-      "respond": "Atbildēt"
+      "respond": "Atbildēt",
+      "applies_to": "Izmaiņas attiecas uz",
+      "short_this_event": "Šo pasākumu",
+      "short_this_task": "Šo uzdevumu",
+      "short_following_events": "Šo un turpmākajiem",
+      "short_following_tasks": "Šo un turpmākajiem",
+      "save_this_event": "Saglabāt šo pasākumu",
+      "save_following_events": "Saglabāt šo un turpmākos",
+      "save_all_events": "Saglabāt visus pasākumus",
+      "save_this_task": "Saglabāt šo uzdevumu",
+      "save_following_tasks": "Saglabāt šo un turpmākos",
+      "save_all_tasks": "Saglabāt visus uzdevumus",
+      "event_repeats": "Šis pasākums atkārtojas.",
+      "task_repeats": "Šis uzdevums atkārtojas.",
+      "delete_no_undo": "Dzēšanu nevar atsaukt.",
+      "delete_this_event": "Dzēst šo pasākumu",
+      "delete_following_events": "Dzēst šo un turpmākos",
+      "delete_all_events": "Dzēst visus pasākumus",
+      "delete_this_task": "Dzēst šo uzdevumu",
+      "delete_following_tasks": "Dzēst šo un turpmākos",
+      "delete_all_tasks": "Dzēst visus uzdevumus"
     },
     "discard": {
-      "title": "Atmest izmaiņas?",
-      "message": "Jūsu izmaiņas nav saglabātas.",
-      "keep": "Turpināt rediģēšanu",
-      "confirm": "Atmest"
+      "done": "Izmaiņas atmestas"
     },
     "delete_dialog": {
       "event_title": "Dzēst notikumu?",
       "event_message": "«{title}» tiks dzēsts. To nevar atsaukt.",
       "event_message_attendees": "«{title}» tiks dzēsts, un dalībnieki saņems atcelšanas paziņojumu.",
-      "task_title": "Dzēst uzdevumu?",
       "task_message": "«{title}» tiks dzēsts. To nevar atsaukt.",
       "subscription_title": "Atteikties no kalendāra abonementa?",
-      "confirm": "Dzēst"
+      "confirm": "Dzēst",
+      "others_cancellation": "{count, plural, =1 {Otrs dalībnieks saņem atcelšanas paziņojumu.} one {Pārējie {count} dalībnieki saņem atcelšanas paziņojumu.} other {Pārējie {count} dalībnieki saņem atcelšanas paziņojumu.}}"
     },
     "attachments": {
       "title": "Pielikumi",
@@ -5646,7 +5650,8 @@
       "default_alerts_hint": "Jauni pasākumi šajā kalendārā saņem šos atgādinājumus, ja vien tie netiek mainīti pasākumā. Izmaiņas šeit neietekmē esošos pasākumus. E-pasta atgādinājumus sūta pasta serveris.",
       "default_alerts_timed": "Pasākumi ar laiku",
       "default_alerts_all_day": "Visas dienas pasākumi",
-      "default_alerts_updated": "Noklusējuma atgādinājumi atjaunināti"
+      "default_alerts_updated": "Noklusējuma atgādinājumi atjaunināti",
+      "delete_calendar": "Dzēst kalendāru"
     },
     "subscription": {
       "title": "Abonēt kalendāru",
@@ -5807,8 +5812,6 @@
     "quick_task_due_remove": "Atstāt “{words}” virsrakstā",
     "rename_calendar": "Pārdēvēt…",
     "rename_title": "Pārdēvēt kalendāru",
-    "rename_confirm": "Pārdēvēt",
-    "rename_empty": "Ievadiet nosaukumu.",
     "edit_calendar": "Rediģēt…",
     "default_alerts_open": "Noklusējuma atgādinājumi…",
     "share_open": "Kopīgot…",
@@ -5965,7 +5968,6 @@
     "new_folder": "Jauna mape",
     "new_folder_name": "Mapes nosaukums",
     "rename": "Pārdēvēt",
-    "rename_title": "Pārdēvēt",
     "new_name": "Jauns nosaukums",
     "name_forbidden_chars": "Serveris neatļauj šīs rakstzīmes nosaukumos: {chars}",
     "name_reserved": "Šis nosaukums serverī ir rezervēts.",
@@ -6064,9 +6066,7 @@
     "move_here": "Pārvietot šeit",
     "paste_success": "Ielīmēts sekmīgi",
     "paste_error": "Neizdevās ielīmēt",
-    "new_text_file": "Jauns teksta fails",
     "new_file": "Jauns fails",
-    "file_format": "Formāts",
     "format_text": "Teksta fails",
     "format_document": "Dokuments",
     "format_spreadsheet": "Izklājlapa",
@@ -6152,7 +6152,8 @@
     "close_preview": "Aizvērt",
     "previous_file": "Iepriekšējais fails",
     "next_file": "Nākamais fails",
-    "loading": "Ielādē…"
+    "loading": "Ielādē…",
+    "name_taken": "Šis nosaukums šajā mapē jau ir aizņemts."
   },
   "ux_pim_files": {
     "conflict_title": "{name} jau pastāv.",
@@ -6167,7 +6168,9 @@
     "shared_with": "{name} tagad ir koplietots ar {person}.",
     "send_message": "Sūtīt ziņu",
     "share_mail_subject": "Es koplietoju ar jums {name}",
-    "share_mail_body": "Sveiki!\n\nEs koplietoju ar jums “{name}”. To var atvērt šeit:\n{link}"
+    "share_mail_body": "Sveiki!\n\nEs koplietoju ar jums “{name}”. To var atvērt šeit:\n{link}",
+    "conflict_here": "{name} jau ir šeit. Aizstājot tā koplietošana paliek.",
+    "conflict_in": "{name} jau ir mapē {folder}. Aizstājot tā koplietošana paliek."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Pievienot visus kalendāram",
@@ -7716,7 +7719,6 @@
   "menuAudit": {
     "offline_header": "Jūs esat bezsaistē. Dažām darbībām vajag savienojumu.",
     "files_new_folder": "Jauna mape…",
-    "files_new_file": "Jauns fails…",
     "files_new_text_file": "Jauns teksta fails…",
     "files_upload_files": "Augšupielādēt failus…",
     "files_upload_folder": "Augšupielādēt mapi…",

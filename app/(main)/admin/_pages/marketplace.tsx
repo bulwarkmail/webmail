@@ -22,9 +22,9 @@ import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
 import { DirectorySigningNotice, type DirectorySigning } from './directory-signing-notice';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
-import { useConfirmDialog, type ConfirmOptions } from '@/hooks/use-confirm-dialog';
+import type { AskInPlace } from '@/components/ui/ask-in-place';
+import { useExtensionAsk, type AskExtension, type ExtensionQuestion } from './use-extension-ask';
 import { ChangelogBadges, ChangelogEntries, anyFlag, type ChangelogEntry, type ChangelogFlags } from '@/components/admin/changelog';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import {
@@ -109,7 +109,7 @@ export function grantsQuestion(
   added: Grants,
   compared: 'listing' | 'installed' | 'rollback',
   tExtension: Translate,
-): ConfirmOptions {
+): ExtensionQuestion {
   const permissions = added.permissions.join(', ');
   const reach = describeReach(added, compared === 'listing', tExtension);
   if (added.skin && !anyGrants({ ...added, skin: false })) {
@@ -119,14 +119,15 @@ export function grantsQuestion(
   }
   if (compared === 'listing') {
     const head = permissions ? tExtension('grants_listing_permissions', { name, permissions }) : tExtension('grants_listing_more', { name });
-    return { title: tExtension('grants_listing_title'), message: [head, ...reach].join(' '), confirmText: tExtension('install') };
+    return { listsGrants: true, title: tExtension('grants_listing_title'), message: [head, ...reach].join(' '), confirmText: tExtension('install') };
   }
   if (compared === 'rollback') {
     const head = permissions ? tExtension('grants_rollback_permissions', { name, permissions }) : tExtension('grants_more_than_installed', { name });
-    return { title: tExtension('grants_rollback_title'), message: [head, ...reach].join(' '), confirmText: tExtension('roll_back') };
+    return { listsGrants: true, title: tExtension('grants_rollback_title'), message: [head, ...reach].join(' '), confirmText: tExtension('roll_back') };
   }
   const head = permissions ? tExtension('grants_update_permissions', { name, permissions }) : tExtension('grants_more_than_installed', { name });
   return {
+    listsGrants: true,
     title: permissions ? tExtension('grants_update_permissions_title') : tExtension('grants_update_title'),
     message: [head, ...reach].join(' '),
     confirmText: tExtension('update'),
@@ -153,7 +154,7 @@ export function withdrawnNote(version: string, withdrawn: { reason: string | nul
  */
 export async function rollbackVersion(
   body: { kind: 'plugin' | 'theme'; id: string; name: string; version: string },
-  confirm: (question: ConfirmOptions) => boolean | Promise<boolean>,
+  confirm: AskExtension,
   tExtension: Translate,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let accepted: Grants | undefined;
@@ -193,7 +194,7 @@ export function reportedGrants(data: { grantsAdded?: unknown; permissionsAdded?:
 /**
  * Installs one version of an extension. A version the publisher withdrew,
  * or one older than the installed version, comes back as 409; the admin is
- * asked (in the page's ConfirmDialog), and the install is repeated with
+ * asked (see useExtensionAsk), and the install is repeated with
  * `force` if they insist. A version that asks for more than the admin saw
  * (more permissions, hosts, POST paths, frame origins, credential servers or
  * the privileged tier than the installed version, or on a first install than
@@ -204,7 +205,7 @@ export function reportedGrants(data: { grantsAdded?: unknown; permissionsAdded?:
  */
 export async function installVersion(
   body: { slug: string; version: string; type: 'plugin' | 'theme' },
-  confirm: (question: ConfirmOptions) => boolean | Promise<boolean>,
+  confirm: AskExtension,
   tExtension: Translate,
   opts: { shown?: { permissions: readonly string[]; frameOrigins?: readonly string[] } } = {},
 ): Promise<{ ok: true; warnings: string[]; signature: string | null; updated: boolean } | { ok: false; error: string }> {
@@ -271,7 +272,7 @@ export function MarketplacePage() {
   const tCommon = useTranslations('common');
   const tOrg = useTranslations('admin.org');
   const tCalendar = useTranslations('calendar');
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const { askAt, place, dialogs } = useExtensionAsk();
   const [extensions, setExtensions] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -373,10 +374,11 @@ export function MarketplacePage() {
     return next;
   });
 
-  /** `turnOn`: the admin already said whether to turn plugins on for users; otherwise they're asked after installing. */
-  async function install(ext: { slug: string; name: string; type: 'plugin' | 'theme' }, version: string, isUpdate: boolean, turnOn?: boolean) {
+  /** `at`: where its questions are asked. `turnOn`: the admin already said whether to turn plugins on for users; otherwise they're asked after installing. */
+  async function install(ext: { slug: string; name: string; type: 'plugin' | 'theme' }, version: string, isUpdate: boolean, at: string, turnOn?: boolean) {
+    const ask = askAt(at);
     markInstalling(ext.slug, true);
-    const result = await installVersion({ slug: ext.slug, version, type: ext.type }, confirm, tExtension);
+    const result = await installVersion({ slug: ext.slug, version, type: ext.type }, ask, tExtension);
     markInstalling(ext.slug, false);
     if (!result.ok) {
       setMessage({ type: 'error', text: result.error });
@@ -385,7 +387,7 @@ export function MarketplacePage() {
     const warnings = result.warnings.length;
     const signed = result.signature === 'verified' ? 'yes' : 'no';
     const outcome: TurnOnOutcome = !isUpdate && ext.type === 'plugin'
-      ? await offerToTurnOnPlugins(turnOn === undefined ? confirm : () => turnOn, tExtension)
+      ? await offerToTurnOnPlugins(turnOn === undefined ? ask : () => turnOn, tExtension)
       : 'already-on';
     setMessage({
       type: 'success',
@@ -407,7 +409,7 @@ export function MarketplacePage() {
     for (const u of updates.updates) {
       const entry = byId.get(u.slug);
       if (!entry) continue;
-      const ok = await install({ slug: u.slug, name: entry.name, type: entry.kind }, u.version, true);
+      const ok = await install({ slug: u.slug, name: entry.name, type: entry.kind }, u.version, true, `update:${u.slug}`);
       if (!ok) failed++;
     }
     setMessage(failed
@@ -444,7 +446,7 @@ export function MarketplacePage() {
         )}
       />
 
-      <ConfirmDialog {...confirmProps} />
+      {dialogs}
       <Dialog
         isOpen={quickInstall !== null}
         onClose={() => setQuickInstall(null)}
@@ -465,7 +467,7 @@ export function MarketplacePage() {
                 onClick={() => {
                   const ext = quickInstall;
                   setQuickInstall(null);
-                  if (ext?.latestVersion) void install(ext, ext.latestVersion, false, false);
+                  if (ext?.latestVersion) void install(ext, ext.latestVersion, false, `card:${ext.slug}`, false);
                 }}
               >
                 {t('install_only')}
@@ -477,7 +479,7 @@ export function MarketplacePage() {
                 const ext = quickInstall;
                 const turnOn = quickPluginsOff ?? false;
                 setQuickInstall(null);
-                if (ext?.latestVersion) void install(ext, ext.latestVersion, false, turnOn);
+                if (ext?.latestVersion) void install(ext, ext.latestVersion, false, `card:${ext.slug}`, turnOn);
               }}
             >
               {quickPluginsOff ? t('install_and_turn_on') : tExtension('install')}
@@ -501,9 +503,10 @@ export function MarketplacePage() {
             installing={installing}
             onUpdate={(u) => {
               const entry = updates.installed.find((e) => e.id === u.slug);
-              if (entry) install({ slug: u.slug, name: entry.name, type: entry.kind }, u.version, true);
+              if (entry) install({ slug: u.slug, name: entry.name, type: entry.kind }, u.version, true, `update:${u.slug}`);
             }}
             onUpdateAll={updateAll}
+            place={place}
           />
         )}
 
@@ -564,7 +567,8 @@ export function MarketplacePage() {
               loading={updatesLoading}
               filter={query}
               installing={installing}
-              onUpdate={(entry, version) => install({ slug: entry.id, name: entry.name, type: entry.kind }, version, true)}
+              onUpdate={(entry, version) => install({ slug: entry.id, name: entry.name, type: entry.kind }, version, true, `installed:${entry.id}`)}
+              place={place}
             />
           ) : (
             <>
@@ -602,10 +606,11 @@ export function MarketplacePage() {
                         key={ext.slug}
                         extension={ext}
                         installing={installing.has(ext.slug)}
+                        place={place}
                         onInstall={() => {
                           if (!ext.latestVersion) return;
                           if (ext.type === 'plugin' && !ext.installed) setQuickInstall(ext);
-                          else void install(ext, ext.latestVersion, ext.installed);
+                          else void install(ext, ext.latestVersion, ext.installed, `card:${ext.slug}`);
                         }}
                       />
                     ))}
@@ -640,11 +645,13 @@ function UpdatesSection({
   installing,
   onUpdate,
   onUpdateAll,
+  place,
 }: {
   updates: UpdatesResult;
   installing: Set<string>;
   onUpdate: (u: UpdatesResult['updates'][number]) => void;
   onUpdateAll: () => void;
+  place: AskInPlace['place'];
 }) {
   const t = useTranslations('admin.marketplace');
   const tExtension = useTranslations('admin.extension');
@@ -677,7 +684,7 @@ function UpdatesSection({
               const entries = updateNotes(u);
               const withNotes = entries.filter((e) => e.changelog);
               return (
-                <li key={u.slug} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+                <li key={u.slug}>{place(`update:${u.slug}`, <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 flex-1 text-sm">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <AdminLink href={detailHref(u.slug, u.version)} className="font-medium text-foreground hover:underline">{name(u.slug)}</AdminLink>
@@ -713,7 +720,7 @@ function UpdatesSection({
                     {installing.has(u.slug) ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowUpCircle className="h-3 w-3" />}
                     {tExtension('update')}
                   </Button>
-                </li>
+                </div>, 'rounded-lg px-4 py-3')}</li>
               );
             })}
           </ul>
@@ -773,12 +780,14 @@ function InstalledView({
   filter,
   installing,
   onUpdate,
+  place,
 }: {
   updates: UpdatesResult | null;
   loading: boolean;
   filter: string;
   installing: Set<string>;
   onUpdate: (entry: InstalledEntry, version: string) => void;
+  place: AskInPlace['place'];
 }) {
   const t = useTranslations('admin.marketplace');
   const tExtension = useTranslations('admin.extension');
@@ -819,8 +828,7 @@ function InstalledView({
           const fromMarketplace = entry.source?.kind === 'marketplace' || entry.source === null;
           const manageHref = entry.kind === 'plugin' ? adminPath('plugins', entry.id) : adminPath('themes', entry.id);
           return (
-            <AdminListRow
-              key={`${entry.kind}:${entry.id}`}
+            <div key={`${entry.kind}:${entry.id}`}>{place(`installed:${entry.id}`, <AdminListRow
               href={fromMarketplace ? detailHref(entry.id) : undefined}
               icon={entry.kind === 'plugin' ? <Puzzle /> : <SwatchBook />}
               title={entry.name}
@@ -852,7 +860,7 @@ function InstalledView({
                   <AdminButtonLink href={manageHref} className="h-8 text-xs">{t('manage')}</AdminButtonLink>
                 </>
               )}
-            />
+            />, 'rounded-lg px-4 py-3')}</div>
           );
         })}
       </AdminList>
@@ -876,10 +884,12 @@ function ExtensionCard({
   extension,
   installing,
   onInstall,
+  place,
 }: {
   extension: MarketplaceListing;
   installing: boolean;
   onInstall: () => void;
+  place: AskInPlace['place'];
 }) {
   const t = useTranslations('admin.marketplace');
   const tExtension = useTranslations('admin.extension');
@@ -975,7 +985,7 @@ function ExtensionCard({
         </div>
       </AdminLink>
 
-      <div className="px-4 pb-4 -mt-1 flex items-center gap-2 flex-wrap">
+      {place(`card:${extension.slug}`, <div className="px-4 pb-4 -mt-1 flex items-center gap-2 flex-wrap">
         {extension.installed && updateAvailable && offered ? (
           <Button
             size="sm"
@@ -1023,7 +1033,7 @@ function ExtensionCard({
             {t('quick_install')}
           </Button>
         )}
-      </div>
+      </div>, 'px-4 py-3')}
     </div>
   );
 }

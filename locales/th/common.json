@@ -169,7 +169,8 @@
   },
   "confirm_dialog": {
     "confirm": "ยืนยัน",
-    "cancel": "ยกเลิก"
+    "cancel": "ยกเลิก",
+    "cannot_undo": "การดำเนินการนี้ไม่สามารถยกเลิกได้"
   },
   "quote_header": {
     "reply_line": "เมื่อ {date} {from} เขียนว่า:",
@@ -254,7 +255,6 @@
   "menuAudit": {
     "offline_header": "คุณออฟไลน์อยู่ บางการทำงานต้องใช้การเชื่อมต่อ",
     "files_new_folder": "โฟลเดอร์ใหม่…",
-    "files_new_file": "ไฟล์ใหม่…",
     "files_new_text_file": "ไฟล์ข้อความใหม่…",
     "files_upload_files": "อัปโหลดไฟล์…",
     "files_upload_folder": "อัปโหลดโฟลเดอร์…",
@@ -1087,8 +1087,7 @@
     "moved_to_trash": "ย้ายไปถังขยะแล้ว",
     "moved_to": "ย้ายไปยัง {mailbox} แล้ว",
     "moved_count_to": "{count, plural, other {ย้าย # อีเมลไปยัง {mailbox} แล้ว}}",
-    "new_folder_title": "สร้างโฟลเดอร์ใหม่",
-    "new_subfolder_title": "สร้างโฟลเดอร์ย่อยใหม่"
+    "new_folder_title": "สร้างโฟลเดอร์ใหม่"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {เก็บถาวร # การสนทนาแล้ว}}",
@@ -1254,9 +1253,6 @@
     "mute_account_notifications": "ปิดการแจ้งเตือนสำหรับบัญชีนี้",
     "unmute_account_notifications": "เปิดการแจ้งเตือนสำหรับบัญชีนี้",
     "reset_folder_notifications": "รีเซ็ตการตั้งค่าการแจ้งเตือนโฟลเดอร์",
-    "mark_all_confirm_title": "ทำเครื่องหมายทุกโฟลเดอร์ว่าอ่านแล้ว",
-    "mark_all_confirm_message": "ต้องการทำเครื่องหมายข้อความที่ยังไม่อ่านทั้งหมดในบัญชีส่วนตัวของคุณว่าอ่านแล้วหรือไม่?",
-    "empty_all_confirm_title": "ล้างถังขยะของทุกบัญชี",
     "empty_all_confirm_message": "ลบข้อความ {count, plural, other {ทั้ง # ฉบับ}} ในถังขยะของทุกบัญชีของคุณอย่างถาวรไหม ย้อนกลับไม่ได้",
     "empty_all_confirm_shared": "รวมถึงบัญชีที่แชร์ {accounts} ด้วย",
     "empty_all_confirm_kept": "ถังขยะของ {accounts} จะคงเดิม เพราะคุณไม่มีสิทธิ์ลบในนั้น",
@@ -1265,9 +1261,7 @@
     "toast_error_empty_all": "ล้างถังขยะไม่สำเร็จ",
     "delete_confirm_title": "ลบโฟลเดอร์",
     "delete_confirm_message": "ต้องการลบโฟลเดอร์ “{name}” อย่างถาวรหรือไม่? การดำเนินการนี้ไม่สามารถยกเลิกได้",
-    "prompt_new_subfolder": "ระบุชื่อสำหรับโฟลเดอร์ย่อยใหม่",
     "prompt_new_folder": "ระบุชื่อสำหรับโฟลเดอร์ใหม่",
-    "prompt_rename": "ระบุชื่อใหม่สำหรับโฟลเดอร์นี้",
     "placeholder_folder_name": "ชื่อโฟลเดอร์",
     "create": "สร้าง",
     "rename_confirm": "เปลี่ยนชื่อ",
@@ -1283,10 +1277,13 @@
     "toast_error_rename": "เปลี่ยนชื่อโฟลเดอร์ไม่สำเร็จ",
     "toast_error_delete": "ลบโฟลเดอร์ไม่สำเร็จ",
     "toast_error_delete_has_children": "โฟลเดอร์นี้มีโฟลเดอร์ย่อยอยู่ กรุณาลบโฟลเดอร์ย่อยออกก่อน",
-    "delete_with_contents_title": "โฟลเดอร์ไม่ว่าง",
     "delete_with_contents_message": "โฟลเดอร์ “{name}” ยังมีข้อความอยู่ {count, plural, other {# ข้อความ}} ต้องการลบโฟลเดอร์และข้อความทั้งหมดภายในหรือไม่? การดำเนินการนี้ไม่สามารถยกเลิกได้",
     "delete_with_contents_confirm": "ลบโฟลเดอร์และข้อความทั้งหมด",
-    "hide_folder": "ซ่อนจากแถบด้านข้าง"
+    "hide_folder": "ซ่อนจากแถบด้านข้าง",
+    "mark_all_confirm": "ต้องการทำเครื่องหมายข้อความที่ยังไม่อ่านทั้งหมดในบัญชีส่วนตัวของคุณว่าอ่านแล้วหรือไม่? ย้อนกลับไม่ได้",
+    "name_in": "โฟลเดอร์ใหม่ใน {parent}",
+    "name_rename": "ชื่อใหม่ของ {name}",
+    "name_taken": "มีโฟลเดอร์ชื่อนี้อยู่แล้ว"
   },
   "mail_p2_folders": {
     "all_folders": "โฟลเดอร์ทั้งหมด",
@@ -1440,8 +1437,6 @@
     "insert_raw": "แทรกข้อความต้นฉบับ",
     "copy_suffix": "(สำเนา)",
     "duplicate": "สร้างสำเนา",
-    "delete_title": "ลบเทมเพลตหรือไม่",
-    "delete_message": "เทมเพลต \"{name}\" จะถูกลบอย่างถาวร",
     "placeholder": "ตัวแปร",
     "placeholders": {
       "recipient_name": "ชื่อผู้รับ",
@@ -3030,9 +3025,7 @@
     "new_folder": "โฟลเดอร์ใหม่",
     "new_folder_name": "ชื่อโฟลเดอร์",
     "new_name": "ชื่อใหม่",
-    "new_text_file": "ไฟล์ข้อความใหม่",
     "new_file": "ไฟล์ใหม่",
-    "file_format": "รูปแบบ",
     "format_text": "ไฟล์ข้อความ",
     "format_document": "เอกสาร",
     "format_spreadsheet": "สเปรดชีต",
@@ -3065,7 +3058,6 @@
     "rename": "เปลี่ยนชื่อ",
     "rename_error": "เปลี่ยนชื่อไม่สำเร็จ",
     "rename_success": "เปลี่ยนชื่อเรียบร้อยแล้ว",
-    "rename_title": "เปลี่ยนชื่อ",
     "retry": "ลองใหม่",
     "rotate": "หมุนภาพ",
     "save": "บันทึก",
@@ -3105,7 +3097,8 @@
     "show_hidden_files": "แสดงไฟล์ที่ซ่อนอยู่",
     "zoom_in": "ซูมเข้า",
     "zoom_out": "ซูมออก",
-    "zoom_reset": "พอดีหน้าจอ"
+    "zoom_reset": "พอดีหน้าจอ",
+    "name_taken": "ชื่อนี้ถูกใช้แล้วในโฟลเดอร์นี้"
   },
   "ux_pim_files": {
     "conflict_title": "{name} มีอยู่แล้ว",
@@ -3120,7 +3113,9 @@
     "shared_with": "ตอนนี้แชร์ {name} กับ {person} แล้ว",
     "send_message": "ส่งข้อความ",
     "share_mail_subject": "ฉันแชร์ {name} กับคุณ",
-    "share_mail_body": "สวัสดี\n\nฉันแชร์ \"{name}\" กับคุณแล้ว เปิดได้ที่นี่:\n{link}"
+    "share_mail_body": "สวัสดี\n\nฉันแชร์ \"{name}\" กับคุณแล้ว เปิดได้ที่นี่:\n{link}",
+    "conflict_here": "{name} มีอยู่ที่นี่แล้ว แทนที่จะคงการแชร์ของไฟล์ไว้",
+    "conflict_in": "{name} อยู่ใน {folder} แล้ว แทนที่จะคงการแชร์ของไฟล์ไว้"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "เพิ่มทั้งหมดในปฏิทิน",
@@ -4178,7 +4173,6 @@
     "clear_search": "ล้างการค้นหา",
     "import_vcard": "นำเข้า vCard",
     "delete_named_title": "ลบ {name} หรือไม่?",
-    "delete_details_message": "ที่อยู่อีเมล หมายเลขโทรศัพท์ บันทึก และรายละเอียดอื่นทั้งหมดจะถูกลบ คุณไม่สามารถเลิกทำได้",
     "back_to_contacts": "กลับไปยังผู้ติดต่อ",
     "back_to_email": "กลับไปยังอีเมล",
     "open_categories": "เปิดหมวดหมู่",
@@ -4192,7 +4186,6 @@
     },
     "address_books": {
       "create": "สมุดที่อยู่ใหม่",
-      "create_confirm": "สร้าง",
       "created": "สร้างสมุดที่อยู่แล้ว",
       "create_failed": "สร้างสมุดที่อยู่ไม่สำเร็จ",
       "title": "สมุดที่อยู่ของฉัน",
@@ -4219,7 +4212,8 @@
       "delete_failed": "ลบสมุดที่อยู่ไม่สำเร็จ",
       "move_to": "ย้ายไปที่…",
       "move_title": "ย้ายไปยังสมุดที่อยู่",
-      "move_here": "ย้ายมาที่นี่"
+      "move_here": "ย้ายมาที่นี่",
+      "confirm_delete_count": "ลบ “{name}” และ{count, plural, other {ผู้ติดต่อทั้งหมด # รายการในนั้น}}หรือไม่?"
     },
     "detail": {
       "emails": "ที่อยู่อีเมล",
@@ -4387,10 +4381,6 @@
       "add_phone": "เพิ่มโทรศัพท์",
       "save": "บันทึก",
       "cancel": "ยกเลิก",
-      "discard_title": "ละทิ้งการเปลี่ยนแปลงหรือไม่?",
-      "discard_message": "การเปลี่ยนแปลงของคุณยังไม่ได้บันทึก",
-      "discard": "ละทิ้ง",
-      "keep_editing": "แก้ไขต่อ",
       "remove_entry": "นำออก",
       "close": "ปิด",
       "remove_category": "นำ {name} ออก",
@@ -4419,7 +4409,6 @@
       "edit": "แก้ไขกลุ่ม",
       "empty": "ยังไม่มีกลุ่มผู้ติดต่อ",
       "delete_confirm_title": "ลบกลุ่ม",
-      "delete_message": "กลุ่มจะถูกลบ ผู้ติดต่อในกลุ่มจะยังคงอยู่",
       "name_label": "ชื่อกลุ่ม",
       "name_placeholder": "เช่น ทีมงาน, ครอบครัว",
       "name_required": "จำเป็นต้องระบุชื่อกลุ่ม",
@@ -4434,7 +4423,8 @@
       "send_email_to": "ถึง (To)",
       "send_email_cc": "สำเนา (Cc)",
       "send_email_bcc": "สำเนาลับ (Bcc)",
-      "no_member_emails": "กลุ่มนี้ไม่มีสมาชิกที่มีที่อยู่อีเมล"
+      "no_member_emails": "กลุ่มนี้ไม่มีสมาชิกที่มีที่อยู่อีเมล",
+      "contacts_kept": "ผู้ติดต่อในกลุ่มจะยังคงอยู่"
     },
     "import": {
       "title": "นำเข้าผู้ติดต่อ",
@@ -4527,7 +4517,8 @@
       "move": "ผู้ติดต่อถัดไปหรือก่อนหน้า",
       "open": "เปิดผู้ติดต่อ",
       "menu": "เปิดเมนูของผู้ติดต่อ"
-    }
+    },
+    "category_taken": "มีหมวดหมู่ชื่อนี้อยู่แล้ว"
   },
   "ux_pim_contact": {
     "context_private": "บ้าน",
@@ -4705,7 +4696,6 @@
       "status_summary": "ตอบรับแล้ว {accepted} คน, รอดำเนินการ {pending} คน",
       "invited_by": "คำเชิญจาก {name}",
       "rsvp_label": "การตอบกลับของคุณ",
-      "cancel_notification": "ผู้เข้าร่วมจะได้รับการแจ้งเตือนการยกเลิก",
       "limit_warning": "มีผู้เข้าร่วมมากกว่า {max, plural, one {# คน} other {# คน}} (รวมผู้จัด): เซิร์ฟเวอร์อาจปฏิเสธการบันทึกกิจกรรมนี้ ผู้ดูแลระบบสามารถเพิ่มขีดจำกัดได้",
       "count": "{count, plural, one {ผู้เข้าร่วม 1 คน} other {ผู้เข้าร่วม # คน}}",
       "optional": "ไม่บังคับ",
@@ -4752,7 +4742,6 @@
     },
     "recurrence_scope": {
       "edit_title": "แก้ไขกิจกรรมที่เกิดซ้ำ",
-      "delete_title": "ลบกิจกรรมที่เกิดซ้ำ",
       "delete_question": "ลบกิจกรรมที่เกิดซ้ำหรือไม่?",
       "delete_this_message": "จะลบเฉพาะครั้งนี้ของ “{title}” และไม่สามารถเรียกคืนได้",
       "delete_following_message": "จะลบครั้งนี้และทุกครั้งถัดไปของ “{title}” และไม่สามารถเรียกคืนได้",
@@ -4762,7 +4751,6 @@
       "this_and_future": "กิจกรรมนี้และกิจกรรมที่ตามมา",
       "all_events": "ทุกกิจกรรมในชุดข้อมูล",
       "edit_task_title": "แก้ไขงานที่ทำซ้ำ",
-      "delete_task_question": "ลบงานที่ทำซ้ำหรือไม่?",
       "task_description": "นี่คืองานที่ทำซ้ำ คุณต้องการแก้ไขงานใดบ้าง?",
       "this_task": "เฉพาะงานนี้",
       "this_and_future_tasks": "งานนี้และงานถัดไป",
@@ -4772,22 +4760,39 @@
       "delete": "ลบ",
       "rsvp_title": "ตอบกลับกิจกรรมที่เกิดซ้ำ",
       "rsvp_description": "นี่คือกิจกรรมที่เกิดซ้ำ การตอบกลับของคุณจะนำไปใช้กับกิจกรรมใดบ้าง?",
-      "respond": "ตอบกลับ"
+      "respond": "ตอบกลับ",
+      "applies_to": "การเปลี่ยนแปลงมีผลกับ",
+      "short_this_event": "กิจกรรมนี้",
+      "short_this_task": "งานนี้",
+      "short_following_events": "รายการนี้และถัดไป",
+      "short_following_tasks": "รายการนี้และถัดไป",
+      "save_this_event": "บันทึกกิจกรรมนี้",
+      "save_following_events": "บันทึกรายการนี้และถัดไป",
+      "save_all_events": "บันทึกทุกกิจกรรม",
+      "save_this_task": "บันทึกงานนี้",
+      "save_following_tasks": "บันทึกรายการนี้และถัดไป",
+      "save_all_tasks": "บันทึกงานทั้งหมด",
+      "event_repeats": "กิจกรรมนี้เกิดซ้ำ",
+      "task_repeats": "งานนี้เกิดซ้ำ",
+      "delete_no_undo": "การลบไม่สามารถยกเลิกได้",
+      "delete_this_event": "ลบกิจกรรมนี้",
+      "delete_following_events": "ลบรายการนี้และถัดไป",
+      "delete_all_events": "ลบทุกกิจกรรม",
+      "delete_this_task": "ลบงานนี้",
+      "delete_following_tasks": "ลบรายการนี้และถัดไป",
+      "delete_all_tasks": "ลบงานทั้งหมด"
     },
     "discard": {
-      "title": "ละทิ้งการเปลี่ยนแปลงหรือไม่?",
-      "message": "การเปลี่ยนแปลงของคุณยังไม่ได้บันทึก",
-      "keep": "แก้ไขต่อ",
-      "confirm": "ละทิ้ง"
+      "done": "ละทิ้งการเปลี่ยนแปลงแล้ว"
     },
     "delete_dialog": {
       "event_title": "ลบกิจกรรมหรือไม่?",
       "event_message": "“{title}” จะถูกลบ และไม่สามารถเรียกคืนได้",
       "event_message_attendees": "“{title}” จะถูกลบ และผู้เข้าร่วมจะได้รับแจ้งการยกเลิก",
-      "task_title": "ลบงานหรือไม่?",
       "task_message": "“{title}” จะถูกลบ และไม่สามารถเรียกคืนได้",
       "subscription_title": "ยกเลิกการสมัครรับปฏิทินหรือไม่?",
-      "confirm": "ลบ"
+      "confirm": "ลบ",
+      "others_cancellation": "{count, plural, other {ผู้เข้าร่วมอีก {count} คนจะได้รับแจ้งการยกเลิก }}"
     },
     "attachments": {
       "title": "ไฟล์แนบ",
@@ -5081,7 +5086,8 @@
       "default_alerts_hint": "กิจกรรมใหม่ในปฏิทินนี้จะได้รับการแจ้งเตือนเหล่านี้ เว้นแต่คุณจะปรับเปลี่ยนในตัวกิจกรรม การเปลี่ยนแปลงที่นี่จะไม่มีผลต่อกิจกรรมเดิม การแจ้งเตือนทางอีเมลจะถูกส่งโดยเมลเซิร์ฟเวอร์",
       "default_alerts_timed": "กิจกรรมที่มีการระบุเวลา",
       "default_alerts_all_day": "กิจกรรมตลอดวัน",
-      "default_alerts_updated": "อัปเดตการแจ้งเตือนเริ่มต้นแล้ว"
+      "default_alerts_updated": "อัปเดตการแจ้งเตือนเริ่มต้นแล้ว",
+      "delete_calendar": "ลบปฏิทิน"
     },
     "subscription": {
       "title": "สมัครรับปฏิทิน",
@@ -5212,8 +5218,6 @@
     "quick_task_due_remove": "เก็บ “{words}” ไว้ในชื่อ",
     "rename_calendar": "เปลี่ยนชื่อ…",
     "rename_title": "เปลี่ยนชื่อปฏิทิน",
-    "rename_confirm": "เปลี่ยนชื่อ",
-    "rename_empty": "ป้อนชื่อ",
     "edit_calendar": "แก้ไข…",
     "default_alerts_open": "การแจ้งเตือนเริ่มต้น…",
     "share_open": "แชร์…",
@@ -6319,8 +6323,6 @@
       "count_mode_all": "ที่ยังไม่ได้อ่านและทั้งหมด",
       "count_mode_none": "ไม่แสดงตัวนับ",
       "delete": "ลบ",
-      "delete_title": "ลบโฟลเดอร์ไหม",
-      "confirm_delete": "คุณแน่ใจหรือไม่ว่าต้องการลบ “{name}”? อีเมลในโฟลเดอร์นี้จะถูกย้ายไปยังถังขยะ",
       "create": "สร้าง",
       "cancel": "ยกเลิก",
       "no_folders": "ไม่มีโฟลเดอร์ที่กำหนดเอง",

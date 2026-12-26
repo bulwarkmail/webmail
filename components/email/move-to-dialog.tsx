@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { Dialog } from "@/components/ui/dialog";
-import { AnchoredPopover, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
+import { AnchoredPopover, captureVisibleAnchorRect, useIsPhoneViewport, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
+import { isShown } from "@/lib/keyboard";
+import { emailKeyFor } from "@/lib/thread-utils";
+import { ROW_KEY_ATTR } from "./list-a11y";
 import { X } from "@/components/icons";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
@@ -25,7 +28,7 @@ interface MoveDialogRequest {
   selectedMailbox?: string;
   /** With `mailboxes`: whose folders they are, when not the active login's. */
   heading?: string;
-  /** When set on desktop, renders as an anchored popover near the trigger. */
+  /** The trigger, on a desktop. Without it, moveAnchor finds the place. */
   anchorRect?: PopoverAnchorRect | null;
   anchorRef?: RefObject<HTMLElement | null>;
 }
@@ -55,6 +58,30 @@ export function useChooseMoveFolder(): ((request: MoveDialogRequest) => void) | 
   return hosts > 0 ? open : undefined;
 }
 
+/**
+ * Where Move to… opens when a key, the palette or a menu asked for it: at the selection
+ * bar for several messages, at the reader's Move button or toolbar for the open one, else
+ * at the message's row. Null when none of them is on screen: the dialog then.
+ */
+function moveAnchor(emails: Email[]): PopoverAnchorRect | null {
+  if (typeof document === "undefined" || emails.length === 0) return null;
+  const selectors = [
+    ...(emails.length > 1 ? ['[data-testid="batch-move"]', "[data-batch-bar]", '[data-testid="pane-batch-move"]'] : []),
+    "[data-reader-move]", "[data-viewer-top-toolbar]", "[data-reader-header-actions]", "[data-conversation-header]",
+    ...emails.map((email) => `[${ROW_KEY_ATTR}="${CSS.escape(emailKeyFor(email))}"]`),
+    ...(emails.length > 1 ? ["[data-mv-list-toolbar]"] : []),
+  ];
+  for (const selector of selectors) {
+    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+      // Behind an open message the list keeps its place, unseen.
+      if (!isShown(el) || getComputedStyle(el).visibility === "hidden") continue;
+      const rect = captureVisibleAnchorRect(el);
+      if (rect) return rect;
+    }
+  }
+  return null;
+}
+
 interface MoveToDialogProps {
   /** The messages to move; the dialog is open while there are some. */
   emails: Email[];
@@ -69,14 +96,17 @@ interface MoveToDialogProps {
 }
 
 /**
- * Move to…: the same folders as the Move menus (lib/move-menu.ts), in a
- * dialog with a filter field. From the command palette, the Message menu and
+ * Move to…: the same folders as the Move menus (lib/move-menu.ts), with a
+ * filter field, beside what it moves; a dialog on phones. From the command palette, the Message menu and
  * "Choose folder…" in a long Move menu.
  */
-export function MoveToDialog({ emails, mailboxes, selectedMailbox, heading, onClose, onMove, anchorRect, anchorRef }: MoveToDialogProps) {
+export function MoveToDialog({ emails, mailboxes, selectedMailbox, heading, onClose, onMove, anchorRect: givenAnchor, anchorRef }: MoveToDialogProps) {
   const t = useTranslations("context_menu");
   const tCommon = useTranslations("common");
   const isMobile = useIsPhoneViewport();
+  // Mounted as it opens: the place is taken once and the list stays there.
+  const [foundAnchor] = useState(() => (givenAnchor ? null : moveAnchor(emails)));
+  const anchorRect = givenAnchor ?? foundAnchor;
   const model = useMoveMenu(mailboxes, {
     currentMailboxId: selectedMailbox,
     ownerAccountId: resolveMoveOwnerAccountId(emails[0], mailboxes, selectedMailbox),

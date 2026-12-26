@@ -256,14 +256,15 @@ describe('FileBrowser', () => {
     const { onRenameNode, onDeleteNode } = renderBrowser();
     fireEvent.contextMenu(within(tree()).getByText('Documents'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'rename' }));
-    const input = await screen.findByDisplayValue('Documents');
+    const input = within(tree()).getByRole('textbox', { name: 'name_rename' });
     fireEvent.change(input, { target: { value: 'Docs' } });
-    fireEvent.submit(input.closest('form')!);
+    fireEvent.keyDown(input, { key: 'Enter' });
     await vi.waitFor(() => expect(onRenameNode).toHaveBeenCalledWith('f-docs', 'Docs'));
+    await vi.waitFor(() => expect(screen.queryByTestId('files-name-field')).toBeNull());
 
     fireEvent.contextMenu(within(tree()).getByText('Documents'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'delete' }));
-    expect(onDeleteNode).toHaveBeenCalledWith('f-docs', 'Documents');
+    expect(onDeleteNode).toHaveBeenCalledWith('f-docs', 'Documents', expect.stringMatching(/^tree:/));
   });
 
   it('offers no rename or delete on a folder shared with the user', async () => {
@@ -380,15 +381,16 @@ describe('FileBrowser', () => {
     expect(document.activeElement).toBe(menu);
   });
 
-  it("renames in a dialog that selects the name without its extension and closes on Escape", async () => {
+  it("renames in the row, with the name selected without its extension, and leaves it on Escape", async () => {
     renderBrowser({ props: { selectedResources: new Set(['notes.txt']) } });
     fireEvent.keyDown(window, { key: 'F2' });
-    const dialog = screen.getByRole('dialog', { name: 'rename_title' });
-    const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const input = screen.getByRole('textbox', { name: 'name_rename' }) as HTMLInputElement;
     await waitFor(() => expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5]));
 
     fireEvent.keyDown(input, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'rename_title' })).toBeNull();
+    expect(screen.queryByTestId('files-name-field')).toBeNull();
+    expect(screen.getByTitle('notes.txt')).toBeInTheDocument();
   });
 
   it("deletes the selection with Backspace, as Mail does, and goes up a folder only with Alt+Up", () => {
@@ -396,7 +398,7 @@ describe('FileBrowser', () => {
     const onNavigate = vi.fn();
     renderBrowser({ props: { currentPath: '/Documents', selectedResources: new Set(['notes.txt']), onDelete, onNavigate } });
     fireEvent.keyDown(window, { key: 'Backspace' });
-    expect(onDelete).toHaveBeenCalledWith('notes.txt');
+    expect(onDelete).toHaveBeenCalledWith('notes.txt', expect.stringMatching(/^row:/));
     expect(onNavigate).not.toHaveBeenCalled();
 
     fireEvent.keyDown(window, { key: 'ArrowUp', altKey: true });

@@ -13,7 +13,7 @@ vi.mock('next-intl', () => ({
 describe('RecurrenceScopeDialog', () => {
   it('asks to delete with a question and says what goes for the chosen scope', () => {
     render(
-      <RecurrenceScopeDialog isOpen actionType="delete" eventTitle="Yoga" note="cancel_notification" onSelect={vi.fn()} onClose={vi.fn()} />,
+      <RecurrenceScopeDialog isOpen actionType="delete" eventTitle="Yoga" note="others_cancellation" onSelect={vi.fn()} onClose={vi.fn()} />,
     );
     const dialog = screen.getByRole('dialog', { name: 'delete_question' });
     expect(dialog).toHaveAccessibleDescription('delete_this_message(Yoga)');
@@ -22,7 +22,7 @@ describe('RecurrenceScopeDialog', () => {
     fireEvent.click(screen.getByLabelText('this_and_future'));
     expect(dialog).toHaveAccessibleDescription('delete_following_message(Yoga)');
     // The cancellation note for an organizer's event with participants
-    expect(screen.getByText('cancel_notification')).toBeInTheDocument();
+    expect(screen.getByText('others_cancellation')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'delete' }).className).toMatch(/destructive/);
   });
 
@@ -34,17 +34,12 @@ describe('RecurrenceScopeDialog', () => {
   });
 
   it('uses task wording when itemType is task', () => {
-    const { rerender } = render(
+    render(
       <RecurrenceScopeDialog isOpen actionType="edit" itemType="task" eventTitle="Bins" onSelect={vi.fn()} onClose={vi.fn()} />,
     );
     expect(screen.getByRole('dialog', { name: 'edit_task_title' })).toHaveAccessibleDescription('task_description');
     expect(screen.getByLabelText('this_task')).toBeInTheDocument();
     expect(screen.getByLabelText('this_and_future_tasks')).toBeInTheDocument();
     expect(screen.getByLabelText('all_tasks')).toBeInTheDocument();
-
-    rerender(
-      <RecurrenceScopeDialog isOpen actionType="delete" itemType="task" eventTitle="Bins" onSelect={vi.fn()} onClose={vi.fn()} />,
-    );
-    expect(screen.getByRole('dialog', { name: 'delete_task_question' })).toHaveAccessibleDescription('delete_this_message(Bins)');
   });
 });

@@ -598,8 +598,7 @@
     "moved_to_trash": "Déplacé dans la corbeille",
     "moved_to": "Déplacé vers {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail déplacé vers {mailbox}} other {# e-mails déplacés vers {mailbox}}}",
-    "new_folder_title": "Nouveau dossier",
-    "new_subfolder_title": "Nouveau sous-dossier"
+    "new_folder_title": "Nouveau dossier"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversation archivée} other {# conversations archivées}}",
@@ -1566,7 +1565,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirmer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "cannot_undo": "Cette action est irréversible."
   },
   "common": {
     "print": "Imprimer",
@@ -3056,8 +3056,6 @@
       "count_mode_all": "Non lus et total",
       "count_mode_none": "Aucun compteur",
       "delete": "Supprimer",
-      "delete_title": "Supprimer le dossier ?",
-      "confirm_delete": "Êtes-vous sûr de vouloir supprimer \"{name}\" ? Les e-mails de ce dossier seront déplacés dans la Corbeille.",
       "create": "Créer",
       "cancel": "Annuler",
       "no_folders": "Aucun dossier personnalisé",
@@ -4400,9 +4398,6 @@
     "mute_account_notifications": "Désactiver les notifications de ce compte",
     "unmute_account_notifications": "Réactiver les notifications de ce compte",
     "reset_folder_notifications": "Réinitialiser les notifications des dossiers",
-    "mark_all_confirm_title": "Marquer tous les dossiers comme lus",
-    "mark_all_confirm_message": "Marquer tous les messages non lus de votre compte personnel comme lus ?",
-    "empty_all_confirm_title": "Vider la corbeille de tous les comptes",
     "empty_all_confirm_message": "Supprimer définitivement {count, plural, one {le message} other {les # messages}} de la corbeille de tous vos comptes ? Impossible de revenir en arrière.",
     "empty_all_confirm_shared": "Cela inclut les comptes partagés {accounts}.",
     "empty_all_confirm_kept": "La corbeille de {accounts} reste telle quelle, car vous ne pouvez pas y supprimer.",
@@ -4411,9 +4406,7 @@
     "toast_error_empty_all": "Échec du vidage de la corbeille",
     "delete_confirm_title": "Supprimer le dossier",
     "delete_confirm_message": "Supprimer définitivement le dossier \"{name}\" ? Cette action est irréversible.",
-    "prompt_new_subfolder": "Entrez un nom pour le nouveau sous-dossier.",
     "prompt_new_folder": "Entrez un nom pour le nouveau dossier.",
-    "prompt_rename": "Entrez un nouveau nom pour ce dossier.",
     "toast_marked_read_count": "{count, plural, one {1 message marqué} other {# messages marqués}} comme lu(s)",
     "toast_already_read": "Aucun message non lu",
     "toast_emptied": "Dossier vidé",
@@ -4426,14 +4419,17 @@
     "toast_error_rename": "Échec du renommage du dossier",
     "toast_error_delete": "Échec de la suppression du dossier",
     "toast_error_delete_has_children": "Le dossier contient des sous-dossiers. Supprimez-les d'abord.",
-    "delete_with_contents_title": "Le dossier n'est pas vide",
     "delete_with_contents_message": "Le dossier « {name} » contient encore {count, plural, one {1 message} other {# messages}}. Supprimer le dossier et tous ses messages ? Cette action est irréversible.",
     "delete_with_contents_confirm": "Supprimer le dossier et les messages",
     "placeholder_folder_name": "Nom du dossier",
     "create": "Créer",
     "rename_confirm": "Renommer",
     "hide_folder": "Masquer de la barre latérale",
-    "change_shared_account_icon": "Modifier l’icône ou l’image…"
+    "change_shared_account_icon": "Modifier l’icône ou l’image…",
+    "mark_all_confirm": "Marquer tous les messages non lus de votre compte personnel comme lus ? Impossible de revenir en arrière.",
+    "name_in": "Nouveau dossier dans {parent}",
+    "name_rename": "Nouveau nom pour {name}",
+    "name_taken": "Il existe déjà un dossier portant ce nom."
   },
   "mail_p2_folders": {
     "all_folders": "Tous les dossiers",
@@ -4613,8 +4609,6 @@
     "insert_raw": "Insérer brut",
     "copy_suffix": "(copie)",
     "duplicate": "Dupliquer",
-    "delete_title": "Supprimer le modèle ?",
-    "delete_message": "Le modèle « {name} » sera supprimé définitivement.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Nom du destinataire",
@@ -4778,7 +4772,6 @@
     "clear_search": "Effacer la recherche",
     "import_vcard": "Importer vCard",
     "delete_named_title": "Supprimer {name} ?",
-    "delete_details_message": "Les adresses e-mail, numéros de téléphone, notes et toutes les autres informations seront supprimés. Cette action est irréversible.",
     "back_to_contacts": "Retour aux contacts",
     "back_to_email": "Retour à l'e-mail",
     "tabs": {
@@ -4790,7 +4783,6 @@
     },
     "address_books": {
       "create": "Nouveau carnet d'adresses",
-      "create_confirm": "Créer",
       "created": "Carnet d'adresses créé",
       "create_failed": "Échec de la création du carnet d'adresses",
       "title": "Mes Carnets d'adresses",
@@ -4817,7 +4809,8 @@
       "delete_failed": "Échec de la suppression du carnet d'adresses",
       "move_to": "Déplacer vers…",
       "move_title": "Déplacer vers un carnet d'adresses",
-      "move_here": "Déplacer ici"
+      "move_here": "Déplacer ici",
+      "confirm_delete_count": "Supprimer « {name} » et {count, plural, one {le contact qu’il contient} other {les # contacts qu’il contient}} ?"
     },
     "detail": {
       "emails": "Adresses e-mail",
@@ -4985,10 +4978,6 @@
       "add_phone": "Ajouter un téléphone",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "discard_title": "Abandonner les modifications ?",
-      "discard_message": "Vos modifications n'ont pas été enregistrées.",
-      "discard": "Abandonner",
-      "keep_editing": "Continuer l'édition",
       "remove_entry": "Retirer",
       "close": "Fermer",
       "remove_category": "Retirer {name}",
@@ -5017,7 +5006,6 @@
       "edit": "Modifier le groupe",
       "empty": "Aucun groupe",
       "delete_confirm_title": "Supprimer le groupe",
-      "delete_message": "Le groupe sera supprimé. Les contacts qu'il contient sont conservés.",
       "name_label": "Nom du groupe",
       "name_placeholder": "ex. Équipe, Famille",
       "name_required": "Le nom du groupe est requis",
@@ -5032,7 +5020,8 @@
       "send_email_to": "À",
       "send_email_cc": "Cc",
       "send_email_bcc": "Cci",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Les contacts qu'il contient sont conservés."
     },
     "import": {
       "title": "Importer des contacts",
@@ -5127,7 +5116,8 @@
       "menu": "Ouvrir le menu du contact"
     },
     "open_categories": "Ouvrir les catégories",
-    "row_actions": "Actions pour {name}"
+    "row_actions": "Actions pour {name}",
+    "category_taken": "Il existe déjà une catégorie portant ce nom."
   },
   "ux_pim_contact": {
     "context_private": "Domicile",
@@ -5305,7 +5295,6 @@
       "status_summary": "{accepted} accepté(s), {pending} en attente",
       "invited_by": "Invitation de {name}",
       "rsvp_label": "Votre réponse",
-      "cancel_notification": "Les participants seront informés de l'annulation",
       "limit_warning": "Plus de {max, plural, one {# participant} other {# participants}}, organisateur compris : le serveur risque de refuser d'enregistrer cet événement. Un administrateur peut relever la limite.",
       "count": "{count, plural, one {# participant} other {# participants}}",
       "optional": "Facultatif",
@@ -5352,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Modifier l'événement récurrent",
-      "delete_title": "Supprimer l'événement récurrent",
       "delete_question": "Supprimer l'événement récurrent ?",
       "delete_this_message": "Seule cette occurrence de « {title} » sera supprimée. Cette action est irréversible.",
       "delete_following_message": "Cette occurrence et toutes les suivantes de « {title} » seront supprimées. Cette action est irréversible.",
@@ -5362,7 +5350,6 @@
       "this_and_future": "Cet événement et les suivants",
       "all_events": "Tous les événements",
       "edit_task_title": "Modifier la tâche récurrente",
-      "delete_task_question": "Supprimer la tâche récurrente ?",
       "task_description": "Il s'agit d'une tâche récurrente. Quelles tâches souhaitez-vous modifier ?",
       "this_task": "Cette tâche uniquement",
       "this_and_future_tasks": "Cette tâche et les suivantes",
@@ -5372,22 +5359,39 @@
       "delete": "Supprimer",
       "rsvp_title": "Répondre à l'événement récurrent",
       "rsvp_description": "Ceci est un événement récurrent. À quels événements votre réponse s'applique-t-elle ?",
-      "respond": "Répondre"
+      "respond": "Répondre",
+      "applies_to": "La modification s'applique à",
+      "short_this_event": "Cet événement",
+      "short_this_task": "Cette tâche",
+      "short_following_events": "Celui-ci et les suivants",
+      "short_following_tasks": "Celle-ci et les suivantes",
+      "save_this_event": "Enregistrer cet événement",
+      "save_following_events": "Enregistrer celui-ci et les suivants",
+      "save_all_events": "Enregistrer tous les événements",
+      "save_this_task": "Enregistrer cette tâche",
+      "save_following_tasks": "Enregistrer celle-ci et les suivantes",
+      "save_all_tasks": "Enregistrer toutes les tâches",
+      "event_repeats": "Cet événement se répète.",
+      "task_repeats": "Cette tâche se répète.",
+      "delete_no_undo": "La suppression est irréversible.",
+      "delete_this_event": "Supprimer cet événement",
+      "delete_following_events": "Supprimer celui-ci et les suivants",
+      "delete_all_events": "Supprimer tous les événements",
+      "delete_this_task": "Supprimer cette tâche",
+      "delete_following_tasks": "Supprimer celle-ci et les suivantes",
+      "delete_all_tasks": "Supprimer toutes les tâches"
     },
     "discard": {
-      "title": "Abandonner les modifications ?",
-      "message": "Vos modifications n'ont pas été enregistrées.",
-      "keep": "Continuer l'édition",
-      "confirm": "Abandonner"
+      "done": "Modifications abandonnées"
     },
     "delete_dialog": {
       "event_title": "Supprimer l'événement ?",
       "event_message": "« {title} » sera supprimé. Cette action est irréversible.",
       "event_message_attendees": "« {title} » sera supprimé et les participants recevront une annulation.",
-      "task_title": "Supprimer la tâche ?",
       "task_message": "« {title} » sera supprimée. Cette action est irréversible.",
       "subscription_title": "Se désabonner du calendrier ?",
-      "confirm": "Supprimer"
+      "confirm": "Supprimer",
+      "others_cancellation": "{count, plural, one {L'autre participant reçoit une annulation.} other {Les {count} autres participants reçoivent une annulation.}}"
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -5678,7 +5682,8 @@
       "default_alerts_hint": "Les nouveaux événements de ce calendrier reçoivent ces rappels, sauf s'ils sont modifiés dans l'événement. Les modifier ici ne change pas les événements existants. Les rappels par e-mail sont envoyés par le serveur de messagerie.",
       "default_alerts_timed": "Événements avec une heure",
       "default_alerts_all_day": "Événements sur toute la journée",
-      "default_alerts_updated": "Rappels par défaut mis à jour"
+      "default_alerts_updated": "Rappels par défaut mis à jour",
+      "delete_calendar": "Supprimer le calendrier"
     },
     "subscription": {
       "title": "S'abonner à un agenda",
@@ -5812,8 +5817,6 @@
     "quick_task_due_remove": "Garder « {words} » dans le titre",
     "rename_calendar": "Renommer…",
     "rename_title": "Renommer le calendrier",
-    "rename_confirm": "Renommer",
-    "rename_empty": "Saisissez un nom.",
     "edit_calendar": "Modifier…",
     "default_alerts_open": "Rappels par défaut…",
     "share_open": "Partager…",
@@ -5970,7 +5973,6 @@
     "new_folder": "Nouveau dossier",
     "new_folder_name": "Nom du dossier",
     "rename": "Renommer",
-    "rename_title": "Renommer",
     "new_name": "Nouveau nom",
     "name_forbidden_chars": "Le serveur n'autorise pas ces caractères dans les noms : {chars}",
     "name_reserved": "Ce nom est réservé sur le serveur.",
@@ -6069,9 +6071,7 @@
     "move_here": "Déplacer ici",
     "paste_success": "Collé avec succès",
     "paste_error": "Échec du collage",
-    "new_text_file": "Nouveau fichier texte",
     "new_file": "Nouveau fichier",
-    "file_format": "Format",
     "format_text": "Fichier texte",
     "format_document": "Document",
     "format_spreadsheet": "Feuille de calcul",
@@ -6157,7 +6157,8 @@
     "close_preview": "Fermer",
     "previous_file": "Fichier précédent",
     "next_file": "Fichier suivant",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "name_taken": "Ce nom est déjà utilisé dans ce dossier."
   },
   "ux_pim_files": {
     "conflict_title": "{name} existe déjà.",
@@ -6172,7 +6173,9 @@
     "shared_with": "{name} est maintenant partagé avec {person}.",
     "send_message": "Envoyer un message",
     "share_mail_subject": "J’ai partagé {name} avec vous",
-    "share_mail_body": "Bonjour,\n\nJ’ai partagé « {name} » avec vous. Vous pouvez l’ouvrir ici :\n{link}"
+    "share_mail_body": "Bonjour,\n\nJ’ai partagé « {name} » avec vous. Vous pouvez l’ouvrir ici :\n{link}",
+    "conflict_here": "{name} est déjà ici. Remplacer conserve ses partages.",
+    "conflict_in": "{name} est déjà dans {folder}. Remplacer conserve ses partages."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Tout ajouter au calendrier",
@@ -7721,7 +7724,6 @@
   "menuAudit": {
     "offline_header": "Vous êtes hors ligne. Certaines actions ont besoin d’une connexion.",
     "files_new_folder": "Nouveau dossier…",
-    "files_new_file": "Nouveau fichier…",
     "files_new_text_file": "Nouveau fichier texte…",
     "files_upload_files": "Téléverser des fichiers…",
     "files_upload_folder": "Téléverser un dossier…",

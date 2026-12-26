@@ -731,6 +731,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
               aria-label={t('move_to')}
               aria-haspopup="menu"
               aria-expanded={moveMenuOpen}
+              data-reader-move=""
             >
               <FolderInput className="w-4 h-4" />
               {showToolbarLabels && <span data-toolbar-label="primary" className="text-3xs leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('move')}</span>}

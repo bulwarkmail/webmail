@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
-  Upload, FolderUp, FolderPlus, FilePlus, Trash2, TrashX, Download, Eye, X, FolderInput, History, Share, CursorText,
+  Upload, FolderUp, FolderPlus, Trash2, TrashX, Download, Eye, X, FolderInput, History, Share, CursorText,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -15,10 +15,16 @@ import { cn } from "@/lib/cn";
 import { sharedFilePages, type FileResource } from "@/stores/file-store";
 import { getFileIconByName } from "@/components/files/file-icons";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
+import { NewFileMenuItem } from "@/components/files/new-file-menu";
+import type { TreeNameField } from "@/components/files/use-files-naming";
 import { AccountScopeLabel } from "@/components/layout/account-scope-label";
 
 const COLLAPSED_KEY = "files-sidebar-collapsed";
 const RECENT_LIMIT = 8;
+const NO_FORMATS: string[] = [];
+
+/** The chevron's button with its margins and the gap after it: where a row's icon starts. */
+const CHEVRON_SLOT = 22;
 
 const ROW_STYLE = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 
@@ -56,21 +62,25 @@ export interface FilesSidebarProps {
   canCreate: boolean;
   onNavigate: (path: string, resourceId?: string | null) => void;
   onOpenRecent: (id: string) => void;
-  /** The label of the new-file entries: "New file" when documents can be made too (#1393). */
-  newFileLabel?: string;
+  /** Document formats a new file can have besides .txt (#1393). */
+  newFileFormats?: string[];
   onToggleFavorite: (path: string) => void;
   /** Move dragged items from the open folder into a folder (null = the root). */
   onDropItems: (names: string[], targetId: string | null) => void;
   canShare: (resource: FileResource) => boolean;
   onShare: (resource: FileResource) => void;
   /** Open a folder, then start creating or uploading there. */
-  onCreateIn: (path: string, id: string | null, kind: CreateKind) => void;
+  onCreateIn: (path: string, id: string | null, kind: CreateKind, ext?: string) => void;
   onRenameFolder: (folder: FileResource) => void;
   /** Move to… for a folder of the own drive. */
   onMoveFolder?: (folder: FileResource) => void;
   /** Download a folder as a zip. */
   onDownloadFolder?: (folder: FileResource) => void;
   onDeleteFolder: (folder: FileResource) => void;
+  /** A folder's new name, typed in its row. */
+  nameField?: TreeNameField | null;
+  /** What is asked in the place of a folder's row, or null. */
+  question?: (folder: FileResource) => React.ReactNode;
   /** Open the folder holding a recent file, with the file selected. */
   onRevealRecent: (id: string) => void;
   /** Left out when a device policy turned downloads off. */
@@ -95,7 +105,7 @@ export function FilesSidebar({
   canCreate,
   onNavigate,
   onOpenRecent,
-  newFileLabel,
+  newFileFormats = NO_FORMATS,
   onToggleFavorite,
   onDropItems,
   canShare,
@@ -105,6 +115,8 @@ export function FilesSidebar({
   onMoveFolder,
   onDownloadFolder,
   onDeleteFolder,
+  nameField,
+  question,
   onRevealRecent,
   onDownloadRecent,
   onRemoveRecent,
@@ -191,13 +203,19 @@ export function FilesSidebar({
     const isOpen = expanded.has(folder.id);
     const active = folder.id === currentParentId;
     const Icon = isOpen && children.length > 0 ? FolderOpen : Folder;
+    const start = 12 + depth * 14;
+    // The field and a question stand in for the row; the folders in it stay.
+    const instead = nameField?.id === folder.id
+      ? nameField.field(`${start + CHEVRON_SLOT}px`)
+      : question?.(folder);
     return (
       <div key={folder.id} role="listitem">
-        <div
+        {instead || <div
           data-nav-row=""
+          data-folder-id={folder.id}
           data-selected={active ? "true" : undefined}
           className={rowClass(active, dropTarget === folder.id)}
-          style={{ ...ROW_STYLE, paddingInlineStart: `${12 + depth * 14}px` }}
+          style={{ ...ROW_STYLE, paddingInlineStart: `${start}px` }}
           {...target({ kind: "folder", folder, path })}
           {...dropProps(folder.id, folder.id)}
         >
@@ -216,6 +234,7 @@ export function FilesSidebar({
           )}
           <button
             type="button"
+            data-folder-open=""
             onClick={() => onNavigate(path, folder.id)}
             aria-current={active ? "page" : undefined}
             className="flex items-center gap-2 flex-1 min-w-0 text-start"
@@ -224,7 +243,7 @@ export function FilesSidebar({
             <Icon className={cn("w-4 h-4 shrink-0", folder.isShared ? "text-primary" : "text-muted-foreground", active && "text-current")} />
             <span className="truncate">{folder.name}</span>
           </button>
-        </div>
+        </div>}
         {isOpen && children.length > 0 && (
           <div role="list">{children.map((child) => renderFolder(child, path, depth + 1))}</div>
         )}
@@ -264,7 +283,7 @@ export function FilesSidebar({
     <>
       <ContextMenuSeparator />
       <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => run(() => onCreateIn(path, id, "folder"))} />
-      <ContextMenuItem icon={FilePlus} label={newFileLabel ?? tMenu("files_new_text_file")} onClick={() => run(() => onCreateIn(path, id, "text"))} />
+      <NewFileMenuItem formats={newFileFormats} onPick={(ext) => run(() => onCreateIn(path, id, "text", ext))} />
       <ContextMenuItem icon={Upload} label={tMenu("files_upload_files")} onClick={() => run(() => onCreateIn(path, id, "files"))} />
       <ContextMenuItem icon={FolderUp} label={tMenu("files_upload_folder")} onClick={() => run(() => onCreateIn(path, id, "dir"))} />
     </>

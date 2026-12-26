@@ -598,8 +598,7 @@
     "moved_to_trash": "S'ha mogut a la Paperera",
     "moved_to": "Mogut a {mailbox}",
     "moved_count_to": "{count, plural, one {# correu mogut a {mailbox}} other {# correus moguts a {mailbox}}}",
-    "new_folder_title": "Carpeta nova",
-    "new_subfolder_title": "Subcarpeta nova"
+    "new_folder_title": "Carpeta nova"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversa arxivada} other {# converses arxivades}}",
@@ -1562,7 +1561,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirma",
-    "cancel": "Cancel·la"
+    "cancel": "Cancel·la",
+    "cannot_undo": "Això no es pot desfer."
   },
   "common": {
     "print": "Imprimeix",
@@ -3059,8 +3059,6 @@
       "count_mode_all": "No llegits i total",
       "count_mode_none": "Sense comptador",
       "delete": "Suprimeix",
-      "delete_title": "Voleu suprimir la carpeta?",
-      "confirm_delete": "Segur que voleu suprimir «{name}»? Els correus d'aquesta carpeta es mouran a la paperera.",
       "create": "Crea",
       "cancel": "Cancel·la",
       "no_folders": "Cap carpeta personalitzada",
@@ -4396,9 +4394,6 @@
     "mute_account_notifications": "Silencia les notificacions d'aquest compte",
     "unmute_account_notifications": "Activa les notificacions d'aquest compte",
     "reset_folder_notifications": "Restableix les notificacions de les carpetes",
-    "mark_all_confirm_title": "Marca totes les carpetes com a llegides",
-    "mark_all_confirm_message": "Voleu marcar tots els missatges no llegits del vostre compte personal com a llegits?",
-    "empty_all_confirm_title": "Buida la paperera de tots els comptes",
     "empty_all_confirm_message": "Vols suprimir per sempre {count, plural, one {el missatge} other {els # missatges}} de la paperera de tots els teus comptes? No es pot desfer.",
     "empty_all_confirm_shared": "Això inclou els comptes compartits {accounts}.",
     "empty_all_confirm_kept": "La paperera de {accounts} es queda com està, perquè no hi pots eliminar res.",
@@ -4407,9 +4402,7 @@
     "toast_error_empty_all": "No s’ha pogut buidar la paperera",
     "delete_confirm_title": "Suprimeix la carpeta",
     "delete_confirm_message": "Voleu suprimir definitivament la carpeta «{name}»? Aquesta acció no es pot desfer.",
-    "prompt_new_subfolder": "Introduïu un nom per a la subcarpeta nova.",
     "prompt_new_folder": "Introduïu un nom per a la carpeta nova.",
-    "prompt_rename": "Introduïu un nom nou per a aquesta carpeta.",
     "placeholder_folder_name": "Nom de la carpeta",
     "create": "Crea",
     "rename_confirm": "Canvia el nom",
@@ -4425,11 +4418,14 @@
     "toast_error_rename": "No s'ha pogut canviar el nom de la carpeta",
     "toast_error_delete": "No s'ha pogut suprimir la carpeta",
     "toast_error_delete_has_children": "La carpeta té subcarpetes. Elimineu-les primer.",
-    "delete_with_contents_title": "La carpeta no està buida",
     "delete_with_contents_message": "La carpeta \"{name}\" encara conté {count, plural, one {1 missatge} other {# missatges}}. Vols suprimir la carpeta i tots els seus missatges? No es pot desfer.",
     "delete_with_contents_confirm": "Suprimeix la carpeta i els missatges",
     "hide_folder": "Amaga de la barra lateral",
-    "change_shared_account_icon": "Canvia la icona o la imatge…"
+    "change_shared_account_icon": "Canvia la icona o la imatge…",
+    "mark_all_confirm": "Voleu marcar tots els missatges no llegits del vostre compte personal com a llegits? No es pot desfer.",
+    "name_in": "Carpeta nova a {parent}",
+    "name_rename": "Nom nou per a {name}",
+    "name_taken": "Ja hi ha una carpeta amb aquest nom."
   },
   "mail_p2_folders": {
     "all_folders": "Totes les carpetes",
@@ -4609,8 +4605,6 @@
     "insert_raw": "Insereix sense processar",
     "copy_suffix": "(còpia)",
     "duplicate": "Duplica",
-    "delete_title": "Voleu suprimir la plantilla?",
-    "delete_message": "La plantilla \"{name}\" se suprimirà definitivament.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Nom del destinatari",
@@ -4774,7 +4768,6 @@
     "clear_search": "Neteja la cerca",
     "import_vcard": "Importa vCard",
     "delete_named_title": "Voleu suprimir {name}?",
-    "delete_details_message": "Se suprimiran les adreces electròniques, els números de telèfon, les notes i la resta de dades. No es pot desfer.",
     "back_to_contacts": "Torna als contactes",
     "back_to_email": "Torna al correu",
     "open_categories": "Obre les categories",
@@ -4788,7 +4781,6 @@
     },
     "address_books": {
       "create": "Llibreta d'adreces nova",
-      "create_confirm": "Crea",
       "created": "Llibreta d'adreces creada",
       "create_failed": "No s'ha pogut crear la llibreta d'adreces",
       "title": "Les meves llibretes d'adreces",
@@ -4815,7 +4807,8 @@
       "delete_failed": "No s'ha pogut suprimir la llibreta d'adreces",
       "move_to": "Mou a…",
       "move_title": "Mou a una llibreta d'adreces",
-      "move_here": "Mou aquí"
+      "move_here": "Mou aquí",
+      "confirm_delete_count": "Voleu suprimir «{name}» i {count, plural, one {el contacte que conté} other {els # contactes que conté}}?"
     },
     "detail": {
       "emails": "Adreces electròniques",
@@ -4983,10 +4976,6 @@
       "add_phone": "Afegeix un telèfon",
       "save": "Desa",
       "cancel": "Cancel·la",
-      "discard_title": "Voleu descartar els canvis?",
-      "discard_message": "Els canvis no s'han desat.",
-      "discard": "Descarta",
-      "keep_editing": "Continua editant",
       "remove_entry": "Elimina",
       "close": "Tanca",
       "remove_category": "Elimina {name}",
@@ -5015,7 +5004,6 @@
       "edit": "Edita el grup",
       "empty": "Encara no hi ha grups",
       "delete_confirm_title": "Suprimeix el grup",
-      "delete_message": "Se suprimirà el grup. Els contactes que conté es conserven.",
       "name_label": "Nom del grup",
       "name_placeholder": "p. ex., Equip, Família",
       "name_required": "El nom del grup és obligatori",
@@ -5030,7 +5018,8 @@
       "send_email_to": "Per a",
       "send_email_cc": "CC",
       "send_email_bcc": "CCO",
-      "no_member_emails": "Aquest grup no té cap membre amb adreça electrònica."
+      "no_member_emails": "Aquest grup no té cap membre amb adreça electrònica.",
+      "contacts_kept": "Els contactes que conté es conserven."
     },
     "import": {
       "title": "Importa contactes",
@@ -5123,7 +5112,8 @@
       "move": "Contacte següent o anterior",
       "open": "Obre el contacte",
       "menu": "Obre el menú del contacte"
-    }
+    },
+    "category_taken": "Ja hi ha una categoria amb aquest nom."
   },
   "ux_pim_contact": {
     "context_private": "Casa",
@@ -5301,7 +5291,6 @@
       "status_summary": "{accepted} acceptats, {pending} pendents",
       "invited_by": "Invitació de {name}",
       "rsvp_label": "La vostra resposta",
-      "cancel_notification": "S'informarà els participants de la cancel·lació",
       "limit_warning": "Més de {max, plural, one {# participant} other {# participants}}, inclòs l'organitzador: és possible que el servidor es negui a desar aquest esdeveniment. Un administrador pot augmentar el límit.",
       "count": "{count, plural, one {# participant} other {# participants}}",
       "optional": "Opcional",
@@ -5348,7 +5337,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Edita l'esdeveniment periòdic",
-      "delete_title": "Suprimeix l'esdeveniment periòdic",
       "delete_question": "Voleu suprimir l'esdeveniment periòdic?",
       "delete_this_message": "Només se suprimirà aquesta repetició de «{title}». No es pot desfer.",
       "delete_following_message": "Se suprimiran aquesta repetició i totes les següents de «{title}». No es pot desfer.",
@@ -5358,7 +5346,6 @@
       "this_and_future": "Aquest i els següents esdeveniments",
       "all_events": "Tots els esdeveniments",
       "edit_task_title": "Edita la tasca periòdica",
-      "delete_task_question": "Voleu suprimir la tasca periòdica?",
       "task_description": "Aquesta és una tasca periòdica. Quines tasques voleu modificar?",
       "this_task": "Només aquesta tasca",
       "this_and_future_tasks": "Aquesta tasca i les següents",
@@ -5368,22 +5355,39 @@
       "delete": "Suprimeix",
       "rsvp_title": "Respon a l'esdeveniment periòdic",
       "rsvp_description": "Aquest és un esdeveniment periòdic. A quins esdeveniments s'aplica la vostra resposta?",
-      "respond": "Respon"
+      "respond": "Respon",
+      "applies_to": "El canvi s'aplica a",
+      "short_this_event": "Aquest esdeveniment",
+      "short_this_task": "Aquesta tasca",
+      "short_following_events": "Aquest i els següents",
+      "short_following_tasks": "Aquesta i les següents",
+      "save_this_event": "Desa aquest esdeveniment",
+      "save_following_events": "Desa aquest i els següents",
+      "save_all_events": "Desa tots els esdeveniments",
+      "save_this_task": "Desa aquesta tasca",
+      "save_following_tasks": "Desa aquesta i les següents",
+      "save_all_tasks": "Desa totes les tasques",
+      "event_repeats": "Aquest esdeveniment es repeteix.",
+      "task_repeats": "Aquesta tasca es repeteix.",
+      "delete_no_undo": "La supressió no es pot desfer.",
+      "delete_this_event": "Suprimeix aquest esdeveniment",
+      "delete_following_events": "Suprimeix aquest i els següents",
+      "delete_all_events": "Suprimeix tots els esdeveniments",
+      "delete_this_task": "Suprimeix aquesta tasca",
+      "delete_following_tasks": "Suprimeix aquesta i les següents",
+      "delete_all_tasks": "Suprimeix totes les tasques"
     },
     "discard": {
-      "title": "Voleu descartar els canvis?",
-      "message": "Els canvis no s'han desat.",
-      "keep": "Continua editant",
-      "confirm": "Descarta"
+      "done": "Canvis descartats"
     },
     "delete_dialog": {
       "event_title": "Voleu suprimir l'esdeveniment?",
       "event_message": "Se suprimirà «{title}». No es pot desfer.",
       "event_message_attendees": "Se suprimirà «{title}» i els participants rebran una cancel·lació.",
-      "task_title": "Voleu suprimir la tasca?",
       "task_message": "Se suprimirà «{title}». No es pot desfer.",
       "subscription_title": "Voleu cancel·lar la subscripció al calendari?",
-      "confirm": "Suprimeix"
+      "confirm": "Suprimeix",
+      "others_cancellation": "{count, plural, one {L'altre participant rep una cancel·lació.} other {Els altres {count} participants reben una cancel·lació.}}"
     },
     "attachments": {
       "title": "Fitxers adjunts",
@@ -5677,7 +5681,8 @@
       "default_alerts_hint": "Els esdeveniments nous d'aquest calendari reben aquests recordatoris, tret que es canviïn a l'esdeveniment. Canviar-los aquí no modifica els esdeveniments existents. Els recordatoris per correu els envia el servidor de correu.",
       "default_alerts_timed": "Esdeveniments amb hora",
       "default_alerts_all_day": "Esdeveniments de tot el dia",
-      "default_alerts_updated": "Recordatoris predeterminats actualitzats"
+      "default_alerts_updated": "Recordatoris predeterminats actualitzats",
+      "delete_calendar": "Suprimeix el calendari"
     },
     "subscription": {
       "title": "Subscriu-te a un calendari",
@@ -5808,8 +5813,6 @@
     "quick_task_due_remove": "Deixa «{words}» al títol",
     "rename_calendar": "Canvia el nom…",
     "rename_title": "Canvia el nom del calendari",
-    "rename_confirm": "Canvia el nom",
-    "rename_empty": "Escriviu un nom.",
     "edit_calendar": "Edita…",
     "default_alerts_open": "Recordatoris predeterminats…",
     "share_open": "Comparteix…",
@@ -6323,7 +6326,6 @@
     "new_folder": "Carpeta nova",
     "new_folder_name": "Nom de la carpeta",
     "rename": "Canvia el nom",
-    "rename_title": "Canvia el nom",
     "new_name": "Nom nou",
     "name_forbidden_chars": "El servidor no permet aquests caràcters als noms: {chars}",
     "name_reserved": "Aquest nom està reservat al servidor.",
@@ -6423,9 +6425,7 @@
     "move_here": "Mou aquí",
     "paste_success": "Enganxat correctament",
     "paste_error": "No s'ha pogut enganxar",
-    "new_text_file": "Fitxer de text nou",
     "new_file": "Fitxer nou",
-    "file_format": "Format",
     "format_text": "Fitxer de text",
     "format_document": "Document",
     "format_spreadsheet": "Full de càlcul",
@@ -6510,7 +6510,8 @@
     "close_preview": "Tanca",
     "previous_file": "Fitxer anterior",
     "next_file": "Fitxer següent",
-    "loading": "S'està carregant…"
+    "loading": "S'està carregant…",
+    "name_taken": "Aquest nom ja es fa servir en aquesta carpeta."
   },
   "ux_pim_files": {
     "conflict_title": "{name} ja existeix.",
@@ -6525,7 +6526,9 @@
     "shared_with": "{name} ara està compartit amb {person}.",
     "send_message": "Envia un missatge",
     "share_mail_subject": "He compartit {name} amb tu",
-    "share_mail_body": "Hola,\n\nHe compartit «{name}» amb tu. El pots obrir aquí:\n{link}"
+    "share_mail_body": "Hola,\n\nHe compartit «{name}» amb tu. El pots obrir aquí:\n{link}",
+    "conflict_here": "{name} ja és aquí. Substitueix en manté les comparticions.",
+    "conflict_in": "{name} ja és a {folder}. Substitueix en manté les comparticions."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Afegeix-ho tot al calendari",
@@ -7717,7 +7720,6 @@
   "menuAudit": {
     "offline_header": "No teniu connexió. Algunes accions la necessiten.",
     "files_new_folder": "Carpeta nova…",
-    "files_new_file": "Fitxer nou…",
     "files_new_text_file": "Fitxer de text nou…",
     "files_upload_files": "Puja fitxers…",
     "files_upload_folder": "Puja una carpeta…",

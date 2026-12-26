@@ -598,8 +598,7 @@
     "moved_to_trash": "Đã chuyển vào thùng rác",
     "moved_to": "Đã chuyển tới {mailbox}",
     "moved_count_to": "{count, plural, other {Đã chuyển # email tới {mailbox}}}",
-    "new_folder_title": "Thư mục mới",
-    "new_subfolder_title": "Thư mục con mới"
+    "new_folder_title": "Thư mục mới"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {Đã lưu trữ # cuộc trò chuyện}}",
@@ -1564,7 +1563,8 @@
   },
   "confirm_dialog": {
     "confirm": "Xác nhận",
-    "cancel": "Hủy"
+    "cancel": "Hủy",
+    "cannot_undo": "Điều này không thể hoàn tác được."
   },
   "common": {
     "print": "In",
@@ -3061,8 +3061,6 @@
       "count_mode_all": "Chưa đọc và tổng cộng",
       "count_mode_none": "Không hiển thị bộ đếm",
       "delete": "Xóa",
-      "delete_title": "Xóa thư mục?",
-      "confirm_delete": "Bạn có chắc chắn muốn xóa \"{name}\" không? Email trong thư mục này sẽ được chuyển vào Thùng rác.",
       "create": "Tạo",
       "cancel": "Hủy",
       "no_folders": "Không có thư mục tùy chỉnh",
@@ -4399,9 +4397,6 @@
     "mute_account_notifications": "Ẩn thông báo cho tài khoản này",
     "unmute_account_notifications": "Hiển thị thông báo cho tài khoản này",
     "reset_folder_notifications": "Đặt lại cài đặt thông báo thư mục",
-    "mark_all_confirm_title": "Đánh dấu tất cả các thư mục là đã đọc",
-    "mark_all_confirm_message": "Đánh dấu mọi thư chưa đọc trong tài khoản cá nhân của bạn là đã đọc?",
-    "empty_all_confirm_title": "Dọn sạch Thùng rác của tất cả tài khoản",
     "empty_all_confirm_message": "Xóa vĩnh viễn {count, plural, other {tất cả # thư}} trong Thùng rác của mọi tài khoản của bạn? Không thể hoàn tác.",
     "empty_all_confirm_shared": "Bao gồm cả các tài khoản được chia sẻ {accounts}.",
     "empty_all_confirm_kept": "Thùng rác của {accounts} được giữ nguyên vì bạn không có quyền xóa ở đó.",
@@ -4410,9 +4405,7 @@
     "toast_error_empty_all": "Không thể dọn sạch Thùng rác",
     "delete_confirm_title": "Xóa thư mục",
     "delete_confirm_message": "Xóa vĩnh viễn thư mục \"{name}\"? Không thể hoàn tác hành động này.",
-    "prompt_new_subfolder": "Nhập tên cho thư mục con mới.",
     "prompt_new_folder": "Nhập tên cho thư mục mới.",
-    "prompt_rename": "Nhập tên mới cho thư mục này.",
     "placeholder_folder_name": "Tên thư mục",
     "create": "Tạo",
     "rename_confirm": "Đổi tên",
@@ -4428,10 +4421,13 @@
     "toast_error_rename": "Không đổi tên được thư mục",
     "toast_error_delete": "Không xóa được thư mục",
     "toast_error_delete_has_children": "Thư mục có các thư mục con. Loại bỏ chúng đầu tiên.",
-    "delete_with_contents_title": "Thư mục không trống",
     "delete_with_contents_message": "Thư mục \"{name}\" vẫn chứa {count, plural, one {1 thư} other {# thư}}. Xóa thư mục và tất cả thư của nó? Điều này không thể hoàn tác được.",
     "delete_with_contents_confirm": "Xóa thư mục và thư",
-    "hide_folder": "Ẩn khỏi thanh bên"
+    "hide_folder": "Ẩn khỏi thanh bên",
+    "mark_all_confirm": "Đánh dấu mọi thư chưa đọc trong tài khoản cá nhân của bạn là đã đọc? Không thể hoàn tác.",
+    "name_in": "Thư mục mới trong {parent}",
+    "name_rename": "Tên mới cho {name}",
+    "name_taken": "Đã có thư mục mang tên này."
   },
   "mail_p2_folders": {
     "all_folders": "Tất cả thư mục",
@@ -4611,8 +4607,6 @@
     "insert_raw": "Chèn thô",
     "copy_suffix": "(sao chép)",
     "duplicate": "Nhân bản",
-    "delete_title": "Xóa mẫu?",
-    "delete_message": "Mẫu \"{name}\" sẽ bị xóa vĩnh viễn.",
     "placeholder": "Biến",
     "placeholders": {
       "recipient_name": "Tên người nhận",
@@ -4776,7 +4770,6 @@
     "clear_search": "Xóa tìm kiếm",
     "import_vcard": "Nhập vCard",
     "delete_named_title": "Xóa {name}?",
-    "delete_details_message": "Địa chỉ email, số điện thoại, ghi chú và tất cả các chi tiết khác sẽ bị xóa. Bạn không thể hoàn tác việc này.",
     "back_to_contacts": "Quay lại danh bạ",
     "back_to_email": "Quay lại email",
     "open_categories": "Mở danh mục",
@@ -4790,7 +4783,6 @@
     },
     "address_books": {
       "create": "Sổ địa chỉ mới",
-      "create_confirm": "Tạo",
       "created": "Sổ địa chỉ đã được tạo",
       "create_failed": "Không thể tạo sổ địa chỉ",
       "title": "Sổ địa chỉ của tôi",
@@ -4817,7 +4809,8 @@
       "delete_failed": "Không thể xóa sổ địa chỉ",
       "move_to": "Di chuyển đến…",
       "move_title": "Di chuyển đến sổ địa chỉ",
-      "move_here": "Di chuyển đến đây"
+      "move_here": "Di chuyển đến đây",
+      "confirm_delete_count": "Xóa \"{name}\" và {count, plural, other {tất cả # liên hệ trong đó}}?"
     },
     "detail": {
       "emails": "Địa chỉ email",
@@ -4985,10 +4978,6 @@
       "add_phone": "Thêm điện thoại",
       "save": "Lưu",
       "cancel": "Hủy",
-      "discard_title": "Hủy thay đổi?",
-      "discard_message": "Những thay đổi của bạn chưa được lưu.",
-      "discard": "Loại bỏ",
-      "keep_editing": "Tiếp tục chỉnh sửa",
       "remove_entry": "Xóa",
       "close": "Đóng",
       "remove_category": "Xóa {name}",
@@ -5017,7 +5006,6 @@
       "edit": "Chỉnh sửa nhóm",
       "empty": "Chưa có nhóm nào",
       "delete_confirm_title": "Xóa nhóm",
-      "delete_message": "Nhóm sẽ bị xóa. Các liên hệ trong đó được lưu giữ.",
       "name_label": "Tên nhóm",
       "name_placeholder": "Ví dụ: Đội, Gia đình",
       "name_required": "Tên nhóm là bắt buộc",
@@ -5032,7 +5020,8 @@
       "send_email_to": "Đến",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Nhóm này không có thành viên nào có địa chỉ email."
+      "no_member_emails": "Nhóm này không có thành viên nào có địa chỉ email.",
+      "contacts_kept": "Các liên hệ trong đó được lưu giữ."
     },
     "import": {
       "title": "Nhập danh bạ",
@@ -5125,7 +5114,8 @@
       "move": "Liên hệ tiếp theo hoặc trước đó",
       "open": "Mở liên hệ",
       "menu": "Mở menu của liên hệ"
-    }
+    },
+    "category_taken": "Đã có danh mục mang tên này."
   },
   "ux_pim_contact": {
     "context_private": "Nhà riêng",
@@ -5303,7 +5293,6 @@
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",
       "rsvp_label": "Phản hồi của bạn",
-      "cancel_notification": "Người tham gia sẽ được thông báo về việc hủy bỏ",
       "limit_warning": "Nhiều hơn {max, plural, one {# người tham gia} other {# người tham gia}}, bao gồm cả người tổ chức: máy chủ có thể từ chối lưu sự kiện này. Quản trị viên có thể tăng giới hạn.",
       "count": "{count, plural, one {# người tham gia} other {# người tham gia}}",
       "optional": "Không bắt buộc",
@@ -5350,7 +5339,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Chỉnh sửa sự kiện định kỳ",
-      "delete_title": "Xóa sự kiện định kỳ",
       "delete_question": "Xóa sự kiện định kỳ?",
       "delete_this_message": "Chỉ lần xuất hiện \"{title}\" này mới bị xóa. Không thể hoàn tác việc này.",
       "delete_following_message": "Lần xuất hiện này và mọi lần xuất hiện sau này của \"{title}\" sẽ bị xóa. Không thể hoàn tác việc này.",
@@ -5360,7 +5348,6 @@
       "this_and_future": "Sự kiện này và các sự kiện tiếp theo",
       "all_events": "Tất cả sự kiện",
       "edit_task_title": "Chỉnh sửa tác vụ lặp lại",
-      "delete_task_question": "Xóa tác vụ lặp lại?",
       "task_description": "Đây là tác vụ lặp lại. Bạn muốn chỉnh sửa những tác vụ nào?",
       "this_task": "Chỉ tác vụ này",
       "this_and_future_tasks": "Tác vụ này và các tác vụ sau",
@@ -5370,22 +5357,39 @@
       "delete": "Xóa",
       "rsvp_title": "Phản hồi sự kiện định kỳ",
       "rsvp_description": "Đây là một sự kiện định kỳ. Phản hồi của bạn áp dụng cho những sự kiện nào?",
-      "respond": "Trả lời"
+      "respond": "Trả lời",
+      "applies_to": "Áp dụng thay đổi cho",
+      "short_this_event": "Sự kiện này",
+      "short_this_task": "Tác vụ này",
+      "short_following_events": "Sự kiện này và sau đó",
+      "short_following_tasks": "Tác vụ này và sau đó",
+      "save_this_event": "Lưu sự kiện này",
+      "save_following_events": "Lưu sự kiện này và sau đó",
+      "save_all_events": "Lưu tất cả sự kiện",
+      "save_this_task": "Lưu tác vụ này",
+      "save_following_tasks": "Lưu tác vụ này và sau đó",
+      "save_all_tasks": "Lưu tất cả tác vụ",
+      "event_repeats": "Sự kiện này lặp lại.",
+      "task_repeats": "Tác vụ này lặp lại.",
+      "delete_no_undo": "Không thể hoàn tác việc xóa.",
+      "delete_this_event": "Xóa sự kiện này",
+      "delete_following_events": "Xóa sự kiện này và sau đó",
+      "delete_all_events": "Xóa tất cả sự kiện",
+      "delete_this_task": "Xóa tác vụ này",
+      "delete_following_tasks": "Xóa tác vụ này và sau đó",
+      "delete_all_tasks": "Xóa tất cả tác vụ"
     },
     "discard": {
-      "title": "Hủy thay đổi?",
-      "message": "Những thay đổi của bạn chưa được lưu.",
-      "keep": "Tiếp tục chỉnh sửa",
-      "confirm": "Loại bỏ"
+      "done": "Đã hủy thay đổi"
     },
     "delete_dialog": {
       "event_title": "Xóa sự kiện?",
       "event_message": "\"{title}\" sẽ bị xóa. Không thể hoàn tác việc này.",
       "event_message_attendees": "\"{title}\" sẽ bị xóa và thông báo hủy sẽ được gửi đến người tham gia.",
-      "task_title": "Xóa công việc?",
       "task_message": "\"{title}\" sẽ bị xóa. Không thể hoàn tác việc này.",
       "subscription_title": "Hủy đăng ký khỏi lịch?",
-      "confirm": "Xóa"
+      "confirm": "Xóa",
+      "others_cancellation": "{count, plural, other {{count} người tham gia khác sẽ nhận được thông báo hủy.}}"
     },
     "attachments": {
       "title": "Tệp đính kèm",
@@ -5679,7 +5683,8 @@
       "default_alerts_hint": "Các sự kiện mới trong lịch này sẽ nhận được những lời nhắc này trừ khi bạn thay đổi chúng trong sự kiện. Việc thay đổi chúng ở đây không thay đổi các sự kiện hiện có. Lời nhắc qua email được gửi bởi máy chủ thư.",
       "default_alerts_timed": "Sự kiện có thời điểm",
       "default_alerts_all_day": "Sự kiện cả ngày",
-      "default_alerts_updated": "Đã cập nhật lời nhắc mặc định"
+      "default_alerts_updated": "Đã cập nhật lời nhắc mặc định",
+      "delete_calendar": "Xóa lịch"
     },
     "subscription": {
       "title": "Đăng ký một lịch",
@@ -5810,8 +5815,6 @@
     "quick_task_due_remove": "Giữ “{words}” trong tiêu đề",
     "rename_calendar": "Đổi tên…",
     "rename_title": "Đổi tên lịch",
-    "rename_confirm": "Đổi tên",
-    "rename_empty": "Nhập tên.",
     "edit_calendar": "Chỉnh sửa…",
     "default_alerts_open": "Lời nhắc mặc định…",
     "share_open": "Chia sẻ…",
@@ -6325,7 +6328,6 @@
     "new_folder": "Thư mục mới",
     "new_folder_name": "Tên thư mục",
     "rename": "Đổi tên",
-    "rename_title": "Đổi tên",
     "new_name": "Tên mới",
     "name_forbidden_chars": "Máy chủ không cho phép các ký tự này trong tên: {chars}",
     "name_reserved": "Tên này được bảo lưu trên máy chủ.",
@@ -6425,9 +6427,7 @@
     "move_here": "Di chuyển đến đây",
     "paste_success": "Đã dán",
     "paste_error": "Không thể dán",
-    "new_text_file": "Tệp văn bản mới",
     "new_file": "Tệp mới",
-    "file_format": "Định dạng",
     "format_text": "Tệp văn bản",
     "format_document": "Tài liệu",
     "format_spreadsheet": "Bảng tính",
@@ -6512,7 +6512,8 @@
     "close_preview": "Đóng",
     "previous_file": "Tệp trước",
     "next_file": "Tệp tiếp theo",
-    "loading": "Đang tải…"
+    "loading": "Đang tải…",
+    "name_taken": "Tên này đã được dùng trong thư mục này."
   },
   "ux_pim_files": {
     "conflict_title": "{name} đã tồn tại.",
@@ -6527,7 +6528,9 @@
     "shared_with": "{name} giờ đã được chia sẻ với {person}.",
     "send_message": "Gửi tin nhắn",
     "share_mail_subject": "Tôi đã chia sẻ {name} với bạn",
-    "share_mail_body": "Chào bạn,\n\nTôi đã chia sẻ \"{name}\" với bạn. Bạn có thể mở tại đây:\n{link}"
+    "share_mail_body": "Chào bạn,\n\nTôi đã chia sẻ \"{name}\" với bạn. Bạn có thể mở tại đây:\n{link}",
+    "conflict_here": "{name} đã có ở đây. Thay thế giữ nguyên các chia sẻ của tệp.",
+    "conflict_in": "{name} đã có trong {folder}. Thay thế giữ nguyên các chia sẻ của tệp."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Thêm tất cả vào lịch",
@@ -7719,7 +7722,6 @@
   "menuAudit": {
     "offline_header": "Bạn đang ngoại tuyến. Một số thao tác cần kết nối.",
     "files_new_folder": "Thư mục mới…",
-    "files_new_file": "Tệp mới…",
     "files_new_text_file": "Tệp văn bản mới…",
     "files_upload_files": "Tải tệp lên…",
     "files_upload_folder": "Tải lên thư mục…",

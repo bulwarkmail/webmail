@@ -4,6 +4,7 @@ import { PUSH_NOTIFICATION_PROMPT_DELAY_MS, PushNotificationPrompt } from "../pu
 import { PWA_INSTALL_PROMPT_VISIBILITY_EVENT } from "../pwa-install-prompt";
 import { jmapSetError } from "@/lib/jmap/core/errors";
 import { setNoThirdPartyTraffic } from "@/lib/third-party-mode";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useUIStore } from "@/stores/ui-store";
 
 const mocks = vi.hoisted(() => ({
@@ -522,6 +523,16 @@ describe("PushNotificationPrompt", () => {
 
     act(() => useUIStore.getState().endComposing());
     expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("waits while a form or a preview has its buttons there", async () => {
+    const Form = () => { useCornerInUse(); return null; };
+    const { rerender } = render(<PushNotificationPrompt />);
+    await advancePromptDelay();
+    expect(screen.getByText("title")).toBeInTheDocument();
+
+    rerender(<><PushNotificationPrompt /><Form /></>);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
   it("waits for the full policy before re-syncing push on a cold start (#2128)", async () => {

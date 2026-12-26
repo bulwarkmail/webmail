@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { UsersGroup, Pencil, Trash2, UserMinus, Mail, MoreVertical, Printer } from "@/components/icons";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
@@ -20,6 +21,8 @@ interface ContactGroupDetailProps {
   addressMembers?: string[];
   onEdit: () => void;
   onDelete: () => void;
+  /** Draws the header's buttons, or what is asked in their place. */
+  placeQuestion?: (buttons: ReactNode, className: string) => ReactNode;
   onRemoveMember: (memberId: string) => void;
   onSelectMember: (id: string) => void;
   /** Compose an email to every member with the recipients placed in `field`. */
@@ -35,6 +38,7 @@ export function ContactGroupDetail({
   addressMembers = [],
   onEdit,
   onDelete,
+  placeQuestion = (buttons) => buttons,
   onRemoveMember,
   onSelectMember,
   onComposeGroup,
@@ -52,7 +56,7 @@ export function ContactGroupDetail({
   return (
     <div className={"flex flex-col h-full overflow-y-auto"}>
       <div data-window-top-row="" className={cn("border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-6")}>
-        <div className={cn("flex gap-4", isMobile ? "flex-col" : "items-start justify-between")}>
+        <div className={cn("flex gap-4", isMobile ? "flex-col" : "flex-wrap items-start justify-between")}>
           <div className="flex items-center gap-4">
             <div className={cn("rounded-full bg-primary/10 flex items-center justify-center", isMobile ? "w-12 h-12" : "w-14 h-14")}>
               <UsersGroup className={cn("text-primary", isMobile ? "w-6 h-6" : "w-8 h-8")} />
@@ -64,6 +68,7 @@ export function ContactGroupDetail({
               </p>
             </div>
           </div>
+          {placeQuestion((
           <div className="flex items-center gap-1.5">
             <Button variant="outline" size="xs" onClick={onEdit} className="gap-1.5 touch-manipulation">
               <Pencil />
@@ -86,6 +91,7 @@ export function ContactGroupDetail({
               <ContextMenuItem icon={Trash2} label={t("groups.delete")} destructive onClick={() => { menu.closeContextMenu(); onDelete(); }} />
             </ContextMenu>
           </div>
+          ), isMobile ? "-mx-4 w-[calc(100%+2rem)] px-4" : "-mx-6 w-[calc(100%+3rem)] px-6")}
         </div>
         {onComposeGroup && hasEmailMembers && (
           <div className="flex flex-wrap items-center gap-2 mt-4">

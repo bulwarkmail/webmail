@@ -1,7 +1,7 @@
 "use client";
 
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
-import { useMemo, useState, useCallback, useRef, type DragEvent } from "react";
+import { Fragment, useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Users, UsersGroup, Building2, User, Plus, Book, ChevronRight, ChevronDown, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, MoreVertical, UsersPlus, Share, CursorText } from "@/components/icons";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
@@ -13,6 +13,7 @@ import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import { IconButton } from "@/components/ui/icon-button";
+import { InlineNameField } from "@/components/ui/inline-name-field";
 import { cn } from "@/lib/cn";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { getContactDisplayName, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
@@ -33,18 +34,25 @@ interface ContactsSidebarProps {
   onCreateGroup: () => void;
   onCreateContact: () => void;
   onCreateAddressBook?: () => void;
+  /** Set while a new address book is being named in the list. */
+  newAddressBook?: { onSave: (name: string) => Promise<string | null>; onClose: () => void } | null;
   onImport?: () => void;
   onEditGroup?: (groupId: string) => void;
   onDeleteGroup?: (groupId: string) => void;
   onComposeGroup?: (groupId: string, field: "to" | "cc" | "bcc") => void;
   onDropContacts?: (contactIds: string[], addressBook: AddressBook) => void;
   onDropContactsToCategory?: (contactIds: string[], keyword: string) => void;
-  onRenameAddressBook?: (addressBook: AddressBook) => void;
+  /** Resolves with why the name couldn't be saved, for under its field. */
+  onRenameAddressBook?: (addressBook: AddressBook, name: string) => Promise<string | null>;
   onShareAddressBook?: (addressBook: AddressBook) => void;
   onSetDefaultAddressBook?: (addressBook: AddressBook) => void;
   onCreateContactInBook?: (addressBook: AddressBook) => void;
-  onDeleteAddressBook?: (addressBook: AddressBook) => void;
-  onRenameKeyword?: (keyword: string) => void;
+  /** `count`: the contacts in it, once they are loaded. */
+  onDeleteAddressBook?: (addressBook: AddressBook, count: number) => void;
+  /** Draws the row of a group or address book, or what is asked in its place. */
+  placeQuestion?: (row: { groupId: string } | { addressBookId: string }, children: React.ReactNode) => React.ReactNode;
+  /** As onRenameAddressBook. */
+  onRenameKeyword?: (keyword: string, name: string) => Promise<string | null>;
   /** Take the category off every contact. */
   onDeleteKeyword?: (keyword: string) => void;
   /** Entries in the company directory; the Directory entry shows only when set. */
@@ -90,6 +98,7 @@ export function ContactsSidebar({
   onCreateGroup,
   onCreateContact,
   onCreateAddressBook,
+  newAddressBook,
   onImport,
   onEditGroup,
   onDeleteGroup,
@@ -101,6 +110,7 @@ export function ContactsSidebar({
   onSetDefaultAddressBook,
   onCreateContactInBook,
   onDeleteAddressBook,
+  placeQuestion = (_row, children) => children,
   onRenameKeyword,
   onDeleteKeyword,
   directoryCount,
@@ -123,6 +133,13 @@ export function ContactsSidebar({
     menuLabel: t("row_actions", { name: shownName.addressBook(book) }),
     menuOpen: bookContextMenu.isOpen && bookContextMenu.data?.id === book.id,
   } : {};
+
+  // The address book or category being renamed, in its row.
+  const [renaming, setRenaming] = useState<{ bookId: string } | { keyword: string } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowButton = (name: string, value: string) => listRef.current?.querySelector<HTMLElement>(`[${name}="${CSS.escape(value)}"] > button`);
+  // The row a renamed category has afterwards, for the focus.
+  const renamedTo = useRef<string | null>(null);
 
   const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const newMenu = useContextMenu<null>();
@@ -250,6 +267,55 @@ export function ContactsSidebar({
     return counts;
   }, [groups, individuals]);
 
+  const renderBook = (book: AddressBook) => {
+    if (renaming && "bookId" in renaming && renaming.bookId === book.id && onRenameAddressBook) {
+      return (
+        <InlineNameField
+          key={book.id}
+          label={t("address_books.rename")}
+          placeholder={t("address_books.name_label")}
+          defaultValue={shownName.addressBook(book)}
+          onSave={(name) => onRenameAddressBook(book, name)}
+          onClose={() => setRenaming(null)}
+          returnFocusTo={() => rowButton("data-book-id", book.id)}
+          icon={<Book className="w-4 h-4" />}
+          indent={ROW_INDENT}
+          testId="address-book-name-field"
+        />
+      );
+    }
+    return (
+      <Fragment key={book.id}>
+        {placeQuestion({ addressBookId: book.id }, (
+          <AddressBookItem
+            book={book}
+            isActive={typeof activeCategory === "object" && "addressBookId" in activeCategory && activeCategory.addressBookId === book.id}
+            contactCount={contactCountByBook[book.id] || 0}
+            onSelect={() => onSelectCategory({ addressBookId: book.id })}
+            onDropContacts={onDropContacts}
+            {...bookMenu(book)}
+          />
+        ))}
+      </Fragment>
+    );
+  };
+  // Two categories with one name would become one for good.
+  const categoryTaken = (name: string, own: string) => allKeywords.some(([other]) => other !== own && other.toLowerCase() === name.toLowerCase());
+  const newBookField = newAddressBook && (
+    <InlineNameField
+      label={t("address_books.create")}
+      placeholder={t("address_books.name_label")}
+      onSave={newAddressBook.onSave}
+      onClose={newAddressBook.onClose}
+      icon={<Book className="w-4 h-4" />}
+      indent={ROW_INDENT}
+      testId="address-book-name-field"
+    />
+  );
+  const booksFolded = collapsed.addressBooks && !newBookField;
+  // It is made in the active login's own books.
+  const newBookInAccount = localAccountGroups.some((group) => group.key === activeLocalAccountId);
+
   return (
     <div className={"flex flex-col h-full bg-secondary"}>
       {/* Header */}
@@ -280,7 +346,7 @@ export function ContactsSidebar({
       </div>
 
       {/* Navigation */}
-      <div className="flex-1 overflow-y-auto py-1" {...place.area(null)}>
+      <div ref={listRef} className="flex-1 overflow-y-auto py-1" {...place.area(null)}>
         {/* All contacts */}
         <button
           onClick={() => onSelectCategory("all")}
@@ -332,7 +398,8 @@ export function ContactsSidebar({
         {multiAccountMode && localAccountGroups.length > 0 ? (
           localAccountGroups.map((group) => {
             const sectionKey = `account-${group.key}`;
-            const expanded = !collapsed[sectionKey];
+            const newBookHere = group.key === activeLocalAccountId ? newBookField : null;
+            const expanded = !collapsed[sectionKey] || !!newBookHere;
             const { owned, sharedGroups } = group.split;
             return (
               <div key={group.key} className="mt-2">
@@ -355,22 +422,13 @@ export function ContactsSidebar({
                 </div>
                 {expanded && (
                   <div className="ps-2">
-                    {owned.length > 0 && (
+                    {(owned.length > 0 || newBookHere) && (
                       <div className="mt-1">
                         <div className="px-3 py-0.5 text-2xs font-medium text-muted-foreground">
                           {t("address_books.title")}
                         </div>
-                        {owned.map((book) => (
-                          <AddressBookItem
-                            key={book.id}
-                            book={book}
-                            isActive={typeof activeCategory === "object" && "addressBookId" in activeCategory && activeCategory.addressBookId === book.id}
-                            contactCount={contactCountByBook[book.id] || 0}
-                            onSelect={() => onSelectCategory({ addressBookId: book.id })}
-                            onDropContacts={onDropContacts}
-                            {...bookMenu(book)}
-                          />
-                        ))}
+                        {owned.map(renderBook)}
+                        {newBookHere}
                       </div>
                     )}
                     {sharedGroups.map((sg) => (
@@ -379,17 +437,7 @@ export function ContactsSidebar({
                           <Share className="w-3 h-3" />
                           {sg.label}
                         </div>
-                        {sg.items.map((book) => (
-                          <AddressBookItem
-                            key={book.id}
-                            book={book}
-                            isActive={typeof activeCategory === "object" && "addressBookId" in activeCategory && activeCategory.addressBookId === book.id}
-                            contactCount={contactCountByBook[book.id] || 0}
-                            onSelect={() => onSelectCategory({ addressBookId: book.id })}
-                            onDropContacts={onDropContacts}
-                            {...bookMenu(book)}
-                          />
-                        ))}
+                        {sg.items.map(renderBook)}
                       </div>
                     ))}
                   </div>
@@ -398,15 +446,15 @@ export function ContactsSidebar({
             );
           })
         ) : (
-          personalBooks.length > 0 && (
+          (personalBooks.length > 0 || newBookField) && (
             <div className="mt-2">
               <div className="flex items-center px-3 py-1 group">
                 <button
                   onClick={() => toggleSection("addressBooks")}
-                  aria-expanded={!collapsed.addressBooks}
+                  aria-expanded={!booksFolded}
                   className="flex items-center gap-1 flex-1 text-start"
                 >
-                  <SectionTitle collapsed={collapsed.addressBooks}>{t("address_books.title")}</SectionTitle>
+                  <SectionTitle collapsed={booksFolded}>{t("address_books.title")}</SectionTitle>
                 </button>
                 <IconButton
                   label={t("address_books.manage")}
@@ -420,20 +468,12 @@ export function ContactsSidebar({
                   <Settings className="text-muted-foreground" />
                 </IconButton>
               </div>
-              {!collapsed.addressBooks && personalBooks.map((book) => (
-                <AddressBookItem
-                  key={book.id}
-                  book={book}
-                  isActive={typeof activeCategory === "object" && "addressBookId" in activeCategory && activeCategory.addressBookId === book.id}
-                  contactCount={contactCountByBook[book.id] || 0}
-                  onSelect={() => onSelectCategory({ addressBookId: book.id })}
-                  onDropContacts={onDropContacts}
-                  {...bookMenu(book)}
-                />
-              ))}
+              {!booksFolded && personalBooks.map(renderBook)}
+              {newBookField}
             </div>
           )
         )}
+        {multiAccountMode && localAccountGroups.length > 0 && !newBookInAccount && newBookField}
 
         {/* Groups section */}
         {sortedGroups.length > 0 && (
@@ -452,8 +492,9 @@ export function ContactsSidebar({
 
               const groupName = getContactDisplayName(group);
               return (
+                <Fragment key={group.id}>
+                {placeQuestion({ groupId: group.id }, (
                 <SidebarRow
-                  key={group.id}
                   isActive={isActive}
                   icon={<UsersGroup className="w-4 h-4 flex-shrink-0" />}
                   label={groupName}
@@ -464,6 +505,8 @@ export function ContactsSidebar({
                   menuLabel={t("row_actions", { name: groupName })}
                   menuOpen={groupContextMenu.isOpen && groupContextMenu.data?.id === group.id}
                 />
+                ))}
+                </Fragment>
               );
             })}
           </div>
@@ -503,6 +546,26 @@ export function ContactsSidebar({
               </button>
               {allKeywords.map(([keyword, count]) => {
                 const isActive = typeof activeCategory === "object" && "keyword" in activeCategory && activeCategory.keyword === keyword;
+                if (renaming && "keyword" in renaming && renaming.keyword === keyword && onRenameKeyword) {
+                  return (
+                    <InlineNameField
+                      key={keyword}
+                      label={t("rename_category")}
+                      placeholder={t("category_name_label")}
+                      defaultValue={keyword}
+                      validate={(name) => (categoryTaken(name, keyword) ? t("category_taken") : null)}
+                      onSave={(name) => {
+                        renamedTo.current = name;
+                        return onRenameKeyword(keyword, name);
+                      }}
+                      onClose={() => setRenaming(null)}
+                      returnFocusTo={() => rowButton("data-category", renamedTo.current ?? keyword) ?? rowButton("data-category", keyword)}
+                      icon={<Tag className="w-3.5 h-3.5" />}
+                      indent={ROW_INDENT}
+                      testId="category-name-field"
+                    />
+                  );
+                }
                 return (
                   <CategoryItem
                     key={keyword}
@@ -554,17 +617,7 @@ export function ContactsSidebar({
                 <Settings className="text-muted-foreground" />
               </IconButton>
             </div>
-            {!collapsed[`shared-${group.accountId}`] && group.books.map((book) => (
-              <AddressBookItem
-                key={book.id}
-                book={book}
-                isActive={typeof activeCategory === "object" && "addressBookId" in activeCategory && activeCategory.addressBookId === book.id}
-                contactCount={contactCountByBook[book.id] || 0}
-                onSelect={() => onSelectCategory({ addressBookId: book.id })}
-                onDropContacts={onDropContacts}
-                {...bookMenu(book)}
-              />
-            ))}
+            {!collapsed[`shared-${group.accountId}`] && group.books.map(renderBook)}
           </div>
         ))}
       </div>
@@ -606,7 +659,7 @@ export function ContactsSidebar({
                 label={t("address_books.rename")}
                 onClick={() => {
                   closeBookContextMenu();
-                  onRenameAddressBook(book);
+                  setRenaming({ bookId: book.id });
                 }}
               />
             )}
@@ -637,7 +690,7 @@ export function ContactsSidebar({
                 label={t("address_books.delete")}
                 onClick={() => {
                   closeBookContextMenu();
-                  onDeleteAddressBook(book);
+                  onDeleteAddressBook(book, contactCountByBook[book.id] || 0);
                 }}
                 destructive
               />
@@ -661,7 +714,8 @@ export function ContactsSidebar({
               onClick={() => {
                 const kw = keywordContextMenu.data!;
                 closeKeywordContextMenu();
-                onRenameKeyword(kw);
+                renamedTo.current = null;
+                setRenaming({ keyword: kw });
               }}
             />
           )}
@@ -729,6 +783,8 @@ export function ContactsSidebar({
   );
 }
 
+/** Where a row's icon starts. */
+const ROW_INDENT = "1.25rem";
 const ROW_STYLE = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 
 interface RowMenuProps {
@@ -875,6 +931,7 @@ function CategoryItem({
       menuLabel={menuLabel}
       menuOpen={menuOpen}
       dropProps={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
+      rowProps={{ "data-category": keyword }}
     />
   );
 }
@@ -940,7 +997,7 @@ function AddressBookItem({
       menuLabel={menuLabel}
       menuOpen={menuOpen}
       dropProps={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
-      rowProps={{ "data-testid": "address-book-item", "data-book-name": book.name, "data-account": book.accountName ?? "" }}
+      rowProps={{ "data-testid": "address-book-item", "data-book-id": book.id, "data-book-name": book.name, "data-account": book.accountName ?? "" }}
     />
   );
 }

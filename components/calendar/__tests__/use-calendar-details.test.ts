@@ -10,7 +10,7 @@ function details() {
   const setDetailEvent = vi.fn();
   const editors = {
     showEventModal: false, editEvent: null, detailEvent: null, setDetailEvent, setDetailAnchorRect: vi.fn(), detailPinned: false,
-    setDetailPinned: vi.fn(), detailPinnedRef: { current: false }, quickDraft: null, setQuickDraft: vi.fn(), showTaskModal: false,
+    setDetailPinned: vi.fn(), setDeleteAsk: vi.fn(), detailPinnedRef: { current: false }, quickDraft: null, setQuickDraft: vi.fn(), showTaskModal: false,
   };
   const { result } = renderHook(() => useCalendarDetails(
     { isMobile: false } as never, { calendarHoverPreview: 'delay-500ms' } as never, editors as never, { openEditModal: vi.fn() } as never,

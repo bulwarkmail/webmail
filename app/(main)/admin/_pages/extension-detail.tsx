@@ -27,8 +27,7 @@ import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
 import type { PluginField } from '@/lib/plugin-setting-fields';
 import { pluginFieldGroups, pluginFieldProblems } from '@/components/settings/plugin-fields';
 import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useExtensionAsk } from './use-extension-ask';
 import { useLatestRequest } from '@/hooks/use-latest-request';
 import { ChangelogNotes } from '@/components/admin/changelog';
 import { rollbackVersion, withdrawnNote } from './marketplace';
@@ -127,7 +126,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const tMarketplace = useTranslations('admin.marketplace');
   const tCommon = useTranslations('common');
   const nav = useAdminNavText();
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const { askAt, place, dialogs } = useExtensionAsk();
   const listEndpoint = KIND_ENDPOINT[kind];
   const listHref = adminPath(kind === 'plugin' ? 'plugins' : 'themes');
   const [entry, setEntry] = useState<ExtensionEntry | null>(null);
@@ -350,7 +349,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
   async function rollback(version: string) {
     if (!entry) return;
-    const ok = await confirm({
+    const ask = askAt(`${id}:rollback:${version}`);
+    const ok = await ask({
       title: t('rollback_title', { version }),
       message: t('rollback_message', { name: entry.name, version, installed: entry.version })
         + (entry.changelog ? ` ${t('rollback_undoes', { installed: entry.version })}` : '')
@@ -360,7 +360,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     if (!ok) return;
     setBusy(`rollback:${version}`);
     try {
-      const result = await rollbackVersion({ kind, id, name: entry.name, version }, confirm, t);
+      const result = await rollbackVersion({ kind, id, name: entry.name, version }, ask, t);
       if (result.ok) {
         setMessage({ type: 'success', text: t('rolled_back', { name: entry.name, version }) });
         await load();
@@ -374,7 +374,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
   async function remove() {
     if (!entry) return;
-    const ok = await confirm({
+    const ok = await askAt(`${id}:remove`)({
       title: t('remove_title', { name: entry.name }),
       // A plugin's settings and stored keys go with it; a theme has neither.
       message: kind === 'plugin'
@@ -493,9 +493,11 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         )}
       />
 
+      {place(`${id}:remove`, null, 'mb-6')}
+
       {entry.description && <p className="-mt-2 mb-6 text-sm text-foreground">{entry.description}</p>}
 
-      <ConfirmDialog {...confirmProps} />
+      {dialogs}
 
       <div className="space-y-10">
         <SettingsSection id="availability" title={t('availability')} description={t('availability_description', { kind })}>
@@ -562,12 +564,12 @@ export function ExtensionDetailPage({ kind, id }: Props) {
             <span className="font-mono text-sm text-foreground">v{entry.version}</span>
           </VersionRow>
           {previous.map((version) => (
-            <VersionRow key={version} label={`v${version}`} description={t('version_kept')} changelog={entry.previousChangelogs?.[version]} notesLabel={t('changelog')}>
+            <div key={version} className="border-b border-border last:border-0">{place(`${id}:rollback:${version}`, <VersionRow label={`v${version}`} description={t('version_kept')} changelog={entry.previousChangelogs?.[version]} notesLabel={t('changelog')}>
               <Button variant="outline" size="sm" className="gap-1.5" disabled={busy !== null} onClick={() => void rollback(version)}>
                 {busy === `rollback:${version}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
                 {t('roll_back')}
               </Button>
-            </VersionRow>
+            </VersionRow>)}</div>
           ))}
         </SettingsSection>
 

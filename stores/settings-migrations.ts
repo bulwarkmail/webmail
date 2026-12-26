@@ -57,6 +57,7 @@ export function migrateSettings(persisted: unknown, version: number): SettingsSt
   migrateTrustedSendersBookDefault(state);
   migrateFocusOutlineDefault(state);
   if (version < 18) migrateUnifiedCrossAccountDefault(state);
+  migrateConfirmBulkDeleteDefault(state);
   // v15: attachments always sit under the header; the setting is gone.
   dropAttachmentPosition(state);
   // v8: admin policy defaults (#1248) skip settings the user chose.
@@ -225,6 +226,19 @@ export function migrateUnifiedCrossAccountDefault(state: Record<string, unknown>
 }
 
 /**
+ * v19: deleting several messages doesn't ask by default, its toast has Undo.
+ * On that the user never chose was only the old default and turns off; on
+ * they picked stays. An admin default or lock is applied over it again.
+ * Imports and server copies from older builds still carry the old default
+ * and go through this too.
+ */
+function migrateConfirmBulkDeleteDefault(state: Record<string, unknown>): void {
+  if (state.confirmBulkDelete !== true) return;
+  const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('confirmBulkDelete');
+  if (!chosen) state.confirmBulkDelete = false;
+}
+
+/**
  * A copy that comes from outside this build (an export, another device's
  * server copy) goes through the same steps as stored settings, as far as
  * they can apply without a version number.
@@ -238,6 +252,7 @@ export function migrateImportedSettings(settings: Record<string, unknown>): void
   migrateUndoSendDefault(settings);
   migrateTrustedSendersBookDefault(settings);
   migrateFocusOutlineDefault(settings);
+  migrateConfirmBulkDeleteDefault(settings);
   dropAttachmentPosition(settings);
   migrateUntrackedKeywords(settings);
 }

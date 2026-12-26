@@ -598,8 +598,7 @@
     "moved_to_trash": "Premaknjeno v koš",
     "moved_to": "Premaknjeno v {mailbox}",
     "moved_count_to": "{count, plural, one {# sporočilo je premaknjeno v {mailbox}} two {# sporočili sta premaknjeni v {mailbox}} few {# sporočila so premaknjena v {mailbox}} other {# sporočil je premaknjenih v {mailbox}}}",
-    "new_folder_title": "Nova mapa",
-    "new_subfolder_title": "Nova podmapa"
+    "new_folder_title": "Nova mapa"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# pogovor je arhiviran} two {# pogovora sta arhivirana} few {# pogovori so arhivirani} other {# pogovorov je arhiviranih}}",
@@ -1566,7 +1565,8 @@
   },
   "confirm_dialog": {
     "confirm": "Potrdi",
-    "cancel": "Prekliči"
+    "cancel": "Prekliči",
+    "cannot_undo": "Tega ni mogoče razveljaviti."
   },
   "common": {
     "print": "Natisni",
@@ -3063,8 +3063,6 @@
       "count_mode_all": "Neprebrana in skupaj",
       "count_mode_none": "Brez števca",
       "delete": "Izbriši",
-      "delete_title": "Izbrišem mapo?",
-      "confirm_delete": "Ali res želite izbrisati »{name}«? Sporočila v tej mapi bodo premaknjena v Koš.",
       "create": "Ustvari",
       "cancel": "Prekliči",
       "no_folders": "Ni map po meri",
@@ -4401,9 +4399,6 @@
     "mute_account_notifications": "Utišaj obvestila za ta račun",
     "unmute_account_notifications": "Vklopi obvestila za ta račun",
     "reset_folder_notifications": "Ponastavi nastavitve obvestil mape",
-    "mark_all_confirm_title": "Označi vse mape kot prebrane",
-    "mark_all_confirm_message": "Ali želite vsa neprebrana sporočila v osebnem računu označiti kot prebrana?",
-    "empty_all_confirm_title": "Izprazni koš za vse račune",
     "empty_all_confirm_message": "Ali želite za vedno izbrisati {count, plural, one {sporočilo} two {obe # sporočili} few {vsa # sporočila} other {vseh # sporočil}} v Košu vseh svojih računov? Tega ni mogoče razveljaviti.",
     "empty_all_confirm_shared": "To vključuje deljene račune {accounts}.",
     "empty_all_confirm_kept": "Koš računov {accounts} ostane nespremenjen, ker tam ne morete brisati.",
@@ -4412,9 +4407,7 @@
     "toast_error_empty_all": "Praznjenje koša ni uspelo",
     "delete_confirm_title": "Izbriši mapo",
     "delete_confirm_message": "Ali želite trajno izbrisati mapo »{name}«? Tega dejanja ni mogoče razveljaviti.",
-    "prompt_new_subfolder": "Vnesite ime nove podmape.",
     "prompt_new_folder": "Vnesite ime nove mape.",
-    "prompt_rename": "Vnesite novo ime te mape.",
     "placeholder_folder_name": "Ime mape",
     "create": "Ustvari",
     "rename_confirm": "Preimenuj",
@@ -4430,10 +4423,13 @@
     "toast_error_rename": "Preimenovanje mape ni uspelo",
     "toast_error_delete": "Brisanje mape ni uspelo",
     "toast_error_delete_has_children": "Mapa ima podmape. Najprej jih odstranite.",
-    "delete_with_contents_title": "Mapa ni prazna",
     "delete_with_contents_message": "Mapa »{name}« še vsebuje {count, plural, one {1 sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}. Ali želite izbrisati mapo in vsa njena sporočila? Tega ni mogoče razveljaviti.",
     "delete_with_contents_confirm": "Izbriši mapo in sporočila",
-    "hide_folder": "Skrij iz stranske vrstice"
+    "hide_folder": "Skrij iz stranske vrstice",
+    "mark_all_confirm": "Ali želite vsa neprebrana sporočila v osebnem računu označiti kot prebrana? Tega ni mogoče razveljaviti.",
+    "name_in": "Nova mapa v: {parent}",
+    "name_rename": "Novo ime za: {name}",
+    "name_taken": "Mapa s tem imenom že obstaja."
   },
   "mail_p2_folders": {
     "all_folders": "Vse mape",
@@ -4613,8 +4609,6 @@
     "insert_raw": "Vstavi brez sprememb",
     "copy_suffix": "(kopija)",
     "duplicate": "Podvoji",
-    "delete_title": "Izbrišem predlogo?",
-    "delete_message": "Predloga »{name}« bo trajno izbrisana.",
     "placeholder": "Spremenljivka",
     "placeholders": {
       "recipient_name": "Ime prejemnika",
@@ -4778,7 +4772,6 @@
     "clear_search": "Počisti iskanje",
     "import_vcard": "Uvozi vCard",
     "delete_named_title": "Izbrišem {name}?",
-    "delete_details_message": "E-poštni naslovi, telefonske številke, opombe in vsi drugi podatki bodo izbrisani. Tega ni mogoče razveljaviti.",
     "back_to_contacts": "Nazaj na stike",
     "back_to_email": "Nazaj na pošto",
     "open_categories": "Odpri kategorije",
@@ -4792,7 +4785,6 @@
     },
     "address_books": {
       "create": "Nov imenik",
-      "create_confirm": "Ustvari",
       "created": "Imenik je ustvarjen",
       "create_failed": "Imenika ni bilo mogoče ustvariti",
       "title": "Moji imeniki",
@@ -4819,7 +4811,8 @@
       "delete_failed": "Imenika ni bilo mogoče izbrisati",
       "move_to": "Premakni v…",
       "move_title": "Premakni v imenik",
-      "move_here": "Premakni sem"
+      "move_here": "Premakni sem",
+      "confirm_delete_count": "Izbrišem »{name}« in {count, plural, one {# stik v njem} two {oba stika v njem (#)} few {vse # stike v njem} other {vseh # stikov v njem}}?"
     },
     "detail": {
       "emails": "E-poštni naslovi",
@@ -4987,10 +4980,6 @@
       "add_phone": "Dodaj telefon",
       "save": "Shrani",
       "cancel": "Prekliči",
-      "discard_title": "Zavržem spremembe?",
-      "discard_message": "Vaše spremembe niso shranjene.",
-      "discard": "Zavrzi",
-      "keep_editing": "Nadaljuj urejanje",
       "remove_entry": "Odstrani",
       "close": "Zapri",
       "remove_category": "Odstrani {name}",
@@ -5019,7 +5008,6 @@
       "edit": "Uredi skupino",
       "empty": "Ni še skupin",
       "delete_confirm_title": "Izbriši skupino",
-      "delete_message": "Skupina bo izbrisana. Stiki v njej ostanejo.",
       "name_label": "Ime skupine",
       "name_placeholder": "npr. Ekipa, Družina",
       "name_required": "Ime skupine je obvezno",
@@ -5034,7 +5022,8 @@
       "send_email_to": "Za",
       "send_email_cc": "Kp",
       "send_email_bcc": "Skp",
-      "no_member_emails": "Ta skupina nima članov z e-poštnim naslovom."
+      "no_member_emails": "Ta skupina nima članov z e-poštnim naslovom.",
+      "contacts_kept": "Stiki v njej ostanejo."
     },
     "import": {
       "title": "Uvozi stike",
@@ -5127,7 +5116,8 @@
       "move": "Naslednji ali prejšnji stik",
       "open": "Odpri stik",
       "menu": "Odpri meni stika"
-    }
+    },
+    "category_taken": "Kategorija s tem imenom že obstaja."
   },
   "ux_pim_contact": {
     "context_private": "Doma",
@@ -5305,7 +5295,6 @@
       "status_summary": "Sprejeto: {accepted}, čaka: {pending}",
       "invited_by": "Vabilo od {name}",
       "rsvp_label": "Vaš odgovor",
-      "cancel_notification": "Udeleženci bodo obveščeni o odpovedi",
       "limit_warning": "Več kot {max, plural, one {# udeleženec} two {# udeleženca} few {# udeleženci} other {# udeležencev}}, vključno z organizatorjem: strežnik morda ne bo shranil tega dogodka. Skrbnik lahko omejitev poviša.",
       "count": "{count, plural, one {# udeleženec} two {# udeleženca} few {# udeleženci} other {# udeležencev}}",
       "optional": "Neobvezno",
@@ -5352,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Uredi ponavljajoči se dogodek",
-      "delete_title": "Izbriši ponavljajoči se dogodek",
       "delete_question": "Izbrišem ponavljajoči se dogodek?",
       "delete_this_message": "Izbrisana bo samo ta ponovitev dogodka »{title}«. Tega ni mogoče razveljaviti.",
       "delete_following_message": "Izbrisane bodo ta in vse poznejše ponovitve dogodka »{title}«. Tega ni mogoče razveljaviti.",
@@ -5362,7 +5350,6 @@
       "this_and_future": "Ta in naslednji dogodki",
       "all_events": "Vsi dogodki",
       "edit_task_title": "Uredi ponavljajoče se opravilo",
-      "delete_task_question": "Izbrišem ponavljajoče se opravilo?",
       "task_description": "To je ponavljajoče se opravilo. Katera opravila želite spremeniti?",
       "this_task": "Samo to opravilo",
       "this_and_future_tasks": "To in naslednja opravila",
@@ -5372,22 +5359,39 @@
       "delete": "Izbriši",
       "rsvp_title": "Odgovor na ponavljajoči se dogodek",
       "rsvp_description": "To je ponavljajoči se dogodek. Za katere dogodke velja vaš odgovor?",
-      "respond": "Odgovori"
+      "respond": "Odgovori",
+      "applies_to": "Sprememba velja za",
+      "short_this_event": "Ta dogodek",
+      "short_this_task": "To opravilo",
+      "short_following_events": "Ta in naslednje",
+      "short_following_tasks": "To in naslednja",
+      "save_this_event": "Shrani ta dogodek",
+      "save_following_events": "Shrani ta in naslednje",
+      "save_all_events": "Shrani vse dogodke",
+      "save_this_task": "Shrani to opravilo",
+      "save_following_tasks": "Shrani to in naslednja",
+      "save_all_tasks": "Shrani vsa opravila",
+      "event_repeats": "Ta dogodek se ponavlja.",
+      "task_repeats": "To opravilo se ponavlja.",
+      "delete_no_undo": "Brisanja ni mogoče razveljaviti.",
+      "delete_this_event": "Izbriši ta dogodek",
+      "delete_following_events": "Izbriši ta in naslednje",
+      "delete_all_events": "Izbriši vse dogodke",
+      "delete_this_task": "Izbriši to opravilo",
+      "delete_following_tasks": "Izbriši to in naslednja",
+      "delete_all_tasks": "Izbriši vsa opravila"
     },
     "discard": {
-      "title": "Zavržem spremembe?",
-      "message": "Vaše spremembe niso shranjene.",
-      "keep": "Nadaljuj urejanje",
-      "confirm": "Zavrzi"
+      "done": "Spremembe zavržene"
     },
     "delete_dialog": {
       "event_title": "Izbrišem dogodek?",
       "event_message": "»{title}« bo izbrisan. Tega ni mogoče razveljaviti.",
       "event_message_attendees": "»{title}« bo izbrisan, njegovi udeleženci pa bodo prejeli odpoved.",
-      "task_title": "Izbrišem opravilo?",
       "task_message": "»{title}« bo izbrisano. Tega ni mogoče razveljaviti.",
       "subscription_title": "Prekličem naročnino na koledar?",
-      "confirm": "Izbriši"
+      "confirm": "Izbriši",
+      "others_cancellation": "{count, plural, =1 {Drugi udeleženec prejme odpoved.} one {Preostalih {count} udeležencev prejme odpoved.} two {Preostala {count} udeleženca prejmeta odpoved.} few {Preostali {count} udeleženci prejmejo odpoved.} other {Preostalih {count} udeležencev prejme odpoved.}}"
     },
     "attachments": {
       "title": "Priponke",
@@ -5681,7 +5685,8 @@
       "default_alerts_hint": "Novi dogodki v tem koledarju dobijo te opomnike, razen če jih spremenite v dogodku. Sprememba tukaj ne vpliva na obstoječe dogodke. E-poštne opomnike pošilja poštni strežnik.",
       "default_alerts_timed": "Dogodki z uro",
       "default_alerts_all_day": "Celodnevni dogodki",
-      "default_alerts_updated": "Privzeti opomniki so posodobljeni"
+      "default_alerts_updated": "Privzeti opomniki so posodobljeni",
+      "delete_calendar": "Izbriši koledar"
     },
     "subscription": {
       "title": "Naročite se na koledar",
@@ -5812,8 +5817,6 @@
     "quick_task_due_remove": "Ohrani »{words}« v naslovu",
     "rename_calendar": "Preimenuj…",
     "rename_title": "Preimenuj koledar",
-    "rename_confirm": "Preimenuj",
-    "rename_empty": "Vnesite ime.",
     "edit_calendar": "Uredi…",
     "default_alerts_open": "Privzeti opomniki…",
     "share_open": "Deli…",
@@ -6327,7 +6330,6 @@
     "new_folder": "Nova mapa",
     "new_folder_name": "Ime mape",
     "rename": "Preimenuj",
-    "rename_title": "Preimenuj",
     "new_name": "Novo ime",
     "name_forbidden_chars": "Strežnik v imenih ne dovoli teh znakov: {chars}",
     "name_reserved": "To ime je na strežniku rezervirano.",
@@ -6427,9 +6429,7 @@
     "move_here": "Premakni sem",
     "paste_success": "Prilepljeno",
     "paste_error": "Lepljenje ni uspelo",
-    "new_text_file": "Nova besedilna datoteka",
     "new_file": "Nova datoteka",
-    "file_format": "Oblika",
     "format_text": "Besedilna datoteka",
     "format_document": "Dokument",
     "format_spreadsheet": "Preglednica",
@@ -6514,7 +6514,8 @@
     "close_preview": "Zapri",
     "previous_file": "Prejšnja datoteka",
     "next_file": "Naslednja datoteka",
-    "loading": "Nalaganje…"
+    "loading": "Nalaganje…",
+    "name_taken": "To ime je v tej mapi že uporabljeno."
   },
   "ux_pim_files": {
     "conflict_title": "{name} že obstaja.",
@@ -6529,7 +6530,9 @@
     "shared_with": "{name} je zdaj deljeno z osebo {person}.",
     "send_message": "Pošlji sporočilo",
     "share_mail_subject": "Z vami sem delil(a) {name}",
-    "share_mail_body": "Pozdravljeni,\n\nz vami sem delil(a) »{name}«. Odprete ga lahko tukaj:\n{link}"
+    "share_mail_body": "Pozdravljeni,\n\nz vami sem delil(a) »{name}«. Odprete ga lahko tukaj:\n{link}",
+    "conflict_here": "{name} je že tukaj. Zamenjaj ohrani deljenja.",
+    "conflict_in": "{name} je že v {folder}. Zamenjaj ohrani deljenja."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Dodaj vse v koledar",
@@ -7721,7 +7724,6 @@
   "menuAudit": {
     "offline_header": "Niste povezani. Nekatera dejanja zahtevajo povezavo.",
     "files_new_folder": "Nova mapa…",
-    "files_new_file": "Nova datoteka…",
     "files_new_text_file": "Nova besedilna datoteka…",
     "files_upload_files": "Naloži datoteke…",
     "files_upload_folder": "Naloži mapo…",

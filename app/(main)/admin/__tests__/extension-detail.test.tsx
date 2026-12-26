@@ -218,9 +218,9 @@ describe('what users get from an installed plugin', () => {
   });
 });
 
-describe('the remove dialog of an installed extension', () => {
-  // Removing a plugin deletes its settings and stored keys on the server. The admin's remove dialog
-  // says so; a theme has neither, and its dialog says nothing of them.
+describe('the remove question of an installed extension', () => {
+  // Removing a plugin deletes its settings and stored keys on the server. The admin's remove question
+  // says so; a theme has neither, and its question says nothing of them.
 
   const SENTENCE = /Its settings, stored keys and the accounts users connected for it are deleted/;
 
@@ -231,7 +231,7 @@ describe('the remove dialog of an installed extension', () => {
     render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('group', { name: /^Remove/ });
     expect(dialog.textContent).toMatch(SENTENCE);
     expect(dialog.textContent).toMatch(/removed for every user/);
   });
@@ -241,7 +241,7 @@ describe('the remove dialog of an installed extension', () => {
     render(<ExtensionDetailPage kind="theme" id="nord" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('group', { name: /^Remove/ });
     expect(dialog.textContent).toMatch(/removed for every user/);
     expect(dialog.textContent).not.toMatch(SENTENCE);
   });

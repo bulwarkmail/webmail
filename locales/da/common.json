@@ -598,8 +598,7 @@
     "moved_to_trash": "Flyttet til papirkurven",
     "moved_to": "Flyttet til {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail flyttet til {mailbox}} other {# e-mails flyttet til {mailbox}}}",
-    "new_folder_title": "Ny mappe",
-    "new_subfolder_title": "Ny undermappe"
+    "new_folder_title": "Ny mappe"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# samtale arkiveret} other {# samtaler arkiveret}}",
@@ -1559,7 +1558,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bekræft",
-    "cancel": "Annuller"
+    "cancel": "Annuller",
+    "cannot_undo": "Dette kan ikke fortrydes."
   },
   "common": {
     "print": "Udskriv",
@@ -3052,8 +3052,6 @@
       "count_mode_all": "Ulæste og i alt",
       "count_mode_none": "Ingen tæller",
       "delete": "Slet",
-      "delete_title": "Slet mappen?",
-      "confirm_delete": "Er du sikker på, at du vil slette \"{name}\"? E-mails i denne mappe flyttes til papirkurven.",
       "create": "Opret",
       "cancel": "Annuller",
       "no_folders": "Ingen brugerdefinerede mapper",
@@ -4393,9 +4391,6 @@
     "mute_account_notifications": "Slå notifikationer fra for denne konto",
     "unmute_account_notifications": "Slå notifikationer til for denne konto",
     "reset_folder_notifications": "Nulstil mappernes notifikationer",
-    "mark_all_confirm_title": "Markér alle mapper som læst",
-    "mark_all_confirm_message": "Markér alle ulæste beskeder på din personlige konto som læst?",
-    "empty_all_confirm_title": "Tøm papirkurv for alle konti",
     "empty_all_confirm_message": "Slet {count, plural, one {beskeden} other {alle # beskeder}} i papirkurven på alle dine konti for altid? Det kan ikke fortrydes.",
     "empty_all_confirm_shared": "Det gælder også de delte konti {accounts}.",
     "empty_all_confirm_kept": "Papirkurven i {accounts} forbliver, som den er, fordi du ikke kan slette der.",
@@ -4404,9 +4399,7 @@
     "toast_error_empty_all": "Kunne ikke tømme papirkurv",
     "delete_confirm_title": "Slet mappe",
     "delete_confirm_message": "Slet mappen \"{name}\" permanent? Denne handling kan ikke fortrydes.",
-    "prompt_new_subfolder": "Indtast et navn til den nye undermappe.",
     "prompt_new_folder": "Indtast et navn til den nye mappe.",
-    "prompt_rename": "Indtast et nyt navn til denne mappe.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opret",
     "rename_confirm": "Omdøb",
@@ -4422,11 +4415,14 @@
     "toast_error_rename": "Kunne ikke omdøbe mappe",
     "toast_error_delete": "Kunne ikke slette mappe",
     "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_title": "Mappen er ikke tom",
     "delete_with_contents_message": "Mappen \"{name}\" indeholder stadig {count, plural, one {1 besked} other {# beskeder}}. Slet mappen og alle dens beskeder? Dette kan ikke fortrydes.",
     "delete_with_contents_confirm": "Slet mappe og beskeder",
     "hide_folder": "Skjul i sidepanelet",
-    "change_shared_account_icon": "Skift ikon eller billede…"
+    "change_shared_account_icon": "Skift ikon eller billede…",
+    "mark_all_confirm": "Markér alle ulæste beskeder på din personlige konto som læst? Det kan ikke fortrydes.",
+    "name_in": "Ny mappe i {parent}",
+    "name_rename": "Nyt navn til {name}",
+    "name_taken": "Der findes allerede en mappe med dette navn."
   },
   "mail_p2_folders": {
     "all_folders": "Alle mapper",
@@ -4606,8 +4602,6 @@
     "insert_raw": "Indsæt rå",
     "copy_suffix": "(kopi)",
     "duplicate": "Duplikér",
-    "delete_title": "Slet skabelon?",
-    "delete_message": "Skabelonen \"{name}\" slettes permanent.",
     "placeholder": "Variabel",
     "placeholders": {
       "recipient_name": "Modtagers navn",
@@ -4771,7 +4765,6 @@
     "clear_search": "Ryd søgning",
     "import_vcard": "Importér vCard",
     "delete_named_title": "Slet {name}?",
-    "delete_details_message": "E-mailadresser, telefonnumre, noter og alle andre oplysninger bliver slettet. Det kan ikke fortrydes.",
     "back_to_contacts": "Tilbage til kontakter",
     "back_to_email": "Tilbage til e-mail",
     "tabs": {
@@ -4783,7 +4776,6 @@
     },
     "address_books": {
       "create": "Ny adressebog",
-      "create_confirm": "Opret",
       "created": "Adressebog oprettet",
       "create_failed": "Kunne ikke oprette adressebog",
       "title": "Mine adressebøger",
@@ -4810,7 +4802,8 @@
       "delete_failed": "Kunne ikke slette adressebog",
       "move_to": "Flyt til…",
       "move_title": "Flyt til adressebog",
-      "move_here": "Flyt hertil"
+      "move_here": "Flyt hertil",
+      "confirm_delete_count": "Slet \"{name}\" og {count, plural, one {kontakten i den} other {alle # kontakter i den}}?"
     },
     "detail": {
       "emails": "E-mailadresser",
@@ -4978,10 +4971,6 @@
       "add_phone": "Tilføj telefon",
       "save": "Gem",
       "cancel": "Annuller",
-      "discard_title": "Kassér ændringer?",
-      "discard_message": "Dine ændringer er ikke gemt.",
-      "discard": "Kassér",
-      "keep_editing": "Fortsæt redigering",
       "remove_entry": "Fjern",
       "close": "Luk",
       "remove_category": "Fjern {name}",
@@ -5010,7 +4999,6 @@
       "edit": "Redigér gruppe",
       "empty": "Ingen grupper endnu",
       "delete_confirm_title": "Slet gruppe",
-      "delete_message": "Gruppen bliver slettet. Kontakterne i den bevares.",
       "name_label": "Gruppenavn",
       "name_placeholder": "f.eks. Team, Familie",
       "name_required": "Gruppenavn er påkrævet",
@@ -5025,7 +5013,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Kontakterne i den bevares."
     },
     "import": {
       "title": "Importér kontakter",
@@ -5120,7 +5109,8 @@
       "menu": "Åbn kontaktens menu"
     },
     "open_categories": "Åbn kategorier",
-    "row_actions": "Handlinger for {name}"
+    "row_actions": "Handlinger for {name}",
+    "category_taken": "Der findes allerede en kategori med dette navn."
   },
   "ux_pim_contact": {
     "context_private": "Hjem",
@@ -5298,7 +5288,6 @@
       "status_summary": "{accepted} accepteret, {pending} afventer",
       "invited_by": "Invitation fra {name}",
       "rsvp_label": "Dit svar",
-      "cancel_notification": "Deltagere vil blive underrettet om aflysningen",
       "limit_warning": "Mere end {max, plural, one {# deltager} other {# deltagere}}, arrangøren medregnet: serveren kan afvise at gemme denne begivenhed. En administrator kan hæve grænsen.",
       "count": "{count, plural, one {# deltager} other {# deltagere}}",
       "optional": "Valgfri",
@@ -5345,7 +5334,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Redigér tilbagevendende begivenhed",
-      "delete_title": "Slet tilbagevendende begivenhed",
       "delete_question": "Slet tilbagevendende begivenhed?",
       "delete_this_message": "Kun denne forekomst af \"{title}\" bliver slettet. Det kan ikke fortrydes.",
       "delete_following_message": "Denne og alle senere forekomster af \"{title}\" bliver slettet. Det kan ikke fortrydes.",
@@ -5355,7 +5343,6 @@
       "this_and_future": "Denne og fremtidige begivenheder",
       "all_events": "Alle begivenheder",
       "edit_task_title": "Redigér tilbagevendende opgave",
-      "delete_task_question": "Slet tilbagevendende opgave?",
       "task_description": "Dette er en tilbagevendende opgave. Hvilke opgaver vil du ændre?",
       "this_task": "Kun denne opgave",
       "this_and_future_tasks": "Denne og efterfølgende opgaver",
@@ -5365,22 +5352,39 @@
       "delete": "Slet",
       "rsvp_title": "Svar på tilbagevendende begivenhed",
       "rsvp_description": "Dette er en tilbagevendende begivenhed. Hvilke begivenheder gælder dit svar for?",
-      "respond": "Svar"
+      "respond": "Svar",
+      "applies_to": "Ændringen gælder for",
+      "short_this_event": "Denne begivenhed",
+      "short_this_task": "Denne opgave",
+      "short_following_events": "Denne og følgende",
+      "short_following_tasks": "Denne og følgende",
+      "save_this_event": "Gem denne begivenhed",
+      "save_following_events": "Gem denne og følgende",
+      "save_all_events": "Gem alle begivenheder",
+      "save_this_task": "Gem denne opgave",
+      "save_following_tasks": "Gem denne og følgende",
+      "save_all_tasks": "Gem alle opgaver",
+      "event_repeats": "Denne begivenhed gentages.",
+      "task_repeats": "Denne opgave gentages.",
+      "delete_no_undo": "Sletning kan ikke fortrydes.",
+      "delete_this_event": "Slet denne begivenhed",
+      "delete_following_events": "Slet denne og følgende",
+      "delete_all_events": "Slet alle begivenheder",
+      "delete_this_task": "Slet denne opgave",
+      "delete_following_tasks": "Slet denne og følgende",
+      "delete_all_tasks": "Slet alle opgaver"
     },
     "discard": {
-      "title": "Kassér ændringer?",
-      "message": "Dine ændringer er ikke gemt.",
-      "keep": "Fortsæt redigering",
-      "confirm": "Kassér"
+      "done": "Ændringer kasseret"
     },
     "delete_dialog": {
       "event_title": "Slet begivenhed?",
       "event_message": "\"{title}\" bliver slettet. Det kan ikke fortrydes.",
       "event_message_attendees": "\"{title}\" bliver slettet, og deltagerne får en aflysning.",
-      "task_title": "Slet opgave?",
       "task_message": "\"{title}\" bliver slettet. Det kan ikke fortrydes.",
       "subscription_title": "Afmeld kalender?",
-      "confirm": "Slet"
+      "confirm": "Slet",
+      "others_cancellation": "{count, plural, one {Den anden deltager får en aflysning.} other {De {count} andre deltagere får en aflysning.}}"
     },
     "attachments": {
       "title": "Vedhæftninger",
@@ -5671,7 +5675,8 @@
       "default_alerts_hint": "Nye begivenheder i denne kalender får disse påmindelser, medmindre de ændres i begivenheden. Ændringer her påvirker ikke eksisterende begivenheder. Påmindelser via e-mail sendes af mailserveren.",
       "default_alerts_timed": "Begivenheder med klokkeslæt",
       "default_alerts_all_day": "Heldagsbegivenheder",
-      "default_alerts_updated": "Standardpåmindelser opdateret"
+      "default_alerts_updated": "Standardpåmindelser opdateret",
+      "delete_calendar": "Slet kalender"
     },
     "subscription": {
       "title": "Abonnér på en kalender",
@@ -5805,8 +5810,6 @@
     "quick_task_due_remove": "Behold “{words}” i titlen",
     "rename_calendar": "Omdøb…",
     "rename_title": "Omdøb kalender",
-    "rename_confirm": "Omdøb",
-    "rename_empty": "Skriv et navn.",
     "edit_calendar": "Redigér…",
     "default_alerts_open": "Standardpåmindelser…",
     "share_open": "Del…",
@@ -6320,7 +6323,6 @@
     "new_folder": "Ny mappe",
     "new_folder_name": "Mappenavn",
     "rename": "Omdøb",
-    "rename_title": "Omdøb",
     "new_name": "Nyt navn",
     "name_forbidden_chars": "Serveren tillader ikke disse tegn i navne: {chars}",
     "name_reserved": "Dette navn er reserveret på serveren.",
@@ -6419,9 +6421,7 @@
     "move_here": "Flyt hertil",
     "paste_success": "Indsat",
     "paste_error": "Kunne ikke indsætte",
-    "new_text_file": "Ny tekstfil",
     "new_file": "Ny fil",
-    "file_format": "Format",
     "format_text": "Tekstfil",
     "format_document": "Dokument",
     "format_spreadsheet": "Regneark",
@@ -6507,7 +6507,8 @@
     "close_preview": "Luk",
     "previous_file": "Forrige fil",
     "next_file": "Næste fil",
-    "loading": "Indlæser…"
+    "loading": "Indlæser…",
+    "name_taken": "Navnet bruges allerede i denne mappe."
   },
   "ux_pim_files": {
     "conflict_title": "{name} findes allerede.",
@@ -6522,7 +6523,9 @@
     "shared_with": "{name} er nu delt med {person}.",
     "send_message": "Send en besked",
     "share_mail_subject": "Jeg har delt {name} med dig",
-    "share_mail_body": "Hej\n\nJeg har delt \"{name}\" med dig. Du kan åbne den her:\n{link}"
+    "share_mail_body": "Hej\n\nJeg har delt \"{name}\" med dig. Du kan åbne den her:\n{link}",
+    "conflict_here": "{name} er her allerede. Erstat beholder dens delinger.",
+    "conflict_in": "{name} er allerede i {folder}. Erstat beholder dens delinger."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Føj alle til kalender",
@@ -7714,7 +7717,6 @@
   "menuAudit": {
     "offline_header": "Du er offline. Nogle handlinger kræver forbindelse.",
     "files_new_folder": "Ny mappe…",
-    "files_new_file": "Ny fil…",
     "files_new_text_file": "Ny tekstfil…",
     "files_upload_files": "Upload filer…",
     "files_upload_folder": "Upload mappe…",

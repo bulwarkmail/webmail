@@ -33,6 +33,8 @@ export function usePromiseDialog<Request, Answer>(dismissed: Answer): PromiseDia
   const open = useCallback(
     (next: Request) =>
       new Promise<Answer>((resolve) => {
+        // One still open is dismissed: its caller must not wait for ever.
+        resolveRef.current?.(dismissedRef.current);
         resolveRef.current = resolve;
         setRequest(next);
       }),

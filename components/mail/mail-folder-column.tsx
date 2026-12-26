@@ -6,6 +6,7 @@ import { DrawerScrim } from "@/components/layout/edge-drawer";
 import { cn } from "@/lib/cn";
 import { ErrorBoundary, SidebarErrorFallback } from "@/components/error";
 import { Sidebar } from "@/components/layout/sidebar";
+import type { FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { SIDEBAR_MIN, SIDEBAR_MAX } from "@/stores/ui-store";
 import { type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import { type InlineAppState } from "@/hooks/use-sidebar-apps";
@@ -31,6 +32,7 @@ export interface MailFolderColumnProps {
   crossUnreadCount: number;
   delayedSendSupported: boolean;
   dragStartWidth: React.RefObject<number>;
+  folderNaming: FolderNaming | null;
   fullscreenReading: boolean;
   handleCompose: (onOpen?: (() => void) | undefined) => Promise<void>;
   handleFolderDrawerChange: (close: (() => void) | null) => void;
@@ -61,7 +63,7 @@ export interface MailFolderColumnProps {
   showCrossUnread: boolean;
   sidebarCollapsed: boolean;
   sidebarContainerRef: React.RefCallback<HTMLDivElement> & { current: HTMLDivElement | null; };
-  sidebarHandlers: { onOpenStarred: (() => void) | undefined; onOpenSavedSearch: (search: SavedSearch) => Promise<void>; onManageSavedSearch: (search: SavedSearch, action: "delete" | "rename") => Promise<void>; onMailboxSelect: (mailboxId: string) => Promise<void>; onTagSelect: (keywordId: string | null, accountId?: string | null) => Promise<void>; onMarkFolderRead: (mailboxId: string) => Promise<void>; onMarkFolderTreeRead: (mailboxId: string) => Promise<void>; onMarkAllFoldersRead: () => Promise<void>; onEmptyFolder: (mailboxId: string) => Promise<void>; onEmptyUnifiedMailbox: (role: UnifiedMailboxRole) => Promise<void>; onCreateSubfolder: (parentId: string) => Promise<void>; onCreateFolder: (accountId?: string | undefined) => Promise<void>; onRenameFolder: (mailboxId: string) => Promise<void>; onDeleteFolder: (mailboxId: string) => Promise<void>; onShareFolder: ((mailboxId: string) => void) | undefined; onImportEmail: (mailboxId: string) => void; onRefreshMailboxes: () => Promise<void>; onCompose: () => void; onSidebarClose: () => void; onAccountMailboxSelect: (accountId: string | null, mailboxId: string, activeClient?: IJMAPClient | undefined) => Promise<void>; onLoginSharedMailboxSelect: (loginId: string, mailboxId: string) => Promise<void>; };
+  sidebarHandlers: { onOpenStarred: (() => void) | undefined; onOpenSavedSearch: (search: SavedSearch) => Promise<void>; onRenameSavedSearch: (search: SavedSearch, name: string) => void; onDeleteSavedSearch: (search: SavedSearch, at: string) => Promise<void>; onMailboxSelect: (mailboxId: string) => Promise<void>; onTagSelect: (keywordId: string | null, accountId?: string | null) => Promise<void>; onMarkFolderRead: (mailboxId: string) => Promise<void>; onMarkFolderTreeRead: (mailboxId: string) => Promise<void>; onMarkAllFoldersRead: (at?: string) => Promise<void>; onEmptyFolder: (mailboxId: string) => Promise<void>; onEmptyUnifiedMailbox: (role: UnifiedMailboxRole) => Promise<void>; onCreateSubfolder: (parentId: string) => void; onCreateFolder: (accountId?: string | undefined) => void; onRenameFolder: (mailboxId: string) => void; onDeleteFolder: (mailboxId: string, at?: string) => Promise<void>; onShareFolder: ((mailboxId: string) => void) | undefined; onImportEmail: (mailboxId: string) => void; onRefreshMailboxes: () => Promise<void>; onCompose: () => void; onSidebarClose: () => void; onAccountMailboxSelect: (accountId: string | null, mailboxId: string, activeClient?: IJMAPClient | undefined) => Promise<void>; onLoginSharedMailboxSelect: (loginId: string, mailboxId: string) => Promise<void>; };
   sidebarId: string;
   sidebarOpen: boolean;
   sidebarWidth: number;
@@ -74,7 +76,7 @@ export interface MailFolderColumnProps {
  */
 export function renderMailFolderColumn({
   accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
-  crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading, handleCompose,
+  crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, folderNaming, fullscreenReading, handleCompose,
   handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps, heldSendView, inlineApp,
   isEmbedded, isMobile, isResizing, isWideMailLayout, mvShell, persistColumnWidths, quota, resetSidebarWidth,
   savedSearches, scheduledAccountScope, scheduledTotalByAccount, selectedKeyword, selectedMailbox,
@@ -190,6 +192,7 @@ export function renderMailFolderColumn({
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
             {...sidebarHandlers}
+            folderNaming={folderNaming}
             mvShell={mvShell}
             multiAccountMode={isEmbedded}
             accountMailboxes={accountMailboxes}

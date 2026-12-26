@@ -72,6 +72,8 @@ interface UIState {
   // PWA install prompt stay hidden while any is open and toasts lift clear,
   // so neither sits on top of a Send button.
   composingCount: number;
+  // Open forms and previews whose buttons are where those cards would lie (useCornerInUse).
+  cornerInUseCount: number;
 
   // Actions
   setActiveView: (view: ActiveView) => void;
@@ -126,6 +128,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   sidebarCollapsed: false,
   compactSidebarExpanded: false,
   composingCount: 0,
+  cornerInUseCount: 0,
 
   // Actions
   setActiveView: (view) => set({ activeView: view }),
