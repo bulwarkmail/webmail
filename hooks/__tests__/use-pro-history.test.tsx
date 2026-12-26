@@ -1,6 +1,7 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
+import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
 import { historyEntryTab, useBrowserNavigation } from '@/hooks/use-browser-navigation';
 import { useProHistory } from '@/hooks/use-pro-history';
 import { registerProMailRestore, useProMailPlaceStore } from '@/stores/pro-mail-place-store';
@@ -26,6 +27,28 @@ const go = async (direction: 'back' | 'forward') => {
     await new Promise((resolve) => setTimeout(resolve, 5));
   });
 };
+
+/**
+ * The shell with a layer open in the Calendar tab, in one tree: the layer lets go and the
+ * other tab's entry is written in one commit. `letsGo`: the layer looks at its tab itself.
+ */
+function renderShellWithLayer(onBack: () => void, letsGo = false) {
+  const Layer = ({ active }: { active: boolean }) => {
+    useCloseOnBack({ onBack, active });
+    return null;
+  };
+  const Shell = () => {
+    useProHistory(true);
+    const calendarInFront = useProTabStore((state) => state.activeTabId === 'cal');
+    return (
+      <PaneIdContext.Provider value="main">
+        <ProTabFocusContext.Provider value={calendarInFront}><Layer active={calendarInFront || !letsGo} /></ProTabFocusContext.Provider>
+      </PaneIdContext.Provider>
+    );
+  };
+  render(<Shell />);
+}
+const layerEntry = () => (window.history.state as Record<string, unknown>).__closeOnBack;
 
 beforeEach(() => {
   restoreMail.mockReset();
@@ -103,6 +126,77 @@ describe('Back and Forward in the Pro shell', () => {
     await go('back');
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(front()).toBe('cal');
+  });
+
+  // The new tab's entry copied the layer's mark, and the layer went back over it.
+  it.each([['that lets go by itself, as the event form', true], ['that knows nothing of tabs, as a preview', false]])('leave a tab for good with an open layer %s, and close the layer first once it is in front again', async (_, letsGo) => {
+    mailAt('inbox');
+    const onBack = vi.fn();
+    renderShellWithLayer(onBack, letsGo);
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    const entries = window.history.length;
+
+    const back = vi.spyOn(window.history, 'back');
+    act(() => useProTabStore.getState().setActiveTab('mail'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(back).not.toHaveBeenCalled();
+    expect(historyEntryTab()?.id).toBe('mail');
+    expect(front()).toBe('mail');
+    // It took the place of the layer's entry: no stray step.
+    expect(window.history.length).toBe(entries);
+    back.mockRestore();
+
+    await go('back');
+    expect(front()).toBe('cal');
+    expect(onBack).not.toHaveBeenCalled();
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    await go('back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(front()).toBe('cal');
+  });
+
+  // The page loads on the entry Calendar already has, and only the tab in front is loaded.
+  it.each(['set', 'mail'])('leave a tab with an open layer for good after a reload, to the tab "%s"', async (to) => {
+    useProTabStore.setState((state) => ({ tabs: [...state.tabs, tab('set', 'settings')], activeTabId: 'cal' }));
+    const nothing = { mailboxId: null, emailId: null, threadId: null, composerOpen: false, sidebarOpen: false, login: null, emailKey: null };
+    window.history.replaceState({ __mailNav: { ...nothing, tab: { id: 'cal', pane: 'main' }, navId: 1 } }, '');
+    const onBack = vi.fn();
+    renderShellWithLayer(onBack);
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+
+    const back = vi.spyOn(window.history, 'back');
+    act(() => useProTabStore.getState().setActiveTab(to));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+    expect(front()).toBe(to);
+    expect(layerEntry()).toBeUndefined();
+    // Mail has loaded and says where it is.
+    if (to === 'mail') mailAt('inbox');
+    expect(historyEntryTab()?.id).toBe(to);
+
+    await go('back');
+    expect(front()).toBe('cal');
+    expect(onBack).not.toHaveBeenCalled();
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    await go('back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(front()).toBe('cal');
+  });
+
+  it('keep a message opened over an open layer when the layer closes', async () => {
+    mailAt('inbox', 'm1');
+    renderHook(() => useProHistory(true));
+    const onBack = vi.fn();
+    const { rerender } = renderHook((props: { active: boolean }) => useCloseOnBack({ onBack, ...props }), { initialProps: { active: true } });
+    await waitFor(() => expect((window.history.state as Record<string, unknown>).__closeOnBack).toBeTruthy());
+    mailAt('inbox', 'm2');
+    const back = vi.spyOn(window.history, 'back');
+    rerender({ active: false });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
   });
 });
 
