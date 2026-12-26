@@ -81,9 +81,9 @@ interface MvTopBarProps {
    * In the Pro shell (setting `topBar`): the bar above the rail and the tabs, with the
    * search over everything in its middle and the app menu at its end. The rail beside the
    * tabs has the apps, the accounts and the rest, so this one has them only while that is
-   * folded away.
+   * folded away. `corner`: how wide the rail below is.
    */
-  pro?: { onSearch: () => void; railFolded: boolean; start?: React.ReactNode; end?: React.ReactNode };
+  pro?: { onSearch: () => void; railFolded: boolean; corner?: number; start?: React.ReactNode; end?: React.ReactNode };
   /** The hamburger folds the mail navigation, so only mail shows it. */
   showMenuButton?: boolean;
   onShowShortcuts?: () => void;
@@ -239,9 +239,11 @@ export function MvTopBar({
         data-window-top-row=""
         data-plugin-list-avoid=""
         // Over the tabs: the desktop app's menus open out of it.
-        className="relative z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-secondary px-2"
+        className="relative z-30 flex h-11 min-h-11 shrink-0 items-center gap-2 border-b border-border bg-secondary pe-2"
+        // Free as far as the rail below it goes. A style: themes set the padding.
+        style={{ paddingInlineStart: pro.corner ?? 0 }}
       >
-        <div data-top-bar-part="start" className="flex min-w-max flex-1 basis-0 items-center gap-1">
+        <div data-top-bar-part="start" className="flex min-w-max ps-2 flex-1 basis-0 items-center gap-1">
           {pro.start}
           <div ref={setMenuBarSlot} data-top-bar-part="menu-bar" className="empty:hidden" />
         </div>

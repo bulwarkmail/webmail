@@ -170,10 +170,11 @@ describe('MvSidePanel', () => {
     const panel = () => document.querySelector('[data-side-panel]')?.getAttribute('data-side-panel') ?? null;
     const icon = (view: string) => document.querySelector<HTMLElement>(`[data-side-panel-button="${view}"]`)!;
 
-    it('stays when its panel closes, by the × and by the icon, and is there again next time', () => {
+    it('stays when its panel closes, by its icon or Escape, and is there again next time', () => {
       const { unmount } = render(<MvSidePanel pro />);
       toggle();
-      fireEvent.click(screen.getByRole('button', { name: 'close' }));
+      expect(screen.queryByRole('button', { name: 'close' })).toBeNull();
+      fireEvent.keyDown(document.querySelector('[data-side-panel]')!, { key: 'Escape' });
       expect([panel(), !!strip()]).toEqual([null, true]);
       fireEvent.click(icon('calendar'));
       expect(panel()).toBe('calendar');
@@ -215,9 +216,9 @@ describe('MvSidePanel', () => {
     it('takes the focus to the icon when the panel is closed inside', async () => {
       render(<MvSidePanel pro />);
       toggle();
-      const close = screen.getByRole('button', { name: 'close' });
-      close.focus();
-      fireEvent.click(close);
+      const inside = document.querySelector('[data-side-panel]')!.appendChild(document.createElement('button'));
+      inside.focus();
+      fireEvent.keyDown(inside, { key: 'Escape' });
       await waitFor(() => expect(icon('today')).toHaveFocus());
     });
 

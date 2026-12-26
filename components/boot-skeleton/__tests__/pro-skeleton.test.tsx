@@ -43,21 +43,20 @@ describe('AppShellSkeleton under the Pro interface', () => {
     const pro = page().querySelector('[data-boot-skeleton="pro"]');
     expect(classes(pro)).toEqual(expect.arrayContaining(['flex', 'flex-col', 'h-dvh']));
     const shell = pro?.querySelector('[data-pro-shell]');
-    const rail = shell?.firstElementChild;
+    const rail = shell?.querySelector(':scope > [data-pro-rail]');
     expect(classes(rail)).toEqual(expect.arrayContaining(['w-14', 'flex']));
     // Mail, Calendar, Tasks (shown when the last rail had them), Contacts, Files, Settings.
     expect(rail?.querySelectorAll('[data-sk-rail]')).toHaveLength(6);
-    const panes = pro?.querySelectorAll('[data-sk-pro-pane]') ?? [];
+    // The strips in a row of their own, each with eight tab slots for the CSS to pick from.
+    const strips = pro?.querySelectorAll('[data-tab-strips] > [data-sk-pro-strip]') ?? [];
+    expect([...strips].map((p) => p.getAttribute('data-sk-pro-pane'))).toEqual(['main', 'split']);
+    for (const strip of strips) expect(strip.querySelectorAll('[data-sk-pro-tab]')).toHaveLength(8);
+    const panes = pro?.querySelectorAll('[data-sk-pro-pane]:not([data-sk-pro-strip])') ?? [];
     expect([...panes].map((p) => p.getAttribute('data-sk-pro-pane'))).toEqual(['main', 'split']);
     for (const pane of panes) {
-      // The tab strip, with eight tab slots for the CSS to pick from, right
-      // above the pane body.
-      const [strip, body] = [...pane.children];
-      expect(strip.querySelectorAll('[data-sk-pro-tab]')).toHaveLength(8);
-      expect(classes(strip)).toEqual(expect.arrayContaining(['h-9', 'bg-secondary']));
       // A page Pro takes over draws its panes empty, to keep its HTML small.
       // (The /pro page draws every body, see ProSkeleton below.)
-      expect([...body.children].map((b) => b.getAttribute('data-sk-pro-body'))).toEqual(['other']);
+      expect([...pane.children[0].children].map((b) => b.getAttribute('data-sk-pro-body'))).toEqual(['other']);
     }
     // The split pane only shows with a split.
     expect(classes(panes[1])).toEqual(expect.arrayContaining(['hidden', 'boot-pro-split:flex']));
@@ -75,8 +74,8 @@ describe('ProSkeleton', () => {
 
   it('draws every page body in both panes on /pro, where the stored tabs decide', () => {
     const container = proSkeleton();
-    for (const pane of container.querySelectorAll('[data-sk-pro-pane]')) {
-      const body = pane.children[1];
+    for (const pane of container.querySelectorAll('[data-sk-pro-pane]:not([data-sk-pro-strip])')) {
+      const body = pane.children[0];
       expect([...body.children].map((b) => b.getAttribute('data-sk-pro-body'))).toEqual([
         'mail', 'calendar', 'tasks', 'contacts', 'files', 'settings', 'other',
       ]);
@@ -111,11 +110,12 @@ describe('the Pro CSS picks the stored tabs and pages', () => {
   const boot = (attrs: Record<string, string>) => {
     for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(`data-boot-${k}`, v);
   };
-  const pane = (which: string) => container.querySelector(`[data-sk-pro-pane="${which}"]`)!;
+  const pane = (which: string) => container.querySelector(`[data-sk-pro-pane="${which}"]:not([data-sk-pro-strip])`)!;
+  const strip = (which: string) => container.querySelector(`[data-sk-pro-strip][data-sk-pro-pane="${which}"]`)!;
   const shown = (els: Iterable<Element>) => [...els].filter((el) => getComputedStyle(el).display !== 'none');
-  const tabs = (which: string) => shown(pane(which).querySelectorAll('[data-sk-pro-tab]'));
+  const tabs = (which: string) => shown(strip(which).querySelectorAll('[data-sk-pro-tab]'));
   const active = (which: string) =>
-    [...pane(which).querySelectorAll('[data-sk-pro-tab]')].findIndex(
+    [...strip(which).querySelectorAll('[data-sk-pro-tab]')].findIndex(
       (el) => !['', 'transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(el).backgroundColor),
     );
   const body = (which: string) =>

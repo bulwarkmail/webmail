@@ -98,7 +98,7 @@ describe('Pro page gate', () => {
     const region = container.querySelector('[data-boot-skeleton="pro"]');
     expect(region).not.toBeNull();
     expect(region?.querySelector('[data-pro-shell]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-sk-pro-pane]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-sk-pro-pane]:not([data-sk-pro-strip])')).toHaveLength(2);
     expect(container.querySelector('.animate-spin')).toBeNull();
     expect(container.querySelector('[data-testid="mail-app"]')).toBeNull();
   });
