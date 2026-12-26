@@ -1278,6 +1278,7 @@ test('Keep offline in the Files app keeps the file, and the settings list it', a
     await page.goto('/files');
     await expect(row).toBeVisible({ timeout: 60_000 });
     await row.click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await page.getByRole('menuitem', { name: 'Stop keeping offline' }).click();
     await page.goto('/settings/backup/offline');
     await expect(page.getByTestId('offline-account')).toBeVisible({ timeout: 60_000 });
