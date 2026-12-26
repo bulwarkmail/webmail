@@ -1,6 +1,7 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
+import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
 import { historyEntryTab, useBrowserNavigation } from '@/hooks/use-browser-navigation';
 import { useProHistory } from '@/hooks/use-pro-history';
 import { registerProMailRestore, useProMailPlaceStore } from '@/stores/pro-mail-place-store';
@@ -103,6 +104,63 @@ describe('Back and Forward in the Pro shell', () => {
     await go('back');
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(front()).toBe('cal');
+  });
+
+  // The new tab's entry copied the layer's mark, and the layer went back over it.
+  it('leave a tab with an open layer for good, and close the layer first once it is in front again', async () => {
+    mailAt('inbox');
+    const onBack = vi.fn();
+    // In one tree, as in the shell: the layer lets go and the tab's entry is written in one commit.
+    const Layer = () => {
+      useCloseOnBack({ onBack });
+      return null;
+    };
+    const Shell = () => {
+      useProHistory(true);
+      const calendarInFront = useProTabStore((state) => state.activeTabId === 'cal');
+      return (
+        <PaneIdContext.Provider value="main">
+          <ProTabFocusContext.Provider value={calendarInFront}><Layer /></ProTabFocusContext.Provider>
+        </PaneIdContext.Provider>
+      );
+    };
+    render(<Shell />);
+    act(() => useProTabStore.getState().setActiveTab('cal'));
+    const layerEntry = () => (window.history.state as Record<string, unknown>).__closeOnBack;
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    const entries = window.history.length;
+
+    const back = vi.spyOn(window.history, 'back');
+    act(() => useProTabStore.getState().setActiveTab('mail'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(back).not.toHaveBeenCalled();
+    expect(historyEntryTab()?.id).toBe('mail');
+    expect(front()).toBe('mail');
+    // It took the place of the layer's entry: no stray step.
+    expect(window.history.length).toBe(entries);
+    back.mockRestore();
+
+    await go('back');
+    expect(front()).toBe('cal');
+    expect(onBack).not.toHaveBeenCalled();
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    await go('back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(front()).toBe('cal');
+  });
+
+  it('keep a message opened over an open layer when the layer closes', async () => {
+    mailAt('inbox', 'm1');
+    renderHook(() => useProHistory(true));
+    const onBack = vi.fn();
+    const { rerender } = renderHook((props: { active: boolean }) => useCloseOnBack({ onBack, ...props }), { initialProps: { active: true } });
+    await waitFor(() => expect((window.history.state as Record<string, unknown>).__closeOnBack).toBeTruthy());
+    mailAt('inbox', 'm2');
+    const back = vi.spyOn(window.history, 'back');
+    rerender({ active: false });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
   });
 });
 
