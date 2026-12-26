@@ -95,6 +95,9 @@ import { POST as tokenExchange } from '@/app/api/auth/token/route';
 import { POST as ssoComplete } from '@/app/api/auth/sso/complete/route';
 import { POST as webAppRedeem } from '@/app/api/auth/handoff/web-app/route';
 import { POST as desktopRedeem } from '@/app/api/auth/desktop-handoff/redeem/route';
+import { POST as desktopCheck } from '@/app/api/auth/desktop-handoff/check/route';
+import { POST as desktopPark } from '@/app/api/auth/desktop-handoff/park/route';
+import { POST as ssoStart } from '@/app/api/auth/sso/start/route';
 import { POST as stalwartContext } from '@/app/api/auth/stalwart-context/route';
 import { stalwartAuthenticated } from './helpers/stalwart-login';
 
@@ -294,6 +297,36 @@ describe('POST /api/auth/desktop-handoff/redeem', () => {
     const res = await redeem(await parkedTokens('extern', PROXY));
     expect(res.status).toBe(200);
     expect(jar.get(refreshTokenCookieName(1))).toBe('rt-new');
+  });
+});
+
+describe('the desktop app\'s sign-in in the browser', () => {
+  const password = { server_url: PROXY, server_id: 'extern', username: 'bob@gmx.test', password: 'secret' };
+
+  it.each([
+    ['check', desktopCheck],
+    ['park', desktopPark],
+  ])('%s sends no password for an extra-only server anywhere', async (name, route) => {
+    signedInToMain();
+    const res = await call(route, `/api/auth/desktop-handoff/${name}`, { ...password, code_challenge: CHALLENGE, state: 'state-1' });
+    expect(res).toEqual({ status: 403, body: { error: 'primary_sign_in_required' } });
+    expect(checked).toEqual([]);
+    expect(fetched).toEqual([]);
+  });
+
+  it('redeem hands the app no password for one without a sign-in to another server in it', async () => {
+    const code = await stashHandoff({ flow: 'desktop-password', server_url: PROXY, server_id: 'extern', custom: false, username: 'bob@gmx.test', password: 'secret' }, { challenge: CHALLENGE, state: 'state-1' });
+    const res = await call(desktopRedeem, '/api/auth/desktop-handoff/redeem', { code, code_verifier: VERIFIER, slot: 1, allowed_servers: null });
+    expect(res.status).toBe(403);
+    expect(res.body.password).toBeUndefined();
+  });
+
+  it('is not started at the provider for one', async () => {
+    const res = await call(ssoStart, '/api/auth/sso/start', {
+      server_id: 'extern', redirect_uri: `${ORIGIN}/en/auth/callback`, mobile_redirect_uri: 'http://127.0.0.1:49152/bulwark-desktop/callback', mobile_state: 'state-1', mobile_code_challenge: CHALLENGE,
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('primary_sign_in_required');
   });
 });
 
