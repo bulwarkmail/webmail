@@ -13,6 +13,7 @@ import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-ad
 import { isSupportSession } from '@/lib/impersonation/support-credential';
 import { logger } from '@/lib/logger';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
+import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials, stalwartCredentialsOfSlot, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { isBudgetRefusal, isStoredCredentialRefused, storedCredentialRefusedLately, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
@@ -79,6 +80,8 @@ const ADMIN_CHECK_TIMEOUT_MS = 10_000;
  * provider. A slower answer still reaches the cache for the next request.
  */
 const SESSION_CHECK_WAIT_MS = 3000;
+/** How long an open session goes on after the mail server refused its access token, for the page to renew it. */
+const TOKEN_RENEWAL_GRACE_MS = 5 * 60_000;
 
 /** What the mail server said about one credential. */
 interface StalwartSessionFacts {
@@ -93,6 +96,8 @@ interface StalwartSessionFacts {
   username?: string;
   /** The `name` of the session's primary mail account. */
   accountName?: string;
+  /** No answer because Bulwark's own limit on refused credentials held the request back. */
+  held?: true;
 }
 
 const NO_ANSWER: StalwartSessionFacts = { answer: 'none', superuser: null };
@@ -199,7 +204,7 @@ async function mailServerFacts(
   // follows the budget once it lets the credential through again.
   if (await isStoredCredentialRefused(creds.authHeader)) {
     const refused = await storedCredentialRefusedLately(creds.authHeader);
-    return { facts: refused ? { answer: 'refused', superuser: false } : NO_ANSWER, asked: false };
+    return { facts: refused ? { answer: 'refused', superuser: false } : { ...NO_ANSWER, held: true }, asked: false };
   }
 
   let pending = pendingChecks.get(cacheKey);
@@ -314,6 +319,37 @@ async function withinSessionWait<T>(promise: Promise<T>, late: T): Promise<T> {
   }
 }
 
+/** Where the time a session was first left unconfirmed is kept. */
+const refusalKey = (payload: AdminSessionPayload) => `admin-token-refused:${payload.sid}`;
+
+/**
+ * Whether the session is still within the time a refused access token has to
+ * be renewed. The time starts at the first refusal, or the first request
+ * Bulwark held back by its own limit, which counts like one. It ends only when
+ * the mail server accepts a login that is still an admin's
+ * (mailLoginStillAdmin). A server that gives no answer leaves a renewed token
+ * alone.
+ */
+async function awaitsRenewal(
+  payload: AdminSessionPayload,
+  authHeader: string,
+  { answer, held }: StalwartSessionFacts,
+): Promise<boolean> {
+  if (answer === 'accepted') return true;
+  const key = refusalKey(payload);
+  const kv = getStore().kv;
+  const credHash = createHash('sha256').update(authHeader).digest('base64url');
+  let mark = await kv.get(key);
+  if (!mark && (answer === 'refused' || held)) {
+    mark = `${Date.now()} ${credHash}`;
+    await kv.set(key, mark, { ttlMs: Math.max(1, payload.exp * 1000 - Date.now()), ifAbsent: true });
+  }
+  if (!mark) return true;
+  const [since, refused] = mark.split(' ');
+  if (answer === 'none' && !held && refused !== credHash) return true;
+  return Date.now() - Number(since) < TOKEN_RENEWAL_GRACE_MS;
+}
+
 /**
  * Whether the mail login that opened an admin session would still be let in:
  * its cookie slot holds the same login on the same server, mail accounts
@@ -323,8 +359,9 @@ async function withinSessionWait<T>(promise: Promise<T>, late: T): Promise<T> {
  *
  * No answer from either keeps the session for as long as it runs, by what
  * let it in and what the settings still say, so an outage signs nobody out.
- * That includes an access token that ran out: the page renews it. A password
- * or a pasted token the mail server refuses ends it.
+ * An access token that ran out has TOKEN_RENEWAL_GRACE_MS for the page to
+ * renew it, and as long goes a check Bulwark holds back itself. A password or
+ * a pasted token the mail server refuses ends it.
  *
  * Sessions opened with the admin password have no slot and always pass. A
  * delegated session has checks of its own (activeDelegation) and ends within
@@ -351,7 +388,19 @@ export async function mailLoginStillAdmin(payload: AdminSessionPayload, request?
     const renewable = !!cookieStore.get(refreshTokenCookieName(payload.slot))?.value;
     if (!/^bearer /i.test(creds.authHeader) || !renewable) return false;
   }
+  if (!(await awaitsRenewal(payload, creds.authHeader, facts))) return false;
 
+  const admin = await stillCounts(payload, creds, facts);
+  if (admin && facts.answer === 'accepted' && facts.superuser !== null) await getStore().kv.del(refusalKey(payload));
+  return admin;
+}
+
+/** Whether the account behind `creds` is the session's and still an admin, by what the mail server said. */
+async function stillCounts(
+  payload: AdminSessionPayload,
+  creds: StalwartCredentials,
+  facts: StalwartSessionFacts,
+): Promise<boolean> {
   const name = adminSessionName(namedBy(facts));
   if (name && payload.name) {
     if (name !== payload.name) return false;
@@ -389,7 +438,7 @@ async function askMailServer(
   // A credential the mail server refused carries no names: it signs no one
   // in through the account list either.
   const notAdmin = (response?: Response): { facts: StalwartSessionFacts; ttlMs: number | null } => {
-    if (response && isBudgetRefusal(response)) return { facts, ttlMs: null };
+    if (response && isBudgetRefusal(response)) return { facts: { ...facts, held: true }, ttlMs: null };
     if (response?.status === 401) return { facts: { answer: 'refused', superuser: false }, ttlMs: ADMIN_CHECK_REFUSED_CACHE_MS };
     return { facts, ttlMs: ADMIN_CHECK_CACHE_MS };
   };
