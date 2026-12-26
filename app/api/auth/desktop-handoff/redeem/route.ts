@@ -11,7 +11,7 @@ import { isHandoffCode, isHandoffCodeVerifier, redeemHandoff, reserveHandoffRede
 import { writeSignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import type { BudgetRefund } from '@/lib/auth/verify-budget';
+import type { BudgetAttempt } from '@/lib/auth/verify-budget';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { jmapServerAllowed } from '@/lib/desktop/policy-schema';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
@@ -44,17 +44,21 @@ export const POST = noStore(async function POST(request: NextRequest) {
   if (notJson) return notJson;
   await configManager.ensureLoaded();
   if (!desktopHandoffEnabled()) return jsonError('disabled', 403);
-  let refund: BudgetRefund | null = null;
+  let attempt: BudgetAttempt | null = null;
   try {
-    refund = await reserveHandoffRedeem(loginClientAddress(request));
-    if (!refund) return jsonError('too_many_requests', 429);
+    attempt = await reserveHandoffRedeem(loginClientAddress(request));
+    if (!attempt) return jsonError('too_many_requests', 429);
 
     const body = await readJsonBody(request);
     const code = body?.code;
     const verifier = body?.code_verifier;
-    if (!isHandoffCode(code)) return jsonError('invalid_request', 400);
+    if (!isHandoffCode(code)) {
+      await attempt.fail();
+      return jsonError('invalid_request', 400);
+    }
     if (!isHandoffCodeVerifier(verifier)) {
       await redeemHandoff(code, '');
+      await attempt.fail();
       return jsonError('invalid_verifier', 400);
     }
     const slot = typeof body?.slot === 'number' && Number.isInteger(body.slot) && body.slot >= 0 && body.slot < MAX_ACCOUNT_SLOTS ? body.slot : 0;
@@ -64,13 +68,18 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const result = await redeemHandoff(code, verifier);
     if (!result.ok) {
       logger.warn('Desktop hand-off redeem refused', { reason: result.reason });
+      await attempt.fail();
       return jsonError(result.reason === 'verifier_mismatch' ? 'invalid_verifier' : `${result.reason}_code`, 400);
     }
     const parked = result.bundle;
     // A code the mobile path parked isn't one of ours.
-    if (parked.flow !== 'desktop-password' && parked.flow !== 'desktop-tokens') return jsonError('invalid_code', 400);
+    if (parked.flow !== 'desktop-password' && parked.flow !== 'desktop-tokens') {
+      await attempt.fail();
+      return jsonError('invalid_code', 400);
+    }
     if (!jmapServerAllowed(allowedServers, parked.server_url) || (parked.custom && body?.custom_servers_allowed !== true)) {
       await revokeParkedTokens(parked);
+      await attempt.fail();
       return jsonError('blocked_by_policy', 403, { code: 'blocked_by_policy' });
     }
 
@@ -81,11 +90,12 @@ export const POST = noStore(async function POST(request: NextRequest) {
       const extraAccount = await checkExtraAccountSignIn(request, parked.server_url, '');
       if (!extraAccount.ok) {
         await revokeParkedTokens(parked);
+        await attempt.fail();
         return extraAccount.response;
       }
     }
 
-    await refund();
+    await attempt.refund();
     logger.info('Desktop hand-off redeemed', { flow: parked.flow });
 
     if (parked.flow === 'desktop-password') {
@@ -131,9 +141,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (isStoreUnavailable(error)) {
-      if (refund) await refund();
+      if (attempt) await attempt.refund();
       return storeUnavailableResponse();
     }
+    if (attempt) await attempt.fail();
     logger.error('Desktop hand-off redeem error', { error: loggableError(error) });
     return jsonError('Internal server error', 500);
   }

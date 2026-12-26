@@ -160,6 +160,16 @@ describe('POST /api/auth/verify (#969 login pre-check)', () => {
     }
   });
 
+  it('lets right passwords checked at the same moment through', async () => {
+    fetchSpy.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return upstream(200, { apiUrl: `${TRUSTED}/jmap`, accounts: { a: {} } }) as unknown as Response;
+    });
+    const results = await Promise.all(Array.from({ length: 8 }, () =>
+      callRoute({ serverUrl: TRUSTED, username: 'alice', password: 'right' }, '198.51.100.11')));
+    expect(results.map((r) => r.body)).toEqual(Array(8).fill({ result: 'ok' }));
+  });
+
   it('rejects requests with missing fields', async () => {
     const { status } = await callRoute({ serverUrl: TRUSTED, username: 'alice' });
     expect(status).toBe(400);

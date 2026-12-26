@@ -6,7 +6,7 @@ import {
   redeemHandoff,
   reserveHandoffRedeem,
 } from '@/lib/auth/handoff-store';
-import type { BudgetRefund } from '@/lib/auth/verify-budget';
+import type { BudgetAttempt } from '@/lib/auth/verify-budget';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
@@ -31,10 +31,10 @@ import { noStore } from '@/lib/api/no-store';
 export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
-  let refund: BudgetRefund | null = null;
+  let attempt: BudgetAttempt | null = null;
   try {
-    refund = await reserveHandoffRedeem(loginClientAddress(request));
-    if (!refund) {
+    attempt = await reserveHandoffRedeem(loginClientAddress(request));
+    if (!attempt) {
       return NextResponse.json({ error: 'too_many_requests' }, { status: 429 });
     }
 
@@ -42,11 +42,13 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const code = body?.code;
     const verifier = body?.code_verifier;
     if (!isHandoffCode(code)) {
+      await attempt.fail();
       return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
     }
     if (!isHandoffCodeVerifier(verifier)) {
       // Still spend the code: a malformed verifier is a wrong one.
       await redeemHandoff(code, '');
+      await attempt.fail();
       return NextResponse.json({ error: 'invalid_verifier' }, { status: 400 });
     }
 
@@ -54,28 +56,32 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (!result.ok) {
       const error = result.reason === 'verifier_mismatch' ? 'invalid_verifier' : `${result.reason}_code`;
       logger.warn('Mobile hand-off redeem refused', { reason: result.reason });
+      await attempt.fail();
       return NextResponse.json({ error }, { status: 400 });
     }
 
     // The desktop app's sign-in has its own redeem, which writes cookies from these fields.
     if (result.bundle.flow === 'desktop-password' || result.bundle.flow === 'desktop-tokens') {
+      await attempt.fail();
       return NextResponse.json({ error: 'invalid_code' }, { status: 400 });
     }
 
     if (await phoneSignInRefused({ serverUrl: result.bundle.server_url })) {
       logger.warn('Mobile hand-off redeem refused', { reason: 'extra_account_only' });
+      await attempt.fail();
       return primarySignInRequired();
     }
 
-    await refund();
+    await attempt.refund();
     logger.info('Mobile hand-off redeemed', { flow: result.bundle.flow });
     return NextResponse.json({ ...result.bundle, state: result.state });
   } catch (error) {
     if (isStoreUnavailable(error)) {
       // Nothing was redeemed: the attempt doesn't count.
-      if (refund) await refund();
+      if (attempt) await attempt.refund();
       return storeUnavailableResponse();
     }
+    if (attempt) await attempt.fail();
     return internalServerError('Mobile hand-off redeem error', error);
   }
 });

@@ -6,7 +6,7 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { isHandoffCodeVerifier } from '@/lib/auth/handoff-store';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import type { BudgetRefund } from '@/lib/auth/verify-budget';
+import type { BudgetAttempt } from '@/lib/auth/verify-budget';
 import { isWebAppCode, isWebAppState, redeemWebAppSignIn, reserveWebAppRedeem } from '@/lib/auth/web-app-handoff';
 import { writeProviderSignInCookies } from '@/lib/oauth/provider-sign-in-cookies';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -24,10 +24,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
   const notJson = rejectNonJsonBody(request);
   if (notJson) return notJson;
-  let refund: BudgetRefund | null = null;
+  let attempt: BudgetAttempt | null = null;
   try {
-    refund = await reserveWebAppRedeem(loginClientAddress(request));
-    if (!refund) return answer({ error: 'too_many_requests' }, 429);
+    attempt = await reserveWebAppRedeem(loginClientAddress(request));
+    if (!attempt) return answer({ error: 'too_many_requests' }, 429);
 
     const body = await readJsonBody(request);
     const { state, code, code_verifier: verifier } = body ?? {};
@@ -38,6 +38,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       || !isHandoffCodeVerifier(verifier)
       || typeof slot !== 'number' || !Number.isInteger(slot) || slot < 0 || slot >= MAX_ACCOUNT_SLOTS
     ) {
+      await attempt.fail();
       return answer({ error: 'invalid_request' }, 400);
     }
 
@@ -45,14 +46,15 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (!result.ok) {
       logger.warn('Web app hand-off redeem refused', { reason: result.reason });
       if (result.reason === 'not_ready') {
-        await refund();
+        await attempt.refund();
         return answer({ error: 'not_ready' }, 409);
       }
+      await attempt.fail();
       if (result.reason === 'wrong_code') return answer({ error: 'wrong_code', tries_left: result.triesLeft }, 400);
       return answer({ error: result.reason === 'verifier_mismatch' ? 'invalid_verifier' : 'invalid_code' }, 400);
     }
 
-    await refund();
+    await attempt.refund();
     const { signIn } = result;
     // These cookies sign this browser in: a server that is only an extra
     // account needs a sign-in to another server here (#1687).
@@ -76,9 +78,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }, 200);
   } catch (error) {
     if (isStoreUnavailable(error)) {
-      if (refund) await refund();
+      if (attempt) await attempt.refund();
       return storeUnavailableResponse();
     }
+    if (attempt) await attempt.fail();
     logger.error('Web app hand-off redeem error', { error: loggableError(error) });
     return answer({ error: 'Internal server error' }, 500);
   }
