@@ -430,7 +430,10 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   };
 
   const loaded = !loading && !error;
-  const print = !loaded ? null
+  const showsPdf = loaded && fileType === "pdf" && !!pdfBlob;
+  const pdfReady = showsPdf && pdfState.status === "ready";
+  // A PDF that waits for its password prints as an empty page.
+  const print = !loaded || (showsPdf && pdfState.status === "password") ? null
     : objectUrl && canPrintPdf ? () => { void printPdfUrl(objectUrl, undefined, pdfBlob); }
     : canPrintFile ? () => { void printPreviewed(); }
     : null;
@@ -440,8 +443,6 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const openInNewTab = objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && newTabAllowed && canOpenUrlInNewWindow(objectUrl)
     ? () => { window.open(objectUrl, "_blank", "noopener,noreferrer"); }
     : null;
-  const showsPdf = loaded && fileType === "pdf" && !!pdfBlob;
-  const pdfReady = showsPdf && pdfState.status === "ready";
   const menuActions: PreviewAction[] = [
     ...(pdfReady ? [{ id: "fit-width", label: t("fit_width"), icon: FitWidth, onClick: () => pdf.fitWidth() }] : []),
     ...(print ? [{ id: "print", label: tCommon("print"), icon: Printer, onClick: print, testId: "preview-print" }] : []),
@@ -450,7 +451,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const viewActions: PreviewAction[] = pdfReady ? [
     { id: "zoom-out", label: t("zoom_out"), icon: ZoomOut, onClick: () => pdf.zoom(-1) },
     { id: "zoom-in", label: t("zoom_in"), icon: ZoomIn, onClick: () => pdf.zoom(1) },
-    { id: "search", label: tCommon("search"), icon: Search, onClick: () => pdf.openSearch() },
+    { id: "search", label: tCommon("search"), icon: Search, onClick: () => pdf.openSearch(), apart: true },
   ] : [];
   const inPane = layer === "pane";
   // In a tab the file has the whole of it; over the page it is a sheet on the dimmed page.

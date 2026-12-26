@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Download, MoreVertical, Puzzle, X } from "@/components/icons";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
@@ -48,6 +48,8 @@ export interface PreviewAction {
   onClick: () => void;
   disabled?: boolean;
   testId?: string;
+  /** A line before it in the bar: it does something else than the button before it. */
+  apart?: boolean;
 }
 
 interface PreviewShellProps {
@@ -218,14 +220,14 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
     };
   }, [inPane, onClose, neighbours, shellRef]);
 
+  const line = <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />;
   const buttons = search ?? (
     // Shrinks below its buttons, which is how the bar knows to fold (useFoldLevel).
     <div ref={toolsRef} className={cn("flex min-w-0 items-center gap-1", inPane ? "flex-1" : "ms-auto shrink justify-end")}>
       {tools}
-      {fold < FOLD_VIEW && viewActions.map(button)}
+      {fold < FOLD_VIEW && viewActions.map((action) => <Fragment key={action.id}>{action.apart && line}{button(action)}</Fragment>)}
       {inPane && <span className="flex-1" />}
-      {!inPane && fold < FOLD_VIEW && viewActions.length > 0 && <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />}
-      {!foldNeighbours && neighbourActions.map(button)}
+      {!inPane && fold < FOLD_VIEW && viewActions.length > 0 && line}
       {!foldActions && fileActions.map(button)}
       {folded.length > 0 && (
         <ToolbarButton
@@ -243,6 +245,8 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
       )}
     </div>
   );
+  // Beside the name, which is what they change. Beside a PDF's page number they would read as its pages.
+  const neighbourButtons = !search && !foldNeighbours && neighbourActions.length > 0 && <div className="flex shrink-0 items-center gap-1">{neighbourActions.map(button)}</div>;
   const moreMenu = (
     <ContextMenu
       ref={more.menuRef}
@@ -262,6 +266,7 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
       <div ref={shellRef} className="relative flex h-full min-h-0 flex-col bg-muted">
         <div ref={barRef} data-app-bar="" className="box-content flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-3">
           {nested && close}
+          {neighbourButtons}
           {nested && <span className="min-w-24 flex-1 truncate text-sm font-medium" title={name}>{name}</span>}
           {buttons}
         </div>
@@ -290,6 +295,7 @@ export function PreviewShell({ name, onClose, onDownload, menuActions = NO_ACTIO
         onClick={(e) => e.stopPropagation()}
       >
         {closeFirst && close}
+        {neighbourButtons}
         <div className={cn("flex-1 ps-1", search ? "min-w-0 max-desk:hidden" : "min-w-24")}>
           <h3 className="truncate text-sm font-medium" title={name}>{name}</h3>
           {source && (

@@ -43,7 +43,8 @@ function PasswordForm({ wrong, onSubmit }: { wrong: boolean; onSubmit: (password
         <Input
           type="password"
           autoFocus
-          autoComplete="off"
+          // "off" is ignored for a password, and the browser would offer the mail account's.
+          autoComplete="one-time-code"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={t("login.password_label")}
