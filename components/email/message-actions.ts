@@ -460,23 +460,24 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
  */
 export const ROW_MENU_KEYS: ReadonlySet<MessageActionKey> = new Set<MessageActionKey>([
   "reschedule", "cancel_and_edit", "cancel_send", "edit_draft",
-  "reply", "reply_all", "forward", "edit_as_new",
+  "reply", "reply_all", "forward",
   "restore", "archive", "delete", "move",
   "read", "star", "tag",
   "spam",
-  "open_tab", "open_side", "open_window",
+  "open_tab",
   // Team mailboxes (components/team-mailboxes): one click from the menu.
   "extra:team_note",
   "extra:team_assign_me", "extra:team_assign_to", "extra:team_unassign", "extra:team_done", "extra:team_reopen",
 ]);
 
 /**
- * "More actions", in groups with a line between: forwarding, links, filing and marks,
- * then save, print and source. Keys not named here (a host's own entries) go before
- * the last group.
+ * "More actions", in groups with a line between: answering and forwarding, other places to
+ * open it, making something of it, links, filing and marks, then save, print and source.
+ * Keys not named here (a host's own entries) go before the last group.
  */
 const MORE_GROUPS: MessageActionKey[][] = [
-  ["reply_with_attachments", "reply_all_with_attachments", "forward_as_attachment"],
+  ["reply_with_attachments", "reply_all_with_attachments", "forward_as_attachment", "edit_as_new"],
+  ["open_side", "open_window"],
   ["create_event", "save_as_template"],
   ["copy_message_link", "copy_conversation_link"],
   ["copy_to_account", "rules", "remove_from_folder", "pin", "report_phishing", "find_from_sender"],

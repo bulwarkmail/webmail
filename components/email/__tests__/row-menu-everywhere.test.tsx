@@ -79,7 +79,7 @@ function labels(menu: HTMLElement): string[] {
     .map((row) => row.querySelector('[data-menu-label]')?.textContent ?? '');
 }
 
-const ROW_TOP = ['reply', 'reply_all', 'forward', 'archive', 'delete', 'move_to', 'mark_unread', 'star', 'tag', 'mark_as_spam', 'open_in_window', 'more_actions'];
+const ROW_TOP = ['reply', 'reply_all', 'forward', 'archive', 'delete', 'move_to', 'mark_unread', 'star', 'tag', 'mark_as_spam', 'more_actions'];
 
 afterEach(() => {
   window.bulwarkDesktop = undefined;
@@ -108,8 +108,15 @@ describe("a message row's right-click menu", () => {
     renderMenu();
     fireEvent.click(screen.getByTestId('ctx-more'));
     expect(labels(screen.getByRole('menu', { name: 'more_actions' }))).toEqual([
-      'forward_as_attachment', 'save_as_template', 'copy_message', 'copy_conversation', 'rules.title', 'pin', 'export_email', 'print', 'view_source',
+      'forward_as_attachment', 'open_in_window', 'save_as_template', 'copy_message', 'copy_conversation', 'rules.title', 'pin', 'export_email', 'print', 'view_source',
     ]);
+  });
+});
+
+describe('a scheduled message', () => {
+  it('has no More actions when nothing would be in it', () => {
+    renderMenu({ email: { ...email, isScheduled: true, scheduledUndoStatus: 'pending' } as unknown as Email });
+    expect(labels(screen.getAllByRole('menu')[0])).toEqual(['reschedule_send', 'cancel_and_edit']);
   });
 });
 
@@ -147,7 +154,7 @@ describe('with a row of icons on top (messageMenuIcons)', () => {
     renderMenu();
     expect(icons()).toEqual(['read', 'reply', 'archive', 'spam', 'delete']);
     const lines = labels(screen.getAllByRole('menu')[0]).slice(5);
-    expect(lines).toEqual(['reply_all', 'forward', 'move_to', 'star', 'tag', 'open_in_window', 'more_actions']);
+    expect(lines).toEqual(['reply_all', 'forward', 'move_to', 'star', 'tag', 'more_actions']);
   });
 
   it('is one stop for up and down, left and right move along it', async () => {
