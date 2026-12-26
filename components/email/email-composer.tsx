@@ -2459,6 +2459,8 @@ export function EmailComposer({
 
   // Set by the plugin bridge below.
   const addFileLinksRef = useRef<(block: FileBlock) => boolean>(() => false);
+  // Tells a waiting Send that a plugin left a file out (SendAttempt.fileLeftOut).
+  const noteFileLeftOutRef = useRef<() => void>(() => {});
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
     // Files go to the account the message is written from. While its login
@@ -2595,6 +2597,7 @@ export function EmailComposer({
               throw new Error('The composer took no link');
             }
             setAttachments(prev => prev.filter(att => att.file !== file));
+            if (!transformed.links?.length && !transformed.html.trim() && !transformed.text.trim()) noteFileLeftOutRef.current();
             if (transformed.links) continue;
             // The ref, not the closure: the user may have switched format
             // while the handler was offloading the file.
@@ -2622,6 +2625,7 @@ export function EmailComposer({
             if (controller?.signal.aborted) continue;
             setAttachments(prev => prev.filter(att => att.file !== file));
             unclaimed.push(file);
+            noteFileLeftOutRef.current();
             continue;
           }
 
@@ -3288,6 +3292,9 @@ export function EmailComposer({
   // only Send, leaving background uploads and the unmount recovery snapshot
   // alone.
   const sendAttemptRef = useRef<SendAttempt | null>(null);
+  noteFileLeftOutRef.current = () => {
+    if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
+  };
   const cancelSendAttempt = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
   };
@@ -3454,14 +3461,19 @@ export function EmailComposer({
     setIsWaitingForUploads(true);
     const uploadResult = await waitForPendingUploads(
       () => attachmentsRef.current,
-      () => attempt.cancelled
+      () => attempt.cancelled || !!attempt.fileLeftOut
     );
     setIsWaitingForUploads(false);
     isSendingRef.current = false;
     setIsSending(false);
     // Teardown or close may follow the helper's last poll but precede this
     // continuation. Never submit the abandoned attempt in that gap.
-    if (attempt.cancelled || uploadResult === 'cancelled') return false;
+    if (attempt.cancelled) return false;
+    if (attempt.fileLeftOut) {
+      toast.error(t('send_changed_while_sending'));
+      return false;
+    }
+    if (uploadResult === 'cancelled') return false;
     if (uploadResult === 'failed') {
       // An upload broke while we were waiting - the user may not be
       // looking at the composer, so auto-sending would silently drop
@@ -3809,7 +3821,9 @@ export function EmailComposer({
   // nobody made there (a plugin's pre-send check rewriting the subject)
   // doesn't start the checks again: the message they checked goes.
   // `checksAnswered`: what each pre-send check said yes to in this Send.
-  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string> };
+  // `fileLeftOut`: a plugin took a file off the message meanwhile, and put
+  // nothing in its place: the user sees that before it goes.
+  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -3923,10 +3937,6 @@ export function EmailComposer({
         if (!await waitForSendUploads(attempt)) return;
       }
 
-      // A file that failed before the click is the user's to see. One that
-      // fails while the policy loads would go missing from a send nobody
-      // watches, as in the upload wait.
-      const failedAtClick = new Set(attachmentsRef.current.filter(att => att.error).map(att => att.file));
       // An edit while the checks wait starts them again on the new message,
       // a file added meanwhile included. Edits are the user's, so this ends
       // when they stop; the limit guards against a change nobody made.
@@ -3935,8 +3945,14 @@ export function EmailComposer({
         // The composer can have been closed or discarded during the policy
         // fetch, and a file can have been added.
         if (isSendingRef.current || attempt.cancelled) return;
-        if (attachmentsRef.current.some(att => att.error && !failedAtClick.has(att.file))) {
+        // Not without a file that stands on the message as failed, however
+        // often Send is pressed: the user takes it off first.
+        if (attachmentsRef.current.some(att => att.error)) {
           toast.error(t('validation.attachment_upload_failed'));
+          return;
+        }
+        if (attempt.fileLeftOut) {
+          toast.error(t('send_changed_while_sending'));
           return;
         }
         if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads(attempt)) return;
