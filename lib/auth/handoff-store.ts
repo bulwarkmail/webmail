@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { processState } from '@/lib/process-state';
 import type { RedeemBundle } from '@/lib/auth/pair-bundle';
-import { createFailureBudget, type BudgetRefund } from '@/lib/auth/verify-budget';
+import { createFailureBudget, type BudgetAttempt } from '@/lib/auth/verify-budget';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
 import { getStore, isSharedMode } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
@@ -321,17 +321,17 @@ export async function reserveHandoffCreate(client: string, now = Date.now()): Pr
 }
 
 /**
- * One park for the desktop app, reserved before anything goes upstream: null when `client` is
+ * One park for the desktop app, admitted before anything goes upstream: null when `client` is
  * over. Only failures count, so everyone behind one office address can sign in.
  */
-export function reserveDesktopHandoffPark(client: string, now = Date.now()): Promise<BudgetRefund | null> {
-  return desktopParkBudget.reserve(client, now);
+export function reserveDesktopHandoffPark(client: string, now = Date.now()): Promise<BudgetAttempt | null> {
+  return desktopParkBudget.attempt(client, now);
 }
 
 /**
- * Reserve one redeem attempt for `client`: null when it is over its limit,
- * otherwise a refund to call when the redeem succeeded (only failures count).
+ * Admit one redeem attempt for `client`: null when it is over its limit,
+ * otherwise an attempt to settle when the redeem finishes (only failures count).
  */
-export function reserveHandoffRedeem(client: string, now = Date.now()): Promise<BudgetRefund | null> {
-  return redeemBudget.reserve(client, now);
+export function reserveHandoffRedeem(client: string, now = Date.now()): Promise<BudgetAttempt | null> {
+  return redeemBudget.attempt(client, now);
 }

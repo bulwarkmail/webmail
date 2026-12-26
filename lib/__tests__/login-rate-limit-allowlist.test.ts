@@ -155,20 +155,29 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST', () => {
   it('spends no budget for an allowlisted client and still caps everyone else', async () => {
     allow('203.0.113.0/24');
     for (let i = 0; i < 50; i++) {
-      expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     for (let i = 0; i < 5; i++) {
-      expect(await budget.reserveLoginAttempt('198.51.100.7')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('198.51.100.7');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     expect(await budget.reserveLoginAttempt('198.51.100.7')).toBeNull();
   });
 
   it('caps a client again as soon as its network leaves the list', async () => {
     allow('203.0.113.0/24');
-    for (let i = 0; i < 10; i++) await budget.reserveLoginAttempt('203.0.113.10');
+    for (let i = 0; i < 10; i++) {
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      await attempt!.fail();
+    }
     allow('');
     for (let i = 0; i < 5; i++) {
-      expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     expect(await budget.reserveLoginAttempt('203.0.113.10')).toBeNull();
   });
@@ -189,10 +198,14 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST and a shared store
   it('spends no shared budget for an allowlisted client and still caps everyone else', async () => {
     allow('203.0.113.0/24');
     for (let i = 0; i < 50; i++) {
-      expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('203.0.113.10');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     for (let i = 0; i < 5; i++) {
-      expect(await budget.reserveLoginAttempt('198.51.100.7')).not.toBeNull();
+      const attempt = await budget.reserveLoginAttempt('198.51.100.7');
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
     }
     expect(await budget.reserveLoginAttempt('198.51.100.7')).toBeNull();
   });
@@ -200,7 +213,9 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST and a shared store
   it('needs the store only for clients outside the list', async () => {
     allow('203.0.113.0/24');
     store.down = true;
-    expect(await budget.reserveLoginAttempt('203.0.113.10')).not.toBeNull();
+    const allowed = await budget.reserveLoginAttempt('203.0.113.10');
+    expect(allowed).not.toBeNull();
+    await allowed!.fail();
     await expect(budget.reserveLoginAttempt('198.51.100.7')).rejects.toBeInstanceOf(StoreUnavailableError);
   });
 });

@@ -62,8 +62,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     // Wrong passwords count against this server's address upstream, as at the sign-in.
     const clientIp = loginClientAddress(request, creds.serverUrl);
-    const refund = await reserveLoginAttempt(clientIp);
-    if (!refund) {
+    const attempt = await reserveLoginAttempt(clientIp);
+    if (!attempt) {
       return tooManyAttempts();
     }
     const login = await stalwartSecurityLogin({
@@ -75,7 +75,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
       clientIp,
       extraHeaders: extraAccount.headers,
     });
-    if (login.ok || login.error !== 'invalid_credentials') await refund();
+    if (!login.ok && login.error === 'invalid_credentials') await attempt.fail();
+    else await attempt.refund();
     if (!login.ok) {
       if (login.status === 429) return tooManyAttempts(login.retryAfter ?? null);
       return login.error === 'invalid_credentials' ? jsonError('invalid_credentials', 401) : jsonError('login_failed', 502);
