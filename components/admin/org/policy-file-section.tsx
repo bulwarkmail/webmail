@@ -145,7 +145,7 @@ export function PolicyFileSection({ draft }: { draft: OrgPolicyDraft }) {
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" className="h-8 text-xs" disabled={busy || pending.summary.unchanged} onClick={() => void apply()}>
+            <Button type="button" size="sm" className="h-8 text-xs" disabled={busy || draft.dirty || pending.summary.unchanged} onClick={() => void apply()}>
               {t('replace')}
             </Button>
             <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={busy} onClick={() => setPending(null)}>
