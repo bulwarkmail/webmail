@@ -175,6 +175,7 @@ import { findComposeIdentityId, pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
 import { composerSendErrorToast } from "@/components/email/composer-send-error";
 import {
@@ -844,17 +845,20 @@ export function EmailComposer({
   );
   const sharedMailboxEmail = replyTo?.sharedMailboxEmail;
   const selfSentEmails = sharedMailboxEmail ? [sharedMailboxEmail] : sourceAccountEmails;
-  const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails].map((e) => e.toLowerCase()).join(',');
+  // A group identity stays in To/Cc on Reply all (#2514).
+  const activeAuthClient = useAuthStore((s) => s.client);
+  const groupReplyEmails = useGroupReplyAddresses(activeAuthClient, composerAccountIdRef.current, ownIdentityEmails);
+  const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails, '|', ...groupReplyEmails].map((e) => e.toLowerCase()).join(',');
 
   // Initialize with reply/forward data if provided
   const getInitialTo = (): Recipient[] => {
     if (mode !== 'reply' && mode !== 'replyAll') return [];
-    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails).to.map(toRecipient);
+    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails, groupReplyEmails).to.map(toRecipient);
   };
 
   const getInitialCc = (): Recipient[] => {
     if (mode !== 'replyAll') return [];
-    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails).cc.map(toRecipient);
+    return buildReplyRecipients(replyTo, mode, ownIdentityEmails, selfSentEmails, groupReplyEmails).cc.map(toRecipient);
   };
 
   const getInitialSubject = () => {
@@ -4186,8 +4190,8 @@ export function EmailComposer({
       return;
     }
     if (!replyTo) return;
-    const one = buildReplyRecipients(replyTo, 'reply', ownIdentityEmails, selfSentEmails);
-    const all = buildReplyRecipients(replyTo, 'replyAll', ownIdentityEmails, selfSentEmails);
+    const one = buildReplyRecipients(replyTo, 'reply', ownIdentityEmails, selfSentEmails, groupReplyEmails);
+    const all = buildReplyRecipients(replyTo, 'replyAll', ownIdentityEmails, selfSentEmails, groupReplyEmails);
     const key = (email?: string) => (email ?? '').trim().toLowerCase();
     const have = new Set([...to, ...cc, ...bcc].map((r) => key(r.email)));
     if (next === 'replyAll') {

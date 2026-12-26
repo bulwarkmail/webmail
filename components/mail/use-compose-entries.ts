@@ -22,6 +22,8 @@ import { hasDesktopWindows, popoutsAvailable } from "@/lib/popout/support";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { composerDataForEditAsNew, composerDataFromDraft, withReplyAllRecipients } from "@/lib/draft-composer-data";
 import { ownReplyAddresses } from "@/lib/reply-recipients";
+import { groupReplyAddressesForClients } from "@/lib/group-reply-addresses";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { clientForLogin } from "@/lib/login-client";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
@@ -138,6 +140,8 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     selectEmail: state.selectEmail, clearSelection: state.clearSelection,
   })));
   const { switchAccount } = useAuthStore(useShallow((state) => ({ switchAccount: state.switchAccount })));
+  // Group identities stay in To/Cc on Reply all (#2514).
+  const groupReplyEmails = useGroupReplyAddresses(client, activeAccountId, identities.map((i) => i.email));
 
   // onBeforeCompose, in front of every way the composer opens. `open` runs
   // once plugins agreed (straight away when none listens); a plugin's
@@ -155,6 +159,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     const prefill = await runBeforeCompose(composeOptionsFor(mode, {
       ...fields,
       ownEmails: identities.map((i) => i.email).filter((e): e is string => Boolean(e)),
+      groupEmails: groupReplyEmails,
       replyPrefix: t('email_composer.prefix.reply'),
       forwardPrefix: t('email_composer.prefix.forward'),
     }));
@@ -162,7 +167,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     setComposerPrefill(Object.keys(prefill).length > 0 ? prefill : null);
     open();
     return true;
-  }, [identities, t, setComposerPrefill]);
+  }, [identities, groupReplyEmails, t, setComposerPrefill]);
 
   const applyMailtoDraft = useCallback((pending: DraftRequest, suppressOutgoingStash: boolean) => {
     if (suppressOutgoingStash) {
@@ -684,13 +689,20 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     });
     keepWaitingDraft();
     // Reply all on the message the draft answers: its other recipients join.
+    const draftOwnEmails = ownReplyAddresses(composerIdentities.map((i) => i.email), [draftClient.getUsername?.()]);
+    const draftGroupEmails = replyAllTo
+      ? groupReplyAddressesForClients(
+          [client, draftClient, ...(useAuthStore.getState().getAllConnectedClients?.().values() ?? [])],
+          draftOwnEmails,
+        )
+      : [];
     setPendingDraft(replyAllTo
       ? withReplyAllRecipients(opened, {
           from: replyAllTo.from ?? undefined,
           replyToAddresses: replyAllTo.replyTo ?? undefined,
           to: replyAllTo.to ?? undefined,
           cc: replyAllTo.cc ?? undefined,
-        }, ownReplyAddresses(composerIdentities.map((i) => i.email), [draftClient.getUsername?.()]))
+        }, draftOwnEmails, draftGroupEmails)
       : opened);
     revealComposer('compose');
   };

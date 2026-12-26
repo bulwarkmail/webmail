@@ -90,12 +90,18 @@ function withoutRepeats({ to, cc }: ReplyRecipientsResult): ReplyRecipientsResul
  * one of those accounts sent to another is a received message for the
  * account it landed in: pass only that account's addresses here, or the
  * reply goes back to the original To - the account itself.
+ *
+ * `groupEmails` are the addresses of the user's group identities: a group
+ * mailbox the server gives every member an identity for. Reply-all keeps
+ * them in To/Cc, because the group's other members are meant to receive the
+ * answer (#2514). They still count as own for "self-sent" and Reply-To.
  */
 export function buildReplyRecipients(
   source: ReplySource | undefined,
   mode: 'reply' | 'replyAll',
   ownEmails: string[],
   selfSentEmails: string[] = ownEmails,
+  groupEmails: string[] = [],
 ): ReplyRecipientsResult {
   if (!source) return { to: [], cc: [] };
 
@@ -123,7 +129,7 @@ export function buildReplyRecipients(
   }
 
   const others = (list: ReplyAddress[] | undefined) =>
-    withEmail(list).filter((r) => !isOwnAddress(r.email, ownEmails));
+    withEmail(list).filter((r) => !isOwnAddress(r.email, ownEmails) || isOwnAddress(r.email, groupEmails));
 
   return withoutRepeats({
     to: [...replyTarget, ...others(source.to)],
@@ -132,9 +138,9 @@ export function buildReplyRecipients(
 }
 
 /** Whether a reply to all goes to more people than a reply. */
-export function replyAllReachesMore(source: ReplySource | undefined, ownEmails: string[]): boolean {
+export function replyAllReachesMore(source: ReplySource | undefined, ownEmails: string[], groupEmails: string[] = []): boolean {
   const count = (mode: 'reply' | 'replyAll') => {
-    const { to, cc } = buildReplyRecipients(source, mode, ownEmails);
+    const { to, cc } = buildReplyRecipients(source, mode, ownEmails, ownEmails, groupEmails);
     return new Set([...to, ...cc].map(({ email }) => comparableAddress(email ?? ''))).size;
   };
   return count('replyAll') > count('reply');

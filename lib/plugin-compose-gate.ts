@@ -91,6 +91,8 @@ export function composeOptionsFor(
   opts: {
     source?: (ReplySource & { subject?: string }) | null;
     ownEmails?: string[];
+    /** Group identity addresses, kept in To/Cc on reply-all (#2514). */
+    groupEmails?: string[];
     to?: string[];
     cc?: string[];
     subject?: string;
@@ -103,7 +105,8 @@ export function composeOptionsFor(
   let cc = opts.cc ?? [];
   let subject = opts.subject ?? '';
   if (opts.source && (mode === 'reply' || mode === 'replyAll')) {
-    const recipients = buildReplyRecipients(opts.source, mode, opts.ownEmails ?? []);
+    const ownEmails = opts.ownEmails ?? [];
+    const recipients = buildReplyRecipients(opts.source, mode, ownEmails, ownEmails, opts.groupEmails ?? []);
     if (!opts.to) to = recipients.to.map((r) => formatRecipient(r.name, r.email ?? ''));
     if (!opts.cc) cc = recipients.cc.map((r) => formatRecipient(r.name, r.email ?? ''));
     if (opts.subject === undefined && opts.source.subject) subject = buildReplySubject(opts.source.subject, opts.replyPrefix ?? 'Re:');
