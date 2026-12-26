@@ -237,8 +237,8 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
 
   const fileType = resolvedFileType;
-  // The browser's own tab for it has no watermark, and prints.
-  const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark;
+  // The browser's own tab for it has no watermark, prints, and has its links on.
+  const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark && !linksOff;
   // Through the browser's PDF viewer, from a frame of its own. Not on phones,
   // which have none, nor where the organisation turns printing off.
   const canPrintPdf = fileType === "pdf" && canPrintPdfs && !devices.noPrint;
