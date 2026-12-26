@@ -174,7 +174,7 @@ describe('an outage signs nobody out', () => {
       expect(await adminApi()).toBe(200);
     }
     // The status answer says what the API does, also without an admin password.
-    expect(await adminStatus()).toMatchObject({ authenticated: true, signedInAs: BOSS });
+    expect(await adminStatus()).toMatchObject({ authenticated: true, signedInAs: BOSS, signedInSlot: 0 });
   });
 
   it('does not hold a request up for long when the mail server does not answer', async () => {
