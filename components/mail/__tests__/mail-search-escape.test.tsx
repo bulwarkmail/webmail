@@ -56,7 +56,7 @@ function ListSearch({ onClear }: { onClear: () => void }) {
     mailboxes: [], mobileSearchOpen: false, mvShell: false, renderSearchFolderSelect: () => <span />, runAdvancedSearchNow: vi.fn(),
     saveSearchButtons: null, savedSearchHelp: undefined, savedSearchHelpId: 'h', searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@example.org' },
     searchQuery: query, selectAllEmails: vi.fn(), selectedEmailKeys: new Set(), selectedFolderHasUnread: false, selectedMailbox: 'inbox',
-    setMobileSearchOpen: vi.fn(), setSearchFilters: vi.fn(), setSearchQuery: setQuery,
+    setMobileSearchOpen: vi.fn(), setSearchFilters: vi.fn(), setSearchQuery: setQuery, setStoreSearchQuery: setQuery,
     t: ((key: string) => key) as never, toggleAdvancedSearch: () => setOpen((value) => !value),
   });
 }

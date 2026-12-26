@@ -65,6 +65,8 @@ export interface MailSearchBarProps {
   setMobileSearchOpen: (next: React.SetStateAction<boolean>) => void;
   setSearchFilters: (filters: Partial<SearchFilters>) => void;
   setSearchQuery: (query: string) => void;
+  /** The store's own setter: unlike setSearchQuery it takes an emptied text as is. */
+  setStoreSearchQuery: (query: string) => void;
   t: ReturnType<typeof useTranslations>;
   toggleAdvancedSearch: () => void;
 }
@@ -79,8 +81,8 @@ export function renderMailSearchBar({
   isAdvancedSearchOpen, isManualRefreshing, isMobile, isScheduledView, isUnifiedView, mailboxes,
   mobileSearchOpen, mvShell, renderSearchFolderSelect, runAdvancedSearchNow, saveSearchButtons,
   savedSearchHelp, savedSearchHelpId, searchFilters, searchQuery, selectAllEmails, selectedEmailKeys,
-  selectedFolderHasUnread, selectedMailbox, setMobileSearchOpen, setSearchFilters, setSearchQuery, t,
-  toggleAdvancedSearch,
+  selectedFolderHasUnread, selectedMailbox, setMobileSearchOpen, setSearchFilters, setSearchQuery,
+  setStoreSearchQuery, t, toggleAdvancedSearch,
 }: MailSearchBarProps) {
   return (
     <>
@@ -205,8 +207,11 @@ export function renderMailSearchBar({
               <MvSearchForm
                 filters={searchFilters}
                 onChange={setSearchFilters}
+                query={searchQuery}
+                onQueryChange={setStoreSearchQuery}
                 onSearch={() => { handleAdvancedSearch(); toggleAdvancedSearch(); }}
-                onClear={() => { clearSearchFilters(); if (client) advancedSearch(client); }}
+                // advancedSearch reads the text from the store: empty it first.
+                onClear={() => { setStoreSearchQuery(""); clearSearchFilters(); if (client) advancedSearch(client); }}
                 folderSelect={!isUnifiedView ? renderSearchFolderSelect(
                   "w-full h-8 bg-transparent border-0 border-b border-border px-0 text-sm text-foreground focus:outline-none focus:border-b-2 focus:border-primary",
                   false,
@@ -220,7 +225,14 @@ export function renderMailSearchBar({
                   if (mode === "debounced") handleAdvancedSearchDebounced();
                   else void runAdvancedSearchNow();
                 }}
-                onClearAll={() => { clearSearchFilters(); void runAdvancedSearchNow(); }}
+                query={searchQuery}
+                onQueryChange={(query, mode) => {
+                  setStoreSearchQuery(query);
+                  if (mode === "debounced") handleAdvancedSearchDebounced();
+                  else void runAdvancedSearchNow();
+                }}
+                // advancedSearch reads the text from the store: empty it first.
+                onClearAll={() => { setStoreSearchQuery(""); clearSearchFilters(); void runAdvancedSearchNow(); }}
                 onDone={() => {
                   if (advancedSearchDebounceRef.current) void runAdvancedSearchNow();
                   toggleAdvancedSearch();
