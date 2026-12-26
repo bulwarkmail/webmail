@@ -2,6 +2,7 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useAnswerGuard } from "@/hooks/use-answer-guard";
 import { InDialogContext, ModalWindow } from "@/components/ui/dialog-surface";
 
 type DivProps = HTMLAttributes<HTMLDivElement> & { [data: `data-${string}`]: string | undefined };
@@ -27,6 +28,13 @@ export interface ModalShellProps {
   backdropClassName: string;
   /** Classes of the panel. */
   className: string;
+  /**
+   * For a question whose answer lasts and can open by itself: names the question
+   * shown, and keys and presses count only once it has been in view for a moment
+   * (use-answer-guard.ts). It takes the focus only once it is on top. Give the shell the same value as its `key`, so the
+   * focus starts afresh for the next question.
+   */
+  answerGuard?: string;
   /** More attributes for the backdrop (a test id, a key handler). */
   backdropProps?: DivProps;
   /** More attributes for the panel (a test id, a data marker). */
@@ -50,6 +58,7 @@ export function ModalShell({
   role = "dialog",
   labelledBy,
   describedBy,
+  answerGuard,
   backdropClassName,
   className,
   backdropProps,
@@ -60,7 +69,10 @@ export function ModalShell({
     isActive: true,
     onEscape: escape ? onClose : undefined,
     restoreFocus,
+    waitUntilOnTop: answerGuard !== undefined,
+    initialFocus: () => panelRef.current?.querySelector<HTMLElement>('[data-initial-focus]'),
   });
+  useAnswerGuard(answerGuard ?? null, panelRef);
 
   return (
     <ModalWindow title={title} onClose={onClose}>
