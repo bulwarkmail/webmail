@@ -10,6 +10,7 @@ import { syncStalwartAuthContext, keepsUntickedSignIn, readSlotCredential } from
 import { holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { loadIdentities } from './identities';
+import { isOtherAccountsSession } from './session-ownership';
 import { clientForSlot, slotRestoreFailure, startOfflineClient } from './slot-restore';
 import { initializeFeatureStores, signedInState } from './session-activation';
 
@@ -56,6 +57,10 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
           if (!client) return null;
           bindClientStatusHandlers(client, set, get, accountId);
           await client.connect();
+          if (!session && await isOtherAccountsSession(client, account)) {
+            client.disconnect();
+            return null;
+          }
           holdClient(accountId, client);
           accountStore.updateAccount(accountId, { isConnected: true, hasError: false });
           return client;

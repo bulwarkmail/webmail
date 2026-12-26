@@ -101,6 +101,38 @@ export function classifySessionMatch(
   return 'reject';
 }
 
+/**
+ * Whether a client connected with what a slot holds is another account's. The
+ * session's username settles it without a request for nearly every sign-in;
+ * only when it isn't known for the account are the identities asked for. An
+ * account whose names at the server were never recorded is believed, unless
+ * the session is one of the other accounts listed here.
+ */
+export async function isOtherAccountsSession(client: JMAPClient, entry: AccountEntry): Promise<boolean> {
+  const { accounts, getAccountById, updateAccount } = useAccountStore.getState();
+  const account = getAccountById(entry.id) ?? entry;
+  const { serverUrl } = account;
+  const lower = (ids: string[]) => ids.map((id) => id.toLowerCase());
+  const namesOf = (a: AccountEntry) => new Set(lower([a.id, ...(a.serverIdentifiers ?? [])]));
+  const own = namesOf(account);
+  own.add(generateAccountId(account.email, serverUrl).toLowerCase());
+  // A support session signs in as `target%master`, and the server names the target.
+  own.add(generateAccountId(account.username.split('%', 1)[0], serverUrl).toLowerCase());
+
+  const sessionName = client.getSessionUsername();
+  if (sessionName && own.has(generateAccountId(sessionName, serverUrl).toLowerCase())) return false;
+
+  const connected = await connectedAccountCandidates(client, serverUrl);
+  if (connected.length === 0) return false;
+  const known = lower(connected);
+  if (!known.some((id) => own.has(id))) {
+    if (account.serverIdentifiers?.length) return true;
+    if (accounts.some((other) => other.id !== account.id && known.some((id) => namesOf(other).has(id)))) return true;
+  }
+  updateAccount(account.id, { serverIdentifiers: connected });
+  return false;
+}
+
 export const signInGenerations = new Map<string, number>();
 
 export const targetGenerations = new WeakMap<AccountEntry, number>();
