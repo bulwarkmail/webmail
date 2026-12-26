@@ -74,7 +74,9 @@ export interface CloseOnBack {
  *   has pushed its own entry by then, which must not be undone;
  * - and once the clean-up Back has landed, the address bar shows the URL
  *   the page wrote for the closed state, not the older one of the entry
- *   below.
+ *   below;
+ * - not when the layer only lost the focus of its Pro tab: going back would bring the tab
+ *   back to the front. The entry stays, as one of the page's own.
  * The entry copies the current state, Next's router state included.
  *
  * In a Pro tab the layer holds its entry while the tab has the focus: behind another tab
@@ -83,6 +85,8 @@ export interface CloseOnBack {
 export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseCloseOnBackOptions): CloseOnBack {
   const inFront = useOwnsKeyboard();
   const active = open && inFront;
+  const inFrontRef = useRef(inFront);
+  inFrontRef.current = inFront;
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
   const shouldHoldRef = useRef(shouldHold);
@@ -135,6 +139,13 @@ export function useCloseOnBack({ onBack, active: open = true, shouldHold }: UseC
       queueMicrotask(() => {
         if (closingEntry === ours) closingEntry = null;
         if (!isOwnEntry(ours)) return;
+        // Another tab is in front, and its entry isn't written yet (Mail still loading) or
+        // was written over this one (the first after a reload).
+        if (!inFrontRef.current) {
+          const { [STATE_KEY]: _mark, ...rest } = currentState();
+          window.history.replaceState(rest, "");
+          return;
+        }
         const url = window.location.href;
         pendingHistoryBack = new Promise<void>((resolve) => {
           // Tidying up, not a navigation, so Next.js must not hear of it. To
