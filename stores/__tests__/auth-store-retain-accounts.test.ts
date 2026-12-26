@@ -200,6 +200,16 @@ describe('account entries outlive an unrestorable session', () => {
     expect(settingsOf(alice)).toBeNull();
   });
 
+  it('keeps plugin settings at a session limit for a remembered account only', async () => {
+    const remembered = entry('alice');
+    const unticked = { ...entry('bob', 1), rememberMe: false };
+    for (const account of [remembered, unticked]) writeAccountSettings('notes', account.id, { key: 'secret' });
+    seed([remembered, unticked]);
+    await auth.getState().logoutAll({ endProviderSession: false, keepLocalData: true });
+    expect(readAccountSettings('notes', remembered.id)).toEqual({ key: 'secret' });
+    expect(readAccountSettings('notes', unticked.id)).toBeNull();
+  });
+
   it('forgets all entries on explicit sign-out of all accounts', async () => {
     seed([entry('alice'), { ...entry('bob', 1), awaitingSignIn: true }]);
     await auth.getState().logoutAll();

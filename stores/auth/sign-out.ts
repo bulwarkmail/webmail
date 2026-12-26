@@ -81,9 +81,9 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   clearCalendarSubscriptions();
   useSearchHistoryStore.getState().clearRecentSearches();
   useCalendarNotificationStore.getState().clearAll();
-  // Plugin settings of an account whose session only ended wait for its next sign-in.
+  // Plugin settings of an account that is still listed, or whose mail waits here, wait for its next sign-in.
   const waiting = [...useAccountStore.getState().accounts.map((account) => account.id), ...Object.keys(readEvicted())];
-  clearAllPluginStorage((account) => !!options.keepLocalStore || waiting.includes(account));
+  clearAllPluginStorage((account) => waiting.includes(account));
 
   // Remove persisted state AFTER the final set() so the persist middleware
   // doesn't re-write stale values.
