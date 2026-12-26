@@ -178,7 +178,7 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
           ? (components.includes('VEVENT') ? 'both' : 'tasks')
           : null;
         let created: Calendar = kind
-          ? { ...made, takesTasks: true, ...(kind === 'tasks' ? { isTasksOnly: true } : {}) }
+          ? { ...made, takesTasks: true, ...(kind === 'tasks' ? { isTasksOnly: true, refusesEvents: true } : {}) }
           : made;
         if (sharedAccountId) {
           // As getAllCalendars() lists it: under its account, and with an id

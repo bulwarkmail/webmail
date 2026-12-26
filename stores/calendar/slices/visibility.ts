@@ -79,6 +79,8 @@ function selectionAfterFetch(
  * when the default selection would hold them and the server doesn't say
  * isVisible: false; a calendar the user hid is known and stays hidden.
  * Nothing recorded yet (`known` null) counts every calendar as known.
+ * One that holds only tasks is never recorded: the grid doesn't show it, and
+ * it counts as new once it holds an event.
  * Returns the selection and the calendars known from now on.
  */
 function withNewCalendars(
@@ -89,7 +91,8 @@ function withNewCalendars(
   unloadedPrefixes?: string[],
   rawOwner?: string,
 ): { selectedCalendarIds: string[]; knownCalendarIds: string[] } {
-  const ids = calendars.map((c) => c.id);
+  const tasksOnly = new Set(calendars.filter((c) => c.isTasksOnly).map((c) => c.id));
+  const ids = calendars.map((c) => c.id).filter((id) => !tasksOnly.has(id));
   if (!known) return { selectedCalendarIds: selection, knownCalendarIds: ids };
   const seen = new Set(reconcileSelectedIds(known, calendars, unloadedPrefixes, rawOwner));
   const eligible = new Set(defaultSelected);
@@ -98,7 +101,7 @@ function withNewCalendars(
     .map((c) => c.id);
   return {
     selectedCalendarIds: added.length > 0 ? [...selection, ...added] : selection,
-    knownCalendarIds: [...new Set([...seen, ...ids])].filter((id) => id !== BIRTHDAY_CALENDAR_ID),
+    knownCalendarIds: [...new Set([...seen, ...ids])].filter((id) => id !== BIRTHDAY_CALENDAR_ID && !tasksOnly.has(id)),
   };
 }
 
@@ -147,6 +150,22 @@ export function visibleSelection(
     state.knownCalendarIds, calendars, defaultSelected, unloadedPrefixes, activeLocalAccountId,
   );
   return { ...selection, selectedCalendarIds: withSyncedVisibility(selection.selectedCalendarIds, calendars) };
+}
+
+/**
+ * A tasks-only calendar that just got an event is an events calendar from now
+ * on: the grid shows it, unless the user hid it. Without this the event saved
+ * there stayed out of sight. Null when there is nothing to change.
+ */
+export function withEventsShown(state: CalendarStore): Pick<CalendarStore, 'calendars' | 'selectedCalendarIds'> | null {
+  if (!state.calendars.some((c) => c.isTasksOnly)) return null;
+  const holding = new Set(state.events.flatMap((event) => Object.keys(event.calendarIds ?? {})));
+  const changed = state.calendars.filter((c) => c.isTasksOnly && !c.refusesEvents && holding.has(c.id)).map((c) => c.id);
+  if (changed.length === 0) return null;
+  return {
+    calendars: state.calendars.map((c) => (changed.includes(c.id) ? { ...c, isTasksOnly: false } : c)),
+    selectedCalendarIds: withSyncedVisibility([...new Set([...state.selectedCalendarIds, ...changed])], state.calendars),
+  };
 }
 
 export function createVisibilitySlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,

@@ -457,6 +457,10 @@ export interface Calendar extends JmapCalendar {
   // hidden from the event calendar UI while remaining available to the tasks
   // view (#761). Undefined means "not determined" (treated as not tasks-only).
   isTasksOnly?: boolean;
+  // True when the calendar can't take events at all: its CalDAV component set
+  // names only VTODO, or it was made here for tasks alone. A tasks-only
+  // calendar without it just holds no event yet.
+  refusesEvents?: boolean;
   // True for a calendar made here to hold tasks ("Tasks", or "Events and
   // tasks"). The server doesn't say which components a calendar takes, so
   // while such a calendar is empty nothing else tells it from an events

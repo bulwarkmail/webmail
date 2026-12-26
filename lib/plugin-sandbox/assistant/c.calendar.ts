@@ -9,6 +9,7 @@ import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { findParticipantByEmails, getInvitationTrustAssessment } from '../../calendar-invitation';
 import { answerInvitation, attendeeOf, joinAddress, readOwnInvitation, type RsvpStatus } from '../../calendar-rsvp';
+import { takesEvents } from '../../calendar-targets';
 import { readId, sessionClient } from '../host-api-input';
 import { readNamedEmail } from '../host-api-mail';
 import { doCalendarDeleteEvent } from '../host-api-calendar';
@@ -27,7 +28,8 @@ function identityEmails(): string[] {
 }
 
 function ownCalendars(): Calendar[] {
-  return useCalendarStore.getState().calendars.filter((c) => !c.isShared && !c.isTasksOnly);
+  const { calendars } = useCalendarStore.getState();
+  return calendars.filter((c) => !c.isShared && takesEvents(c, calendars));
 }
 
 /** The copy of the invitation in the user's own calendar, with its participants loaded. */

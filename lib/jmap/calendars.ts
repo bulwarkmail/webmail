@@ -31,6 +31,11 @@ import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, 
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { isAbort } from "@/lib/error-message";
 
+/** What Calendar/get can't say about a calendar: whether it holds only tasks, and whether it could take an event. */
+function taskFlags(tasksOnly: Map<string, boolean>, id: string): Pick<Calendar, 'isTasksOnly' | 'refusesEvents'> {
+  return { isTasksOnly: tasksOnly.has(id), ...(tasksOnly.get(id) ? { refusesEvents: true } : {}) };
+}
+
 export class CalendarSteps {
   constructor(private readonly c: ClientHost) {}
 
@@ -147,7 +152,7 @@ export class CalendarSteps {
       if (calendarResult) {
         const calendars = (calendarResult.list || []) as Calendar[];
         const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, calendars);
-        return calendars.map((cal) => ({ ...cal, isTasksOnly: tasksOnly.has(cal.id) }));
+        return calendars.map((cal) => ({ ...cal, ...taskFlags(tasksOnly, cal.id) }));
       }
       return [];
     } catch (error) {
@@ -169,18 +174,19 @@ export class CalendarSteps {
    * end and only then marked. Queries are chunked by maxCallsInRequest and gets
    * by maxObjectsInGet. Past the per-calendar cap, on a failed query or on any
    * error the calendar is left visible (fail open). Empty calendars stay
-   * visible unless a CalDAV collection explicitly supports only VTODO.
+   * visible unless a CalDAV collection explicitly supports only VTODO; those
+   * are the ones marked true, since they can't take an event either.
    */
   async #getTasksOnlyCalendarIds(
     accountId: string,
     rawCalendarsOrIds: Array<{ id: string; name?: string }> | string[],
     cachedDavComponents?: Record<string, CalendarComponentType[]>,
     background = false,
-  ): Promise<Set<string>> {
+  ): Promise<Map<string, boolean>> {
     const rawCalendarIds = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? c : c.id));
-    if (rawCalendarIds.length === 0) return new Set();
+    if (rawCalendarIds.length === 0) return new Map();
 
-    const tasksOnly = new Set<string>();
+    const tasksOnly = new Map<string, boolean>();
     const calendarsToScan: string[] = [];
 
     try {
@@ -195,7 +201,7 @@ export class CalendarSteps {
         const id = cal.id;
         const comps = davComponentsFor(cal, davComponents, named);
         if (comps && comps.includes('VTODO') && !comps.includes('VEVENT')) {
-          tasksOnly.add(id);
+          tasksOnly.set(id, true);
         } else {
           calendarsToScan.push(id);
         }
@@ -266,7 +272,7 @@ export class CalendarSteps {
                 }),
                 { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
               );
-              if (!scanned) return new Set();
+              if (!scanned) return new Map();
               for (const obj of scanned.list || []) {
                 if (obj.id) objectMap.set(obj.id, obj);
               }
@@ -299,7 +305,7 @@ export class CalendarSteps {
               }),
               { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
             );
-            if (!scanned) return new Set(); // fail open
+            if (!scanned) return new Map(); // fail open
             for (const obj of scanned.list || []) {
               if (obj.id) objectMap.set(obj.id, obj);
             }
@@ -311,14 +317,14 @@ export class CalendarSteps {
           const start = position.get(calId) ?? 0;
           if (ids.length === 0) {
             // End of the calendar. Only mark it if earlier pages held tasks.
-            if (start > 0) tasksOnly.add(calId);
+            if (start > 0) tasksOnly.set(calId, false);
             continue;
           }
           const calObjects = ids.map((id) => objectMap.get(id)).filter(Boolean) as ScannedCalendarObject[];
           if (calObjects.length === 0) continue;
           if (calObjects.some((obj) => !isTaskLikeObject(obj))) continue; // holds an event
           if (ids.length < QUERY_PAGE) {
-            tasksOnly.add(calId);
+            tasksOnly.set(calId, false);
             continue;
           }
           const nextPosition = start + ids.length;
@@ -331,7 +337,7 @@ export class CalendarSteps {
 
       return tasksOnly;
     } catch {
-      return new Set(); // fail open
+      return new Map(); // fail open
     }
   }
   async getAllCalendars(): Promise<Calendar[]> {
@@ -388,7 +394,7 @@ export class CalendarSteps {
           accountId,
           accountName: account?.name || (isPrimary ? this.c.username : accountId),
           isShared: !isPrimary,
-          isTasksOnly: tasksOnly.has(cal.id),
+          ...taskFlags(tasksOnly, cal.id),
         }));
       } catch (error) {
         if (isPrimary) throw error;
