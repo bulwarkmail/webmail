@@ -132,6 +132,21 @@ describe('tour targets', () => {
     expect(screen.getByRole('dialog', { name: 'one' })).toBeInTheDocument();
   });
 
+  it('only points when it came by itself: no dark layer, the focus stays, and a click passes through and ends it', () => {
+    anchors('<a data-tour="one" data-size></a><button id="outside">Send</button>');
+    const outside = document.getElementById('outside')!;
+    outside.focus();
+    render(<TourOverlay quiet />);
+    act(() => { vi.advanceTimersByTime(1100); });
+    expect(screen.getByRole('note', { name: 'one' })).not.toHaveClass('invisible');
+    expect(document.querySelector('svg[data-tour-layer]')).toBeNull();
+    expect(outside).toHaveFocus();
+    fireEvent.keyDown(outside, { key: 'Enter' });
+    expect(tour.nextStep).not.toHaveBeenCalled();
+    fireEvent.pointerDown(outside);
+    expect(tour.stopTour).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves out the shortcuts step on a touch screen and contacts when they are off', () => {
     const ids = (o: Partial<Parameters<typeof getTourSteps>[0]>) =>
       getTourSteps({ isDemoMode: false, supportsCalendar: true, supportsFiles: true, ...o }).map((s) => s.id);

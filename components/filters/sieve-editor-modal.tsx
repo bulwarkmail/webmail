@@ -5,9 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { AlertTriangle, CheckCircle, Loader2, AlertCircle } from "@/components/icons";
-import { useDiscardChanges } from "@/components/settings/use-discard-changes";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { DIALOG_FOOTER_QUESTION, useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { parseScript } from "@/lib/sieve/parser";
 
 /** Rules made in the visual builder (not external or opaque blocks). */
@@ -75,9 +73,9 @@ export function SieveEditorModal({
   };
 
   const dirty = script !== content || waiting.some((w) => w.text !== content);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
-  // Escape, the X, Cancel: an edited script is only dropped when the user
-  // says so; a click outside is ignored while it is edited.
+  const { confirmDiscard, askInRow, buttonRow } = useDiscardChanges(script);
+  // Escape, the X, Cancel, a click outside: an edited script is only dropped
+  // when the user says so.
   const requestClose = useCallback(async () => {
     if (await confirmDiscard(dirty)) onClose();
   }, [confirmDiscard, dirty, onClose]);
@@ -100,10 +98,9 @@ export function SieveEditorModal({
   // The visual rules only go away when the saved script no longer carries
   // them in a form the builder reads; only then does Save ask, once.
   const startsWithVisualRules = useMemo(() => hasVisualRules(content), [content]);
-  const { dialogProps: overwriteProps, confirm: confirmOverwrite } = useConfirmDialog();
   const handleSave = useCallback(async () => {
     if (startsWithVisualRules && !hasVisualRules(script)) {
-      const ok = await confirmOverwrite({
+      const ok = await askInRow({
         title: t("overwrite_title"),
         message: t("overwrite_message"),
         confirmText: t("save"),
@@ -113,7 +110,7 @@ export function SieveEditorModal({
       if (!ok) return;
     }
     onSave(script);
-  }, [startsWithVisualRules, script, confirmOverwrite, t, tSettings, onSave]);
+  }, [startsWithVisualRules, script, askInRow, t, tSettings, onSave]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Tab") {
@@ -129,17 +126,15 @@ export function SieveEditorModal({
   };
 
   return (
-    <>
     <Dialog
       isOpen
       onClose={() => void requestClose()}
-      dirty={dirty}
       title={t("title")}
       size="lg"
       className="max-w-4xl max-h-[90vh]"
       bodyClassName="flex flex-col"
       initialFocus={textareaRef}
-      footer={
+      footer={buttonRow(
         <>
           <Button
             variant="outline"
@@ -162,8 +157,9 @@ export function SieveEditorModal({
           <Button onClick={() => void handleSave()} disabled={!script.trim()}>
             {t("save")}
           </Button>
-        </>
-      }
+        </>,
+        DIALOG_FOOTER_QUESTION,
+      )}
     >
         <div className="pt-4 flex-1 min-h-0 flex flex-col space-y-4">
           <div className="flex items-start gap-2 p-3 rounded-md bg-warning/10 border border-warning/20 text-sm text-warning">
@@ -246,8 +242,5 @@ export function SieveEditorModal({
         </div>
 
     </Dialog>
-    {discardDialog}
-    <ConfirmDialog {...overwriteProps} />
-    </>
   );
 }

@@ -21,7 +21,6 @@ import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { withBasePath } from "@/lib/browser-navigation";
-import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
 import { pluginPageHref, usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
@@ -155,11 +154,9 @@ export function NavigationRail({
       onCompose();
       return;
     }
-    leaveWhenAllowed(() => {
-      // The mail page opens a pending in-app draft when it mounts.
-      savePendingMailto({ to: [], cc: [], bcc: [], subject: "", body: "", inApp: true });
-      router.push("/");
-    });
+    // The mail page opens a pending in-app draft when it mounts.
+    savePendingMailto({ to: [], cc: [], bcc: [], subject: "", body: "", inApp: true });
+    router.push("/");
   }, [onCompose, router]);
   const sidebarAppsEnabled = usePolicyStore((s) => s.isFeatureEnabled('sidebarAppsEnabled'));
   const filesEnabled = usePolicyStore((s) => s.isFeatureEnabled('filesEnabled'));
@@ -360,7 +357,6 @@ export function NavigationRail({
 
   const handleNavClick = (itemId: RailItemId) =>
     (e: React.MouseEvent) => {
-      if (interceptLeave(e)) return;
       if (onNavigate) {
         const intercepted = onNavigate(itemId);
         if (intercepted !== false) {

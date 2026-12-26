@@ -512,7 +512,6 @@
       "standard_roles_description": "Choose which folder is your Inbox, Sent, Trash and so on.",
       "reorder": "Drag up or down to change the order. Drag left or right to put the folder in another folder.",
       "move_partial_error": "{count, plural, one {# folder} other {# folders}} could not be moved. Try again.",
-      "confirm_delete": "Delete \"{name}\"? The messages in this folder go to the Trash.",
       "error_delete_has_children": "The folder was not deleted because there are other folders inside it. Delete or move them first.",
       "error_delete_has_email": "The folder was not deleted because there are still messages in it. Move or delete them first.",
       "error_role": "The job of the folder could not be changed. Try again."

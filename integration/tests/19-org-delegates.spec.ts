@@ -212,7 +212,7 @@ test('Remove access takes it away everywhere', async ({ browser }) => {
   const page = await userPage(browser, ORG.alice);
   await openSharing(page);
   await page.getByTestId('delegate-row').getByRole('button', { name: 'Remove access' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove access' }).click();
+  await page.locator('[data-inline-question]').getByRole('button', { name: 'Remove access' }).click();
   await expect(page.getByText('Nobody has access to your mail, calendars, contacts or files.')).toBeVisible();
   expect(await grantsFor(carol.accountId)).toEqual({});
   await page.context().close();

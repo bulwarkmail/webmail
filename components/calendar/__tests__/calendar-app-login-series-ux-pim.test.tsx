@@ -70,6 +70,6 @@ describe('CalendarApp series of another login', () => {
     const chips = await screen.findAllByText('Team sync');
     fireEvent.contextMenu(chips[0]);
     fireEvent.click(await screen.findByText('events.delete'));
-    expect(await screen.findByText('participants.cancel_notification')).toBeInTheDocument();
+    expect(await screen.findByText('delete_dialog.others_cancellation')).toBeInTheDocument();
   });
 });

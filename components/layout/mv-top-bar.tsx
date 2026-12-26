@@ -30,7 +30,6 @@ import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
 import { cn } from "@/lib/cn";
-import { interceptLeave } from "@/lib/leave-guard";
 import { readRailHints } from "@/lib/boot-skeleton/hints";
 import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -292,7 +291,6 @@ export function MvTopBar({
         )}
         <Link
           href="/"
-          onClick={(e) => { interceptLeave(e); }}
           className="flex items-center gap-2 pe-4 min-w-0"
           aria-label={accountAddress ? undefined : appName}
         >
@@ -394,9 +392,7 @@ export function MvTopBar({
               if (adminActive && activeAppId) {
                 e.preventDefault();
                 onCloseInlineApp?.();
-                return;
               }
-              interceptLeave(e);
             }}
             className={cn(
               "relative grid place-items-center w-12 h-12 rounded-full transition-colors",
@@ -420,7 +416,6 @@ export function MvTopBar({
         )}
         <Link
           href="/settings"
-          onClick={(e) => { interceptLeave(e); }}
           className="grid place-items-center w-12 h-12 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           title={t("settings")}
           aria-label={t("settings")}
@@ -463,10 +458,7 @@ export function MvTopBar({
                       href={app.href}
                       role="menuitem"
                       onClick={(e) => {
-                        // The menu is gone by the time the user answers,
-                        // so the way out is replayed, not re-clicked.
-                        const leave = () => { if (activeAppId) onCloseInlineApp?.(); };
-                        if (!interceptLeave(e, () => { leave(); router.push(app.href); })) leave();
+                        if (activeAppId) onCloseInlineApp?.();
                         setAppsOpen(false);
                       }}
                       className={cn(
@@ -488,8 +480,7 @@ export function MvTopBar({
                       title={page.pluginName}
                       data-plugin-page-link={`${page.pluginId}/${page.id}`}
                       onClick={(e) => {
-                        const leave = () => { if (activeAppId) onCloseInlineApp?.(); };
-                        if (!interceptLeave(e, () => { leave(); router.push(pluginPageHref(page)); })) leave();
+                        if (activeAppId) onCloseInlineApp?.();
                         setAppsOpen(false);
                       }}
                       className={cn(

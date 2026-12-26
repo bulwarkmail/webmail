@@ -1,12 +1,14 @@
 import { useSettingsStore } from '@/stores/settings-store';
 import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 
-/** What a confirm dialog hook (useConfirmDialog) takes. */
+/** Asks and resolves with the answer: useConfirmDialog's, or a question in the page (components/email/mail-ask). */
 export type ConfirmFn = (options: {
   title: string;
   message: string;
   confirmText?: string;
   variant?: 'default' | 'destructive';
+  /** The message asks by itself: a question in the page leaves the title out. */
+  messageOnly?: boolean;
 }) => Promise<boolean>;
 
 /** `t` of the `remove_questions` namespace. */

@@ -104,7 +104,11 @@ test.describe('Two accounts in Calendar (pim-p2-2, p2-3, p2-4, p2-13, p2-16)', (
     await expect.poll(async () => (await objects(a, `${prefix} new`)).map((o) => [Object.keys(o.calendarIds ?? {}), o.start]), { timeout: 30000 })
       .toEqual([[[aHome.id], made.start]]);
     await page.getByRole('button', { name: 'Delete original' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: /Delete/ }).click();
+    // The original's card opens with the question. Its buttons ignore a click in the first half second.
+    const question = page.getByTestId('delete-question');
+    await expect(question).toBeVisible();
+    await page.waitForTimeout(600);
+    await question.getByRole('button', { name: 'Delete event' }).click();
     await expect.poll(async () => (await objects(b, `${prefix} new`)).length, { timeout: 30000 }).toBe(0);
     expect((await objects(a, `${prefix} new`)).length).toBe(1);
 

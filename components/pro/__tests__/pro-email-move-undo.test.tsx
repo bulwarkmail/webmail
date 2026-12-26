@@ -25,8 +25,7 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
 // A delete for good asks first (mail-p3-1); here the answer is yes.
-vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('@/components/email/mail-ask', async () => (await import('./helpers/mail-ask')).mailAskAnswering(async () => true));
 
 const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], refuseMove: false, failMove: false }));
 vi.mock('@/lib/popout/moved-undo', () => ({

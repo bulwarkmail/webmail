@@ -6,7 +6,7 @@ import type { CalendarRecurrenceRule } from "@/lib/jmap/types";
 import { buildRecurrenceSummary, isSimpleRecurrenceRule } from "./recurrence-editor";
 import { createRecurrenceRule } from "@/lib/recurrence-rule";
 
-type RecurrenceOption = "none" | "daily" | "weekly" | "monthly" | "yearly" | "custom";
+export type RecurrenceOption = "none" | "daily" | "weekly" | "monthly" | "yearly" | "custom";
 
 export function useRecurrenceField(rule: CalendarRecurrenceRule | undefined) {
   const t = useTranslations("calendar");
@@ -50,10 +50,18 @@ export function useRecurrenceField(rule: CalendarRecurrenceRule | undefined) {
     setRecurrence(value);
     setShowRecurrenceEditor(value === "custom");
   };
+  /** Puts a choice back that was made before: a reset form, or one opened again. */
+  const restoreRecurrence = useCallback((next: { recurrence: RecurrenceOption; customRule: CalendarRecurrenceRule | null; editing?: boolean }) => {
+    const initial = initialRecurrenceRef.current;
+    setRecurrence(next.recurrence);
+    setCustomRule(next.customRule);
+    setRecurrenceTouched(next.recurrence !== initial.recurrence || next.customRule !== initial.customRule);
+    setShowRecurrenceEditor(next.editing ?? false);
+  }, []);
   return {
     recurrence, customRule, initialRecurrenceRef, recurrenceTouched, chooseRecurrence, customRuleSummary,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave, handleRecurrenceEditorCancel,
-    setRecurrence, setCustomRule,
+    restoreRecurrence,
   };
 }
 

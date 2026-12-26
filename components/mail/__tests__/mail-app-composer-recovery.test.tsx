@@ -16,6 +16,8 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useUIStore } from '@/stores/ui-store';
+import { ProComposeTabBody } from '@/components/pro/pro-compose-tab-body';
+import { useProTabLogins } from '@/hooks/use-pro-tab-logins';
 import { handOffComposeTab, takeHandedOffComposeDraft, useProTabStore } from '@/stores/pro-tab-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { resetComposerSessions } from '@/lib/plugin-composer-hooks';
@@ -394,6 +396,18 @@ describe('text waiting under Continue draft', () => {
     expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
   });
 
+  it('leaves the older draft on the server when it is thrown away, and says so', async () => {
+    render(<MailApp />);
+    waiting('Newer words', { draftId: 'draft-B', draftAccountId: 'acc', draftLocalAccountId: 'login-a' });
+    await bar();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByTestId('continue-draft-discard'));
+    expect(useToastStore.getState().toasts.map(({ title }) => title)).toContain('changes_discarded');
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+  });
+
   it('is not what opens for a draft of another account with the same id', async () => {
     render(<MailApp />);
     waiting('Of the other account', { draftId: 'draft-B', draftAccountId: 'acc', draftLocalAccountId: 'login-b' });
@@ -468,13 +482,47 @@ describe('text waiting under Continue draft', () => {
       await bar();
       let saved: Promise<unknown> = Promise.resolve();
       act(() => { saved = flushComposers(3000); });
-      await waitFor(() => expect(subject()).toHaveValue('Of account B'));
+      await waitFor(() => expect(subject()).toHaveValue('Of account B'), { timeout: 5000 });
       await act(async () => { await saved; });
       expect(own.createDraft).toHaveBeenCalled();
       // As a sign-out does it: no client first, then the next account.
       await act(async () => { useAuthStore.setState({ client: null }); accounts('login-a'); });
       await act(async () => activate('login-a', client));
       await expectHeldFor('Of account B');
+    });
+
+    describe('in a compose tab', () => {
+      function Tabs() {
+        useProTabLogins(useAuthStore((state) => state.isAuthenticated));
+        const tab = useProTabStore((state) => state.tabs.find(({ kind }) => kind === 'compose'));
+        return tab ? <ProComposeTabBody tabId={tab.id} data={tab.composeData} /> : null;
+      }
+      const writeInTab = async () => {
+        useProTabStore.getState().openComposeTabHere({ sessionId: 1, mode: 'compose', title: '' });
+        render(<Tabs />);
+        await screen.findByTestId('composer-subject', {}, { timeout: 5000 });
+        edit('Written in a tab of B', 'Body');
+        await act(async () => { await flushComposers(1000); });
+        expect(own.createDraft).toHaveBeenCalled();
+      };
+
+      it('keeps the text, though the tab closes while the sign-out still names the login', async () => {
+        await writeInTab();
+        await act(async () => { useAuthStore.setState({ client: null }); accounts('login-a'); });
+        expect(screen.queryByTestId('composer-subject')).toBeNull();
+        await act(async () => activate('login-a', client));
+        expect(client.createDraft).not.toHaveBeenCalled();
+        expect(takeRescuedDraft()).toMatchObject({ subject: 'Written in a tab of B', composerLogin: 'login-b' });
+        expect(takeRescuedDraft()).toBeNull();
+      });
+
+      it('keeps nothing once everyone signs out', async () => {
+        await writeInTab();
+        await act(async () => { useAuthStore.setState({ client: null }); accounts(); });
+        await act(async () => useAuthStore.setState({ isAuthenticated: false, activeAccountId: null }));
+        cleanup();
+        expect(takeRescuedDraft()).toBeNull();
+      });
     });
 
     it('closes one being written in it when it is removed from another account', async () => {

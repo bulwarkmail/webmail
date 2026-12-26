@@ -2,7 +2,7 @@
 
 import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import "./email-content.css";
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { useReaderShapeHint } from "./use-reader-shape-hint";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
@@ -81,6 +81,7 @@ import { EmailSourceView } from "./email-source-view";
 import { SourceViewContext, useSourceViewState } from "@/hooks/use-source-view";
 import { moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
+import { readerPlace, useMailAsk } from "./mail-ask";
 import { SaveToFilesDialog, type SaveableAttachment } from "./save-to-files-dialog";
 import { RenameAttachmentDialog } from "./rename-attachment-dialog";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -865,6 +866,7 @@ export function EmailViewer({
   });
   const canMoveAnywhere = !moveMenuIsEmpty(moveModel);
   const chooseMoveFolder = useChooseMoveFolder();
+  const ask = useMailAsk();
 
   // Where this device saw it come from, else a guess by what the message is.
   const restoreTarget = isInTrashFolder && email
@@ -1751,7 +1753,9 @@ export function EmailViewer({
     setMoreMenuSub, readerMenu, closeReaderMenu, readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit: openReaderMenuWith,
     setReaderMenuPluginKeys, panelToggle,
   };
-  const topToolbar = toolbarPosition === 'top' ? renderReaderTopToolbar(toolbarProps) : null;
+  // What is asked about the open message takes the toolbar's place, or a line above the message where the header has the buttons.
+  const askInToolbar = (toolbar: ReactNode) => (ask ? ask.place(readerPlace(email), toolbar, "border-b border-border px-4 lg:px-6") : toolbar);
+  const topToolbar = toolbarPosition === 'top' ? askInToolbar(renderReaderTopToolbar(toolbarProps)) : null;
   // With its buttons the header stands above the subject and stays while the message scrolls. A
   // conversation has a header per message, below the subject they share.
   const headerAboveSubject = headerButtons && !inConversation;
@@ -1797,6 +1801,7 @@ export function EmailViewer({
     <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
       {/* === TOOLBAR (top position) === */}
       {toolbarPosition === 'top' && !liftToolbar && topToolbar}
+      {toolbarPosition === 'header' && askInToolbar(null)}
 
       <PluginSlot name="reader-header" className="w-full bg-background" extraProps={pluginEmailProps} />
 
@@ -1953,7 +1958,7 @@ export function EmailViewer({
       </div>
 
       {/* === TOOLBAR (below-subject position) === */}
-      {toolbarPosition === 'below-subject' && (
+      {toolbarPosition === 'below-subject' && askInToolbar(
         <div className="bg-background border-b border-border">
           <div className="px-2 sm:px-4 lg:px-6 py-1 sm:py-1.5">
             <div ref={toolbarRef} data-plugin-list-avoid="" className="@container/reader-toolbar flex items-center justify-between gap-0.5 sm:gap-2">

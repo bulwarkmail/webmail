@@ -72,11 +72,17 @@ test.describe('Files (pim-3, pim-10, pim-16, pim-26)', () => {
 
     // Replace: the same node, a new blob, no copy.
     await uploadToDrive(page, [{ name, text: 'two, longer' }]);
-    const dialog = page.getByRole('alertdialog', { name: `${name} already exists.` });
-    await expect(dialog).toBeVisible({ timeout: 30000 });
-    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    const question = page.getByTestId('upload-conflict');
+    await expect(question).toContainText(`${name} is already here.`, { timeout: 30000 });
+    // A click within half a second of it appearing counts for nothing.
+    const settled = async () => {
+      await expect(question).toBeVisible({ timeout: 30000 });
+      await page.waitForTimeout(600);
+    };
+    await expect(question.getByRole('checkbox')).toHaveCount(0);
     await shot(page, 'pim-fix-10-after.png');
-    await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+    await settled();
+    await question.getByRole('button', { name: 'Replace', exact: true }).click();
     await expect.poll(async () => {
       const list = await driveNodes(a, PREFIX);
       return list.map((n) => ({ id: n.id, name: n.name, newBlob: n.blobId !== first.blobId }));
@@ -85,7 +91,8 @@ test.describe('Files (pim-3, pim-10, pim-16, pim-26)', () => {
 
     // Keep both: the "(1)" copy, the original untouched.
     await uploadToDrive(page, [{ name, text: 'three' }]);
-    await dialog.getByRole('button', { name: 'Keep both' }).click();
+    await settled();
+    await question.getByRole('button', { name: 'Keep both' }).click();
     await expect.poll(async () => (await driveNodes(a, PREFIX)).map((n) => n.name).sort(), { timeout: 30000 }).toEqual([copy, name].sort());
     expect((await driveNodes(a, PREFIX)).find((n) => n.name === name)).toMatchObject({ id: first.id, blobId: replaced.blobId });
     const before = JSON.stringify((await driveNodes(a, PREFIX)).map((n) => [n.id, n.name, n.blobId]).sort());
@@ -93,14 +100,16 @@ test.describe('Files (pim-3, pim-10, pim-16, pim-26)', () => {
     // Skip: nothing changes.
     await expect(driveRow(page, copy)).toBeVisible({ timeout: 30000 });
     await uploadToDrive(page, [{ name, text: 'four' }]);
-    await dialog.getByRole('button', { name: 'Skip' }).click();
-    await expect(dialog).toBeHidden();
+    await settled();
+    await question.getByRole('button', { name: 'Skip' }).click();
+    await expect(question).toBeHidden();
     // Two conflicts: "Do this for all 2 conflicts", and Skip answers both.
     await uploadToDrive(page, [{ name, text: 'five' }, { name: copy, text: 'six' }]);
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('checkbox', { name: 'Do this for all 2 conflicts' }).check();
-    await dialog.getByRole('button', { name: 'Skip' }).click();
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(question).toBeVisible();
+    await question.getByRole('checkbox', { name: 'Do this for all 2 conflicts' }).check();
+    await settled();
+    await question.getByRole('button', { name: 'Skip' }).click();
+    await expect(question).toHaveCount(0);
     await page.waitForTimeout(3000);
     expect(JSON.stringify((await driveNodes(a, PREFIX)).map((n) => [n.id, n.name, n.blobId]).sort())).toBe(before);
     await context.close();

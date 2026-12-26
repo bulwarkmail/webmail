@@ -69,7 +69,7 @@ export function SaveAsTemplateFlow({ email }: { email: Email }) {
   // The name typed before "Edit details…" opened the full form; null while the quick dialog shows.
   const [details, setDetails] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
+  const { confirmDiscard, buttonRow } = useDiscardChanges();
   const personalTemplates = useTemplateSources(read?.accountId).sources.find((source) => source.kind === 'personal')?.templates;
 
   useEffect(() => {
@@ -129,34 +129,31 @@ export function SaveAsTemplateFlow({ email }: { email: Email }) {
 
   const { draft } = read;
   return (
-    <>
-      <Dialog
-        isOpen
-        onClose={() => void closeDetails()}
-        title={tComposer('save_as_template')}
-        size="lg"
-        dirty={dirty}
-        testId="save-as-template"
-      >
-        <div className="pt-4">
-          <TemplateForm
-            categorySource={personalTemplates}
-            initialData={{
-              name: details,
-              subject: draft.subject,
-              body: draft.body,
-              isHTML: draft.isHTML,
-              to: draft.to,
-              cc: draft.cc,
-              bcc: draft.bcc,
-            }}
-            onSave={save}
-            onCancel={() => void closeDetails()}
-            onDirtyChange={setDirty}
-          />
-        </div>
-      </Dialog>
-      {discardDialog}
-    </>
+    <Dialog
+      isOpen
+      onClose={() => void closeDetails()}
+      title={tComposer('save_as_template')}
+      size="lg"
+      testId="save-as-template"
+    >
+      <div className="pt-4">
+        <TemplateForm
+          categorySource={personalTemplates}
+          initialData={{
+            name: details,
+            subject: draft.subject,
+            body: draft.body,
+            isHTML: draft.isHTML,
+            to: draft.to,
+            cc: draft.cc,
+            bcc: draft.bcc,
+          }}
+          onSave={save}
+          onCancel={() => void closeDetails()}
+          onDirtyChange={setDirty}
+          buttonRow={buttonRow}
+        />
+      </div>
+    </Dialog>
   );
 }

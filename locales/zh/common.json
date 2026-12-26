@@ -598,8 +598,7 @@
     "moved_to_trash": "已移至已删除",
     "moved_to": "已移至 {mailbox}",
     "moved_count_to": "{count, plural, other {已将 # 封邮件移至 {mailbox}}}",
-    "new_folder_title": "新建文件夹",
-    "new_subfolder_title": "新建子文件夹"
+    "new_folder_title": "新建文件夹"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {已归档 # 个会话}}",
@@ -1541,6 +1540,8 @@
     "undo": "撤销",
     "discard_draft": "舍弃草稿",
     "save_failed_close": "无法保存草稿。请重试或舍弃草稿。",
+    "save_failed_close_kept": "无法保存最近的更改。请重试或舍弃这些更改。已保存的草稿会留在草稿中。",
+    "changes_discarded": "更改已舍弃。已保存的草稿会留在草稿中。",
     "try_again": "重试",
     "add_description": "添加描述",
     "attachments_summary": "附件：{count} 个，{size}",
@@ -1559,7 +1560,8 @@
   },
   "confirm_dialog": {
     "confirm": "确认",
-    "cancel": "取消"
+    "cancel": "取消",
+    "cannot_undo": "此操作无法撤销。"
   },
   "common": {
     "print": "打印",
@@ -3049,8 +3051,6 @@
       "count_mode_all": "未读和总数",
       "count_mode_none": "不显示计数",
       "delete": "删除",
-      "delete_title": "删除文件夹?",
-      "confirm_delete": "您确定要删除\"{name}\"吗？此文件夹中的邮件将被移至\"已删除\"。",
       "create": "创建",
       "cancel": "取消",
       "no_folders": "没有自定义文件夹",
@@ -4393,9 +4393,6 @@
     "mute_account_notifications": "静音此账户的通知",
     "unmute_account_notifications": "取消静音此账户的通知",
     "reset_folder_notifications": "重置文件夹通知设置",
-    "mark_all_confirm_title": "将所有文件夹标记为已读",
-    "mark_all_confirm_message": "将您个人账户中的所有未读邮件标记为已读？",
-    "empty_all_confirm_title": "清空所有账户的垃圾箱",
     "empty_all_confirm_message": "要永久删除你所有账户垃圾箱中的{count, plural, other {全部 # 封邮件}}吗？此操作无法撤销。",
     "empty_all_confirm_shared": "这也包括共享账户 {accounts}。",
     "empty_all_confirm_kept": "{accounts} 的废纸篓保持不变，因为你无权在那里删除。",
@@ -4404,9 +4401,7 @@
     "toast_error_empty_all": "清空垃圾箱失败",
     "delete_confirm_title": "删除文件夹",
     "delete_confirm_message": "永久删除文件夹 \"{name}\"？此操作无法撤销。",
-    "prompt_new_subfolder": "请输入新子文件夹的名称。",
     "prompt_new_folder": "请输入新文件夹的名称。",
-    "prompt_rename": "请输入此文件夹的新名称。",
     "toast_marked_read_count": "已将 {count, plural, one {1 封邮件} other {# 封邮件}} 标记为已读",
     "toast_already_read": "没有未读邮件",
     "toast_emptied": "文件夹已清空",
@@ -4419,14 +4414,17 @@
     "toast_error_rename": "重命名文件夹失败",
     "toast_error_delete": "删除文件夹失败",
     "toast_error_delete_has_children": "文件夹包含子文件夹，请先将其删除。",
-    "delete_with_contents_title": "文件夹不为空",
     "delete_with_contents_message": "文件夹“{name}”中仍有 {count} 封邮件。删除该文件夹及其所有邮件？此操作无法撤销。",
     "delete_with_contents_confirm": "删除文件夹和邮件",
     "placeholder_folder_name": "文件夹名称",
     "create": "创建",
     "rename_confirm": "重命名",
     "hide_folder": "从侧边栏隐藏",
-    "change_shared_account_icon": "更改图标或图片…"
+    "change_shared_account_icon": "更改图标或图片…",
+    "mark_all_confirm": "将您个人账户中的所有未读邮件标记为已读？此操作无法撤销。",
+    "name_in": "{parent} 中的新文件夹",
+    "name_rename": "{name} 的新名称",
+    "name_taken": "已有同名文件夹。"
   },
   "mail_p2_folders": {
     "all_folders": "所有文件夹",
@@ -4606,8 +4604,6 @@
     "insert_raw": "插入原始模板",
     "copy_suffix": "（复制）",
     "duplicate": "创建副本",
-    "delete_title": "删除模板?",
-    "delete_message": "模板“{name}”将被永久删除。",
     "placeholder": "变量",
     "placeholders": {
       "recipient_name": "收件人姓名",
@@ -4771,7 +4767,6 @@
     "clear_search": "清除搜索",
     "import_vcard": "导入 vCard",
     "delete_named_title": "删除“{name}”？",
-    "delete_details_message": "电子邮件地址、电话号码、备注及所有其他信息都将被删除。此操作无法撤销。",
     "back_to_contacts": "返回联系人",
     "back_to_email": "返回邮件",
     "tabs": {
@@ -4783,7 +4778,6 @@
     },
     "address_books": {
       "create": "新建通讯录",
-      "create_confirm": "创建",
       "created": "通讯录已创建",
       "create_failed": "创建通讯录失败",
       "title": "我的地址簿",
@@ -4810,7 +4804,8 @@
       "delete_failed": "删除通讯录失败",
       "move_to": "移动到…",
       "move_title": "移动到通讯录",
-      "move_here": "移到此处"
+      "move_here": "移到此处",
+      "confirm_delete_count": "删除“{name}”及{count, plural, other {其中的 # 位联系人}}？"
     },
     "detail": {
       "emails": "邮箱地址",
@@ -4978,10 +4973,6 @@
       "add_phone": "添加电话",
       "save": "保存",
       "cancel": "取消",
-      "discard_title": "放弃更改？",
-      "discard_message": "你的更改尚未保存。",
-      "discard": "放弃",
-      "keep_editing": "继续编辑",
       "remove_entry": "移除",
       "close": "关闭",
       "remove_category": "移除 {name}",
@@ -5010,7 +5001,6 @@
       "edit": "编辑群组",
       "empty": "还没有群组",
       "delete_confirm_title": "删除群组",
-      "delete_message": "该群组将被删除。其中的联系人会保留。",
       "name_label": "群组名称",
       "name_placeholder": "例如，团队、家庭",
       "name_required": "群组名称为必填项",
@@ -5025,7 +5015,8 @@
       "send_email_to": "收件人",
       "send_email_cc": "抄送",
       "send_email_bcc": "密送",
-      "no_member_emails": "这个群组里没有带邮箱地址的成员。"
+      "no_member_emails": "这个群组里没有带邮箱地址的成员。",
+      "contacts_kept": "其中的联系人会保留。"
     },
     "import": {
       "title": "导入联系人",
@@ -5120,7 +5111,8 @@
       "menu": "打开联系人菜单"
     },
     "open_categories": "打开分类",
-    "row_actions": "{name} 的操作"
+    "row_actions": "{name} 的操作",
+    "category_taken": "已有同名类别。"
   },
   "ux_pim_contact": {
     "context_private": "住宅",
@@ -5298,7 +5290,6 @@
       "status_summary": "{accepted} 已接受，{pending} 待处理",
       "invited_by": "来自 {name} 的邀请",
       "rsvp_label": "您的回应",
-      "cancel_notification": "参与者将收到取消通知",
       "limit_warning": "参与者（含组织者）超过 {max, plural, other {# 位}}：服务器可能会拒绝保存此活动。管理员可以提高此限制。",
       "count": "{count, plural, one {# 位参与者} other {# 位参与者}}",
       "optional": "可选",
@@ -5345,7 +5336,6 @@
     },
     "recurrence_scope": {
       "edit_title": "编辑重复事件",
-      "delete_title": "删除重复事件",
       "delete_question": "删除重复事件？",
       "delete_this_message": "仅删除“{title}”的这一次，且无法撤销。",
       "delete_following_message": "将删除“{title}”的这一次及之后的所有重复，且无法撤销。",
@@ -5355,7 +5345,6 @@
       "this_and_future": "本次及后续活动",
       "all_events": "所有活动",
       "edit_task_title": "编辑重复任务",
-      "delete_task_question": "删除重复任务？",
       "task_description": "这是一个重复任务。您想修改哪些任务？",
       "this_task": "仅此任务",
       "this_and_future_tasks": "此任务及后续任务",
@@ -5365,22 +5354,39 @@
       "delete": "删除",
       "rsvp_title": "回复重复事件",
       "rsvp_description": "这是一个重复事件。您的回复适用于哪些事件？",
-      "respond": "回复"
+      "respond": "回复",
+      "applies_to": "更改应用于",
+      "short_this_event": "本次活动",
+      "short_this_task": "此任务",
+      "short_following_events": "本次及后续",
+      "short_following_tasks": "此任务及后续",
+      "save_this_event": "保存本次活动",
+      "save_following_events": "保存本次及后续",
+      "save_all_events": "保存所有活动",
+      "save_this_task": "保存此任务",
+      "save_following_tasks": "保存此任务及后续",
+      "save_all_tasks": "保存所有任务",
+      "event_repeats": "这是重复活动。",
+      "task_repeats": "这是重复任务。",
+      "delete_no_undo": "删除后无法撤销。",
+      "delete_this_event": "删除本次活动",
+      "delete_following_events": "删除本次及后续",
+      "delete_all_events": "删除所有活动",
+      "delete_this_task": "删除此任务",
+      "delete_following_tasks": "删除此任务及后续",
+      "delete_all_tasks": "删除所有任务"
     },
     "discard": {
-      "title": "放弃更改？",
-      "message": "你的更改尚未保存。",
-      "keep": "继续编辑",
-      "confirm": "放弃"
+      "done": "已放弃更改"
     },
     "delete_dialog": {
       "event_title": "删除事件？",
       "event_message": "“{title}”将被删除，且无法撤销。",
       "event_message_attendees": "“{title}”将被删除，参与者会收到取消通知。",
-      "task_title": "删除任务？",
       "task_message": "“{title}”将被删除，且无法撤销。",
       "subscription_title": "退订日历？",
-      "confirm": "删除"
+      "confirm": "删除",
+      "others_cancellation": "{count, plural, other {其他 {count} 位参与者会收到取消通知。}}"
     },
     "attachments": {
       "title": "附件",
@@ -5645,7 +5651,8 @@
       "default_alerts_hint": "此日历中的新活动将使用这些提醒，除非在活动中进行更改。在此处更改不会影响现有活动。电子邮件提醒由邮件服务器发送。",
       "default_alerts_timed": "有具体时间的活动",
       "default_alerts_all_day": "全天活动",
-      "default_alerts_updated": "默认提醒已更新"
+      "default_alerts_updated": "默认提醒已更新",
+      "delete_calendar": "删除日历"
     },
     "subscription": {
       "title": "订阅日历",
@@ -5805,8 +5812,6 @@
     "quick_task_due_remove": "在标题中保留“{words}”",
     "rename_calendar": "重命名…",
     "rename_title": "重命名日历",
-    "rename_confirm": "重命名",
-    "rename_empty": "请输入名称。",
     "edit_calendar": "编辑…",
     "default_alerts_open": "默认提醒…",
     "share_open": "共享…",
@@ -5963,7 +5968,6 @@
     "new_folder": "新建文件夹",
     "new_folder_name": "文件夹名称",
     "rename": "重命名",
-    "rename_title": "重命名",
     "new_name": "新名称",
     "name_forbidden_chars": "服务器不允许名称中包含这些字符：{chars}",
     "name_reserved": "此名称已被服务器保留。",
@@ -6062,9 +6066,7 @@
     "move_here": "移到此处",
     "paste_success": "粘贴成功",
     "paste_error": "粘贴失败",
-    "new_text_file": "新建文本文件",
     "new_file": "新建文件",
-    "file_format": "格式",
     "format_text": "文本文件",
     "format_document": "文档",
     "format_spreadsheet": "电子表格",
@@ -6150,7 +6152,8 @@
     "close_preview": "关闭",
     "previous_file": "上一个文件",
     "next_file": "下一个文件",
-    "loading": "正在加载…"
+    "loading": "正在加载…",
+    "name_taken": "此文件夹中已使用该名称。"
   },
   "ux_pim_files": {
     "conflict_title": "{name} 已存在。",
@@ -6165,7 +6168,9 @@
     "shared_with": "{name} 已与 {person} 共享。",
     "send_message": "发送消息",
     "share_mail_subject": "我与你共享了 {name}",
-    "share_mail_body": "你好，\n\n我与你共享了“{name}”。可以在这里打开：\n{link}"
+    "share_mail_body": "你好，\n\n我与你共享了“{name}”。可以在这里打开：\n{link}",
+    "conflict_here": "{name} 已在这里。替换会保留其共享设置。",
+    "conflict_in": "{name} 已在“{folder}”中。替换会保留其共享设置。"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "全部添加到日历",
@@ -7714,7 +7719,6 @@
   "menuAudit": {
     "offline_header": "您已离线。部分操作需要联网。",
     "files_new_folder": "新建文件夹…",
-    "files_new_file": "新建文件…",
     "files_new_text_file": "新建文本文件…",
     "files_upload_files": "上传文件…",
     "files_upload_folder": "上传文件夹…",

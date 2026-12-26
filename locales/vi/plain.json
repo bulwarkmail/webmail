@@ -504,7 +504,6 @@
       "standard_roles_description": "Chọn thư mục dùng làm Hộp thư đến, Đã gửi, Thùng rác, v.v.",
       "reorder": "Kéo lên hoặc xuống để đổi thứ tự. Kéo sang trái hoặc phải để đặt thư mục vào thư mục khác.",
       "move_partial_error": "Không thể di chuyển {count, plural, one {# thư mục} other {# thư mục}}. Hãy thử lại.",
-      "confirm_delete": "Xóa \"{name}\"? Thư trong thư mục này sẽ được chuyển vào Thùng rác.",
       "error_delete_has_children": "Chưa xóa thư mục vì bên trong có các thư mục khác. Hãy xóa hoặc di chuyển chúng trước.",
       "error_delete_has_email": "Chưa xóa thư mục vì bên trong vẫn còn thư. Hãy di chuyển hoặc xóa các thư đó trước.",
       "error_role": "Không thể thay đổi chức năng của thư mục. Hãy thử lại."

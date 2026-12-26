@@ -598,8 +598,7 @@
     "moved_to_trash": "Перемещено в корзину",
     "moved_to": "Перемещено в {mailbox}",
     "moved_count_to": "{count, plural, one {# письмо перемещено в {mailbox}} few {# письма перемещены в {mailbox}} many {# писем перемещено в {mailbox}} other {# письма перемещено в {mailbox}}}",
-    "new_folder_title": "Новая папка",
-    "new_subfolder_title": "Новая вложенная папка"
+    "new_folder_title": "Новая папка"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# беседа перемещена в архив} few {# беседы перемещены в архив} many {# бесед перемещено в архив} other {# беседы перемещено в архив}}",
@@ -1545,6 +1544,8 @@
     "undo": "Отменить",
     "discard_draft": "Удалить черновик",
     "save_failed_close": "Не удалось сохранить черновик. Попробуйте ещё раз или удалите его.",
+    "save_failed_close_kept": "Не удалось сохранить последние изменения. Попробуйте ещё раз или удалите их. Сохранённый черновик останется в черновиках.",
+    "changes_discarded": "Изменения удалены. Сохранённый черновик остался в черновиках.",
     "try_again": "Повторить",
     "add_description": "Добавить описание",
     "attachments_summary": "Вложения: {count}, {size}",
@@ -1563,7 +1564,8 @@
   },
   "confirm_dialog": {
     "confirm": "Подтвердить",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "cannot_undo": "Это действие нельзя отменить."
   },
   "common": {
     "print": "Распечатать",
@@ -3053,8 +3055,6 @@
       "count_mode_all": "Непрочитанные и всего",
       "count_mode_none": "Без счётчика",
       "delete": "Удалить",
-      "delete_title": "Удалить папку?",
-      "confirm_delete": "Вы уверены, что хотите удалить \"{name}\"? Письма в этой папке будут перемещены в корзину.",
       "create": "Создать",
       "cancel": "Отмена",
       "no_folders": "Нет пользовательских папок",
@@ -4397,9 +4397,6 @@
     "mute_account_notifications": "Отключить уведомления для этого аккаунта",
     "unmute_account_notifications": "Включить уведомления для этого аккаунта",
     "reset_folder_notifications": "Сбросить уведомления папок",
-    "mark_all_confirm_title": "Отметить все папки как прочитанные",
-    "mark_all_confirm_message": "Отметить все непрочитанные сообщения в вашем личном аккаунте как прочитанные?",
-    "empty_all_confirm_title": "Очистить корзину для всех аккаунтов",
     "empty_all_confirm_message": "Удалить {count, plural, =1 {письмо} one {все # письмо} few {все # письма} many {все # писем} other {все # письма}} в корзине всех ваших аккаунтов навсегда? Это нельзя отменить.",
     "empty_all_confirm_shared": "Это касается и общих учётных записей {accounts}.",
     "empty_all_confirm_kept": "Корзина {accounts} останется как есть: удалять там вы не можете.",
@@ -4408,9 +4405,7 @@
     "toast_error_empty_all": "Не удалось очистить корзину",
     "delete_confirm_title": "Удалить папку",
     "delete_confirm_message": "Безвозвратно удалить папку \"{name}\"? Это действие нельзя отменить.",
-    "prompt_new_subfolder": "Введите имя для новой вложенной папки.",
     "prompt_new_folder": "Введите имя для новой папки.",
-    "prompt_rename": "Введите новое имя для этой папки.",
     "toast_marked_read_count": "Отмечено {count, plural, one {1 сообщение} few {# сообщения} other {# сообщений}} как прочитанные",
     "toast_already_read": "Нет непрочитанных сообщений",
     "toast_emptied": "Папка очищена",
@@ -4423,14 +4418,17 @@
     "toast_error_rename": "Не удалось переименовать папку",
     "toast_error_delete": "Не удалось удалить папку",
     "toast_error_delete_has_children": "Папка содержит вложенные папки. Сначала удалите их.",
-    "delete_with_contents_title": "Папка не пуста",
     "delete_with_contents_message": "Папка «{name}» всё ещё содержит {count, plural, one {# сообщение} few {# сообщения} other {# сообщений}}. Удалить папку вместе со всеми сообщениями? Это действие нельзя отменить.",
     "delete_with_contents_confirm": "Удалить папку и сообщения",
     "placeholder_folder_name": "Имя папки",
     "create": "Создать",
     "rename_confirm": "Переименовать",
     "hide_folder": "Скрыть с боковой панели",
-    "change_shared_account_icon": "Изменить значок или изображение…"
+    "change_shared_account_icon": "Изменить значок или изображение…",
+    "mark_all_confirm": "Отметить все непрочитанные сообщения в вашем личном аккаунте как прочитанные? Это нельзя отменить.",
+    "name_in": "Новая папка в «{parent}»",
+    "name_rename": "Новое имя для «{name}»",
+    "name_taken": "Папка с таким именем уже есть."
   },
   "mail_p2_folders": {
     "all_folders": "Все папки",
@@ -4610,8 +4608,6 @@
     "insert_raw": "Вставить без изменений",
     "copy_suffix": "(копия)",
     "duplicate": "Дублировать",
-    "delete_title": "Удалить шаблон?",
-    "delete_message": "Шаблон «{name}» будет удалён без возможности восстановления.",
     "placeholder": "Переменная",
     "placeholders": {
       "recipient_name": "Имя получателя",
@@ -4775,7 +4771,6 @@
     "clear_search": "Очистить поиск",
     "import_vcard": "Импорт vCard",
     "delete_named_title": "Удалить {name}?",
-    "delete_details_message": "Адреса электронной почты, номера телефонов, заметки и все остальные данные будут удалены. Это действие нельзя отменить.",
     "back_to_contacts": "Вернуться к контактам",
     "back_to_email": "Вернуться к письму",
     "tabs": {
@@ -4787,7 +4782,6 @@
     },
     "address_books": {
       "create": "Новая адресная книга",
-      "create_confirm": "Создать",
       "created": "Адресная книга создана",
       "create_failed": "Не удалось создать адресную книгу",
       "title": "Мои адресные книги",
@@ -4814,7 +4808,8 @@
       "delete_failed": "Не удалось удалить адресную книгу",
       "move_to": "Переместить в…",
       "move_title": "Переместить в адресную книгу",
-      "move_here": "Переместить сюда"
+      "move_here": "Переместить сюда",
+      "confirm_delete_count": "Удалить «{name}» и {count, plural, one {# контакт в ней} few {все # контакта в ней} many {все # контактов в ней} other {все # контакта в ней}}?"
     },
     "detail": {
       "emails": "Адреса электронной почты",
@@ -4982,10 +4977,6 @@
       "add_phone": "Добавить телефон",
       "save": "Сохранить",
       "cancel": "Отмена",
-      "discard_title": "Отменить изменения?",
-      "discard_message": "Ваши изменения не сохранены.",
-      "discard": "Отменить изменения",
-      "keep_editing": "Продолжить редактирование",
       "remove_entry": "Убрать",
       "close": "Закрыть",
       "remove_category": "Убрать {name}",
@@ -5014,7 +5005,6 @@
       "edit": "Редактировать группу",
       "empty": "Групп пока нет",
       "delete_confirm_title": "Удалить группу",
-      "delete_message": "Группа будет удалена. Контакты из неё сохранятся.",
       "name_label": "Название группы",
       "name_placeholder": "напр., Команда, Семья",
       "name_required": "Название группы обязательно",
@@ -5029,7 +5019,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Контакты из неё сохранятся."
     },
     "import": {
       "title": "Импорт контактов",
@@ -5124,7 +5115,8 @@
       "menu": "Открыть меню контакта"
     },
     "open_categories": "Открыть категории",
-    "row_actions": "Действия для {name}"
+    "row_actions": "Действия для {name}",
+    "category_taken": "Категория с таким именем уже есть."
   },
   "ux_pim_contact": {
     "context_private": "Домашний",
@@ -5302,7 +5294,6 @@
       "status_summary": "{accepted} принято, {pending} ожидает",
       "invited_by": "Приглашение от {name}",
       "rsvp_label": "Ваш ответ",
-      "cancel_notification": "Участники будут уведомлены об отмене",
       "limit_warning": "Больше {max, plural, one {# участника} few {# участников} many {# участников} other {# участника}}, включая организатора: сервер может отказаться сохранить это событие. Администратор может увеличить лимит.",
       "count": "{count, plural, one {# участник} other {# участников}}",
       "optional": "Необязательно",
@@ -5349,7 +5340,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Редактировать повторяющееся событие",
-      "delete_title": "Удалить повторяющееся событие",
       "delete_question": "Удалить повторяющееся событие?",
       "delete_this_message": "Будет удалено только это повторение «{title}». Это действие нельзя отменить.",
       "delete_following_message": "Будут удалены это и все следующие повторения «{title}». Это действие нельзя отменить.",
@@ -5359,7 +5349,6 @@
       "this_and_future": "Это и последующие события",
       "all_events": "Все события",
       "edit_task_title": "Редактировать повторяющуюся задачу",
-      "delete_task_question": "Удалить повторяющуюся задачу?",
       "task_description": "Это повторяющаяся задача. Какие задачи вы хотите изменить?",
       "this_task": "Только эта задача",
       "this_and_future_tasks": "Эта и последующие задачи",
@@ -5369,22 +5358,39 @@
       "delete": "Удалить",
       "rsvp_title": "Ответить на повторяющееся событие",
       "rsvp_description": "Это повторяющееся событие. К каким событиям относится ваш ответ?",
-      "respond": "Ответить"
+      "respond": "Ответить",
+      "applies_to": "Изменение применить к",
+      "short_this_event": "Этому событию",
+      "short_this_task": "Этой задаче",
+      "short_following_events": "Этому и следующим",
+      "short_following_tasks": "Этой и следующим",
+      "save_this_event": "Сохранить это событие",
+      "save_following_events": "Сохранить это и следующие",
+      "save_all_events": "Сохранить все события",
+      "save_this_task": "Сохранить эту задачу",
+      "save_following_tasks": "Сохранить эту и следующие",
+      "save_all_tasks": "Сохранить все задачи",
+      "event_repeats": "Это событие повторяется.",
+      "task_repeats": "Эта задача повторяется.",
+      "delete_no_undo": "Удаление нельзя отменить.",
+      "delete_this_event": "Удалить это событие",
+      "delete_following_events": "Удалить это и следующие",
+      "delete_all_events": "Удалить все события",
+      "delete_this_task": "Удалить эту задачу",
+      "delete_following_tasks": "Удалить эту и следующие",
+      "delete_all_tasks": "Удалить все задачи"
     },
     "discard": {
-      "title": "Отменить изменения?",
-      "message": "Ваши изменения не сохранены.",
-      "keep": "Продолжить редактирование",
-      "confirm": "Отменить изменения"
+      "done": "Изменения отменены"
     },
     "delete_dialog": {
       "event_title": "Удалить событие?",
       "event_message": "«{title}» будет удалено. Это действие нельзя отменить.",
       "event_message_attendees": "«{title}» будет удалено, а участники получат уведомление об отмене.",
-      "task_title": "Удалить задачу?",
       "task_message": "«{title}» будет удалена. Это действие нельзя отменить.",
       "subscription_title": "Отписаться от календаря?",
-      "confirm": "Удалить"
+      "confirm": "Удалить",
+      "others_cancellation": "{count, plural, =1 {Другой участник получит уведомление об отмене.} one {Ещё {count} участник получит уведомление об отмене.} few {Остальные {count} участника получат уведомление об отмене.} many {Остальные {count} участников получат уведомление об отмене.} other {Остальные {count} участника получат уведомление об отмене.}}"
     },
     "attachments": {
       "title": "Вложения",
@@ -5649,7 +5655,8 @@
       "default_alerts_hint": "Новые события в этом календаре получают эти напоминания, если их не изменить в самом событии. Изменения здесь не затрагивают существующие события. Напоминания по эл. почте отправляет почтовый сервер.",
       "default_alerts_timed": "События со временем",
       "default_alerts_all_day": "События на весь день",
-      "default_alerts_updated": "Напоминания по умолчанию обновлены"
+      "default_alerts_updated": "Напоминания по умолчанию обновлены",
+      "delete_calendar": "Удалить календарь"
     },
     "subscription": {
       "title": "Подписаться на календарь",
@@ -5809,8 +5816,6 @@
     "quick_task_due_remove": "Оставить «{words}» в названии",
     "rename_calendar": "Переименовать…",
     "rename_title": "Переименовать календарь",
-    "rename_confirm": "Переименовать",
-    "rename_empty": "Введите название.",
     "edit_calendar": "Изменить…",
     "default_alerts_open": "Напоминания по умолчанию…",
     "share_open": "Поделиться…",
@@ -5967,7 +5972,6 @@
     "new_folder": "Новая папка",
     "new_folder_name": "Название папки",
     "rename": "Переименовать",
-    "rename_title": "Переименовать",
     "new_name": "Новое название",
     "name_forbidden_chars": "Сервер не допускает эти символы в именах: {chars}",
     "name_reserved": "Это имя зарезервировано на сервере.",
@@ -6066,9 +6070,7 @@
     "move_here": "Переместить сюда",
     "paste_success": "Вставлено успешно",
     "paste_error": "Не удалось вставить",
-    "new_text_file": "Новый текстовый файл",
     "new_file": "Новый файл",
-    "file_format": "Формат",
     "format_text": "Текстовый файл",
     "format_document": "Документ",
     "format_spreadsheet": "Таблица",
@@ -6154,7 +6156,8 @@
     "close_preview": "Закрыть",
     "previous_file": "Предыдущий файл",
     "next_file": "Следующий файл",
-    "loading": "Загрузка…"
+    "loading": "Загрузка…",
+    "name_taken": "Это имя уже занято в этой папке."
   },
   "ux_pim_files": {
     "conflict_title": "{name} уже существует.",
@@ -6169,7 +6172,9 @@
     "shared_with": "{name}: теперь есть доступ у {person}.",
     "send_message": "Отправить сообщение",
     "share_mail_subject": "Я открыл вам доступ к {name}",
-    "share_mail_body": "Здравствуйте!\n\nЯ открыл вам доступ к «{name}». Открыть можно здесь:\n{link}"
+    "share_mail_body": "Здравствуйте!\n\nЯ открыл вам доступ к «{name}». Открыть можно здесь:\n{link}",
+    "conflict_here": "{name} уже здесь. При замене общий доступ сохраняется.",
+    "conflict_in": "{name} уже в папке {folder}. При замене общий доступ сохраняется."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Добавить все в календарь",
@@ -7718,7 +7723,6 @@
   "menuAudit": {
     "offline_header": "Нет подключения. Для некоторых действий нужна сеть.",
     "files_new_folder": "Новая папка…",
-    "files_new_file": "Новый файл…",
     "files_new_text_file": "Новый текстовый файл…",
     "files_upload_files": "Загрузить файлы…",
     "files_upload_folder": "Загрузить папку…",

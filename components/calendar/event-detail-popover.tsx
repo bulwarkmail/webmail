@@ -1,7 +1,7 @@
 "use client";
 
 import { EventDateTime } from "./event-date-time";
-import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, type ReactNode } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,8 @@ interface EventDetailPopoverProps {
    * focus, and gives it back to the event when it closes.
    */
   pinned?: boolean;
+  /** Asked in place of the note and the answers, before the event is deleted. */
+  question?: ReactNode;
 }
 
 const POPOVER_WIDTH = 360;
@@ -264,6 +266,7 @@ function EventDetailCard({
   timeFormat = "24h",
   isMobile,
   pinned = false,
+  question,
 }: EventDetailPopoverProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("calendar");
@@ -397,7 +400,7 @@ function EventDetailCard({
     const attempt = () => {
       const active = document.activeElement;
       if (node.contains(active) || active !== from) return;
-      const first = node.querySelector<HTMLElement>("button");
+      const first = node.querySelector<HTMLElement>("[data-question-start], [data-inline-question] button") ?? node.querySelector<HTMLElement>("button");
       first?.focus({ preventScroll: true });
       if (first && document.activeElement !== first && ++tries < 30) frame = requestAnimationFrame(attempt);
     };
@@ -410,6 +413,7 @@ function EventDetailCard({
     if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (question) return;
       if (isEditableEventTarget(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (isSingleKeyShortcutOff(e)) return;
@@ -420,7 +424,7 @@ function EventDetailCard({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody]);
+  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody, question]);
 
   useOutsidePress(true, [popoverRef], (e) => {
     const target = e.target as Element | null;
@@ -683,7 +687,7 @@ function EventDetailCard({
       </div>
 
       {/* Quick Note */}
-      {canEditBody && (
+      {canEditBody && !question && (
         <div className="px-4 py-2 border-t border-border">
           {noteExpanded ? (
             <div className="space-y-2">
@@ -732,7 +736,7 @@ function EventDetailCard({
       )}
 
       {/* RSVP bars: the user's own, and "Answer for <owner>" in a calendar shared with them. */}
-      {onRsvp && (
+      {onRsvp && !question && (
         <AnswerBars
           view={answerView}
           size="xs"
@@ -741,6 +745,7 @@ function EventDetailCard({
         />
       )}
 
+      {question}
     </div>
   );
 
