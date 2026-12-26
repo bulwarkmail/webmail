@@ -5,8 +5,9 @@
  * address. Without a limit anyone could use it as a password oracle, and
  * enough wrong passwords would trip the JMAP server's authentication
  * limiter (Stalwart's fail2ban) against the webmail's own address, locking
- * out every user at once. A probe that turns out right is refunded, so only
- * wrong passwords use up the budget.
+ * out every user at once. Only a wrong password counts, once the server has
+ * refused it: checks still in flight spend nothing, so several people behind
+ * one address signing in at the same moment don't use up each other's budget.
  *
  * Over budget the route answers `inconclusive`: the browser then probes the
  * JMAP server itself, from its own address, exactly as it did before the
@@ -51,14 +52,33 @@ export interface FailureBudgetOptions {
 /** Gives a reserved attempt back. Never throws; calling it twice refunds once. */
 export type BudgetRefund = () => Promise<void>;
 
+/**
+ * One credential check admitted without spending the budget. Settle it once:
+ * `refund()` when the credentials were right (or the answer says nothing about
+ * them), `fail()` when they were wrong. Both are idempotent; only the first
+ * call has an effect, and neither throws.
+ */
+export interface BudgetAttempt {
+  refund(): Promise<void>;
+  /** Counts this check as a failed credential, in the window at `now`. */
+  fail(now?: number): Promise<void>;
+}
+
 export interface FailureBudget {
   /**
-   * Reserve one attempt for `client`. Resolves to null when the client or
-   * the whole server is over budget; otherwise to a function that refunds
-   * the attempt, to be called when the credentials turned out to be right.
+   * Reserve one attempt for `client` right away, for a limit where every try
+   * counts until refunded. Resolves to null when the client or the whole
+   * server is over budget; otherwise to a function that refunds the attempt.
    * Rejects with StoreUnavailableError when the shared store is down.
    */
   reserve(client: string, now?: number): Promise<BudgetRefund | null>;
+  /**
+   * Admit one credential check for `client` without counting it yet. Resolves
+   * to null when the client or the whole server has already used up its
+   * failures; otherwise to an attempt that counts only when `fail()` is
+   * called. Rejects with StoreUnavailableError when the shared store is down.
+   */
+  attempt(client: string, now?: number): Promise<BudgetAttempt | null>;
 }
 
 /** A client address as a counter key: as it is when it's short and printable, else hashed. */
@@ -108,13 +128,18 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
     };
   }
 
-  // Several replicas: one atomic reservation over the client's and the
-  // global counter; a refused attempt counts nowhere.
-  async function reserveShared(client: string, now: number): Promise<BudgetRefund | null> {
+  function counterLimits(client: string): CounterLimit[] {
     const limits: CounterLimit[] = [{ key: `budget:${options.name}:client:${clientKey(client)}`, max: options.clientMax, windowMs }];
     if (Number.isFinite(options.globalMax)) {
       limits.push({ key: `budget:${options.name}:all`, max: options.globalMax, windowMs });
     }
+    return limits;
+  }
+
+  // Several replicas: one atomic reservation over the client's and the
+  // global counter; a refused attempt counts nowhere.
+  async function reserveShared(client: string, now: number): Promise<BudgetRefund | null> {
+    const limits = counterLimits(client);
     const store = getStore();
     const result = await store.counters.reserve(limits, now);
     if (!result.ok) return null;
@@ -135,17 +160,79 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
     };
   }
 
+  function countAt(budget: Budget | undefined, now: number): number {
+    return budget && budget.resetAt > now ? budget.used : 0;
+  }
+
+  function attemptLocal(client: string, now: number): BudgetAttempt | null {
+    if (countAt(global, now) >= options.globalMax || countAt(clients.get(client), now) >= options.clientMax) return null;
+    let settled = false;
+    return {
+      async refund() {
+        settled = true;
+      },
+      async fail(at = Date.now()) {
+        if (settled) return;
+        settled = true;
+        global = fresh(global, at);
+        global.used++;
+        if (!clients.has(client)) prune(at);
+        const own = fresh(clients.get(client), at);
+        own.used++;
+        clients.set(client, own);
+      },
+    };
+  }
+
+  // Several replicas: the check reads the failure counters without touching
+  // them, and only a rejected credential adds to them.
+  async function attemptShared(client: string, now: number): Promise<BudgetAttempt | null> {
+    const limits = counterLimits(client);
+    const store = getStore();
+    const counts = await Promise.all(limits.map((limit) => store.counters.get(limit.key, now)));
+    if (counts.some((entry, i) => (entry?.count ?? 0) >= limits[i].max)) return null;
+    let settled = false;
+    return {
+      async refund() {
+        settled = true;
+      },
+      async fail(at = Date.now()) {
+        if (settled) return;
+        settled = true;
+        try {
+          await Promise.all(limits.map((limit) => store.counters.hit(limit.key, limit.windowMs, at)));
+        } catch (error) {
+          logger.warn('Could not count a failed sign-in attempt', {
+            budget: options.name,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          });
+        }
+      },
+    };
+  }
+
   return {
     async reserve(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
       return isSharedMode() ? reserveShared(client, now) : reserveLocal(client, now);
     },
+    async attempt(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
+      return isSharedMode() ? attemptShared(client, now) : attemptLocal(client, now);
+    },
+  };
+}
+
+/** An attempt that is never counted, for a client outside the budget. */
+function freeAttempt(): BudgetAttempt {
+  return {
+    async refund() {},
+    async fail() {},
   };
 }
 
 const verifyBudget = createFailureBudget({ name: 'verify', clientMax: CLIENT_MAX_FAILURES, globalMax: GLOBAL_MAX_FAILURES });
 
-export function reserveVerifyProbe(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
-  return verifyBudget.reserve(client, now);
+export function reserveVerifyProbe(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
+  return verifyBudget.attempt(client, now);
 }
 
 /**
@@ -237,10 +324,10 @@ export function isExemptFromLoginBudget(client: string): boolean {
   return isV4Mapped(client) ? networks.v4.check(client, 'ipv6') : networks.v6.check(client, 'ipv6');
 }
 
-export async function reserveLoginAttempt(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
-  // Nothing reserved, so nothing to refund.
-  if (isExemptFromLoginBudget(client)) return async () => {};
-  return loginBudget.reserve(client, now);
+export async function reserveLoginAttempt(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
+  // Nothing counted, so nothing to settle.
+  if (isExemptFromLoginBudget(client)) return freeAttempt();
+  return loginBudget.attempt(client, now);
 }
 
 /**
@@ -251,8 +338,8 @@ export async function reserveLoginAttempt(client: string, now: number = Date.now
  */
 const adminSignInBudget = createFailureBudget({ name: 'admin-stalwart-sign-in', clientMax: CLIENT_MAX_FAILURES, globalMax: 20 });
 
-export function reserveAdminSignInAttempt(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
-  return adminSignInBudget.reserve(client, now);
+export function reserveAdminSignInAttempt(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
+  return adminSignInBudget.attempt(client, now);
 }
 
 /** Seconds a client over budget is told to wait (Retry-After). */

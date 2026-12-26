@@ -116,7 +116,7 @@ beforeEach(() => {
   stalwartPasswordLogin.mockReset();
   stalwartPasswordLogin.mockResolvedValue(TOKENS);
   reserveLoginAttempt.mockReset();
-  reserveLoginAttempt.mockResolvedValue(async () => {});
+  reserveLoginAttempt.mockResolvedValue({ refund: async () => {}, fail: async () => {} });
   discoverOAuth.mockReset();
   discoverOAuth.mockResolvedValue({ revocation_endpoint: `${SERVER}/revoke` });
   revoked = [];
