@@ -274,6 +274,24 @@ export function cancelForPlugin(pluginId: string): void {
   if (changed) listeners.notify();
 }
 
+/**
+ * Close every plugin's dialogs, also the confirms held during a send, each
+ * answered as if the user had closed it. For a change of account: a dialog
+ * is about the account it was opened in, while what the plugin does with the
+ * answer goes to the active one.
+ */
+export function cancelAllDialogs(): void {
+  // The one on top first, as a user would.
+  const open = queue.splice(0).reverse();
+  const held = gathering?.held.splice(0) ?? [];
+  if (open.length === 0 && held.length === 0) return;
+  for (const entry of open) {
+    try { entry.resolve(cancelledResult(entry.kind)); } catch { /* ignore */ }
+  }
+  for (const h of held) h.resolve(false);
+  listeners.notify();
+}
+
 /** Calls waiting on a prompt the host can't see, per plugin (see holdForUser). */
 const userHolds = new Map<string, number>();
 

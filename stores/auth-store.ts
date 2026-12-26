@@ -11,6 +11,9 @@ import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
 import { forgetOpenTabs, onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 import { authHooks } from '@/lib/plugin-hooks';
+import { cancelAllDialogs } from '@/lib/plugin-sandbox/host-dialog';
+import { cancelConsents } from '@/lib/plugin-sandbox/consent';
+import { cancelConnect } from '@/lib/plugin-sandbox/connect-dialog';
 import { isPopoutWindow, mainWindowStorage } from '@/lib/popout/window-role';
 import type { AuthState } from './auth/types';
 import { clients } from './auth/connected-clients';
@@ -220,7 +223,13 @@ useAuthStore.subscribe((state, prev) => {
   if (state.activeAccountId !== prev.activeAccountId) noteDesktopCertificateAccount(state.activeAccountId);
   // Whenever the account in use goes, not only at a sign-out: an expired or refused session
   // ends with no account, and the next person at this computer has to be asked.
-  if (prev.activeAccountId && state.activeAccountId !== prev.activeAccountId) clearKeystoreGrants();
+  if (prev.activeAccountId && state.activeAccountId !== prev.activeAccountId) {
+    clearKeystoreGrants();
+    // What plugins asked was about that account; an answer now would act on another one.
+    cancelAllDialogs();
+    cancelConsents();
+    cancelConnect();
+  }
   if (state.activeAccountId && prev.activeAccountId && state.activeAccountId !== prev.activeAccountId) {
     clearDesktopCrashFiles();
     void authHooks.onAccountSwitch.emit({ accountId: state.activeAccountId, previousAccountId: prev.activeAccountId });
