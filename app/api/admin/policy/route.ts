@@ -16,6 +16,7 @@ import { signInThemeFor } from '@/lib/admin/sign-in-theme';
 import { publicPolicy } from '@/lib/admin/public-policy';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { envFlag } from '@/lib/env-flag';
 
 /** The policy version as an HTTP entity tag. */
 function policyETag(version: string): string {
@@ -197,7 +198,7 @@ export async function PUT(request: NextRequest) {
       throw error;
     }
     await auditLog('policy.update', {
-      ...(process.env.ADMIN_POLICY_HISTORY === 'true' && { version }),
+      ...(envFlag('ADMIN_POLICY_HISTORY') && { version }),
       restrictionCount: Object.keys(policy.restrictions || {}).length,
       // Entries the sanitizer dropped never reach users, so log what stuck.
       defaultSidebarAppCount: configManager.getPolicy().defaultSidebarApps?.length ?? 0,

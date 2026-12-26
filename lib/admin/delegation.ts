@@ -4,6 +4,7 @@ import type { Assignment } from './permissions';
 import { adminConfigDocs } from './admin-store';
 import { builtinRoles, delegatedRoleNames, matchingGrants, allowed, type AccessPolicy, type AdminIdentity, type Permission } from './permissions';
 import { normalizeUrl } from './jmap-servers';
+import { envFlag } from '@/lib/env-flag';
 
 export const ACCESS_FILE = 'delegation.json';
 export const delegatedPermissions = ['audit.view', 'audit.export', 'sessions.view', 'sessions.delete', 'roles.view', 'roles.export'] as const;
@@ -16,7 +17,7 @@ export interface Delegation {
 }
 
 export function enabled() {
-  return process.env.ADMIN_DELEGATION === 'true';
+  return envFlag('ADMIN_DELEGATION') === true;
 }
 
 export interface DelegationReview {
@@ -51,7 +52,7 @@ export async function getDelegation(identity: AdminIdentity, now: number, snapsh
   });
   if (report && (denied || wouldDeny)) await report({ denied, wouldDeny }, matched.some(a => a.kind === 'idp') ? 'group' : 'account_list');
   const permissions = delegatedPermissions.filter(permission =>
-    (!permission.startsWith('sessions.') || process.env.ADMIN_SESSION_INVENTORY === 'true') &&
+    (!permission.startsWith('sessions.') || envFlag('ADMIN_SESSION_INVENTORY')) &&
     allowed(policy, grants, permission, {}));
   if (!permissions.some(permission => permission.endsWith('.view'))) return;
   // Refresh group membership at the next sign-in. Never retain a grant beyond

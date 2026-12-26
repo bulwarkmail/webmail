@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
+import { parseFlag } from "../../lib/flag-words.mjs";
 
 /**
  * Repository root for a script under scripts/lite/. Falls back to the current
@@ -201,9 +202,14 @@ export const LITE_API_STRING_ALLOWLIST = [
   "/api/dev-jmap",
 ];
 
-export function parseBool(value, fallback = false) {
-  if (value === undefined || value === null || value === "") return fallback;
-  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+/** A LITE_* on/off input. A value that is neither is named in the build log and counts as `unknown`. */
+export function parseBool(value, fallback = false, { name = "A LITE_* switch", unknown = false } = {}) {
+  const flag = parseFlag(value);
+  // A value of blanks only is not the empty one that means the default.
+  if (flag === null) return value === undefined || value === null || value === "" || unknown ? fallback : false;
+  if (flag !== undefined) return flag;
+  console.warn(`[lite] ${name} is neither on nor off and counts as ${unknown ? "on" : "off"}. Use true or false.`);
+  return unknown;
 }
 
 export function normalizeBasePath(raw) {
@@ -234,12 +240,12 @@ export function buildLiteConfig(env = {}, { target = "static" } = {}) {
     appName: (env.LITE_APP_NAME ?? "").trim() || "Bulwark Webmail",
     jmapServerUrl,
     ...(stalwart || customEndpointSet
-      ? { allowCustomJmapEndpoint: parseBool(env.LITE_ALLOW_CUSTOM_ENDPOINT, false) }
+      ? { allowCustomJmapEndpoint: parseBool(env.LITE_ALLOW_CUSTOM_ENDPOINT, false, { name: "LITE_ALLOW_CUSTOM_ENDPOINT" }) }
       : {}),
-    rememberMeEnabled: parseBool(env.LITE_REMEMBER_ME, true),
-    demoMode: parseBool(env.LITE_DEMO_MODE, false),
+    rememberMeEnabled: parseBool(env.LITE_REMEMBER_ME, true, { name: "LITE_REMEMBER_ME" }),
+    demoMode: parseBool(env.LITE_DEMO_MODE, false, { name: "LITE_DEMO_MODE" }),
     // Written out so deployers find the switch (#903; lib/outgoing-hosts.ts).
-    noThirdPartyTraffic: parseBool(env.LITE_NO_THIRD_PARTY_TRAFFIC, false),
+    noThirdPartyTraffic: parseBool(env.LITE_NO_THIRD_PARTY_TRAFFIC, false, { name: "LITE_NO_THIRD_PARTY_TRAFFIC", unknown: true }),
     loginShowTotp: true,
   };
 }
