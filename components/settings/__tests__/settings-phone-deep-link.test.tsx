@@ -93,12 +93,19 @@ describe('Settings deep links on the phone', () => {
     window.history.replaceState(null, '', '/settings');
     media.desktop = true;
     const { rerender } = render(<SettingsApp linkSegments={[]} />);
-    expect(screen.getByText('appearance pane')).toBeTruthy();
+    const pane = screen.getByText('appearance pane');
 
     media.desktop = false;
     rerender(<SettingsApp linkSegments={[]} />);
 
-    expect(screen.getByText('appearance pane')).toBeTruthy();
+    expect(screen.getByText('appearance pane')).toBe(pane);
+    expect(pane.isConnected).toBe(true);
+
+    media.desktop = true;
+    rerender(<SettingsApp linkSegments={[]} />);
+
+    expect(screen.getByText('appearance pane')).toBe(pane);
+    expect(pane.isConnected).toBe(true);
   });
 
   it('adds one history entry however often the window crosses the phone breakpoint', () => {
