@@ -410,8 +410,9 @@ func (e *Engine) checkNotOlder(ctx context.Context, cur *state.Deployment, to ve
 		if err == nil {
 			from = p
 		} else if from.SignedAt.IsZero() {
-			rl.Printf("note: could not read when the running %s was signed, so its age is not compared: %v", cur.Version, err)
-			return nil
+			// Not known to be newer: it waits, and Plan tries again.
+			return codes.Wrap(codes.AttestationUnavailable, fmt.Errorf("could not read when the running %s was signed, so this beta build could be an older one; "+
+				"`sudo bulwark update --version %s --force` installs it anyway: %w", cur.Version, SkipKey(state.Image{Channel: "beta", Commit: to.Commit}), err))
 		}
 	}
 	if !to.SignedAt.Before(from.SignedAt) || to.Commit != "" && to.Commit == from.Commit {
