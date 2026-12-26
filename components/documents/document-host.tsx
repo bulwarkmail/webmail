@@ -45,12 +45,12 @@ function originOf(url: string): string | null {
 export function DocumentHost() {
   const documents = useOpenDocumentsStore((s) => s.documents);
   useQuietFrames("[data-document-frame] iframe");
-  // Signed out of, or removed: its documents go, in every layout. They were saved before.
+  // Signed out of, removed, or waiting for a new sign-in: its documents go, in every layout. They were saved before.
   const accounts = useAccountStore((s) => s.accounts);
   useEffect(() => {
     const { documents: open, question: asked, close } = useOpenDocumentsStore.getState();
     for (const { key, doc } of open) {
-      if (accounts.some((account) => account.id === doc.login)) continue;
+      if (accounts.some((account) => account.id === doc.login && !account.awaitingSignIn)) continue;
       if (asked?.key === key) asked.answer(false);
       close(key);
     }
