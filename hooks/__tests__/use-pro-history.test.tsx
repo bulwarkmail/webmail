@@ -107,12 +107,12 @@ describe('Back and Forward in the Pro shell', () => {
   });
 
   // The new tab's entry copied the layer's mark, and the layer went back over it.
-  it('leave a tab with an open layer for good, and close the layer first once it is in front again', async () => {
+  it.each([['that lets go by itself, as the event form', true], ['that knows nothing of tabs, as a preview', false]])('leave a tab for good with an open layer %s, and close the layer first once it is in front again', async (_, letsGo) => {
     mailAt('inbox');
     const onBack = vi.fn();
     // In one tree, as in the shell: the layer lets go and the tab's entry is written in one commit.
-    const Layer = () => {
-      useCloseOnBack({ onBack });
+    const Layer = ({ active }: { active: boolean }) => {
+      useCloseOnBack({ onBack, active });
       return null;
     };
     const Shell = () => {
@@ -120,7 +120,7 @@ describe('Back and Forward in the Pro shell', () => {
       const calendarInFront = useProTabStore((state) => state.activeTabId === 'cal');
       return (
         <PaneIdContext.Provider value="main">
-          <ProTabFocusContext.Provider value={calendarInFront}><Layer /></ProTabFocusContext.Provider>
+          <ProTabFocusContext.Provider value={calendarInFront}><Layer active={calendarInFront || !letsGo} /></ProTabFocusContext.Provider>
         </PaneIdContext.Provider>
       );
     };
