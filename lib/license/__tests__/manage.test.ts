@@ -141,21 +141,21 @@ describe('activateWithCode', () => {
     const text = signLicense(signer);
     answer = () => ({ json: { license: text } });
     const { activateWithCode } = await import('../manage');
-    expect(await activateWithCode('BW-ABCD-EFGH-JKLM')).toMatchObject({ ok: true });
+    expect(await activateWithCode('BW-ABCD-EFGH-JKLM', async () => true)).toMatchObject({ ok: true });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://license.test/v1/activate');
     // license_keys: the key ids this instance verifies with, so the server hands out a format it reads.
     expect(calls[0].body).toEqual({
-      code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId, license_keys: ['2026-1'], bwl1_accepted_until: null,
+      code: 'BW-ABCD-EFGH-JKLM', preview: true, installation_id: stateFile().installationId, license_keys: ['2026-1'], bwl1_accepted_until: null,
     });
     expect(stateFile().license).toBe(text);
   });
 
   it('passes on the server\'s refusal', async () => {
-    answer = () => ({ status: 404, json: { error: 'This code is not known or was already used.' } });
+    answer = () => ({ status: 429, json: { error: 'Too many requests.' } });
     const { activateWithCode } = await import('../manage');
-    expect(await activateWithCode('BW-0000-0000-0000')).toEqual({
-      ok: false, error: 'This code is not known or was already used.', status: 404,
+    expect(await activateWithCode('BW-0000-0000-0000', async () => true)).toEqual({
+      ok: false, error: 'Too many requests.', status: 429,
     });
     expect(stateFile().license).toBeNull();
   });
@@ -163,14 +163,14 @@ describe('activateWithCode', () => {
   it('does not install what the server sends when it does not verify', async () => {
     answer = () => ({ json: { license: signLicense(makeSigner('other')) } });
     const { activateWithCode } = await import('../manage');
-    expect(await activateWithCode('BW-ABCD-EFGH-JKLM')).toMatchObject({ ok: false, reason: 'unknown-key' });
+    expect(await activateWithCode('BW-ABCD-EFGH-JKLM', async () => true)).toMatchObject({ ok: false, reason: 'unknown-key' });
     expect(stateFile().license).toBeNull();
   });
 
   it('makes no request in the no-third-party mode', async () => {
     mode.noThirdParty = true;
     const { activateWithCode } = await import('../manage');
-    expect((await activateWithCode('BW-ABCD-EFGH-JKLM')).ok).toBe(false);
+    expect((await activateWithCode('BW-ABCD-EFGH-JKLM', async () => true)).ok).toBe(false);
     expect(calls).toEqual([]);
   });
 });
@@ -181,7 +181,7 @@ describe('syncOnce', () => {
     const text = signLicense(signer, { validUntil: '2030-06-30T00:00:00.000Z' });
     answer = (url) => ({ json: url.endsWith('/v1/activate') ? { license: text } : {} });
     const { activateWithCode, syncOnce } = await import('../manage');
-    expect((await activateWithCode('BW-ABCD-EFGH-JKLM')).ok).toBe(true);
+    expect((await activateWithCode('BW-ABCD-EFGH-JKLM', async () => true)).ok).toBe(true);
     await syncOnce();
     expect(calls.map((c) => [c.url, c.body.bwl1_accepted_until, c.body.license_keys])).toEqual([
       ['https://license.test/v1/activate', '2030-06-30', ['2026-1']],

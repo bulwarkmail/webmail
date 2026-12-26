@@ -1,9 +1,9 @@
 import { logger } from '@/lib/logger';
 import { verifyLicense, extractLicenseText } from './key';
-import { requestActivation, requestSupport, requestSync, type SupportRequest } from './client';
+import { requestActivation, requestSupport, requestSync, type ClientFailure, type SupportRequest } from './client';
 import { buildReport } from './report';
 import { effectiveSync, ensureInstallationId, loadState, updateState } from './state';
-import type { License, LicenseVerifyFailure } from './types';
+import type { License, LicenseSummary, LicenseVerifyFailure } from './types';
 import { errorMessage } from '@/lib/error-message';
 
 // Installing, removing and renewing the licence. Every licence text, whether
@@ -42,14 +42,69 @@ export async function installLicense(input: string): Promise<InstallResult> {
   return { ok: true, license: verified.license, testKey: verified.testKey };
 }
 
-/** Fetch the licence for an activation code from the shop and store it. */
-export async function activateWithCode(code: string): Promise<InstallResult> {
+/** The licence a code stands for isn't installed yet: the admin is asked first. */
+export interface ActivationPending {
+  ok: 'ask';
+  license: LicenseSummary;
+  /** The licence text, when the licence server has used the code up already; null while the code is still good. */
+  text: string | null;
+}
+
+/** What the admin was shown before saying yes. */
+export type ShownLicense = Pick<LicenseSummary, 'id' | 'customer' | 'hosts'>;
+
+export const ACTIVATION_ERRORS = {
+  code: 'The licence server does not accept this code: it is wrong, used up or expired. Make a new one in your licence account, or upload the licence file.',
+  unreachable: 'The licence server could not be reached, so nothing was installed. Try again later.',
+  unreachableAfterYes: 'The licence server could not be reached, so nothing was installed. Try the code again; if it is then refused, upload the licence file from your licence account.',
+  changed: 'The licence for this code is not the one you were shown, so nothing was installed. The code is still good: try it again.',
+  otherArrived: 'The licence server sent another licence than the one it showed, so nothing was installed. The code is used up: upload the licence file from your licence account.',
+} as const;
+
+function sameLicense(a: ShownLicense, b: ShownLicense): boolean {
+  return a.id === b.id && a.customer.trim() === b.customer.trim() && JSON.stringify(a.hosts) === JSON.stringify(b.hosts);
+}
+
+function activationFailure(failure: ClientFailure, unreachable: string): InstallResult {
+  const error = failure.status === undefined ? `${unreachable} (${failure.error})` : failure.status === 404 ? ACTIVATION_ERRORS.code : failure.error;
+  return { ok: false, error, status: failure.status };
+}
+
+/**
+ * Fetch the licence for an activation code from the shop and store it, when
+ * `mayInstall` says so. The licence server is first asked whose licence it is,
+ * and the code is used up only after that. A server that can't answer this
+ * uses the code up at once; its licence is then handed back to be installed
+ * later. `shown` is what the admin said yes to.
+ */
+export async function activateWithCode(
+  code: string,
+  mayInstall: (license: LicenseSummary) => Promise<boolean>,
+  shown?: ShownLicense,
+): Promise<InstallResult | ActivationPending> {
   const sync = await effectiveSync();
   if (!sync.enabled && sync.source !== 'file') {
     return { ok: false, error: 'This server does not contact the licence server. Upload the licence file instead.' };
   }
-  const answer = await requestActivation(code, await ensureInstallationId());
-  if (!answer.ok) return { ok: false, error: answer.error, status: answer.status };
+  const installationId = await ensureInstallationId();
+  const first = await requestActivation(code, installationId, { preview: true });
+  if (!first.ok) return activationFailure(first, ACTIVATION_ERRORS.unreachable);
+
+  if ('license' in first) {
+    const verified = await verifyLicense(first.license);
+    if (!verified.ok) return installLicense(first.license);
+    if (shown && !sameLicense(shown, verified.license)) return { ok: false, error: ACTIVATION_ERRORS.otherArrived };
+    if (!(await mayInstall(verified.license))) return { ok: 'ask', license: verified.license, text: first.license };
+    return installLicense(first.license);
+  }
+
+  if (shown && !sameLicense(shown, first.preview)) return { ok: false, error: ACTIVATION_ERRORS.changed };
+  if (!(await mayInstall(first.preview))) return { ok: 'ask', license: first.preview, text: null };
+  const answer = await requestActivation(code, installationId);
+  if (!answer.ok) return activationFailure(answer, ACTIVATION_ERRORS.unreachableAfterYes);
+  if (!('license' in answer)) return { ok: false, error: 'malformed answer' };
+  const verified = await verifyLicense(answer.license);
+  if (verified.ok && !sameLicense(first.preview, verified.license)) return { ok: false, error: ACTIVATION_ERRORS.otherArrived };
   return installLicense(answer.license);
 }
 
