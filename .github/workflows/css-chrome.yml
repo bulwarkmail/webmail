@@ -26,6 +26,7 @@ on:
       - lib/own-body-parts.ts
       - lib/remote-content-proxy.ts
       - lib/style-declarations.ts
+      - lib/text-direction.ts
       - lib/trim-end.ts
       - scripts/perf-guard/css-chrome.*
       - .github/workflows/css-chrome.yml
