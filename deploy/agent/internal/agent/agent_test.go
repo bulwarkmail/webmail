@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -241,19 +242,31 @@ func TestOneCheckWaitsForAHangingOne(t *testing.T) {
 	if err := a.ApplySettings(s, nil); err != nil {
 		t.Fatal(err)
 	}
-	a.Tick(ctx)
-	a.mu.Lock()
-	again := !a.nextCheck.IsZero()
-	a.mu.Unlock()
-	if again {
-		t.Fatal("the next tick starts another check while one waits")
+	before := runtime.NumGoroutine()
+	for range 5 {
+		a.Tick(ctx)
 	}
-	vs.release <- struct{}{}
-	<-vs.asked
-	vs.release <- struct{}{}
+	if n := runtime.NumGoroutine(); n > before {
+		t.Fatalf("%d more checks wait for the hanging one", n-before)
+	}
 	// The check is over once it lets go of the lock.
-	a.checkMu.Lock()
-	defer a.checkMu.Unlock()
+	over := func() {
+		vs.release <- struct{}{}
+		a.checkMu.Lock()
+		a.checkMu.Unlock()
+	}
+	over()
+	a.Tick(ctx)
+	<-vs.asked
+	over()
+	if r := a.response(); r == nil || r.Channel != settings.ChannelBeta {
+		t.Fatalf("the check after it did not ask about the new channel: %+v", r)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.nextCheck.After(c.t) {
+		t.Fatal("a third check is due")
+	}
 }
 
 func TestPlanWindowAndSecurity(t *testing.T) {
@@ -596,5 +609,56 @@ func TestControlFolderIsClosedOnTheHost(t *testing.T) {
 		if got := fi.Mode().Perm(); got != want {
 			t.Errorf("%s has mode %o, want %o", dir, got, want)
 		}
+	}
+}
+
+type countingVS chan string
+
+func (v countingVS) Fetch(ctx context.Context, channel, current, commit string) (*versionsrv.Response, error) {
+	v <- channel
+	return &versionsrv.Response{Channel: channel}, nil
+}
+
+// The first change of channel asks the version server right away. Changing
+// back and forth asks once a minute, and in the end about the channel in use.
+func TestChannelChangesAskOnceAMinute(t *testing.T) {
+	a, c := newAgent(t)
+	vs := make(countingVS, 100)
+	a.VS = vs
+	tick := func() {
+		a.Tick(context.Background())
+		// The check that the tick started, if any, is over with its lock.
+		a.checkMu.Lock()
+		a.checkMu.Unlock()
+	}
+	seq := uint64(0)
+	flip := func(channel string) {
+		seq++
+		consoleSettings(t, a, seq, channel)
+		tick()
+	}
+	request(t, a, 1, c.t, "check")
+	tick()
+	if len(vs) != 1 || <-vs != "stable" {
+		t.Fatal("the console's request did not ask")
+	}
+	flip("beta")
+	if len(vs) != 1 || <-vs != "beta" {
+		t.Fatal("the first change did not ask about the new channel")
+	}
+	for i := range 59 {
+		c.t = c.t.Add(2 * time.Second)
+		flip([]string{"stable", "beta"}[i%2])
+	}
+	if n := len(vs); n < 1 || n > 2 {
+		t.Fatalf("%d checks in two minutes of changes", n)
+	}
+	for len(vs) > 0 {
+		<-vs
+	}
+	c.t = c.t.Add(checkMinGap)
+	tick()
+	if a.response() == nil || a.response().Channel != a.Settings().Channel {
+		t.Fatalf("no answer for %s", a.Settings().Channel)
 	}
 }
