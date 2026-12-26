@@ -99,10 +99,10 @@ function SettingsNav({ embedded }: { embedded: boolean }) {
           </span>
         </div>
       )}
-      <div className="px-2 pt-2">
+      <div className="px-2 pt-2 pb-1">
         <SearchField />
       </div>
-      <div className="flex-1 min-h-0 overflow-hidden pt-1 pb-2">
+      <div className="flex-1 min-h-0 overflow-hidden pb-2">
         <PageRows />
       </div>
       <div className="flex min-h-[calc(3.5rem+1px)] flex-col justify-center border-t border-border px-1 py-1">

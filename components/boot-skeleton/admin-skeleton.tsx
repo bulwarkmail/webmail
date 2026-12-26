@@ -187,8 +187,8 @@ export function AdminSkeletonBody({ page, embedded = false, backLabel, searchLab
           </div>
         )}
 
-        <div className="px-2 pt-2"><SearchField placeholder={searchLabel} /></div>
-        <div className="flex-1 overflow-hidden pt-1 pb-2">
+        <div className="px-2 pt-2 pb-1"><SearchField placeholder={searchLabel} /></div>
+        <div className="flex-1 overflow-hidden pb-2">
           <PageRows active={page} names={names} />
         </div>
 

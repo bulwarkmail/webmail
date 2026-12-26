@@ -70,7 +70,7 @@ describe('page list scrollbar', () => {
   });
 
   it('marks the list the admin console and Settings share', () => {
-    expect(read('components/layout/page-list.tsx')).toMatch(/className="flex-1 overflow-y-auto pt-1 pb-2"[^>]* data-page-list=""/);
+    expect(read('components/layout/page-list.tsx')).toMatch(/className="flex-1 overflow-y-auto pb-2"[^>]* data-page-list=""/);
     for (const app of ['components/admin/admin-shell.tsx', 'components/settings/settings-app.tsx']) expect(read(app)).toContain('<PageListPane');
   });
 });
