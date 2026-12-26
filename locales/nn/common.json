@@ -418,7 +418,6 @@
     "detail_no_subject": "Utan emne",
     "detail_calendar": "Kalender",
     "detail_source": "Kjelde",
-    "active_account": "Aktiv",
     "switching_account": "Byter konto..."
   },
   "pwaLaunch": {
@@ -1936,7 +1935,10 @@
         "default": "Standard",
         "mountain_view": "Full breidd",
         "tabs": "Faner",
-        "tabs_narrow": "Krev eit breiare vindauge"
+        "tabs_narrow": "Krev eit breiare vindauge",
+        "tabs_theme": "Temaet {name} ordnar heile vindauget for faner.",
+        "tabs_theme_use": "Bruk {name}",
+        "tabs_theme_no": "Nei takk"
       },
       "animations": {
         "label": "Slå på animasjonar",
@@ -3567,6 +3569,9 @@
       },
       "preview": {
         "label": "Førehandsvising"
+      },
+      "account": {
+        "label": "Konto som blir opna"
       }
     },
     "advanced_switch": {
@@ -6469,7 +6474,6 @@
     "unstar": "Fjern stjerne",
     "expand_folder": "Utvid {name}",
     "collapse_folder": "Fold saman {name}",
-    "sidebar_hint": "Stjernemerk mapper og opne filer for å finne dei her.",
     "breadcrumbs": "Mappesti",
     "show_path": "Vis gøymde mapper i stien",
     "selected_count": "{count, plural, one {1 vald} other {# valde}}",
@@ -6509,7 +6513,11 @@
     "previous_file": "Førre fil",
     "next_file": "Neste fil",
     "loading": "Lastar …",
-    "name_taken": "Namnet er allereie i bruk i denne mappa."
+    "name_taken": "Namnet er allereie i bruk i denne mappa.",
+    "fit_width": "Tilpass til breidda",
+    "pdf_password": "Denne PDF-en er verna med eit passord.",
+    "pdf_damaged": "Denne PDF-en er skadd og kan ikkje visast.",
+    "always_open_account": "Opne alltid denne kontoen"
   },
   "ux_pim_files": {
     "conflict_title": "{name} finst allereie.",
@@ -8008,7 +8016,11 @@
       "compose_window_label": "Skriv alltid meldingar i eit nytt vindauge",
       "compose_window_description": "Nye meldingar, svar, vidaresendingar og utkast opnar seg i eit eige vindauge i staden for i hovudvindauget.",
       "restore_label": "Opne att vindauge ved oppstart",
-      "restore_description": "Meldingar og utkast som var opne då du avslutta, kjem tilbake."
+      "restore_description": "Meldingar og utkast som var opne då du avslutta, kjem tilbake.",
+      "zoom_label": "Zoom",
+      "zoom_description": "For alle vindauga i appen.",
+      "connection_label": "Tilkopling",
+      "connection_description": "Med e-postadressa di eller via Bulwark hos organisasjonen din."
     },
     "attachment": {
       "open": "Opne",
@@ -9885,7 +9897,6 @@
       "saved": "Programtillegga er lagra. Brukarane får endringa neste gong dei opnar eller lastar inn Bulwark på nytt.",
       "upload_updated": "«{name}» er oppdatert til {version}{warnings, plural, =0 {} one { (# åtvaring)} other { (# åtvaringar)}}.",
       "upload_installed": "«{name}» er installert{warnings, plural, =0 {} one { (# åtvaring)} other { (# åtvaringar)}}.",
-      "page_description": "Programtillegg som er installerte for alle brukarar av denne Bulwark. Opne eitt for å setje det opp.",
       "upload": "Last opp programtillegg",
       "review_update_title": "Oppdatere «{name}» til {version}?",
       "review_install_title": "Installere «{name}» {version}?",

@@ -418,7 +418,6 @@
     "detail_no_subject": "Сэдэв байхгүй",
     "detail_calendar": "Хуанли",
     "detail_source": "Эх сурвалж",
-    "active_account": "Идэвхтэй",
     "switching_account": "Бүртгэл сэлгэж байна..."
   },
   "pwaLaunch": {
@@ -1933,7 +1932,10 @@
         "default": "Үндсэн",
         "mountain_view": "Бүтэн өргөн",
         "tabs": "Табууд",
-        "tabs_narrow": "Илүү өргөн цонх шаардлагатай"
+        "tabs_narrow": "Илүү өргөн цонх шаардлагатай",
+        "tabs_theme": "{name} сэдэв бүх цонхыг табуудад тохируулан байрлуулна.",
+        "tabs_theme_use": "{name} ашиглах",
+        "tabs_theme_no": "Үгүй, баярлалаа"
       },
       "animations": {
         "label": "Анимацийг идэвхжүүлэх",
@@ -3564,6 +3566,9 @@
       },
       "preview": {
         "label": "Урьдчилан харах"
+      },
+      "account": {
+        "label": "Нээх бүртгэл"
       }
     },
     "advanced_switch": {
@@ -6466,7 +6471,6 @@
     "unstar": "Одыг авах",
     "expand_folder": "{name}-г дэлгэх",
     "collapse_folder": "{name}-г хураах",
-    "sidebar_hint": "Хавтсанд од тавьж, файл нээвэл энд харагдана.",
     "breadcrumbs": "Хавтасны зам",
     "show_path": "Замд нуугдсан хавтсуудыг харуулах",
     "selected_count": "{count, plural, one {1 сонгогдсон} other {# сонгогдсон}}",
@@ -6506,7 +6510,11 @@
     "previous_file": "Өмнөх файл",
     "next_file": "Дараах файл",
     "loading": "Ачаалж байна…",
-    "name_taken": "Энэ нэрийг энэ хавтсанд аль хэдийн ашигласан байна."
+    "name_taken": "Энэ нэрийг энэ хавтсанд аль хэдийн ашигласан байна.",
+    "fit_width": "Өргөнд тааруулах",
+    "pdf_password": "Энэ PDF нууц үгээр хамгаалагдсан.",
+    "pdf_damaged": "Энэ PDF гэмтсэн тул харуулах боломжгүй.",
+    "always_open_account": "Энэ бүртгэлийг үргэлж нээх"
   },
   "ux_pim_files": {
     "conflict_title": "{name} аль хэдийн байна.",
@@ -8005,7 +8013,11 @@
       "compose_window_label": "Мессежийг үргэлж шинэ цонхонд бичих",
       "compose_window_description": "Шинэ мессеж, хариу, дамжуулалт болон ноорог үндсэн цонхны оронд тусдаа цонхонд нээгдэнэ.",
       "restore_label": "Эхлэхэд цонхнуудыг дахин нээх",
-      "restore_description": "Гарах үед нээлттэй байсан мессеж, ноорог цонхнууд буцаж нээгдэнэ."
+      "restore_description": "Гарах үед нээлттэй байсан мессеж, ноорог цонхнууд буцаж нээгдэнэ.",
+      "zoom_label": "Томруулалт",
+      "zoom_description": "Аппын бүх цонхонд.",
+      "connection_label": "Холболт",
+      "connection_description": "Таны имэйл хаягаар эсвэл танай байгууллагын Bulwark-аар."
     },
     "attachment": {
       "open": "Нээх",
@@ -9882,7 +9894,6 @@
       "saved": "Залгаасуудыг хадгаллаа. Хэрэглэгчид Bulwark-ийг дараагийн удаа нээх эсвэл дахин ачаалахад өөрчлөлтийг авна.",
       "upload_updated": "«{name}»-г {version} хувилбар руу шинэчиллээ{warnings, plural, =0 {} one { (# анхааруулга)} other { (# анхааруулга)}}.",
       "upload_installed": "«{name}»-г суулгалаа{warnings, plural, =0 {} one { (# анхааруулга)} other { (# анхааруулга)}}.",
-      "page_description": "Энэ Bulwark-ийн бүх хэрэглэгчид суулгасан залгаасууд. Тохируулахын тулд нэгийг нь нээнэ үү.",
       "upload": "Залгаас байршуулах",
       "review_update_title": "«{name}»-г {version} хувилбар руу шинэчлэх үү?",
       "review_install_title": "«{name}» {version}-г суулгах уу?",

@@ -418,7 +418,6 @@
     "detail_no_subject": "Bez predmetu",
     "detail_calendar": "Kalendár",
     "detail_source": "Zdroj",
-    "active_account": "Aktívny",
     "switching_account": "Prepínanie účtu..."
   },
   "pwaLaunch": {
@@ -1937,7 +1936,10 @@
         "default": "Predvolené",
         "mountain_view": "Celá šírka",
         "tabs": "Karty",
-        "tabs_narrow": "Vyžaduje širšie okno"
+        "tabs_narrow": "Vyžaduje širšie okno",
+        "tabs_theme": "Motív {name} usporiada celé okno pre karty.",
+        "tabs_theme_use": "Použiť {name}",
+        "tabs_theme_no": "Nie, ďakujem"
       },
       "animations": {
         "label": "Povoliť animácie",
@@ -3568,6 +3570,9 @@
       },
       "preview": {
         "label": "Náhľad"
+      },
+      "account": {
+        "label": "Otváraný účet"
       }
     },
     "advanced_switch": {
@@ -6470,7 +6475,6 @@
     "unstar": "Odstrániť z obľúbených",
     "expand_folder": "Rozbaliť {name}",
     "collapse_folder": "Zbaliť {name}",
-    "sidebar_hint": "Pridajte priečinky do obľúbených a otvárajte súbory, aby ste ich našli tu.",
     "breadcrumbs": "Cesta k priečinku",
     "show_path": "Zobraziť skryté priečinky v ceste",
     "selected_count": "{count, plural, one {Vybraná 1 položka} few {Vybrané # položky} many {Vybranej # položky} other {Vybraných # položiek}}",
@@ -6510,7 +6514,11 @@
     "previous_file": "Predchádzajúci súbor",
     "next_file": "Nasledujúci súbor",
     "loading": "Načítava sa…",
-    "name_taken": "Tento názov sa v tomto priečinku už používa."
+    "name_taken": "Tento názov sa v tomto priečinku už používa.",
+    "fit_width": "Prispôsobiť šírke",
+    "pdf_password": "Toto PDF je chránené heslom.",
+    "pdf_damaged": "Tento súbor PDF je poškodený a nedá sa zobraziť.",
+    "always_open_account": "Vždy otvoriť tento účet"
   },
   "ux_pim_files": {
     "conflict_title": "{name} už existuje.",
@@ -8009,7 +8017,11 @@
       "compose_window_label": "Vždy písať správy v novom okne",
       "compose_window_description": "Nové správy, odpovede, preposlania a koncepty sa otvárajú vo vlastnom okne namiesto hlavného okna.",
       "restore_label": "Pri spustení znova otvoriť okná",
-      "restore_description": "Okná správ a konceptov otvorené pri ukončení sa vrátia."
+      "restore_description": "Okná správ a konceptov otvorené pri ukončení sa vrátia.",
+      "zoom_label": "Priblíženie",
+      "zoom_description": "Pre všetky okná aplikácie.",
+      "connection_label": "Pripojenie",
+      "connection_description": "Pomocou vašej e-mailovej adresy alebo cez Bulwark vašej organizácie."
     },
     "attachment": {
       "open": "Otvoriť",
@@ -9886,7 +9898,6 @@
       "saved": "Doplnky sú uložené. Používatelia dostanú zmenu, keď nabudúce otvoria alebo znova načítajú Bulwark.",
       "upload_updated": "„{name}“ aktualizovaný na {version}{warnings, plural, =0 {} one { (# varovanie)} few { (# varovania)} many { (# varovania)} other { (# varovaní)}}.",
       "upload_installed": "„{name}“ nainštalovaný{warnings, plural, =0 {} one { (# varovanie)} few { (# varovania)} many { (# varovania)} other { (# varovaní)}}.",
-      "page_description": "Doplnky nainštalované pre všetkých používateľov tohto Bulwarku. Otvorte doplnok a nastavte ho.",
       "upload": "Nahrať doplnok",
       "review_update_title": "Aktualizovať „{name}“ na {version}?",
       "review_install_title": "Nainštalovať „{name}“ {version}?",

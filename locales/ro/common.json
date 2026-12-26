@@ -418,7 +418,6 @@
     "detail_no_subject": "Fără subiect",
     "detail_calendar": "Calendar",
     "detail_source": "Sursă",
-    "active_account": "Activ",
     "switching_account": "Se schimbă contul..."
   },
   "pwaLaunch": {
@@ -1938,7 +1937,10 @@
         "default": "Implicit",
         "mountain_view": "Lățime completă",
         "tabs": "File",
-        "tabs_narrow": "Necesită o fereastră mai lată"
+        "tabs_narrow": "Necesită o fereastră mai lată",
+        "tabs_theme": "Tema {name} aranjează toată fereastra pentru file.",
+        "tabs_theme_use": "Folosește {name}",
+        "tabs_theme_no": "Nu, mulțumesc"
       },
       "animations": {
         "label": "Activați animațiile",
@@ -3569,6 +3571,9 @@
       },
       "preview": {
         "label": "Previzualizare"
+      },
+      "account": {
+        "label": "Contul de deschis"
       }
     },
     "advanced_switch": {
@@ -6471,7 +6476,6 @@
     "unstar": "Elimină steaua",
     "expand_folder": "Extinde {name}",
     "collapse_folder": "Restrânge {name}",
-    "sidebar_hint": "Marchează folderele cu stea și deschide fișiere pentru a le găsi aici.",
     "breadcrumbs": "Calea folderului",
     "show_path": "Afișează folderele ascunse din cale",
     "selected_count": "{count, plural, one {1 selectat} few {# selectate} other {# selectate}}",
@@ -6511,7 +6515,11 @@
     "previous_file": "Fișierul anterior",
     "next_file": "Fișierul următor",
     "loading": "Se încarcă…",
-    "name_taken": "Acest nume este deja folosit în acest dosar."
+    "name_taken": "Acest nume este deja folosit în acest dosar.",
+    "fit_width": "Potrivire la lățime",
+    "pdf_password": "Acest PDF este protejat cu o parolă.",
+    "pdf_damaged": "Acest PDF este deteriorat și nu poate fi afișat.",
+    "always_open_account": "Deschide mereu acest cont"
   },
   "ux_pim_files": {
     "conflict_title": "{name} există deja.",
@@ -8010,7 +8018,11 @@
       "compose_window_label": "Scrie mereu mesajele într-o fereastră nouă",
       "compose_window_description": "Mesajele noi, răspunsurile, redirecționările și ciornele se deschid într-o fereastră proprie în loc de fereastra principală.",
       "restore_label": "Redeschide ferestrele la pornire",
-      "restore_description": "Ferestrele de mesaje și ciorne deschise la ieșire revin."
+      "restore_description": "Ferestrele de mesaje și ciorne deschise la ieșire revin.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Pentru toate ferestrele aplicației.",
+      "connection_label": "Conexiune",
+      "connection_description": "Cu adresa ta de e-mail sau prin Bulwark-ul organizației tale."
     },
     "attachment": {
       "open": "Deschide",
@@ -9887,7 +9899,6 @@
       "saved": "Pluginurile au fost salvate. Utilizatorii primesc modificarea data viitoare când deschid sau reîncarcă Bulwark.",
       "upload_updated": "„{name}” a fost actualizat la {version}{warnings, plural, =0 {} one { (# avertisment)} few { (# avertismente)} other { (# de avertismente)}}.",
       "upload_installed": "„{name}” a fost instalat{warnings, plural, =0 {} one { (# avertisment)} few { (# avertismente)} other { (# de avertismente)}}.",
-      "page_description": "Pluginuri instalate pentru toți utilizatorii acestui Bulwark. Deschideți unul pentru a-l configura.",
       "upload": "Încarcă un plugin",
       "review_update_title": "Actualizați „{name}” la {version}?",
       "review_install_title": "Instalați „{name}” {version}?",

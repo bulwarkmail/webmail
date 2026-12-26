@@ -418,7 +418,6 @@
     "detail_no_subject": "Brez zadeve",
     "detail_calendar": "Koledar",
     "detail_source": "Vir",
-    "active_account": "Aktiven",
     "switching_account": "Menjava računa..."
   },
   "pwaLaunch": {
@@ -1942,7 +1941,10 @@
         "default": "Privzeto",
         "mountain_view": "Polna širina",
         "tabs": "Zavihki",
-        "tabs_narrow": "Potrebuje širše okno"
+        "tabs_narrow": "Potrebuje širše okno",
+        "tabs_theme": "Tema {name} razporedi celotno okno za zavihke.",
+        "tabs_theme_use": "Uporabi {name}",
+        "tabs_theme_no": "Ne, hvala"
       },
       "animations": {
         "label": "Vklopi animacije",
@@ -3573,6 +3575,9 @@
       },
       "preview": {
         "label": "Predogled"
+      },
+      "account": {
+        "label": "Račun za odpiranje"
       }
     },
     "advanced_switch": {
@@ -6475,7 +6480,6 @@
     "unstar": "Odstrani zvezdico",
     "expand_folder": "Razširi {name}",
     "collapse_folder": "Strni {name}",
-    "sidebar_hint": "Mape označite z zvezdico in odpirajte datoteke, da jih najdete tukaj.",
     "breadcrumbs": "Pot mape",
     "show_path": "Pokaži skrite mape v poti",
     "selected_count": "{count, plural, one {Izbran 1} two {Izbrana #} few {Izbrani #} other {Izbranih #}}",
@@ -6515,7 +6519,11 @@
     "previous_file": "Prejšnja datoteka",
     "next_file": "Naslednja datoteka",
     "loading": "Nalaganje…",
-    "name_taken": "To ime je v tej mapi že uporabljeno."
+    "name_taken": "To ime je v tej mapi že uporabljeno.",
+    "fit_width": "Prilagodi širini",
+    "pdf_password": "Ta PDF je zaščiten z geslom.",
+    "pdf_damaged": "Ta PDF je poškodovan in ga ni mogoče prikazati.",
+    "always_open_account": "Vedno odpri ta račun"
   },
   "ux_pim_files": {
     "conflict_title": "{name} že obstaja.",
@@ -8014,7 +8022,11 @@
       "compose_window_label": "Sporočila vedno piši v novem oknu",
       "compose_window_description": "Nova sporočila, odgovori, posredovanja in osnutki se odprejo v svojem oknu namesto v glavnem oknu.",
       "restore_label": "Ob zagonu znova odpri okna",
-      "restore_description": "Okna sporočil in osnutkov, ki so bila odprta ob izhodu, se vrnejo."
+      "restore_description": "Okna sporočil in osnutkov, ki so bila odprta ob izhodu, se vrnejo.",
+      "zoom_label": "Povečava",
+      "zoom_description": "Za vsa okna aplikacije.",
+      "connection_label": "Povezava",
+      "connection_description": "Z vašim e-poštnim naslovom ali prek Bulwarka vaše organizacije."
     },
     "attachment": {
       "open": "Odpri",
@@ -9891,7 +9903,6 @@
       "saved": "Vtičniki so shranjeni. Uporabniki dobijo spremembo, ko naslednjič odprejo ali znova naložijo Bulwark.",
       "upload_updated": "»{name}« posodobljen na {version}{warnings, plural, =0 {} one { (# opozorilo)} two { (# opozorili)} few { (# opozorila)} other { (# opozoril)}}.",
       "upload_installed": "»{name}« nameščen{warnings, plural, =0 {} one { (# opozorilo)} two { (# opozorili)} few { (# opozorila)} other { (# opozoril)}}.",
-      "page_description": "Vtičniki, nameščeni za vse uporabnike tega Bulwarka. Odprite vtičnik, da ga nastavite.",
       "upload": "Naloži vtičnik",
       "review_update_title": "Posodobim »{name}« na {version}?",
       "review_install_title": "Namestim »{name}« {version}?",

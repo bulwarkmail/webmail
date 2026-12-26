@@ -418,7 +418,6 @@
     "detail_no_subject": "Sem assunto",
     "detail_calendar": "Calendário",
     "detail_source": "Fonte",
-    "active_account": "Ativa",
     "switching_account": "Alternando conta..."
   },
   "pwaLaunch": {
@@ -1938,7 +1937,10 @@
         "default": "Padrão",
         "mountain_view": "Largura total",
         "tabs": "Abas",
-        "tabs_narrow": "Precisa de uma janela mais larga"
+        "tabs_narrow": "Precisa de uma janela mais larga",
+        "tabs_theme": "O tema {name} organiza toda a janela para as abas.",
+        "tabs_theme_use": "Usar {name}",
+        "tabs_theme_no": "Não, obrigado"
       },
       "animations": {
         "label": "Ativar animações",
@@ -3565,6 +3567,9 @@
       },
       "preview": {
         "label": "Visualização"
+      },
+      "account": {
+        "label": "Conta a abrir"
       }
     },
     "search_placeholder": "Pesquisar configurações",
@@ -6117,7 +6122,6 @@
     "unstar": "Remover estrela",
     "expand_folder": "Expandir {name}",
     "collapse_folder": "Recolher {name}",
-    "sidebar_hint": "Adicione estrelas a pastas e abra arquivos para encontrá-los aqui.",
     "breadcrumbs": "Caminho da pasta",
     "show_path": "Mostrar pastas ocultas no caminho",
     "selected_count": "{count, plural, one {1 selecionado} other {# selecionados}}",
@@ -6157,7 +6161,11 @@
     "previous_file": "Arquivo anterior",
     "next_file": "Próximo arquivo",
     "loading": "Carregando…",
-    "name_taken": "Este nome já é usado nesta pasta."
+    "name_taken": "Este nome já é usado nesta pasta.",
+    "fit_width": "Ajustar à largura",
+    "pdf_password": "Este PDF está protegido por uma palavra-passe.",
+    "pdf_damaged": "Este PDF está danificado e não pode ser mostrado.",
+    "always_open_account": "Abrir sempre esta conta"
   },
   "ux_pim_files": {
     "conflict_title": "{name} já existe.",
@@ -8013,7 +8021,11 @@
       "compose_window_label": "Sempre escrever mensagens em uma nova janela",
       "compose_window_description": "Novas mensagens, respostas, encaminhamentos e rascunhos abrem em uma janela própria em vez da janela principal.",
       "restore_label": "Reabrir janelas ao iniciar",
-      "restore_description": "As janelas de mensagens e rascunhos que estavam abertas quando você saiu voltam a aparecer."
+      "restore_description": "As janelas de mensagens e rascunhos que estavam abertas quando você saiu voltam a aparecer.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Para todas as janelas da aplicação.",
+      "connection_label": "Ligação",
+      "connection_description": "Com o seu endereço de e-mail ou através do Bulwark da sua organização."
     },
     "attachment": {
       "open": "Abrir",
@@ -9890,7 +9902,6 @@
       "saved": "Plugins salvos. Os usuários recebem a alteração na próxima vez que abrirem ou recarregarem o Bulwark.",
       "upload_updated": "“{name}” atualizado para {version}{warnings, plural, =0 {} one { (# aviso)} many { (# avisos)} other { (# avisos)}}.",
       "upload_installed": "“{name}” instalado{warnings, plural, =0 {} one { (# aviso)} many { (# avisos)} other { (# avisos)}}.",
-      "page_description": "Plugins instalados para todos os usuários deste Bulwark. Abra um para configurá-lo.",
       "upload": "Enviar plugin",
       "review_update_title": "Atualizar “{name}” para {version}?",
       "review_install_title": "Instalar “{name}” {version}?",

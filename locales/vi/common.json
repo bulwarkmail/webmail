@@ -418,7 +418,6 @@
     "detail_no_subject": "Không có tiêu đề",
     "detail_calendar": "Lịch",
     "detail_source": "Nguồn",
-    "active_account": "Đang hoạt động",
     "switching_account": "Đang chuyển đổi tài khoản..."
   },
   "pwaLaunch": {
@@ -1940,7 +1939,10 @@
         "default": "Mặc định",
         "mountain_view": "Toàn chiều rộng",
         "tabs": "Tab",
-        "tabs_narrow": "Cần cửa sổ rộng hơn"
+        "tabs_narrow": "Cần cửa sổ rộng hơn",
+        "tabs_theme": "Chủ đề {name} sắp xếp toàn bộ cửa sổ cho các tab.",
+        "tabs_theme_use": "Dùng {name}",
+        "tabs_theme_no": "Không, cảm ơn"
       },
       "animations": {
         "label": "Bật hiệu ứng chuyển động",
@@ -3571,6 +3573,9 @@
       },
       "preview": {
         "label": "Xem trước"
+      },
+      "account": {
+        "label": "Tài khoản cần mở"
       }
     },
     "advanced_switch": {
@@ -6473,7 +6478,6 @@
     "unstar": "Xóa dấu sao",
     "expand_folder": "Mở rộng {name}",
     "collapse_folder": "Thu gọn {name}",
-    "sidebar_hint": "Gắn dấu sao cho thư mục và mở tệp để tìm chúng tại đây.",
     "breadcrumbs": "Đường dẫn thư mục",
     "show_path": "Hiển thị các thư mục ẩn trong đường dẫn",
     "selected_count": "{count, plural, one {1 đã chọn} other {# đã chọn}}",
@@ -6513,7 +6517,11 @@
     "previous_file": "Tệp trước",
     "next_file": "Tệp tiếp theo",
     "loading": "Đang tải…",
-    "name_taken": "Tên này đã được dùng trong thư mục này."
+    "name_taken": "Tên này đã được dùng trong thư mục này.",
+    "fit_width": "Vừa chiều rộng",
+    "pdf_password": "Tệp PDF này được bảo vệ bằng mật khẩu.",
+    "pdf_damaged": "Tệp PDF này bị hỏng và không thể hiển thị.",
+    "always_open_account": "Luôn mở tài khoản này"
   },
   "ux_pim_files": {
     "conflict_title": "{name} đã tồn tại.",
@@ -8012,7 +8020,11 @@
       "compose_window_label": "Luôn soạn thư trong cửa sổ mới",
       "compose_window_description": "Thư mới, thư trả lời, thư chuyển tiếp và bản nháp mở trong cửa sổ riêng thay vì trong cửa sổ chính.",
       "restore_label": "Mở lại cửa sổ khi khởi động",
-      "restore_description": "Các cửa sổ thư và bản nháp đang mở khi thoát sẽ trở lại."
+      "restore_description": "Các cửa sổ thư và bản nháp đang mở khi thoát sẽ trở lại.",
+      "zoom_label": "Thu phóng",
+      "zoom_description": "Cho mọi cửa sổ của ứng dụng.",
+      "connection_label": "Kết nối",
+      "connection_description": "Bằng địa chỉ email của bạn hoặc qua Bulwark của tổ chức bạn."
     },
     "attachment": {
       "open": "Mở",
@@ -9889,7 +9901,6 @@
       "saved": "Đã lưu plugin. Người dùng sẽ nhận thay đổi khi họ mở hoặc tải lại Bulwark lần tới.",
       "upload_updated": "Đã cập nhật “{name}” lên {version}{warnings, plural, =0 {} other { (# cảnh báo)}}.",
       "upload_installed": "Đã cài đặt “{name}”{warnings, plural, =0 {} other { (# cảnh báo)}}.",
-      "page_description": "Các plugin được cài đặt cho mọi người dùng của Bulwark này. Mở một plugin để cấu hình.",
       "upload": "Tải plugin lên",
       "review_update_title": "Cập nhật “{name}” lên {version}?",
       "review_install_title": "Cài đặt “{name}” {version}?",

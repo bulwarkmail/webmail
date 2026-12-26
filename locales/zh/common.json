@@ -418,7 +418,6 @@
     "detail_no_subject": "无主题",
     "detail_calendar": "日历",
     "detail_source": "来源",
-    "active_account": "活动",
     "switching_account": "正在切换账户..."
   },
   "pwaLaunch": {
@@ -1934,7 +1933,10 @@
         "default": "默认",
         "mountain_view": "全宽",
         "tabs": "标签页",
-        "tabs_narrow": "需要更宽的窗口"
+        "tabs_narrow": "需要更宽的窗口",
+        "tabs_theme": "主题“{name}”会按标签页排列整个窗口。",
+        "tabs_theme_use": "使用 {name}",
+        "tabs_theme_no": "不用了"
       },
       "animations": {
         "label": "启用动画",
@@ -3561,6 +3563,9 @@
       },
       "preview": {
         "label": "预览"
+      },
+      "account": {
+        "label": "要打开的账户"
       }
     },
     "search_placeholder": "搜索设置",
@@ -6113,7 +6118,6 @@
     "unstar": "取消收藏",
     "expand_folder": "展开 {name}",
     "collapse_folder": "折叠 {name}",
-    "sidebar_hint": "收藏文件夹或打开文件后，它们会显示在这里。",
     "breadcrumbs": "文件夹路径",
     "show_path": "显示路径中隐藏的文件夹",
     "selected_count": "{count, plural, other {已选择 # 项}}",
@@ -6153,7 +6157,11 @@
     "previous_file": "上一个文件",
     "next_file": "下一个文件",
     "loading": "正在加载…",
-    "name_taken": "此文件夹中已使用该名称。"
+    "name_taken": "此文件夹中已使用该名称。",
+    "fit_width": "适合宽度",
+    "pdf_password": "此 PDF 受密码保护。",
+    "pdf_damaged": "此 PDF 已损坏，无法显示。",
+    "always_open_account": "始终打开此账户"
   },
   "ux_pim_files": {
     "conflict_title": "{name} 已存在。",
@@ -8009,7 +8017,11 @@
       "compose_window_label": "始终在新窗口中撰写邮件",
       "compose_window_description": "新邮件、回复、转发和草稿会在单独的窗口中打开，而不是在主窗口中。",
       "restore_label": "启动时重新打开窗口",
-      "restore_description": "退出时打开的邮件和草稿窗口会恢复。"
+      "restore_description": "退出时打开的邮件和草稿窗口会恢复。",
+      "zoom_label": "缩放",
+      "zoom_description": "适用于应用的所有窗口。",
+      "connection_label": "连接",
+      "connection_description": "使用您的电子邮件地址，或通过您组织的 Bulwark。"
     },
     "attachment": {
       "open": "打开",
@@ -9886,7 +9898,6 @@
       "saved": "插件已保存。用户将在下次打开或重新加载 Bulwark 时收到更改。",
       "upload_updated": "已将“{name}”更新到 {version}{warnings, plural, =0 {} other {（# 个警告）}}。",
       "upload_installed": "已安装“{name}”{warnings, plural, =0 {} other {（# 个警告）}}。",
-      "page_description": "为此 Bulwark 的所有用户安装的插件。打开一个插件即可进行配置。",
       "upload": "上传插件",
       "review_update_title": "要将“{name}”更新到 {version} 吗？",
       "review_install_title": "要安装“{name}”{version} 吗？",

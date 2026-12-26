@@ -418,7 +418,6 @@
     "detail_no_subject": "Teema puudub",
     "detail_calendar": "Kalender",
     "detail_source": "Allikas",
-    "active_account": "Aktiivne",
     "switching_account": "Konto vahetamine..."
   },
   "pwaLaunch": {
@@ -1935,7 +1934,10 @@
         "default": "Vaikimisi",
         "mountain_view": "Täislaius",
         "tabs": "Vahelehed",
-        "tabs_narrow": "Vajab laiemat akent"
+        "tabs_narrow": "Vajab laiemat akent",
+        "tabs_theme": "Teema {name} kohandab kogu akna vahelehtede jaoks.",
+        "tabs_theme_use": "Kasuta teemat {name}",
+        "tabs_theme_no": "Ei, aitäh"
       },
       "animations": {
         "label": "Luba animatsioonid",
@@ -3566,6 +3568,9 @@
       },
       "preview": {
         "label": "Eelvaade"
+      },
+      "account": {
+        "label": "Avatav konto"
       }
     },
     "advanced_switch": {
@@ -6468,7 +6473,6 @@
     "unstar": "Eemalda tärn",
     "expand_folder": "Laienda {name}",
     "collapse_folder": "Ahenda {name}",
-    "sidebar_hint": "Tähista kaustu ja ava faile, et neid siit leida.",
     "breadcrumbs": "Kausta tee",
     "show_path": "Näita teel peidetud kaustu",
     "selected_count": "{count, plural, one {1 valitud} other {# valitud}}",
@@ -6508,7 +6512,11 @@
     "previous_file": "Eelmine fail",
     "next_file": "Järgmine fail",
     "loading": "Laadimine…",
-    "name_taken": "See nimi on selles kaustas juba kasutusel."
+    "name_taken": "See nimi on selles kaustas juba kasutusel.",
+    "fit_width": "Sobita laiusega",
+    "pdf_password": "See PDF on kaitstud parooliga.",
+    "pdf_damaged": "See PDF on rikutud ja seda ei saa kuvada.",
+    "always_open_account": "Ava alati see konto"
   },
   "ux_pim_files": {
     "conflict_title": "{name} on juba olemas.",
@@ -8007,7 +8015,11 @@
       "compose_window_label": "Kirjuta kirju alati uues aknas",
       "compose_window_description": "Uued kirjad, vastused, edasisaatmised ja mustandid avanevad oma aknas, mitte põhiaknas.",
       "restore_label": "Ava aknad käivitamisel uuesti",
-      "restore_description": "Kirja- ja mustandiaknad, mis olid väljumisel avatud, tulevad tagasi."
+      "restore_description": "Kirja- ja mustandiaknad, mis olid väljumisel avatud, tulevad tagasi.",
+      "zoom_label": "Suurendus",
+      "zoom_description": "Rakenduse kõigi akende jaoks.",
+      "connection_label": "Ühendus",
+      "connection_description": "Teie e-posti aadressiga või teie organisatsiooni Bulwarki kaudu."
     },
     "attachment": {
       "open": "Ava",
@@ -9884,7 +9896,6 @@
       "saved": "Pistikprogrammid salvestatud. Kasutajad saavad muudatuse, kui nad Bulwarki järgmine kord avavad või uuesti laadivad.",
       "upload_updated": "„{name}“ uuendati versioonile {version}{warnings, plural, =0 {} one { (# hoiatus)} other { (# hoiatust)}}.",
       "upload_installed": "„{name}“ paigaldati{warnings, plural, =0 {} one { (# hoiatus)} other { (# hoiatust)}}.",
-      "page_description": "Selle Bulwarki kõigile kasutajatele paigaldatud pistikprogrammid. Ava mõni, et seda seadistada.",
       "upload": "Laadi pistikprogramm üles",
       "review_update_title": "Kas uuendada „{name}“ versioonile {version}?",
       "review_install_title": "Kas paigaldada „{name}“ {version}?",

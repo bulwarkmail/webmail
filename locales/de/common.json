@@ -418,7 +418,6 @@
     "detail_no_subject": "Ohne Betreff",
     "detail_calendar": "Kalender",
     "detail_source": "Quelle",
-    "active_account": "Aktiv",
     "switching_account": "Account wird gewechselt..."
   },
   "pwaLaunch": {
@@ -1936,7 +1935,10 @@
         "default": "Standard",
         "mountain_view": "Volle Breite",
         "tabs": "Tabs",
-        "tabs_narrow": "Braucht ein breiteres Fenster"
+        "tabs_narrow": "Braucht ein breiteres Fenster",
+        "tabs_theme": "Das Design {name} richtet das ganze Fenster auf Tabs aus.",
+        "tabs_theme_use": "{name} verwenden",
+        "tabs_theme_no": "Nein, danke"
       },
       "animations": {
         "label": "Animationen aktivieren",
@@ -3563,6 +3565,9 @@
       },
       "preview": {
         "label": "Vorschau"
+      },
+      "account": {
+        "label": "Konto beim Öffnen"
       }
     },
     "search_placeholder": "Einstellungen durchsuchen",
@@ -6115,7 +6120,6 @@
     "unstar": "Aus Favoriten entfernen",
     "expand_folder": "{name} aufklappen",
     "collapse_folder": "{name} zuklappen",
-    "sidebar_hint": "Favorisierte Ordner und geöffnete Dateien erscheinen hier.",
     "breadcrumbs": "Ordnerpfad",
     "show_path": "Ausgeblendete Ordner im Pfad anzeigen",
     "selected_count": "{count, plural, one {1 ausgewählt} other {# ausgewählt}}",
@@ -6155,7 +6159,11 @@
     "previous_file": "Vorherige Datei",
     "next_file": "Nächste Datei",
     "loading": "Wird geladen…",
-    "name_taken": "Dieser Name ist in diesem Ordner schon vergeben."
+    "name_taken": "Dieser Name ist in diesem Ordner schon vergeben.",
+    "fit_width": "An Breite anpassen",
+    "pdf_password": "Dieses PDF ist mit einem Passwort geschützt.",
+    "pdf_damaged": "Diese PDF ist beschädigt und kann nicht angezeigt werden.",
+    "always_open_account": "Dieses Konto immer öffnen"
   },
   "ux_pim_files": {
     "conflict_title": "{name} ist schon vorhanden.",
@@ -8011,7 +8019,11 @@
       "compose_window_label": "Nachrichten immer in einem neuen Fenster schreiben",
       "compose_window_description": "Neue Nachrichten, Antworten, Weiterleitungen und Entwürfe öffnen sich in einem eigenen Fenster statt im Hauptfenster.",
       "restore_label": "Fenster beim Start wieder öffnen",
-      "restore_description": "Nachrichten- und Entwurfsfenster, die beim Beenden offen waren, werden wieder geöffnet."
+      "restore_description": "Nachrichten- und Entwurfsfenster, die beim Beenden offen waren, werden wieder geöffnet.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Für alle Fenster der App.",
+      "connection_label": "Verbindung",
+      "connection_description": "Mit Ihrer E-Mail-Adresse oder über das Bulwark Ihrer Organisation."
     },
     "attachment": {
       "open": "Öffnen",
@@ -9888,7 +9900,6 @@
       "saved": "Plugins gespeichert. Benutzer erhalten die Änderung, wenn sie Bulwark das nächste Mal öffnen oder neu laden.",
       "upload_updated": "„{name}“ auf {version} aktualisiert{warnings, plural, =0 {} one { (# Warnung)} other { (# Warnungen)}}.",
       "upload_installed": "„{name}“ installiert{warnings, plural, =0 {} one { (# Warnung)} other { (# Warnungen)}}.",
-      "page_description": "Plugins, die für alle Benutzer dieses Bulwark installiert sind. Öffnen Sie eines, um es einzurichten.",
       "upload": "Plugin hochladen",
       "review_update_title": "„{name}“ auf {version} aktualisieren?",
       "review_install_title": "„{name}“ {version} installieren?",

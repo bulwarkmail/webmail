@@ -418,7 +418,6 @@
     "detail_no_subject": "無主題",
     "detail_calendar": "行事曆",
     "detail_source": "來源",
-    "active_account": "使用中",
     "switching_account": "正在切換帳號…"
   },
   "pwaLaunch": {
@@ -1937,7 +1936,10 @@
         "default": "預設",
         "mountain_view": "全寬",
         "tabs": "分頁",
-        "tabs_narrow": "需要更寬的視窗"
+        "tabs_narrow": "需要更寬的視窗",
+        "tabs_theme": "佈景主題「{name}」會依分頁排列整個視窗。",
+        "tabs_theme_use": "使用 {name}",
+        "tabs_theme_no": "不用了"
       },
       "animations": {
         "label": "啟用動畫",
@@ -3568,6 +3570,9 @@
       },
       "preview": {
         "label": "預覽"
+      },
+      "account": {
+        "label": "要開啟的帳號"
       }
     },
     "advanced_switch": {
@@ -6470,7 +6475,6 @@
     "unstar": "從我的最愛移除",
     "expand_folder": "展開 {name}",
     "collapse_folder": "收合 {name}",
-    "sidebar_hint": "將資料夾加入我的最愛或開啟檔案後，就能在這裡找到它們。",
     "breadcrumbs": "資料夾路徑",
     "show_path": "顯示路徑中隱藏的資料夾",
     "selected_count": "{count, plural, other {已選取 # 個}}",
@@ -6510,7 +6514,11 @@
     "previous_file": "上一個檔案",
     "next_file": "下一個檔案",
     "loading": "載入中…",
-    "name_taken": "此資料夾中已使用該名稱。"
+    "name_taken": "此資料夾中已使用該名稱。",
+    "fit_width": "符合寬度",
+    "pdf_password": "此 PDF 受密碼保護。",
+    "pdf_damaged": "此 PDF 已損毀，無法顯示。",
+    "always_open_account": "一律開啟此帳號"
   },
   "ux_pim_files": {
     "conflict_title": "{name} 已存在。",
@@ -8009,7 +8017,11 @@
       "compose_window_label": "一律在新視窗中撰寫郵件",
       "compose_window_description": "新郵件、回覆、轉寄和草稿會在獨立的視窗中開啟，而不是在主視窗中。",
       "restore_label": "啟動時重新開啟視窗",
-      "restore_description": "結束時開啟的郵件和草稿視窗會恢復。"
+      "restore_description": "結束時開啟的郵件和草稿視窗會恢復。",
+      "zoom_label": "縮放",
+      "zoom_description": "適用於應用程式的所有視窗。",
+      "connection_label": "連線",
+      "connection_description": "使用您的電子郵件地址，或透過您組織的 Bulwark。"
     },
     "attachment": {
       "open": "開啟",
@@ -9886,7 +9898,6 @@
       "saved": "外掛程式已儲存。使用者會在下次開啟或重新載入 Bulwark 時收到變更。",
       "upload_updated": "已將「{name}」更新至 {version}{warnings, plural, =0 {} other {（# 個警告）}}。",
       "upload_installed": "已安裝「{name}」{warnings, plural, =0 {} other {（# 個警告）}}。",
-      "page_description": "為此 Bulwark 的所有使用者安裝的外掛程式。開啟一個外掛程式即可進行設定。",
       "upload": "上傳外掛程式",
       "review_update_title": "要將「{name}」更新至 {version} 嗎？",
       "review_install_title": "要安裝「{name}」{version} 嗎？",

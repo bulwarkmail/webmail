@@ -418,7 +418,6 @@
     "detail_no_subject": "No subject",
     "detail_calendar": "Calendar",
     "detail_source": "Source",
-    "active_account": "Active",
     "switching_account": "Switching account..."
   },
   "pwaLaunch": {
@@ -1940,7 +1939,10 @@
         "default": "Default",
         "mountain_view": "Full width",
         "tabs": "Tabs",
-        "tabs_narrow": "Needs a wider window"
+        "tabs_narrow": "Needs a wider window",
+        "tabs_theme": "The theme {name} arranges the whole window for tabs.",
+        "tabs_theme_use": "Use {name}",
+        "tabs_theme_no": "No, thanks"
       },
       "animations": {
         "label": "Enable animations",
@@ -3571,6 +3573,9 @@
       },
       "preview": {
         "label": "Preview"
+      },
+      "account": {
+        "label": "Account to open"
       }
     },
     "advanced_switch": {
@@ -6473,7 +6478,6 @@
     "unstar": "Remove star",
     "expand_folder": "Expand {name}",
     "collapse_folder": "Collapse {name}",
-    "sidebar_hint": "Star folders and open files to find them here.",
     "breadcrumbs": "Folder path",
     "show_path": "Show hidden folders in the path",
     "selected_count": "{count, plural, one {1 selected} other {# selected}}",
@@ -6513,7 +6517,11 @@
     "previous_file": "Previous file",
     "next_file": "Next file",
     "loading": "Loading…",
-    "name_taken": "This name is already used in this folder."
+    "name_taken": "This name is already used in this folder.",
+    "fit_width": "Fit width",
+    "pdf_password": "This PDF is protected with a password.",
+    "pdf_damaged": "This PDF is damaged and can't be shown.",
+    "always_open_account": "Always open this account"
   },
   "ux_pim_files": {
     "conflict_title": "{name} already exists.",
@@ -8012,7 +8020,11 @@
       "compose_window_label": "Always write messages in a new window",
       "compose_window_description": "New messages, replies, forwards and drafts open in a window of their own instead of in the main window.",
       "restore_label": "Reopen windows at start",
-      "restore_description": "Message and draft windows that were open when you quit come back."
+      "restore_description": "Message and draft windows that were open when you quit come back.",
+      "zoom_label": "Zoom",
+      "zoom_description": "For all windows of the app.",
+      "connection_label": "Connection",
+      "connection_description": "With your email address, or through your organisation's Bulwark."
     },
     "attachment": {
       "open": "Open",
@@ -9889,7 +9901,6 @@
       "saved": "Plugins saved. Users get the change when they next open or reload Bulwark.",
       "upload_updated": "\"{name}\" updated to {version}{warnings, plural, =0 {} one { (# warning)} other { (# warnings)}}.",
       "upload_installed": "\"{name}\" installed{warnings, plural, =0 {} one { (# warning)} other { (# warnings)}}.",
-      "page_description": "Plugins installed for every user of this Bulwark. Open one to configure it.",
       "upload": "Upload plugin",
       "review_update_title": "Update \"{name}\" to {version}?",
       "review_install_title": "Install \"{name}\" {version}?",

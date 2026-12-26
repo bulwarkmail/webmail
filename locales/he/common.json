@@ -1877,7 +1877,10 @@
         "default": "ברירת מחדל",
         "mountain_view": "רוחב מלא",
         "tabs": "לשוניות",
-        "tabs_narrow": "נדרש חלון רחב יותר"
+        "tabs_narrow": "נדרש חלון רחב יותר",
+        "tabs_theme": "ערכת הנושא {name} מסדרת את כל החלון עבור לשוניות.",
+        "tabs_theme_use": "שימוש ב-{name}",
+        "tabs_theme_no": "לא, תודה"
       },
       "animations": {
         "label": "הפעל אנימציות",
@@ -3442,6 +3445,9 @@
       },
       "preview": {
         "label": "תצוגה מקדימה"
+      },
+      "account": {
+        "label": "החשבון שייפתח"
       }
     },
     "search_placeholder": "חפש בהגדרות",
@@ -5975,7 +5981,6 @@
     "unstar": "הסר כוכב",
     "expand_folder": "הרחב את {name}",
     "collapse_folder": "כווץ את {name}",
-    "sidebar_hint": "סמן תיקיות בכוכב ופתח קבצים כדי למצוא אותם כאן.",
     "breadcrumbs": "נתיב התיקייה",
     "show_path": "הצג תיקיות מוסתרות בנתיב",
     "selected_count": "{count, plural, one {פריט אחד נבחר} two {2 נבחרו} other {# נבחרו}}",
@@ -6015,7 +6020,11 @@
     "previous_file": "הקובץ הקודם",
     "next_file": "הקובץ הבא",
     "loading": "טוען…",
-    "name_taken": "השם הזה כבר בשימוש בתיקייה הזו."
+    "name_taken": "השם הזה כבר בשימוש בתיקייה הזו.",
+    "fit_width": "התאמה לרוחב",
+    "pdf_password": "קובץ PDF זה מוגן בסיסמה.",
+    "pdf_damaged": "קובץ ה-PDF הזה פגום ואי אפשר להציג אותו.",
+    "always_open_account": "לפתוח תמיד את החשבון הזה"
   },
   "ux_pim_files": {
     "conflict_title": "{name} כבר קיים.",
@@ -6162,7 +6171,6 @@
     "detail_no_subject": "אין נושא",
     "detail_calendar": "לוח שנה",
     "detail_source": "מקור",
-    "active_account": "פעיל",
     "switching_account": "החלפת חשבון…"
   },
   "pwaLaunch": {
@@ -8009,7 +8017,11 @@
       "compose_window_label": "תמיד לכתוב הודעות בחלון חדש",
       "compose_window_description": "הודעות חדשות, תשובות, העברות וטיוטות נפתחות בחלון משלהן במקום בחלון הראשי.",
       "restore_label": "פתיחה מחדש של חלונות בהפעלה",
-      "restore_description": "חלונות הודעות וטיוטות שהיו פתוחים ביציאה חוזרים."
+      "restore_description": "חלונות הודעות וטיוטות שהיו פתוחים ביציאה חוזרים.",
+      "zoom_label": "הגדלה והקטנה",
+      "zoom_description": "לכל חלונות היישום.",
+      "connection_label": "חיבור",
+      "connection_description": "באמצעות כתובת הדוא״ל שלכם או דרך Bulwark של הארגון שלכם."
     },
     "attachment": {
       "open": "פתיחה",
@@ -9886,7 +9898,6 @@
       "saved": "התוספים נשמרו. המשתמשים יקבלו את השינוי בפעם הבאה שיפתחו או יטענו מחדש את Bulwark.",
       "upload_updated": "״{name}״ עודכן לגרסה {version}{warnings, plural, =0 {} one { (אזהרה אחת)} two { (שתי אזהרות)} other { (# אזהרות)}}.",
       "upload_installed": "״{name}״ הותקן{warnings, plural, =0 {} one { (אזהרה אחת)} two { (שתי אזהרות)} other { (# אזהרות)}}.",
-      "page_description": "תוספים שמותקנים לכל המשתמשים של Bulwark זה. פתח תוסף כדי להגדיר אותו.",
       "upload": "העלאת תוסף",
       "review_update_title": "לעדכן את ״{name}״ לגרסה {version}?",
       "review_install_title": "להתקין את ״{name}״ {version}?",
