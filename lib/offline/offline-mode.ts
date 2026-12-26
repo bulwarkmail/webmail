@@ -300,8 +300,8 @@ function hasWholeText(email: { bodyValues?: Record<string, { isTruncated?: boole
   return values.length > 0 && !values.some((value) => value?.isTruncated);
 }
 
-/** Mutating calls the device can't take: an import, calendar and contact changes. */
-const NEEDS_SERVER = /^(EmailSubmission|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
+/** Mutating calls the device can't take: a submission, an import, calendar and contact changes. */
+const NEEDS_SERVER = /^(EmailSubmission\/set|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
 let lastRefusalNotice = 0;
 
 function noticeRefused(client: OfflineClientRef, answered: OfflineResponse | null, methodCalls: OfflineMethodCall[]): void {
