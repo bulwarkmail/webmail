@@ -22,6 +22,8 @@ export const MAX_OFFERED_SLOTS = 60;
 
 const listeners = createListeners();
 const parsed = new Map<string, { raw: string; slots: ReadonlySet<string> }>();
+/** Whether these show says something about the account (Connect hides once it is connected), so they never carry over hidden. */
+const SETTINGS_SLOTS = ['settings-section', 'settings-page'];
 /** What a running plugin offered before a switch to an account without a choice of its own. */
 const carried = new Map<string, ReadonlySet<string>>();
 
@@ -34,7 +36,7 @@ function watchAccount(): void {
     if (state.activeAccountId === prev.activeAccountId) return;
     for (const pluginId of [...parsed.keys()]) {
       const before = slotsFrom(pluginId, readAccountRecord(pluginId, 'slot-narrowing', undefined, prev.activeAccountId));
-      if (before) carried.set(pluginId, before);
+      if (before) carried.set(pluginId, new Set([...before, ...SETTINGS_SLOTS]));
       if (before === null || readAccountRecord(pluginId, 'slot-narrowing')) carried.delete(pluginId);
     }
     listeners.notify();

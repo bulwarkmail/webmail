@@ -733,6 +733,8 @@ describe('api.ui.setOfferedSlots', () => {
     useAccountStore.setState({ activeAccountId: 'acc-2' });
     expect(offersForSlot('sidebar-section')).toEqual([]);
     expect(offersForSlot('email-detail-sidebar')).toHaveLength(1);
+    // Hidden while the first account is connected: the second one needs its Connect.
+    expect([offersNow('agenda', 'settings-section'), offersNow('agenda', 'settings-page')]).toEqual([true, true]);
     await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['sidebar-section']]);
     expect(offersForSlot('sidebar-section')).toHaveLength(1);
     expect(offersForSlot('email-detail-sidebar')).toEqual([]);
