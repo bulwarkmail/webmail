@@ -80,6 +80,7 @@ const configValidators = {
   // Absent from servers before it existed.
   trustedAuthservIds: (value): value is string[] | undefined => value === undefined || (Array.isArray(value) && value.every(isString)),
   stalwartSpamHeaders: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',
+  refusesHiddenFreeBusy: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',
   // Lite only (lib/lite-config.ts); the server's response leaves it out.
   oauthRevokeOnSignOut: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',
   // Server build only; absent from Lite's config and from older servers.

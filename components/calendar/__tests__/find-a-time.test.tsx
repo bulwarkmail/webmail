@@ -113,6 +113,13 @@ describe('suggestTimes', () => {
     expect(refused.kind).toBe('unavailable');
   });
 
+  it('keeps searching for the others when one person is refused, and counts an empty answer as free (#2218)', async () => {
+    const { client } = fakeClient({ errors: { carol: 'forbidden' } });
+    const outcome = await suggestTimes(client, input([{ name: 'Bob', email: 'bob@example.org' }, { name: 'Carol', email: 'carol@example.org' }]));
+    expect(outcome.kind === 'ok' && outcome.result.notChecked).toEqual([{ email: 'carol@example.org', name: 'Carol', reason: 'unknown' }]);
+    expect(outcome.kind === 'ok' && outcome.result.slots.length).toBeGreaterThan(0);
+  });
+
   it('refuses a search that would go over the 100 calls a minute without asking', async () => {
     const { client, calls } = fakeClient({});
     const many: Principal[] = Array.from({ length: 120 }, (_, i) => ({ id: `p${i}`, type: 'individual' as const, name: `p${i}`, email: `p${i}@example.org` }));

@@ -24,7 +24,7 @@ const DIRECTORY: Principal[] = [
   { id: 'dan', type: 'individual', name: 'dan', email: 'dan@example.org' },
 ];
 
-function fakeClient(periods: Record<string, BusyPeriod[]>, options: { mayGetAvailability?: boolean } = {}) {
+function fakeClient(periods: Record<string, BusyPeriod[]>, options: { mayGetAvailability?: boolean; refused?: string[] } = {}) {
   const calls: Array<{ ids: string[]; start: string }> = [];
   const client = {
     getUsername: () => 'me@example.org',
@@ -35,7 +35,7 @@ function fakeClient(periods: Record<string, BusyPeriod[]>, options: { mayGetAvai
     getPrincipals: async () => DIRECTORY,
     getPrincipalsAvailability: async (ids: string[], start: Date) => {
       calls.push({ ids, start: start.toISOString() });
-      return Object.fromEntries(ids.map((id) => [id, { periods: periods[id] ?? [] }]));
+      return Object.fromEntries(ids.map((id) => [id, options.refused?.includes(id) ? { error: 'forbidden' } : { periods: periods[id] ?? [] }]));
     },
   };
   return { client: client as unknown as IJMAPClient, calls };
@@ -118,6 +118,16 @@ describe('SchedulingTimeline', () => {
     expect(row('dan@example.org').className).toMatch(/opacity-50/);
     expect(screen.getByTestId('share-button')).toBeInTheDocument();
     expect(calls).toEqual([{ ids: ['me', 'bob', 'carol', 'dan'], start: lookupStart('2026-11-04T23:00:00Z', '2026-11-05T23:00:00Z') }]);
+  });
+
+  it('keeps the others when the server refuses one person, and shows an empty day as free (#2218)', async () => {
+    const { client } = fakeClient({}, { refused: ['carol'] });
+    useAuthStore.setState({ client } as never);
+    show();
+    await settle();
+
+    expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known');
+    expect(row('carol@example.org').getAttribute('data-row-state')).toBe('not_checked');
   });
 
   it('says who is busy and moves the event to one of the free times nearest it', async () => {

@@ -38,6 +38,7 @@ const MANAGED_ENV = [
   'JMAP_SERVERS', 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', 'SOURCE_CODE_URL', 'LOGIN_SHOW_REMEMBER_ME', 'BROWSER_SESSION_SIGN_IN',
   'ACCESSIBILITY_STATEMENT_URL', 'ACCESSIBILITY_FEEDBACK_URL', 'HELP_URL', 'EASY_READ_URL', 'SIGN_LANGUAGE_URL',
   'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'OAUTH_RESOURCE', 'LOGIN_FORGOT_PASSWORD_URL',
+  'STALWART_VERSION', 'ALLOW_CUSTOM_JMAP_ENDPOINT',
 ] as const;
 
 describe('config API route', () => {
@@ -111,6 +112,21 @@ describe('config API route', () => {
     expect(config.appLogoLightUrl).toBe('');
     expect(config.appLogoDarkUrl).toBe('');
     expect(config.sourceCodeUrl).toBe('');
+  });
+
+  it('says whether the one server refuses hidden free/busy, from its version (#2218)', async () => {
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.1');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.2');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+
+    // The version says nothing about another server people sign in to.
+    vi.stubEnv('ALLOW_CUSTOM_JMAP_ENDPOINT', 'true');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('ALLOW_CUSTOM_JMAP_ENDPOINT', undefined);
+    vi.stubEnv('JMAP_SERVERS', JSON.stringify([{ id: 'a', label: 'A', url: 'https://a.example' }]));
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
   });
 
   // The domain lists name every organisation served by this instance.
