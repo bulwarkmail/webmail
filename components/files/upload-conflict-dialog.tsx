@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Folder } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useConflictAnswer } from "@/components/files/use-conflict-answer";
 import type { ConflictAnswer, UploadConflict, UploadConflictChoice } from "@/lib/files-upload-conflicts";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { useAccountStore } from "@/stores/account-store";
@@ -15,6 +16,8 @@ export interface UploadConflictQuestion {
   /** How many conflicts are left, this one included. */
   remaining: number;
   answer: (answer: ConflictAnswer) => void;
+  /** What the question before this one was answered with, in the same upload. */
+  after?: UploadConflictChoice;
   /** Where the upload was started: the login and the folder on screen, whose list asks (UploadConflictLine). */
   login: string | null;
   folderId: string | null;
@@ -64,9 +67,9 @@ export function UploadConflictDialog({ question }: { question: UploadConflictQue
   });
   // Each question starts unticked.
   useEffect(() => setApplyToAll(false), [question]);
+  const choose = useConflictAnswer(question, applyToAll);
   if (!question) return null;
   const { conflict, folderPath, remaining, answer } = question;
-  const choose = (choice: UploadConflictChoice) => answer({ choice, applyToAll: applyToAll && remaining > 1 });
   return (
     <Dialog
       isOpen
@@ -88,10 +91,10 @@ export function UploadConflictDialog({ question }: { question: UploadConflictQue
       testId="upload-conflict-dialog"
       footer={
         <>
-          <Button variant="ghost" onClick={() => answer(null)} className="sm:me-auto">{tConfirm("cancel")}</Button>
-          <Button ref={skipRef} variant="outline" onClick={() => choose("skip")}>{t("skip")}</Button>
-          <Button variant="outline" onClick={() => choose("replace")}>{t("replace")}</Button>
-          <Button onClick={() => choose("keep")}>{t("keep_both")}</Button>
+          <Button variant="ghost" onClick={choose(null)} className="sm:me-auto">{tConfirm("cancel")}</Button>
+          <Button ref={skipRef} variant="outline" onClick={choose("skip")}>{t("skip")}</Button>
+          <Button variant="outline" onClick={choose("replace")}>{t("replace")}</Button>
+          <Button onClick={choose("keep")}>{t("keep_both")}</Button>
         </>
       }
     >

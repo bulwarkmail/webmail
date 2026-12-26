@@ -182,6 +182,60 @@ describe('an upload of a name that is taken', () => {
     expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription('my_files / Docs / Bills conflict_file_hint');
   });
 
+  describe('answered fast, one file after the other', () => {
+    let later = 0;
+    const real = performance.now.bind(performance);
+    beforeEach(() => { later = 0; vi.spyOn(performance, 'now').mockImplementation(() => real() + later); });
+    afterEach(() => { vi.mocked(performance.now).mockRestore(); });
+    const names = ['q2.txt', 'q3.txt', 'q4.txt'];
+    const start = async (inFolder?: boolean) => {
+      nodes = [...nodes, ...names.map((name) => node(name[1], name, null, `b-${name}`))];
+      const { client } = open();
+      await row('q4.txt');
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
+      fireEvent.change(input, { target: { files: names.map((name) => new File(['x'], name, { type: 'text/plain' })) } });
+      await screen.findByTestId('upload-conflict');
+      if (inFolder) await go('d1', 'Docs');
+      if (inFolder) await screen.findByRole('alertdialog');
+      later += 600;
+      return client;
+    };
+    // `detail` 1: a new click, and every tap of a finger.
+    const click = async (name: string, detail = 1) => {
+      later += 250;
+      // The dialog of the next file takes a frame or two.
+      const button = await screen.findByRole('button', { name });
+      await act(async () => { fireEvent.mouseDown(button, { detail }); fireEvent.click(button, { detail }); });
+      await act(async () => { await new Promise((done) => requestAnimationFrame(done)); });
+    };
+
+    it.each([['the line above the list', false], ['the dialog', true]])('gives every file its own answer in %s', async (_where, inFolder) => {
+      const client = await start(inFolder);
+      await click('keep_both');
+      await click('replace');
+      await click('skip');
+      await waitFor(() => expect(client.replaceFileNodeBlob).toHaveBeenCalledExactlyOnceWith('3', 'up'));
+      expect(client.createFileNode).toHaveBeenCalledOnce();
+      expect(client.createFileNode.mock.calls[0][0]).toMatch(/^q2 /);
+    });
+
+    it.each([
+      ['double click', false, 2], ['double tap', false, 1], ['double click in the dialog', true, 2], ['double tap in the dialog', true, 1],
+    ])('replaces one file with a %s, and lets no quick click after it reach the wrong one', async (_what, inFolder, detail) => {
+      const client = await start(inFolder);
+      await click('replace');
+      await click('replace', detail);
+      // Meant for the third file, while the second is still asked about.
+      await click('skip');
+      later += 600;
+      await click('keep_both');
+      await click('skip');
+      await waitFor(() => expect(client.createFileNode).toHaveBeenCalledOnce());
+      expect(client.createFileNode.mock.calls[0][0]).toMatch(/^q3 /);
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledExactlyOnceWith('2', 'up');
+    });
+  });
+
   it('uploads it as new when the file to replace was deleted while it asked', async () => {
     const { client } = open();
     await upload();

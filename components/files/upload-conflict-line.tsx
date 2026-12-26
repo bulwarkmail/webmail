@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@/components/icons";
-import { ANSWER_GUARD_MS, useSecondClickGuard } from "@/components/ui/ask-in-place";
+import { useSecondClickGuard } from "@/components/ui/ask-in-place";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import type { UploadConflictQuestion } from "@/components/files/upload-conflict-dialog";
-import type { ConflictAnswer, UploadConflictChoice } from "@/lib/files-upload-conflicts";
+import { useConflictAnswer } from "@/components/files/use-conflict-answer";
 import { cn } from "@/lib/cn";
 import { isEditableElement, isShown } from "@/lib/keyboard";
 
@@ -24,7 +24,6 @@ export function UploadConflictLine({ question, className }: { question: UploadCo
   const checkboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
-  const shownAt = useRef(0);
   const { conflict, into, remaining, answer, placed } = question;
   useSecondClickGuard(rootRef, question);
 
@@ -36,7 +35,6 @@ export function UploadConflictLine({ question, className }: { question: UploadCo
   // Each question starts unticked, with the focus on its first button.
   useEffect(() => {
     setApplyToAll(false);
-    shownAt.current = performance.now();
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Someone went on typing (a name, a search) while the upload started.
     if (!before || !isEditableElement(before)) skipRef.current?.focus({ preventScroll: true });
@@ -66,12 +64,7 @@ export function UploadConflictLine({ question, className }: { question: UploadCo
     return () => root.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const give = (value: ConflictAnswer) => (e: MouseEvent) => {
-    // The second half of a double click on the question before this one.
-    if (e.detail > 0 && performance.now() - shownAt.current < ANSWER_GUARD_MS) return;
-    answer(value);
-  };
-  const choose = (choice: UploadConflictChoice) => give({ choice, applyToAll: applyToAll && remaining > 1 });
+  const choose = useConflictAnswer(question, applyToAll);
   const ignoreRepeat = (e: KeyboardEvent) => {
     if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
   };
@@ -104,7 +97,7 @@ export function UploadConflictLine({ question, className }: { question: UploadCo
         <Button type="button" variant="outline" size="sm" className="max-md:h-11" aria-describedby={textId} onClick={choose("replace")}>{t("replace")}</Button>
         <Button type="button" size="sm" className="max-md:h-11" aria-describedby={textId} onClick={choose("keep")}>{t("keep_both")}</Button>
       </div>
-      <IconButton label={tConfirm("cancel")} className="-me-2 max-md:size-11 max-md:-mt-2 text-muted-foreground" onClick={give(null)}><X /></IconButton>
+      <IconButton label={tConfirm("cancel")} className="-me-2 max-md:size-11 max-md:-mt-2 text-muted-foreground" onClick={choose(null)}><X /></IconButton>
     </div>
   );
 }

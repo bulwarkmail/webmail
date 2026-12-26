@@ -6,7 +6,7 @@ import { useUploadRateLimitText } from "@/hooks/use-upload-rate-limit-text";
 import { fileErrorKind, isPartialCopy } from "@/lib/file-errors";
 import { toast } from "@/stores/toast-store";
 import type { UploadConflictQuestion } from "@/components/files/upload-conflict-dialog";
-import { type UploadConflictResolver, resolveConflictsInTurn, type ConflictAnswer } from "@/lib/files-upload-conflicts";
+import { type UploadConflictResolver, resolveConflictsInTurn, type ConflictAnswer, type UploadConflictChoice } from "@/lib/files-upload-conflicts";
 import { formatFileSize } from "@/lib/file-size";
 import type { FilesShell } from "./use-files-shell";
 
@@ -106,6 +106,7 @@ export function useFilesUploads(shell: FilesShell) {
     const top = pathStack[1]?.id?.includes(":") ? t("shared_with_me") : t("my_files");
     const folderPath = [top, ...currentPath.split("/").filter(Boolean), ...(into ? [into.name] : [])].join(" / ");
     return (conflicts) => {
+      let after: UploadConflictChoice | undefined;
       const answers = asked.current.then(() => resolveConflictsInTurn(
         conflicts,
         (conflict, index, total) => new Promise<ConflictAnswer>((resolve) => {
@@ -115,11 +116,12 @@ export function useFilesUploads(shell: FilesShell) {
           }
           const answer = (given: ConflictAnswer) => {
             openAnswer.current = null;
+            after = given?.choice;
             setConflictQuestion(null);
             resolve(given);
           };
           openAnswer.current = answer;
-          setConflictQuestion({ conflict, remaining: total - index, answer, login, folderId, into: into?.name, folderPath, placed: { current: false } });
+          setConflictQuestion({ conflict, remaining: total - index, answer, after, login, folderId, into: into?.name, folderPath, placed: { current: false } });
         }),
       ));
       asked.current = answers;

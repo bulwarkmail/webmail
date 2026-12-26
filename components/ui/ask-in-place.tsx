@@ -33,17 +33,18 @@ export function useSecondClickGuard(ref: RefObject<HTMLElement | null>, question
 const CLICK_EVENTS = ["mousedown", "click", "dblclick"] as const;
 
 function ignoreSecondClick(doc: Document) {
+  const until = performance.now() + ANSWER_GUARD_MS;
   const onClick = (e: globalThis.MouseEvent) => {
-    if (e.detail > 1) {
-      e.preventDefault();
-      e.stopPropagation();
-    } else if (e.type === "mousedown") {
-      stop();
+    if (performance.now() >= until || (e.type === "mousedown" && e.detail <= 1)) {
+      CLICK_EVENTS.forEach((type) => doc.removeEventListener(type, onClick, true));
+      return;
     }
+    // A question's own buttons decide that themselves.
+    if (e.detail <= 1 || (e.target as Element | null)?.closest?.("[data-inline-question]")) return;
+    e.preventDefault();
+    e.stopPropagation();
   };
-  const stop = () => CLICK_EVENTS.forEach((type) => doc.removeEventListener(type, onClick, true));
   CLICK_EVENTS.forEach((type) => doc.addEventListener(type, onClick, true));
-  setTimeout(stop, ANSWER_GUARD_MS);
 }
 
 export interface InlineQuestionProps {
