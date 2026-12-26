@@ -39,6 +39,9 @@ function open(mode: 'password' | 'signin' = 'password') {
   return result!;
 }
 
+/** A sign-in flow is agreed to with one press, which counts once the dialog has been in view. */
+const seen = () => act(() => new Promise<void>((done) => setTimeout(done, 800)));
+
 describe('connect dialog', () => {
   it('sends the password to the server and tells the plugin only that it worked', async () => {
     render(<PluginConnectDialog />);
@@ -65,6 +68,7 @@ describe('connect dialog', () => {
 
     expect(screen.queryByText('secret')).toBeNull();
     fireEvent.change(screen.getByText('server').parentElement!.querySelector('input')!, { target: { value: 'https://cloud.example.org' } });
+    await seen();
     fireEvent.click(screen.getByRole('button', { name: 'continue' }));
 
     await expect(result).resolves.toEqual({ connected: false, origin: 'https://cloud.example.org' });
@@ -93,11 +97,15 @@ describe('connect dialog', () => {
       'right_filters', 'right_calendars_change', 'right_directory', 'right_other {"names":"jmapQuotaGet"}',
     ]);
     // Agreed to with one click: Cancel has the focus, and Connect waits half a second.
+    const connect = screen.getByRole('button', { name: 'connect' });
     expect(screen.getByRole('button', { name: 'cancel' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'connect' })).toBeDisabled();
+    expect(connect).toHaveAttribute('aria-disabled', 'true');
+    expect(connect).toBeEnabled();
     act(() => { vi.advanceTimersByTime(499); });
-    expect(screen.getByRole('button', { name: 'connect' })).toBeDisabled();
-    act(() => { vi.advanceTimersByTime(1); });
+    fireEvent.click(connect);
+    expect(apiFetch).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(201); });
+    expect(connect).not.toHaveAttribute('aria-disabled');
     fireEvent.click(screen.getByRole('button', { name: 'connect' }));
 
     await expect(result!).resolves.toEqual({ connected: true, origin: 'https://mail.example.org' });
@@ -116,16 +124,16 @@ describe('connect dialog', () => {
     });
     let first: Promise<ConnectResult>;
     act(() => { first = ask(); });
-    act(() => { vi.advanceTimersByTime(500); });
-    expect(screen.getByRole('button', { name: 'connect' })).toBeEnabled();
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(screen.getByRole('button', { name: 'connect' })).not.toHaveAttribute('aria-disabled');
     fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
     await expect(first!).resolves.toEqual({ connected: false });
 
     let second: Promise<ConnectResult>;
     act(() => { second = ask(); });
-    expect(screen.getByRole('button', { name: 'connect' })).toBeDisabled();
-    act(() => { vi.advanceTimersByTime(500); });
-    expect(screen.getByRole('button', { name: 'connect' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'connect' })).toHaveAttribute('aria-disabled', 'true');
+    act(() => { vi.advanceTimersByTime(700); });
+    expect(screen.getByRole('button', { name: 'connect' })).not.toHaveAttribute('aria-disabled');
     fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
     await expect(second!).resolves.toEqual({ connected: false });
   });
@@ -139,6 +147,7 @@ describe('connect dialog', () => {
     appName.value = 'Acme Mail';
     render(<PluginConnectDialog />);
     expect(screen.getByText(/intro_signin /)).toHaveTextContent('"appName":"Acme Mail"');
+    await seen();
     act(() => { fireEvent.keyDown(window, { key: 'Escape' }); });
     await expect(result).resolves.toEqual({ connected: false });
   });
@@ -184,7 +193,8 @@ describe('connect dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
     await expect(result!).resolves.toEqual({ connected: false });
 
-    // Only the server to approve (a sign-in flow): it keeps the focus.
+    // Only the server to approve (a sign-in flow): Cancel takes the focus, and
+    // Enter in the filled field doesn't agree until the address is the user's.
     act(() => {
       result = requestConnect({
         pluginId: 'nextcloud', pluginName: 'Nextcloud', credentialId: 'cloud', mode: 'signin',
@@ -192,7 +202,12 @@ describe('connect dialog', () => {
         suggestedOrigin: 'https://cloud.example.org',
       });
     });
-    expect(screen.getByText('server').parentElement!.querySelector('input')!).toHaveFocus();
+    const suggested = screen.getByText('server').parentElement!.querySelector('input')!;
+    expect(screen.getByRole('button', { name: 'cancel' })).toHaveFocus();
+    await seen();
+    expect(fireEvent.keyDown(suggested, { key: 'Enter' })).toBe(false);
+    fireEvent.change(suggested, { target: { value: 'https://cloud.example.org/mine' } });
+    expect(fireEvent.keyDown(suggested, { key: 'Enter' })).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
     await result!;
   });
