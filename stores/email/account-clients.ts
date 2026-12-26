@@ -160,7 +160,7 @@ export function unifiedScopeOptions(): { includeGroup: boolean; scopeToClientAcc
  * contribution to the unified cross views (All mail / Unread / Starred), honoring
  * that account's `allMailFolderIds` folder selection. Returns `undefined` when the
  * account has no explicit selection, so the cross views fall back to their
- * role-exclusion default (inbox + custom folders). An explicit `[]` selection
+ * default (every folder except role `all`). An explicit `[]` selection
  * yields an empty list (no own folders). `ownMailboxes` must already exclude
  * shared folders - the picker only ever scopes the user's own folders.
  */
@@ -190,8 +190,8 @@ function resolveCrossIncludedMailboxIds(accountId: string, ownMailboxes: Mailbox
  *
  * Personal entries carry `crossIncludedMailboxIds` derived from the account's
  * `allMailFolderIds` folder selection, restricting the All mail / Unread /
- * Starred cross views to the chosen own folders (shared entries are left
- * unrestricted so all their folders are included).
+ * Starred cross views to the chosen own folders (shared entries carry none and
+ * keep the inbox + custom folders default).
  *
  * A folder reachable through several logins (owner + grantee, or two grantees)
  * is kept only once - see `dedupeUnifiedAccounts`.

@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -20,6 +21,7 @@ const mailbox = (id: string, name: string, role?: string) =>
 
 const initial = {
   account: useAccountStore.getState(),
+  auth: useAuthStore.getState(),
   email: useEmailStore.getState(),
   policy: usePolicyStore.getState(),
   settings: useSettingsStore.getState(),
@@ -47,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   useAccountStore.setState(initial.account, true);
+  useAuthStore.setState(initial.auth, true);
   useEmailStore.setState(initial.email, true);
   usePolicyStore.setState(initial.policy, true);
   useSettingsStore.setState(initial.settings, true);
@@ -60,6 +63,45 @@ describe('the All mail folder list', () => {
     expect(screen.getByText('Work')).toBeInTheDocument();
     expect(screen.queryByText('Sent Items')).toBeNull();
     expect(screen.queryByText('Junk Mail')).toBeNull();
+  });
+});
+
+describe('the folder picker', () => {
+  it('ticks every folder until the user chooses, Junk included', () => {
+    render(<MultipleAccountsSection />);
+    for (const name of ['mailboxes.sent', 'mailboxes.spam', 'Work']) {
+      expect(screen.getByRole('checkbox', { name })).toHaveAttribute('aria-checked', 'true');
+    }
+  });
+
+  it('unticking one folder keeps the others', () => {
+    render(<MultipleAccountsSection />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'mailboxes.sent' }));
+    expect(useSettingsStore.getState().allMailFolderIds).toEqual({ a: ['junk', 'work'] });
+  });
+
+  // Switched on this page to a login whose mail was not opened yet.
+  it('loads the folders itself when the list is empty, once per login', () => {
+    const client = {};
+    const fetchMailboxes = vi.fn(async () => {});
+    useAuthStore.setState({ client } as never);
+    useEmailStore.setState({ mailboxes: [], fetchMailboxes } as never);
+    const { rerender } = render(<MultipleAccountsSection />);
+    rerender(<MultipleAccountsSection />);
+    expect(fetchMailboxes).toHaveBeenCalledTimes(1);
+    expect(fetchMailboxes).toHaveBeenCalledWith(client);
+    const other = {};
+    act(() => useAuthStore.setState({ client: other } as never));
+    expect(fetchMailboxes).toHaveBeenCalledTimes(2);
+    expect(fetchMailboxes).toHaveBeenLastCalledWith(other);
+  });
+
+  it('leaves a filled list alone', () => {
+    const fetchMailboxes = vi.fn(async () => {});
+    useAuthStore.setState({ client: {} } as never);
+    useEmailStore.setState({ fetchMailboxes } as never);
+    render(<MultipleAccountsSection />);
+    expect(fetchMailboxes).not.toHaveBeenCalled();
   });
 });
 

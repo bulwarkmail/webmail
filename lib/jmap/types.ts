@@ -646,11 +646,17 @@ export function isCrossViewId(id: string): boolean {
 }
 
 /**
- * Mailbox roles excluded from the cross-account views. Everything else (inbox
- * and custom/no-role folders) is included. `all` (RFC 6154 \All) holds every
- * message, so including it would bring back sent/archive mail and count inbox
- * unread twice.
+ * Mailbox roles the cross-account views leave out by default. Every other
+ * folder, Trash and Junk included, takes part until the user unticks it.
+ * `all` (RFC 6154 \All) holds every message, so including it would list
+ * mail twice and count unread twice.
  */
-export const CROSS_EXCLUDED_ROLES: ReadonlySet<string> = new Set([
+export const CROSS_EXCLUDED_ROLES: ReadonlySet<string> = new Set(['all']);
+
+/**
+ * The same for shared/group accounts. The folder picker lists own folders
+ * only, so these stay at the inbox and custom folders.
+ */
+export const SHARED_CROSS_EXCLUDED_ROLES: ReadonlySet<string> = new Set([
   'junk', 'sent', 'archive', 'trash', 'drafts', 'all',
 ]);
