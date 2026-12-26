@@ -3387,7 +3387,8 @@
       "script_mode_title": "Jūsu filtri ir skripts",
       "managed_by_tooltip": "Pārvalda {source}. Rediģējiet to šajā lietotnē vai izmantojiet neapstrādāto Sieve redaktoru.",
       "server_rules": "Servera noteikumi",
-      "server_rules_description": "Tos pievienoja jūsu pasta pakalpojuma sniedzējs. Tie darbojas pirms jūsu filtriem, un šeit tos mainīt nevar.",
+      "also_in_script": "Šajā skriptā ir arī",
+      "marked_as": "Atzīmēts kā “{name}”",
       "quick_rule_names": {
         "move_sender": "Pārvietot no {sender} uz {folder}",
         "move_domain": "Pārvietot no @{domain} uz {folder}",
@@ -8991,10 +8992,7 @@
     "remove": "Noņemt spraudni"
   },
   "plugin_safety": {
-    "section_title": "Kārtulas no {id}",
-    "section_description": "Pievienojis spraudnis, kas šeit nav instalēts. Tās joprojām darbojas ar jūsu pastu.",
     "section_remove": "Noņemt",
-    "section_removed": "Kārtulas no {id} noņemtas",
     "notice_label": "{title}, no {plugin}",
     "uninstall_starts_once": "{name} ir izslēgts. Tas startēs vēl vienu reizi ar jūsu dotajām atļaujām, lai noņemtu to, ko tas iestatīja jūsu kontā."
   },

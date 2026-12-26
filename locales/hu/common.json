@@ -3387,7 +3387,8 @@
       "script_mode_title": "A szűrőid egy szkript",
       "managed_by_tooltip": "Kezeli: {source}. Szerkeszd az alkalmazásban, vagy használd a nyers Sieve szerkesztőt.",
       "server_rules": "Szerver szabályai",
-      "server_rules_description": "Ezeket a levelezési szolgáltatód adta hozzá. A szűrőid előtt futnak, és itt nem módosíthatók.",
+      "also_in_script": "Ebben a szkriptben még",
+      "marked_as": "Megjelölés: „{name}”",
       "quick_rule_names": {
         "move_sender": "Áthelyezés: {sender} → {folder}",
         "move_domain": "Áthelyezés: @{domain} → {folder}",
@@ -8988,10 +8989,7 @@
     "remove": "Bővítmény eltávolítása"
   },
   "plugin_safety": {
-    "section_title": "Szabályok innen: {id}",
-    "section_description": "Egy itt nem telepített bővítmény vette fel őket. Továbbra is érvényesek a leveleidre.",
     "section_remove": "Eltávolítás",
-    "section_removed": "Szabályok eltávolítva: {id}",
     "notice_label": "{title}, forrás: {plugin}",
     "uninstall_starts_once": "A(z) {name} ki van kapcsolva. Még egyszer elindul a tőled kapott engedélyekkel, hogy eltávolítsa, amit a fiókodban beállított."
   },

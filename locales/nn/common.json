@@ -3393,7 +3393,8 @@
       "script_mode_title": "Filtera dine er eit skript",
       "managed_by_tooltip": "Styrt av {source}. Rediger han i den appen, eller bruk den rå Sieve-redigeringa.",
       "server_rules": "Tenarreglar",
-      "server_rules_description": "E-postleverandøren din har lagt dei til. Dei køyrer før filtera dine og kan ikkje endrast her.",
+      "also_in_script": "Også i dette skriptet",
+      "marked_as": "Merkt som «{name}»",
       "quick_rule_names": {
         "move_sender": "Flytt frå {sender} til {folder}",
         "move_domain": "Flytt frå @{domain} til {folder}",
@@ -8990,10 +8991,7 @@
     "remove": "Fjern utviding"
   },
   "plugin_safety": {
-    "section_title": "Reglar frå {id}",
-    "section_description": "Lagt til av eit programtillegg som ikkje er installert her. Dei gjeld framleis for e-posten din.",
     "section_remove": "Fjern",
-    "section_removed": "Reglar frå {id} fjerna",
     "notice_label": "{title}, frå {plugin}",
     "uninstall_starts_once": "{name} er slått av. Det startar éin gong til med løyva du gav det, for å fjerne det det har sett opp i kontoen din."
   },

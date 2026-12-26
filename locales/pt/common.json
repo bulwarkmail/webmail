@@ -3391,7 +3391,8 @@
       "script_mode_title": "Os seus filtros são um script",
       "managed_by_tooltip": "Gerenciado por {source}. Edite nesse aplicativo ou use o editor Sieve bruto.",
       "server_rules": "Regras do servidor",
-      "server_rules_description": "Foram adicionadas pelo seu provedor de e-mail. São aplicadas antes dos seus filtros e não podem ser alteradas aqui.",
+      "also_in_script": "Também neste script",
+      "marked_as": "Marcado como “{name}”",
       "quick_rule_names": {
         "move_sender": "Mover mensagens de {sender} para {folder}",
         "move_domain": "Mover mensagens de @{domain} para {folder}",
@@ -8995,10 +8996,7 @@
     "remove": "Remover plugin"
   },
   "plugin_safety": {
-    "section_title": "Regras de {id}",
-    "section_description": "Adicionadas por um plugin que não está instalado aqui. Continuam a atuar no seu e-mail.",
     "section_remove": "Remover",
-    "section_removed": "Regras de {id} removidas",
     "notice_label": "{title}, de {plugin}",
     "uninstall_starts_once": "{name} está desativado. Inicia mais uma vez, com as permissões que lhe deu, para remover o que configurou na sua conta."
   },

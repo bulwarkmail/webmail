@@ -3389,7 +3389,8 @@
       "script_mode_title": "Ihre Filter sind ein Skript",
       "managed_by_tooltip": "Verwaltet von {source}. Bearbeiten Sie sie in dieser App oder verwenden Sie den rohen Sieve-Editor.",
       "server_rules": "Serverregeln",
-      "server_rules_description": "Ihr Mailanbieter hat sie angelegt. Sie laufen vor Ihren Filtern und lassen sich hier nicht ändern.",
+      "also_in_script": "Außerdem in diesem Skript",
+      "marked_as": "Bezeichnet als „{name}“",
       "quick_rule_names": {
         "move_sender": "Von {sender} nach {folder} verschieben",
         "move_domain": "Von @{domain} nach {folder} verschieben",
@@ -8993,10 +8994,7 @@
     "remove": "Plugin entfernen"
   },
   "plugin_safety": {
-    "section_title": "Regeln von {id}",
-    "section_description": "Von einem Plugin angelegt, das hier nicht installiert ist. Die Regeln gelten weiterhin für Ihre E-Mails.",
     "section_remove": "Entfernen",
-    "section_removed": "Regeln von {id} entfernt",
     "notice_label": "{title}, von {plugin}",
     "uninstall_starts_once": "{name} ist ausgeschaltet. Es startet noch einmal mit den Berechtigungen, die Sie ihm gegeben haben, um zu entfernen, was es in Ihrem Konto eingerichtet hat."
   },

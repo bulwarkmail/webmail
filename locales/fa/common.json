@@ -3389,7 +3389,8 @@
       "script_mode_title": "فیلترهای شما یک اسکریپت است",
       "managed_by_tooltip": "مدیریت شده توسط {source}. در آن برنامه ویرایش کنید یا از ویرایشگر خام Sieve استفاده کنید.",
       "server_rules": "قوانین سرور",
-      "server_rules_description": "ارائه‌دهندهٔ ایمیل شما این‌ها را افزوده است. پیش از فیلترهای شما اجرا می‌شوند و اینجا قابل تغییر نیستند.",
+      "also_in_script": "موارد دیگر در این اسکریپت",
+      "marked_as": "با عنوان «{name}»",
       "quick_rule_names": {
         "move_sender": "انتقال از {sender} به {folder}",
         "move_domain": "انتقال از @{domain} به {folder}",
@@ -8986,10 +8987,7 @@
     "remove": "حذف افزونه"
   },
   "plugin_safety": {
-    "section_title": "قانون‌ها از {id}",
-    "section_description": "افزونه‌ای که اینجا نصب نیست آن‌ها را افزوده است. همچنان روی نامه‌های شما اجرا می‌شوند.",
     "section_remove": "حذف",
-    "section_removed": "قانون‌های {id} حذف شد",
     "notice_label": "{title}، از {plugin}",
     "uninstall_starts_once": "{name} خاموش است. یک بار دیگر با مجوزهایی که به آن داده‌اید اجرا می‌شود تا آنچه را در حساب شما راه‌اندازی کرده حذف کند."
   },

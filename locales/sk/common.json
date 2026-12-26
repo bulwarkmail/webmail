@@ -3394,7 +3394,8 @@
       "script_mode_title": "Vaše filtre sú skript",
       "managed_by_tooltip": "Spravované aplikáciou {source}. Upravte to v danej aplikácii alebo použite editor zdrojového kódu Sieve.",
       "server_rules": "Pravidlá servera",
-      "server_rules_description": "Pridal ich váš poskytovateľ pošty. Bežia pred vašimi filtrami a tu sa nedajú zmeniť.",
+      "also_in_script": "Aj v tomto skripte",
+      "marked_as": "Označené ako „{name}“",
       "quick_rule_names": {
         "move_sender": "Presunúť od {sender} do {folder}",
         "move_domain": "Presunúť od @{domain} do {folder}",
@@ -8991,10 +8992,7 @@
     "remove": "Odstrániť doplnok"
   },
   "plugin_safety": {
-    "section_title": "Pravidlá z {id}",
-    "section_description": "Pridal ich doplnok, ktorý tu nie je nainštalovaný. Na vašu poštu sa stále uplatňujú.",
     "section_remove": "Odstrániť",
-    "section_removed": "Pravidlá z {id} odstránené",
     "notice_label": "{title}, od {plugin}",
     "uninstall_starts_once": "{name} je vypnutý. Spustí sa ešte raz s oprávneniami, ktoré ste mu dali, aby odstránil, čo vo vašom účte nastavil."
   },

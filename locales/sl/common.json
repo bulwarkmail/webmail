@@ -3399,7 +3399,8 @@
       "script_mode_title": "Vaši filtri so skript",
       "managed_by_tooltip": "Upravlja {source}. Uredite ga v tej aplikaciji ali uporabite urejevalnik skripte Sieve.",
       "server_rules": "Strežniška pravila",
-      "server_rules_description": "Dodal jih je vaš ponudnik pošte. Izvedejo se pred vašimi filtri in jih tukaj ni mogoče spremeniti.",
+      "also_in_script": "Tudi v tem skriptu",
+      "marked_as": "Označeno kot »{name}«",
       "quick_rule_names": {
         "move_sender": "Premakni od {sender} v {folder}",
         "move_domain": "Premakni od @{domain} v {folder}",
@@ -8996,10 +8997,7 @@
     "remove": "Odstrani vtičnik"
   },
   "plugin_safety": {
-    "section_title": "Pravila iz {id}",
-    "section_description": "Dodal jih je vtičnik, ki tu ni nameščen. Še vedno veljajo za vašo pošto.",
     "section_remove": "Odstrani",
-    "section_removed": "Pravila iz {id} odstranjena",
     "notice_label": "{title}, od {plugin}",
     "uninstall_starts_once": "{name} je izklopljen. Še enkrat se zažene, z dovoljenji, ki ste mu jih dali, da odstrani, kar je nastavil v vašem računu."
   },
