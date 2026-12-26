@@ -8,7 +8,7 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import type { DesktopOsDefaultAppStatus, DesktopOsSettings as Settings, DesktopOsStatus } from "@/lib/desktop/types";
 import { describeAccelerator, showShortcutDefault } from "@/lib/desktop/shortcut-keys";
 import { DesktopQuickComposeSetting } from "./desktop-quick-compose-setting";
-import { DesktopWindowSettings } from "./desktop-window-settings";
+import { ConnectionSetting, DesktopWindowSettings } from "./desktop-window-settings";
 import { SettingItem, SettingsSection, ToggleSwitch } from "./settings-section";
 import { goToSettings, SettingsLinkRow } from "./settings-link-row";
 import { productName } from "@/lib/product-name";
@@ -130,6 +130,7 @@ export function DesktopOsSettings({ part = "app" }: { part?: "app" | "notificati
       <SettingItem label={t("close_to_tray_label")} description={t("close_to_tray_description")}>
         <ToggleSwitch checked={settings.closeToTray} onChange={(closeToTray) => change({ closeToTray })} />
       </SettingItem>
+      <ConnectionSetting />
     </SettingsSection>
     <DesktopWindowSettings />
     <SettingsSection id="desktop-shortcuts" title={tReorg("shortcuts")}>
