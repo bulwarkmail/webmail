@@ -13,7 +13,7 @@ import { stripFeedUrls } from '@/lib/admin/company-feeds';
 import { SnapshotTooLarge } from '@/lib/admin/policy-history';
 import { validProtectionLists } from '@/lib/org/data-protection';
 import { signInThemeFor } from '@/lib/admin/sign-in-theme';
-import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { publicPolicy } from '@/lib/admin/public-policy';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
@@ -76,33 +76,13 @@ export async function GET(request: NextRequest) {
           { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(token.retryAfterSeconds) } },
         );
       }
-      // The login page needs the theme policy and gates; the plugin lists,
-      // push relays, sidebar app URLs and hidden account names map the
-      // deployment and are only used after signing in, when the client fetches
-      // the policy again. The admin's theme for the sign-in page comes along
+      // Only what the sign-in page and the mobile app read before a sign-in
+      // (lib/admin/public-policy.ts); the client fetches the policy again
+      // once signed in. The admin's theme for the sign-in page comes along
       // (#1846): without it, a browser that never signed in shows the stock colours.
       const signInTheme = await signInThemeFor(policy).catch(() => undefined);
-      const { devices } = sanitizeOrganisationPolicy(policy.organisation);
       return NextResponse.json(
-        {
-          ...policy,
-          signInTheme,
-          forceEnabledPlugins: [],
-          pushRelays: [],
-          pushRelayUrl: '',
-          pushRelayUrlLocked: false,
-          defaultSidebarApps: [],
-          // Signatures, domain lists and scopes describe the organisation
-          // and only apply once someone is signed in. Two switches are needed
-          // before that, with their everyone-level value: the login page shows
-          // the install card (#1959), and the mobile app sets up push with a
-          // password sign-in. The app reads a missing pushWithoutContent as
-          // not known, so it is always there.
-          organisation: { devices: { ...(devices.noInstallPrompt ? { noInstallPrompt: true } : {}), pushWithoutContent: devices.pushWithoutContent } },
-          scopes: [],
-          directorySameDomainOnly: false,
-          directoryHiddenLocalparts: [],
-        },
+        publicPolicy(policy, signInTheme),
         { headers: { 'Cache-Control': 'no-store', [POLICY_SCOPE_HEADER]: 'public' } },
       );
     }
