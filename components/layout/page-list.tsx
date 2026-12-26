@@ -51,11 +51,12 @@ export function PageListPane({ label, back, search, footer, listRef, tour, child
             </Button>
           </div>
         )}
-        <nav ref={listRef} aria-label={label} className="flex-1 overflow-y-auto py-2" data-tour={tour} data-page-list="">
-          <div className="px-2 pb-1">{search}</div>
+        {/* Above the list, not in it: it stays when the list scrolls. */}
+        <div className="px-2 pt-2">{search}</div>
+        <nav ref={listRef} aria-label={label} className="flex-1 overflow-y-auto pt-1 pb-2" data-tour={tour} data-page-list="">
           {children}
         </nav>
-        <div className="border-t border-border px-1 py-1">{footer}</div>
+        <div className="flex min-h-[calc(3.5rem+1px)] flex-col justify-center border-t border-border px-1 py-1">{footer}</div>
       </div>
       <ResizeHandle pane="sidebar" {...pane.handleProps} />
     </>

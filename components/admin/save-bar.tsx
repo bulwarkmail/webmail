@@ -64,12 +64,13 @@ export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLab
       role="region"
       aria-label={t('unsaved_changes')}
       data-testid="admin-save-bar"
-      className="border-t border-border bg-background py-3"
+      // As tall as the foot of the list beside it (PageListPane).
+      className="flex min-h-[calc(3.5rem+1px)] flex-col justify-center border-t border-border bg-background py-2"
     >
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
         <div className="min-w-0 text-sm">
           <span className="font-medium text-foreground">{t('unsaved_changes')}</span>
-          {note && <span className="text-muted-foreground"> &middot; {note}</span>}
+          {note && <span className="ms-3 text-muted-foreground">{note}</span>}
         </div>
         <div className="flex items-center gap-2">
           {onDiscard && (

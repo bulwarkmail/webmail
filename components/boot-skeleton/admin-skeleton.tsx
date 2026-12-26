@@ -187,12 +187,12 @@ export function AdminSkeletonBody({ page, embedded = false, backLabel, searchLab
           </div>
         )}
 
-        <div className="flex-1 overflow-hidden py-2">
-          <div className="px-2 pb-1"><SearchField placeholder={searchLabel} /></div>
+        <div className="px-2 pt-2"><SearchField placeholder={searchLabel} /></div>
+        <div className="flex-1 overflow-hidden pt-1 pb-2">
           <PageRows active={page} names={names} />
         </div>
 
-        <div className="border-t border-border px-1 py-1">
+        <div className="flex min-h-[calc(3.5rem+1px)] flex-col justify-center border-t border-border px-1 py-1">
           <div className="-mx-1 pb-1"><AdminSessionLinksSkeleton labels={sessionLabels} /></div>
           <AboutFooterSkeleton />
         </div>
