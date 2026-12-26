@@ -121,9 +121,9 @@ describe("a group's calendar next to the user's own", () => {
     expect(open([team, own])).toEqual({ value: own.id, options: [team.id, own.id] });
   });
 
-  it("goes back to the own calendar after the group's was picked once", () => {
+  it("keeps the group's calendar preselected when it was picked last", () => {
     useCalendarStore.setState({ lastEventCalendarIds: { 'login-b': team.id } });
-    expect(open([team, { ...own, isTasksOnly: false }]).value).toBe(own.id);
+    expect(open([team, own]).value).toBe(team.id);
   });
 
   it('offers the only own calendar also when it is not marked as default', () => {

@@ -142,8 +142,7 @@ function ofAccount(cal: Calendar, activeAccountId: string | null | undefined): b
 /**
  * The calendar a new event preselects: the one last picked for the account
  * on screen, else that account's default calendar, else its first own one.
- * Another account's calendar only when the active one has none, and one shared
- * with the user, picked before or not, only when they have no own one.
+ * Another account's calendar only when the active one has none.
  */
 export function preferredTarget(
   targets: Calendar[],
@@ -152,11 +151,10 @@ export function preferredTarget(
 ): Calendar | undefined {
   const accountKey = targets.some((c) => c.localAccountId) ? (activeAccountId ?? '') : '';
   const remembered = lastPicked?.[accountKey];
-  const ofActive = targets.filter((c) => ofAccount(c, activeAccountId));
-  const own = ofActive.filter((c) => !c.isShared);
-  const mine = own.length > 0 ? own : ofActive;
+  const mine = targets.filter((c) => ofAccount(c, activeAccountId));
   return (remembered ? mine.find((c) => c.id === remembered) : undefined)
-    ?? own.find((c) => c.isDefault)
+    ?? mine.find((c) => c.isDefault && !c.isShared)
+    ?? mine.find((c) => !c.isShared)
     ?? mine[0]
     ?? targets.find((c) => c.isDefault)
     ?? targets[0];
