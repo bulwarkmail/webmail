@@ -80,6 +80,8 @@ interface ReaderAttachmentsProps<T extends ReaderAttachmentItem> {
   onRename?: (attachment: T) => void;
   /** Plugin actions for one attachment; renders nothing when no plugin offers any. */
   pluginMenu?: (attachment: T) => ReactNode;
+  /** Optional preview action beside the built-in download button. */
+  renderPreviewAction?: (attachment: T) => ReactNode;
   /**
    * Wraps one tile, so the viewer can add drag-out and the plugin frames
    * without this component knowing about blobs or plugins.
@@ -128,6 +130,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   onSaveToFiles,
   onRename,
   pluginMenu,
+  renderPreviewAction,
   renderItem,
   actions,
   bar = false,
@@ -216,6 +219,7 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
             {pluginMenu?.(attachment)}
             {!downloadsOff && drag.onCopyAsFile && shows("copyAsFile") && <CopyAsFileButton copy={drag.onCopyAsFile} />}
           </div>
+          {renderPreviewAction?.(attachment)}
           {!downloadsOff && shows("download") && (
             <IconButton
               label={t("download_named", { name })}

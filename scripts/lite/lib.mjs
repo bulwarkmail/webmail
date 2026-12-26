@@ -794,10 +794,20 @@ function withMetaCsp(html, policy) {
  * run in a frame of another origin instead.
  */
 export function buildStalwartEntryCsp(scriptHashes = []) {
+  const configuredViewer = process.env.NEXT_PUBLIC_IBIS_OFFICE_URL?.trim();
+  const viewer = configuredViewer ? new URL(configuredViewer) : null;
+  if (viewer && (viewer.protocol !== "https:" || viewer.username || viewer.password
+    || viewer.search || viewer.hash || !viewer.pathname.endsWith("/"))) {
+    throw new Error("NEXT_PUBLIC_IBIS_OFFICE_URL must be an HTTPS directory URL ending in /");
+  }
   return buildCsp({ connectSrc: "*" })
     .split("; ")
     .filter((directive) => !directive.startsWith("frame-ancestors"))
-    .map((directive) => (directive.startsWith("script-src ") ? `script-src 'self'${scriptHashes.map((h) => ` ${h}`).join("")}` : directive))
+    .map((directive) => {
+      if (directive.startsWith("script-src ")) return `script-src 'self'${scriptHashes.map((h) => ` ${h}`).join("")}`;
+      if (viewer && directive.startsWith("frame-src ")) return `${directive} ${viewer.origin}`;
+      return directive;
+    })
     .join("; ");
 }
 
@@ -1976,6 +1986,22 @@ it) and \`actionUpdateApps\`. Any of these is equivalent:
 
 Then open \`https://<your stalwart host>/webmail/\` and sign in with a mail
 account.
+
+## Optional Office attachment preview
+
+Set \`NEXT_PUBLIC_IBIS_OFFICE_URL\` when running
+\`npm run build:lite -- --target=stalwart\` to enable read-only DOCX, XLSX and
+PPTX previews (up to 25 MiB). Use the directory URL of a self-hosted
+[Ibis Office Web 0.8.13](https://github.com/ibisjp/ibis-office/tree/v0.8.13)
+release, such as \`https://office.example.com/ibisoffice/\`. Serve it from a
+separate HTTPS origin, allow the webmail origin in the viewer's
+\`frame-ancestors\` policy and provide an empty \`empty-resources.txt\` beside
+the viewer entry to avoid fetching external font or sound lists. If your
+reverse proxy sets \`frame-src\`, also allow the viewer's origin there.
+
+Enable this only for a viewer you trust with attachment contents. The
+preview is unavailable when downloads, outside traffic or unwatermarked
+viewing are blocked.
 
 ## Mount prefix
 

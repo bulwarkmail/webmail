@@ -40,6 +40,27 @@ describe('the policy of Lite served by Stalwart', () => {
     expect(scriptSrc).not.toContain("'unsafe-inline'");
   });
 
+  it('only adds the configured Office viewer to the frame policy', () => {
+    vi.stubEnv('NEXT_PUBLIC_IBIS_OFFICE_URL', 'https://office.example/ibis-office/');
+    try {
+      const csp = buildStalwartEntryCsp();
+      expect(directive(csp, 'frame-src')).toEqual(["'self'", 'blob:', 'https://office.example']);
+      expect(directive(csp, 'script-src')).toEqual(["'self'"]);
+      expect(directive(buildCsp(), 'frame-src')).toEqual(["'self'", 'blob:']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('rejects a viewer without HTTPS', () => {
+    vi.stubEnv('NEXT_PUBLIC_IBIS_OFFICE_URL', 'http://office.example/ibis-office/');
+    try {
+      expect(() => buildStalwartEntryCsp()).toThrow('HTTPS directory URL');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   // Control: what already holds, so a fix does not loosen it.
   it('still forbids plugins, a moved base and eval', () => {
     const csp = buildStalwartEntryCsp();
