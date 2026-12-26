@@ -354,12 +354,14 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const [pendingHighlight, setPendingHighlight] = useState<{ tab: SettingsTabId; label: string; pluginId?: string; advanced?: boolean } | null>(null);
   const isDesktop = useIsDesktop();
   // Narrowing the window (or turning a tablet) keeps the page that was open
-  // instead of dropping back to the page list.
-  const wasDesktop = useRef(isDesktop);
-  useEffect(() => {
-    if (wasDesktop.current && !isDesktop) setMobileShowContent(true);
-    wasDesktop.current = isDesktop;
-  }, [isDesktop]);
+  // instead of dropping back to the page list. Adjusted during render so the
+  // page stays mounted through the crossing instead of flashing the list for
+  // one frame (which would unmount open dialogs such as the Sieve editor).
+  const [wasDesktop, setWasDesktop] = useState(isDesktop);
+  if (wasDesktop !== isDesktop) {
+    setWasDesktop(isDesktop);
+    if (wasDesktop && !isDesktop) setMobileShowContent(true);
+  }
 
   const messages = useMessages() as Record<string, unknown>;
   const allPlugins = usePluginStore((s) => s.plugins);
@@ -1046,103 +1048,47 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     </>
   );
 
-  // Mobile layout
-  if (!isDesktop) {
-    const phoneFooter = (
-      <>
-        {!isEmbedded && (
-          <NavigationRail
-            orientation="horizontal"
-            onManageApps={handleManageApps}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-          />
-        )}
-        <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-      </>
-    );
-    if (mobileShowContent) {
-      return (
-        <div className={cn("flex flex-col bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
-          <AppTopBannerSlot />
-          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
-            <IconButton label={t('back_to_settings')} size="icon-lg" onClick={() => window.history.back()}>
-              <ArrowLeft />
-            </IconButton>
-            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{activeTabLabel}</h1>
-            <PhoneHeaderActions />
-          </div>
-
-          {/* A key per page: a page opens at its top, not at the scroll offset of the one before. */}
-          <AppMain key={effectiveActiveTab} embedded={isEmbedded} label={activeTabLabel} className="relative flex-1 overflow-y-auto p-4">
-            {renderTabContent()}
-          </AppMain>
-
-          {phoneFooter}
-        </div>
-      );
-    }
-
-    return (
-      <div className={cn("flex flex-col bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
-        <AppTopBannerSlot />
-        <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
-          {!isEmbedded && (
-            <IconButton label={t('back_to_mail')} size="icon-lg" onClick={() => router.push('/')}>
-              <ArrowLeft />
-            </IconButton>
-          )}
-          <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{t('title')}</h1>
-          <PhoneHeaderActions />
-        </div>
-
-        <AppMain
-          key="settings-page-list"
-          ref={attachMobileList}
-          onScroll={(e) => { mobileListScrollTop.current = e.currentTarget.scrollTop; }}
-          embedded={isEmbedded}
-          label={t('title')}
-          className="relative flex-1 overflow-y-auto"
-          data-tour="settings-tabs"
-        >
-          <div className="px-2 pt-2 pb-1">
-            {searchField}
-          </div>
-          {pageGroups(true)}
-          <SidebarRule />
-
-          <div className="px-1">
-            <HelpLinks className="px-3 py-2" />
-            <AdvancedSettingsSwitch />
-          </div>
-          <SidebarRule />
-          <div className="pb-2">
-            <SidebarItem icon={<LogOut />} label={tSidebar('sign_out')} className="text-destructive hover:text-destructive" onSelect={() => logout()} />
-          </div>
-        </AppMain>
-
-        {phoneFooter}
-      </div>
-    );
-  }
-
-  // Desktop layout
-  const settingsMain = (
-      <AppMain key={effectiveActiveTab} ref={attachContentScroll as (el: HTMLElement | null) => void} embedded={isEmbedded} label={activeTabLabel} className="relative flex-1 overflow-y-auto">
-        <div className={effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6"}>
-          {/* The page's heading for screen readers; the sidebar shows which
-              page is open (the phone header has a visible one). */}
-          <h1 className="sr-only">{activeTabLabel}</h1>
-          {renderTabContent()}
-        </div>
-      </AppMain>
+  // One tree for phone content and desktop so narrowing/widening across the
+  // phone breakpoint keeps the open page (and any open dialog or unsaved text)
+  // mounted at the same position in the tree.
+  const showMobileList = !isDesktop && !mobileShowContent && !(wasDesktop && !isDesktop);
+  const phoneFooter = !isDesktop && (
+    <>
+      {!isEmbedded && (
+        <NavigationRail
+          orientation="horizontal"
+          onManageApps={handleManageApps}
+          onInlineApp={handleInlineApp}
+          onCloseInlineApp={closeInlineApp}
+          activeAppId={inlineApp?.id ?? null}
+        />
+      )}
+      <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
+    </>
   );
+
+  const settingsMain = (
+    <AppMain
+      key={effectiveActiveTab}
+      ref={isDesktop ? (attachContentScroll as (el: HTMLElement | null) => void) : undefined}
+      embedded={isEmbedded}
+      label={activeTabLabel}
+      className={cn("relative flex-1 overflow-y-auto", !isDesktop && "p-4")}
+    >
+      <div className={isDesktop ? (effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6") : undefined}>
+        {/* The page's heading for screen readers; the sidebar shows which
+            page is open (the phone header has a visible one). */}
+        {isDesktop && <h1 className="sr-only">{activeTabLabel}</h1>}
+        {renderTabContent()}
+      </div>
+    </AppMain>
+  );
+
   return (
-    <div className={cn("flex flex-col", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
-      {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
+    <div className={cn("flex flex-col", isDesktop && mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
+      {isDesktop && !isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
-      {mvShell && (
+      {isDesktop && mvShell && (
         <MvTopBar
           showMenuButton={false}
           onManageApps={handleManageApps}
@@ -1151,8 +1097,29 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           activeAppId={inlineApp?.id ?? null}
         />
       )}
-      <div data-mv-card={mvShell ? "" : undefined} className={cn("flex flex-1 min-h-0", mvShell && "mb-4 mx-4")}>
-      {!isEmbedded && !mvShell && (
+      {!isDesktop && (
+        showMobileList ? (
+          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
+            {!isEmbedded && (
+              <IconButton label={t('back_to_mail')} size="icon-lg" onClick={() => router.push('/')}>
+                <ArrowLeft />
+              </IconButton>
+            )}
+            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{t('title')}</h1>
+            <PhoneHeaderActions />
+          </div>
+        ) : (
+          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
+            <IconButton label={t('back_to_settings')} size="icon-lg" onClick={() => window.history.back()}>
+              <ArrowLeft />
+            </IconButton>
+            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{activeTabLabel}</h1>
+            <PhoneHeaderActions />
+          </div>
+        )
+      )}
+      <div data-mv-card={isDesktop && mvShell ? "" : undefined} className={cn("flex flex-1 min-h-0", isDesktop && mvShell && "mb-4 mx-4")}>
+      {isDesktop && !isEmbedded && !mvShell && (
         <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
           <NavigationRail
             collapsed
@@ -1166,48 +1133,74 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         </div>
       )}
 
-      {inlineApp && (
+      {isDesktop && inlineApp && (
         <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
       )}
-      {!inlineApp && (
-      <>
-      {/* At the foot only the Advanced switch (and the operator's help links, when set):
-          the About card is a page at the end of the list, so the footer doesn't take
-          room from the pages on short screens. */}
-      <PageListPane
-        label={t('title')}
-        back={proInterface ? undefined : { label: t('back_to_mail'), onClick: () => router.push('/') }}
-        search={searchField}
-        tour="settings-tabs"
-        footer={<>
-          <HelpLinks className="px-3 py-2" />
-          <AdvancedSettingsSwitch />
-        </>}
-      >
-        {pageGroups(false)}
-      </PageListPane>
-
-      {/* The page under a row with its name and the plugin side panel's
-          button, like the reader's toolbar, lined up with the sidebar's h-14
-          row. The same element with or without the panel, so a page keeps
-          what was typed when the panel starts or stops docking. */}
-      <div className="flex-1 min-w-0 flex flex-col" data-settings-side-panel-column="">
-        {(sidePanel.docks || !isEmbedded) && (
-          <div data-window-only={sidePanel.docks ? undefined : ""} className={cn("items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0", sidePanel.docks ? "flex" : "hidden")} data-settings-panel-row="" data-app-bar="">
-            {/* The page's h1 below names it for screen readers. */}
-            <div className="flex-1 min-w-0 truncate text-sm font-semibold" aria-hidden="true">{activeTabLabel}</div>
-            {sidePanel.toggle}
-          </div>
-        )}
-        <div ref={sidePanel.rowRef} className="relative flex flex-1 min-h-0">
-          {settingsMain}
-          {sidePanel.panel}
-        </div>
-      </div>
-      </>
+      {isDesktop && !inlineApp && (
+        /* At the foot only the Advanced switch (and the operator's help links, when set):
+           the About card is a page at the end of the list, so the footer doesn't take
+           room from the pages on short screens. */
+        <PageListPane
+          label={t('title')}
+          back={proInterface ? undefined : { label: t('back_to_mail'), onClick: () => router.push('/') }}
+          search={searchField}
+          tour="settings-tabs"
+          footer={<>
+            <HelpLinks className="px-3 py-2" />
+            <AdvancedSettingsSwitch />
+          </>}
+        >
+          {pageGroups(false)}
+        </PageListPane>
       )}
-      <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
+      {!(isDesktop && inlineApp) && (
+        /* The page under a row with its name and the plugin side panel's
+           button, like the reader's toolbar, lined up with the sidebar's h-14
+           row. The same element with or without the panel, and on phone or
+           desktop, so a page keeps what was typed across breakpoint changes
+           and when the panel starts or stops docking. */
+        <div className="flex-1 min-w-0 flex flex-col" data-settings-side-panel-column={isDesktop ? "" : undefined}>
+          {isDesktop && (sidePanel.docks || !isEmbedded) && (
+            <div data-window-only={sidePanel.docks ? undefined : ""} className={cn("items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0", sidePanel.docks ? "flex" : "hidden")} data-settings-panel-row="" data-app-bar="">
+              {/* The page's h1 below names it for screen readers. */}
+              <div className="flex-1 min-w-0 truncate text-sm font-semibold" aria-hidden="true">{activeTabLabel}</div>
+              {sidePanel.toggle}
+            </div>
+          )}
+          <div ref={isDesktop ? sidePanel.rowRef : undefined} className="relative flex flex-1 min-h-0">
+            {showMobileList ? (
+              <AppMain
+                key="settings-page-list"
+                ref={attachMobileList}
+                onScroll={(e) => { mobileListScrollTop.current = e.currentTarget.scrollTop; }}
+                embedded={isEmbedded}
+                label={t('title')}
+                className="relative flex-1 overflow-y-auto"
+                data-tour="settings-tabs"
+              >
+                <div className="px-2 pt-2 pb-1">
+                  {searchField}
+                </div>
+                {pageGroups(true)}
+                <SidebarRule />
+
+                <div className="px-1">
+                  <HelpLinks className="px-3 py-2" />
+                  <AdvancedSettingsSwitch />
+                </div>
+                <SidebarRule />
+                <div className="pb-2">
+                  <SidebarItem icon={<LogOut />} label={tSidebar('sign_out')} className="text-destructive hover:text-destructive" onSelect={() => logout()} />
+                </div>
+              </AppMain>
+            ) : settingsMain}
+            {isDesktop && sidePanel.panel}
+          </div>
+        </div>
+      )}
+      {isDesktop && <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />}
       </div>
+      {phoneFooter}
     </div>
   );
 }
