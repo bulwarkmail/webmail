@@ -622,7 +622,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
             'flex w-full flex-col overflow-hidden bg-background text-foreground',
             full
               ? 'h-full pt-[var(--app-top-inset)]'
-              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border animate-in slide-in-from-bottom-4 duration-200',
+              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border transition-transform animate-in slide-in-from-bottom-4 duration-200',
           )}
           style={drag.style}
           data-plugin-dialog={current.pluginId}
