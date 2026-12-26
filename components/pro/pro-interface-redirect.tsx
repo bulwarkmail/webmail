@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { historyEntryTab } from "@/hooks/use-browser-navigation";
@@ -63,6 +64,12 @@ export function ProInterfaceRedirect() {
   // but the route is still /pro, with the shell mounted. Nothing to cover.
   const shellIsUp = useSelectedLayoutSegment() === 'pro';
   const takingOver = proInterface && isDesktop && !shellIsUp && (matchSurface(pathname) !== null || pluginPageOf(pathname) !== null);
+
+  // The boot script found nobody signed in: since the sign-in the skeletons are the pages' again.
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  useLayoutEffect(() => {
+    if (isAuthenticated) document.documentElement.removeAttribute("data-boot-auth");
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!proInterface || !isDesktop) return;

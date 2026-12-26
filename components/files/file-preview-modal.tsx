@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ExternalLink, Printer } from "@/components/icons";
+import { ExternalLink, FitWidth, Printer, Search, ZoomIn, ZoomOut } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
-import { PreviewShell, useBackdropClose, type PreviewLayer, type PreviewNeighbours } from "@/components/files/preview-shell";
-import { IconButton } from "@/components/ui/icon-button";
+import { PreviewShell, useBackdropClose, type PreviewAction, type PreviewLayer, type PreviewNeighbours } from "@/components/files/preview-shell";
+import { PdfController } from "@/components/files/pdf-controller";
+import { PdfPageField, PdfSearch, PdfView, usePdfState } from "@/components/files/pdf-view";
+import { cn } from "@/lib/cn";
 import { ZoomableImage } from "@/components/files/zoomable-image";
 import { getFilePreviewKind, imageBlobUrl, imageDataUrl, isInlineSafeBlob, previewBlobType, toInertBlob } from "@/lib/file-preview";
-import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { EmlPreview, emlPrintFields, usePreviewRemoteContentBlocked, type EmlAttachment, type ParsedEml } from "@/components/files/eml-preview";
 import { FilePreviewPluginSection } from "@/components/files/file-preview-plugin-section";
@@ -49,14 +50,6 @@ function htmlAttachmentBody(html: string, blockRemote: boolean, linksOff?: Links
   // An attachment of a message reported as phishing: its links are off too.
   return linksOff ? turnOffLinks(clean, linksOff) : clean;
 }
-
-// pdf.js-based inline viewer for mobile (no native inline PDF viewer). Loaded
-// only on the mobile PDF path so pdfjs-dist + its worker never reach the
-// desktop bundle.
-const PdfMobileViewer = dynamic(
-  () => import("@/components/files/pdf-mobile-viewer").then((m) => m.PdfMobileViewer),
-  { ssr: false },
-);
 
 /**
  * A message attached without a file name gets one made up from its type or
@@ -171,9 +164,9 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const tCommon = useTranslations("common");
   const tViewer = useTranslations("email_viewer");
   const timeFormat = useSettingsStore((state) => state.timeFormat);
-  // No downloads: no download button, no new tab, no save from the
-  // browser's own PDF viewer or media controls. No printing: the PDF goes
-  // through pdf.js, which has no print button. The preview itself stays.
+  // No downloads: no download button, no new tab, no save from the media
+  // controls. No printing: no print button, and Ctrl+P does nothing. The
+  // preview itself stays.
   const ownDevices = useDevicePolicy(policyAccount ?? undefined);
   const strictestDevices = useStrictestDevices();
   const devices = policyAccount === undefined ? strictestDevices : ownDevices;
@@ -185,16 +178,21 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   } : {};
   const watermark = useWatermarkText(policyAccount ?? undefined, { strictest: policyAccount === undefined });
   const tPhishing = useTranslations("phishing_report");
+  const linkOffTitle = tPhishing("link_off");
+  const linkOffNote = tPhishing("link_off_note");
+  // The same object while the texts are: a new one loads the file again.
   const linksOffText = useMemo<LinksOffText | undefined>(
-    () => (linksOff ? { title: tPhishing("link_off"), note: tPhishing("link_off_note") } : undefined),
-    [linksOff, tPhishing],
+    () => (linksOff ? { title: linkOffTitle, note: linkOffNote } : undefined),
+    [linksOff, linkOffTitle, linkOffNote],
   );
   const [content, setContent] = useState<string | null>(null);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [resolvedFileType, setResolvedFileType] = useState(() => getFilePreviewKind(name));
-  const [pdfInlineSupported, setPdfInlineSupported] = useState(true);
+  const [pdf] = useState(() => new PdfController());
+  const pdfState = usePdfState(pdf);
+  const [canPrintPdfs, setCanPrintPdfs] = useState(true);
   // The Blob behind objectUrl when it may open as a top-level navigation.
   // Blob URLs inherit our origin, so opening a script-bearing type
   // (text/html, image/svg+xml, ...) in a new tab would execute it in-origin;
@@ -202,10 +200,9 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const [newTabBlob, setNewTabBlob] = useState<Blob | null>(null);
   const [emlContent, setEmlContent] = useState<ParsedEml | null>(null);
   const [emlBlob, setEmlBlob] = useState<Blob | null>(null);
-  // The PDF blob itself, kept alongside its object URL: the pdf.js mobile
-  // viewer needs the bytes, because fetching the blob: URL is blocked by CSP
-  // connect-src (#871). The URL is still what the <iframe> and the
-  // open-in-new-tab fallback use.
+  // The PDF blob itself, kept alongside its object URL: pdf.js needs the
+  // bytes, because fetching the blob: URL is blocked by CSP connect-src
+  // (#871). The URL is what Print and "Open in new tab" use.
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   // The sanitised body of an HTML attachment, which the preview's frame shows and Print prints.
   const [htmlBody, setHtmlBody] = useState<string | null>(null);
@@ -219,22 +216,19 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   // close it first and come back here.
   const [nestedPreview, setNestedPreview] = useState<{ name: string; blob: Blob } | null>(null);
 
-  // Decide whether to render the PDF in a plain <iframe> (desktop) or with the
-  // pdf.js canvas viewer (mobile). navigator.pdfViewerEnabled is the standard
-  // signal and correctly reports false on Android Chrome (no inline viewer).
-  // iOS Safari is the exception: it reports true (it can show PDFs on top-frame
-  // navigation) yet renders only the FIRST page inside an <iframe> - a
-  // long-standing WebKit limitation - so it must use pdf.js too. Detect iOS
-  // (incl. iPadOS, which spoofs a "Macintosh" UA but exposes touch points).
+  // A PDF prints through the browser's own viewer. navigator.pdfViewerEnabled
+  // says false on Android Chrome, which has none. iOS (and iPadOS, which calls
+  // itself a Macintosh but has touch points) says true and prints only the
+  // first page from a frame.
   useEffect(() => {
     const nav = navigator as Navigator & { pdfViewerEnabled?: boolean };
     const isIOS =
       /iPad|iPhone|iPod/.test(nav.userAgent) ||
       (nav.maxTouchPoints > 1 && /Macintosh/.test(nav.userAgent));
     if (isIOS) {
-      setPdfInlineSupported(false);
+      setCanPrintPdfs(false);
     } else if (typeof nav.pdfViewerEnabled === "boolean") {
-      setPdfInlineSupported(nav.pdfViewerEnabled);
+      setCanPrintPdfs(nav.pdfViewerEnabled);
     }
   }, []);
 
@@ -245,13 +239,9 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const fileType = resolvedFileType;
   // The browser's own tab for it has no watermark, and prints.
   const newTabAllowed = !devices.noDownloads && !devices.noPrint && !devices.watermark;
-  // The browser's own PDF viewer has Download and Print buttons of its own.
-  const pdfViaPdfJs = devices.noDownloads || devices.noPrint;
-  // Print in the header too, the same in every browser and in the desktop
-  // app: through the browser's PDF viewer, from a frame of its own. Not on
-  // phones, which have no PDF viewer to print from, nor where the
-  // organisation turns printing off.
-  const canPrintPdf = fileType === "pdf" && pdfInlineSupported && !devices.noPrint;
+  // Through the browser's PDF viewer, from a frame of its own. Not on phones,
+  // which have none, nor where the organisation turns printing off.
+  const canPrintPdf = fileType === "pdf" && canPrintPdfs && !devices.noPrint;
   // The other kinds print as a page of their own (lib/print-file.ts), an
   // attached message like one from the reader; on phones too. Not audio or
   // video.
@@ -377,6 +367,19 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
     void printPdfUrl(objectUrl, undefined, pdfBlob);
   }, [autoPrint, loading, error, objectUrl, canPrintPdf, pdfBlob]);
 
+  const printRef = useRef<(() => void) | null>(null);
+  const onKey = useCallback((e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p") {
+      printRef.current?.();
+      return true;
+    }
+    if (e.key === "Escape" && pdf.get().searchOpen) {
+      pdf.closeSearch();
+      return true;
+    }
+    return pdf.key(e);
+  }, [pdf]);
+
   // In place of this frame, not on top of it: one frame at a time takes
   // Escape and the arrows. This one keeps its state and its Back entry.
   if (nestedPreview && nestedContent) {
@@ -429,6 +432,35 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
     }
   };
 
+  const loaded = !loading && !error;
+  const showsPdf = loaded && fileType === "pdf" && !!pdfBlob;
+  const pdfReady = showsPdf && pdfState.status === "ready";
+  // A PDF that waits for its password prints as an empty page.
+  const print = !loaded || (showsPdf && pdfState.status === "password") ? null
+    : objectUrl && canPrintPdf ? () => { void printPdfUrl(objectUrl, undefined, pdfBlob); }
+    : canPrintFile ? () => { void printPreviewed(); }
+    : null;
+  printRef.current = print;
+  // An installed app hands the new window to the system browser, which
+  // cannot load our blob: URL (#865): no dead button there.
+  const openInNewTab = objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && newTabAllowed && canOpenUrlInNewWindow(objectUrl)
+    ? () => { window.open(objectUrl, "_blank", "noopener,noreferrer"); }
+    : null;
+  const menuActions: PreviewAction[] = [
+    ...(pdfReady ? [{ id: "fit-width", label: t("fit_width"), icon: FitWidth, onClick: () => pdf.fitWidth() }] : []),
+    ...(print ? [{ id: "print", label: tCommon("print"), icon: Printer, onClick: print, testId: "preview-print" }] : []),
+    ...(openInNewTab ? [{ id: "new-tab", label: t("open_in_new_tab"), icon: ExternalLink, onClick: openInNewTab }] : []),
+  ];
+  const viewActions: PreviewAction[] = pdfReady ? [
+    { id: "zoom-out", label: t("zoom_out"), icon: ZoomOut, onClick: () => pdf.zoom(-1) },
+    { id: "zoom-in", label: t("zoom_in"), icon: ZoomIn, onClick: () => pdf.zoom(1) },
+    { id: "search", label: tCommon("search"), icon: Search, onClick: () => pdf.openSearch(), apart: true },
+  ] : [];
+  const inPane = layer === "pane";
+  // In a tab the file has the whole of it; over the page it is a sheet on the dimmed page.
+  const sheet = inPane ? "h-full w-full overflow-auto bg-background p-6" : "max-h-full w-full max-w-4xl overflow-auto rounded-lg bg-background p-6";
+  const note = inPane ? "w-full max-w-lg p-8" : "w-full max-w-lg rounded-lg bg-background p-8";
+
   return (
     <PreviewShell
       name={emlSubject ?? name}
@@ -438,40 +470,30 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
       source={source}
       layer={layer}
       nested={nested}
-      // An installed app hands the new window to the system browser, which
-      // cannot load our blob: URL (#865): no dead button there.
-      actions={(
+      onKey={onKey}
+      tools={(extraAction || pdfReady) ? (
         <>
           {extraAction && (
-            <Button size="sm" variant="outline" className="me-1" data-testid="preview-extra-action" onClick={extraAction.onClick}>
+            <Button size="sm" variant="outline" className="me-1 shrink-0" data-testid="preview-extra-action" onClick={extraAction.onClick}>
               {extraAction.label}
             </Button>
           )}
-          {objectUrl && canPrintPdf && !loading && !error && (
-            <IconButton label={tCommon("print")} onClick={() => { void printPdfUrl(objectUrl, undefined, pdfBlob); }} data-testid="preview-print">
-              <Printer />
-            </IconButton>
-          )}
-          {canPrintFile && !loading && !error && (
-            <IconButton label={tCommon("print")} onClick={() => { void printPreviewed(); }} data-testid="preview-print">
-              <Printer />
-            </IconButton>
-          )}
-          {objectUrl && newTabBlob && isInlineSafeBlob(newTabBlob) && newTabAllowed && canOpenUrlInNewWindow(objectUrl) && (
-            <IconButton label={t("open_in_new_tab")} onClick={() => { if (isInlineSafeBlob(newTabBlob)) window.open(objectUrl, "_blank", "noopener,noreferrer"); }}>
-              <ExternalLink />
-            </IconButton>
-          )}
+          {pdfReady && <PdfPageField pdf={pdf} />}
         </>
-      )}
+      ) : undefined}
+      viewActions={viewActions}
+      menuActions={menuActions}
+      search={pdfReady && pdfState.searchOpen ? <PdfSearch pdf={pdf} /> : undefined}
     >
       <div
-        className="relative flex-1 min-h-0 flex items-center justify-center overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]"
+        className={cn(
+          "relative flex-1 min-h-0 flex items-center justify-center overflow-auto",
+          !inPane && !showsPdf && "p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]",
+        )}
         // The preview follows its account's "No downloads" (DevicePolicyHost); without one, the strictest.
         {...(policyAccount !== undefined ? { [DEVICE_ACCOUNT_ATTR]: (typeof policyAccount === "object" && policyAccount !== null ? deviceSubjectOf(policyAccount) : policyAccount) ?? "" } : {})}
       >
-        {loading && <Spinner label={t("loading")} className="w-8 h-8 text-white/80" />}
-        {!loading && !error && <Watermark text={watermark} />}
+        {loading && <Spinner label={t("loading")} className={cn("w-8 h-8", inPane ? "text-muted-foreground" : "text-white/80")} />}
 
         {error && (
           <p className="text-sm text-destructive">{t("preview_error")}</p>
@@ -479,7 +501,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && (fileType === "text") && content !== null && (
           <pre
-            className="bg-background rounded-lg p-6 max-w-4xl w-full max-h-full overflow-auto text-sm font-mono whitespace-pre-wrap break-words"
+            className={cn(sheet, "text-sm font-mono whitespace-pre-wrap break-words")}
             onClick={(e) => e.stopPropagation()}
           >
             {content}
@@ -487,7 +509,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         )}
 
         {!loading && !error && fileType === "unsupported" && (
-          <div className="bg-background rounded-lg p-8 max-w-sm w-full text-center" onClick={(e) => e.stopPropagation()}>
+          <div className={cn(note, "text-center")} onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-medium break-all" dir="auto">{name}</p>
             <p className="mt-3 text-sm text-muted-foreground">{tUx("no_preview")}</p>
           </div>
@@ -495,7 +517,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && fileType === "markdown" && content !== null && (
           <div
-            className="bg-background rounded-lg p-6 max-w-4xl w-full max-h-full overflow-auto text-sm"
+            className={cn(sheet, "text-sm")}
             onClick={(e) => e.stopPropagation()}
           >
             <SimpleMarkdown content={content} containerRef={markdownRef} />
@@ -503,7 +525,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         )}
 
         {!loading && !error && fileType === "eml" && emlContent && (
-          <EmlPreview message={emlContent} onOpenAttachment={openEmlAttachment} linksOff={linksOff} downloadsOff={downloadsOff} printOff={devices.noPrint} />
+          <EmlPreview message={emlContent} onOpenAttachment={openEmlAttachment} linksOff={linksOff} downloadsOff={downloadsOff} printOff={devices.noPrint} fill={inPane} />
         )}
 
         {!loading && !error && fileType === "image" && objectUrl && (
@@ -516,40 +538,30 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
           <iframe
             srcDoc={attachmentFrameDocument(restrictMediaControls(htmlBody, downloadsOff), blockRemote, { noPrint: devices.noPrint, noDownloads: downloadsOff })}
             sandbox=""
-            className="w-full max-w-5xl h-full rounded-lg bg-white"
+            className={cn("h-full w-full bg-white", !inPane && "max-w-5xl rounded-lg")}
             title={name}
             onClick={(e) => e.stopPropagation()}
           />
         )}
 
-        {!loading && !error && fileType === "pdf" && objectUrl && pdfInlineSupported && !pdfViaPdfJs && (
-          // <iframe> renders PDFs reliably across desktop Chromium, Firefox,
-          // and Safari from a blob: URL. <object> was prone to falling back to
-          // a silent download when the blob's Content-Type wasn't recognised.
-          <iframe
-            src={objectUrl}
-            className="w-full max-w-5xl h-full rounded-lg bg-white"
-            title={name}
-            onClick={(e) => e.stopPropagation()}
+        {showsPdf && (
+          <PdfView
+            pdf={pdf}
+            blob={pdfBlob}
+            name={name}
+            linksOff={linksOff}
+            subject={policyAccount}
+            downloadsOff={downloadsOff}
+            instead={[
+              ...(downloadsOff ? [] : [{ label: t("download"), onClick: download }]),
+              ...(openInNewTab ? [{ label: t("open_in_new_tab"), onClick: openInNewTab }] : []),
+            ]}
           />
-        )}
-
-        {!loading && !error && fileType === "pdf" && objectUrl && pdfBlob && (!pdfInlineSupported || pdfViaPdfJs) && (
-          // Mobile browsers can't show a PDF inline in an <iframe> (Android: a
-          // blank frame / silent download; iOS: only the first page), so render
-          // it with pdf.js (canvas) instead. The header's open-in-new-tab /
-          // download actions are the fallback if pdf.js can't render the doc.
-          <div
-            className="w-full max-w-3xl h-full overflow-auto rounded-lg bg-neutral-200 dark:bg-neutral-800 p-2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <PdfMobileViewer url={objectUrl} blob={pdfBlob} allowNewTab={newTabAllowed} />
-          </div>
         )}
 
         {!loading && !error && fileType === "audio" && objectUrl && (
-          <div className="bg-background rounded-lg p-8 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
-            <p className="text-sm font-medium mb-4 text-center">{name}</p>
+          <div className={note} onClick={(e) => e.stopPropagation()}>
+            {!inPane && <p className="text-sm font-medium mb-4 text-center">{name}</p>}
             <audio controls className="w-full" src={objectUrl} {...mediaControls} />
           </div>
         )}
@@ -559,11 +571,12 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
             controls
             {...mediaControls}
             disablePictureInPicture={downloadsOff || undefined}
-            className="max-w-4xl max-h-full rounded-lg"
+            className={cn("max-h-full", inPane ? "h-full w-full bg-black" : "max-w-4xl rounded-lg")}
             src={objectUrl}
             onClick={(e) => e.stopPropagation()}
           />
         )}
+        {loaded && <Watermark text={watermark} />}
       </div>
       <FilePreviewPluginSection file={file} />
     </PreviewShell>

@@ -15,6 +15,7 @@ scripts/
 !scripts/compile-hints.mjs
 !scripts/build-plugin-sandbox.mjs
 !scripts/build-pst-worker.mjs
+!scripts/copy-pdfjs-data.mjs
 !scripts/build-store-worker.mjs
 !scripts/fetch-sqlite3mc.mjs
 !scripts/healthcheck.mjs
@@ -25,6 +26,8 @@ public/plugin-sandbox-assets/
 # Built in the image by scripts/build-store-worker.mjs
 public/store-worker.js
 public/sqlite3mc/
+# Copied in the image by scripts/copy-pdfjs-data.mjs
+public/pdfjs/
 TODO.md
 *.md
 !README.md

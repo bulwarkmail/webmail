@@ -83,6 +83,11 @@ describe('what a cold start imports', () => {
     expect(modules.has('components/admin/admin-page-icons.ts')).toBe(false);
   });
 
+  it('leaves the admin console to its page and its tab', () => {
+    expect(reached('app/(main)/admin/')).toEqual([]);
+    expect(modules.has('components/admin/admin-shell.tsx')).toBe(false);
+  });
+
   it('loads the desktop app hosts only in the desktop app', () => {
     for (const host of [
       'components/desktop/desktop-host.tsx',

@@ -3,7 +3,7 @@
 // read. Runs in the app page (the worker is a same-origin file; the CSP
 // refuses blob: workers).
 
-import { liteMountedAssetUrl } from '@/lib/lite';
+import { loadPdfJs } from '@/lib/pdfjs';
 import { MAX_PDF_PAGES, MAX_TEXT_CHARS, MIN_PDF_CHARS_PER_PAGE, TEXT_BUDGET_SLACK, type ExtractedText } from './types';
 import { TextSink } from './sink';
 
@@ -19,20 +19,15 @@ interface PdfDoc {
 /** Longest a PDF may take to read before the read gives up. */
 export const PDF_TIMEOUT_MS = 30_000;
 
-async function loadPdfJs(): Promise<PdfLib> {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = liteMountedAssetUrl(new URL(
-    'pdfjs-dist/build/pdf.worker.min.mjs',
-    import.meta.url,
-  ).toString());
-  return pdfjs as unknown as PdfLib;
+async function loadLib(): Promise<PdfLib> {
+  return await loadPdfJs() as unknown as PdfLib;
 }
 
-let loader: () => Promise<PdfLib> = loadPdfJs;
+let loader: () => Promise<PdfLib> = loadLib;
 
 /** Swap the pdf.js loader (tests). Without an argument the real one comes back. */
 export function setPdfLoader(next?: () => Promise<PdfLib>): void {
-  loader = next ?? loadPdfJs;
+  loader = next ?? loadLib;
 }
 
 /** The text items of one page as lines: a new line where pdf.js marks one. */

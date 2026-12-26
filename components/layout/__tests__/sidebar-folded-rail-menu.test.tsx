@@ -84,10 +84,10 @@ const trackScroll = () => Object.defineProperty(nav(), 'scrollTop', {
   },
 });
 
-/** Keys down the menu to Rules ›. */
-const downToRules = () => {
-  for (let i = 0; i < 20 && document.activeElement?.getAttribute('data-testid') !== 'mailbox-rules'; i++) key('ArrowDown');
-  expect(document.activeElement?.getAttribute('data-testid')).toBe('mailbox-rules');
+/** Keys down the menu to More actions ›. */
+const downToMore = () => {
+  for (let i = 0; i < 20 && document.activeElement?.getAttribute('data-testid') !== 'ctx-more'; i++) key('ArrowDown');
+  expect(document.activeElement?.getAttribute('data-testid')).toBe('ctx-more');
 };
 
 describe('a folder menu from the folded column', () => {
@@ -113,7 +113,7 @@ describe('a folder menu from the folded column', () => {
     useUIStore.setState({ sidebarCollapsed: false } as never);
   });
 
-  it('keeps the names a hover showed and the menu open while the pointer crosses the page into the menu and Rules', () => {
+  it('keeps the names a hover showed and the menu open while the pointer crosses the page into the menu and More actions', () => {
     vi.useFakeTimers();
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     trackScroll();
@@ -133,8 +133,8 @@ describe('a folder menu from the folded column', () => {
     expect(labels()).toBe(true);
     expect(menu()).not.toBeNull();
 
-    // Rules › opens on hover; into its panel, across the gap beside it.
-    fireEvent.mouseEnter(screen.getByTestId('mailbox-rules').parentElement!);
+    // More actions › opens on hover; into its panel, across the gap beside it.
+    fireEvent.mouseEnter(screen.getByTestId('ctx-more').parentElement!);
     act(() => { vi.advanceTimersByTime(400); });
     expect(submenu()).not.toBeNull();
     pointerAt(520, 320);
@@ -190,7 +190,7 @@ describe('a folder menu from the folded column', () => {
     expect(document.activeElement).toBe(item('travel'));
   });
 
-  it('keeps the drawer All folders opened and its menu open when Right arrow goes into Rules', () => {
+  it('keeps the drawer All folders opened and its menu open when Right arrow goes into More actions', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     fireEvent.click(screen.getByTestId('folded-all-folders'));
     expect(drawer()).not.toBeNull();
@@ -201,7 +201,7 @@ describe('a folder menu from the folded column', () => {
     expect(menu()!.contains(document.activeElement)).toBe(true);
     expect(drawer()).not.toBeNull();
 
-    downToRules();
+    downToMore();
     key('ArrowRight');
     expect(submenu()).not.toBeNull();
     expect(submenu()!.contains(document.activeElement)).toBe(true);
@@ -211,7 +211,7 @@ describe('a folder menu from the folded column', () => {
     // Escape closes Rules, then the menu; the focus is back on the folder.
     key('Escape');
     expect(submenu()).toBeNull();
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('mailbox-rules');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('ctx-more');
     key('Escape');
     expect(menu()).toBeNull();
     expect(drawer()).not.toBeNull();
@@ -222,8 +222,8 @@ describe('a folder menu from the folded column', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     fireEvent.click(screen.getByTestId('folded-all-folders'));
     rightClick(item('travel'), 60, 80);
-    fireEvent.pointerDown(screen.getByTestId('mailbox-rules'));
-    fireEvent.click(screen.getByTestId('mailbox-rules'));
+    fireEvent.pointerDown(screen.getByTestId('ctx-more'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(drawer()).not.toBeNull();
     expect(submenu()).not.toBeNull();
   });
@@ -244,7 +244,7 @@ describe('a folder menu from the folded column', () => {
     expect(labels()).toBe(false);
     expect(menu()).not.toBeNull();
 
-    downToRules();
+    downToMore();
     key('ArrowRight');
     act(() => { vi.advanceTimersByTime(400); });
     expect(menu()).not.toBeNull();

@@ -181,7 +181,6 @@ export function PluginsPage() {
     <div>
       <AdminPageHeader
         title={nav.page('plugins')}
-        description={t('page_description')}
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -222,7 +221,7 @@ export function PluginsPage() {
         confirmText={review?.installedVersion ? tExtension('update') : tExtension('install')}
       />
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description={t('policy_description')}>
           {/* A line, not a box with a second Turn on button: the switch right under it does that. */}
           {!pluginsEnabled && !policyLoadFailed && (

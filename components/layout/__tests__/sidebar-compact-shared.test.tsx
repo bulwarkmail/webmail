@@ -104,6 +104,7 @@ describe('Sidebar compact shared mailboxes (#1342)', () => {
     fireEvent.contextMenu(within(sales()).getAllByTestId('folder-row')[0]);
     expect(screen.getByTitle('sales@example.com')).toBeTruthy();
     expect(screen.getByTestId('mailbox-new-subfolder')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-hide-shared-account'));
 
     expect(useSettingsStore.getState().hiddenSharedMailAccounts).toEqual({ 'login-a': ['g1'] });
@@ -199,10 +200,12 @@ describe('Sidebar compact shared mailboxes (#1342)', () => {
     render(<Sidebar mailboxes={support} selectedMailbox="inbox" />);
 
     fireEvent.contextMenu(within(compactRows()[1]).getAllByTestId('folder-row')[0]);
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByText('mark_folder_tree_read')).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
 
     fireEvent.contextMenu(within(sales()).getAllByTestId('folder-row')[0]);
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.getByText('mark_folder_tree_read')).toBeTruthy();
   });
 

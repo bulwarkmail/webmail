@@ -418,7 +418,6 @@
     "detail_no_subject": "بدون موضوع",
     "detail_calendar": "تقویم",
     "detail_source": "منبع",
-    "active_account": "فعال",
     "switching_account": "در حال تعویض حساب..."
   },
   "pwaLaunch": {
@@ -1932,7 +1931,10 @@
         "default": "پیش‌فرض",
         "mountain_view": "تمام‌عرض",
         "tabs": "تب‌ها",
-        "tabs_narrow": "به پنجرهٔ پهن‌تری نیاز دارد"
+        "tabs_narrow": "به پنجرهٔ پهن‌تری نیاز دارد",
+        "tabs_theme": "پوستهٔ {name} کل پنجره را برای تب‌ها می‌چیند.",
+        "tabs_theme_use": "استفاده از {name}",
+        "tabs_theme_no": "نه، ممنون"
       },
       "animations": {
         "label": "فعال کردن انیمیشن‌ها",
@@ -3014,7 +3016,6 @@
       "title": "پوشه‌ها",
       "description": "مدیریت پوشه‌های ایمیل و تخصیص نقش‌های استاندارد",
       "folder_list": "پوشه‌های شما",
-      "folder_list_description": "روی آیکون پوشه کلیک کنید تا سفارشی شود",
       "standard_roles": "نقش‌های استاندارد پوشه",
       "standard_roles_description": "تخصیص پوشه‌ها به نقش‌های استاندارد مانند صندوق ورودی، ارسال شده، زباله‌دان و غیره",
       "role_inbox": "صندوق ورودی",
@@ -3563,6 +3564,9 @@
       },
       "preview": {
         "label": "پیش‌نمایش"
+      },
+      "account": {
+        "label": "حسابی که باز می‌شود"
       }
     },
     "advanced_switch": {
@@ -6465,7 +6469,6 @@
     "unstar": "حذف از مورد علاقه‌ها",
     "expand_folder": "باز کردن {name}",
     "collapse_folder": "بستن {name}",
-    "sidebar_hint": "پوشه‌های مورد علاقه و فایل‌هایی که باز کرده‌اید اینجا نمایش داده می‌شوند.",
     "breadcrumbs": "مسیر پوشه",
     "show_path": "نمایش پوشه‌های پنهان در مسیر",
     "selected_count": "{count, plural, one {۱ مورد انتخاب شد} other {# مورد انتخاب شد}}",
@@ -6505,7 +6508,11 @@
     "previous_file": "فایل قبلی",
     "next_file": "فایل بعدی",
     "loading": "در حال بارگیری…",
-    "name_taken": "این نام از قبل در این پوشه استفاده شده است."
+    "name_taken": "این نام از قبل در این پوشه استفاده شده است.",
+    "fit_width": "اندازهٔ عرض",
+    "pdf_password": "این PDF با گذرواژه محافظت شده است.",
+    "pdf_damaged": "این PDF خراب است و نمایش داده نمی‌شود.",
+    "always_open_account": "همیشه این حساب باز شود"
   },
   "ux_pim_files": {
     "conflict_title": "{name} از قبل وجود دارد.",
@@ -8004,7 +8011,11 @@
       "compose_window_label": "نوشتن پیام‌ها همیشه در پنجرهٔ جدید",
       "compose_window_description": "پیام‌های جدید، پاسخ‌ها، بازارسال‌ها و پیش‌نویس‌ها به‌جای پنجرهٔ اصلی در پنجرهٔ جداگانه باز می‌شوند.",
       "restore_label": "باز کردن دوبارهٔ پنجره‌ها هنگام شروع",
-      "restore_description": "پنجره‌های پیام و پیش‌نویس که هنگام خروج باز بودند برمی‌گردند."
+      "restore_description": "پنجره‌های پیام و پیش‌نویس که هنگام خروج باز بودند برمی‌گردند.",
+      "zoom_label": "بزرگ‌نمایی",
+      "zoom_description": "برای همهٔ پنجره‌های برنامه.",
+      "connection_label": "اتصال",
+      "connection_description": "با نشانی ایمیل شما یا از راه Bulwark سازمان شما."
     },
     "attachment": {
       "open": "باز کردن",
@@ -9881,7 +9892,6 @@
       "saved": "افزونه‌ها ذخیره شدند. کاربران دفعهٔ بعد که Bulwark را باز یا دوباره بارگیری کنند، تغییر را دریافت می‌کنند.",
       "upload_updated": "«{name}» به {version} به‌روزرسانی شد{warnings, plural, =0 {} one { (# هشدار)} other { (# هشدار)}}.",
       "upload_installed": "«{name}» نصب شد{warnings, plural, =0 {} one { (# هشدار)} other { (# هشدار)}}.",
-      "page_description": "افزونه‌هایی که برای همهٔ کاربران این Bulwark نصب شده‌اند. برای پیکربندی، یکی را باز کنید.",
       "upload": "بارگذاری افزونه",
       "review_update_title": "«{name}» به {version} به‌روزرسانی شود؟",
       "review_install_title": "«{name}» {version} نصب شود؟",

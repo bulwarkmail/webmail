@@ -5,6 +5,7 @@ import {
   useProTabStore,
   normalizeProTabState,
   registerProTabCloseInterceptor,
+  storedTabs,
   type ProTab,
   type ProTabCoreState,
   type ProPaneId,
@@ -767,5 +768,27 @@ describe('the next and previous tab', () => {
     const before = useProTabStore.getState().activeSplitTabId;
     activateNeighbor(1);
     expect(useProTabStore.getState().activeSplitTabId).toBe(before);
+  });
+});
+
+describe('the admin console\'s tab', () => {
+  beforeEach(() => seed({ tabs: [homeTab()] }));
+
+  it('is stored with its page but not with a link\'s query, which can hold an activation code', () => {
+    const { openTab, showAdminPage } = useProTabStore.getState();
+    openTab('admin');
+    showAdminPage('/admin/license?activate=ABCD-1234#licence');
+    const [stored] = storedTabs(useProTabStore.getState().tabs).filter((tab) => tab.kind === 'admin');
+    expect(stored.adminPath).toBe('/admin/license');
+    expect(JSON.stringify(stored)).not.toContain('ABCD');
+  });
+
+  it('opens again on the page it was closed on', () => {
+    const { openTab, showAdminPage, closeTab, reopenClosedTab } = useProTabStore.getState();
+    const id = openTab('admin');
+    showAdminPage('/admin/branding');
+    closeTab(id);
+    reopenClosedTab();
+    expect(useProTabStore.getState().tabs.find((tab) => tab.kind === 'admin')?.adminPath).toBe('/admin/branding');
   });
 });

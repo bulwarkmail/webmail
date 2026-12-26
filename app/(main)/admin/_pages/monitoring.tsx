@@ -142,7 +142,7 @@ export function MonitoringPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={nav.page('monitoring')} description={nav.description('monitoring')} />
+        <AdminPageHeader title={nav.page('monitoring')} />
         <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
@@ -153,8 +153,8 @@ export function MonitoringPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('monitoring')} description={nav.description('monitoring')} />
-      <div className="space-y-10">
+      <AdminPageHeader title={nav.page('monitoring')} />
+      <div className="space-y-8">
         <SectionNav />
 
         <SettingsSection id="errors" title={nav.section('monitoring', 'errors')}>

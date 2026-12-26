@@ -143,9 +143,9 @@ describe('the folded folder column with many folders', () => {
     render(<Sidebar mailboxes={own} selectedMailbox="trash" />);
     // Over the filled item, not under it.
     expect(row('trash').querySelector('[data-testid="folded-selected"]')!.className).toContain('z-10');
-    expect(row('trash').querySelector('button')!.className).toContain('bg-accent');
+    expect(row('trash').querySelector('button')!.className).toContain('bg-primary/12');
     expect(row('inbox').querySelector('[data-testid="folded-selected"]')).toBeNull();
-    expect(row('inbox').querySelector('button')!.className).not.toContain('bg-accent');
+    expect(row('inbox').querySelector('button')!.className).not.toContain('bg-primary/12');
   });
 
   it('scrolls on its own, never sideways, with a thin scrollbar', () => {

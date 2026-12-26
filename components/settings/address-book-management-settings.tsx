@@ -288,6 +288,8 @@ function BooksOfAccount() {
           <IconButton
             label={tContacts("row_actions", { name: bookName(book) })}
             className="@lg:hidden flex-shrink-0 text-muted-foreground"
+            aria-haspopup="menu"
+            aria-expanded={contextMenu.isOpen && contextMenu.data?.id === book.id}
             onClick={(e) => openContextMenuFrom(e.currentTarget, book, "end")}
           >
             <MoreVertical />

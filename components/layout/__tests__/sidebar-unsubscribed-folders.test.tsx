@@ -68,6 +68,7 @@ describe('Sidebar unsubscribed folders (#1398)', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="Inbox" />);
 
     fireEvent.contextMenu(screen.getByText('Projects'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-hide-folder'));
 
     await waitFor(() => expect(updateMailbox).toHaveBeenCalledWith('Projects', { isSubscribed: false }, undefined));
@@ -80,6 +81,7 @@ describe('Sidebar unsubscribed folders (#1398)', () => {
     fireEvent.contextMenu(screen.getAllByTestId('folder-row').find((el) => el.getAttribute('data-mailbox-id') === 'Inbox')!);
     // The menu did open, for a folder without the hide item.
     expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-hide-folder')).toBeNull();
   });
 });

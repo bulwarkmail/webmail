@@ -22,6 +22,13 @@ export function changeConnectionAvailable(): boolean {
   return typeof getDesktopBridge()?.menu?.changeConnection === 'function';
 }
 
+/** The same, and no policy forces the connection: then the app leaves the line out of its own menu. */
+export async function changeConnectionAllowed(): Promise<boolean> {
+  if (!changeConnectionAvailable()) return false;
+  const menus = await getDesktopBridge()?.menu?.bar?.menus?.().catch(() => null);
+  return !menus || menus.some((menu) => menu.items.some((item) => item.id === 'file.switchMode'));
+}
+
 /**
  * Asks, then restarts. False when the answer was no, or nothing could ask. `page` 'org':
  * the first screen opens on the organisation's web address instead of the email address,

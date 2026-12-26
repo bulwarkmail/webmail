@@ -418,7 +418,6 @@
     "detail_no_subject": "Sense assumpte",
     "detail_calendar": "Calendari",
     "detail_source": "Origen",
-    "active_account": "Actiu",
     "switching_account": "Canviant de compte..."
   },
   "pwaLaunch": {
@@ -1938,7 +1937,10 @@
         "default": "Predeterminat",
         "mountain_view": "Amplada completa",
         "tabs": "Pestanyes",
-        "tabs_narrow": "Cal una finestra més ampla"
+        "tabs_narrow": "Cal una finestra més ampla",
+        "tabs_theme": "El tema {name} organitza tota la finestra per a les pestanyes.",
+        "tabs_theme_use": "Utilitza {name}",
+        "tabs_theme_no": "No, gràcies"
       },
       "animations": {
         "label": "Activa les animacions",
@@ -3020,7 +3022,6 @@
       "title": "Carpetes",
       "description": "Gestioneu les carpetes de correu i assigneu-hi rols estàndard",
       "folder_list": "Les vostres carpetes",
-      "folder_list_description": "Feu clic a la icona d'una carpeta per personalitzar-la",
       "standard_roles": "Rols estàndard de carpeta",
       "standard_roles_description": "Assigneu quines carpetes s'utilitzen per als rols estàndard de la bústia, com la safata d'entrada, els enviats, la paperera, etc.",
       "role_inbox": "Safata d'entrada",
@@ -3569,6 +3570,9 @@
       },
       "preview": {
         "label": "Previsualització"
+      },
+      "account": {
+        "label": "Compte que s'obre"
       }
     },
     "advanced_switch": {
@@ -6471,7 +6475,6 @@
     "unstar": "Treu de preferits",
     "expand_folder": "Desplega {name}",
     "collapse_folder": "Plega {name}",
-    "sidebar_hint": "Les carpetes preferides i els fitxers oberts apareixen aquí.",
     "breadcrumbs": "Camí de la carpeta",
     "show_path": "Mostra les carpetes ocultes del camí",
     "selected_count": "{count, plural, one {1 seleccionat} other {# seleccionats}}",
@@ -6511,7 +6514,11 @@
     "previous_file": "Fitxer anterior",
     "next_file": "Fitxer següent",
     "loading": "S'està carregant…",
-    "name_taken": "Aquest nom ja es fa servir en aquesta carpeta."
+    "name_taken": "Aquest nom ja es fa servir en aquesta carpeta.",
+    "fit_width": "Ajusta a l'amplada",
+    "pdf_password": "Aquest PDF està protegit amb una contrasenya.",
+    "pdf_damaged": "Aquest PDF està malmès i no es pot mostrar.",
+    "always_open_account": "Obre sempre aquest compte"
   },
   "ux_pim_files": {
     "conflict_title": "{name} ja existeix.",
@@ -8010,7 +8017,11 @@
       "compose_window_label": "Escriu sempre els missatges en una finestra nova",
       "compose_window_description": "Els missatges nous, les respostes, els reenviaments i els esborranys s'obren en una finestra pròpia en lloc de la finestra principal.",
       "restore_label": "Torna a obrir les finestres en iniciar",
-      "restore_description": "Les finestres de missatges i esborranys obertes en sortir tornen a aparèixer."
+      "restore_description": "Les finestres de missatges i esborranys obertes en sortir tornen a aparèixer.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Per a totes les finestres de l'aplicació.",
+      "connection_label": "Connexió",
+      "connection_description": "Amb la vostra adreça electrònica o a través del Bulwark de la vostra organització."
     },
     "attachment": {
       "open": "Obre",
@@ -9887,7 +9898,6 @@
       "saved": "S'han desat els connectors. Els usuaris reben el canvi la propera vegada que obren o recarreguen Bulwark.",
       "upload_updated": "«{name}» s'ha actualitzat a {version}{warnings, plural, =0 {} one { (# avís)} many { (# avisos)} other { (# avisos)}}.",
       "upload_installed": "«{name}» s'ha instal·lat{warnings, plural, =0 {} one { (# avís)} many { (# avisos)} other { (# avisos)}}.",
-      "page_description": "Connectors instal·lats per a tots els usuaris d'aquest Bulwark. Obriu-ne un per configurar-lo.",
       "upload": "Puja un connector",
       "review_update_title": "Voleu actualitzar «{name}» a {version}?",
       "review_install_title": "Voleu instal·lar «{name}» {version}?",

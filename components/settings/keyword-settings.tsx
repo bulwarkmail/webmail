@@ -829,9 +829,8 @@ export function KeywordSettings() {
                 setIsAdding(true);
                 setEditingId(null);
               }}
-              className="border-dashed text-muted-foreground hover:text-foreground"
             >
-              <Plus />
+              <Plus className="w-4 h-4 me-1.5" />
               {t("add_keyword")}
             </Button>
             {emailKeywords.length > 1 && (

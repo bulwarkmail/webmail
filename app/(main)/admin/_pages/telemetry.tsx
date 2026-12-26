@@ -144,7 +144,7 @@ export function TelemetryPage() {
     } finally { setBusy(null); }
   }
 
-  const header = <AdminPageHeader title={nav.page('telemetry')} description={nav.description('telemetry')} />;
+  const header = <AdminPageHeader title={nav.page('telemetry')} />;
 
   if (!loading && !status) {
     return (
@@ -206,7 +206,7 @@ export function TelemetryPage() {
       {header}
 
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <ConfigNote>
           {t.rich('intro', { strong })}{' '}
           <a

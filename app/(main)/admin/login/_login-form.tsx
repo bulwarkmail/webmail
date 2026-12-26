@@ -9,7 +9,9 @@ import { useDocumentTitle } from '@/hooks/use-document-title';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
 import { parkRedirectAfterLogin } from '@/lib/auth/parked-sign-in';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
-import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
+import { apiFetch, getPathPrefix, toRouterPath, withBasePath } from '@/lib/browser-navigation';
+import { flushComposers } from '@/lib/compose-flush-registry';
+import { adminUrl } from '@/hooks/use-admin-navigation';
 import { safeAdminNext } from '@/lib/connector/admin-next';
 import { cn } from '@/lib/cn';
 
@@ -20,23 +22,31 @@ interface Props {
   sso: boolean;
   /** The account that just signed in through the provider is no admin here. */
   denied?: boolean;
+  /** In a tab of the Pro shell: the console takes over there once the password was right. */
+  onSignedIn?: () => void;
 }
+
+/** How long leaving for the provider waits for the open composers to save. */
+const LEAVE_FLUSH_MS = 5000;
 
 const buttonClass = 'w-full h-10 rounded-md font-medium text-sm disabled:opacity-50 disabled:pointer-events-none transition-all duration-200';
 const primaryButton = 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm';
 const secondaryButton = 'border border-input bg-background text-foreground hover:bg-accent';
 
-/** Where signing in leads: the admin page that was asked for, else the overview. */
-function nextAdminPath(): string {
-  return safeAdminNext(new URLSearchParams(window.location.search).get('next')) ?? '/admin';
+/** Where signing in leads: the admin page that was asked for, else the overview. In a tab that is the tab's page. */
+function nextAdminPath(inTab: boolean): string {
+  if (!inTab) return safeAdminNext(new URLSearchParams(window.location.search).get('next')) ?? '/admin';
+  const url = adminUrl();
+  return safeAdminNext(toRouterPath(`${url.pathname}${url.search}`)) ?? '/admin';
 }
 
-export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
+export function AdminLoginForm({ passwordLogin, sso, denied = false, onSignedIn }: Props) {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('admin.login');
   // The webmail's own sign-in words where they are the same.
   const tLogin = useTranslations('login');
+  const tLimits = useTranslations('session_limits');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(denied ? t('denied') : '');
   const [loading, setLoading] = useState(false);
@@ -78,7 +88,8 @@ export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
       // safeAdminNext() is the gate: it is the only path here that comes out
       // of a URL rather than out of a fixed template. A version pick (an
       // install link to one version of an extension) rides in its query.
-      router.push(nextAdminPath());
+      if (onSignedIn) onSignedIn();
+      else router.push(nextAdminPath(false));
     } catch {
       setError(t('network_error'));
     } finally {
@@ -92,11 +103,20 @@ export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
    * was signed in already. The login page starts the provider sign-in for
    * ?sso=1, and returns to the path parked for it.
    */
-  function handleSso() {
+  async function handleSso() {
     setLeaving(true);
+    // The tabs beside this one go with the page: what is being written is saved first.
+    if (onSignedIn) {
+      const saved = await flushComposers(LEAVE_FLUSH_MS);
+      if (saved.failed > 0 || saved.timedOut) {
+        setError(tLimits('drafts_not_saved'));
+        setLeaving(false);
+        return;
+      }
+    }
     const prefix = getPathPrefix();
     try {
-      parkRedirectAfterLogin(`${prefix}${nextAdminPath()}`);
+      parkRedirectAfterLogin(`${prefix}${nextAdminPath(!!onSignedIn)}`);
       sessionStorage.setItem(ADMIN_SSO_ATTEMPT_KEY, '1');
     } catch { /* sessionStorage unavailable: the sign-in lands in the mailbox */ }
     // Next to an account that is signed in already, this one is added.
@@ -105,7 +125,7 @@ export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className={cn('flex items-center justify-center bg-background px-4', onSignedIn ? 'h-full overflow-y-auto' : 'min-h-screen')}>
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           {logoLight ? (
@@ -137,7 +157,7 @@ export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
           )}
 
           {sso && (
-            <button type="button" onClick={handleSso} disabled={leaving} className={cn(buttonClass, primaryButton)}>
+            <button type="button" onClick={() => void handleSso()} disabled={leaving} className={cn(buttonClass, primaryButton)}>
               {tLogin('sign_in_sso')}
             </button>
           )}

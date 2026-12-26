@@ -75,7 +75,7 @@ export function renderRailFooter({
             if (adminActive && activeAppId) {
               e.preventDefault();
               onCloseInlineApp?.();
-            }
+            } else handleNavClick('admin')(e);
           }}
           className={cn(
             "flex items-center justify-center w-10 h-10 rounded-md transition-colors relative",

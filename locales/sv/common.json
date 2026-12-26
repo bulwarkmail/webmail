@@ -418,7 +418,6 @@
     "detail_no_subject": "Inget ämne",
     "detail_calendar": "Kalender",
     "detail_source": "Källa",
-    "active_account": "Aktivt",
     "switching_account": "Byter konto..."
   },
   "pwaLaunch": {
@@ -1943,7 +1942,10 @@
         "default": "Standard",
         "mountain_view": "Full bredd",
         "tabs": "Flikar",
-        "tabs_narrow": "Kräver ett bredare fönster"
+        "tabs_narrow": "Kräver ett bredare fönster",
+        "tabs_theme": "Temat {name} ordnar hela fönstret för flikar.",
+        "tabs_theme_use": "Använd {name}",
+        "tabs_theme_no": "Nej tack"
       },
       "animations": {
         "label": "Aktivera animeringar",
@@ -3025,7 +3027,6 @@
       "title": "Mappar",
       "description": "Hantera dina e-postmappar och tilldela standardroller",
       "folder_list": "Dina mappar",
-      "folder_list_description": "Klicka på en mappikon för att anpassa den",
       "standard_roles": "Standardroller för mappar",
       "standard_roles_description": "Ange vilka mappar som används för standardroller som Inkorg, Skickat, Papperskorg m.fl.",
       "role_inbox": "Inkorg",
@@ -3574,6 +3575,9 @@
       },
       "preview": {
         "label": "Förhandsgranskning"
+      },
+      "account": {
+        "label": "Konto som öppnas"
       }
     },
     "advanced_switch": {
@@ -6476,7 +6480,6 @@
     "unstar": "Ta bort stjärnmärkning",
     "expand_folder": "Fäll ut {name}",
     "collapse_folder": "Fäll ihop {name}",
-    "sidebar_hint": "Stjärnmärk mappar och öppna filer för att hitta dem här.",
     "breadcrumbs": "Mappsökväg",
     "show_path": "Visa dolda mappar i sökvägen",
     "selected_count": "{count, plural, one {1 markerad} other {# markerade}}",
@@ -6516,7 +6519,11 @@
     "previous_file": "Föregående fil",
     "next_file": "Nästa fil",
     "loading": "Läser in…",
-    "name_taken": "Namnet används redan i den här mappen."
+    "name_taken": "Namnet används redan i den här mappen.",
+    "fit_width": "Anpassa till bredden",
+    "pdf_password": "Den här PDF-filen är skyddad med ett lösenord.",
+    "pdf_damaged": "Den här PDF-filen är skadad och kan inte visas.",
+    "always_open_account": "Öppna alltid det här kontot"
   },
   "ux_pim_files": {
     "conflict_title": "{name} finns redan.",
@@ -8015,7 +8022,11 @@
       "compose_window_label": "Skriv alltid meddelanden i ett nytt fönster",
       "compose_window_description": "Nya meddelanden, svar, vidarebefordringar och utkast öppnas i ett eget fönster i stället för i huvudfönstret.",
       "restore_label": "Öppna fönster igen vid start",
-      "restore_description": "Meddelande- och utkastfönster som var öppna när du avslutade kommer tillbaka."
+      "restore_description": "Meddelande- och utkastfönster som var öppna när du avslutade kommer tillbaka.",
+      "zoom_label": "Zooma",
+      "zoom_description": "För alla fönster i appen.",
+      "connection_label": "Anslutning",
+      "connection_description": "Med din e-postadress eller via din organisations Bulwark."
     },
     "attachment": {
       "open": "Öppna",
@@ -9892,7 +9903,6 @@
       "saved": "Insticksprogrammen har sparats. Användarna får ändringen nästa gång de öppnar eller läser in Bulwark igen.",
       "upload_updated": "”{name}” har uppdaterats till {version}{warnings, plural, =0 {} one { (# varning)} other { (# varningar)}}.",
       "upload_installed": "”{name}” har installerats{warnings, plural, =0 {} one { (# varning)} other { (# varningar)}}.",
-      "page_description": "Insticksprogram som är installerade för alla användare av den här Bulwark. Öppna ett för att ställa in det.",
       "upload": "Ladda upp insticksprogram",
       "review_update_title": "Uppdatera ”{name}” till {version}?",
       "review_install_title": "Installera ”{name}” {version}?",

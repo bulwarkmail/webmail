@@ -111,7 +111,7 @@ const DESKTOP_BRIDGE = {
   platform: 'win32',
   mode: 'standalone',
   windows: {},
-  menu: { bar: { setPinned: () => {}, onEvent: () => () => {} } },
+  menu: { changeConnection: () => {}, zoom: { level: async () => 100, step: async () => 100 }, bar: { setPinned: () => {}, onEvent: () => () => {} } },
   os: {
     getStatus: async () => ({
       settings: {

@@ -418,7 +418,6 @@
     "detail_no_subject": "Uten emne",
     "detail_calendar": "Kalender",
     "detail_source": "Kilde",
-    "active_account": "Aktiv",
     "switching_account": "Bytter konto..."
   },
   "pwaLaunch": {
@@ -1935,7 +1934,10 @@
         "default": "Standard",
         "mountain_view": "Full bredde",
         "tabs": "Faner",
-        "tabs_narrow": "Krever et bredere vindu"
+        "tabs_narrow": "Krever et bredere vindu",
+        "tabs_theme": "Temaet {name} ordner hele vinduet for faner.",
+        "tabs_theme_use": "Bruk {name}",
+        "tabs_theme_no": "Nei takk"
       },
       "animations": {
         "label": "Aktiver animasjoner",
@@ -3017,7 +3019,6 @@
       "title": "Mapper",
       "description": "Administrer e-postmappene dine og tildel standardroller",
       "folder_list": "Dine mapper",
-      "folder_list_description": "Klikk på et mappeikon for å tilpasse det",
       "standard_roles": "Standardroller for mapper",
       "standard_roles_description": "Velg hvilke mapper som skal ha standardroller som innboks, sendt, papirkurv osv.",
       "role_inbox": "Innboks",
@@ -3566,6 +3567,9 @@
       },
       "preview": {
         "label": "Forhåndsvisning"
+      },
+      "account": {
+        "label": "Konto som åpnes"
       }
     },
     "advanced_switch": {
@@ -6468,7 +6472,6 @@
     "unstar": "Fjern stjerne",
     "expand_folder": "Utvid {name}",
     "collapse_folder": "Skjul {name}",
-    "sidebar_hint": "Stjernemerk mapper og åpne filer for å finne dem her.",
     "breadcrumbs": "Mappesti",
     "show_path": "Vis skjulte mapper i stien",
     "selected_count": "{count, plural, one {1 valgt} other {# valgt}}",
@@ -6508,7 +6511,11 @@
     "previous_file": "Forrige fil",
     "next_file": "Neste fil",
     "loading": "Laster inn…",
-    "name_taken": "Navnet er allerede i bruk i denne mappen."
+    "name_taken": "Navnet er allerede i bruk i denne mappen.",
+    "fit_width": "Tilpass til bredden",
+    "pdf_password": "Denne PDF-en er beskyttet med et passord.",
+    "pdf_damaged": "Denne PDF-en er skadet og kan ikke vises.",
+    "always_open_account": "Åpne alltid denne kontoen"
   },
   "ux_pim_files": {
     "conflict_title": "{name} finnes allerede.",
@@ -8007,7 +8014,11 @@
       "compose_window_label": "Skriv alltid meldinger i et nytt vindu",
       "compose_window_description": "Nye meldinger, svar, videresendinger og utkast åpnes i sitt eget vindu i stedet for i hovedvinduet.",
       "restore_label": "Åpne vinduer på nytt ved start",
-      "restore_description": "Meldings- og utkastvinduer som var åpne da du avsluttet, kommer tilbake."
+      "restore_description": "Meldings- og utkastvinduer som var åpne da du avsluttet, kommer tilbake.",
+      "zoom_label": "Zoom",
+      "zoom_description": "For alle vinduene i appen.",
+      "connection_label": "Tilkobling",
+      "connection_description": "Med e-postadressen din eller via organisasjonens Bulwark."
     },
     "attachment": {
       "open": "Åpne",
@@ -9884,7 +9895,6 @@
       "saved": "Programtilleggene er lagret. Brukerne får endringen neste gang de åpner eller laster inn Bulwark på nytt.",
       "upload_updated": "«{name}» er oppdatert til {version}{warnings, plural, =0 {} one { (# advarsel)} other { (# advarsler)}}.",
       "upload_installed": "«{name}» er installert{warnings, plural, =0 {} one { (# advarsel)} other { (# advarsler)}}.",
-      "page_description": "Programtillegg som er installert for alle brukere av denne Bulwark. Åpne et for å sette det opp.",
       "upload": "Last opp programtillegg",
       "review_update_title": "Oppdatere «{name}» til {version}?",
       "review_install_title": "Installere «{name}» {version}?",

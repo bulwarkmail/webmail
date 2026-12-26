@@ -418,7 +418,6 @@
     "detail_no_subject": "Geen onderwerp",
     "detail_calendar": "Agenda",
     "detail_source": "Bron",
-    "active_account": "Actief",
     "switching_account": "Account wisselen..."
   },
   "pwaLaunch": {
@@ -1935,7 +1934,10 @@
         "default": "Standaard",
         "mountain_view": "Volledige breedte",
         "tabs": "Tabbladen",
-        "tabs_narrow": "Vereist een breder venster"
+        "tabs_narrow": "Vereist een breder venster",
+        "tabs_theme": "Het thema {name} deelt het hele venster in voor tabbladen.",
+        "tabs_theme_use": "{name} gebruiken",
+        "tabs_theme_no": "Nee, bedankt"
       },
       "animations": {
         "label": "Animaties inschakelen",
@@ -3013,7 +3015,6 @@
       "title": "Mappen",
       "description": "Beheer uw e-mailmappen en wijs standaardrollen toe",
       "folder_list": "Uw mappen",
-      "folder_list_description": "Klik op een mappictogram om het aan te passen",
       "standard_roles": "Standaard maprollen",
       "standard_roles_description": "Wijs toe welke mappen worden gebruikt voor standaardrollen zoals Postvak IN, Verzonden, Prullenbak, enz.",
       "role_inbox": "Postvak IN",
@@ -3562,6 +3563,9 @@
       },
       "preview": {
         "label": "Voorbeeld"
+      },
+      "account": {
+        "label": "Account om te openen"
       }
     },
     "search_placeholder": "Instellingen zoeken",
@@ -6114,7 +6118,6 @@
     "unstar": "Ster verwijderen",
     "expand_folder": "{name} uitvouwen",
     "collapse_folder": "{name} samenvouwen",
-    "sidebar_hint": "Geef mappen een ster en open bestanden om ze hier terug te vinden.",
     "breadcrumbs": "Mappad",
     "show_path": "Verborgen mappen in het pad tonen",
     "selected_count": "{count, plural, one {1 geselecteerd} other {# geselecteerd}}",
@@ -6154,7 +6157,11 @@
     "previous_file": "Vorig bestand",
     "next_file": "Volgend bestand",
     "loading": "Laden…",
-    "name_taken": "Deze naam wordt al gebruikt in deze map."
+    "name_taken": "Deze naam wordt al gebruikt in deze map.",
+    "fit_width": "Breedte passend maken",
+    "pdf_password": "Deze pdf is beveiligd met een wachtwoord.",
+    "pdf_damaged": "Deze pdf is beschadigd en kan niet worden getoond.",
+    "always_open_account": "Dit account altijd openen"
   },
   "ux_pim_files": {
     "conflict_title": "{name} bestaat al.",
@@ -8010,7 +8017,11 @@
       "compose_window_label": "Berichten altijd in een nieuw venster schrijven",
       "compose_window_description": "Nieuwe berichten, antwoorden, doorgestuurde berichten en concepten openen in een eigen venster in plaats van in het hoofdvenster.",
       "restore_label": "Vensters opnieuw openen bij het starten",
-      "restore_description": "Bericht- en conceptvensters die open waren bij het afsluiten, komen terug."
+      "restore_description": "Bericht- en conceptvensters die open waren bij het afsluiten, komen terug.",
+      "zoom_label": "Zoomen",
+      "zoom_description": "Voor alle vensters van de app.",
+      "connection_label": "Verbinding",
+      "connection_description": "Met je e-mailadres of via de Bulwark van je organisatie."
     },
     "attachment": {
       "open": "Openen",
@@ -9887,7 +9898,6 @@
       "saved": "Plug-ins opgeslagen. Gebruikers krijgen de wijziging wanneer ze Bulwark de volgende keer openen of opnieuw laden.",
       "upload_updated": "\"{name}\" bijgewerkt naar {version}{warnings, plural, =0 {} one { (# waarschuwing)} other { (# waarschuwingen)}}.",
       "upload_installed": "\"{name}\" geïnstalleerd{warnings, plural, =0 {} one { (# waarschuwing)} other { (# waarschuwingen)}}.",
-      "page_description": "Plug-ins die voor elke gebruiker van deze Bulwark zijn geïnstalleerd. Open er een om hem in te stellen.",
       "upload": "Plug-in uploaden",
       "review_update_title": "\"{name}\" bijwerken naar {version}?",
       "review_install_title": "\"{name}\" {version} installeren?",

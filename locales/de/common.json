@@ -340,7 +340,7 @@
     "demo_banner": "Demo-Modus",
     "demo_reset": "Zurücksetzen",
     "demo_tour": "Tour",
-    "tags": "Tags",
+    "tags": "Labels",
     "show_all_tags": "Alle anzeigen ({count})",
     "show_fewer_tags": "Weniger anzeigen",
     "folders": "Ordner",
@@ -377,7 +377,7 @@
     "mv_manage_account": "Konto verwalten",
     "mv_storage_used": "{percent} % von {total} belegt",
     "accessibility": "Barrierefreiheit",
-    "folder_hidden": "Ordner ausgeblendet. Unter Einstellungen › Ordner & Tags können Sie ihn wieder einblenden.",
+    "folder_hidden": "Ordner ausgeblendet. Unter Einstellungen › Ordner & Labels können Sie ihn wieder einblenden.",
     "folder_hide_failed": "Der Ordner konnte nicht ausgeblendet werden."
   },
   "account_unread": {
@@ -418,7 +418,6 @@
     "detail_no_subject": "Ohne Betreff",
     "detail_calendar": "Kalender",
     "detail_source": "Quelle",
-    "active_account": "Aktiv",
     "switching_account": "Account wird gewechselt..."
   },
   "pwaLaunch": {
@@ -1313,7 +1312,7 @@
     "signature": "Signatur",
     "insert_signature": "Signatur einfügen",
     "options": "Optionen",
-    "tags": "Tags",
+    "tags": "Labels",
     "option_plain_text": "Nur Text",
     "option_plain_text_hint": "Ohne Formatierung senden",
     "option_read_receipt": "Lesebestätigung anfordern",
@@ -1816,7 +1815,7 @@
       "composing": "Verfassen",
       "message_list": "Nachrichtenliste",
       "general": "Allgemein",
-      "organize": "Ordner & Tags",
+      "organize": "Ordner & Labels",
       "addons": "Erweiterungen",
       "backup": "Sicherung & Zurücksetzen",
       "accessibility": "Barrierefreiheit"
@@ -1861,7 +1860,7 @@
           "tagged_first": "Getaggte zuerst",
           "custom": "Benutzerdefiniert"
         },
-        "tag_label": "Tag",
+        "tag_label": "Label",
         "advanced_show": "Erweitert: Sortierebenen bearbeiten",
         "advanced_hide": "Erweitert ausblenden",
         "criterion_label": "Kriterium für Ebene {n}",
@@ -1869,7 +1868,7 @@
         "criteria": {
           "unread": "Ungelesen",
           "starred": "Markiert",
-          "tag": "Tag",
+          "tag": "Label",
           "receivedAt": "Empfangsdatum",
           "sentAt": "Sendedatum",
           "from": "Absender",
@@ -1899,7 +1898,7 @@
           "label": "Auf alle Ordner anwenden",
           "description": "Wenn ausgeschaltet, gilt die Reihenfolge nur für den Posteingang; andere Ordner bleiben chronologisch."
         },
-        "unsupported_note": "Ihr Mailserver unterstützt keine Sortierung nach Lesestatus, Markierung oder Tags. Diese Ebenen werden ignoriert und die Liste bleibt chronologisch."
+        "unsupported_note": "Ihr Mailserver unterstützt keine Sortierung nach Lesestatus, Markierung oder Labels. Diese Ebenen werden ignoriert und die Liste bleibt chronologisch."
       },
       "title": "Darstellung",
       "description": "Passen Sie das Aussehen Ihres Webmails an",
@@ -1936,7 +1935,10 @@
         "default": "Standard",
         "mountain_view": "Volle Breite",
         "tabs": "Tabs",
-        "tabs_narrow": "Braucht ein breiteres Fenster"
+        "tabs_narrow": "Braucht ein breiteres Fenster",
+        "tabs_theme": "Das Design {name} richtet das ganze Fenster auf Tabs aus.",
+        "tabs_theme_use": "{name} verwenden",
+        "tabs_theme_no": "Nein, danke"
       },
       "animations": {
         "label": "Animationen aktivieren",
@@ -1988,12 +1990,12 @@
         "description": "Ordner- und Label-Symbole farbig zeigen (blauer Posteingang, roter Spam, grünes Gesendet und so weiter). Schalten Sie das aus für graue Symbole."
       },
       "tint_list_rows": {
-        "label": "Nachrichtenzeilen mit Tag-Farbe einfärben",
-        "description": "Die einzelnen Nachrichtenzeilen mit der Farbe ihres ersten Tags einfärben. Deaktivieren Sie diese Option, um die Zeilen neutral zu halten; Tag-Punkte und -Markierungen zeigen die Farbe weiterhin an."
+        "label": "Nachrichtenzeilen mit Label-Farbe einfärben",
+        "description": "Die einzelnen Nachrichtenzeilen mit der Farbe ihres ersten Labels einfärben. Deaktivieren Sie diese Option, um die Zeilen neutral zu halten; Label-Punkte und -Markierungen zeigen die Farbe weiterhin an."
       },
       "show_folder_total_count": {
         "label": "Gesamtzahl der Nachrichten anzeigen",
-        "description": "Zeigt neben Ordnern und Tags die Gesamtzahl der Nachrichten zusätzlich zur Anzahl ungelesener Nachrichten an. Deaktivieren, um nur ungelesene Nachrichten anzuzeigen."
+        "description": "Zeigt neben Ordnern und Labels die Gesamtzahl der Nachrichten zusätzlich zur Anzahl ungelesener Nachrichten an. Deaktivieren, um nur ungelesene Nachrichten anzuzeigen."
       },
       "favicon_unread_badge": {
         "label": "Anzahl ungelesener Nachrichten am Tab-Symbol",
@@ -2074,7 +2076,7 @@
       "cancel": "Abbrechen",
       "migrating": "Label auf vorhandenen E-Mails aktualisieren…",
       "migration_error": "Label auf vorhandenen E-Mails konnte nicht aktualisiert werden",
-      "filters_migration_error": "Einige Filterregeln verwenden noch das alte Tag – aktualisieren Sie sie manuell",
+      "filters_migration_error": "Einige Filterregeln verwenden noch das alte Label – aktualisieren Sie sie manuell",
       "nesting": {
         "label": "Verschachtelte Labels",
         "description": "Labels unter anderen Labels verschachteln und als Baum in der Seitenleiste anzeigen."
@@ -2367,8 +2369,8 @@
         "description": "Angehängte Dateien unter jeder Nachricht zeigen, damit Sie sie direkt aus der Liste öffnen können. Die Büroklammer erscheint in jedem Fall."
       },
       "show_tag_chips": {
-        "label": "Tags in der Liste anzeigen",
-        "description": "Tags neben dem Absender oder Betreff in der Nachrichtenliste anzeigen"
+        "label": "Labels in der Liste anzeigen",
+        "description": "Labels neben dem Absender oder Betreff in der Nachrichtenliste anzeigen"
       },
       "plain_text_mode": {
         "label": "Nur Klartext",
@@ -3014,7 +3016,6 @@
       "title": "Ordner",
       "description": "Verwalten Sie Ihre E-Mail-Ordner und weisen Sie Standardrollen zu",
       "folder_list": "Ihre Ordner",
-      "folder_list_description": "Klicken Sie auf ein Ordnersymbol, um es anzupassen",
       "standard_roles": "Standard-Ordnerrollen",
       "standard_roles_description": "Legen Sie fest, welche Ordner für Standardrollen wie Posteingang, Gesendet, Papierkorb usw. verwendet werden.",
       "role_inbox": "Posteingang",
@@ -3563,6 +3564,9 @@
       },
       "preview": {
         "label": "Vorschau"
+      },
+      "account": {
+        "label": "Konto beim Öffnen"
       }
     },
     "search_placeholder": "Einstellungen durchsuchen",
@@ -3739,11 +3743,11 @@
       },
       "color_names": {
         "label": "Namen neben Farben zeigen",
-        "description": "Zeigt Tag-Namen an Nachrichten und Kalendernamen an Terminen statt nur farbiger Punkte."
+        "description": "Zeigt Label-Namen an Nachrichten und Kalendernamen an Terminen statt nur farbiger Punkte."
       },
       "cvd_palette": {
         "label": "Farben für Farbenblindheit",
-        "description": "Verwendet Farben für Tags, Ordner und Kalender, die bei Rot-Grün- oder Blau-Gelb-Schwäche unterscheidbar bleiben."
+        "description": "Verwendet Farben für Labels, Ordner und Kalender, die bei Rot-Grün- oder Blau-Gelb-Schwäche unterscheidbar bleiben."
       },
       "theme_link": {
         "label": "Design und Farbmodus",
@@ -5952,7 +5956,7 @@
     "title": "Willkommen bei Bulwark Mail",
     "description": "Entdecken Sie einen voll ausgestatteten Webmail-Client - direkt in Ihrem Browser. Alle Daten bleiben auf Ihrem Gerät, also testen Sie alles.",
     "feature_email": "E-Mails lesen & verfassen",
-    "feature_organize": "Tags, Sterne & Ordner",
+    "feature_organize": "Labels, Sterne & Ordner",
     "feature_shortcuts": "Tastenkürzel",
     "feature_privacy": "100 % private Demo",
     "hint": "Klicken Sie links auf eine E-Mail, um loszulegen, oder starten Sie die Tour.",
@@ -6115,7 +6119,6 @@
     "unstar": "Aus Favoriten entfernen",
     "expand_folder": "{name} aufklappen",
     "collapse_folder": "{name} zuklappen",
-    "sidebar_hint": "Favorisierte Ordner und geöffnete Dateien erscheinen hier.",
     "breadcrumbs": "Ordnerpfad",
     "show_path": "Ausgeblendete Ordner im Pfad anzeigen",
     "selected_count": "{count, plural, one {1 ausgewählt} other {# ausgewählt}}",
@@ -6155,7 +6158,11 @@
     "previous_file": "Vorherige Datei",
     "next_file": "Nächste Datei",
     "loading": "Wird geladen…",
-    "name_taken": "Dieser Name ist in diesem Ordner schon vergeben."
+    "name_taken": "Dieser Name ist in diesem Ordner schon vergeben.",
+    "fit_width": "An Breite anpassen",
+    "pdf_password": "Dieses PDF ist mit einem Passwort geschützt.",
+    "pdf_damaged": "Diese PDF ist beschädigt und kann nicht angezeigt werden.",
+    "always_open_account": "Dieses Konto immer öffnen"
   },
   "ux_pim_files": {
     "conflict_title": "{name} ist schon vorhanden.",
@@ -6238,7 +6245,7 @@
     "email_viewer_title": "Lesebereich",
     "email_viewer_desc": "Die ausgewählte E-Mail wird hier geöffnet. Antworten, weiterleiten, archivieren oder löschen Sie mit den Schaltflächen. Sie können auch E-Mails markieren oder Farbtags hinzufügen.",
     "keywords_title": "Farbtags",
-    "keywords_desc": "Organisieren Sie Ihre E-Mails mit farbcodierten Tags. Ziehen Sie eine E-Mail auf ein Tag oder klicken Sie mit der rechten Maustaste.",
+    "keywords_desc": "Organisieren Sie Ihre E-Mails mit farbcodierten Labels. Ziehen Sie eine E-Mail auf ein Label oder klicken Sie mit der rechten Maustaste.",
     "calendar_title": "Kalender",
     "calendar_desc": "Wechseln Sie zum Kalender, um Ihre Termine zu verwalten. Erstellen Sie Ereignisse, setzen Sie Erinnerungen und wählen Sie verschiedene Ansichten.",
     "contacts_title": "Kontakte",
@@ -8011,7 +8018,11 @@
       "compose_window_label": "Nachrichten immer in einem neuen Fenster schreiben",
       "compose_window_description": "Neue Nachrichten, Antworten, Weiterleitungen und Entwürfe öffnen sich in einem eigenen Fenster statt im Hauptfenster.",
       "restore_label": "Fenster beim Start wieder öffnen",
-      "restore_description": "Nachrichten- und Entwurfsfenster, die beim Beenden offen waren, werden wieder geöffnet."
+      "restore_description": "Nachrichten- und Entwurfsfenster, die beim Beenden offen waren, werden wieder geöffnet.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Für alle Fenster der App.",
+      "connection_label": "Verbindung",
+      "connection_description": "Mit Ihrer E-Mail-Adresse oder über das Bulwark Ihrer Organisation."
     },
     "attachment": {
       "open": "Öffnen",
@@ -9888,7 +9899,6 @@
       "saved": "Plugins gespeichert. Benutzer erhalten die Änderung, wenn sie Bulwark das nächste Mal öffnen oder neu laden.",
       "upload_updated": "„{name}“ auf {version} aktualisiert{warnings, plural, =0 {} one { (# Warnung)} other { (# Warnungen)}}.",
       "upload_installed": "„{name}“ installiert{warnings, plural, =0 {} one { (# Warnung)} other { (# Warnungen)}}.",
-      "page_description": "Plugins, die für alle Benutzer dieses Bulwark installiert sind. Öffnen Sie eines, um es einzurichten.",
       "upload": "Plugin hochladen",
       "review_update_title": "„{name}“ auf {version} aktualisieren?",
       "review_install_title": "„{name}“ {version} installieren?",
@@ -11752,7 +11762,7 @@
       "received": "Empfangen",
       "status": "Status",
       "size": "Größe",
-      "tags": "Tags",
+      "tags": "Labels",
       "account": "Konto",
       "priority": "Priorität",
       "unreadCount": "Ungelesen in der Unterhaltung",
@@ -11792,7 +11802,7 @@
       "unread": "Ungelesen",
       "starred": "Mit Stern",
       "contact": "Von meinen Kontakten",
-      "tags": "Tags",
+      "tags": "Labels",
       "attachment": "Anhang",
       "count": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
       "placeholder": "Diese Nachrichten filtern",
@@ -11803,7 +11813,7 @@
         "subject": "Betreff",
         "body": "Text"
       },
-      "tags_match": "Tags abgleichen",
+      "tags_match": "Labels abgleichen",
       "match": {
         "any": "Eines davon",
         "all": "Alle davon",
@@ -11835,8 +11845,8 @@
     "side_panel": "Seitenleiste ein- oder ausblenden",
     "toggle_read": "Als gelesen oder ungelesen markieren",
     "conversation_read": "Unterhaltung als gelesen markieren",
-    "tag": "Tag 1 bis 9 setzen oder entfernen",
-    "remove_tags": "Alle Tags entfernen",
+    "tag": "Label 1 bis 9 setzen oder entfernen",
+    "remove_tags": "Alle Labels entfernen",
     "quick_filter": "Schnellfilter",
     "search_filters": "Suche mit Filtern",
     "select_conversation": "Unterhaltung auswählen",

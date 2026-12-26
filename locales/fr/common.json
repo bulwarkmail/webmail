@@ -418,7 +418,6 @@
     "detail_no_subject": "Sans objet",
     "detail_calendar": "Calendrier",
     "detail_source": "Source",
-    "active_account": "Actif",
     "switching_account": "Changement de compte..."
   },
   "pwaLaunch": {
@@ -1939,7 +1938,10 @@
         "default": "Par défaut",
         "mountain_view": "Pleine largeur",
         "tabs": "Onglets",
-        "tabs_narrow": "Nécessite une fenêtre plus large"
+        "tabs_narrow": "Nécessite une fenêtre plus large",
+        "tabs_theme": "Le thème {name} organise toute la fenêtre pour les onglets.",
+        "tabs_theme_use": "Utiliser {name}",
+        "tabs_theme_no": "Non, merci"
       },
       "animations": {
         "label": "Activer les animations",
@@ -3017,7 +3019,6 @@
       "title": "Dossiers",
       "description": "Gérez vos dossiers de messagerie et attribuez des rôles standard",
       "folder_list": "Vos dossiers",
-      "folder_list_description": "Cliquez sur l'icône d'un dossier pour le personnaliser",
       "standard_roles": "Rôles standard des dossiers",
       "standard_roles_description": "Définissez quels dossiers sont utilisés pour les rôles standard comme Boîte de réception, Envoyés, Corbeille, etc.",
       "role_inbox": "Boîte de réception",
@@ -3566,6 +3567,9 @@
       },
       "preview": {
         "label": "Aperçu"
+      },
+      "account": {
+        "label": "Compte à ouvrir"
       }
     },
     "search_placeholder": "Rechercher dans les paramètres",
@@ -6118,7 +6122,6 @@
     "unstar": "Retirer des favoris",
     "expand_folder": "Développer {name}",
     "collapse_folder": "Réduire {name}",
-    "sidebar_hint": "Ajoutez des dossiers aux favoris et ouvrez des fichiers pour les retrouver ici.",
     "breadcrumbs": "Chemin du dossier",
     "show_path": "Afficher les dossiers masqués du chemin",
     "selected_count": "{count, plural, one {1 sélectionné} other {# sélectionnés}}",
@@ -6158,7 +6161,11 @@
     "previous_file": "Fichier précédent",
     "next_file": "Fichier suivant",
     "loading": "Chargement…",
-    "name_taken": "Ce nom est déjà utilisé dans ce dossier."
+    "name_taken": "Ce nom est déjà utilisé dans ce dossier.",
+    "fit_width": "Ajuster à la largeur",
+    "pdf_password": "Ce PDF est protégé par un mot de passe.",
+    "pdf_damaged": "Ce PDF est endommagé et ne peut pas être affiché.",
+    "always_open_account": "Toujours ouvrir ce compte"
   },
   "ux_pim_files": {
     "conflict_title": "{name} existe déjà.",
@@ -8014,7 +8021,11 @@
       "compose_window_label": "Toujours rédiger les messages dans une nouvelle fenêtre",
       "compose_window_description": "Les nouveaux messages, réponses, transferts et brouillons s'ouvrent dans leur propre fenêtre plutôt que dans la fenêtre principale.",
       "restore_label": "Rouvrir les fenêtres au démarrage",
-      "restore_description": "Les fenêtres de messages et de brouillons ouvertes à la fermeture reviennent."
+      "restore_description": "Les fenêtres de messages et de brouillons ouvertes à la fermeture reviennent.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Pour toutes les fenêtres de l'application.",
+      "connection_label": "Connexion",
+      "connection_description": "Avec votre adresse e-mail ou via le Bulwark de votre organisation."
     },
     "attachment": {
       "open": "Ouvrir",
@@ -9891,7 +9902,6 @@
       "saved": "Plugins enregistrés. Les utilisateurs reçoivent la modification la prochaine fois qu'ils ouvrent ou rechargent Bulwark.",
       "upload_updated": "« {name} » mis à jour en {version}{warnings, plural, =0 {} one { (# avertissement)} many { (# avertissements)} other { (# avertissements)}}.",
       "upload_installed": "« {name} » installé{warnings, plural, =0 {} one { (# avertissement)} many { (# avertissements)} other { (# avertissements)}}.",
-      "page_description": "Plugins installés pour tous les utilisateurs de ce Bulwark. Ouvrez-en un pour le configurer.",
       "upload": "Téléverser un plugin",
       "review_update_title": "Mettre à jour « {name} » en {version} ?",
       "review_install_title": "Installer « {name} » {version} ?",

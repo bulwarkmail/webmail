@@ -418,7 +418,6 @@
     "detail_no_subject": "بلا موضوع",
     "detail_calendar": "التقويم",
     "detail_source": "المصدر",
-    "active_account": "نشط",
     "switching_account": "جارٍ تبديل الحساب..."
   },
   "pwaLaunch": {
@@ -1933,7 +1932,10 @@
         "default": "افتراضي",
         "mountain_view": "العرض الكامل",
         "tabs": "علامات التبويب",
-        "tabs_narrow": "يتطلب نافذة أعرض"
+        "tabs_narrow": "يتطلب نافذة أعرض",
+        "tabs_theme": "تُرتّب السمة {name} النافذة بأكملها لتناسب علامات التبويب.",
+        "tabs_theme_use": "استخدام {name}",
+        "tabs_theme_no": "لا، شكرًا"
       },
       "animations": {
         "label": "تفعيل الحركات",
@@ -3015,7 +3017,6 @@
       "title": "المجلدات",
       "description": "إدارة مجلدات بريدك وتعيين الأدوار القياسية",
       "folder_list": "مجلداتك",
-      "folder_list_description": "انقر على أيقونة مجلد لتخصيصه",
       "standard_roles": "أدوار المجلدات القياسية",
       "standard_roles_description": "عيّن أي المجلدات تُستخدم للأدوار القياسية لصندوق البريد مثل الوارد، المرسل، المهملات، إلخ.",
       "role_inbox": "البريد الوارد",
@@ -3564,6 +3565,9 @@
       },
       "preview": {
         "label": "معاينة"
+      },
+      "account": {
+        "label": "الحساب الذي يُفتح"
       }
     },
     "advanced_switch": {
@@ -6466,7 +6470,6 @@
     "unstar": "إزالة من المفضّلة",
     "expand_folder": "توسيع {name}",
     "collapse_folder": "طي {name}",
-    "sidebar_hint": "تظهر هنا المجلدات المفضّلة والملفات التي فتحتها.",
     "breadcrumbs": "مسار المجلد",
     "show_path": "إظهار المجلدات المخفية في المسار",
     "selected_count": "{count, plural, zero {لم يُحدد أي عنصر} one {تم تحديد عنصر واحد} two {تم تحديد عنصرين} few {تم تحديد # عناصر} many {تم تحديد # عنصرًا} other {تم تحديد # عنصر}}",
@@ -6506,7 +6509,11 @@
     "previous_file": "الملف السابق",
     "next_file": "الملف التالي",
     "loading": "جارٍ التحميل…",
-    "name_taken": "هذا الاسم مستخدم بالفعل في هذا المجلد."
+    "name_taken": "هذا الاسم مستخدم بالفعل في هذا المجلد.",
+    "fit_width": "ملاءمة العرض",
+    "pdf_password": "ملف PDF هذا محمي بكلمة مرور.",
+    "pdf_damaged": "ملف PDF هذا تالف ولا يمكن عرضه.",
+    "always_open_account": "فتح هذا الحساب دائمًا"
   },
   "ux_pim_files": {
     "conflict_title": "{name} موجود بالفعل.",
@@ -8005,7 +8012,11 @@
       "compose_window_label": "كتابة الرسائل دائمًا في نافذة جديدة",
       "compose_window_description": "تُفتح الرسائل الجديدة والردود وإعادة التوجيه والمسودات في نافذة خاصة بها بدلًا من النافذة الرئيسية.",
       "restore_label": "إعادة فتح النوافذ عند البدء",
-      "restore_description": "تعود نوافذ الرسائل والمسودات التي كانت مفتوحة عند الخروج."
+      "restore_description": "تعود نوافذ الرسائل والمسودات التي كانت مفتوحة عند الخروج.",
+      "zoom_label": "التكبير والتصغير",
+      "zoom_description": "لجميع نوافذ التطبيق.",
+      "connection_label": "الاتصال",
+      "connection_description": "بعنوان بريدك الإلكتروني أو عبر Bulwark الخاص بمؤسستك."
     },
     "attachment": {
       "open": "فتح",
@@ -9882,7 +9893,6 @@
       "saved": "تم حفظ الإضافات. يحصل المستخدمون على التغيير عندما يفتحون Bulwark أو يعيدون تحميله في المرة التالية.",
       "upload_updated": "تم تحديث «{name}» إلى {version}{warnings, plural, =0 {} zero { (# تحذير)} one { (تحذير واحد)} two { (تحذيران)} few { (# تحذيرات)} many { (# تحذيرًا)} other { (# تحذير)}}.",
       "upload_installed": "تم تثبيت «{name}»{warnings, plural, =0 {} zero { (# تحذير)} one { (تحذير واحد)} two { (تحذيران)} few { (# تحذيرات)} many { (# تحذيرًا)} other { (# تحذير)}}.",
-      "page_description": "إضافات مثبّتة لكل مستخدمي Bulwark هذا. افتح إحداها لضبطها.",
       "upload": "رفع إضافة",
       "review_update_title": "هل تريد تحديث «{name}» إلى {version}؟",
       "review_install_title": "هل تريد تثبيت «{name}» {version}؟",

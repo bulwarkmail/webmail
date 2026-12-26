@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import {
   Upload, FolderPlus, Download, Trash2, Pencil, Copy, Clipboard, Scissors, Info, Pin, PinOff,
   FilePlus, CopyPlus, AlertCircle, FolderUp, Eye, FolderOpen,
-  RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
+  RefreshCw, Star, StarOff, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
@@ -17,10 +17,13 @@ import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { useDocumentPlaces, type DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { Avatar } from "@/components/ui/avatar";
+import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
+import { FilesAccountChoice } from "@/components/files/files-account-choice";
 import { cn } from "@/lib/cn";
+import type { AccountEntry } from "@/stores/account-store";
 import type { AskInPlace } from "@/components/ui/ask-in-place";
 import { useRowAsk } from "@/components/ui/ask-in-place";
 import { NewFileMenuItem, formatLabel, newFileChoices } from "@/components/files/new-file-menu";
@@ -71,13 +74,6 @@ interface ClipboardState {
   mode: "cut" | "copy";
   ids: string[];
   names: string[];
-}
-
-export interface AccountFolderEntry {
-  accountId: string;
-  label: string;
-  email: string;
-  avatarColor: string;
 }
 
 interface FileBrowserProps {
@@ -163,12 +159,14 @@ interface FileBrowserProps {
   onRevealNode: (id: string) => Promise<void>;
   onRemoveRecent: (id: string) => void;
   /** Pro shell only: all connected accounts surfaced as top-level folders at the root. */
-  accountFolders?: AccountFolderEntry[];
+  accountFolders?: AccountEntry[];
   onSelectAccount?: (accountId: string) => void;
   /** Pro shell only: when true, the root is a pure account picker - hide the file tools and don't render a regular listing. */
   accountPickerMode?: boolean;
   /** Pro shell only: label of the currently-attached account, shown as a breadcrumb segment after the root. */
   accountLabel?: string | null;
+  /** The login whose files these are, where it is chosen here (the tabs layout). */
+  accountId?: string | null;
   /** JMAP client for the browsing account, used by the share dialog to list principals. */
   client?: IJMAPClient | null;
   /** Files account id of the browsing account; used to exclude self from the share picker. */
@@ -259,6 +257,7 @@ export function FileBrowser({
   onSelectAccount,
   accountPickerMode,
   accountLabel,
+  accountId,
   client,
   ownAccountId,
   sharingEnabled,
@@ -989,6 +988,9 @@ export function FileBrowser({
       const withFolders = !!onDownloadZip && menuSelection.some((r) => r.isDirectory);
       return (
         <>
+          {canMove && (
+            <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names }); }} />
+          )}
           {(fileCount > 0 || withFolders) && !downloadsOff && (
             <ContextMenuItem
               icon={Download}
@@ -1003,9 +1005,6 @@ export function FileBrowser({
               onClick={() => { closeMenu(); onDownloadToFolder(menuSelection.filter((r) => !r.isSymlink).map((r) => r.id)); }}
             />
           )}
-          {canMove && (
-            <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names }); }} />
-          )}
           <ContextMenuItem icon={Scissors} label={t("cut")} shortcut={formatShortcutCombo("Mod + X")} onClick={() => { closeMenu(); onCut(names); }} />
           {menuSelection.some((r) => !r.isSymlink) && (
             <ContextMenuItem icon={Copy} label={t("copy")} shortcut={formatShortcutCombo("Mod + C")} onClick={() => { closeMenu(); onCopy(names); }} />
@@ -1018,41 +1017,25 @@ export function FileBrowser({
     }
     const path = pathOf(resource);
     const starred = starredPaths.has(path);
-    return (
-      <>
-        {/* R6 order, the same as the folder tree's menu: Open, Edit, Share,
-            Star, Rename, Duplicate, Move to…, Cut, Copy, Download, Details, Delete. */}
-        {resource.isDirectory ? (
-          <ContextMenuItem icon={FolderOpen} label={t("open")} onClick={() => { closeMenu(); openResource(resource); }} />
-        ) : resource.isSymlink ? null : (
-          <>
-            {isFilePreviewable(resource.name) && (
-              <ContextMenuItem icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
-            )}
-            {isOfficeEditable?.(resource.name) && onEditFile && (
-              <ContextMenuItem icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
-            )}
-            {onOpenAt && placesOf({
-              name: resource.name, type: resource.contentType, inEditor: !!isOfficeEditable?.(resource.name), readOnly: resource.myRights?.mayModifyContent === false,
-            }).map((entry) => (
-              <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt(resource, entry.options); }} testId={`files-open-${entry.key}`} />
-            ))}
-            {/* Neither previewed nor edited here: Open shows what there is (pim-16). */}
-            {!isFilePreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
-              <ContextMenuItem icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />
-            )}
-            {canOpenInApp?.(resource) && onOpenInApp && (
-              <ContextMenuItem icon={ExternalLink} label={tUx("open_in_app")} onClick={() => { closeMenu(); onOpenInApp(resource); }} />
-            )}
-            {(() => {
-              const action = appActionFor?.(resource);
-              if (!action) return null;
-              const icon = action.kind === "import-mail" ? Upload : action.kind === "add-calendar" ? CalendarPlus : UserPlus;
-              return <ContextMenuItem icon={icon} label={action.label} onClick={() => { closeMenu(); action.onRun(); }} />;
-            })()}
-          </>
-        )}
+    const isFile = !resource.isDirectory && !resource.isSymlink;
+    const officeEditable = !!isOfficeEditable?.(resource.name);
+    const places = isFile && onOpenAt ? placesOf({
+      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: resource.myRights?.mayModifyContent === false,
+    }) : [];
+    const appAction = isFile ? appActionFor?.(resource) : null;
+    // Details and Cut are always there, so More actions is never empty.
+    const more = [
+      places.map((entry) => (
+        <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt?.(resource, entry.options); }} testId={`files-open-${entry.key}`} />
+      )),
+      [
+        isFile && <ContextMenuItem key="duplicate" icon={CopyPlus} label={t("duplicate")} onClick={() => { closeMenu(); void onDuplicate(resource.name); }} />,
+        <ContextMenuItem key="cut" icon={Scissors} label={t("cut")} shortcut={formatShortcutCombo("Mod + X")} onClick={() => { closeMenu(); onCut([resource.name]); }} />,
+        !resource.isSymlink && <ContextMenuItem key="copy" icon={Copy} label={t("copy")} shortcut={formatShortcutCombo("Mod + C")} onClick={() => { closeMenu(); onCopy([resource.name]); }} />,
+      ],
+      [
         <KeepOnDeviceMenuItem
+          key="keep"
           nodeId={resource.id}
           onRan={closeMenu}
           fallback={canKeepOffline(resource) && (
@@ -1062,43 +1045,63 @@ export function FileBrowser({
               onClick={() => { closeMenu(); void toggleKeptOffline(resource); }}
             />
           )}
+        />,
+        resource.isDirectory && onDownloadToFolder && !downloadsOff && (
+          <ContextMenuItem key="download-to" icon={Download} label={t("download_to_folder")} onClick={() => { closeMenu(); onDownloadToFolder([resource.id]); }} />
+        ),
+        <ContextMenuItem key="details" icon={Info} label={t("details")} onClick={() => { closeMenu(); toggleDetails(true); }} />,
+        <ShowInFolderMenuItem key="show-in" nodeId={resource.id} onRan={closeMenu} />,
+      ],
+    ];
+    return (
+      <>
+        {/* The folder tree's menu has the same order. */}
+        <MenuGroups
+          groups={[
+            [
+              resource.isDirectory && <ContextMenuItem key="open" icon={FolderOpen} label={t("open")} onClick={() => { closeMenu(); openResource(resource); }} />,
+              isFile && isFilePreviewable(resource.name) && (
+                <ContextMenuItem key="preview" icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
+              ),
+              isFile && officeEditable && onEditFile && (
+                <ContextMenuItem key="edit" icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
+              ),
+              // Neither previewed nor edited here: Open shows what there is (pim-16).
+              isFile && !isFilePreviewable(resource.name) && !(officeEditable && onEditFile) && onShowFileInfo && (
+                <ContextMenuItem key="info" icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />
+              ),
+              isFile && canOpenInApp?.(resource) && onOpenInApp && (
+                <ContextMenuItem key="app" icon={ExternalLink} label={tUx("open_in_app")} onClick={() => { closeMenu(); onOpenInApp(resource); }} />
+              ),
+              appAction && (
+                <ContextMenuItem
+                  key="app-action"
+                  icon={appAction.kind === "import-mail" ? Upload : appAction.kind === "add-calendar" ? CalendarPlus : UserPlus}
+                  label={appAction.label}
+                  onClick={() => { closeMenu(); appAction.onRun(); }}
+                />
+              ),
+            ],
+            [
+              <ContextMenuItem key="rename" icon={CursorText} label={t("rename")} shortcut="F2" onClick={() => { closeMenu(); startRename(resource); }} />,
+              canMove && <ContextMenuItem key="move" icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names: [resource.name] }); }} />,
+              resource.isDirectory && !resource.isShared && (
+                <ContextMenuItem key="star" icon={starred ? StarOff : Star} label={starred ? t("unstar") : t("star")} onClick={() => { closeMenu(); onToggleFavorite(path); }} />
+              ),
+              canShare(resource) && (
+                <ContextMenuItem key="share" icon={Share} label={tMenu("files_share")} onClick={() => { closeMenu(); setShareTargetId(resource.id); }} />
+              ),
+              resource.isDirectory && onDownloadZip && !downloadsOff && (
+                <ContextMenuItem key="zip" icon={Download} label={t("download_zip")} onClick={() => { closeMenu(); downloadNames([resource.name]); }} />
+              ),
+              isFile && !downloadsOff && (
+                <ContextMenuItem key="download" icon={Download} label={t("download")} onClick={() => { closeMenu(); void onDownload(resource.name); }} />
+              ),
+            ],
+            [<MoreActionsSubMenu key="more"><MenuGroups groups={more} /></MoreActionsSubMenu>],
+            [<ContextMenuItem key="delete" icon={Trash2} label={t("delete")} shortcut="Del" destructive onClick={() => { closeMenu(); deleteNames([resource.name]); }} />],
+          ]}
         />
-        {(canShare(resource) || (resource.isDirectory && !resource.isShared)) && <ContextMenuSeparator />}
-        {canShare(resource) && (
-          <ContextMenuItem icon={Share} label={tMenu("files_share")} onClick={() => { closeMenu(); setShareTargetId(resource.id); }} />
-        )}
-        {resource.isDirectory && !resource.isShared && (
-          <ContextMenuItem
-            icon={starred ? StarOff : Star}
-            label={starred ? t("unstar") : t("star")}
-            onClick={() => { closeMenu(); onToggleFavorite(path); }}
-          />
-        )}
-        <ContextMenuSeparator />
-        <ContextMenuItem icon={CursorText} label={t("rename")} shortcut="F2" onClick={() => { closeMenu(); startRename(resource); }} />
-        {!resource.isDirectory && !resource.isSymlink && (
-          <ContextMenuItem icon={CopyPlus} label={t("duplicate")} onClick={() => { closeMenu(); void onDuplicate(resource.name); }} />
-        )}
-        {canMove && (
-          <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names: [resource.name] }); }} />
-        )}
-        <ContextMenuItem icon={Scissors} label={t("cut")} shortcut={formatShortcutCombo("Mod + X")} onClick={() => { closeMenu(); onCut([resource.name]); }} />
-        {!resource.isSymlink && (
-          <ContextMenuItem icon={Copy} label={t("copy")} shortcut={formatShortcutCombo("Mod + C")} onClick={() => { closeMenu(); onCopy([resource.name]); }} />
-        )}
-        {resource.isDirectory && onDownloadZip && !downloadsOff && (
-          <ContextMenuItem icon={Download} label={t("download_zip")} onClick={() => { closeMenu(); downloadNames([resource.name]); }} />
-        )}
-        {resource.isDirectory && onDownloadToFolder && !downloadsOff && (
-          <ContextMenuItem icon={Download} label={t("download_to_folder")} onClick={() => { closeMenu(); onDownloadToFolder([resource.id]); }} />
-        )}
-        {!resource.isDirectory && !resource.isSymlink && !downloadsOff && (
-          <ContextMenuItem icon={Download} label={t("download")} onClick={() => { closeMenu(); void onDownload(resource.name); }} />
-        )}
-        <ContextMenuItem icon={Info} label={t("details")} onClick={() => { closeMenu(); toggleDetails(true); }} />
-        <ShowInFolderMenuItem nodeId={resource.id} onRan={closeMenu} />
-        <ContextMenuSeparator />
-        <ContextMenuItem icon={Trash2} label={t("delete")} shortcut="Del" destructive onClick={() => { closeMenu(); deleteNames([resource.name]); }} />
         <FilePluginMenuEntries
           files={[resourceToView(resource, currentPath)]}
           mimeType={resource.isDirectory ? "" : resource.contentType}
@@ -1182,6 +1185,9 @@ export function FileBrowser({
   // ---- Rendering -------------------------------------------------------------
   const sidebar = !accountPickerMode && (
     <FilesSidebar
+      onClose={isNarrow ? closeNarrowSidebar : undefined}
+      accountId={accountId}
+      onSelectAccount={onSelectAccount}
       currentParentId={currentParentId}
       currentPath={currentPath}
       allFolders={allFolders}
@@ -1227,27 +1233,7 @@ export function FileBrowser({
   const listing = (() => {
     if (accountPickerMode) {
       return accountFolders && accountFolders.length > 0 && onSelectAccount ? (
-        <div className="p-4">
-          <h2 className="text-xs font-medium text-muted-foreground mb-2 px-0.5">{t("choose_account")}</h2>
-          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
-            {accountFolders.map((acc) => (
-              <button
-                key={`__account__:${acc.accountId}`}
-                onClick={() => onSelectAccount(acc.accountId)}
-                title={acc.email}
-                className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-muted/60 transition-colors text-start min-w-0"
-              >
-                <Avatar name={acc.label} email={acc.email} size="md" fallbackColor={acc.avatarColor} className="shrink-0" />
-                <div className="min-w-0 flex flex-col">
-                  <span className="truncate text-sm font-medium">{acc.label || acc.email}</span>
-                  {acc.label && acc.label !== acc.email && (
-                    <span className="truncate text-xs text-muted-foreground">{acc.email}</span>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilesAccountChoice accounts={accountFolders} onSelect={onSelectAccount} />
       ) : (
         <div className="flex items-center justify-center h-full">
           <p className="text-sm text-muted-foreground">{t("no_accounts")}</p>
@@ -1573,14 +1559,12 @@ export function FileBrowser({
           {detailsPanel}
 
           {isNarrow && canCreate && !selectionPane && (
-            <Button
-              size="icon-lg"
-              className="absolute bottom-4 end-4 z-20 rounded-full shadow-lg"
-              aria-label={t("new")}
+            <FloatingCreateButton
+              label={t("new")}
+              aria-haspopup="menu"
+              aria-expanded={menu.contextMenu.isOpen && menu.contextMenu.data?.kind === "new"}
               onClick={(e) => menu.openContextMenuFrom(e.currentTarget, { kind: "new" }, "end")}
-            >
-              <Plus className="w-5 h-5" />
-            </Button>
+            />
           )}
 
           {sidePanel.panel}

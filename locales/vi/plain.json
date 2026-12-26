@@ -500,7 +500,6 @@
     },
     "folders": {
       "description": "Quản lý thư mục và chọn chức năng cho từng thư mục",
-      "folder_list_description": "Nhấp vào biểu tượng thư mục để thay đổi biểu tượng",
       "standard_roles_description": "Chọn thư mục dùng làm Hộp thư đến, Đã gửi, Thùng rác, v.v.",
       "reorder": "Kéo lên hoặc xuống để đổi thứ tự. Kéo sang trái hoặc phải để đặt thư mục vào thư mục khác.",
       "move_partial_error": "Không thể di chuyển {count, plural, one {# thư mục} other {# thư mục}}. Hãy thử lại.",

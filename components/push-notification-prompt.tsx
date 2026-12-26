@@ -333,7 +333,7 @@ export function PushNotificationPrompt() {
   if (!showPrompt || waiting) return null;
 
   return (
-    <div className="fixed bottom-4 end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
+    <div className="fixed bottom-[calc(var(--bottom-controls-height,0rem)+1rem)] end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-start gap-3">
           <Bell className="w-5 h-5 mt-0.5 text-primary shrink-0" />
@@ -357,10 +357,10 @@ export function PushNotificationPrompt() {
           </p>
         ) : null}
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" className="h-auto min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
+          <Button type="button" variant="outline" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
             {tInstall("not_now")}
           </Button>
-          <Button type="button" size="sm" className="h-auto min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
+          <Button type="button" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
             {isEnabling ? <Spinner size="sm" className="text-current" /> : null}
             {tPush("enable")}
           </Button>

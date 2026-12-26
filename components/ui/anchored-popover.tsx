@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -10,7 +11,9 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { InDialogContext } from "@/components/ui/dialog-surface";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
+import { LAYER } from "@/lib/layers";
 import { cn } from "@/lib/cn";
 
 const DEFAULT_WIDTH = 296;
@@ -88,7 +91,7 @@ export function useIsPhoneViewport(): boolean {
 export interface AnchoredPopoverProps {
   /** Frozen viewport rect of the trigger taken when opening so the popover never jumps. */
   anchorRect: PopoverAnchorRect;
-  /** Optional trigger element ref: ignored for outside press, focused on Escape, tracked by the caret. */
+  /** Optional trigger element ref: a click on it closes the popover, Escape gives it the focus back, the caret follows it. */
   anchorRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   /** Accessible dialog label. */
@@ -190,6 +193,7 @@ export function AnchoredPopover({
   children,
 }: AnchoredPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
+  const inDialog = useContext(InDialogContext);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -217,6 +221,20 @@ export function AnchoredPopover({
   }, [placed]);
 
   useOutsidePress(true, anchorRef ? [popoverRef, anchorRef] : [popoverRef], () => onCloseRef.current());
+  // A second click (or Enter, Space) on the button it opened from closes it. The
+  // button doesn't hear of that click: most only know how to open.
+  useEffect(() => {
+    const doc = popoverRef.current?.ownerDocument ?? document;
+    const onClick = (event: MouseEvent) => {
+      const anchor = anchorRef?.current;
+      if (!anchor?.matches("button, [role='button']") || !anchor.contains(event.target as Node)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseRef.current();
+    };
+    doc.addEventListener("click", onClick, true);
+    return () => doc.removeEventListener("click", onClick, true);
+  }, [anchorRef]);
   useEscapeKey(true, (event) => {
     if (event.defaultPrevented) return;
     event.preventDefault();
@@ -263,7 +281,8 @@ export function AnchoredPopover({
         }
       }}
       className={cn(
-        "fixed z-50 flex flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-xl",
+        "fixed flex flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-xl",
+        inDialog ? LAYER.menuOverDialog : LAYER.menu,
         className,
       )}
       style={{

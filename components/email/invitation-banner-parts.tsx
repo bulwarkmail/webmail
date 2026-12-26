@@ -1,13 +1,14 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import type { RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import type { getInvitationActorSummary, InvitationTrustAssessment } from '@/lib/calendar-invitation';
 import type { EventSummary } from '@/lib/calendar-invitation-schedule';
 import type { uninvitedReplier } from '@/lib/calendar-forward';
 import type { useCollectionNames } from '@/hooks/use-collection-names';
+import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { isDocumentRTL } from '@/i18n/direction';
 import { sanitizeColor } from '@/lib/calendar-event-color';
 import { cn } from '@/lib/cn';
@@ -272,6 +273,27 @@ export function renderInvitationDetails({
   );
 }
 
+/** The calendars under "Add to calendar". A press elsewhere or Escape closes them. */
+function CalendarPickerPanel({ place, triggerRef, onClose, children }: {
+  place: { top: number; left?: number; right?: number };
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useOutsidePress(true, [ref, triggerRef], onClose);
+  useEscapeKey(true, onClose);
+  return (
+    <div
+      ref={ref}
+      className="fixed w-52 bg-background rounded-lg shadow-lg border border-border z-50 py-1"
+      style={{ top: place.top, left: place.left, right: place.right }}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * What the user can do with the invitation: answer it, add it to a calendar
  * (with a picker when there are several), remove a cancelled meeting, apply
@@ -380,16 +402,15 @@ export function renderInvitationActions({
               setShowCalendarPicker(true);
             }}
             disabled={isProcessing}
+            aria-haspopup={calendars.length > 1 ? 'dialog' : undefined}
+            aria-expanded={calendars.length > 1 ? showCalendarPicker : undefined}
           >
             {t('add_to_calendar')}
             {calendars.length > 1 && <ChevronDown className="w-3 h-3" />}
           </ReaderNoticeAction>
 
           {showCalendarPicker && calendars.length > 1 && pickerPosition && typeof document !== 'undefined' && createPortal(
-            <div
-              className="fixed w-52 bg-background rounded-lg shadow-lg border border-border z-50 py-1"
-              style={{ top: pickerPosition.top, left: pickerPosition.left, right: pickerPosition.right }}
-            >
+            <CalendarPickerPanel place={pickerPosition} triggerRef={pickerTriggerRef} onClose={() => setShowCalendarPicker(false)}>
               <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
                 {t('select_calendar')}
               </div>
@@ -409,7 +430,7 @@ export function renderInvitationActions({
                   <span className="truncate text-foreground">{shownName.calendar(cal)}</span>
                 </button>
               ))}
-            </div>,
+            </CalendarPickerPanel>,
             document.body,
           )}
         </>

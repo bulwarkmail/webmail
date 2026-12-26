@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { effectiveMailLayout, type ToolbarPosition, type MailLayout } from '@/stores/settings-state';
 import { CheckboxRow, SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
 import { LayoutPreview, useOptionPreview } from './layout-preview';
+import { TabsThemeQuestion } from './tabs-theme-question';
 import { INTERFACE_LAYOUT_KEYS, useInterfaceLayoutChoice, type InterfaceChoice } from './use-interface-layout';
 import { cn } from '@/lib/cn';
 import { askForTabsIntro } from '@/lib/tabs-intro';
@@ -60,6 +61,7 @@ export function LayoutSection() {
               }))}
             />
           </div>
+          {choice === 'tabs' && !narrow && !interfaceLocked && <TabsThemeQuestion />}
           {/* Drawn with the mail layout each option would use: the saved one
               under the default layout, the full-width list under Mountain View. */}
           <LayoutPreview

@@ -1,16 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { AdminShell } from '@/components/admin/admin-shell';
 import { AdminContentSkeleton } from '@/components/boot-skeleton/admin-skeleton';
-import { useAdminNavText } from '@/components/admin/admin-nav-text';
-import { setAdminRouter, useAdminLocation } from '@/hooks/use-admin-navigation';
+import { adminUrl, setAdminRouter, useAdminPathname } from '@/hooks/use-admin-navigation';
 import { UnsavedChangesGuard } from './_unsaved-changes-guard';
+import { useTakenOverByTabs } from './_tabs-takeover';
+import { AdminLoginForm } from './login/_login-form';
+import { ProSkeleton } from '@/components/boot-skeleton/pro-skeleton';
+import { useSkeletonLabels } from '@/components/boot-skeleton/use-skeleton-labels';
 import { ToastContainer } from '@/components/ui/toast';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
 import { takeNotice } from '@/lib/stored-record';
@@ -39,14 +42,19 @@ function takeSsoAttempt(): boolean {
  * Gates the admin panel behind the admin session and draws its shell. The
  * pages themselves are one route (./[[...segments]]) and switch through
  * history.pushState, so this layout stays mounted across them.
+ *
+ * `onClose`: the console is a tab of the Pro shell (./_tab.tsx). It has its
+ * sign-in form there, and closes where the page goes elsewhere: without the
+ * right to it, and after signing out of it.
  */
-export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
+export function AdminLayoutClient({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
+  const inTab = !!onClose;
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   const router = useRouter();
-  const pathname = usePathname();
-  const location = useAdminLocation();
+  const pathname = useAdminPathname();
   const t = useTranslations('admin.shell');
   const tLogin = useTranslations('admin.login');
-  const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [serverTime, setServerTime] = useState<number>();
@@ -57,11 +65,24 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<{ message?: string; status?: number } | null>(null);
   const [isStalwartAutoLogin, setIsStalwartAutoLogin] = useState(false);
   const [configReadOnly, setConfigReadOnly] = useState(false);
+  // In a tab: what the sign-in form there offers.
+  const [signIn, setSignIn] = useState<{ passwordLogin: boolean; sso: boolean } | null>(null);
+  const { label: skeletonLabel } = useSkeletonLabels();
+  const takenOver = useTakenOverByTabs(!inTab && pathname !== '/admin/login', authenticated === true);
 
   useEffect(() => {
+    if (inTab) return;
     setAdminRouter(router);
     return () => setAdminRouter(null);
-  }, [router]);
+  }, [router, inTab]);
+
+  /** In a tab: asks again who may open the console, as a new visit does. */
+  const checkAgain = useCallback(() => {
+    setSignIn(null);
+    setPermissions(undefined);
+    setAuthError(null);
+    setAuthenticated(null);
+  }, []);
 
   useEffect(() => {
     if (pathname === '/admin/login') {
@@ -74,7 +95,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     }
     // One check per visit, not one per page: the pages switch without a
     // route change, and the session does not change with them.
-    if (authenticated === true) return;
+    if (authenticated === true || signIn) return;
     let cancelled = false;
 
     async function checkAuth() {
@@ -85,13 +106,15 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const slots = getAccountSlotsActiveFirst();
         let jmapHeaders: Record<string, string> = {};
         let adminSlot: number | null = null;
-        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[]; expires?: number; serverTime?: number } = {};
+        let stalwartAdmin = false;
+        let data: { enabled?: boolean; authenticated?: boolean; stalwartAdmin?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[]; expires?: number; serverTime?: number } = {};
         for (const slot of slots.length > 0 ? slots : [null]) {
           adminSlot = slot;
           jmapHeaders = slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) };
           const res = await apiFetch('/api/admin/auth', { headers: jmapHeaders });
           data = await res.json();
           if (cancelled) return;
+          stalwartAdmin ||= data.stalwartAdmin === true;
           if (data.authenticated || data.stalwartAutoLogin === true) break;
         }
 
@@ -103,7 +126,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         // Nothing can sign in here: no admin password to enter, no provider
         // to sign in through, and no admin among the open logins.
         if (!data.passwordLogin && !data.sso && !stalwartAutoLogin && !data.authenticated) {
-          router.replace('/');
+          if (inTab) close.current?.();
+          else router.replace('/');
           return;
         }
 
@@ -135,12 +159,22 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           return;
         }
 
+        // In a tab the form is in the tab, for an admin account whose console
+        // asks for the password; everybody else has no business here.
+        if (inTab) {
+          if (stalwartAdmin) {
+            setSignIn({ passwordLogin: data.passwordLogin === true, sso: data.sso === true });
+            setAuthenticated(false);
+          } else close.current?.();
+          return;
+        }
+
         // Carry the page that was asked for through the login, so a connector
         // link to a panel (/connector/admin_extension?slug=x) does not dump
         // the admin on the overview after signing in.
         // Back from the provider with an account that is no admin here: the
         // sign-in page says so.
-        const next = encodeURIComponent(`${pathname}${window.location.search}`);
+        const next = encodeURIComponent(`${pathname}${adminUrl().search}`);
         router.replace(`/admin/login?next=${next}${takeSsoAttempt() ? '&denied=1' : ''}`);
       } catch (err) {
         if (cancelled) return;
@@ -151,7 +185,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
     checkAuth();
     return () => { cancelled = true; };
-  }, [pathname, router, authenticated]);
+  }, [pathname, router, authenticated, inTab, signIn]);
 
   // With ADMIN_CONFIG_READONLY the panel still shows every setting, but
   // nothing can be saved; say so up front instead of after a failed save (#1249).
@@ -178,7 +212,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         problem = tLogin('network_error');
       }
       if (!problem) {
-        router.replace('/admin/login');
+        if (inTab) close.current?.();
+        else router.replace('/admin/login');
         return;
       }
       toast.error(problem);
@@ -188,18 +223,24 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }
 
   // Don't gate the login page
-  if (pathname === '/admin/login') {
+  if (pathname === '/admin/login' && !inTab) {
     return <>{children}<AdminToasts /></>;
   }
 
+  // The Pro shell opens it in a tab.
+  if (takenOver) return <ProSkeleton label={skeletonLabel} />;
+
+  if (signIn) return <AdminLoginForm {...signIn} onSignedIn={checkAgain} />;
+
   if (authenticated && permissions) {
-    return <><AdminToasts /><DelegatedConsole permissions={permissions} expires={expires} serverTime={serverTime} onLogout={handleLogout} /></>;
+    return <>{!inTab && <AdminToasts />}<DelegatedConsole permissions={permissions} expires={expires} serverTime={serverTime} onLogout={handleLogout} onSignInAgain={inTab ? checkAgain : undefined} /></>;
   }
 
   return (
     <>
-      <UnsavedChangesGuard />
-      <AdminToasts />
+      <UnsavedChangesGuard inTab={inTab} />
+      {/* The shell around a tab has them. */}
+      {!inTab && <AdminToasts />}
       <AdminShell
         authenticated={authenticated === true}
         isStalwartAutoLogin={isStalwartAutoLogin}
@@ -214,9 +255,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             </p>
           </div>
         ) : authenticated === null ? (
-          // The page's header and section placeholders, where the boot
-          // skeleton drew them.
-          <AdminContentSkeleton page={location.page} status={t('loading_panel')} names={nav} />
+          // The section placeholders, where the boot skeleton drew them.
+          <AdminContentSkeleton status={t('loading_panel')} />
         ) : authenticated ? children : null}
       </AdminShell>
     </>

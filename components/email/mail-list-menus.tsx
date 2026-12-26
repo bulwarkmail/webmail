@@ -250,7 +250,6 @@ export const MailFolderMenu = memo(function MailFolderMenu({
         active={menu.contextMenu.isOpen}
         data-testid="mail-folder-menu"
         data-list-header-options=""
-        onMouseDown={(e) => { if (menu.contextMenu.isOpen) e.stopPropagation(); }}
         onClick={(e) => {
           if (menu.contextMenu.isOpen) menu.closeContextMenu();
           else {

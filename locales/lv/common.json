@@ -418,7 +418,6 @@
     "detail_no_subject": "Bez temata",
     "detail_calendar": "Kalendārs",
     "detail_source": "Avots",
-    "active_account": "Aktīvs",
     "switching_account": "Notiek konta pārslēgšana..."
   },
   "pwaLaunch": {
@@ -1934,7 +1933,10 @@
         "default": "Noklusējuma",
         "mountain_view": "Pilns platums",
         "tabs": "Cilnes",
-        "tabs_narrow": "Nepieciešams platāks logs"
+        "tabs_narrow": "Nepieciešams platāks logs",
+        "tabs_theme": "Tēma {name} pielāgo visu logu cilnēm.",
+        "tabs_theme_use": "Izmantot {name}",
+        "tabs_theme_no": "Nē, paldies"
       },
       "animations": {
         "label": "Iespējot animācijas",
@@ -3012,7 +3014,6 @@
       "title": "Mapes",
       "description": "Pārvaldiet pasta mapes un piešķiriet tām lomas",
       "folder_list": "Jūsu mapes",
-      "folder_list_description": "Noklikšķiniet uz mapes ikonas, lai to konfigurētu",
       "standard_roles": "Standarta mapju lomas",
       "standard_roles_description": "Piešķiriet mapes tādām lomām kā Iesūtne, Nosūtītie, Atkritne utt.",
       "role_inbox": "Iesūtne",
@@ -3561,6 +3562,9 @@
       },
       "preview": {
         "label": "Priekšskatījums"
+      },
+      "account": {
+        "label": "Atveramais konts"
       }
     },
     "search_placeholder": "Meklēt iestatījumos",
@@ -6113,7 +6117,6 @@
     "unstar": "Noņemt zvaigznīti",
     "expand_folder": "Izvērst {name}",
     "collapse_folder": "Sakļaut {name}",
-    "sidebar_hint": "Atzīmējiet mapes ar zvaigznīti un atveriet failus, lai tos atrastu šeit.",
     "breadcrumbs": "Mapes ceļš",
     "show_path": "Rādīt ceļā paslēptās mapes",
     "selected_count": "{count, plural, zero {Atlasīti #} one {Atlasīts #} other {Atlasīti #}}",
@@ -6153,7 +6156,11 @@
     "previous_file": "Iepriekšējais fails",
     "next_file": "Nākamais fails",
     "loading": "Ielādē…",
-    "name_taken": "Šis nosaukums šajā mapē jau ir aizņemts."
+    "name_taken": "Šis nosaukums šajā mapē jau ir aizņemts.",
+    "fit_width": "Pielāgot platumam",
+    "pdf_password": "Šis PDF ir aizsargāts ar paroli.",
+    "pdf_damaged": "Šis PDF ir bojāts, un to nevar parādīt.",
+    "always_open_account": "Vienmēr atvērt šo kontu"
   },
   "ux_pim_files": {
     "conflict_title": "{name} jau pastāv.",
@@ -8009,7 +8016,11 @@
       "compose_window_label": "Vienmēr rakstīt ziņojumus jaunā logā",
       "compose_window_description": "Jauni ziņojumi, atbildes, pārsūtījumi un melnraksti tiek atvērti atsevišķā logā, nevis galvenajā logā.",
       "restore_label": "Startējot atkal atvērt logus",
-      "restore_description": "Ziņojumu un melnrakstu logi, kas bija atvērti izejot, atgriežas."
+      "restore_description": "Ziņojumu un melnrakstu logi, kas bija atvērti izejot, atgriežas.",
+      "zoom_label": "Tālummaiņa",
+      "zoom_description": "Visiem lietotnes logiem.",
+      "connection_label": "Savienojums",
+      "connection_description": "Ar jūsu e-pasta adresi vai caur jūsu organizācijas Bulwark."
     },
     "attachment": {
       "open": "Atvērt",
@@ -9886,7 +9897,6 @@
       "saved": "Spraudņi saglabāti. Lietotāji saņems izmaiņas, kad nākamreiz atvērs vai pārlādēs Bulwark.",
       "upload_updated": "Spraudnis “{name}” atjaunināts uz versiju {version}{warnings, plural, =0 {} zero { (# brīdinājumi)} one { (# brīdinājums)} other { (# brīdinājumi)}}.",
       "upload_installed": "Spraudnis “{name}” instalēts{warnings, plural, =0 {} zero { (# brīdinājumi)} one { (# brīdinājums)} other { (# brīdinājumi)}}.",
-      "page_description": "Spraudņi, kas instalēti visiem šī Bulwark lietotājiem. Atveriet kādu, lai to konfigurētu.",
       "upload": "Augšupielādēt spraudni",
       "review_update_title": "Vai atjaunināt “{name}” uz versiju {version}?",
       "review_install_title": "Vai instalēt “{name}” {version}?",

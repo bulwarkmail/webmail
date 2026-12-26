@@ -11,6 +11,7 @@ const env = { ...process.env, NEXT_PUBLIC_BULWARK_DESKTOP: '1', NEXT_TELEMETRY_D
 const isWindows = process.platform === 'win32';
 
 for (const [command, ...args] of [
+  ['node', 'scripts/copy-pdfjs-data.mjs'],
   ['node', 'scripts/build-pst-worker.mjs'],
   ['node', 'scripts/build-store-worker.mjs'],
   ['node', 'scripts/build-plugin-sandbox.mjs'],

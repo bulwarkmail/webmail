@@ -62,7 +62,7 @@ export function OfflineBanner() {
         className="flex shrink-0 items-center gap-2 border-b border-border bg-muted px-3 py-2 text-sm text-foreground sm:px-4"
       >
         <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 truncate" title={tP2('offline_bar')}>{tP2('offline_bar')}</span>
+        <span className="min-w-0 line-clamp-2" title={tP2('offline_bar')}>{tP2('offline_bar')}</span>
       </div>
     );
   }

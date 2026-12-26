@@ -164,6 +164,11 @@ export interface DesktopMenuBridge {
    * it and opens on the email address.
    */
   changeConnection?: (page?: 'org') => Promise<boolean>;
+  /** The zoom of every window, in per cent. `step` 0 goes back to 100 %. An older shell has none. */
+  zoom?: {
+    level: () => Promise<number>;
+    step: (step: 1 | -1 | 0) => Promise<number>;
+  };
   /** Shows a native menu. At the pointer when `at` is left out. Answers with the id picked, or null. */
   popup?: (items: DesktopNativeMenuItem[], at?: { x: number; y: number }) => Promise<string | null>;
   /** The strip that stands in for a menu bar in a window with no native bar. */

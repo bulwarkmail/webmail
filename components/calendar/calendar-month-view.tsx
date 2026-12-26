@@ -115,8 +115,8 @@ function useMonthGrid(props: CalendarMonthViewProps) {
   // gave up its last row to it, and an event over several days was hidden
   // on all of them when one was full).
   const capRows = showChips && !isMobile;
-  // Room for "+2 more" at the end of the date line, which is centred.
-  const moreSpelledOut = viewportWidth / 7 >= 144;
+  // Room for "+2 more" at the end of the date line, which is centred: beside "Jan 1", in the text's size.
+  const moreSpelledOut = viewportWidth / 7 >= 11 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
   const { visibleMonthDate, handleScroll } = useMonthScroll(props, viewport, locale, weekSegments);
   const selection = useMonthSelection(props, viewport, weeks, locale.formatFullDate);
   const drop = useMonthDrop(props, t);

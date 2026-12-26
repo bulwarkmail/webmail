@@ -418,7 +418,6 @@
     "detail_no_subject": "Senza oggetto",
     "detail_calendar": "Calendario",
     "detail_source": "Fonte",
-    "active_account": "Attivo",
     "switching_account": "Cambio account..."
   },
   "pwaLaunch": {
@@ -1937,7 +1936,10 @@
         "default": "Predefinito",
         "mountain_view": "Larghezza intera",
         "tabs": "Schede",
-        "tabs_narrow": "Richiede una finestra più larga"
+        "tabs_narrow": "Richiede una finestra più larga",
+        "tabs_theme": "Il tema {name} dispone tutta la finestra per le schede.",
+        "tabs_theme_use": "Usa {name}",
+        "tabs_theme_no": "No, grazie"
       },
       "animations": {
         "label": "Abilita animazioni",
@@ -3015,7 +3017,6 @@
       "title": "Cartelle",
       "description": "Gestisci le cartelle e-mail e assegna ruoli standard",
       "folder_list": "Le tue cartelle",
-      "folder_list_description": "Clicca sull'icona di una cartella per personalizzarla",
       "standard_roles": "Ruoli standard delle cartelle",
       "standard_roles_description": "Assegna quali cartelle sono utilizzate per i ruoli standard come Posta in arrivo, Inviati, Cestino, ecc.",
       "role_inbox": "Posta in arrivo",
@@ -3564,6 +3565,9 @@
       },
       "preview": {
         "label": "Anteprima"
+      },
+      "account": {
+        "label": "Account da aprire"
       }
     },
     "search_placeholder": "Cerca impostazioni",
@@ -6116,7 +6120,6 @@
     "unstar": "Rimuovi dai preferiti",
     "expand_folder": "Espandi {name}",
     "collapse_folder": "Comprimi {name}",
-    "sidebar_hint": "Aggiungi cartelle ai preferiti e apri file per ritrovarli qui.",
     "breadcrumbs": "Percorso della cartella",
     "show_path": "Mostra le cartelle nascoste nel percorso",
     "selected_count": "{count, plural, one {1 selezionato} other {# selezionati}}",
@@ -6156,7 +6159,11 @@
     "previous_file": "File precedente",
     "next_file": "File successivo",
     "loading": "Caricamento…",
-    "name_taken": "Questo nome è già usato in questa cartella."
+    "name_taken": "Questo nome è già usato in questa cartella.",
+    "fit_width": "Adatta alla larghezza",
+    "pdf_password": "Questo PDF è protetto da una password.",
+    "pdf_damaged": "Questo PDF è danneggiato e non può essere mostrato.",
+    "always_open_account": "Apri sempre questo account"
   },
   "ux_pim_files": {
     "conflict_title": "{name} esiste già.",
@@ -8012,7 +8019,11 @@
       "compose_window_label": "Scrivi sempre i messaggi in una nuova finestra",
       "compose_window_description": "Nuovi messaggi, risposte, inoltri e bozze si aprono in una finestra propria invece che nella finestra principale.",
       "restore_label": "Riapri le finestre all’avvio",
-      "restore_description": "Le finestre di messaggi e bozze aperte all’uscita tornano."
+      "restore_description": "Le finestre di messaggi e bozze aperte all’uscita tornano.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Per tutte le finestre dell'app.",
+      "connection_label": "Connessione",
+      "connection_description": "Con il tuo indirizzo e-mail o tramite il Bulwark della tua organizzazione."
     },
     "attachment": {
       "open": "Apri",
@@ -9889,7 +9900,6 @@
       "saved": "Plugin salvati. Gli utenti ricevono la modifica la prossima volta che aprono o ricaricano Bulwark.",
       "upload_updated": "«{name}» aggiornato alla {version}{warnings, plural, =0 {} one { (# avviso)} many { (# avvisi)} other { (# avvisi)}}.",
       "upload_installed": "«{name}» installato{warnings, plural, =0 {} one { (# avviso)} many { (# avvisi)} other { (# avvisi)}}.",
-      "page_description": "Plugin installati per tutti gli utenti di questo Bulwark. Aprine uno per configurarlo.",
       "upload": "Carica plugin",
       "review_update_title": "Aggiornare «{name}» alla {version}?",
       "review_install_title": "Installare «{name}» {version}?",

@@ -1,7 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import { canUserRsvp } from "@/lib/calendar-editability";
@@ -65,6 +65,17 @@ export function useCalendarDetails(
     isMobile, closeDetail, openEditModal, showEventModal, editEvent, setQuickDraft, detailPinnedRef,
     setDetailPinned, setDetailEvent, setDetailAnchorRect, setDeleteAsk,
   ]);
+
+  // In a ref, so that the views' click handler stays the same while the card changes.
+  const detailEventRef = useRef(detailEvent);
+  useLayoutEffect(() => {
+    detailEventRef.current = detailEvent;
+  });
+  /** A click on an event in a view: its card, or away with it when it is open already. */
+  const handleClickEvent = useCallback((event: CalendarEvent, anchorRect: DOMRect) => {
+    if (detailPinnedRef.current && detailEventRef.current?.id === event.id) closeDetail();
+    else handleSelectEvent(event, anchorRect);
+  }, [closeDetail, detailPinnedRef, handleSelectEvent]);
 
   const {
     contextMenu: eventContextMenu,
@@ -165,7 +176,7 @@ export function useCalendarDetails(
   }, [closeDetail]);
 
   return {
-    hoverTimerRef, closeDetail, handleSelectEvent, eventContextMenu, openEventContextMenuFrom,
+    hoverTimerRef, closeDetail, handleSelectEvent, handleClickEvent, eventContextMenu, openEventContextMenuFrom,
     closeEventContextMenu, eventContextMenuRef, answersOnlyMenu, setAnswersOnlyMenu,
     handleContextMenuEvent, handleMoreFromDetail, emptyContextMenu, closeEmptyContextMenu,
     emptyContextMenuRef, dayMenu, handleContextMenuEmpty, handleHoverEvent, handleHoverLeave,

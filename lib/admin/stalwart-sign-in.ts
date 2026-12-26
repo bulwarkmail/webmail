@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/browser-navigation';
+import { createListeners } from '@/lib/listeners';
 
 /*
  * Opening the admin session for a mail login that may have it without the
@@ -57,10 +58,17 @@ export function signInAsStalwartAdmin(slot: number | null): Promise<StalwartSign
   return entry.result;
 }
 
+const endedListeners = createListeners();
+
+/** Calls `listener` once the admin session of this browser was ended from this window. */
+export const onAdminSessionEnded = endedListeners.subscribe;
+
 /** Sign out of the admin console. The next sign-in opens a session of its own. */
-export function endAdminSession(): Promise<Response> {
+export async function endAdminSession(): Promise<Response> {
   signIns.clear();
-  return apiFetch('/api/admin/auth', { method: 'DELETE' });
+  const res = await apiFetch('/api/admin/auth', { method: 'DELETE' });
+  if (res.ok) endedListeners.notify();
+  return res;
 }
 
 /** For tests: forget the sign-ins made so far. */

@@ -29,6 +29,9 @@
   }
 }
 
+/* In the Full width layout (data-interface-layout="mountain-view"). */
+@custom-variant full-width ([data-interface-layout="mountain-view"] &);
+
 @theme {
   --font-sans:
     -apple-system,
@@ -510,8 +513,11 @@ html[data-window-controls]:not([dir="rtl"]) [data-window-beside-controls] {
   top: calc(var(--titlebar-row-height) / 2 - 1.25rem);
 }
 
-/* A column docked at the window's end starts below the controls, level with its neighbours' rows. */
-html[data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
+/*
+ * A column docked at the window's end starts below the controls, level with its neighbours' rows.
+ * Not under a row that has them: the desktop app's menu bar, or Pro's top row over the whole window.
+ */
+html[data-window-controls]:not([data-interface-layout="mountain-view"], [data-menu-bar], [data-window-controls-left]) [data-window-end-column]:not([data-window-frame] *) {
   padding-top: var(--titlebar-row-height);
 }
 
@@ -538,23 +544,46 @@ html[data-window-controls] [data-mv-topbar] {
   height: max(var(--titlebar-row-height), 3.5rem);
 }
 
-/* Pro's tab strip is the top row there: as tall as the controls, its tabs along the bottom edge. */
-html[data-window-controls] [data-pane-strip] {
+/*
+ * Pro's tab strip is the top row there: as tall as the controls, and its tabs with it. The
+ * desktop app makes them as low as the strip wants to be (hooks/use-window-row-height.ts).
+ */
+html[data-window-controls] [data-tab-strips="top"] [data-pane-strip],
+html[data-window-controls]:not([data-boot-parts~="top-bar"]) [data-sk-pro-strip] {
   height: max(var(--titlebar-row-height), 2.25rem);
-  align-items: flex-end;
 }
 
-/*
- * With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and
- * the strip and the side panel below it are as without the controls.
- */
+/* However many tabs there are, a piece of the row stays free to move the window by. */
+html[data-window-controls] [data-tab-strips="top"] [data-tab-scroller] {
+  margin-inline-end: 2.5rem;
+}
+
+/* With the bar above the tabs on (components/layout/mv-top-bar.tsx), that is the top row, and the strip below it is as without the controls. */
 html[data-window-controls] [data-top-bar] {
   height: max(var(--titlebar-row-height), 2.75rem);
 }
 
-html[data-window-controls] [data-top-bar] ~ * [data-pane-strip] {
-  height: 2.25rem;
-  align-items: stretch;
+/* One line under the strips and the corner beside them, below the tab in front as well. */
+[data-tab-strips]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+  height: 1px;
+  background-color: var(--color-border);
+  pointer-events: none;
+}
+
+/* At the top of the window a tab is closed at its top too. The one in front has its own line there. */
+[data-tab-strips="top"] [data-pro-tab]:not([data-active])::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
+  background-color: var(--color-border);
+  pointer-events: none;
 }
 
 /*
@@ -574,11 +603,6 @@ html[data-menu-bar] {
   --menu-bar-height: 2rem;
   --app-top-inset: calc(env(safe-area-inset-top, 0px) + var(--menu-bar-height));
   --titlebar-inset: var(--menu-bar-height);
-}
-
-html[data-menu-bar][data-window-controls] [data-window-end-column],
-html[data-window-controls] [data-top-bar] ~ * [data-window-end-column] {
-  padding-top: 0;
 }
 
 /*
@@ -709,19 +733,23 @@ html[data-window-controls-left] [data-window-rail] {
   padding-top: 0;
 }
 
-/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), beside the bar above the tabs too. */
-html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]) [data-window-rail] {
+/* In a right-to-left page the rail is under the controls at the right (Windows, Linux), unless a row over the whole window has them. */
+html[data-window-controls][dir="rtl"]:not([data-window-controls-left]):not([data-menu-bar]) [data-window-rail]:not([data-window-frame] *) {
   padding-top: var(--titlebar-row-height);
+}
+
+/*
+ * Pro's top row runs over the whole window and over the rail: it has the traffic lights in it, so
+ * nothing above it is kept for them, whatever the desktop app sets at the root.
+ */
+html:not([data-menu-bar]) [data-window-frame] {
+  --app-top-inset: env(safe-area-inset-top, 0px);
 }
 
 /* Pro's tab strip under that strip, or the bar above it: its empty part drags the window as well. */
 html[data-window-controls-left] :is([data-pane-strip], [data-top-bar]) {
   app-region: drag;
   -webkit-app-region: drag;
-}
-
-html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column] {
-  padding-top: 0;
 }
 
 html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-only] {

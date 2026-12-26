@@ -474,12 +474,26 @@ describe('FileBrowser', () => {
     expect(onDownloadZip).toHaveBeenCalledWith(['f-docs'], 'Documents.zip');
   });
 
+  it('keeps the daily few at the top of a folder\'s menu, the rest under More actions, Delete last', () => {
+    renderBrowser({ props: { onDownloadZip: vi.fn(async () => {}) } });
+    fireEvent.contextMenu(within(list()).getByText('Documents'));
+    const labels = (menu: HTMLElement) => Array.from(menu.querySelectorAll('[role="menuitem"]'))
+      .filter((row) => row.parentElement?.closest('[role="menu"]') === menu)
+      .map((row) => row.querySelector('[data-menu-label]')?.textContent);
+    const top = labels(screen.getByRole('menu'));
+    expect(top.slice(0, 2)).toEqual(['open', 'rename']);
+    expect(top.slice(-3)).toEqual(['download_zip', 'more_actions', 'delete']);
+    fireEvent.click(screen.getByTestId('ctx-more'));
+    expect(labels(screen.getAllByRole('menu')[1])).toEqual(['cut', 'copy', 'details']);
+  });
+
   // #1810: where the browser can pick a folder, a folder can be saved as
   // its folders and files, without a zip.
   it("downloads a folder into a folder on the computer", () => {
     const onDownloadToFolder = vi.fn();
     renderBrowser({ props: { onDownloadZip: vi.fn(async () => {}), onDownloadToFolder } });
     fireEvent.contextMenu(within(list()).getByText('Documents'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByText('download_to_folder'));
     expect(onDownloadToFolder).toHaveBeenCalledWith(['f-docs']);
   });

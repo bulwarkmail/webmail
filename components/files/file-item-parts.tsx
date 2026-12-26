@@ -37,7 +37,7 @@ export function canShowThumbnail(resource: FileResource, options: IconOptions): 
 
 /**
  * An image file's preview, fetched once it scrolls into view. Renders
- * `fallback` until the image is ready, and keeps it when the fetch fails.
+ * `fallback` until the image is ready, and keeps it when the fetch fails or gives no picture.
  */
 export function Thumbnail({ resource, getImageUrl, className, wrapperClassName, fallback }: {
   resource: FileResource;
@@ -67,7 +67,7 @@ export function Thumbnail({ resource, getImageUrl, className, wrapperClassName, 
 
   return (
     <span ref={ref} className={cn("inline-flex items-center justify-center shrink-0", wrapperClassName)}>
-      {src ? <img src={src} alt="" className={className} loading="lazy" draggable={false} /> : fallback}
+      {src ? <img src={src} alt="" className={className} loading="lazy" draggable={false} onError={() => setSrc(null)} /> : fallback}
     </span>
   );
 }

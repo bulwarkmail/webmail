@@ -418,7 +418,6 @@
     "detail_no_subject": "Konu yok",
     "detail_calendar": "Takvim",
     "detail_source": "Kaynak",
-    "active_account": "Etkin",
     "switching_account": "Hesap değiştiriliyor..."
   },
   "pwaLaunch": {
@@ -1936,7 +1935,10 @@
         "default": "Varsayılan",
         "mountain_view": "Tam genişlik",
         "tabs": "Sekmeler",
-        "tabs_narrow": "Daha geniş bir pencere gerekir"
+        "tabs_narrow": "Daha geniş bir pencere gerekir",
+        "tabs_theme": "{name} teması tüm pencereyi sekmelere göre düzenler.",
+        "tabs_theme_use": "{name} kullan",
+        "tabs_theme_no": "Hayır, teşekkürler"
       },
       "animations": {
         "label": "Animasyonları Etkinleştir",
@@ -3014,7 +3016,6 @@
       "title": "Klasörler",
       "description": "E-posta klasörlerinizi yönetin ve standart roller atayın",
       "folder_list": "Klasörleriniz",
-      "folder_list_description": "Özelleştirmek için klasör simgesine tıklayın",
       "standard_roles": "Standart Klasör Rolleri",
       "standard_roles_description": "Gelen Kutusu, Gönderilenler, Çöp Kutusu vb. standart posta kutusu rolleri için hangi klasörlerin kullanılacağını atayın",
       "role_inbox": "Gelen Kutusu",
@@ -3563,6 +3564,9 @@
       },
       "preview": {
         "label": "Önizleme"
+      },
+      "account": {
+        "label": "Açılacak hesap"
       }
     },
     "search_placeholder": "Ayarlarda ara",
@@ -6472,7 +6476,6 @@
     "unstar": "Favorilerden kaldır",
     "expand_folder": "Genişlet: {name}",
     "collapse_folder": "Daralt: {name}",
-    "sidebar_hint": "Klasörleri favorilere ekleyin ve dosyaları açın, burada bulabilirsiniz.",
     "breadcrumbs": "Klasör yolu",
     "show_path": "Yoldaki gizli klasörleri göster",
     "selected_count": "{count, plural, one {1 seçili} other {# seçili}}",
@@ -6512,7 +6515,11 @@
     "previous_file": "Önceki dosya",
     "next_file": "Sonraki dosya",
     "loading": "Yükleniyor…",
-    "name_taken": "Bu ad bu klasörde zaten kullanılıyor."
+    "name_taken": "Bu ad bu klasörde zaten kullanılıyor.",
+    "fit_width": "Genişliğe sığdır",
+    "pdf_password": "Bu PDF bir parolayla korunuyor.",
+    "pdf_damaged": "Bu PDF bozuk ve gösterilemiyor.",
+    "always_open_account": "Her zaman bu hesabı aç"
   },
   "ux_pim_files": {
     "conflict_title": "{name} zaten var.",
@@ -8011,7 +8018,11 @@
       "compose_window_label": "İletileri her zaman yeni pencerede yaz",
       "compose_window_description": "Yeni iletiler, yanıtlar, iletmeler ve taslaklar ana pencere yerine kendi pencerelerinde açılır.",
       "restore_label": "Başlangıçta pencereleri yeniden aç",
-      "restore_description": "Çıkarken açık olan ileti ve taslak pencereleri geri gelir."
+      "restore_description": "Çıkarken açık olan ileti ve taslak pencereleri geri gelir.",
+      "zoom_label": "Yakınlaştırma",
+      "zoom_description": "Uygulamanın tüm pencereleri için.",
+      "connection_label": "Bağlantı",
+      "connection_description": "E-posta adresinizle veya kuruluşunuzun Bulwark'ı üzerinden."
     },
     "attachment": {
       "open": "Aç",
@@ -9888,7 +9899,6 @@
       "saved": "Eklentiler kaydedildi. Kullanıcılar değişikliği Bulwark’ı bir sonraki açışlarında veya yeniden yüklediklerinde alır.",
       "upload_updated": "“{name}” {version} sürümüne güncellendi{warnings, plural, =0 {} one { (# uyarı)} other { (# uyarı)}}.",
       "upload_installed": "“{name}” yüklendi{warnings, plural, =0 {} one { (# uyarı)} other { (# uyarı)}}.",
-      "page_description": "Bu Bulwark’ın tüm kullanıcıları için yüklenmiş eklentiler. Yapılandırmak için birini açın.",
       "upload": "Eklenti yükle",
       "review_update_title": "“{name}” {version} sürümüne güncellensin mi?",
       "review_install_title": "“{name}” {version} yüklensin mi?",

@@ -1,9 +1,8 @@
 "use client";
 
 import "./calendar-animations.css";
-import { Plus } from "@/components/icons";
 import { startOfWeek } from "date-fns";
-import { Button } from "@/components/ui/button";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { CalendarSkeleton, CalendarSkeletonBody, calendarSkeletonText } from "@/components/boot-skeleton/calendar-skeleton";
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
@@ -53,7 +52,7 @@ export function CalendarApp(props: CalendarAppProps = {}) {
   if (!calendarEnabled) return null;
   if (!supportsCalendar) return pendingWebcalAccountChoice ? <WebcalAccountPicker page={page} /> : <PageSkeleton page={page} />;
   return (
-    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+    <div className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
       {BookingPages && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
@@ -282,14 +281,7 @@ function CalendarContent({ page }: { page: CalendarPage }) {
 
             {/* Floating Create Event Button (mobile) */}
             {isMobile && (
-              <Button
-                onClick={openCreateForView}
-                className="absolute bottom-4 end-4 z-40 h-14 w-14 rounded-full shadow-lg"
-                aria-label={createLabel}
-                data-tour="create-event-button"
-              >
-                <Plus className="h-6 w-6" />
-              </Button>
+              <FloatingCreateButton label={createLabel} onClick={openCreateForView} data-tour="create-event-button" />
             )}
 
             {sidePanel.panel}

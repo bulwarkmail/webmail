@@ -54,7 +54,7 @@ describe('settings skeleton nav', () => {
       const matching = rows.filter((row) => row.matches(active)).map((row) => row.getAttribute('data-sk-settings-tab'));
       expect(matching).toEqual([tab]);
       const row = rows.find((r) => r.getAttribute('data-sk-settings-tab') === tab)!;
-      expect(row.className).toContain('boot-settings-active:bg-accent');
+      expect(row.className).toContain('boot-settings-active:bg-primary/12');
     });
 
     it('drops the section jump row on pages with one section', () => {

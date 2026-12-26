@@ -17,6 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { useMenuAim } from "@/hooks/use-menu-aim";
 import { cn } from "@/lib/cn";
+import { LAYER } from "@/lib/layers";
 import { Check, ChevronRight } from "@/components/icons";
 import { holdMenu, MENU_LOADING_HEIGHT, placeMenu, placeSubmenu, windowTopEdge, type MenuHold } from "@/lib/menu-placement";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
@@ -487,6 +488,14 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
       return () => opener.removeAttribute("data-menu-opener");
     }, [opener]);
 
+    // A menu button that doesn't keep its own aria-expanded has it while the menu is open.
+    const button = isOpen ? position.trigger ?? null : null;
+    useEffect(() => {
+      if (button?.getAttribute("aria-haspopup") !== "menu" || button.hasAttribute("aria-expanded")) return;
+      button.setAttribute("aria-expanded", "true");
+      return () => button.removeAttribute("aria-expanded");
+    }, [button]);
+
     // Where the focus goes back to: the trigger the opener named, else what
     // had the focus when the menu opened. Read in a layout effect, before
     // the menu takes the focus.
@@ -662,7 +671,7 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           // it opened at and the window's edge.
           className={cn(
             "fixed w-max min-w-[200px] outline-none",
-            zIndex === undefined && (aboveDialog ? "z-[70]" : "z-50"),
+            zIndex === undefined && (aboveDialog ? LAYER.menuOverDialog : LAYER.menu),
             CONTEXT_MENU_PANEL_CLASS
           )}
           style={{

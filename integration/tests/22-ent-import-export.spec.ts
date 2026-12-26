@@ -108,6 +108,7 @@ async function openFolderMenu(page: Page, name: string): Promise<void> {
 
 async function importFromFolderMenu(page: Page, folder: string, file: { name: string; buffer: Buffer; mimeType?: string } | string, opts: { keepFolders?: boolean } = {}) {
   await openFolderMenu(page, folder);
+  await page.getByTestId('ctx-more').click();
   await page.getByRole('menuitem', { name: 'Import mail…' }).click();
   const dialog = page.getByTestId('mail-import-dialog');
   await expect(dialog).toBeVisible();
@@ -126,6 +127,7 @@ async function withoutSavePicker(page: Page): Promise<void> {
 async function exportFolder(page: Page, folder: string, format: 'mbox' | 'eml'): Promise<Download> {
   await withoutSavePicker(page);
   await openFolderMenu(page, folder);
+  await page.getByTestId('ctx-more').click();
   await page.getByTestId('mailbox-export').click();
   const dialog = page.getByTestId('mail-export-dialog');
   await expect(dialog).toBeVisible();
@@ -325,6 +327,7 @@ test('an import into a folder shared with the user lands in the sharer\'s accoun
     const row = folderRow(page, { name: sharedName, shared: true }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await page.getByRole('menuitem', { name: 'Import mail…' }).click();
     const dialog = page.getByTestId('mail-import-dialog');
     await page.getByTestId('mail-import-file').setInputFiles({ name: 'shared.mbox', mimeType: 'application/mbox', buffer: Buffer.from(`From - Mon Jun  1 10:00:00 2020\nSubject: ${STAMP} into shared\nDate: Mon, 1 Jun 2020 09:00:00 +0000\n\nbody\n`) });

@@ -2,7 +2,8 @@
 
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { Suspense } from "react";
-import { ArrowLeft, Plus, Upload, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
+import { ArrowLeft, Upload, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { ContactList } from "@/components/contacts/contact-list";
@@ -150,6 +151,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   // The categories: beside the list on the full desktop, a drawer below it.
   const contactsSidebar = (
     <ContactsSidebar
+      onClose={isNarrow ? closeNarrowSidebar : undefined}
       groups={groups}
       individuals={individuals}
       addressBooks={addressBooks}
@@ -206,7 +208,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   };
 
   return (
-    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+    <div className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
       {refreshIndicator}
@@ -394,15 +396,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                 )}
                 {/* The phone's create button, as in Mail and Files (R7). */}
                 {isMobile && activeCategory !== "directory" && selectedContactIds.size === 0 && (
-                  <Button
-                    size="icon-lg"
-                    className="absolute bottom-4 end-4 z-20 rounded-full shadow-lg"
-                    aria-label={t("create_new")}
-                    title={t("create_new")}
-                    onClick={guard(handleCreateNew)}
-                  >
-                    <Plus className="w-5 h-5" />
-                  </Button>
+                  <FloatingCreateButton label={t("create_new")} onClick={guard(handleCreateNew)} />
                 )}
               </div>
 

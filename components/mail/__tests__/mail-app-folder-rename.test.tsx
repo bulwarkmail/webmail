@@ -166,6 +166,7 @@ it('refresh while pending preserves counts/permissions and does not resurrect a 
   client.getAllMailboxes.mockResolvedValue([box('inbox', 'Inbox', { role: 'inbox' }), box('other', 'Other')]);
   act(() => useEmailStore.setState({ fetchMailboxes: originalFetchMailboxes }));
   fireEvent.contextMenu(row('other'), { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('ctx-more'));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'refresh' }));
   await waitFor(() => expect(client.getAllMailboxes).toHaveBeenCalled());
   await waitFor(() => expect(useEmailStore.getState().mailboxes.some(m => m.id === 'same-id')).toBe(false));

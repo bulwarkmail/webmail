@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, CheckCircle, License, Loader2 } from '@/components/icons';
 import { adminPath } from '@/lib/admin/admin-nav';
+import { onAdminLinkClick } from '@/lib/admin/open-console';
 import { signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
@@ -279,7 +280,7 @@ export function LicenseActivationBanner({
 
   const adminHref = `${getPathPrefix()}${adminPath('license')}`;
   const adminLink = (label: string) => (
-    <a href={adminHref} data-button="outline" data-button-size="sm" className={NOTICE_ACTION_CLASS}>
+    <a href={adminHref} onClick={onAdminLinkClick(adminPath('license'))} data-button="outline" data-button-size="sm" className={NOTICE_ACTION_CLASS}>
       {label}
     </a>
   );

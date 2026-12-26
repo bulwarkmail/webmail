@@ -418,7 +418,6 @@
     "detail_no_subject": "件名なし",
     "detail_calendar": "カレンダー",
     "detail_source": "ソース",
-    "active_account": "アクティブ",
     "switching_account": "アカウントを切り替えています..."
   },
   "pwaLaunch": {
@@ -1935,7 +1934,10 @@
         "default": "デフォルト",
         "mountain_view": "全幅表示",
         "tabs": "タブ",
-        "tabs_narrow": "より幅の広いウィンドウが必要です"
+        "tabs_narrow": "より幅の広いウィンドウが必要です",
+        "tabs_theme": "テーマ「{name}」はウィンドウ全体をタブ向けに配置します。",
+        "tabs_theme_use": "{name}を使う",
+        "tabs_theme_no": "いいえ"
       },
       "animations": {
         "label": "アニメーションを有効にする",
@@ -3013,7 +3015,6 @@
       "title": "フォルダー",
       "description": "メールフォルダーを管理し、標準の役割を割り当てます",
       "folder_list": "フォルダー一覧",
-      "folder_list_description": "フォルダーアイコンをクリックしてカスタマイズ",
       "standard_roles": "標準フォルダーの役割",
       "standard_roles_description": "受信トレイ、送信済み、ゴミ箱などの標準の役割に使用するフォルダーを設定します。",
       "role_inbox": "受信トレイ",
@@ -3562,6 +3563,9 @@
       },
       "preview": {
         "label": "プレビュー"
+      },
+      "account": {
+        "label": "開くアカウント"
       }
     },
     "search_placeholder": "設定を検索",
@@ -6114,7 +6118,6 @@
     "unstar": "スターを外す",
     "expand_folder": "{name}を展開",
     "collapse_folder": "{name}を折りたたむ",
-    "sidebar_hint": "フォルダーにスターを付けたりファイルを開いたりすると、ここに表示されます。",
     "breadcrumbs": "フォルダーのパス",
     "show_path": "パス内の非表示のフォルダーを表示",
     "selected_count": "{count, plural, other {#件選択中}}",
@@ -6154,7 +6157,11 @@
     "previous_file": "前のファイル",
     "next_file": "次のファイル",
     "loading": "読み込み中…",
-    "name_taken": "この名前はこのフォルダーで既に使われています。"
+    "name_taken": "この名前はこのフォルダーで既に使われています。",
+    "fit_width": "幅に合わせる",
+    "pdf_password": "この PDF はパスワードで保護されています。",
+    "pdf_damaged": "このPDFは破損しているため表示できません。",
+    "always_open_account": "常にこのアカウントを開く"
   },
   "ux_pim_files": {
     "conflict_title": "{name} は既に存在します。",
@@ -8010,7 +8017,11 @@
       "compose_window_label": "メッセージを常に新しいウィンドウで作成する",
       "compose_window_description": "新規メッセージ、返信、転送、下書きはメインウィンドウではなく専用のウィンドウで開きます。",
       "restore_label": "起動時にウィンドウを再び開く",
-      "restore_description": "終了時に開いていたメッセージと下書きのウィンドウが戻ります。"
+      "restore_description": "終了時に開いていたメッセージと下書きのウィンドウが戻ります。",
+      "zoom_label": "ズーム",
+      "zoom_description": "アプリのすべてのウィンドウに適用されます。",
+      "connection_label": "接続",
+      "connection_description": "メールアドレス、または組織の Bulwark を使って接続します。"
     },
     "attachment": {
       "open": "開く",
@@ -9887,7 +9898,6 @@
       "saved": "プラグインを保存しました。ユーザーには、次に Bulwark を開くか再読み込みしたときに反映されます。",
       "upload_updated": "「{name}」を {version} に更新しました{warnings, plural, =0 {} other {（警告 # 件）}}。",
       "upload_installed": "「{name}」をインストールしました{warnings, plural, =0 {} other {（警告 # 件）}}。",
-      "page_description": "この Bulwark のすべてのユーザー向けにインストールされたプラグインです。設定するにはプラグインを開いてください。",
       "upload": "プラグインをアップロード",
       "review_update_title": "「{name}」を {version} に更新しますか？",
       "review_install_title": "「{name}」{version} をインストールしますか？",

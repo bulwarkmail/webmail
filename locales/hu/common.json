@@ -418,7 +418,6 @@
     "detail_no_subject": "Nincs tárgy",
     "detail_calendar": "Naptár",
     "detail_source": "Forrás",
-    "active_account": "Aktív",
     "switching_account": "Fiók váltása..."
   },
   "pwaLaunch": {
@@ -1934,7 +1933,10 @@
         "default": "Alapértelmezett",
         "mountain_view": "Teljes szélesség",
         "tabs": "Lapok",
-        "tabs_narrow": "Szélesebb ablak szükséges"
+        "tabs_narrow": "Szélesebb ablak szükséges",
+        "tabs_theme": "A(z) {name} téma az egész ablakot a lapokhoz rendezi.",
+        "tabs_theme_use": "{name} használata",
+        "tabs_theme_no": "Nem, köszönöm"
       },
       "animations": {
         "label": "Animációk engedélyezése",
@@ -3012,7 +3014,6 @@
       "title": "Mappák",
       "description": "E-mail mappák kezelése és szabványos szerepkörök hozzárendelése",
       "folder_list": "Mappáid",
-      "folder_list_description": "Kattints egy mappa ikonra a testreszabáshoz",
       "standard_roles": "Szabványos mappa szerepkörök",
       "standard_roles_description": "Válaszd ki, mely mappák szolgálnak szabványos postafiók szerepkörökként, mint Beérkező, Elküldött, Kuka, stb.",
       "role_inbox": "Beérkező",
@@ -3561,6 +3562,9 @@
       },
       "preview": {
         "label": "Előnézet"
+      },
+      "account": {
+        "label": "Megnyitandó fiók"
       }
     },
     "scoped": {
@@ -6467,7 +6471,6 @@
     "unstar": "Csillag eltávolítása",
     "expand_folder": "{name} kibontása",
     "collapse_folder": "{name} összecsukása",
-    "sidebar_hint": "Csillagozz meg mappákat és nyiss meg fájlokat, hogy itt megtaláld őket.",
     "breadcrumbs": "Mappa útvonala",
     "show_path": "Rejtett mappák megjelenítése az útvonalban",
     "selected_count": "{count, plural, one {1 kijelölve} other {# kijelölve}}",
@@ -6507,7 +6510,11 @@
     "previous_file": "Előző fájl",
     "next_file": "Következő fájl",
     "loading": "Betöltés…",
-    "name_taken": "Ez a név már foglalt ebben a mappában."
+    "name_taken": "Ez a név már foglalt ebben a mappában.",
+    "fit_width": "Szélességhez igazítás",
+    "pdf_password": "Ez a PDF jelszóval védett.",
+    "pdf_damaged": "Ez a PDF sérült, ezért nem jeleníthető meg.",
+    "always_open_account": "Mindig ezt a fiókot nyissa meg"
   },
   "ux_pim_files": {
     "conflict_title": "{name} már létezik.",
@@ -8006,7 +8013,11 @@
       "compose_window_label": "Üzenetek írása mindig új ablakban",
       "compose_window_description": "Az új üzenetek, válaszok, továbbítások és piszkozatok saját ablakban nyílnak meg a főablak helyett.",
       "restore_label": "Ablakok újranyitása indításkor",
-      "restore_description": "A kilépéskor nyitva lévő üzenet- és piszkozatablakok visszatérnek."
+      "restore_description": "A kilépéskor nyitva lévő üzenet- és piszkozatablakok visszatérnek.",
+      "zoom_label": "Nagyítás",
+      "zoom_description": "Az alkalmazás összes ablakára érvényes.",
+      "connection_label": "Kapcsolat",
+      "connection_description": "Az e-mail-címével vagy a szervezete Bulwarkján keresztül."
     },
     "attachment": {
       "open": "Megnyitás",
@@ -9883,7 +9894,6 @@
       "saved": "Bővítmények mentve. A felhasználók a Bulwark következő megnyitásakor vagy újratöltésekor kapják meg a módosítást.",
       "upload_updated": "„{name}” frissítve a(z) {version} verzióra{warnings, plural, =0 {} one { (# figyelmeztetés)} other { (# figyelmeztetés)}}.",
       "upload_installed": "„{name}” telepítve{warnings, plural, =0 {} one { (# figyelmeztetés)} other { (# figyelmeztetés)}}.",
-      "page_description": "Az ezen a Bulwarkon minden felhasználó számára telepített bővítmények. Nyisson meg egyet a beállításához.",
       "upload": "Bővítmény feltöltése",
       "review_update_title": "Frissíti a(z) „{name}” bővítményt a(z) {version} verzióra?",
       "review_install_title": "Telepíti a(z) „{name}” bővítmény {version} verzióját?",

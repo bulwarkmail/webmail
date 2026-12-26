@@ -1,8 +1,11 @@
-import { ArrowLeft, ChevronRight, LogOut, MoreVertical, Search, Settings } from "@/components/icons";
+import { ArrowLeft, LogOut, MoreVertical, Search } from "@/components/icons";
 import { SETTINGS_NAV_GROUPS, SETTINGS_TAB_ICONS } from "@/components/settings/settings-tab-icons";
 import type { SettingsSearchTab } from "@/lib/settings-search";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, Line, repeat, textWidth } from "./kit";
+import { SIDEBAR_HEAD, SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, SIDEBAR_HEADING_RULED } from "@/components/layout/sidebar/sidebar-look";
+import { SidebarRule } from "@/components/layout/sidebar/sidebar-parts";
+import { SidebarRowSkeleton } from "./sidebar-skeleton";
 import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 
 /**
@@ -32,11 +35,13 @@ const OPTIONAL: Partial<Record<SettingsSearchTab, string>> = {
 };
 
 /** The search field (ToolbarSearch): an h-8 input with the magnifier at its start. */
-function SearchField() {
+export function SearchField({ placeholder }: { placeholder?: string }) {
   return (
     <span className="relative block">
       <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-      <span className="block h-8 w-full rounded-md border border-input bg-background" />
+      <span className="flex h-8 w-full items-center rounded-md border border-input bg-background ps-8 pe-3 text-sm text-muted-foreground">
+        {placeholder}
+      </span>
     </span>
   );
 }
@@ -51,9 +56,33 @@ function AdvancedRow() {
   );
 }
 
+/** The pages in their groups (components/layout/page-list.tsx); beside a page the open one is marked. */
+function PageRows({ phone }: { phone?: boolean }) {
+  let row = 0;
+  return SETTINGS_NAV_GROUPS.map(({ group, tabs }, groupIndex) => (
+    <div key={group}>
+      {group === "mail" || group === "apps" ? (
+        <div className={cn(SIDEBAR_HEADING, groupIndex > 0 ? SIDEBAR_HEADING_RULED : SIDEBAR_HEADING_FIRST, "ps-6 pe-2")}>
+          <span className="flex min-h-5 items-center"><Bar className="h-2.5" w="3rem" /></span>
+        </div>
+      ) : groupIndex > 0 ? <SidebarRule /> : null}
+      {tabs.map((tab) => (
+        <SidebarRowSkeleton
+          key={tab}
+          icon={SETTINGS_TAB_ICONS[tab]}
+          // The open page, from data-boot-settings-tab (app/boot-skeleton.css).
+          tab={phone ? undefined : tab}
+          className={cn("text-muted-foreground", !phone && "boot-settings-active:bg-primary/12 boot-settings-active:text-foreground", OPTIONAL[tab])}
+        >
+          <Bar className="h-3" w={textWidth(row++, 35, 35)} />
+        </SidebarRowSkeleton>
+      ))}
+    </div>
+  ));
+}
+
 /** The desktop nav (settings-app.tsx, "Desktop layout"). */
 function SettingsNav({ embedded }: { embedded: boolean }) {
-  let row = 0;
   return (
     <div
       aria-hidden="true"
@@ -63,55 +92,34 @@ function SettingsNav({ embedded }: { embedded: boolean }) {
     >
       {embedded ? null : (
         // Back to mail; the Pro interface has none.
-        <div className="border-b border-border boot-pro:hidden">
-          <div className="flex items-center h-14 px-2">
-            <span className="flex items-center w-full h-9 px-3 text-sm">
-              <ArrowLeft className="w-4 h-4 me-2" />
-              <Bar className="h-3" w="6rem" />
-            </span>
-          </div>
+        <div data-app-bar="" className={cn(SIDEBAR_HEAD, "boot-pro:hidden")}>
+          <span className="flex items-center w-full h-9 px-2 text-sm">
+            <ArrowLeft className="w-4 h-4 me-2" />
+            <Bar className="h-3" w="6rem" />
+          </span>
         </div>
       )}
-      <div className="flex-1 min-h-0 overflow-hidden py-2">
-        <div className="px-3 pt-1 pb-1">
-          <SearchField />
-        </div>
-        <div className="px-3 space-y-0.5">
-          {SETTINGS_NAV_GROUPS.map(({ group, tabs }, groupIndex) => (
-            <div key={group}>
-              {groupIndex > 0 ? <div className="mx-1 my-2 border-t border-border" /> : null}
-              {group === "mail" || group === "apps" ? (
-                <div className="px-3 pt-2.5 pb-1">
-                  {/* An inline span in the real nav: the line box is the parent's. */}
-                  <Line bar="h-2" w="3rem" />
-                </div>
-              ) : null}
-              {tabs.map((tab) => {
-                const Icon = SETTINGS_TAB_ICONS[tab];
-                const i = row++;
-                return (
-                  <div
-                    key={tab}
-                    data-sk-settings-tab={tab}
-                    className={cn(
-                      "flex w-full py-2 pe-3 ps-3 rounded-md text-sm items-center gap-2.5 text-muted-foreground",
-                      // The open page, from data-boot-settings-tab (app/boot-skeleton.css).
-                      "boot-settings-active:bg-accent boot-settings-active:text-accent-foreground",
-                      OPTIONAL[tab],
-                    )}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <Line className="flex-1 min-w-0" bar="h-3" w={textWidth(i, 35, 35)} />
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
+      <div className="px-2 pt-2 pb-1">
+        <SearchField />
       </div>
-      <div className="border-t border-border px-1 py-1">
+      <div className="flex-1 min-h-0 overflow-hidden pb-2">
+        <PageRows />
+      </div>
+      <div className="flex min-h-[calc(3.5rem+1px)] flex-col justify-center border-t border-border px-1 py-1">
         <AdvancedRow />
       </div>
+    </div>
+  );
+}
+
+/** The row of section names at a page's top (SectionNav); the admin console draws it too. */
+export function SectionNavSkeleton({ className, secondRow }: { className?: string; secondRow?: string }) {
+  return (
+    <div className={cn("flex flex-wrap gap-x-5 gap-y-1 mb-6", className)}>
+      {repeat(4, (i) => (
+        <span className="block py-1"><Line className="text-sm" bar="h-3" w={`${3.5 + ((i * 3) % 4)}rem`} /></span>
+      ))}
+      {secondRow ? <span className={cn("basis-full py-1", secondRow)}><Line className="text-sm" bar="h-3" w="12rem" /></span> : null}
     </div>
   );
 }
@@ -122,12 +130,7 @@ function SettingsPage({ sections }: { sections: number }) {
     <>
       {/* The section jump row; none on a page with one section, two lines on
           Accessibility (app/boot-skeleton.css). */}
-      <div className="flex flex-wrap gap-1.5 mb-6 boot-settings-one-section:hidden">
-        {repeat(4, (i) => (
-          <Block className="h-8" w={`${4.5 + ((i * 3) % 4)}rem`} />
-        ))}
-        <Block className="h-8 basis-full hidden boot-settings-two-rows:block" />
-      </div>
+      <SectionNavSkeleton className="boot-settings-one-section:hidden" secondRow="hidden boot-settings-two-rows:block" />
       <div className="space-y-8">
         {repeat(sections, (s) => (
           <div className="space-y-4">
@@ -156,18 +159,11 @@ function SettingsPage({ sections }: { sections: number }) {
 /** A phone header row: back arrow, title, then the ⋮ menu and the avatar (PhoneHeaderActions). */
 function PhoneHeader({ list }: { list: boolean }) {
   return (
-    <div data-window-row-right="" className="flex items-center gap-2 px-4 h-14 border-b border-border bg-background shrink-0">
+    <div data-app-bar="" data-window-row-right="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
       <span className="grid place-items-center h-11 w-11 shrink-0">
         <ArrowLeft className="w-5 h-5" />
       </span>
-      {list ? (
-        <span className="flex items-center gap-2">
-          <Settings className="w-5 h-5 text-muted-foreground" />
-          <Line className="text-lg" bar="h-4" w="5rem" />
-        </span>
-      ) : (
-        <Line className="text-lg" bar="h-4" w="7rem" />
-      )}
+      <Line className="text-base" bar="h-3.5" w={list ? "5rem" : "7rem"} />
       <span className="flex items-center gap-1 flex-shrink-0 ms-auto">
         <span className="grid place-items-center h-11 w-11">
           <MoreVertical className="w-5 h-5" />
@@ -182,55 +178,20 @@ function PhoneHeader({ list }: { list: boolean }) {
 
 /** The phone and tablet list of pages (settings-app.tsx, "Mobile layout"). */
 function PhoneList() {
-  let row = 0;
   return (
     <div aria-hidden="true" className="flex flex-col flex-1 min-h-0 boot-open:hidden">
       <PhoneHeader list />
       <div className="flex-1 min-h-0 overflow-hidden">
-        <div className="px-4 pt-3 pb-1">
+        <div className="px-2 pt-2 pb-1">
           <SearchField />
         </div>
-        <div className="py-2">
-          {SETTINGS_NAV_GROUPS.map(({ group, tabs }, groupIndex) => (
-            <div key={group}>
-              {groupIndex > 0 ? <div className="mx-5 my-2 border-t border-border" /> : null}
-              {group === "mail" || group === "apps" ? (
-                <div className="px-5 pt-3 pb-1.5">
-                  {/* An inline span in the real nav: the line box is the parent's. */}
-                  <Line bar="h-2" w="3rem" />
-                </div>
-              ) : null}
-              {tabs.map((tab) => {
-                const Icon = SETTINGS_TAB_ICONS[tab];
-                const i = row++;
-                return (
-                  <div
-                    key={tab}
-                    className={cn(
-                      "flex w-full items-center justify-between py-3.5 pe-5 ps-5 text-sm text-muted-foreground",
-                      OPTIONAL[tab],
-                    )}
-                  >
-                    <span className="flex items-center gap-3 flex-1 min-w-0">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <Line className="flex-1" bar="h-3" w={textWidth(i, 30, 30)} />
-                    </span>
-                    <ChevronRight className="w-4 h-4 shrink-0" />
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-        <div className="border-t border-border px-2 py-2">
+        <PageRows phone />
+        <SidebarRule />
+        <div className="px-1">
           <AdvancedRow />
         </div>
-        <div className="border-t border-border px-5 py-3">
-          <span className="w-full flex items-center gap-3 py-2.5 text-sm text-destructive px-2">
-            <LogOut className="w-4 h-4" />
-            <Line bar="h-3" w="4rem" />
-          </span>
-        </div>
+        <SidebarRule />
+        <SidebarRowSkeleton icon={LogOut} className="text-destructive"><Bar className="h-3" w="4rem" /></SidebarRowSkeleton>
       </div>
     </div>
   );

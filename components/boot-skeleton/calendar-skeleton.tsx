@@ -25,6 +25,7 @@ import {
 import { CALENDAR_VIEWS } from "@/lib/boot-skeleton/surfaces";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, Line, repeat, textWidth } from "./kit";
+import { SidebarHeadingSkeleton, SidebarHeadSkeleton, SidebarRowSkeleton } from "./sidebar-skeleton";
 import { AppShellSkeleton, MV_CARD_ROW, type RailLabels } from "./shell";
 import { PhoneActionsSkeleton, PhoneIcon, ToolbarIcon } from "./toolbar-skeleton";
 
@@ -217,19 +218,10 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >
       {/* CalendarSidebarHeader */}
-      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
-        {text?.title ? (
-          <span className="text-sm font-semibold truncate">{text.title}</span>
-        ) : (
-          <Bar className="h-3" w="4.5rem" />
-        )}
-        <span className="flex items-center justify-center h-8 w-8 shrink-0">
-          <Plus className="w-4 h-4" />
-        </span>
-      </div>
-      <div className="flex-1 overflow-hidden py-3">
+      <SidebarHeadSkeleton title={text?.title ? <span className="text-sm font-semibold truncate">{text.title}</span> : <Bar className="h-3" w="4.5rem" />} action />
+      <div className="flex-1 overflow-hidden pt-2 pb-1">
         {/* MiniCalendar */}
-        <div className="px-3">
+        <div className="px-2 pb-1">
           <div className="flex items-center justify-between mb-2 text-muted-foreground">
             <span className={chevron}>
               <ChevronLeft />
@@ -259,30 +251,12 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
           </div>
         </div>
         {/* CalendarSidebarPanel: one section of calendars. */}
-        <div className="mt-4">
-          {/* The tasks entry, when tasks are on. */}
-          <div
-            className="hidden boot-cal-tasks-on:flex items-center gap-2 px-3 mb-2 min-h-8 pointer-coarse:min-h-11 text-sm"
-            style={{ paddingBlock: "var(--density-sidebar-py, 4px)" }}
-          >
-            <ListCheck className="w-4 h-4 text-muted-foreground" />
-            <Word text={text?.tasks} w="3rem" />
-          </div>
-          {/* A section header, its add button taking the row to 32px. */}
-          <div className="flex items-center gap-1 px-3 h-8 text-muted-foreground">
-            <ChevronDown className="w-3 h-3 flex-shrink-0" />
-            <Bar className="h-2" w="4rem" />
-          </div>
-          {repeat(4, (i) => (
-            <div
-              className="flex items-center gap-2 ps-5 pe-3 min-h-8 pointer-coarse:min-h-11"
-              style={{ paddingBlock: "var(--density-sidebar-py, 4px)" }}
-            >
-              <Block className="w-3.5 h-3.5 rounded-sm flex-shrink-0" />
-              <Bar className="h-2.5" w={textWidth(i, 30, 35)} />
-            </div>
-          ))}
-        </div>
+        {/* The tasks entry, when tasks are on. */}
+        <SidebarRowSkeleton icon={ListCheck} className="hidden boot-cal-tasks-on:flex"><Word text={text?.tasks} w="3rem" /></SidebarRowSkeleton>
+        <SidebarHeadingSkeleton w="4rem" />
+        {repeat(4, (i) => (
+          <SidebarRowSkeleton mark={<Block className="w-3.5 h-3.5 rounded-sm" />}><Bar className="h-2.5" w={textWidth(i, 30, 35)} /></SidebarRowSkeleton>
+        ))}
       </div>
     </div>
   );

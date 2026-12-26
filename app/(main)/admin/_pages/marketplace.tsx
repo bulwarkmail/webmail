@@ -430,7 +430,7 @@ export function MarketplacePage() {
     <div>
       <AdminPageHeader
         title={nav.page('marketplace')}
-        description={nav.description('marketplace')}
+       
         actions={(
           <>
             {channel === 'beta' && (
@@ -494,7 +494,7 @@ export function MarketplacePage() {
         )}
       </Dialog>
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <DirectorySigningNotice signing={signing} onChanged={fetchExtensions} />
 
         {updates && noticeCount > 0 && (
