@@ -1,6 +1,8 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { loadPdfViewer, pdfDataUrls } from "@/lib/pdfjs";
+import { gatePageLinks } from "@/lib/link-gate-holder";
+import { gateLinkClick } from "@/lib/plugin-hook-result";
 
 export interface PdfState {
   status: "loading" | "ready" | "password" | "broken";
@@ -121,6 +123,11 @@ export class PdfController {
       links.setViewer(shown);
       this.viewer = shown;
       this.events = events;
+
+      // A link in a page opens as one in a mail does, past the link checks.
+      // Pages get their links as they are drawn.
+      for (const type of ["click", "auxclick"] as const) pagesHost.addEventListener(type, gateLinkClick, { capture: true, signal });
+      events.on("annotationlayerrendered", () => gatePageLinks(pagesHost));
 
       events.on("pagesinit", () => {
         shown.currentScaleValue = "page-width";
