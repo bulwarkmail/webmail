@@ -469,6 +469,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
                 back={isEmbedded ? undefined : { label: tSettings('back_to_mail'), onClick: backToMail }}
                 search={searchBox}
                 listRef={navRef}
+                keepWidth
                 footer={<>
                   {/* Held in place while the session is checked, as the boot skeleton draws them. */}
                   {(showSessionLinks || !authenticated) && (

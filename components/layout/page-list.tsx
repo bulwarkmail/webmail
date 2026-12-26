@@ -24,11 +24,13 @@ interface PageListPaneProps {
   footer: ReactNode;
   listRef?: Ref<HTMLElement>;
   tour?: string;
+  /** The rows have a state at their end, which needs the width in a compact window too. */
+  keepWidth?: boolean;
   children: ReactNode;
 }
 
 /** The column at the page's start, with the handle that sets its width. One width for both. */
-export function PageListPane({ label, back, search, footer, listRef, tour, children }: PageListPaneProps) {
+export function PageListPane({ label, back, search, footer, listRef, tour, keepWidth, children }: PageListPaneProps) {
   const pane = usePaneWidth("settings-sidebar-width", { initial: 256, min: 180, max: 400 });
   return (
     <>
@@ -38,7 +40,7 @@ export function PageListPane({ label, back, search, footer, listRef, tour, child
         className={cn(
           "border-e border-border bg-secondary flex flex-col shrink-0",
           // A compact desktop keeps more of its width for the page.
-          "max-lg:max-w-52",
+          !keepWidth && "max-lg:max-w-52",
           !pane.isResizing && "transition-[width] duration-300",
         )}
         style={{ width: `${pane.width}px` }}
