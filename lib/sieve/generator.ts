@@ -213,7 +213,7 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
 
 // Stalwart maps its spam verdict to a graded value where 50 % is the spam
 // threshold, so ">= 50" matches "is spam".
-const SPAM_GUARD = 'not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50"';
+export const SPAM_GUARD = 'not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50"';
 const SPAM_GUARD_REQUIRES = ['spamtestplus', 'relational', 'comparator-i;ascii-numeric'];
 
 export function supportsSpamGuard(extensions: string[] | undefined): boolean {
@@ -561,6 +561,31 @@ function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailbo
     ...actionLines.map(actionLine => `    ${actionLine}`),
     '}',
   ];
+}
+
+/**
+ * The `if` statements the generator could have written for `rule` (with or
+ * without `:mailboxid` and with or without the spam guard, depending on the
+ * server's capabilities when the script was saved).
+ */
+export function ruleStatementVariants(rule: FilterRule): string[] {
+  if (!rule.enabled) return [];
+  const hasMailboxId = rule.actions.some(
+    (a) => (a.type === 'move' || a.type === 'copy') && Boolean(a.mailboxId),
+  );
+  const hasMoveOrCopy = rule.actions.some((a) => a.type === 'move' || a.type === 'copy');
+  const mailboxModes = hasMailboxId ? [false, true] : [false];
+  const spamModes = !rule.includeSpam && hasMoveOrCopy ? [undefined, SPAM_GUARD_REQUIRES] : [undefined];
+  const variants = new Set<string>();
+  for (const useMailboxId of mailboxModes) {
+    for (const extensions of spamModes) {
+      const lines = ruleLines(rule, extensions, useMailboxId);
+      if (lines && lines.length >= 3) {
+        variants.add(lines.slice(2).join('\n').trim());
+      }
+    }
+  }
+  return [...variants];
 }
 
 export function generateScript(
