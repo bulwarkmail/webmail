@@ -11,6 +11,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { sourceStamps } from "@/lib/source-stamps";
+import type { DraftsChanged } from "@/components/mail/use-reply-drafts";
 
 /**
  * How long opening a Mountain View message waits for its conversation once the
@@ -20,7 +21,8 @@ export const MV_CONVERSATION_WAIT_MS = 800;
 
 export interface ReaderConversationInput {
   client: IJMAPClient | null;
-  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; drafts: Email[]; } | null>;
+  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; startedAt: number; drafts: Email[]; } | null>;
+  draftsChangedRef: React.RefObject<DraftsChanged>;
   cursorOnly: boolean;
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string | undefined, source?: EmailActionSource | undefined) => Promise<boolean>;
   mvConversationLoadRef: React.RefObject<{ client: IJMAPClient; accountId?: string | undefined; threadId: string; emailId: string; startedAt: number; promise: Promise<Email[] | null>; } | null>;
@@ -38,7 +40,7 @@ export interface ReaderConversationInput {
  * before the server lists it, and its messages' bodies and read state.
  */
 export function useReaderConversation({
-  client, conversationDraftsRef, cursorOnly, markAsRead, mvConversationLoadRef, mvConversationResult,
+  client, conversationDraftsRef, cursorOnly, draftsChangedRef, markAsRead, mvConversationLoadRef, mvConversationResult,
   mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
   setMvConversationResult,
 }: ReaderConversationInput) {
@@ -73,7 +75,10 @@ export function useReaderConversation({
     // Bare ids overlap across shared owners and across connected clients.
     if (pending?.client === threadClient && pending.accountId === accountId
       && pending.threadId === ref.threadId && pending.emailId === ref.id
-      && Date.now() - pending.startedAt < 10_000) return pending.promise;
+      && Date.now() - pending.startedAt < 10_000
+      // Read before a composer closed or sent: its drafts, and what is sent, are old.
+      && pending.startedAt > draftsChangedRef.current.at) return pending.promise;
+    const startedAt = Date.now();
     const promise = (async () => {
       const thread = await threadClient.getThread(ref.threadId, accountId);
       const ids = thread?.emailIds ?? [];
@@ -85,14 +90,14 @@ export function useReaderConversation({
       const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
       const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
       conversationDraftsRef.current = {
-        threadId: ref.threadId, emailId: ref.id,
+        threadId: ref.threadId, emailId: ref.id, startedAt,
         drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
       };
       return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()))
         .filter((e) => e.id === ref.id || (!e.keywords?.$draft && !hiddenKeysRef.current.has(emailKeyFor(e))))
         .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
     })().catch(() => null);
-    mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt: Date.now(), promise };
+    mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt, promise };
     return promise;
   };
 
