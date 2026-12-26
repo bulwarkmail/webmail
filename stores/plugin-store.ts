@@ -374,7 +374,7 @@ export const usePluginStore = create<PluginStoreState>()(
         }
 
         if (!existing) {
-          set({ plugins: [...get().plugins, plugin] });
+          set({ plugins: [...get().plugins, plugin], settingsAccount: settingsOwner() });
           return { success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus, name: plugin.name, version: plugin.version };
         }
 
@@ -1104,7 +1104,7 @@ async function syncServerPlugins(
         set(state =>
           state.plugins.some(p => p.id === sp.id)
             ? {}
-            : { plugins: [...state.plugins, plugin] },
+            : { plugins: [...state.plugins, plugin], settingsAccount: settingsOwner() },
         );
         continue;
       }
@@ -1811,8 +1811,13 @@ function showsSettingsOf(accountId: string): boolean {
   return settingsAccount === null || settingsAccount === accountId;
 }
 
+/** The account a plugin that joins the list gets its settings from. */
+function settingsOwner(): string | null {
+  return usePluginStore.getState().settingsAccount ?? useAccountStore.getState().activeAccountId ?? null;
+}
+
 /** What an account has for a plugin that isn't in the list yet; nothing gives the plugin's defaults. */
-function settingsOnArrival(plugin: Pick<InstalledPlugin, 'id' | 'settingsSchema'>, accountId = usePluginStore.getState().settingsAccount): Record<string, unknown> {
+function settingsOnArrival(plugin: Pick<InstalledPlugin, 'id' | 'settingsSchema'>, accountId = settingsOwner()): Record<string, unknown> {
   return (accountId ? readAccountSettings(plugin.id, accountId) : null)
     ?? settingsWithoutSecrets(plugin.settingsSchema, syncedPluginSettings(plugin.id, accountId ?? undefined) ?? {});
 }
@@ -1822,7 +1827,12 @@ function settingsFor(plugin: InstalledPlugin, accountId: string): Record<string,
   return showsSettingsOf(accountId) ? plugin.settings ?? {} : settingsOnArrival(plugin, accountId);
 }
 
-/** Kept once the settings from before each account had its own have been given out. */
+/**
+ * Kept once the settings from before each account had its own have been given
+ * out. It says nothing about anyone, and a sign-out leaves it: the plugin list
+ * stays then too, and one that a tab of an older version saves again would
+ * otherwise go to the next person, secrets included.
+ */
 const SETTINGS_GIVEN_OUT_KEY = 'plugin-settings-per-account';
 
 /**
@@ -1848,7 +1858,7 @@ function giveOutSettings(): void {
         if (!writeAccountSettings(plugin.id, id, synced ? takeSynced(plugin, synced, shown) : shown)) kept = false;
       }
     }
-    if (own.some((account) => account.id === activeAccountId)) usePluginStore.setState({ settingsAccount: activeAccountId });
+    if (plugins.length > 0 && own.some((account) => account.id === activeAccountId)) usePluginStore.setState({ settingsAccount: activeAccountId });
   }
   if (kept) storeFlag(SETTINGS_GIVEN_OUT_KEY, true);
 }
@@ -1857,6 +1867,8 @@ function giveOutSettings(): void {
 function showSettingsOf(accountId: string | null): void {
   if (IS_LITE || !accountId) return;
   const { plugins, settingsAccount } = usePluginStore.getState();
+  // With no plugins there is nothing to keep; the first one brings the account (settingsOwner).
+  if (plugins.length === 0 && settingsAccount === null) return;
   let changed = false;
   const next = plugins.map((plugin) => {
     // Its own, with no key of theirs: the browser didn't store it, or the app lock has it.
@@ -1869,7 +1881,10 @@ function showSettingsOf(accountId: string | null): void {
   if (changed || settingsAccount !== accountId) usePluginStore.setState({ settingsAccount: accountId, ...(changed ? { plugins: next } : {}) });
 }
 
-if (typeof window !== 'undefined') {
+// As the page loads: an account that signs in later must not count among those
+// that used the settings in the list. (An account store without subscribe is a
+// test's stand-in, as in slot-narrowing.ts: there are no accounts to follow.)
+if (typeof window !== 'undefined' && typeof useAccountStore.subscribe === 'function') {
   giveOutSettings();
   showSettingsOf(useAccountStore.getState().activeAccountId);
   // Before onAccountSwitch, which follows once the account's client is in place.

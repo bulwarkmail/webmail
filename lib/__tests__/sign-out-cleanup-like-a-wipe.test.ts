@@ -119,9 +119,13 @@ describe('the device wipe\'s list and the sign-out\'s', () => {
     const { SHARED_LOCAL_KEYS, SHARED_LOCAL_PREFIXES } = await import('@/lib/offline/device-wipe');
     for (const key of SHARED_LOCAL_KEYS) localStorage.setItem(key, 'x');
     for (const prefix of SHARED_LOCAL_PREFIXES) localStorage.setItem(`${prefix}anything`, 'x');
+    localStorage.setItem('plugin-settings-per-account', '1');
     purgeSignedOutData();
+    // plugin-settings-per-account says that old plugin settings have been given out, and nothing
+    // about anyone. The plugin list stays at a sign-out, so without it a list an older version's
+    // tab saves again would be given to the next person (stores/plugin-store.ts).
     // A key added to the wipe's list for a user's data belongs on the sign-out's list too
     // (lib/sign-out-cleanup.ts). Only a deliberate decision adds one here.
-    expect(Object.keys(localStorage).sort()).toEqual(['template-storage', 'webmail_usernames']);
+    expect(Object.keys(localStorage).sort()).toEqual(['plugin-settings-per-account', 'template-storage', 'webmail_usernames']);
   });
 });
