@@ -357,10 +357,10 @@ export function PushNotificationPrompt() {
           </p>
         ) : null}
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" className="h-auto min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
+          <Button type="button" variant="outline" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
             {tInstall("not_now")}
           </Button>
-          <Button type="button" size="sm" className="h-auto min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
+          <Button type="button" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
             {isEnabling ? <Spinner size="sm" className="text-current" /> : null}
             {tPush("enable")}
           </Button>
