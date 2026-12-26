@@ -489,7 +489,7 @@ export function BrandingPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
+        <AdminPageHeader title={nav.page('branding')} />
         <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
@@ -547,11 +547,11 @@ export function BrandingPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
+      <AdminPageHeader title={nav.page('branding')} />
 
       {ask.fallback}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SectionNav />
 
         <SettingsSection id="scope" title={nav.section('branding', 'scope')}>

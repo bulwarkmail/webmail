@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { getPathPrefix, toRouterPath, withBasePath } from '@/lib/browser-navigation';
-import { isAdminPanelPath, parseAdminPath, type AdminLocation } from '@/lib/admin/admin-nav';
+import { ADMIN_ROOT, isAdminPanelPath, parseAdminPath, type AdminLocation } from '@/lib/admin/admin-nav';
 
 interface AdminRouter {
   push(href: string): void;
@@ -17,8 +17,26 @@ export function setAdminRouter(router: AdminRouter | null): void {
   adminRouter = router;
 }
 
+/** The console as a tab of the Pro shell: the tab says where it is, not the address bar. */
+export interface AdminTabPlace {
+  path(): string;
+  go(path: string): void;
+}
+
+let adminTab: AdminTabPlace | null = null;
+
+export function setAdminTabPlace(place: AdminTabPlace | null): void {
+  adminTab = place;
+}
+
+/** The path (query and hash included) of the tab the console is in. Null on its own page. */
+export const AdminTabPathContext = createContext<string | null>(null);
+
 /**
  * Moves the admin panel to another of its pages without a route transition.
+ *
+ * In a tab of the Pro shell the tab takes the path, and nothing else moves.
+ * Everywhere else:
  *
  * The admin tree is one Next route, so a page switch is a history entry and
  * nothing else: Next patches `history.pushState`, copies its own bookkeeping
@@ -32,6 +50,10 @@ export function setAdminRouter(router: AdminRouter | null): void {
  */
 export function navigateAdmin(path: string, options: { replace?: boolean } = {}): void {
   if (typeof window === 'undefined') return;
+  if (adminTab) {
+    adminTab.go(path);
+    return;
+  }
   const url = withBasePath(path);
   if (`${window.location.pathname}${window.location.search}` === url && !options.replace) return;
   const prefix = getPathPrefix();
@@ -47,10 +69,37 @@ export function navigateAdmin(path: string, options: { replace?: boolean } = {})
   else window.history.pushState(null, '', url);
 }
 
+/** Where the console is right now, for handlers and effects: the tab's path, else the address bar. */
+export function adminUrl(): URL {
+  return new URL(adminTab ? withBasePath(adminTab.path()) : window.location.href, window.location.origin);
+}
+
+/** Changes the query of the open page, and nothing else. */
+export function replaceAdminQuery(change: (params: URLSearchParams) => void): void {
+  const url = adminUrl();
+  change(url.searchParams);
+  if (adminTab) adminTab.go(`${adminTab.path().split(/[?#]/, 1)[0]}${url.search}${url.hash}`);
+  else window.history.replaceState(null, '', url.toString());
+}
+
 const INDEX: AdminLocation = { page: null, detail: null };
 
-/** The page (and detail) the address bar names right now. */
+/** The path of the open page, without query and hash. */
+export function useAdminPathname(): string {
+  const routed = usePathname();
+  const tabPath = useContext(AdminTabPathContext);
+  return tabPath === null ? routed ?? '' : tabPath.split(/[?#]/, 1)[0] || ADMIN_ROOT;
+}
+
+/** The section the address names after its #, as the console opens. */
+export function useAdminHash(): string {
+  const tabPath = useContext(AdminTabPathContext);
+  if (tabPath !== null) return tabPath.split('#')[1] ?? '';
+  return typeof window === 'undefined' ? '' : window.location.hash.slice(1);
+}
+
+/** The page (and detail) the console shows right now. */
 export function useAdminLocation(): AdminLocation {
-  const pathname = usePathname();
-  return useMemo(() => parseAdminPath(pathname ?? '') ?? INDEX, [pathname]);
+  const pathname = useAdminPathname();
+  return useMemo(() => parseAdminPath(pathname) ?? INDEX, [pathname]);
 }

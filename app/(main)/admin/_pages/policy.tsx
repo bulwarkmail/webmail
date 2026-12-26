@@ -254,7 +254,7 @@ export function PolicyPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('policy')} description={nav.description('policy')} />
+      <AdminPageHeader title={nav.page('policy')} />
 
 
       {loading ? (
@@ -262,7 +262,7 @@ export function PolicyPage() {
       ) : loadFailed ? (
         <PolicyLoadFailed onRetry={() => void loadPolicy()} />
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-8">
           <SectionNav />
 
           <SettingsSection

@@ -2,16 +2,15 @@
 
 import "./settings-search.css";
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
-import { usePaneWidth } from "@/hooks/use-pane-width";
+import { SidebarItem, SidebarRule } from "@/components/layout/sidebar/sidebar-parts";
+import { PageListEmpty, PageListGroup, PageListPane, PageListResult, PageListRow } from "@/components/layout/page-list";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useTranslations, useMessages, useLocale } from 'next-intl';
 import {
   ArrowLeft,
-  ChevronRight,
   LogOut,
-  Settings as SettingsIcon,
   Puzzle,
   type AppIcon,
 } from '@/components/icons';
@@ -19,9 +18,8 @@ import { SETTINGS_TAB_ICONS, type SettingsTabGroup } from '@/components/settings
 import { SettingsSkeleton, SettingsSkeletonBody } from '@/components/boot-skeleton/settings-skeleton';
 import { useSkeletonLabels } from '@/components/boot-skeleton/use-skeleton-labels';
 import { writeSettingsHints } from '@/lib/boot-skeleton/hints';
-import { isEditableEventTarget } from '@/lib/keyboard';
+import { usePageSearchKeys } from '@/hooks/use-page-search-keys';
 import { useRegisterCommands } from '@/lib/command-registry';
-import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { ToolbarSearch } from '@/components/ui/toolbar';
 import { AppearanceSettings } from '@/components/settings/appearance-settings';
@@ -84,7 +82,6 @@ import { useSidebarApps } from '@/hooks/use-sidebar-apps';
 import { useResolvedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
 import { useIsEmbedded } from '@/hooks/use-is-embedded';
 import { useIsFocusedProTab } from '@/hooks/use-pane-context';
-import { ResizeHandle } from '@/components/layout/resize-handle';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -104,7 +101,6 @@ import {
   ARCHIVE_ACTION_SEARCH_PATHS,
 } from '@/lib/settings-search';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
-import { useDesktopCommands } from '@/lib/desktop/commands';
 import { menuBarAvailable } from '@/lib/desktop/menu-bar';
 import { useAccountStore } from '@/stores/account-store';
 import { useMediaQuery, atLeast, PHONE_BELOW } from '@/hooks/use-media-query';
@@ -407,6 +403,8 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'desktopMac') return desktop?.platform === 'darwin';
       if (entry.when === 'desktopNotMac') return !!desktop && desktop.platform !== 'darwin';
       if (entry.when === 'desktopMenuBar') return menuBarAvailable();
+      if (entry.when === 'desktopConnection') return !!desktop?.menu?.changeConnection;
+      if (entry.when === 'desktopZoom') return !!desktop?.menu?.zoom;
       if (entry.when === 'browser') return !desktop;
       if (entry.when === 'lite') return IS_LITE;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
@@ -482,8 +480,6 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
   }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown, requireTlsOffered, locale]);
 
-  // Sidebar resize state
-  const sidebarPane = usePaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);
   const attachMobileList = useCallback((el: HTMLElement | null) => {
@@ -655,37 +651,8 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         : proInterfaceActive ? null : settingsLinkPath,
   );
 
-  // "/" (the mail search's key) and Ctrl+F (Cmd+F) go to "Search settings" on any
-  // settings page (settings-p3-18). "/" waits while someone types in a field; a
-  // second Ctrl+F in the search field is the browser's own find. In the desktop
-  // app the menu's Search and its Ctrl+F (edit.search) land here too.
   const searchFieldRef = useRef<HTMLInputElement>(null);
-  const focusSettingsSearch = useCallback(() => {
-    const field = searchFieldRef.current;
-    if (!field) return false;
-    field.focus();
-    field.select();
-    return true;
-  }, []);
-  const searchKeysActive = isAuthenticated && (!isEmbedded || isFocusedProTab);
-  useEffect(() => {
-    if (!searchKeysActive) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
-      const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
-      const find = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f';
-      if (!slash && !find) return;
-      const field = searchFieldRef.current;
-      if (!field || document.activeElement === field) return;
-      if (slash && isEditableEventTarget(event)) return;
-      // A dialog on top keeps its keys.
-      if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return;
-      if (focusSettingsSearch()) event.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [searchKeysActive, focusSettingsSearch]);
-  useDesktopCommands({ 'edit.search': () => { focusSettingsSearch(); } }, { 'edit.search': true }, searchKeysActive);
+  usePageSearchKeys(searchFieldRef, isAuthenticated && (!isEmbedded || isFocusedProTab));
 
   // Park the content-pane scroll offset when the Pro toggle flips (the flip
   // remounts this component - see parkedContentScroll above). The ref only
@@ -1047,6 +1014,36 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     />
   );
 
+  const pageGroups = (phone: boolean) => (
+    <>
+      {filteredGroupedTabs.length === 0 && <PageListEmpty>{t('search_no_results')}</PageListEmpty>}
+      {filteredGroupedTabs.map((group, groupIndex) => (
+        <PageListGroup key={group.group} heading={group.label} first={groupIndex === 0}>
+          {group.items.map((tab) => (
+            <div key={tab.id}>
+              <PageListRow
+                icon={tab.icon}
+                label={tab.label}
+                active={!phone && effectiveActiveTab === tab.id}
+                sub={tab.sub}
+                data-testid={`settings-tab-${tab.id}`}
+                onClick={() => handleTabSelect(tab.id)}
+              />
+              {subResultsForTab(tab.id).map((sub) => (
+                <PageListResult
+                  key={`${tab.id}:${sub.label}`}
+                  label={sub.label}
+                  onClick={() => handleSubResultSelect(tab.id, sub)}
+                  end={sub.advanced && <SearchResultAdvancedBadge label={t('advanced_switch.badge')} />}
+                />
+              ))}
+            </div>
+          ))}
+        </PageListGroup>
+      ))}
+    </>
+  );
+
   // Mobile layout
   if (!isDesktop) {
     const phoneFooter = (
@@ -1065,13 +1062,13 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     );
     if (mobileShowContent) {
       return (
-        <div className={cn("flex flex-col bg-background pt-[var(--app-top-inset)]", isEmbedded ? "h-full" : "h-dvh")}>
+        <div className={cn("flex flex-col bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
           <AppTopBannerSlot />
-          <div className="flex items-center gap-2 px-4 h-14 border-b border-border bg-background shrink-0">
+          <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
             <IconButton label={t('back_to_settings')} size="icon-lg" onClick={() => window.history.back()}>
               <ArrowLeft />
             </IconButton>
-            <h1 className="font-semibold text-lg truncate">{activeTabLabel}</h1>
+            <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{activeTabLabel}</h1>
             <PhoneHeaderActions />
           </div>
 
@@ -1086,16 +1083,15 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     }
 
     return (
-      <div className={cn("flex flex-col bg-background pt-[var(--app-top-inset)]", isEmbedded ? "h-full" : "h-dvh")}>
+      <div className={cn("flex flex-col bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
         <AppTopBannerSlot />
-        <div className="flex items-center gap-2 px-4 h-14 border-b border-border bg-background shrink-0">
-          <IconButton label={t('back_to_mail')} size="icon-lg" onClick={() => router.push('/')}>
-            <ArrowLeft />
-          </IconButton>
-          <div className="flex items-center gap-2">
-            <SettingsIcon className="w-5 h-5 text-muted-foreground" />
-            <h1 className="font-semibold text-lg">{t('title')}</h1>
-          </div>
+        <div data-app-bar="" className="flex items-center gap-1 px-3 h-14 box-content border-b border-border bg-background shrink-0">
+          {!isEmbedded && (
+            <IconButton label={t('back_to_mail')} size="icon-lg" onClick={() => router.push('/')}>
+              <ArrowLeft />
+            </IconButton>
+          )}
+          <h1 data-app-title="" className="flex-1 min-w-0 truncate text-base font-semibold">{t('title')}</h1>
           <PhoneHeaderActions />
         </div>
 
@@ -1108,73 +1104,19 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           className="relative flex-1 overflow-y-auto"
           data-tour="settings-tabs"
         >
-          <div className="px-4 pt-3 pb-1">
+          <div className="px-2 pt-2 pb-1">
             {searchField}
           </div>
-          <div className="py-2">
-            {filteredGroupedTabs.length === 0 && (
-              <div className="px-5 py-6 text-sm text-muted-foreground text-center">
-                {t('search_no_results')}
-              </div>
-            )}
-            {filteredGroupedTabs.map((group, groupIndex) => (
-              <div key={group.group}>
-                {groupIndex > 0 && <div className="mx-5 my-2 border-t border-border" />}
-                {group.label && (
-                  <div className="px-5 pt-3 pb-1.5">
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      {group.label}
-                    </span>
-                  </div>
-                )}
-                {group.items.map((tab) => {
-                  const Icon = tab.icon;
-                  const subs = subResultsForTab(tab.id);
-                  return (
-                    <div key={tab.id}>
-                      <button
-                        data-testid={`settings-tab-${tab.id}`}
-                        onClick={() => handleTabSelect(tab.id)}
-                        className={cn(
-                          'w-full flex items-center justify-between py-3.5 pe-5 text-sm text-foreground hover:bg-muted transition-colors duration-150',
-                          tab.sub ? 'ps-12' : 'ps-5',
-                        )}
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon className="w-4 h-4 text-muted-foreground" />
-                          {tab.label}
-                        </span>
-                        <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                      </button>
-                      {subs.map((sub) => (
-                        <button
-                          key={`${tab.id}:${sub.label}`}
-                          onClick={() => handleSubResultSelect(tab.id, sub)}
-                          className="w-full flex items-center gap-2 ps-12 pe-5 py-2 pointer-coarse:min-h-11 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-150 text-start"
-                        >
-                          <span className="truncate" title={sub.label}>{sub.label}</span>
-                          {sub.advanced && <SearchResultAdvancedBadge label={t('advanced_switch.badge')} />}
-                        </button>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          {pageGroups(true)}
+          <SidebarRule />
 
-          <div className="border-t border-border px-2 py-2">
+          <div className="px-1">
             <HelpLinks className="px-3 py-2" />
             <AdvancedSettingsSwitch />
           </div>
-          <div className="border-t border-border px-5 py-3">
-            <button
-              onClick={() => logout()}
-              className="w-full flex items-center gap-3 py-2.5 text-sm text-destructive hover:bg-muted rounded-md px-2 transition-colors duration-150"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>{tSidebar('sign_out')}</span>
-            </button>
+          <SidebarRule />
+          <div className="pb-2">
+            <SidebarItem icon={<LogOut />} label={tSidebar('sign_out')} className="text-destructive hover:text-destructive" onSelect={() => logout()} />
           </div>
         </AppMain>
 
@@ -1195,7 +1137,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       </AppMain>
   );
   return (
-    <div className={cn("flex flex-col pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+    <div className={cn("flex flex-col", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
       {mvShell && (
@@ -1227,108 +1169,21 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       )}
       {!inlineApp && (
       <>
-      <div
-        data-pane="sidebar"
-        data-side-pane=""
-        className={cn(
-          "border-e border-border bg-secondary flex flex-col",
-          // A compact desktop keeps more of its width for the page.
-          "max-lg:max-w-52",
-          !sidebarPane.isResizing && "transition-[width] duration-300"
-        )}
-        style={{ width: `${sidebarPane.width}px` }}
-      >
-        {!proInterface && (
-          // Same h-14 box as the mail sidebar's account switcher, so the apps line up.
-          <div className="border-b border-border">
-            <div className="flex items-center h-14 px-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => router.push('/')}
-                className="w-full justify-start"
-              >
-                <ArrowLeft className="w-4 h-4 me-2" />
-                {t('back_to_mail')}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <nav aria-label={t('title')} className="flex-1 overflow-y-auto py-2" data-tour="settings-tabs" data-page-list="">
-          <div className="px-3 pt-1 pb-1">
-            {searchField}
-          </div>
-          <div className="px-3 space-y-0.5">
-            {filteredGroupedTabs.length === 0 && (
-              <div className="px-3 py-6 text-sm text-muted-foreground text-center">
-                {t('search_no_results')}
-              </div>
-            )}
-            {filteredGroupedTabs.map((group, groupIndex) => (
-              <div key={group.group}>
-                {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
-                {group.label && (
-                  <div className="px-3 pt-2.5 pb-1">
-                    <span className="text-2xs font-semibold text-muted-foreground">
-                      {group.label}
-                    </span>
-                  </div>
-                )}
-                {group.items.map((tab) => {
-                  const Icon = tab.icon;
-                  const subs = subResultsForTab(tab.id);
-                  return (
-                    <div key={tab.id}>
-                      <button
-                        data-testid={`settings-tab-${tab.id}`}
-                        data-nav-row=""
-                        aria-current={effectiveActiveTab === tab.id ? 'page' : undefined}
-                        onClick={() => handleTabSelect(tab.id)}
-                        className={cn(
-                          'w-full text-start py-2 pe-3 rounded-md text-sm transition-colors duration-150 flex items-center gap-2.5',
-                          tab.sub ? 'ps-9' : 'ps-3',
-                          effectiveActiveTab === tab.id
-                            ? 'bg-accent text-accent-foreground font-medium'
-                            : 'hover:bg-muted text-foreground'
-                        )}
-                      >
-                        <Icon className={cn(
-                          'w-4 h-4 shrink-0',
-                          effectiveActiveTab === tab.id ? 'text-accent-foreground' : 'text-muted-foreground'
-                        )} />
-                        <span className="truncate" dir="auto" title={tab.label}>{tab.label}</span>
-                      </button>
-                      {subs.map((sub) => (
-                        <button
-                          key={`${tab.id}:${sub.label}`}
-                          onClick={() => handleSubResultSelect(tab.id, sub)}
-                          className="w-full text-start ps-9 pe-3 py-1.5 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-150 flex items-center gap-2"
-                        >
-                          <span className="truncate block" title={sub.label}>{sub.label}</span>
-                          {sub.advanced && <SearchResultAdvancedBadge label={t('advanced_switch.badge')} />}
-                        </button>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </nav>
-        {/* Only the Advanced switch (and the operator's help links, when set):
-            the About card is a page at the end of the list, so the footer
-            doesn't take room from the pages on short screens. */}
-        <div className="border-t border-border px-1 py-1">
+      {/* At the foot only the Advanced switch (and the operator's help links, when set):
+          the About card is a page at the end of the list, so the footer doesn't take
+          room from the pages on short screens. */}
+      <PageListPane
+        label={t('title')}
+        back={proInterface ? undefined : { label: t('back_to_mail'), onClick: () => router.push('/') }}
+        search={searchField}
+        tour="settings-tabs"
+        footer={<>
           <HelpLinks className="px-3 py-2" />
           <AdvancedSettingsSwitch />
-        </div>
-      </div>
-
-      <ResizeHandle
-        pane="sidebar"
-        {...sidebarPane.handleProps}
-      />
+        </>}
+      >
+        {pageGroups(false)}
+      </PageListPane>
 
       {/* The page under a row with its name and the plugin side panel's
           button, like the reader's toolbar, lined up with the sidebar's h-14

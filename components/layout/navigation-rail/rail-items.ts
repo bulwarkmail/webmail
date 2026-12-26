@@ -1,7 +1,7 @@
 import type { Mail } from "@/components/icons";
 
-/** The built-in apps and Settings, as the rail and its host name them. */
-export type RailItemId = 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings';
+/** The built-in apps, Settings and the admin console, as the rail and its host name them. */
+export type RailItemId = 'mail' | 'calendar' | 'tasks' | 'contacts' | 'files' | 'settings' | 'admin';
 
 export interface NavItem {
   id: string;

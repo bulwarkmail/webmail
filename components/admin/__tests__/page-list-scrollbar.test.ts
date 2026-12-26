@@ -69,8 +69,8 @@ describe('page list scrollbar', () => {
     expect(outside).not.toContain('[data-page-list]');
   });
 
-  it('marks the admin and settings page lists', () => {
-    expect(read('components/admin/admin-shell.tsx')).toMatch(/className="flex-1 overflow-y-auto py-2" data-page-list=""/);
-    expect(read('components/settings/settings-app.tsx')).toMatch(/data-tour="settings-tabs" data-page-list=""/);
+  it('marks the list the admin console and Settings share', () => {
+    expect(read('components/layout/page-list.tsx')).toMatch(/className="flex-1 overflow-y-auto py-2"[^>]* data-page-list=""/);
+    for (const app of ['components/admin/admin-shell.tsx', 'components/settings/settings-app.tsx']) expect(read(app)).toContain('<PageListPane');
   });
 });

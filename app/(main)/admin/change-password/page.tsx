@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/icons';
+import { navigateAdmin } from '@/hooks/use-admin-navigation';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -13,7 +13,6 @@ import { cn } from '@/lib/cn';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 
 export default function ChangePasswordPage() {
-  const router = useRouter();
   const t = useTranslations('admin.password');
   // The same field names as the user's own password change.
   const tFields = useTranslations('settings.security.password');
@@ -51,7 +50,7 @@ export default function ChangePasswordPage() {
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        later(() => router.push('/admin'), 2000);
+        later(() => navigateAdmin('/admin'), 2000);
       } else {
         const data = await res.json().catch(() => ({}));
         setMessage({ type: 'error', text: data.error || t('failed') });

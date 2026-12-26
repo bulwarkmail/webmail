@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useBottomControls } from '@/hooks/use-bottom-controls';
+import { useOwnsKeyboard } from '@/hooks/use-pane-context';
 import { useAdminShell } from './shell-context';
 
 interface AdminSaveBarProps {
@@ -33,6 +34,7 @@ export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLab
   const host = shell?.saveBarHost ?? null;
   const refreshBadges = shell?.refreshBadges;
   const barRef = useBottomControls(dirty);
+  const ownsKeyboard = useOwnsKeyboard();
 
   // A finished save can change what the sidebar says next to the page (a
   // JMAP server set, plugins turned on), so it reads its states again.
@@ -43,7 +45,7 @@ export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLab
   }, [saving, refreshBadges]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || !ownsKeyboard) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -52,7 +54,7 @@ export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLab
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dirty, saving, onSave]);
+  }, [dirty, saving, onSave, ownsKeyboard]);
 
   if (!dirty) return null;
 
@@ -62,9 +64,9 @@ export function AdminSaveBar({ dirty, saving = false, onSave, onDiscard, saveLab
       role="region"
       aria-label={t('unsaved_changes')}
       data-testid="admin-save-bar"
-      className="border-t border-border bg-background px-4 py-3 sm:px-6"
+      className="border-t border-border bg-background py-3"
     >
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
         <div className="min-w-0 text-sm">
           <span className="font-medium text-foreground">{t('unsaved_changes')}</span>
           {note && <span className="text-muted-foreground"> &middot; {note}</span>}

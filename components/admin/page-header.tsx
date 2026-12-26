@@ -3,12 +3,14 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft } from '@/components/icons';
 import { useAdminLocation } from '@/hooks/use-admin-navigation';
+import { useIsDesktop } from '@/hooks/use-media-query';
 import { cn } from '@/lib/cn';
 import { AdminLink } from './admin-link';
 import { useAdminShell } from './shell-context';
 
 interface AdminPageHeaderProps {
   title: ReactNode;
+  /** A detail page's line under its title. */
   description?: ReactNode;
   /** Buttons on the end side of the header. */
   actions?: ReactNode;
@@ -19,37 +21,44 @@ interface AdminPageHeaderProps {
 }
 
 /**
- * The header of an admin page. The mobile shell already shows the page name
- * in its top bar, so the title itself is desktop-only there; the
- * description and the actions stay. Below it, what on this page needs the
- * admin (the sidebar marks the entry), so /admin can open here and say why.
+ * The header of an admin page. The page list says which page is open (on a
+ * phone the bar above does), so a page of the list has its name for screen
+ * readers only, as in Settings, and shows its actions. A detail page has the
+ * way back and its title. Below it, what on this page needs the admin (the
+ * sidebar marks the entry), so /admin can open here and say why.
  */
 export function AdminPageHeader({ title, description, actions, back, leading }: AdminPageHeaderProps) {
   const location = useAdminLocation();
+  const isDesktop = useIsDesktop();
   const attention = useAdminShell()?.attention ?? [];
   const notices = back || location.detail ? [] : attention.filter((a) => a.page === location.page);
   return (
-    <div className="mb-6 space-y-3">
-      {back && (
+    <div className={cn('space-y-3', (back || actions || notices.length > 0) && 'mb-6')}>
+      {/* The phone's top bar has the back arrow and the page's name. */}
+      {back && isDesktop && (
         <AdminLink
           href={back.href}
-          // The phone shell's top bar already has the back arrow.
-          className="hidden desk:inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
           {back.label}
         </AdminLink>
       )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3 min-w-0">
-          {leading}
-          <div className="min-w-0">
-            <h1 className={cn('text-xl font-semibold text-foreground leading-tight', !back && 'hidden desk:block')}>{title}</h1>
-            {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
-          </div>
+      {!back && isDesktop && <h1 className="sr-only">{title}</h1>}
+      {(back || actions) && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          {back && (
+            <div className="flex items-start gap-3 min-w-0">
+              {leading}
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold text-foreground leading-tight">{title}</h1>
+                {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
+              </div>
+            </div>
+          )}
+          {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 sm:ms-auto">{actions}</div>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
-      </div>
+      )}
       {notices.length > 0 && (
         <div role="status" className="pt-1">
           {notices.map((notice) => (

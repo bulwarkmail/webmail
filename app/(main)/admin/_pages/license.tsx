@@ -14,6 +14,7 @@ import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
 import { adminPath } from '@/lib/admin/admin-nav';
+import { adminUrl, replaceAdminQuery } from '@/hooks/use-admin-navigation';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, MAX_LICENSE_TEXT_LENGTH, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
@@ -100,10 +101,7 @@ function readText(file: File): Promise<string> {
 }
 
 function removeActivateParam(): void {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has('activate')) return;
-  url.searchParams.delete('activate');
-  window.history.replaceState(null, '', url.toString());
+  if (adminUrl().searchParams.has('activate')) replaceAdminQuery((params) => params.delete('activate'));
 }
 
 function ExternalTextLink({ href, children }: { href: string; children: ReactNode }) {
@@ -152,7 +150,7 @@ export function LicensePage() {
 
   // An activation link only fills in the question; the request waits for the click.
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get('activate');
+    const raw = adminUrl().searchParams.get('activate');
     if (raw === null) return;
     const fromLink = normaliseActivationCode(raw);
     if (fromLink) {
@@ -257,7 +255,7 @@ export function LicensePage() {
     setSupport(SUPPORT_EMPTY);
   }
 
-  const header = <AdminPageHeader title={nav.page('license')} description={nav.description('license')} />;
+  const header = <AdminPageHeader title={nav.page('license')} />;
 
   if (!loading && !data) {
     return (
@@ -332,7 +330,7 @@ export function LicensePage() {
     <div>
       {header}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         {linkCode && (
           <div
             role="group"
