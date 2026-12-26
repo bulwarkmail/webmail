@@ -14,6 +14,7 @@ vi.mock('@/lib/web-push', async (original) => ({ ...(await original<typeof impor
 
 import { useAuthStore } from '@/stores/auth-store';
 import { keepRescuedDraft } from '@/lib/popout/rescued-drafts';
+import { LOCAL_TRACES } from '@/lib/mail-traces';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 
 function fakeClient() {
@@ -95,6 +96,19 @@ describe('a full sign-out and what the next person in this tab finds', () => {
     await signOut();
     for (const key of ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft']) expect([key, sessionStorage.getItem(key)]).toEqual([key, null]);
     for (const key of ['plugin-oauth-callback', 'dismissed-unsub-banners']) expect([key, localStorage.getItem(key)]).toEqual([key, null]);
+  });
+
+  it('takes a message in a window of its own, which reply answered what, and what was remembered of the mail', async () => {
+    sessionStorage.setItem('bulwark-popout-compose:h1', JSON.stringify({ to: 'board@example.org', body: 'Secret text' }));
+    for (const key of ['bulwark.heldAnswers', 'bulwark-body-heights-v1']) sessionStorage.setItem(key, '[]');
+    for (const key of LOCAL_TRACES) localStorage.setItem(key, '[]');
+    localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, rail: ['mail'], mail: { u: '/en/mail?account=alice@example.org', list: 40 } }));
+    // Written by the sign-out itself, for the sign-in page.
+    sessionStorage.setItem('bulwark-offline-lost', '["Not sent"]');
+    await signOut();
+    expect(Object.keys(sessionStorage).filter((key) => key !== 'signed_out')).toEqual(['bulwark-offline-lost']);
+    expect(JSON.parse(localStorage.getItem('bulwark-boot-hints')!)).toEqual({ v: 1, rail: ['mail'] });
+    expect(LOCAL_TRACES.filter((key) => localStorage.getItem(key) !== null)).toEqual([]);
   });
 
   it('leaves where signing in again goes: the app\'s own sign-out at an expired session writes it just before', async () => {
