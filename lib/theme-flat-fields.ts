@@ -173,15 +173,15 @@ body[data-theme-skin="builtin-flat-fields"] :is(.rounded-r, .rounded-t) {
 
 /* Avatars are images, and images are square. Initials without a photo sit on
    the quiet surface instead of a random saturated hue (which also fails
-   contrast with white initials for yellows and greens). The hue is an inline
-   style, hence the one !important. */
+   contrast with white initials for yellows and greens). The hue and the colour
+   of the initials are inline styles, hence the two !important. */
 body[data-theme-skin="builtin-flat-fields"] .rounded-full.overflow-hidden.text-white[title] {
   border-radius: 0;
 }
 
 body[data-theme-skin="builtin-flat-fields"] .rounded-full.overflow-hidden.text-white[title]:not(:has(img)) {
   background-color: var(--color-muted) !important;
-  color: var(--color-muted-foreground);
+  color: var(--color-muted-foreground) !important;
   font-weight: 500;
   box-shadow: inset 0 0 0 1px var(--color-border);
 }
