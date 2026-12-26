@@ -792,6 +792,46 @@ describe('applyEmailDarkMode', () => {
     stops.forEach((stop) => expect(contrastRatio(colorOf(p), stop)).toBeGreaterThanOrEqual(4.5));
   });
 
+  // The browser writes a long value out for each element that shares it: a
+  // few KB of it on many elements held the page for seconds.
+  const asSent = (doc: Document) => {
+    expect(colorOf(doc.getElementById('p')!)).toEqual(c('rgb(0, 0, 0)'));
+    expect(bgOf(doc.documentElement)).toEqual(WHITE);
+    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
+  };
+
+  it('shows a mail as sent when the values it reads add up to more than any design has', () => {
+    const doc = frameDoc();
+    doc.body.innerHTML = `<p id="p" style="color:rgb(0, 0, 0)">Text</p>${'<div class="long">x</div>'.repeat(9)}`;
+    const view = doc.defaultView!;
+    const read = view.getComputedStyle.bind(view);
+    const long = 'x'.repeat(1_000_000);
+    vi.spyOn(view, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const style = read(el, pseudo);
+      if (el.className !== 'long') return style;
+      // Any property the pass asks for.
+      return new Proxy(style, {
+        get: (target, key) => {
+          const value = key === 'backgroundRepeat' ? long : Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    applyEmailDarkMode(doc, { canvas: surface });
+    asSent(doc);
+  });
+
+  it.each([
+    ['a rule of a property the pass never reads', `<style>.long{font-family:"${'x'.repeat(300_000)}"}</style>`, '<div class="long">x</div>'.repeat(30)],
+    ['a custom property', `<style>:root{--p:${'x'.repeat(100_000)}}</style>`, '<div>x</div>'.repeat(110)],
+  ])('shows a mail as sent for long declarations too: %s', (_, sheet, elements) => {
+    const doc = frameDoc();
+    doc.head.innerHTML = sheet;
+    doc.body.innerHTML = `<p id="p" style="color:rgb(0, 0, 0)">Text</p>${elements}`;
+    applyEmailDarkMode(doc, { canvas: surface });
+    asSent(doc);
+  });
+
   it('keeps text readable under a fade it keeps on a box whose white fill it clears', () => {
     const doc = render('<div id="box" style="background-color:#fff;opacity:0.55"><span id="t" style="color:#000">Footer</span></div>');
     const box = doc.getElementById('box')!;
