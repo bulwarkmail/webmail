@@ -922,7 +922,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // the generator adds back on its own; keep it only if an external rule
   // uses it too, so that turning the auto-reply off drops it from the
   // script.
-  if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || ''))) {
+  if (!otherRules.some(r => /\binclude\b/i.test(r.rawBlock || ''))) {
     externalRequires = externalRequires.filter(r => r !== 'include');
   }
 

@@ -610,7 +610,7 @@ export function generateScript(
   if (audience) bulwarkRequires.push('envelope');
   if (audiencePeriod?.length) bulwarkRequires.push(...PERIOD_REQUIRES);
   const serverRules = options.serverRules?.trim() ?? '';
-  if (/\binclude\b/.test(serverRules)) bulwarkRequires.push('include');
+  if (/\binclude\b/i.test(serverRules)) bulwarkRequires.push('include');
 
   // Forwarding from the vacation card runs whenever it is switched on, with
   // or without the auto-reply, ahead of every rule. A period it cannot read
