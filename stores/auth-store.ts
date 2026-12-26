@@ -9,6 +9,8 @@ import { planForRefusedAccounts } from '@/lib/desktop/refused-accounts';
 import { clearDesktopCrashFiles, clearKeystoreGrants, noteDesktopCertificateAccount } from '@/lib/desktop/keystore-grants';
 import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
+import { onSlotRefused } from '@/lib/auth/slot-account';
+import { onSignInGoneElsewhere } from '@/lib/auth/slot-sign-ins';
 import { forgetOpenTabs, onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 import { authHooks } from '@/lib/plugin-hooks';
 import { cancelAllDialogs } from '@/lib/plugin-sandbox/host-dialog';
@@ -25,6 +27,7 @@ import { demoActions } from './auth/demo-session';
 import { tokenRefreshActions } from './auth/token-refresh';
 import { signOutActions } from './auth/sign-out';
 import { accountSwitchActions } from './auth/account-switch';
+import { leaveLostSlot, leaveSignedOutElsewhere } from './auth/signed-out-elsewhere';
 import { startUpActions } from './auth/start-up';
 import { sharedSessionActions } from './auth/shared-session';
 import { identityActions } from './auth/identities';
@@ -212,6 +215,9 @@ if (typeof window !== 'undefined') {
     forgetOpenTabs();
     if (useAuthStore.getState().isAuthenticated) navigateToLogin();
   });
+  // One account only, seen as it happens or by an answer of this app's server.
+  onSignInGoneElsewhere((accountId) => { void leaveSignedOutElsewhere(useAuthStore.setState, useAuthStore.getState, accountId); });
+  onSlotRefused((slot) => { void leaveLostSlot(useAuthStore.setState, useAuthStore.getState, slot); });
 }
 
 // Plugins hear when a session becomes usable (after start-up or a sign-in)

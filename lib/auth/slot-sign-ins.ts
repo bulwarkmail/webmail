@@ -43,6 +43,24 @@ export function writeSlotSignIn(signIn: SlotHolder): void {
   write([...slotSignIns().filter((entry) => entry.id !== signIn.id && entry.cookieSlot !== signIn.cookieSlot), signIn]);
 }
 
+/** Calls the listener with each account whose sign-in another window ended, or replaced with another account's. */
+export function onSignInGoneElsewhere(listener: (accountId: string) => void): () => void {
+  const idsOf = (value: string | null): string[] => {
+    try {
+      return slotHolders(JSON.parse(value ?? '[]'))?.map((entry) => entry.id) ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== SLOT_SIGN_INS_KEY) return;
+    const left = idsOf(event.newValue);
+    for (const id of idsOf(event.oldValue)) if (!left.includes(id)) listener(id);
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}
+
 export function forgetSlotSignIn(accountId: string): void {
   const entries = slotSignIns();
   if (entries.some((entry) => entry.id === accountId)) write(entries.filter((entry) => entry.id !== accountId));

@@ -72,7 +72,7 @@ const outdated = new Set<string>();
  * again from the stored list. It stays open, and says so, when that would
  * lose a message or the sign-in of an account that doesn't outlive a reload.
  */
-async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void> {
+export async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void> {
   clearRefreshTimer(account.id);
   const key = `${account.id}|${account.signedInAt ?? ''}`;
   if (outdated.has(key)) return;

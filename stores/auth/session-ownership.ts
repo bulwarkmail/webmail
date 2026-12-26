@@ -162,9 +162,9 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
 }
 
 /**
- * The account list as stored, which every tab writes and no tab reads back
- * while it runs: what another tab did since this page loaded shows only
- * here. Null when there is none or it can't be read; the caller then goes
+ * The account list as stored. Every tab writes what it changes there and none
+ * reads it back while it runs: what another tab did since this page loaded
+ * shows only here. Null when there is none or it can't be read; the caller then goes
  * by the list in memory.
  */
 function storedAccounts(): SlotHolder[] | null {
@@ -175,6 +175,11 @@ function storedAccounts(): SlotHolder[] | null {
   } catch {
     return null;
   }
+}
+
+/** Whether the stored list keeps the account for a new sign-in, as after a session that ran out. */
+export function storedAsAwaitingSignIn(accountId: string): boolean {
+  return storedAccounts()?.some((account) => account.id === accountId && !!account.awaitingSignIn) ?? false;
 }
 
 /**

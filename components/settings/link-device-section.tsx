@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import { useAccountStore } from '@/stores/account-store';
+import { SLOT_HEADER } from '@/lib/auth/slot-account';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { clearPairReauthDone, pairReauthDone, parkPairReauthResume } from '@/lib/auth/parked-sign-in';
 import { useConfig } from '@/hooks/use-config';
@@ -207,7 +208,8 @@ export function LinkDeviceSection() {
       }
       const res = await apiFetch('/api/auth/pair/create', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The header adds the account, which the slot has to hold (lib/auth/slot-account.ts).
+        headers: { 'Content-Type': 'application/json', [SLOT_HEADER]: String(slot) },
         credentials: 'include',
         body: JSON.stringify(body),
       });
