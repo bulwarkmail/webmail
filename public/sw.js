@@ -1286,15 +1286,18 @@ function queueAppLockStep(step) {
 /**
  * Whether a page's word may replace what's stored. Pages stamp each word with the time
  * they sent it (`at`), and one sent before what's stored came too late. A lock always
- * applies: it only makes things more locked. A word without a stamp (from an older
- * page) can't be placed after a stamped one.
+ * applies: it only makes things more locked. So does any word that the lock is on over an
+ * "off", whose stamp may come from a clock that has been set back since. A word without a
+ * stamp (from an older page) can't be placed after a stamped one otherwise. Of two words
+ * from the same millisecond an "off" doesn't count after an "unlocked".
  */
 function appLockWordApplies(state, at, before) {
   if (state === "locked" || !before) return true;
+  if (state !== "off" && before.state === "off") return true;
   const beforeAt = typeof before.at === "number" ? before.at : null;
   if (beforeAt === null) return true;
   if (at === null || at < beforeAt) return false;
-  return at > beforeAt || before.state !== "locked";
+  return at > beforeAt || state === before.state;
 }
 
 /**
@@ -1308,7 +1311,10 @@ async function writeAppLockState(state, clientId, sentAt) {
   if (!appLockWordApplies(state, at, before)) return;
   const record = { state };
   const beforeAt = before && typeof before.at === "number" ? before.at : null;
-  if (at !== null || beforeAt !== null) record.at = Math.max(at === null ? -Infinity : at, beforeAt === null ? -Infinity : beforeAt);
+  // Over an "off" with a later stamp an "unlocked" keeps its own, or the "off" that turns
+  // the lock off again would count as too old.
+  if (state === "unlocked" && at !== null && before && before.state === "off") record.at = at;
+  else if (at !== null || beforeAt !== null) record.at = Math.max(at === null ? -Infinity : at, beforeAt === null ? -Infinity : beforeAt);
   if (state === "unlocked") {
     const said = before && before.state === "unlocked" && Array.isArray(before.clients) ? before.clients : [];
     const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

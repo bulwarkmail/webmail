@@ -345,6 +345,25 @@ describe("what the service worker is told about the lock", () => {
     }
   });
 
+  it("carries the time from before the look at the lock, so a lock turned on meanwhile is the later word", async () => {
+    await open();
+    let clock = 1_000;
+    const read = Storage.prototype.getItem;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const look = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+      if (key === "bulwark-app-lock") clock += 1;
+      return read.call(this, key);
+    });
+    const post = vi.spyOn(worker, "postMessage");
+    try {
+      workers.dispatchEvent(new Event("controllerchange"));
+      expect(clock).toBeGreaterThan(1_000);
+      expect(post).toHaveBeenCalledExactlyOnceWith({ type: "app-lock", state: "off", at: 1_000 });
+    } finally {
+      for (const spy of [now, look, post]) spy.mockRestore();
+    }
+  });
+
   it("is left to the lock's code with a lock on", async () => {
     turnOn();
     await open();
