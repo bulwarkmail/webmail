@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { adminUrl } from '@/hooks/use-admin-navigation';
 import { addSignOutGate } from '@/lib/sign-out-cleanup';
+import { useAccountStore } from '@/stores/account-store';
 import { useAdminUnsavedStore, selectHasUnsaved } from '@/stores/admin-unsaved-store';
 
 // Marks the history entry the guard puts on top of a page with unsaved
@@ -42,9 +43,10 @@ function guardedMark(): unknown {
  * gesture, and closing or reloading the tab gets the browser's own prompt.
  *
  * `inTab`: in a tab of the Pro shell Back goes to another tab, which keeps
- * the edits, and only a link of the console's own leaves its page.
+ * the edits, and only a link of the console's own leaves its page. The tab
+ * stays when an account other than `owner`, the one it came with, signs out.
  */
-export function UnsavedChangesGuard({ inTab = false }: { inTab?: boolean }) {
+export function UnsavedChangesGuard({ inTab = false, owner = null }: { inTab?: boolean; owner?: string | null }) {
   // The same dialog as for unsaved user settings.
   const tSettings = useTranslations('settings');
   const tAdminCommon = useTranslations('admin.common');
@@ -130,9 +132,12 @@ export function UnsavedChangesGuard({ inTab = false }: { inTab?: boolean }) {
 
   // Signing out of the webmail asks as well: the edits go with the page, or
   // with the session that login opened.
-  useEffect(() => addSignOutGate(() => new Promise((resolve) => {
-    requestLeave(() => resolve(true), undefined, () => resolve(false));
-  })), [requestLeave]);
+  useEffect(() => addSignOutGate((accountId) => new Promise((resolve) => {
+    const tabStays = inTab && accountId !== 'all' && accountId !== owner
+      && useAccountStore.getState().accounts.some((account) => account.id !== accountId && !account.awaitingSignIn);
+    if (tabStays) resolve(true);
+    else requestLeave(() => resolve(true), undefined, () => resolve(false));
+  })), [inTab, owner, requestLeave]);
 
   return (
     <ConfirmDialog
