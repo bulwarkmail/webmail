@@ -258,12 +258,13 @@ export function RecipientChipInput({
     }
   }, [editingChip]);
 
-  // A chip shows the name only (the address when there is none); the full
-  // "Name <address>" is in its tooltip and at the top of its menu.
+  // A chip shows the name only (the address when there is none, or when the
+  // name reads as some other address); the full "Name <address>" is in its
+  // tooltip and at the top of its menu.
   const formatChipDisplay = (r: Recipient): string =>
     r.group
       ? `${r.name || 'Group'} (${r.group.members.length})`
-      : r.name && r.name !== r.email ? r.name : r.email;
+      : r.name && !r.name.includes('@') ? r.name : r.email;
   const formatChipFull = (r: Recipient): string =>
     r.group
       ? formatChipDisplay(r)
