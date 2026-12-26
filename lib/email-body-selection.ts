@@ -103,7 +103,15 @@ function joinForReader(pieces: Piece[]): string {
 
 /** Texts one below the other, each starting on a line of its own. */
 export function joinTexts(texts: string[]): string {
-  return texts.reduce((all, text) => (all && !all.endsWith('\n') ? `${all}\n${text}` : all + text), '');
+  // Each text's own end is asked, never the growing result's: reading that
+  // writes the whole of it out again, every time.
+  let ends = true;
+  let joined = '';
+  for (const text of texts) {
+    joined += ends ? text : `\n${text}`;
+    ends = !text || text.endsWith('\n');
+  }
+  return joined;
 }
 
 const textsOf = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.kind === 'text' ? [piece.value] : []));
