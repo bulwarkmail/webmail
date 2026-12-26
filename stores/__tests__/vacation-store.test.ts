@@ -29,6 +29,64 @@ afterEach(() => {
   useFilterStore.setState(initialFilters, true);
 });
 
+// Other mail apps leave more than one script behind.
+describe.each([
+  ['up to Stalwart 1.1', false, 'vacation'],
+  ['on Stalwart 1.2', true, 'managed'],
+] as const)('an old script next to the filters, %s', (_line, managedScript, name) => {
+  const EXTENSIONS = ['fileinto', 'imap4flags', 'include', 'envelope'];
+  const byHand = (id: string) => `require ["imap4flags"];\n\nif header :contains "Subject" "${id}" {\n    addflag "$${id}";\n}\n`;
+  const old = { name: 't', content: byHand('old'), isActive: false };
+  const unused = { name: 'filters', content: generateScript([rule('unused')], undefined, { extensions: EXTENSIONS }), isActive: false };
+  const account = (content = byHand('own'), others = [old, unused]) =>
+    mockStalwartAccount('b', [...others, { name: 'own', content, isActive: true }], EXTENSIONS, { managedScript });
+  const save = (server: ReturnType<typeof account>, isEnabled: boolean) =>
+    useVacationStore.getState().updateVacationResponse(server.client, { isEnabled }, 'b');
+
+  it('leaves the script that was active in charge while the reply is on and after it', async () => {
+    const server = account();
+    for (const isEnabled of [true, true, false]) {
+      await save(server, isEnabled);
+      expect(server.active()).toBe('own');
+      expect(server.content('own')).toContain('addflag "$own";');
+    }
+    expect(server.content('t')).toBe(old.content);
+    expect(server.content('filters')).toBe(unused.content);
+  });
+
+  it('switches no script on when another client turned the reply on, and nobody knows which one was', async () => {
+    const server = account(undefined, [old]);
+    await server.client.setVacationResponse({ isEnabled: true });
+    await save(server, true);
+    expect(server.active()).toBe(name);
+    await save(server, false);
+    expect(server.active()).toBeNull();
+    expect(server.writes()).toBe(0);
+  });
+
+  it('switches the script with Bulwark\'s own name back on when nobody knows which one was', async () => {
+    const server = mockStalwartAccount('b', [old, { ...unused, isActive: true }], EXTENSIONS, { managedScript });
+    await server.client.setVacationResponse({ isEnabled: true });
+    expect(server.active()).toBe(name);
+    for (const isEnabled of [true, false]) {
+      await save(server, isEnabled);
+      expect(server.active()).toBe('filters');
+    }
+    expect(server.content('t')).toBe(old.content);
+  });
+
+  it('finds the one Bulwark had running after another client changed the reply', async () => {
+    const running = managedScript
+      ? { vacationForward: { enabled: true, to: 'x@example.org', keepCopy: true } }
+      : { includeVacation: true };
+    const server = account(generateScript([rule('a')], undefined, { extensions: EXTENSIONS, ...running }));
+    await server.client.setVacationResponse({ isEnabled: true });
+    expect(server.active()).toBe(name);
+    await save(server, true);
+    expect(server.active()).toBe('own');
+  });
+});
+
 describe('who the auto-reply is for', () => {
   const EXTENSIONS = ['fileinto', 'imap4flags', 'include', 'envelope'];
   const INCLUDE = 'include :personal :optional "vacation";';

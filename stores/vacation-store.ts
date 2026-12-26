@@ -4,7 +4,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { VacationAudience, VacationForward } from '@/lib/jmap/sieve-types';
 import type { VacationResponse } from '@/lib/jmap/types';
 import { parseStalwartVacationScript, type StalwartVacationReply } from '@/lib/sieve/stalwart-vacation';
-import { readVacationFilters, sameMoment, syncVacationWithFilters, type VacationFilters } from '@/stores/filter-store';
+import { readActiveFiltersId, readVacationFilters, sameMoment, syncVacationWithFilters, type VacationFilters } from '@/stores/filter-store';
 import { withVacationPeriod } from '@/lib/sieve/vacation-forward';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { debug } from '@/lib/debug';
@@ -272,6 +272,10 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
     });
     if (!(await vacationHooks.onBeforeVacationUpdate.intercept(next))) return false;
     set({ isSaving: true, error: null });
+    // The change can make the server's own script the active one. Nobody can
+    // tell afterwards which one was before.
+    const needsSync = vacationUpdates.isEnabled !== undefined || forwardSettings !== undefined || audience !== undefined;
+    const lastActive = needsSync && hasSieve(client, accountId) ? await readActiveFiltersId(client, accountId) : null;
     // The server is about to answer at other times: the auto-reply is turned
     // on, or its period moves. One for some senders only gets its test in
     // place first, for as long as it is on whatever the period: the filters
@@ -284,7 +288,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
     );
     const ahead = !!answersAnew && !!before.audience && audience !== null && hasSieve(client, accountId);
     if (ahead) {
-      await syncVacationWithFilters(client, true, accountId, undefined, undefined, 'pending').catch((error) => {
+      await syncVacationWithFilters(client, true, accountId, undefined, undefined, 'pending', lastActive).catch((error) => {
         debug.error('Failed to narrow the vacation include ahead of the auto-reply:', error);
       });
     }
@@ -300,7 +304,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
         try {
           const kept = await client.getVacationResponse(accountId);
           await syncVacationWithFilters(
-            client, before.isEnabled, accountId, undefined, undefined, { from: kept.fromDate, until: kept.toDate },
+            client, before.isEnabled, accountId, undefined, undefined, { from: kept.fromDate, until: kept.toDate }, lastActive,
           );
         } catch (syncError) {
           debug.error('Failed to bring the filters back in line with the vacation response:', syncError);
@@ -320,12 +324,11 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
 
     let filtersError: VacationFiltersError | null = null;
     let filtersState: Partial<VacationStore> = {};
-    const needsSync = vacationUpdates.isEnabled !== undefined || forwardSettings !== undefined || audience !== undefined;
     if (needsSync && hasSieve(client, accountId)) {
       const enabled = vacationUpdates.isEnabled ?? state.isEnabled;
       let synced = false;
       try {
-        await syncVacationWithFilters(client, enabled, accountId, forwardSettings, audience, period);
+        await syncVacationWithFilters(client, enabled, accountId, forwardSettings, audience, period, lastActive);
         synced = true;
       } catch (error) {
         debug.error('Failed to keep filters active next to the vacation response:', error);
