@@ -622,7 +622,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
             'flex w-full flex-col overflow-hidden bg-background text-foreground',
             full
               ? 'h-full pt-[var(--app-top-inset)]'
-              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border animate-in slide-in-from-bottom-4 duration-200',
+              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border transition-transform animate-in slide-in-from-bottom-4 duration-200',
           )}
           style={drag.style}
           data-plugin-dialog={current.pluginId}
@@ -852,10 +852,10 @@ function usePopoverPlace(anchor: AnchorRect | undefined, side: PopoverSide | und
     const panel = panelRef.current;
     if (!anchor || !panel) return;
     const update = () => {
-      const r = panel.getBoundingClientRect();
+      // Not getBoundingClientRect: it is 5% short while the zoom-in runs.
       const next = placePopover(
         anchor,
-        { width: r.width, height: r.height },
+        { width: panel.offsetWidth, height: panel.offsetHeight },
         { width: window.innerWidth, height: window.innerHeight },
         document.documentElement.dir === 'rtl',
         side,
