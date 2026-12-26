@@ -24,6 +24,7 @@ export interface AllowedState {
 }
 
 export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
+  { site: 'lib/env-flag.ts#warned', class: 'per-process', why: 'which unknown on/off words this process has logged' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#scheduledSubmissions', class: 'per-process', why: 'dev mock JMAP server, removed from the Docker build' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#emailCreationIds', class: 'per-process', why: 'dev mock JMAP server' },
   { site: 'app/api/dev-jmap/_mock/mail.ts#emailStateVersion', class: 'per-process', why: 'dev mock JMAP server: Email state token' },

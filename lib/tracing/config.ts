@@ -6,8 +6,11 @@
  *
  * https://bulwarkmail.org/docs/deployment/monitoring#tracing
  */
+
+import { envFlag } from '@/lib/env-flag';
+
 export function tracingEndpoint(env: Record<string, string | undefined> = process.env): string | null {
-  if ((env.OTEL_SDK_DISABLED ?? '').trim().toLowerCase() === 'true') return null;
+  if (envFlag('OTEL_SDK_DISABLED', env.OTEL_SDK_DISABLED)) return null;
   const exporters = (env.OTEL_TRACES_EXPORTER ?? '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
   if (exporters.length > 0 && !exporters.includes('otlp')) return null;
   const endpoint = (env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || env.OTEL_EXPORTER_OTLP_ENDPOINT || '').trim();

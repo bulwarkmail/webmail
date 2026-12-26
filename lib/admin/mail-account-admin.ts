@@ -20,6 +20,7 @@ import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { isBudgetRefusal, isStoredCredentialRefused, storedCredentialRefusedLately, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { envFlag } from '@/lib/env-flag';
 
 /**
  * Whether a mail account may open the admin dashboard without the admin
@@ -289,7 +290,7 @@ async function adminByFacts(
   schedule?: ScheduleCheck,
 ): Promise<MailAccountAdmin | null> {
   const server = normalizeUrl(creds.serverUrl);
-  const identity = process.env.ADMIN_DISCOVERY_CASES === 'true' && facts.username && facts.username.length <= 256
+  const identity = envFlag('ADMIN_DISCOVERY_CASES') && facts.username && facts.username.length <= 256
     ? { caseIdentity: { issuer: server, account: facts.username } } : {};
   if (facts.superuser && superuserCounts) return { ...identity, via: 'superuser', name: namedBy(facts) };
 
