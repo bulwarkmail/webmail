@@ -151,3 +151,5 @@ scope.addEventListener('message', async (event) => {
       break;
   }
 });
+
+scope.postMessage({ kind: 'started' });

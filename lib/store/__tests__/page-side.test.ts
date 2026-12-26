@@ -45,6 +45,7 @@ afterEach(() => {
   configureStore(null);
   delete (window.navigator as { storage?: unknown }).storage;
   delete (window.navigator as { locks?: unknown }).locks;
+  delete (window.navigator as { serviceWorker?: unknown }).serviceWorker;
 });
 
 describe('whether the store can run here', () => {
@@ -236,6 +237,36 @@ describe('the owner tab calling its own worker', () => {
     worker.postMessage({ kind: 'reply', id: rpc.id, to: rpc.from, result: 'done' });
     await expect(call).resolves.toBe('done');
     client.halt();
+  });
+});
+
+describe('a new service worker taking over', () => {
+  it('starts the worker again only when its script never ran', () => {
+    const serviceWorker = new EventTarget();
+    Object.defineProperty(window.navigator, 'serviceWorker', { configurable: true, value: serviceWorker });
+    const takeOver = () => serviceWorker.dispatchEvent(new Event('controllerchange'));
+    const onOwner = vi.fn();
+    const client = new StoreClient({ onOwner });
+    client.start();
+    const [lost] = FakeWorker.all;
+    takeOver();
+    expect(lost.terminated).toBe(true);
+    expect(FakeWorker.all).toHaveLength(2);
+    const next = FakeWorker.all[1];
+    expect(next.posted).toEqual(lost.posted);
+    lost.becomeOwner();
+    expect(onOwner).not.toHaveBeenCalled();
+
+    // It runs and may hold the store from here, also before it says that it's the owner.
+    next.onmessage?.({ data: { kind: 'started' } } as MessageEvent);
+    takeOver();
+    expect(next.terminated).toBe(false);
+    next.becomeOwner();
+    expect(onOwner).toHaveBeenCalledTimes(1);
+
+    client.halt();
+    takeOver();
+    expect(FakeWorker.all).toHaveLength(2);
   });
 });
 
