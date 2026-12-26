@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Calendar, CalendarEvent, Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { eventTargets } from "@/lib/calendar-targets";
+import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { findCalendarAttachment, getInvitationMethod, isSeriesInvitation } from "@/lib/calendar-invitation";
 import { planCancellationRemoval, type CancellationRemoval } from "@/lib/calendar-cancellation";
@@ -143,10 +143,10 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
 
   useEffect(() => {
     if (calendars.length > 0 && !selectedCalendarId) {
-      const defaultCal = calendars.find((c) => c.isDefault) || calendars[0];
+      const defaultCal = preferredTarget(calendars, activeLocalAccountId) ?? calendars[0];
       setSelectedCalendarId(defaultCal.id);
     }
-  }, [calendars, selectedCalendarId]);
+  }, [calendars, selectedCalendarId, activeLocalAccountId]);
 
   useEffect(() => {
     if (!showCalendarPicker) return;

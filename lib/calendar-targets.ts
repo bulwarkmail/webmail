@@ -30,8 +30,27 @@ export function calendarAccountKey(calendar: Pick<Calendar, 'localAccountId'>): 
 }
 
 /**
- * Calendars a new event can go into: they show in the grid (not a task
- * list), are writable and not a feed. `keepId` stays listed whatever it is,
+ * Whether `calendar`, one of `calendars`, is a place for events. A task list
+ * is none. But a calendar that only happens to hold nothing but tasks so far
+ * is one when it is the login's own default, or when the login has no other
+ * own calendar for events: otherwise a private event would go to a group's.
+ */
+export function takesEvents(
+  calendar: Calendar,
+  calendars: Calendar[],
+  isSubscriptionCalendar?: (id: string) => boolean,
+): boolean {
+  if (!calendar.isTasksOnly) return true;
+  if (calendar.isShared || calendar.refusesEvents) return false;
+  if (calendar.isDefault) return true;
+  const key = calendarAccountKey(calendar);
+  return !calendars.some((c) => !c.isShared && !c.isCompany && calendarAccountKey(c) === key
+    && (!c.isTasksOnly || (c.isDefault && !c.refusesEvents)) && canCreateEventsIn(c, isSubscriptionCalendar));
+}
+
+/**
+ * Calendars a new event can go into: they take events (`takesEvents`), are
+ * writable and not a feed. `keepId` stays listed whatever it is,
  * so an event that already sits in a task list keeps its one option.
  */
 export function eventTargets(
@@ -39,7 +58,7 @@ export function eventTargets(
   isSubscriptionCalendar?: (id: string) => boolean,
   keepId?: string,
 ): Calendar[] {
-  return calendars.filter((c) => c.id === keepId || (!c.isTasksOnly && !c.isCompany && canCreateEventsIn(c, isSubscriptionCalendar)));
+  return calendars.filter((c) => c.id === keepId || (!c.isCompany && canCreateEventsIn(c, isSubscriptionCalendar) && takesEvents(c, calendars, isSubscriptionCalendar)));
 }
 
 /**
@@ -123,7 +142,8 @@ function ofAccount(cal: Calendar, activeAccountId: string | null | undefined): b
 /**
  * The calendar a new event preselects: the one last picked for the account
  * on screen, else that account's default calendar, else its first own one.
- * Another account's calendar only when the active one has none.
+ * Another account's calendar only when the active one has none, and one shared
+ * with the user, picked before or not, only when they have no own one.
  */
 export function preferredTarget(
   targets: Calendar[],
@@ -132,10 +152,11 @@ export function preferredTarget(
 ): Calendar | undefined {
   const accountKey = targets.some((c) => c.localAccountId) ? (activeAccountId ?? '') : '';
   const remembered = lastPicked?.[accountKey];
-  const mine = targets.filter((c) => ofAccount(c, activeAccountId));
+  const ofActive = targets.filter((c) => ofAccount(c, activeAccountId));
+  const own = ofActive.filter((c) => !c.isShared);
+  const mine = own.length > 0 ? own : ofActive;
   return (remembered ? mine.find((c) => c.id === remembered) : undefined)
-    ?? mine.find((c) => c.isDefault && !c.isShared)
-    ?? mine.find((c) => !c.isShared)
+    ?? own.find((c) => c.isDefault)
     ?? mine[0]
     ?? targets.find((c) => c.isDefault)
     ?? targets[0];

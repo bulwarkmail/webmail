@@ -149,6 +149,22 @@ export function visibleSelection(
   return { ...selection, selectedCalendarIds: withSyncedVisibility(selection.selectedCalendarIds, calendars) };
 }
 
+/**
+ * A tasks-only calendar that just got an event is an events calendar from now
+ * on: the grid shows it, unless the user hid it. Without this the event saved
+ * there stayed out of sight. Null when there is nothing to change.
+ */
+export function withEventsShown(state: CalendarStore): Pick<CalendarStore, 'calendars' | 'selectedCalendarIds'> | null {
+  if (!state.calendars.some((c) => c.isTasksOnly)) return null;
+  const holding = new Set(state.events.flatMap((event) => Object.keys(event.calendarIds ?? {})));
+  const changed = state.calendars.filter((c) => c.isTasksOnly && !c.refusesEvents && holding.has(c.id)).map((c) => c.id);
+  if (changed.length === 0) return null;
+  return {
+    calendars: state.calendars.map((c) => (changed.includes(c.id) ? { ...c, isTasksOnly: false } : c)),
+    selectedCalendarIds: withSyncedVisibility([...new Set([...state.selectedCalendarIds, ...changed])], state.calendars),
+  };
+}
+
 export function createVisibilitySlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
   'toggleCalendarVisibility' | 'toggleTaskListVisibility' | 'rememberEventCalendar' | 'setSelectedEventId'
 > {

@@ -133,3 +133,15 @@ describe('a calendar made to hold tasks', () => {
     expect(byId('team:p')?.takesTasks).toBeFalsy();
   });
 });
+
+// It was no calendar of the grid until then, so the new event was nowhere to be seen.
+it('shows a calendar on the grid once it gets its first event', async () => {
+  const own = cal({ id: 'own', isDefault: true, isTasksOnly: true });
+  const client = { ...clientFor('me@example.org', () => [own]), createCalendarEvent: vi.fn(async (e: object) => ({ ...e, id: 'e1' })) } as unknown as IJMAPClient;
+  const create = () => state().createEvent(client, { title: 'Dentist', start: '2026-05-05T10:00:00', calendarIds: { own: true } });
+
+  useCalendarStore.setState({ calendars: [own], events: [], selectedCalendarIds: [] });
+  await create();
+  expect(byId('own')?.isTasksOnly).toBe(false);
+  expect(state().selectedCalendarIds).toEqual(['own']);
+});
