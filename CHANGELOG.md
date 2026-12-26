@@ -103,7 +103,7 @@ Most questions no longer open a window over the page. They are asked where you c
 - **Mail**: A classification label on mail from outside is shown as the sender's own label
 - **Calendar**: An event's meeting link opens web addresses and known meeting apps only
 - **Plugins**: A plugin's frame reaches other servers only through Bulwark, which checks each request against what the plugin declared. Requests that would run without end are limited
-- **App lock**: Searches, file names, templates, calendar subscriptions and plugin notes are encrypted too while the app is locked. The wait after wrong PINs keeps its length when the computer's clock is set back, and push notifications keep the sender and the subject to themselves then too
+- **App lock**: Searches, file names, templates, calendar subscriptions and plugin notes are encrypted too while the app is locked. The wait after wrong PINs keeps its length when the computer's clock is set back
 - **Sign-out**: Signing out of an account ends its sign-ins from other tabs of this browser too. A full sign-out and a device wipe also remove templates, company calendar events and account addresses
 - **Device wipe**: A wipe is reported as done only when every step worked. Steps that failed run again when Bulwark next starts, up to three tries in all. After that, the admin's list still shows the wipe as waiting
 - **Admin**: An admin session opened through a mail account ends when that account is no longer an admin. Wrong passwords on the password change are limited and logged
@@ -165,6 +165,7 @@ Most questions no longer open a window over the page. They are asked where you c
 - **Mail**: Messages made of several parts show all of them, with photos between the text at their place and in the attachment list. Printing, forwarding, search and "Create event…" use every part too, and a reply quotes all the text
 - **Mail**: A new message or quick reply you leave for another page, message, tab or window is saved as a draft, and a discarded draft that you moved out of Trash is kept. From always shows the address the message goes out from, and pictures in a draft you open again arrive in Gmail and Outlook too
 - **Mail**: When the server refuses to save a draft, its text waits under "Continue draft", now also after a reload, while you write another message and when you sign out of its account. The bar shows in every layout
+- **Mail**: A reply you started shows under its message right after you leave it. It could take ten seconds, and Reply started a second draft meanwhile
 - **Mail**: Discard after a failed save drops only what the server doesn't have. A draft that was saved before stays in Drafts. It used to be deleted too, without a word
 - **Mail**: A message is never sent without a file that failed to upload. Pressing Send a second time used to send it anyway. A waiting Send also stops when a plugin leaves the file out
 - **Offline**: Mail kept on this device opens on the first start after an update too when the app lock is on. It used to stay closed until a reload. "This needs a connection" no longer shows for a message that is safe in the outbox
@@ -209,7 +210,9 @@ Most questions no longer open a window over the page. They are asked where you c
 - **Accounts**: An account you signed in to again in one tab stays signed in when another tab still has the earlier sign-in and the server refuses it. When the session of one account ends, only the other account's mail is shown
 - **Accounts**: Two-step sign-in can be turned off again with your password and a code, also after you signed in with one, and mail keeps loading after you turn it on
 - **Settings**: Settings, templates and signatures stay with their account when you switch quickly or have two tabs open. App passwords and API keys work through the end of the day you chose
+- **Settings**: Turning on Tabs keeps the page of Settings that is open. It could go back to the one Settings was loaded on
 - **Tabs**: A plugin's link to a page of Bulwark opens in a tab instead of rebuilding the whole window. After turning on Tabs, the hint about them only points: the page stays usable, and the next click removes it
+- **Tabs**: With a new event, task or contact open, you can go to another tab in Chrome too. Calendar used to jump back in front. The form waits in its tab with everything you typed
 - **Tabs**: With the menu bar always shown, and on the Mac, apps in a tab no longer start with an empty band
 - **Notifications**: Push notifications name the sender and the subject again and have their buttons. Since 1.24.0, without an app lock they only said "New mail"
 - **Notifications**: The cards for notifications and for installing the app wait while a form or a preview is open, instead of covering its buttons
