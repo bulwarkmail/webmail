@@ -15,6 +15,8 @@ on:
       - lib/browser-url.ts
       - lib/css-chars.ts
       - lib/device-frame.ts
+      - lib/email-dark-mode-engine.js
+      - lib/email-dark-mode.ts
       - lib/email-data-uri-guard.ts
       - lib/email-external-resources.ts
       - lib/email-links.ts

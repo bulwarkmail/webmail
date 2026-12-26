@@ -214,6 +214,9 @@ describe('fitEmailBodyWidth', () => {
     expect(document.body.style.width).toBe('780px');
     expect(document.body.style.boxSizing).toBe('border-box');
     expect(document.body.style.transform).toBe('scale(0.5)');
+    // Important, or a page that locks its transform against the mail would not scale.
+    expect(document.body.style.getPropertyPriority('transform')).toBe('important');
+    expect(document.body.style.getPropertyPriority('width')).toBe('important');
     expect(document.body.style.transformOrigin).toBe('left top');
   });
 

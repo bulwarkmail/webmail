@@ -53,6 +53,9 @@ export function frameKeyComment(readingKey: string, surfaceId: string | null): s
   return `<!--reading ${safe(readingKey)}${surfaceId !== null ? ` surface ${safe(surfaceId)}` : ''}-->`;
 }
 
+/** A rule for the body that takes its padding off, as newsletters have it. */
+const ZEROES_PADDING = /(?:^|[{},>\s])body\b[^{}<]{0,200}\{[^{}]{0,2000}?\bpadding\s*:\s*0(?![\d.])/i;
+
 /** Word and Outlook HTML: MsoNormal paragraphs, Office namespaces. */
 function isWordHtml(html: string): boolean {
   return /class=["']?(?:Mso|WordSection)|<o:p[\s>/]|urn:schemas-microsoft-com:office:office/i.test(html);
@@ -60,9 +63,31 @@ function isWordHtml(html: string): boolean {
 
 export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
   const { recolorDark } = frame;
+  // Bare HTML emails (no <style>) tend to be plain prose without their own
+  // layout - give them the same padding as plain-text mails (.email-content-text).
+  // Word/Outlook HTML emails ship a <style> block but put their gutter in
+  // @page margins (print-only), so they need a fallback body padding too.
+  const wordHtml = isWordHtml(frame.html);
+  // "auto" spacing: only drop our gutter when the mail paints a full-bleed
+  // background canvas (a width:100% element carrying a background colour) --
+  // the one case where the gutter shows as a frame around the email's own
+  // background. A <style> tag alone is too weak a signal: plenty of
+  // transactional mails ship one for web fonts yet have no gutter of their
+  // own, and zeroing the padding glues their content to the corner.
+  // Only looked at when it decides anything (lib/email-full-bleed.ts).
+  const autoDropsGutter =
+    frame.spacing === 'auto' && frame.hasStyleTag && !wordHtml && hasFullBleedCanvas(frame.html);
+  const dropGutter = frame.spacing === 'edge' || autoDropsGutter;
+  const bodyPadding = dropGutter ? '0' : '1rem 1.25rem';
+  const mobileBodyPaddingX = dropGutter ? '0' : '0.75rem';
+
+  // Parts the app puts next to the mail's HTML stand on a page the mail can't
+  // change. A mail that takes the page's padding off still has it off.
+  const unpadded = ZEROES_PADDING.test(frame.html);
   const ownStyled = protectOwnParts(restrictMediaControls(frame.html, frame.noDownloads), {
     // A mail with a style sheet often sets the page's margins to nothing; the card brings its own.
     padding: frame.spacing === 'edge' ? '8px 0' : namesTag(frame.html, 'style') ? '16px 20px' : '0',
+    gutter: unpadded ? undefined : { wide: bodyPadding, narrow: mobileBodyPaddingX },
     text: frame.ownText,
   });
   const html = ownStyled.html;
@@ -73,24 +98,6 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
   // theme rather than the OS.
   const darkModeCSS = recolorDark ? emailDarkModeCss() : '';
   const colorScheme = emailColorScheme(recolorDark, frame.ownDarkStyles);
-
-  // Bare HTML emails (no <style>) tend to be plain prose without their own
-  // layout - give them the same padding as plain-text mails (.email-content-text).
-  // Word/Outlook HTML emails ship a <style> block but put their gutter in
-  // @page margins (print-only), so they need a fallback body padding too.
-  const wordHtml = isWordHtml(html);
-  // "auto" spacing: only drop our gutter when the mail paints a full-bleed
-  // background canvas (a width:100% element carrying a background colour) --
-  // the one case where the gutter shows as a frame around the email's own
-  // background. A <style> tag alone is too weak a signal: plenty of
-  // transactional mails ship one for web fonts yet have no gutter of their
-  // own, and zeroing the padding glues their content to the corner.
-  // Only looked at when it decides anything (lib/email-full-bleed.ts).
-  const autoDropsGutter =
-    frame.spacing === 'auto' && frame.hasStyleTag && !wordHtml && hasFullBleedCanvas(html);
-  const dropGutter = frame.spacing === 'edge' || autoDropsGutter;
-  const bodyPadding = dropGutter ? '0' : '1rem 1.25rem';
-  const mobileBodyPaddingX = dropGutter ? '0' : '0.75rem';
 
   // Word emails rely on empty <p class=MsoNormal>&nbsp;</p> spacers for vertical
   // rhythm. With our default line-height: 1.6 these stack into oversized gaps;
